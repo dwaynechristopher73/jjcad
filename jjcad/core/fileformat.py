@@ -46,7 +46,9 @@ _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 
 class FileFormatError(RuntimeError):
-    pass
+    """A design file that cannot be read or written, said in plain English."""
+
+    code = "file.format"
 
 
 # version -> function(manifest, history) -> (manifest, history) for version+1

@@ -139,7 +139,8 @@ def test_the_flags_follow_the_class_unless_stated(registry):
 def test_the_registrys_export_equals_its_golden_and_passes_its_own_schema_check(registry):
     data = api.registry_json(registry)
     assert Registry.check_export(data) == []
-    assert data["schema"] == "jjcad.registry/1" and data["api"] == api.API_VERSION and data["errors"] == []
+    assert data["schema"] == "jjcad.registry/1" and data["api"] == api.API_VERSION
+    assert [e["code"] for e in data["errors"]] == sorted(api.ERROR_CODES), "the catalogue of error codes (item E6a), sorted"
     assert [c["id"] for c in data["commands"]] == sorted(c["id"] for c in data["commands"])
     assert Registry.dumps(data) == Registry.dumps(api.registry_json(registry)), "the same registry gives the same bytes"
     assert GOLDEN.exists(), f"{GOLDEN.relative_to(REPO).as_posix()} is missing; {REMAKE}"

@@ -1,0 +1,257 @@
+"""Error objects (Phase 2.5 item E6a, ``jjcad.core.errors``): a refusal is one object, every error class has a code in
+the catalogue, and the geometry kernel's own text never reaches a sentence the user reads.
+
+The raise sites are read with ``ast``, as the kernel boundary's list is (``test_kernel_boundary.py``): how many carry
+only their class's general code, and how many raise a built-in exception with no code, is printed each run and held to
+a recorded figure that may only fall (item E6b lowers both).
+"""
+
+from __future__ import annotations
+
+import ast
+import builtins
+import json
+import re
+from pathlib import Path
+
+import pytest
+from OCP.gp import gp_Dir
+from OCP.Standard import Standard_Failure
+
+from jjcad import api
+from jjcad.core import errors
+from jjcad.core.commands import SetParameter, UndoStack
+from jjcad.core.document import Document, Feature, RegenError
+from jjcad.core.errors import CATALOGUE, CommandError, Fix, carry, coded, error_of, shown
+from jjcad.core.expressions import ExpressionError
+from jjcad.core.registry import Registry
+from jjcad.core.sketch.model import SketchError
+
+REPO = Path(__file__).resolve().parents[2]
+PACKAGE = REPO / "jjcad"
+MARKER = "ZQXMARKERWORD"  # stands for the kernel's own text: no sentence of JJ CAD holds it
+BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, BaseException)}
+
+# The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
+# built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
+# that falls is lowered here in the same commit.
+GENERAL_SITES = 377
+UNCODED_SITES = 98
+
+
+def trees() -> list[tuple[str, ast.Module]]:
+    return [(path.relative_to(REPO).as_posix(), ast.parse(path.read_text(encoding="utf-8"))) for path in sorted(PACKAGE.rglob("*.py"))]
+
+
+def called(node: ast.AST) -> str:
+    """The name a call calls: ``SketchError`` for ``SketchError(...)`` and for ``model.SketchError(...)``."""
+    if not isinstance(node, ast.Call):
+        return ""
+    return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def error_classes() -> dict[str, tuple[str, str | None]]:
+    """Every exception class JJ CAD defines: its name to its file and the ``code`` its own body sets (None when it
+    sets none). A class is one whose base is a built-in exception or another of these, however deep."""
+    found: dict[str, tuple[str, str | None]] = {}
+    classes = [(name, node) for name, tree in trees() for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    grew = True
+    while grew:
+        grew = False
+        for file, node in classes:
+            bases = {base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "") for base in node.bases}
+            if node.name in found or not bases & (BUILTIN_ERRORS | set(found)):
+                continue
+            code = None
+            for line in node.body:
+                if isinstance(line, ast.Assign) and any(getattr(t, "id", "") == "code" for t in line.targets) and isinstance(line.value, ast.Constant):
+                    code = line.value.value
+            found[node.name] = (file, code)
+            grew = True
+    return found
+
+
+def raise_sites() -> dict[str, list[str]]:
+    """Every ``raise`` of a call, sorted into ``general`` (one of JJ CAD's classes with no finer code), ``finer``
+    (``coded`` with a code that is not the class's own, or ``carry``) and ``uncoded`` (a built-in exception with no
+    code); each as ``file:line``."""
+    codes = {name: code for name, (_file, code) in error_classes().items()}
+    out: dict[str, list[str]] = {"general": [], "finer": [], "uncoded": []}
+    for file, tree in trees():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Raise) or not isinstance(node.exc, ast.Call):
+                continue
+            where, name = f"{file}:{node.lineno}", called(node.exc)
+            if name == "carry":
+                out["finer"].append(where)
+            elif name == "coded":
+                inner = called(node.exc.args[0])
+                code = node.exc.args[1].value if isinstance(node.exc.args[1], ast.Constant) else None
+                out["general" if inner in codes and code == codes[inner] else "finer"].append(where)
+            elif name in codes:
+                out["general"].append(where)
+            elif name in BUILTIN_ERRORS:
+                out["uncoded"].append(where)
+    return out
+
+
+def codes_given() -> set[str]:
+    """Every code a ``coded(...)`` call names as a literal, anywhere in the package."""
+    given = set()
+    for _file, tree in trees():
+        for node in ast.walk(tree):
+            if called(node) == "coded" and len(node.args) > 1 and isinstance(node.args[1], ast.Constant):  # type: ignore[attr-defined]
+                given.add(node.args[1].value)  # type: ignore[attr-defined]
+    return given
+
+
+def test_every_error_class_has_its_own_code_in_the_catalogue():
+    classes = error_classes()
+    print(f"\n{len(classes)} error classes: {', '.join(f'{name} {code}' for name, (_file, code) in sorted(classes.items()))}")
+    assert len(classes) >= 18, sorted(classes)
+    missing = sorted(f"{name} ({file})" for name, (file, code) in classes.items() if code not in CATALOGUE)
+    assert not missing, f"these error classes carry no code of the catalogue: {missing}"
+    codes = [code for _file, code in classes.values()]
+    assert len(set(codes)) == len(codes), f"two classes share one general code: {sorted(codes)}"
+
+
+def test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused():
+    for code, meaning in CATALOGUE.items():
+        assert re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", code), f"{code!r} is not a dotted code"
+        assert meaning.endswith(".") and "\n" not in meaning and len(meaning) > 20, f"{code}: {meaning!r} is not one plain line"
+    used = {code for _file, code in error_classes().values()} | codes_given() | {errors.KERNEL, errors.INTERNAL}
+    assert codes_given() <= set(CATALOGUE), f"given at a raise site and not in the catalogue: {sorted(codes_given() - set(CATALOGUE))}"
+    assert set(CATALOGUE) == used, f"in the catalogue and given nowhere: {sorted(set(CATALOGUE) - used)}"
+    assert errors.catalogue() == [{"code": code, "meaning": CATALOGUE[code]} for code in sorted(CATALOGUE)]
+
+
+def test_the_raise_sites_with_only_a_general_code_or_none_are_counted_and_may_only_fall():
+    sites = raise_sites()
+    print(
+        f"\nraise sites: {len(sites['general'])} carry only their class's general code, {len(sites['finer'])} a finer one, "
+        f"{len(sites['uncoded'])} raise a built-in exception with no code"
+    )
+    assert len(sites["general"]) == GENERAL_SITES, (
+        f"{len(sites['general'])} raise sites carry only their class's general code and {GENERAL_SITES} are recorded: a new site "
+        "gives a finer code with coded(); a figure that fell is lowered in this file"
+    )
+    assert len(sites["uncoded"]) == UNCODED_SITES, (
+        f"{len(sites['uncoded'])} raise sites raise a built-in exception with no code and {UNCODED_SITES} are recorded: a new "
+        "refusal raises one of JJ CAD's classes or gives a code with coded(); a figure that fell is lowered in this file"
+    )
+
+
+def test_error_of_gives_the_code_the_sentence_what_is_at_fault_and_the_fix_and_survives_to_dict_and_back():
+    fix = Fix("sketch.toggle_driven", {"dimension": "d2"}, "Make d2 driven")
+    exc = coded(SketchError("d2 would over-constrain the sketch"), "sketch.refused", params=["value"], ids=["d2", "L1"], fixes=[fix], detail="dof -1")
+    error = error_of(exc)
+    assert (error.code, error.message, error.params, error.ids, error.fixes) == (
+        "sketch.refused",
+        "d2 would over-constrain the sketch",
+        ("value",),
+        ("d2", "L1"),
+        (fix,),
+    )
+    assert error.detail == "dof -1" and error.severity == "error"
+    data = json.loads(json.dumps(error.to_dict()))  # JSON-ready as it stands
+    assert data == {
+        "code": "sketch.refused",
+        "message": "d2 would over-constrain the sketch",
+        "params": ["value"],
+        "ids": ["d2", "L1"],
+        "fixes": [{"command": "sketch.toggle_driven", "params": {"dimension": "d2"}, "label": "Make d2 driven"}],
+        "detail": "dof -1",
+        "severity": "error",
+    }
+    assert CommandError.from_dict(data) == error
+    # a class's general code, with nothing at fault named; a KeyError's sentence without its quotes
+    assert error_of(SketchError("no")) == CommandError("sketch.refused", "no")
+    assert error_of(coded(KeyError("No body 'Body9' exists"), "feature.body.missing", ids=["Body9"])).message == "No body 'Body9' exists"
+    # a reworded refusal keeps the code and what was at fault
+    kept = error_of(carry(ExpressionError("L cannot be 5: d2 would over-constrain the sketch"), exc))
+    assert (kept.code, kept.ids, kept.fixes, kept.detail) == ("sketch.refused", ("d2", "L1"), (fix,), "dof -1")
+    with pytest.raises(ValueError, match="not a code of the error catalogue"):
+        coded(SketchError("no"), "sketch.no_such_code")
+    with pytest.raises(ValueError, match="not a severity"):
+        CommandError("sketch.refused", "no", severity="fatal")
+
+
+def test_a_kernel_exception_and_an_unknown_one_become_plain_sentences_with_their_text_in_the_detail_only():
+    with pytest.raises(Exception) as raised:  # noqa: PT011 - OCCT's own class, a direct child of Exception
+        gp_Dir(0, 0, 0)
+    kernel = error_of(raised.value)
+    assert kernel.code == "internal.kernel" and kernel.message == "The geometry kernel could not make the shape."
+    assert "zero norm" in str(raised.value) and "zero norm" in kernel.detail and "Standard_ConstructionError" in kernel.detail
+    assert shown(raised.value) == kernel.message  # what a window that caught it whole shows
+    unknown = error_of(IndexError(f"list index {MARKER}"))
+    assert unknown.code == "internal.error" and MARKER not in unknown.message and MARKER in unknown.detail
+    assert unknown.message == "JJ CAD met a fault of its own and could not finish. The log has the detail."
+    assert shown(SketchError("L1 is fixed")) == "L1 is fixed"
+    # an exception of another library with a ``code`` of its own is not taken for a coded one
+    assert error_of(SystemExit(2)).code == "internal.error"
+
+
+class Breaks(Feature):
+    """A feature the kernel fails once ``L`` passes 10, with the kernel's own text; and one that fails with a plain
+    Python exception when ``L`` is under 0."""
+
+    type_name = "Breaks"
+
+    def execute(self, ctx) -> None:
+        length = ctx.resolve("L")
+        if length > 10:
+            raise Standard_Failure(f"BRep_API: {MARKER} command not done")
+        if length < 0:
+            raise ZeroDivisionError(f"{MARKER} by zero")
+
+
+def breaking_document() -> Document:
+    document = Document()
+    document.parameters["L"] = 5.0
+    document.add_feature(Breaks("Breaks1"))
+    document.regenerate()
+    return document
+
+
+def test_a_feature_the_kernel_fails_is_refused_in_a_plain_sentence_and_the_kernels_text_stays_in_the_detail(caplog):
+    document = breaking_document()
+    document.parameters["L"] = 20.0
+    with pytest.raises(RegenError) as raised:
+        document.regenerate()
+    assert str(raised.value) == "Breaks1 could not be rebuilt: the geometry kernel could not make its shape."
+    error = error_of(raised.value)
+    assert (error.code, error.ids) == ("internal.kernel", ("Breaks1",)) and MARKER in error.detail and MARKER not in error.message
+    assert MARKER in caplog.text  # the log keeps the kernel's own words
+    document.parameters["L"] = -1.0
+    with pytest.raises(RegenError) as raised:
+        document.regenerate()
+    assert str(raised.value) == "Breaks1 could not be rebuilt: JJ CAD met a fault of its own. The log has the detail."
+    assert error_of(raised.value).code == "internal.error" and MARKER in error_of(raised.value).detail
+
+
+def test_a_refused_parameter_edit_names_the_feature_in_plain_words_and_carries_its_code_in_the_commands_error():
+    document = breaking_document()
+    undo = UndoStack()
+    with pytest.raises(ExpressionError) as raised:
+        undo.push(SetParameter(document, "L", 20.0))
+    assert str(raised.value) == "L cannot be 20: Breaks1 could not be rebuilt: the geometry kernel could not make its shape."
+    error = error_of(raised.value)
+    assert (error.code, error.ids) == ("internal.kernel", ("Breaks1",)) and MARKER in error.detail and MARKER not in error.message
+    assert document.parameters["L"]["value"] == 5.0 and not undo.can_undo  # refused whole, as before
+
+
+def test_a_coded_cause_keeps_its_own_words_and_its_code_through_a_regeneration():
+    document = Document()
+    document.add_feature(Breaks("Breaks1"))  # no parameter L
+    with pytest.raises(RegenError) as raised:
+        document.regenerate()
+    assert str(raised.value) == "Breaks1 (Breaks): Unknown parameter 'L'"  # word for word as before E6a
+    error = error_of(raised.value)
+    assert (error.code, error.params, error.ids) == ("feature.parameter.unknown", ("L",), ("Breaks1",))
+
+
+def test_the_registrys_export_holds_the_catalogue_sorted_by_code():
+    data = api.registry_json(Registry())
+    assert data["errors"] == errors.catalogue() and [row["code"] for row in data["errors"]] == sorted(CATALOGUE)
+    assert Registry.check_export(data) == []
+    assert api.ERROR_CODES is CATALOGUE and api.error_of is error_of and api.coded is coded

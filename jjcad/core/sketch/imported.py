@@ -82,6 +82,8 @@ SKIPPED_NOUNS: dict[str, tuple[str, str]] = {
 class ImportFileError(SketchError):
     """A file that cannot be imported, said in one plain-English sentence."""
 
+    code = "import.file.invalid"
+
 
 @dataclass
 class ImportedDrawing:

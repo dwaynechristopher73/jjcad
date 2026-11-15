@@ -133,5 +133,5 @@ def test_the_app_launched_with_the_variable_writes_the_dump(tmp_path):
     finally:
         proc.kill()
         proc.wait(timeout=30)
-    assert state["mode"] == "model" and state["app"]["api"] == "1.18.0" and state["document"]["features"] == []
+    assert state["mode"] == "model" and state["app"]["api"] == "1.19.0" and state["document"]["features"] == []
     assert json.loads(path.read_text(encoding="utf-8")) == state

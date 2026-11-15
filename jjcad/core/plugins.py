@@ -31,7 +31,9 @@ log = logging.getLogger(__name__)
 
 
 class PluginError(RuntimeError):
-    pass
+    """A plugin that cannot be loaded, and why."""
+
+    code = "plugin.load"
 
 
 @dataclass

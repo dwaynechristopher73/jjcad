@@ -122,6 +122,8 @@ DEFAULT_PROBE_BUDGET_S = 0.050  # the constrained-flag probe stops here and repo
 class SolverError(ValueError):
     """A constraint or reference the backend cannot build (plain English)."""
 
+    code = "sketch.solver.failed"
+
 
 @dataclass
 class SolveResult:

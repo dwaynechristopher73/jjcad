@@ -15,6 +15,7 @@ from PySide6.QtGui import QAction, QCursor, QIcon
 from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
+from jjcad.core.errors import shown
 from jjcad.core.session import CommandDisabled, Session
 from jjcad.ui import theme
 from jjcad.ui.icons import icon, pixmap
@@ -54,7 +55,7 @@ def run_safely(session: Session, command_id: str, parent: QWidget | None = None)
             status_bar().showMessage(str(exc), 4000)
     except Exception as exc:  # noqa: BLE001 - every failure must reach the user
         log.exception("Command %s failed", command_id)
-        QMessageBox.warning(parent, "Command failed", f"{command_id}: {exc}")
+        QMessageBox.warning(parent, "Command failed", f"{command_id}: {shown(exc)}")
 
 
 def command_action(session: Session, menu: QMenu, spec: CommandSpec, owner: QWidget) -> QAction:

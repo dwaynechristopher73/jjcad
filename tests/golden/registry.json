@@ -1,5 +1,5 @@
 {
- "api": "1.18.0",
+ "api": "1.19.0",
  "commands": [
   {
    "category": "Profile",
@@ -3604,6 +3604,111 @@
    "version": 1
   }
  ],
- "errors": [],
+ "errors": [
+  {
+   "code": "command.unavailable",
+   "meaning": "The command does not apply right now; its sentence says why."
+  },
+  {
+   "code": "command_line.invalid",
+   "meaning": "What was typed on the command line cannot be used."
+  },
+  {
+   "code": "export.curve.unwritable",
+   "meaning": "A curve could not be written in the file's format."
+  },
+  {
+   "code": "expression.invalid",
+   "meaning": "An expression, or a parameter's edit, was refused."
+  },
+  {
+   "code": "expression.name.unknown",
+   "meaning": "An expression names a parameter or dimension the design does not hold."
+  },
+  {
+   "code": "feature.body.missing",
+   "meaning": "A feature names a body that does not exist at its point in the history."
+  },
+  {
+   "code": "feature.element.missing",
+   "meaning": "A feature names a face, an edge or a vertex that no longer exists."
+  },
+  {
+   "code": "feature.parameter.unknown",
+   "meaning": "A feature names a parameter the design does not hold."
+  },
+  {
+   "code": "feature.refused",
+   "meaning": "A feature could not be built from its values."
+  },
+  {
+   "code": "file.format",
+   "meaning": "A design file could not be read or written."
+  },
+  {
+   "code": "geometry.invalid",
+   "meaning": "A shape failed the geometry check and could not be healed."
+  },
+  {
+   "code": "import.file.invalid",
+   "meaning": "A file could not be read as the drawing it was opened or inserted as."
+  },
+  {
+   "code": "import.step.cancelled",
+   "meaning": "A STEP file's read was cancelled."
+  },
+  {
+   "code": "import.step.failed",
+   "meaning": "A STEP file could not be imported."
+  },
+  {
+   "code": "import.step.read",
+   "meaning": "A STEP file could not be read, or held nothing usable."
+  },
+  {
+   "code": "import.svg.path",
+   "meaning": "An SVG path's data could not be read."
+  },
+  {
+   "code": "internal.error",
+   "meaning": "JJ CAD met a fault of its own; the detail and the log say what."
+  },
+  {
+   "code": "internal.kernel",
+   "meaning": "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen."
+  },
+  {
+   "code": "plugin.load",
+   "meaning": "A plugin could not be loaded."
+  },
+  {
+   "code": "regen.failed",
+   "meaning": "A feature could not be rebuilt."
+  },
+  {
+   "code": "registry.unknown",
+   "meaning": "Something was asked of the registry under a name nothing registered."
+  },
+  {
+   "code": "sketch.refused",
+   "meaning": "The sketch refused an edit; its sentence says why."
+  },
+  {
+   "code": "sketch.solver.failed",
+   "meaning": "The sketch solver could not build a constraint or a reference."
+  },
+  {
+   "code": "sketch.text.invalid",
+   "meaning": "A sketch text cannot be built with its font, height or letters."
+  },
+  {
+   "code": "ui.layout.invalid",
+   "meaning": "A saved window layout is malformed or of another version."
+  },
+  {
+   "code": "viewer.scene",
+   "meaning": "The 3D view could not be created."
+  }
+ ],
  "schema": "jjcad.registry/1"
 }

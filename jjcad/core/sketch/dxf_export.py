@@ -31,6 +31,7 @@ from pathlib import Path
 from jjcad.core.sketch.curve_types import text_pieces
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.imported import UNIT_MM
+from jjcad.core.errors import carry
 from jjcad.core.sketch.model import Arc, Ellipse, EllipseArc, Entity, Line, Sketch, SketchError
 
 log = logging.getLogger(__name__)
@@ -201,13 +202,13 @@ class _Writer:
             except SketchError as exc:
                 raise SketchError(f"{e.id}'s text cannot be written: {exc}") from None
             for piece in pieces:
-                self.curve(piece, attribs, straight_ok=True)
+                self.curve(piece, attribs, e.id, straight_ok=True)
         else:
             curve = spec_of(e).curve2d
             if curve is None:
                 log.warning("%s (%s) has no curve to write; left out", e.id, e.type)
                 return
-            self.curve(curve(e), attribs)
+            self.curve(curve(e), attribs, e.id)
 
     def ellipse(self, e: Ellipse | EllipseArc, attribs: dict) -> None:
         major, minor, angle = e.major, e.minor, e.angle
@@ -220,8 +221,10 @@ class _Writer:
         self.msp.add_ellipse(self.xy(e.center), (*axis, 0.0), minor / major, t0, t1, dxfattribs=attribs)
         self.count += 1
 
-    def curve(self, curve, attribs: dict, straight_ok: bool = False) -> None:
-        """A ``Geom2d`` curve: a LINE when straight (a letter's piece), else a SPLINE, or R12's polyline within 0.1 mm."""
+    def curve(self, curve, attribs: dict, entity_id: str, straight_ok: bool = False) -> None:
+        """A ``Geom2d`` curve of the entity ``entity_id``: a LINE when straight (a letter's piece), else a SPLINE, or
+        R12's polyline within 0.1 mm. A curve the kernel cannot turn into a spline is refused by the entity's id, the
+        kernel's own words kept for the log (item E6a)."""
         from jjcad.kernel.bspline2d import control_form, ends, is_straight, polyline_within
 
         if straight_ok and is_straight(curve):
@@ -235,7 +238,7 @@ class _Writer:
             try:
                 form = control_form(curve)
             except ValueError as exc:
-                raise SketchError(str(exc)) from None
+                raise carry(SketchError(f"{entity_id} cannot be written: {exc}"), exc) from None
             poles = [self.xy(p) for p in form.poles]
             if form.weights is None:
                 self.msp.add_open_spline(poles, form.degree, form.flat_knots, dxfattribs=attribs)

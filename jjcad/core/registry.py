@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import schema
+from jjcad.core import errors, schema
 
 if TYPE_CHECKING:
     from jjcad.core.document import Feature
@@ -503,7 +503,9 @@ class FileOpenerSpec:
 
 
 class RegistryError(KeyError):
-    pass
+    """Something asked of the registry under a name nothing registered."""
+
+    code = "registry.unknown"
 
 
 class Registry:
@@ -621,8 +623,9 @@ class Registry:
 
     def to_json(self, api_version: str = "") -> dict[str, Any]:
         """The registry as data a script, a test or an MCP client reads: every command's record, sorted by id, and
-        the catalogue of error codes (empty until item E6a). ``jjcad.api.registry_json`` passes the API's version."""
-        return {"schema": REGISTRY_SCHEMA_NAME, "api": api_version, "commands": [spec.record() for spec in self.commands()], "errors": []}
+        the catalogue of error codes (``jjcad.core.errors``, item E6a). ``jjcad.api.registry_json`` passes the API's
+        version."""
+        return {"schema": REGISTRY_SCHEMA_NAME, "api": api_version, "commands": [spec.record() for spec in self.commands()], "errors": errors.catalogue()}
 
     @staticmethod
     def check_export(data: Any) -> list[str]:

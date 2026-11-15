@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.18.0.
+"""JJ CAD public plugin API, version 1.19.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -312,6 +312,29 @@ Version history:
            listings: ``Registry.command_dialogs()``,
            ``marking_menu_entries()``, ``all_panel_items()`` and
            ``tool_subtype_groups()``.
+    1.19.0 Phase 2.5 item E6a: error objects. ``CommandError`` (``code``,
+           ``message``, ``params``, ``ids``, ``fixes``, ``detail``,
+           ``severity``; ``to_dict`` and ``from_dict``) and ``Fix``
+           (``command``, ``params``, ``label``); ``ERROR_CODES`` is the
+           catalogue, every dotted code with one line saying what it
+           means, exported in ``registry_json``'s ``errors``.
+           ``error_of(exc)`` turns any exception into the object: one
+           that carries a code keeps its own sentence; an exception of
+           the geometry kernel becomes ``internal.kernel`` and any other
+           ``internal.error``, each a plain sentence with the
+           exception's text in ``detail`` only. Every exception class of
+           JJ CAD carries its class's general code (``.code``); a raise
+           site gives a finer one with ``coded(exc, code, params=...,
+           ids=..., fixes=..., detail=...)``, which returns the
+           exception, and ``carry(new, source)`` keeps a code across a
+           rewording. ``RegenError`` carries its cause's code with the
+           feature first among the ids; a feature whose ``execute``
+           raises an exception with no code is now reported as
+           "<name> could not be rebuilt: ..." in plain words, its text
+           in ``detail`` and the log: an add-on's feature gives its own
+           sentence with ``coded(ValueError("..."), "feature.refused")``.
+           ``shown(exc)`` is what a window shows for an exception it
+           caught whole.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -342,6 +365,8 @@ from jjcad.core.expressions import ExpressionError, Quantity, unit_kind
 from jjcad.core.expressions import evaluate as evaluate_expression
 from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
+from jjcad.core.errors import CATALOGUE as ERROR_CODES
+from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, shown
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
     KINDS,
@@ -384,7 +409,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.18.0"
+API_VERSION = "1.19.0"
 API_MAJOR = 1
 
 
@@ -426,6 +451,13 @@ __all__ = [
     "Feature",
     "RegenContext",
     "RegenError",
+    "CommandError",
+    "Fix",
+    "ERROR_CODES",
+    "error_of",
+    "coded",
+    "carry",
+    "shown",
     "Document",
     "Body",
     "Command",

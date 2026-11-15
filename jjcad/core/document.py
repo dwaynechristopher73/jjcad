@@ -18,6 +18,7 @@ from typing import Any, ClassVar
 
 from OCP.TopoDS import TopoDS_Shape
 
+from jjcad.core.errors import INTERNAL, KERNEL, coded, error_of
 from jjcad.core.naming import NameMap, carry_names, name_new_body
 from jjcad.core.expressions import TEXT, quote_text, unit_kind
 from jjcad.core.parameters import LENGTH, ModelParameter, ParameterTable, Resolved, evaluate_parameters, gone_names_in, resolved_words, used_names, value_expression
@@ -30,11 +31,25 @@ _BODY_NUMBER = re.compile(r"^Body(\d+)$")
 
 
 class RegenError(RuntimeError):
+    """A feature could not be rebuilt. The sentence names the feature and gives its cause's own words when the cause
+    carries a code (``jjcad.core.errors``); a cause that carries none, the geometry kernel's above all, is said in a
+    plain sentence and its text goes to ``detail`` and the log only (item E6a). The error's code, and what is at
+    fault, are the cause's, with the feature first among the ids."""
+
+    code = "regen.failed"
+
     def __init__(self, feature: Feature, cause: Exception) -> None:
-        words = cause.args[0] if isinstance(cause, KeyError) and cause.args else cause  # a KeyError prints with its quotes
-        super().__init__(f"{feature.name} ({feature.type_name}): {words}")
+        fault = error_of(cause)
+        if fault.code == KERNEL:
+            message = f"{feature.name} could not be rebuilt: the geometry kernel could not make its shape."
+        elif fault.code == INTERNAL:
+            message = f"{feature.name} could not be rebuilt: JJ CAD met a fault of its own. The log has the detail."
+        else:
+            message = f"{feature.name} ({feature.type_name}): {fault.message}"
+        super().__init__(message)
         self.feature = feature
         self.cause = cause
+        coded(self, fault.code, params=fault.params, ids=(feature.name, *fault.ids), fixes=fault.fixes, detail=fault.detail)
 
 
 @dataclass
@@ -66,8 +81,8 @@ class RegenContext:
             try:
                 return self.document.parameters.value(value)
             except KeyError:
-                raise KeyError(f"Unknown parameter {value!r}") from None
-        raise TypeError(f"Cannot resolve {value!r} to a length")
+                raise coded(KeyError(f"Unknown parameter {value!r}"), "feature.parameter.unknown", params=[value]) from None
+        raise coded(TypeError(f"Cannot resolve {value!r} to a length"), "feature.refused")
 
     def new_body(self, feature: Feature, result: OpResult) -> Body:
         self._body_counter += 1
@@ -86,7 +101,7 @@ class RegenContext:
         try:
             return self.bodies[body_id]
         except KeyError:
-            raise KeyError(f"No body {body_id!r} exists at this point in the history") from None
+            raise coded(KeyError(f"No body {body_id!r} exists at this point in the history"), "feature.body.missing", ids=[body_id]) from None
 
 
 class Feature(ABC):

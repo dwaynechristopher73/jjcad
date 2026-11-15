@@ -47,6 +47,8 @@ def _spec(type_name: str):
 class SketchError(ValueError):
     """A sketch that cannot be used, said in plain English."""
 
+    code = "sketch.refused"
+
 
 def plain_copy(value: Any) -> Any:
     """A copy of a constraint's params all the way down (dicts and lists; numbers and strings are shared), so the

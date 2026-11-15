@@ -211,7 +211,9 @@ COMMANDS = "MmLlHhVvCcSsQqTtAaZz"
 
 
 class PathDataError(ValueError):
-    pass
+    """Path data that does not read, said in plain English."""
+
+    code = "import.svg.path"
 
 
 class _Scanner:

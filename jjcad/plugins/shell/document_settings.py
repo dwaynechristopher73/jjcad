@@ -16,7 +16,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.api import Session, SetDocumentUnit, Unit
+from jjcad.api import Session, SetDocumentUnit, Unit, shown
 
 COMMAND = "document.units"
 # Fusion's names and order in its Unit Type list
@@ -97,7 +97,7 @@ class UnitsDialog(QWidget):
                     bar().showMessage(f"The default unit was not saved: {self.session.preferences.save_error}", 8000)
         except Exception as exc:  # noqa: BLE001 - shown, never a crash; the command put everything back (X2's review, note 2)
             if callable(bar):
-                bar().showMessage(f"The units were not changed: {exc}", 6000)
+                bar().showMessage(f"The units were not changed: {shown(exc)}", 6000)
         self._close()
 
     def reject(self) -> None:

@@ -34,6 +34,7 @@ from jjcad.core.sketch.curve_types import text_pieces
 from jjcad.core.sketch.dxf_export import CHAINED, chains
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.imported import bezier_points, entity_points
+from jjcad.core.errors import carry
 from jjcad.core.sketch.model import Arc, Circle, Ellipse, EllipseArc, Entity, Line, Sketch, SketchError
 
 log = logging.getLogger(__name__)
@@ -164,7 +165,7 @@ class _Writer:
         try:
             spans = bezier_spans(curve, BEZIER_MM)
         except ValueError as exc:
-            raise SketchError(f"{e.id} cannot be written: {exc}") from None
+            raise carry(SketchError(f"{e.id} cannot be written: {exc}"), exc) from None
         commands = [f"M {self.xy(spans[0][0])}"]
         for poles in spans:
             self.points += bezier_points(poles) if len(poles) in (3, 4) else list(poles)

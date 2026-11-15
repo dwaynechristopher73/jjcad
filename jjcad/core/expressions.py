@@ -36,6 +36,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
+from jjcad.core.errors import coded
 from jjcad.core.units import Unit
 
 LENGTH, ANGLE, PLAIN, TEXT = "mm", "deg", "", "text"
@@ -64,6 +65,8 @@ TEXT_RULE = "A Text parameter holds text in single quotes, as 'Hello', joined to
 
 class ExpressionError(ValueError):
     """A plain-English reason an expression cannot be read or evaluated."""
+
+    code = "expression.invalid"
 
 
 @dataclass(frozen=True)
@@ -474,7 +477,7 @@ def evaluate(text: str | tuple, names: Lookup | Mapping[str, Quantity] | None = 
             try:
                 q = lookup(name)
             except KeyError:
-                raise ExpressionError(f"{name} is not a parameter or dimension name") from None
+                raise coded(ExpressionError(f"{name} is not a parameter or dimension name"), "expression.name.unknown", params=[name]) from None
             if not isinstance(q, Quantity):
                 q = Quantity(float(q), LENGTH)
             return q

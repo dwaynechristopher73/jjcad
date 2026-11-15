@@ -16,6 +16,7 @@ from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from OCP.StdFail import StdFail_NotDone
 from OCP.TopoDS import TopoDS, TopoDS_Shape
 
+from jjcad.core.errors import coded
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
 
@@ -49,7 +50,7 @@ def make_box(length: float, width: float, height: float) -> OpResult:
     """
     for name, value in (("length", length), ("width", width), ("height", height)):
         if value <= 0:
-            raise ValueError(f"Box {name} must be positive, got {value}")
+            raise coded(ValueError(f"Box {name} must be positive, got {value}"), "feature.refused", params=[name])
     maker = BRepPrimAPI_MakeBox(length, width, height)
     maker.Build()
     shape = validate(maker.Shape(), "box")
@@ -66,9 +67,9 @@ def make_box(length: float, width: float, height: float) -> OpResult:
 
 def fillet(shape: TopoDS_Shape, edges: list[TopoDS_Shape], radius: float) -> OpResult:
     if radius <= 0:
-        raise ValueError(f"Fillet radius must be positive, got {radius}")
+        raise coded(ValueError(f"Fillet radius must be positive, got {radius}"), "feature.refused", params=["radius"])
     if not edges:
-        raise ValueError("Fillet needs at least one edge")
+        raise coded(ValueError("Fillet needs at least one edge"), "feature.refused", params=["edges"])
     maker = BRepFilletAPI_MakeFillet(shape)
     for edge in edges:
         maker.Add(radius, TopoDS.Edge_s(edge))

@@ -49,6 +49,8 @@ FALLBACK_MESSAGE = "Saved window layout could not be read, default layout used"
 class LayoutError(ValueError):
     """The saved layout file is missing fields, malformed or of another version."""
 
+    code = "ui.layout.invalid"
+
 
 @dataclass(frozen=True)
 class ScreenInfo:

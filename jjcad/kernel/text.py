@@ -39,6 +39,8 @@ DEFAULT_FONT = "Arial"
 class TextError(ValueError):
     """A plain-English reason the text cannot be built."""
 
+    code = "sketch.text.invalid"
+
 
 @dataclass(frozen=True)
 class Letters:

@@ -159,6 +159,8 @@ ORIGIN_PLANE_NAMES = ("XY", "XZ", "YZ")
 class SceneError(RuntimeError):
     """The OpenGL view could not be created (no display, no usable driver)."""
 
+    code = "viewer.scene"
+
 
 def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)

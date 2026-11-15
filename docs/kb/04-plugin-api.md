@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.18.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.19.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:282-283`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.17 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).
@@ -69,7 +69,14 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `PluginContext` | class | `jjcad.api` | Handed to ``Plugin.activate``; records ownership of every registration. |
 | `Feature` | class | `jjcad.core.document` | One step in the history. Subclasses are registered through the plugin API. |
 | `RegenContext` | class | `jjcad.core.document` | What a feature sees while executing. |
-| `RegenError` | class | `jjcad.core.document` |  |
+| `RegenError` | class | `jjcad.core.document` | A feature could not be rebuilt. The sentence names the feature and gives its cause's own words when the cause carries a code (``jjcad.core.errors``); a cause that carries none, the geometry kernel's above all, is said in a plain sentence and its text goes to ``detail`` and the log only (item E6a). The error's code, and what is at fault, are the cause's, with the feature first among the ids. |
+| `CommandError` | class | `jjcad.core.errors` | One refusal: see the module. ``params`` are the names of a command's parameters at fault, ``ids`` the stable ids of the entities at fault; ``detail`` is never shown on screen. |
+| `Fix` | class | `jjcad.core.errors` | A command that would mend a fault: its id, the values to run it with and the words for a button. |
+| `ERROR_CODES` | dict | `jjcad.api` |  |
+| `error_of` | function | `jjcad.core.errors` | Any exception as an error object (the module's three cases). |
+| `coded` | function | `jjcad.core.errors` | ``exc`` given a finer code than its class's, with what is at fault: ``raise coded(KeyError("..."), "feature.body.missing", ids=[body_id])``. The exception is returned, so its type and its sentence stay. |
+| `carry` | function | `jjcad.core.errors` | ``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault. |
+| `shown` | function | `jjcad.core.errors` | What a window shows for an exception it caught whole (``except Exception``): the exception's own words, or the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. An exception that carries no code still shows its own text here, as before item E6a, until item E6b codes every refusal. |
 | `Document` | class | `jjcad.core.document` |  |
 | `Body` | class | `jjcad.core.document` |  |
 | `Command` | class | `jjcad.core.commands` | One undoable step. ``do`` is all or nothing: one that raises leaves the document as it was, as the undo stack's way back and a redo tried again rely on (decision 203). |

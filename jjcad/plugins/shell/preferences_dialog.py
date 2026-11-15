@@ -17,7 +17,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.api import Session, Unit
+from jjcad.api import Session, Unit, shown
 from jjcad.plugins.shell.document_settings import UNIT_TYPES
 
 MENU_COMMAND = "app.profile_menu"
@@ -88,7 +88,7 @@ class PreferencesDialog(QWidget):
             self.session.preferences.set(PREFERENCE, Unit(self.default_units.currentData()).value)
             problem = self.session.preferences.save_error  # the file could not be written: kept for this run only
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
-            problem = str(exc)
+            problem = shown(exc)
         if problem:
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):

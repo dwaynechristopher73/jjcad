@@ -1221,3 +1221,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 16:29 gate full: passed, 2878 passed in 1018.31 s, 18.3 min (1.3 min of it the idle-input wait) (run 20261114-162908103781-33236)
 - 2026-11-14 17:00 gate full: passed, 2899 passed in 1016.05 s, 17.0 min (run 20261114-170032001343-35372)
 - 2026-11-14 17:01 pass E1a: 073e7f7, 44c8c84; full 2899 passed in 1016.05 s at 073e7f7; reviewer: One round: no blocker, 5 majors, notes. All five fixed test-first in 44c8c84 (two commands that save were classed read; three ways round the subset check; the validator's table lacked a plain number and bool-as-integer rows; the ten-second test judged one sample). Eleven notes taken in 44c8c84, three answered and two carried to E4 in S21. The golden remade on purpose. Full gate on the final tree 62615fb: 2899 passed in 1016.05 s; its pointer line reads a one-pixel move during the run.
+- 2026-11-14 18:21 gate full: passed, 2899 passed in 1037.16 s, 20.7 min (3.4 min of it the idle-input wait) (run 20261114-182112975109-34772)
+- 2026-11-14 18:23 gate quick: passed, 13 passed in 11.9 s, 0.3 min (run 20261114-182306460564-28592)
+- 2026-11-14 18:53 gate quick: passed, 13 passed in 10.18 s, 0.2 min (run 20261114-185310354318-13936)
+- 2026-11-14 18:54 gate quick: passed, 13 passed in 10.12 s, 0.2 min (run 20261114-185431703718-33888)
+- 2026-11-14 18:54 start E6a: started in session PP3

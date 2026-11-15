@@ -1,0 +1,201 @@
+"""Error objects (Phase 2.5 item E6a): a refusal is one object.
+
+A ``CommandError`` holds a dotted ``code`` from the catalogue, the plain sentence the user reads, the names of the
+parameters and the ids of the entities at fault, the commands that would fix it (``Fix``) and a ``detail`` that is for
+the log and a script only. ``error_of(exc)`` makes one from any exception:
+
+* an exception that carries a code keeps its own sentence. Every exception class of JJ CAD carries its class's general
+  code (``code = "sketch.refused"``); a raise site gives a finer one, with what is at fault, through ``coded``;
+* an exception of the geometry kernel (OCCT, through the ``OCP`` package) becomes ``internal.kernel`` with a plain
+  sentence, the kernel's own words going to ``detail`` and the log only: they never reach the screen;
+* any other exception is a fault of JJ CAD's own (or of an add-on that gave no code): ``internal.error``, a plain
+  sentence, its text in ``detail``.
+
+This module imports nothing of JJ CAD and no ``OCP``: the kernel, the solver and the core all use it, and a kernel
+exception is known by the package its class comes from.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, TypeVar
+
+SEVERITIES = ("error", "warning", "info")  # every refusal is an error today; a warning that leaves a feature built is Phase 4's
+KERNEL = "internal.kernel"
+INTERNAL = "internal.error"
+KERNEL_SENTENCE = "The geometry kernel could not make the shape."
+INTERNAL_SENTENCE = "JJ CAD met a fault of its own and could not finish. The log has the detail."
+
+# Every code with one line saying what it means, exported with the registry (``Registry.to_json``). A class's general
+# code comes first in its group; the finer ones under it are given at a raise site.
+CATALOGUE: dict[str, str] = {
+    "command.unavailable": "The command does not apply right now; its sentence says why.",
+    "command_line.invalid": "What was typed on the command line cannot be used.",
+    "export.curve.unwritable": "A curve could not be written in the file's format.",
+    "expression.invalid": "An expression, or a parameter's edit, was refused.",
+    "expression.name.unknown": "An expression names a parameter or dimension the design does not hold.",
+    "feature.body.missing": "A feature names a body that does not exist at its point in the history.",
+    "feature.element.missing": "A feature names a face, an edge or a vertex that no longer exists.",
+    "feature.parameter.unknown": "A feature names a parameter the design does not hold.",
+    "feature.refused": "A feature could not be built from its values.",
+    "file.format": "A design file could not be read or written.",
+    "geometry.invalid": "A shape failed the geometry check and could not be healed.",
+    "import.file.invalid": "A file could not be read as the drawing it was opened or inserted as.",
+    "import.step.cancelled": "A STEP file's read was cancelled.",
+    "import.step.failed": "A STEP file could not be imported.",
+    "import.step.read": "A STEP file could not be read, or held nothing usable.",
+    "import.svg.path": "An SVG path's data could not be read.",
+    INTERNAL: "JJ CAD met a fault of its own; the detail and the log say what.",
+    KERNEL: "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen.",
+    "plugin.load": "A plugin could not be loaded.",
+    "regen.failed": "A feature could not be rebuilt.",
+    "registry.unknown": "Something was asked of the registry under a name nothing registered.",
+    "sketch.refused": "The sketch refused an edit; its sentence says why.",
+    "sketch.solver.failed": "The sketch solver could not build a constraint or a reference.",
+    "sketch.text.invalid": "A sketch text cannot be built with its font, height or letters.",
+    "ui.layout.invalid": "A saved window layout is malformed or of another version.",
+    "viewer.scene": "The 3D view could not be created.",
+}
+
+E = TypeVar("E", bound=BaseException)
+
+
+@dataclass(frozen=True)
+class Fix:
+    """A command that would mend a fault: its id, the values to run it with and the words for a button."""
+
+    command: str
+    params: dict[str, Any] = field(default_factory=dict)
+    label: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"command": self.command, "params": dict(self.params), "label": self.label}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Fix:
+        return cls(str(data["command"]), dict(data.get("params", {})), str(data.get("label", "")))
+
+
+@dataclass(frozen=True)
+class CommandError:
+    """One refusal: see the module. ``params`` are the names of a command's parameters at fault, ``ids`` the stable
+    ids of the entities at fault; ``detail`` is never shown on screen."""
+
+    code: str
+    message: str
+    params: tuple[str, ...] = ()
+    ids: tuple[str, ...] = ()
+    fixes: tuple[Fix, ...] = ()
+    detail: str = ""
+    severity: str = "error"
+
+    def __post_init__(self) -> None:
+        if self.code not in CATALOGUE:
+            raise ValueError(f"{self.code!r} is not a code of the error catalogue")
+        if self.severity not in SEVERITIES:
+            raise ValueError(f"{self.severity!r} is not a severity: {', '.join(SEVERITIES)}")
+        for name in ("params", "ids", "fixes"):
+            object.__setattr__(self, name, tuple(getattr(self, name)))
+
+    def to_dict(self) -> dict[str, Any]:
+        """The error as JSON-ready data; ``from_dict`` reads it back equal."""
+        return {
+            "code": self.code,
+            "message": self.message,
+            "params": list(self.params),
+            "ids": list(self.ids),
+            "fixes": [fix.to_dict() for fix in self.fixes],
+            "detail": self.detail,
+            "severity": self.severity,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CommandError:
+        return cls(
+            str(data["code"]),
+            str(data["message"]),
+            tuple(str(p) for p in data.get("params", ())),
+            tuple(str(i) for i in data.get("ids", ())),
+            tuple(Fix.from_dict(f) for f in data.get("fixes", ())),
+            str(data.get("detail", "")),
+            str(data.get("severity", "error")),
+        )
+
+
+def coded(exc: E, code: str, *, params: Any = (), ids: Any = (), fixes: Any = (), detail: str = "") -> E:
+    """``exc`` given a finer code than its class's, with what is at fault: ``raise coded(KeyError("..."),
+    "feature.body.missing", ids=[body_id])``. The exception is returned, so its type and its sentence stay."""
+    if code not in CATALOGUE:
+        raise ValueError(f"{code!r} is not a code of the error catalogue")
+    exc.code = code  # type: ignore[attr-defined]
+    exc.error_params = tuple(params)  # type: ignore[attr-defined]
+    exc.error_ids = tuple(ids)  # type: ignore[attr-defined]
+    exc.error_fixes = tuple(fixes)  # type: ignore[attr-defined]
+    if detail:
+        exc.detail = detail  # type: ignore[attr-defined]
+    return exc
+
+
+def carry(exc: E, source: BaseException) -> E:
+    """``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault."""
+    code = code_of(source)
+    if code is None:
+        return exc
+    return coded(
+        exc,
+        code,
+        params=getattr(source, "error_params", ()),
+        ids=getattr(source, "error_ids", ()),
+        fixes=getattr(source, "error_fixes", ()),
+        detail=str(getattr(source, "detail", "") or ""),
+    )
+
+
+def code_of(exc: BaseException) -> str | None:
+    """The catalogue code ``exc`` carries, its own or its class's; None for an exception that carries none."""
+    code = getattr(exc, "code", None)  # other libraries' exceptions have a ``code`` too (an exit status, an HTTP status)
+    return code if isinstance(code, str) and code in CATALOGUE else None
+
+
+def is_kernel_failure(exc: BaseException) -> bool:
+    """True for an exception the geometry kernel raised: OCCT's failures reach Python as classes of the ``OCP``
+    package (``OCP.OCP.Standard.Standard_Failure``, ``OCP.OCP.StdFail.StdFail_NotDone``, ...), each a direct child of
+    ``Exception`` (measured, item E6a)."""
+    return type(exc).__module__.split(".")[0] == "OCP"
+
+
+def text_of(exc: BaseException) -> str:
+    """The exception's own words; a ``KeyError`` prints its text in quotes, so its first argument is read."""
+    if isinstance(exc, KeyError) and exc.args:
+        return str(exc.args[0])
+    return str(exc)
+
+
+def error_of(exc: BaseException) -> CommandError:
+    """Any exception as an error object (the module's three cases)."""
+    code = code_of(exc)
+    if code is not None:
+        return CommandError(
+            code,
+            text_of(exc),
+            getattr(exc, "error_params", ()),
+            getattr(exc, "error_ids", ()),
+            getattr(exc, "error_fixes", ()),
+            str(getattr(exc, "detail", "") or ""),
+        )
+    words = f"{type(exc).__name__}: {text_of(exc)}"
+    if is_kernel_failure(exc):
+        return CommandError(KERNEL, KERNEL_SENTENCE, detail=words)
+    return CommandError(INTERNAL, INTERNAL_SENTENCE, detail=words)
+
+
+def shown(exc: BaseException) -> str:
+    """What a window shows for an exception it caught whole (``except Exception``): the exception's own words, or
+    the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. An exception
+    that carries no code still shows its own text here, as before item E6a, until item E6b codes every refusal."""
+    return error_of(exc).message if is_kernel_failure(exc) else text_of(exc)
+
+
+def catalogue() -> list[dict[str, str]]:
+    """The catalogue as the registry exports it: ``[{"code", "meaning"}]``, sorted by code."""
+    return [{"code": code, "meaning": CATALOGUE[code]} for code in sorted(CATALOGUE)]

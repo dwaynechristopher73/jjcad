@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple
 
+from jjcad.core.errors import coded
+
 
 class Clamped(NamedTuple):
     poles: list[tuple[float, float]]
@@ -141,7 +143,7 @@ def control_form(curve: Any) -> ControlForm:
             spline = spline.Copy()
             spline.Segment(first, last)  # clamped at the domain's ends: the same curve
     except Exception as exc:  # noqa: BLE001 - OCCT's Standard_Failure
-        raise ValueError(f"OCCT could not write the curve as a spline: {exc}") from None
+        raise coded(ValueError("its curve could not be turned into a spline"), "export.curve.unwritable", detail=f"{type(exc).__name__}: {exc}") from None
     flat: list[float] = []
     for i in range(1, spline.NbKnots() + 1):
         flat += [spline.Knot(i)] * spline.Multiplicity(i)
@@ -220,7 +222,7 @@ def bezier_spans(curve: Any, tolerance: float) -> list[list[tuple[float, float]]
     except ValueError:
         raise
     except Exception as exc:  # noqa: BLE001 - OCCT's Standard_Failure
-        raise ValueError(f"OCCT could not write the curve as Bezier curves: {exc}") from None
+        raise coded(ValueError("its curve could not be turned into Bezier curves"), "export.curve.unwritable", detail=f"{type(exc).__name__}: {exc}") from None
     if not out:
         raise ValueError("the curve has no span to write")
     return out

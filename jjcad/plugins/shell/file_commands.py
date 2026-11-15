@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from jjcad.api import Session
+from jjcad.api import Session, shown
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImportJob
 from jjcad.kernel.step import is_step_path
@@ -202,7 +202,7 @@ def save_failure_text(path: str, exc: BaseException) -> str:
         if getattr(exc, "errno", None) == 28:
             reason = "The disk is full."
     else:
-        reason = str(exc)
+        reason = shown(exc)
     return f"Could not save {name}.\n\n{reason}"
 
 

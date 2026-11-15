@@ -22,6 +22,7 @@ from jjcad.core.commands import (
     UndoStack,
 )
 from jjcad.core.document import Document, Feature, RegenError
+from jjcad.core.errors import coded
 from jjcad.core.expressions import ExpressionError
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -40,9 +41,9 @@ class Reads(Feature):
         name = self.params["name"]
         value = next((m.value for m in ctx.document.model_parameters() if m.name == name), None)
         if value is None:
-            raise KeyError(f"Unknown parameter {name!r}")
+            raise coded(KeyError(f"Unknown parameter {name!r}"), "feature.parameter.unknown", params=[name])  # as RegenContext.resolve
         if value > self.params["limit"]:
-            raise ValueError(f"{name} is past {self.params['limit']}")
+            raise coded(ValueError(f"{name} is past {self.params['limit']}"), "feature.refused", params=[name])  # its own words, by its code (E6a)
 
 
 @pytest.fixture

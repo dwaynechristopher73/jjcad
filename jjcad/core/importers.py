@@ -54,9 +54,13 @@ WORKER_FLAG = "--step-worker"
 class StepImportError(RuntimeError):
     """The file could not be imported; the message is for the user."""
 
+    code = "import.step.failed"
+
 
 class StepImportCancelled(StepImportError):
     """The user cancelled the read; the worker was stopped."""
+
+    code = "import.step.cancelled"
 
 
 POLL_S = 0.1  # how often a running worker is checked for completion, cancel and the time limit

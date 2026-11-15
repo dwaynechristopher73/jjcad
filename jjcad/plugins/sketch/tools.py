@@ -64,6 +64,7 @@ from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.hittest import pixels_per_mm
+from jjcad.core.errors import shown
 from jjcad.core.sketch.model import Arc, Line
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
@@ -439,7 +440,7 @@ class SketchTool:
         try:
             self.boxes.tab(forward)
         except Exception as exc:  # noqa: BLE001 - a plain message, the box stays
-            self._refuse_box(f"{self.boxes.field(self.boxes.active).label}: {exc}")
+            self._refuse_box(f"{self.boxes.field(self.boxes.active).label}: {shown(exc)}")
         self.boxes_changed()
 
     def box_enter(self) -> None:
@@ -454,7 +455,7 @@ class SketchTool:
         try:
             self.boxes.commit()
         except Exception as exc:  # noqa: BLE001 - the message names the box
-            self._refuse_box(str(exc))
+            self._refuse_box(shown(exc))
             self.boxes_changed()
             return
         self.refresh()
@@ -476,7 +477,7 @@ class SketchTool:
         try:
             self.boxes.check()
         except Exception as exc:  # noqa: BLE001
-            self._refuse_box(str(exc))
+            self._refuse_box(shown(exc))
             return False
         return True
 

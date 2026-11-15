@@ -26,6 +26,7 @@ from typing import Any
 from PySide6.QtCore import QPoint
 
 from jjcad.core.commands import SetParameterExpression
+from jjcad.core.errors import error_of
 from jjcad.core.expressions import ExpressionError, split_assignment
 from jjcad.core.sketch.dimension_display import is_expression, value_text
 from jjcad.core.sketch.model import SketchError
@@ -181,9 +182,9 @@ class DimensionValueBox:
             if made_parameter:
                 self.session.do_undo()  # the parameter was made for this dimension; a refused set takes it back
             message = str(exc)
-            if "is not a parameter or dimension name" in message:
-                name = message.split(" is not a parameter", 1)[0]
-                message = UNKNOWN_NAME.format(name=name)
+            fault = error_of(exc)
+            if fault.code == "expression.name.unknown" and fault.params:
+                message = UNKNOWN_NAME.format(name=fault.params[0])
             self._status(message)
             if self.box is not None:
                 self.box.selectAll()

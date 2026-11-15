@@ -20,6 +20,8 @@ RETRY_TOLERANCES = (1e-6, 1e-5, 1e-4)
 class InvalidGeometryError(RuntimeError):
     """Raised when a shape fails validation even after healing."""
 
+    code = "geometry.invalid"
+
 
 def is_valid(shape: TopoDS_Shape) -> bool:
     if shape.IsNull():

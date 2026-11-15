@@ -197,7 +197,8 @@ def test_escape_keeps_the_measured_value_a_unit_a_name_an_expression_and_name_eq
     settle(qtbot, canvas)
     assert box.isVisible(), "an unknown name must keep the box open"
     message = full_status(window)
-    assert message.startswith("foo is not a parameter or dimension name"), message
+    # the whole sentence, the box's own advice after the evaluator's words: the box knows the refusal by its code (E6a)
+    assert message == "foo is not a parameter or dimension name. Type a value, a dimension's name or Name=value to make a parameter", message
     assert box.selectedText() == box.text()  # ready to be replaced
     type_text(qtbot, "d1 / 2")
     focused_key(qtbot, Qt.Key.Key_Return)

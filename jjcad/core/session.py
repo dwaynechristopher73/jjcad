@@ -42,6 +42,8 @@ class CommandDisabled(RuntimeError):
     """A command was invoked while its ``enabled`` check says it does not
     apply; the message is the plain-English reason for the user."""
 
+    code = "command.unavailable"
+
 
 class Session:
     def __init__(self, registry: Registry | None = None, document: Document | None = None) -> None:

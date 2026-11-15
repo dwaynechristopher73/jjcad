@@ -38,6 +38,8 @@ class StepReadError(RuntimeError):
     ``str(error)`` is plain English for the user; ``detail`` carries the
     reader's own status or reasons for the log."""
 
+    code = "import.step.read"
+
     def __init__(self, message: str, detail: str = "") -> None:
         super().__init__(message)
         self.detail = detail

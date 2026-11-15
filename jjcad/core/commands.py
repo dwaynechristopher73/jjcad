@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.document import Document, Feature, RegenError
+from jjcad.core.errors import carry, error_of
 from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, number_text, parse, pin_units, rename_in_expression, unit_kind
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
@@ -270,10 +271,11 @@ def _regenerate_or_refuse(document: Document, what: str, restore: Callable[[], N
     except (ExpressionError, RegenError) as exc:
         _put_back(document, restore)
         if isinstance(exc, ExpressionError):
-            raise ExpressionError(str(exc)) from None
-        if gone and isinstance(exc.cause, KeyError) and exc.cause.args == (f"Unknown parameter {gone!r}",):
-            raise ExpressionError(f"{what}: {reader.format(feature=exc.feature.name)}") from None
-        raise ExpressionError(f"{what}: {exc}") from None
+            raise carry(ExpressionError(str(exc)), exc) from None
+        fault = error_of(exc)
+        if gone and fault.code == "feature.parameter.unknown" and gone in fault.params:
+            raise carry(ExpressionError(f"{what}: {reader.format(feature=exc.feature.name)}"), exc) from None
+        raise carry(ExpressionError(f"{what}: {exc}"), exc) from None  # the feature's code and what is at fault stay with the refusal
 
 
 def _new_errors(document: Document, trial: dict[str, dict[str, Any]], name: str) -> str | None:

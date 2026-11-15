@@ -34,6 +34,8 @@ _ALIAS = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 class CommandLineError(ValueError):
     """What was typed cannot be used; the message is for the user."""
 
+    code = "command_line.invalid"
+
 
 @dataclass(frozen=True)
 class Typed:
