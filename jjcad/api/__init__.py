@@ -430,6 +430,27 @@ Version history:
            a command that has an ``execute`` and no dialog or sketch
            tool at once, on its defaults, raising ``CommandRefused`` for
            a refusal, which the window shows in the status bar.
+    1.23.0 Phase 2.5 item E3b: the record of commands.
+           ``Session.journal`` (a ``Journal``) writes one JSON line
+           for each committed step of the open design to a file of
+           its own in JJ CAD's own folder (``<data
+           folder>/journal/<stamp>-<n>.jsonl``, never beside a
+           design): the command, its version, the values it ran
+           with, who asked, the ids it changed, the undo depth and
+           the error's code (``JOURNAL_SCHEMA``, ``jjcad.journal/1``;
+           the table is ``jjcad/core/journal.py``'s docstring). A
+           transaction is one line holding its steps; an undo and a
+           redo are lines; a step pushed outside ``execute`` is a
+           line marked ``untyped`` with its undo label. The commands
+           ``history.list`` (the steps between two points, ``after``
+           and ``upto``) and ``history.diff`` (the ids changed
+           between them, net of what was added and then removed),
+           both of class read. ``replay(session, lines)`` runs a
+           record on a session and raises ``JournalError`` where the
+           two part; ``read_journal(path)`` reads a record file;
+           ``net_changed(lines, after, upto)``. ``UndoStack.depth``.
+           The codes ``history.replay.failed``,
+           ``history.replay.untyped`` and ``history.unavailable``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -466,6 +487,8 @@ from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
 from jjcad.core.execute import Changed, CommandRefused, ExecuteContext, Result
 from jjcad.core.handles import Handle, Resolution, resolve
+from jjcad.core.journal import JOURNAL_SCHEMA, Journal, JournalError, Replayed, net_changed, replay
+from jjcad.core.journal import read as read_journal
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
     KINDS,
@@ -510,7 +533,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.22.0"
+API_VERSION = "1.23.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -542,6 +565,13 @@ __all__ = [
     "state_dump",
     "state_diff",
     "STATE_SCHEMA",
+    "JOURNAL_SCHEMA",
+    "Journal",
+    "JournalError",
+    "Replayed",
+    "net_changed",
+    "replay",
+    "read_journal",
     "registry_json",
     "command_record",
     "REGISTRY_SCHEMA",

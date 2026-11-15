@@ -53,6 +53,13 @@ def crashes_dir() -> Path:
     return d
 
 
+def journal_dir() -> Path:
+    """Where the records of commands are kept (``jjcad.core.journal``): JJ CAD's own folder, never a design's."""
+    d = app_data_dir() / "journal"
+    d.mkdir(exist_ok=True)
+    return d
+
+
 def user_plugins_dir() -> Path:
     d = app_data_dir() / "plugins"
     d.mkdir(exist_ok=True)

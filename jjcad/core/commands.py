@@ -163,6 +163,11 @@ class UndoStack:
         return command
 
     @property
+    def depth(self) -> int:
+        """How many steps are done and can be undone."""
+        return len(self._undo)
+
+    @property
     def can_undo(self) -> bool:
         return bool(self._undo)
 

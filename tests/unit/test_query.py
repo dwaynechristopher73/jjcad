@@ -70,8 +70,8 @@ def value_of(session, command_id, params=None):
 
 
 def test_the_four_queries_are_read_operations_that_need_no_window_and_stay_out_of_the_search(session):
-    specs = [spec for spec in session.registry.commands() if spec.owner == "query"]
-    assert tuple(spec.id for spec in specs) == QUERIES
+    specs = [spec for spec in session.registry.commands() if spec.owner == "query" and spec.id.startswith("query.")]  # history.list and
+    assert tuple(spec.id for spec in specs) == QUERIES  # history.diff are the plugin's too (item E3b, tests/unit/test_journal.py)
     assert session.registry.validate() == []
     for spec in specs:
         assert (spec.permission, spec.kind, spec.hidden) == ("read", "operation", True), spec.id

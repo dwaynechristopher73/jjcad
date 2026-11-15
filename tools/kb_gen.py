@@ -127,6 +127,8 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "query.measure": ("the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated", "BUILT (JJ CAD addition)"),
     "query.snapshot": ("none: the state dump as a typed command (Phase 2.5 item E7)", "BUILT (JJ CAD addition)"),
     "query.diff": ("none: what changed between two snapshots (Phase 2.5 item E7)", "BUILT (JJ CAD addition)"),
+    "history.list": ("none: the steps of the record of commands between two points (Phase 2.5 item E3b)", "BUILT (JJ CAD addition)"),
+    "history.diff": ("none: the ids changed between two points of the record of commands (Phase 2.5 item E3b)", "BUILT (JJ CAD addition)"),
     # sketch: entering and leaving
     "sketch.create": ("Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),
     "sketch.finish": ("Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),

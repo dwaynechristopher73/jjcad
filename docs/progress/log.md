@@ -1281,3 +1281,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 12:05 pass M-R5: 1eb4c4f, 0f42913; full 2998 passed in 1029.39 s at 1eb4c4f; reviewer: One round: FINDINGS, no blocker, 1 major, eight notes. The major (a name could take another session's transcript: an id matched from any length, a later title-less session by its first message, the one started last taken of several) fixed test first in 0f42913: an id from eight characters, a kept title before a first message, more than one left refused. Five notes taken in 0f42913 (the repository's own .gate for a CSV; the line's pattern in verify_report.py so the commit guard runs no other tool; a subagent's line in the session's own file in the fixture; the command line's row tested through main; --since and --project tested); three answered in S39. Full gate on the final tree 4960fc5: 2998 passed in 1029.39 s, the pointer where it was.
 - 2026-11-15 12:08 gate quick: passed, 162 passed in 85.71 s, 1.6 min (run 20261115-120858566888-2576)
 - 2026-11-15 12:09 method M6 (session PP5, a0d71f3): Before: the weekly digest's lessons came from four repositories, SolidCraft's issues first (of the 241 lesson lines issue #3 shows, 231 were SolidCraft's and 10
+- 2026-11-15 12:38 gate full: passed, 3001 passed in 1030.13 s, 17.2 min (run 20261115-123807612992-24976)
+- 2026-11-15 12:39 gate quick: passed, 13 passed in 12.7 s, 0.3 min (run 20261115-123920342181-26768)
+- 2026-11-15 14:59 gate quick: passed, 13 passed in 10.58 s, 0.3 min (run 20261115-145956322864-32668)
+- 2026-11-15 15:00 gate quick: passed, 13 passed in 10.35 s, 0.2 min (run 20261115-150040897184-32504)
+- 2026-11-15 15:01 start E3b: started in session PP6

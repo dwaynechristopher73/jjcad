@@ -30,6 +30,31 @@ def pytest_collection_modifyitems(config, items):
     deselect(config, items)
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    """Replay parity (Phase 2.5 item E3b, ``tests/replay_parity.py``): once a UI test's body has passed, and while
+    its window is still open, the steps its session's record of commands holds since the test began are replayed
+    with no window and the two state dumps compared. A test whose record holds a step made outside ``execute`` is
+    counted, not compared; the count is printed at the run's end."""
+    from tests import replay_parity
+
+    session = item.funcargs.get("session")
+    mark = replay_parity.begin(session)
+    result = yield  # a test that failed raises here: there is nothing to compare
+    try:
+        replay_parity.end(session, mark, item.nodeid)
+    except replay_parity.ParityError as exc:
+        pytest.fail(str(exc), pytrace=False)
+    return result
+
+
+def pytest_terminal_summary(terminalreporter):
+    from tests import replay_parity
+
+    if replay_parity.compared or replay_parity.not_compared:
+        terminalreporter.write_line(replay_parity.summary())
+
+
 @pytest.fixture(autouse=True)
 def modal_watchdog(qapp):
     """Every UI test runs under the modal watchdog (chunk 4 item 6): a modal

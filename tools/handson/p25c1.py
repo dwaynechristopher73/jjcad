@@ -15,6 +15,7 @@ at full size before its golden is promoted.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 import traceback
@@ -24,12 +25,19 @@ import pyautogui
 
 from handson import p2c5
 from handson.driver import App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, unguard_input
-from handson.p2c4 import press, typed
-from handson.p2c6 import GateRun, canvas_count, clear_steps, earlier_run, merged, new_document
+from handson.p2c4 import draw_line, press, typed
+from handson.p2c6 import GateRun, canvas_count, clear_steps, dimension_at, earlier_run, merged, new_document, sketch_on_xy
 
 OUT_DIR = OUT_ROOT / "p25c1"
 TITLE = "Phase 2.5 (p25c1, the engine foundations' UI steps)"
 STEPS = [
+    (
+        1,
+        "E3b: in a new design a sketch on XY, the bracket drawn (six lines closed into an L) and dimensioned (its width and its height), then Ctrl+Z and "
+        "Ctrl+Y. The record of commands, a file in JJ CAD's own folder, holds one line for each step in the order of the clicks: the sketch added and "
+        "entered, each line, each dimension, the undo and the redo, each naming the step it took back or did again; rebuilt from the record, the undo "
+        "list is the one the app holds. A sketch tool's line is marked untyped until items E5b and E5c, which add the replay with no window.",
+    ),
     (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
@@ -39,6 +47,7 @@ STEPS = [
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
+    1: "E3b: the bracket drawn and dimensioned; the record of commands line by line",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -56,6 +65,120 @@ def is_model(colour) -> bool:
     line or the sketch's blue; as p2c6b's ``model_drawn`` reads it). The ViewCube's faces are the same colour, so a
     count is judged against the empty view's (the first run of step 15 counted 1227 with no body)."""
     return min(colour) >= 100 and colour[0] <= colour[1] <= colour[2] and colour[2] - colour[0] <= 40
+
+
+BRACKET = [(-45, 10), (-5, 10), (-5, 25), (-30, 25), (-30, 50), (-45, 50), (-45, 10)]  # an L, 40 x 40 mm, its legs 15 wide
+
+
+def record_of(run: Run) -> tuple[Path | None, list[dict]]:
+    """The open design's record of commands as it is on disk: the newest file of the script's own data folder
+    (``<data folder>/journal/<stamp>-<n>.jsonl``, item E3b) and its lines, the header first."""
+    folder = run.app.data_dir / "journal"
+    files = sorted(folder.glob("*.jsonl"), key=lambda path: (path.stem.rsplit("-", 1)[0], int(path.stem.rsplit("-", 1)[1]))) if folder.is_dir() else []
+    if not files:
+        return None, []
+    return files[-1], [json.loads(text) for text in files[-1].read_text(encoding="utf-8").splitlines() if text.strip()]
+
+
+def undo_lists(steps: list[dict]) -> tuple[list, list]:
+    """The undo and redo lists as the record tells them, oldest first: a step that raised the undo depth by its label
+    (None for a command run through execute, whose line holds its id and not its undo label), an undo and a redo
+    moving the last one across; a line that left the depth as it was (a sketch entered, a save) is no undo step."""
+    done: list = []
+    redo: list = []
+    for line in steps:
+        if line.get("ok") is False:
+            continue
+        if line.get("command") == "edit.undo" and done:
+            redo.append(done.pop())
+        elif line.get("command") == "edit.redo" and redo:
+            done.append(redo.pop())
+        elif line.get("undo_depth", 0) > len(done):
+            done.append(line.get("label") if line.get("untyped") else None)
+            redo.clear()
+    return done, redo
+
+
+def step_1(run: Run) -> None:
+    r = run.begin(
+        "1", "Ctrl+N; a sketch on XY; L: the bracket's six lines; D: its width 40 and its height 40; Ctrl+Z; Ctrl+Y; the record of commands read", STEP_TEXT[1]
+    )
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 80):
+        return
+    draw_line(run, BRACKET)
+    width, _reading = dimension_at(run, [(-25, 10)], (-25, 3), "40")
+    height, _reading = dimension_at(run, [(-45, 30)], (-53, 30), "40")
+    if width is None or height is None:
+        run.fail(r, "no_dimension", f"a dimension was not made (width {width}, height {height})")
+        return
+    run.rest()
+    run.view(
+        r,
+        "step_01_bracket",
+        "The bracket drawn and dimensioned: six lines closed into an L (its profile filled), a 40 along its bottom line and a 40 along its left line.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    before = run.app.state().get("undo") or {}
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.8)
+    run.rest()
+    run.view(
+        r,
+        "step_01_undone",
+        "Ctrl+Z: the last step is taken back, the 40 typed into the left line's dimension: it reads the length as drawn again (40.093), "
+        "the bracket and the bottom line's 40 as they were.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    undone = run.app.state().get("undo") or {}
+    pyautogui.hotkey("ctrl", "y")
+    time.sleep(0.8)
+    run.rest()
+    after = run.app.state().get("undo") or {}
+    r.check(
+        undone.get("depth") == (before.get("depth") or 0) - 1 and after.get("labels") == before.get("labels") and after.get("redo_depth") == 0,
+        f"Ctrl+Z took one step back and Ctrl+Y did it again (undo depth {before.get('depth')}, {undone.get('depth')}, {after.get('depth')})",
+    )
+    path, lines = record_of(run)
+    if path is None or not lines:
+        run.fail(r, "no_record", f"no record of commands in the script's data folder ({run.app.data_dir / 'journal'})")
+        return
+    header, steps = lines[0], lines[1:]
+    r.check(
+        header.get("journal") == "jjcad.journal/1" and (header.get("design") or {}).get("start") == "new" and (header.get("design") or {}).get("path") is None,
+        f"the record is {path.name} in JJ CAD's own folder and its first line says how the design began ({header.get('journal')}, {header.get('design')})",
+    )
+    r.check([line.get("seq") for line in steps] == list(range(1, len(steps) + 1)), f"its steps are numbered from 1 with none missing ({len(steps)} lines)")
+    labels = [line.get("label") for line in steps if line.get("untyped")]
+    r.check(labels[:2] == ["Add Sketch1", "Edit Sketch1"], f"the click on the XY square is its first two lines: the sketch added, then entered ({labels[:2]})")
+    told, told_redo = undo_lists(steps)
+    r.check(
+        told == after.get("labels") and told_redo == (after.get("redo_labels") or []),
+        f"read line by line, the record gives the undo list the app holds: each click that drew or dimensioned is one line with its undo label ({told})",
+    )
+    drawn = [label for label in told if label and "line" in label.lower()]
+    r.check(len(drawn) == 6, f"six of them are the bracket's six lines, one for each click that ended a line ({drawn})")
+    last_two = steps[-2:]
+    target = max((line["seq"] for line in steps[:-2] if line.get("undo_depth") == before.get("depth")), default=None)
+    r.check(
+        [line.get("command") for line in last_two] == ["edit.undo", "edit.redo"] and last_two[0].get("undoes") == target and last_two[1].get("redoes") == target,
+        f"Ctrl+Z and Ctrl+Y are the last two lines and name the step they took back and did again (step {target}: "
+        f"{[(line.get('command'), line.get('undoes', line.get('redoes'))) for line in last_two]})",
+    )
+    untyped = [line for line in steps if line.get("untyped")]
+    r.check(
+        len(untyped) == len(steps) - 2 and all(line.get("source") is None and line.get("command") is None for line in untyped),
+        f"every line of a sketch tool is marked untyped and names no command ({len(untyped)} of {len(steps)} lines; the two others are the undo and the redo)",
+    )
+    design = (run.app.state().get("document") or {}).get("path")
+    r.check(design is None and path.parent == run.app.data_dir / "journal", f"the design has no file and the record is not beside one ({path.parent})")
+    r.note(
+        "Item E3b: every committed step is one JSON line of the design's record (jjcad/core/journal.py). The sketch's tools still run outside execute, so "
+        "each of their lines is marked untyped with its undo label: the record says what it cannot replay. Items E5b and E5c move the create tools, the "
+        "constraints and the dimensions onto execute; from then this step also replays the record with no window and compares the two state dumps. "
+        "tests/unit/test_journal.py holds the record's lines, history.list, history.diff and the replay for the commands that are typed today."
+    )
 
 
 def step_15(run: Run) -> None:
@@ -126,7 +249,7 @@ def step_15(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {15: step_15}
+SAMPLE_STEPS = {1: step_1, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -3742,7 +3742,12 @@
    "chunk": "phase-2-5",
    "title": "The record of commands, history.list and history.diff",
    "spec": "docs/specs/phase-2-5.md#e3b",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP6"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "id": "E4",

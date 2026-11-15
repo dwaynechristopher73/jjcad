@@ -1,6 +1,7 @@
-"""The typed records of the query plugin's commands (Phase 2.5 item E7; API 1.21): each one's parameters and what it
-answers with, in the schema subset ``jjcad.core.schema`` checks. All four are of class ``read``: none changes the
-design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres."""
+"""The typed records of the query plugin's commands (Phase 2.5 items E7 and E3b; API 1.21 and 1.23): each one's
+parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All six are of class
+``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes
+cubic millimetres."""
 
 from __future__ import annotations
 
@@ -123,9 +124,47 @@ DIFF_RESULT = _object(
     ("added", "removed", "changed"),
 )
 
+_IDS = {"type": "array", "items": _TEXT}
+_POINTS = {
+    "after": {"type": "integer", "minimum": 0, "default": 0, "description": "The point to start after: a step's seq, or 0 for the design's start."},
+    "upto": {"type": "integer", "minimum": 0, "description": "The point to stop at: a step's seq; the last step when left out."},
+}
+_POINTS_BACK = {
+    "after": {"type": "integer", "minimum": 0, "description": "The point the answer starts after."},
+    "upto": {"type": "integer", "minimum": 0, "description": "The point the answer stops at."},
+}
+HISTORY_LIST_RESULT = _object(
+    {
+        "steps": _list(
+            {"type": "object", "format": "data", "description": "One line of the record (jjcad.journal/1; its table is jjcad/core/journal.py's docstring)."},
+            "The steps between the two points, oldest first: each with its seq, when, who asked, the command, its version and values, whether it was done, the ids it changed, the undo depth after it and the error's code.",
+        ),
+        **_POINTS_BACK,
+        "last": {"type": "integer", "minimum": 0, "description": "The seq of the design's last step; 0 when it has none."},
+        "file": {**_TEXT, "description": "The record's file in JJ CAD's own folder; empty until the design has a step."},
+    },
+    ("steps", "after", "upto", "last", "file"),
+)
+HISTORY_DIFF_RESULT = _object(
+    {
+        "added": {**_IDS, "description": "The ids the design holds at the later point and not at the earlier one (feature:Box1, Body1, parameter:L, Sketch1/L1)."},
+        "removed": {**_IDS, "description": "The ids it held at the earlier point and no longer holds."},
+        "modified": {**_IDS, "description": "The ids it holds at both whose content changed."},
+        "untyped": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1},
+            "description": "The steps in between, by seq, whose changes the record does not know (made outside execute); the answer is whole only when this is empty.",
+        },
+        **_POINTS_BACK,
+    },
+    ("added", "removed", "modified", "untyped", "after", "upto"),
+)
+
 RECORDS: dict[str, dict[str, Any]] = {
     "query.summary": record("operation", "read", "design", result=SUMMARY_RESULT),
     "query.measure": record("operation", "read", "design", params=MEASURE_PARAMS, result=MEASURE_RESULT),
     "query.snapshot": record("operation", "read", "design", params=SNAPSHOT_PARAMS, result=_SNAPSHOT),
     "query.diff": record("operation", "read", params=DIFF_PARAMS, result=DIFF_RESULT),
+    "history.list": record("operation", "read", "design", params=_object(_POINTS), result=HISTORY_LIST_RESULT),
+    "history.diff": record("operation", "read", "design", params=_object(_POINTS), result=HISTORY_DIFF_RESULT),
 }

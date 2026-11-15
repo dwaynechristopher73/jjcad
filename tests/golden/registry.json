@@ -1,5 +1,5 @@
 {
- "api": "1.22.0",
+ "api": "1.23.0",
  "commands": [
   {
    "category": "Profile",
@@ -359,6 +359,172 @@
     "type": "object"
    },
    "shortcut": "Ctrl+/",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "history.diff",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Changes Between Steps",
+   "needs": [
+    "design"
+   ],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "default": 0,
+      "description": "The point to start after: a step's seq, or 0 for the design's start.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "upto": {
+      "description": "The point to stop at: a step's seq; the last step when left out.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "added": {
+      "description": "The ids the design holds at the later point and not at the earlier one (feature:Box1, Body1, parameter:L, Sketch1/L1).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "after": {
+      "description": "The point the answer starts after.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "modified": {
+      "description": "The ids it holds at both whose content changed.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "removed": {
+      "description": "The ids it held at the earlier point and no longer holds.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "untyped": {
+      "description": "The steps in between, by seq, whose changes the record does not know (made outside execute); the answer is whole only when this is empty.",
+      "items": {
+       "minimum": 1,
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "upto": {
+      "description": "The point the answer stops at.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "added",
+     "removed",
+     "modified",
+     "untyped",
+     "after",
+     "upto"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "history.list",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Record of Commands",
+   "needs": [
+    "design"
+   ],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "default": 0,
+      "description": "The point to start after: a step's seq, or 0 for the design's start.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "upto": {
+      "description": "The point to stop at: a step's seq; the last step when left out.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The point the answer starts after.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "file": {
+      "description": "The record's file in JJ CAD's own folder; empty until the design has a step.",
+      "type": "string"
+     },
+     "last": {
+      "description": "The seq of the design's last step; 0 when it has none.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "steps": {
+      "description": "The steps between the two points, oldest first: each with its seq, when, who asked, the command, its version and values, whether it was done, the ids it changed, the undo depth after it and the error's code.",
+      "items": {
+       "description": "One line of the record (jjcad.journal/1; its table is jjcad/core/journal.py's docstring).",
+       "format": "data",
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "upto": {
+      "description": "The point the answer stops at.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "steps",
+     "after",
+     "upto",
+     "last",
+     "file"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
    "version": 1
   },
   {
@@ -4254,6 +4420,18 @@
   {
    "code": "handle.suppressed",
    "meaning": "A handle names something whose feature is suppressed."
+  },
+  {
+   "code": "history.replay.failed",
+   "meaning": "A record of commands could not be replayed: a step failed, changed other ids than the record says, or was recorded by another version of its command."
+  },
+  {
+   "code": "history.replay.untyped",
+   "meaning": "A record of commands holds a step made outside execute, which a replay cannot run."
+  },
+  {
+   "code": "history.unavailable",
+   "meaning": "The record of commands could not be written or read; its sentence says why."
   },
   {
    "code": "import.file.invalid",

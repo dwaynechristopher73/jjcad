@@ -29,6 +29,7 @@ from jjcad.core import execute, fileformat, importers, logging_setup, state
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, error_of
 from jjcad.core.execute import Changed, Result
+from jjcad.core.journal import NOTHING, Journal
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
@@ -66,6 +67,7 @@ class Transaction:
         self.changed = Changed()
         self.parent: Transaction | None = None
         self._held: dict[str, Any] = {}
+        self._entry: Any = None  # its line in the record of commands, in the making (item E3b)
 
     @property
     def previewing(self) -> bool:
@@ -99,6 +101,7 @@ class Transaction:
         if self.parent is None:
             session._held_events = []
         session.active_transaction = self
+        self._entry = session.journal.begin_transaction(self.label, self.preview)
         return self
 
     def __exit__(self, exc_type: Any, exc: BaseException | None, traceback: Any) -> bool:
@@ -121,10 +124,13 @@ class Transaction:
                     log.exception("What %s changed could not be read", self.label or "the transaction")
                     self.fail(error_of(fault))
             if self.ok and not self.preview:
+                folded = None
                 if self.parent is None:
-                    session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
-                    for event in events:
-                        session.notify(event)
+                    folded = session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
+                # its line is written before the window hears of it
+                session.journal.end_transaction(self._entry, True, None, self.changed, folded, session.undo.depth)
+                for event in events if self.parent is None else []:
+                    session.notify(event)
                 return False
             session.undo.rollback(held["mark"])
         except Exception:
@@ -133,6 +139,8 @@ class Transaction:
             raise
         finally:
             session.undo.release()
+            # taken back (a kept one's line is written already): a failed transaction is a line that changed nothing
+            session.journal.end_transaction(self._entry, False, self.error, None, None, session.undo.depth)
         session.document.restore_counters(held["counters"])
         session.dirty, session._changes, session._provisional, session.selection = held["dirty"], held["changes"], held["provisional"], held["selection"]
         return False
@@ -163,6 +171,9 @@ class Session:
         self.preferences: Preferences = Preferences()  # defaults until the app loads the file
         self._listeners: list[Callable[[str], None]] = []
         self.active_transaction: Transaction | None = None  # the innermost open one (item E3a)
+        # the record of commands (item E3b): one line for each committed step, in JJ CAD's own folder
+        self.journal = Journal()
+        self.journal.start("new" if document is None else "given", self.document)
         self._held_events: list[str] | None = None  # the events kept back while a transaction is open
 
     # -- events -----------------------------------------------------------
@@ -246,6 +257,7 @@ class Session:
         self._mark_dirty()
         if command.provisional:
             self._provisional[command] = None
+        self.journal.step(command, self.undo.depth)  # inside a command's execute it is part of that command's line
         self._history_changed()
 
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
@@ -257,6 +269,7 @@ class Session:
         no longer: gone, or, where a later step keeps it in the history, the design's own from here on, so no later
         save leaves its feature out."""
         saved_at = self._provisional.pop(command, None)
+        undid = self.undo.last is command  # else it is the next redo, which goes: nothing is undone
         try:
             if not self.undo.withdraw(command):
                 return False
@@ -272,6 +285,7 @@ class Session:
         elif self.dirty:
             self.dirty = False
             self.notify("dirty")
+        self.journal.withdrawn(command, self.undo.depth, undid)
         self._history_changed()
         return True
 
@@ -283,6 +297,7 @@ class Session:
             if unchanged:
                 # a provisional step undone: the file never held it, so its undo changes nothing the file holds (F19)
                 self._provisional[command] = self._changes
+            self.journal.undone(command, self.undo.depth)
             self._history_changed()
         return command
 
@@ -290,6 +305,7 @@ class Session:
         command = self.undo.redo()
         if command is not None:
             self._mark_dirty()
+            self.journal.undone(command, self.undo.depth, redo=True)
             self._history_changed()
         return command
 
@@ -317,6 +333,8 @@ class Session:
             return
         self.mode = mode
         self.active_sketch = active_sketch
+        # until Edit Sketch and Finish Sketch run through ``execute`` (item E5), a sketch entered or left is a line made outside it
+        self.journal.note(f"Edit {getattr(active_sketch, 'name', '') or 'a sketch'}" if mode else "Leave the sketch", self.undo.depth, NOTHING)
         self.notify("mode")
 
     @property
@@ -359,7 +377,7 @@ class Session:
         ``default_design_unit``; chunk 6b item N26, backlog P33)."""
         document = Document()
         document.display_unit = self.default_design_unit()
-        self._set_document(document)
+        self._set_document(document, "new")
         return self.document
 
     def default_design_unit(self) -> Unit:
@@ -369,7 +387,7 @@ class Session:
             return Unit.MM  # a preference that does not read: millimetres, as before N26
 
     def open(self, path: str | os.PathLike[str]) -> Document:
-        self._set_document(fileformat.load(path))
+        self._set_document(fileformat.load(path), "open")
         return self.document
 
     def set_document(self, document: Document) -> Document:
@@ -392,7 +410,7 @@ class Session:
         for body in bodies:
             document.base_bodies[body.id] = body
         document.bodies = dict(document.base_bodies)
-        self._set_document(document)
+        self._set_document(document, "import")
         return document
 
     def save(self, path: str | os.PathLike[str] | None = None, thumbnail: bytes | None = None) -> Path:
@@ -416,13 +434,14 @@ class Session:
         self._provisional = {command: self._changes for command in standing}
         logging_setup.current_document_path = str(saved)
         self.dirty = False
+        self.journal.note("Save", self.undo.depth, NOTHING)  # outside ``execute`` until item E5a; the design's ids are as they were
         # Only "dirty": the title and path listeners refresh on it, and the
         # same document stays open, so the viewer must not refit (a save
         # must not move or flicker the view).
         self.notify("dirty")
         return saved
 
-    def _set_document(self, document: Document) -> None:
+    def _set_document(self, document: Document, how: str = "given") -> None:
         if self.mode:
             leave = getattr(self.active_sketch, "leave", None)
             if callable(leave):
@@ -434,11 +453,13 @@ class Session:
         self.selection = []
         self.dirty = False
         logging_setup.current_document_path = document.path
+        self.journal.start(how, document)  # another design: its record of commands is a file of its own
         self.notify("document")
 
     def mark_dirty(self) -> None:
         """The document changed outside the undo stack (a sketch option)."""
         self._mark_dirty()
+        self.journal.note("Change with no undo step", self.undo.depth)
 
     def _mark_dirty(self) -> None:
         self._changes += 1

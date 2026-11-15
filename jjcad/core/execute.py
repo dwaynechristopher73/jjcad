@@ -145,10 +145,22 @@ def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, 
     """Run a command the typed way (the module's order of checks) and answer its ``Result``. A command refused or
     failed inside an open transaction fails that transaction (``Session.transaction``)."""
     outer = session.active_transaction
-    result = _run(session, command_id, params, preview, source, outer)
-    if outer is not None and result.error is not None:
-        outer.fail(result.error)
-    return result
+    registry, journal = session.registry, session.journal
+    spec = registry.command(command_id) if isinstance(command_id, str) and registry.has_command(command_id) else None
+    # the record of commands (item E3b): a line for every command that is not a read and not a preview
+    entry = journal.begin_command(
+        command_id, spec.version if spec else None, spec.permission if spec else "", params, source, preview or (outer is not None and outer.previewing)
+    )
+    result: Result | None = None
+    try:
+        result = _run(session, command_id, params, preview, source, outer)
+        if outer is not None and result.error is not None:
+            outer.fail(result.error)
+        if entry is not None and result.ok and spec is not None:  # the values it ran with, each default filled in
+            entry.record["params"] = with_defaults({} if params is None else params, spec.params if spec.params is not None else schema.empty())
+        return result
+    finally:
+        journal.end_command(entry, result, session.undo.depth)
 
 
 def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: bool, source: str, outer: Any) -> Result:

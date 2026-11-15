@@ -45,6 +45,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Save As | `file.save_as` | App bar > File: the Save button's menu; key Ctrl+Shift+S | Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment) | UNCONFIRMED |
 | Command search | `help.search` | key S | S: the command search, Fusion's shortcuts toolbox (§11) | FUSION-REFERENCE §11 |
 | Keyboard shortcuts | `help.shortcuts` | App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/ | Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it) | UNCONFIRMED |
+| Changes Between Steps | `history.diff` | no on-screen control | none: the ids changed between two points of the record of commands (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
+| Record of Commands | `history.list` | no on-screen control | none: the steps of the record of commands between two points (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
 | Change Parameters | `parameters.change` | Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down | Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12 | FUSION-REFERENCE §10.5 |
 | Set Parameter | `parameters.set` | no on-screen control | a row of Change Parameters (reference 10.4) as a typed command for scripts and the MCP add-on (Phase 2.5 item E3a); no on-screen control of its own | BUILT (JJ CAD addition) |
 | Compare Snapshots | `query.diff` | no on-screen control | none: what changed between two snapshots (Phase 2.5 item E7) | BUILT (JJ CAD addition) |
@@ -164,7 +166,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-131 commands: 10 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 31 UNCONFIRMED.
+133 commands: 12 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover
