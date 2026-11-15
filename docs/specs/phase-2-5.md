@@ -251,6 +251,8 @@ Added 2026-11-14 (decision 306): `least_duration` stays; `duration_based_chunks`
 
 **Behaviour.** `Session.execute` as "The design" above sets it out. `Session.transaction(label)` marks a checkpoint on the undo stack; inner transactions fold into the outer one; on a failure every step since the checkpoint is undone in reverse and dropped, and the failure goes on as an error object; on success the steps become one step with the label. A preview is a transaction that is always taken back; its `Result` carries the ids added, removed and changed (E7's diff), and the redo list is left as it was (as `Session.withdraw` leaves it today). A command of class destructive or external inside a transaction is refused with `transaction.not_allowed`: a written file cannot be taken back. Each `Command.do` stays all or nothing (decision 203; this item takes over chunk 6b item F3's rollback at the group's level). The per-frame previews of drags and dialogs stay as they are (the sketch rule: never recompute profiles per drag frame); `preview=True` is the exact result. The first commands given an `execute` here, to carry the tests: `solid.box`, `solid.fillet` and `parameters.set`, which also mends `solid.box` and `solid.fillet` from the S search (a.1).
 
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
+
 **Source.** Fusion: "any creation or edits that are done within the execute event handler are automatically grouped into a single transaction."; "The next time the executePreview event is fired, Fusion automatically aborts the previous transaction" (`FA/Commands_UM.htm`): equal for one command. A script's grouping: Inventor, AutoCAD, SolidWorks (b.2); labelled departure: better than Fusion (decision 290). Not built and placed on the backlog (P78): a preview kept as the result (Fusion's `isValidResult`).
 
 **Tests.**
@@ -269,6 +271,8 @@ Added 2026-11-14 (decision 306): `least_duration` stays; `duration_based_chunks`
 **ITEM E3b:** Each committed step is one JSON line in JJ CAD's own folder: its command, version, values, who asked and the ids it changed. `history.list` and `history.diff` read it, and replaying it on a new design gives the same state.
 
 **Behaviour.** One file for each design opened in an app session, `<data folder>\journal\<stamp>-<n>.jsonl`, appended and flushed at each commit, the oldest files removed past a count the session sets; never beside or inside a design file (decision 197's rule for recovery copies). A line: `seq`, `at`, `source` (`user`, `script`, `mcp:<client>`, `assistant`), `command`, `version`, `params`, `ok`, `changed` (`added`, `removed`, `modified`), `undo_depth`, `error` (a code or null). Undo and redo are lines too. Until E5f, a step made outside `execute` is written with `"untyped": true` and its undo label, so the record is honest about what it cannot replay. `history.list` (class read) gives the steps between two points; `history.diff` gives the ids changed between two points, net of what was added and then removed. `jjcad.core.journal.replay` runs a record on a session. This item also writes the replay-parity fixture of `tests/ui` (guard 2 of the order).
+
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
 **Source.** Inventor's processor writes its arguments "for eventual replay, such as a transcript replay" (`IV/ChangeProcessor.htm`); NX: "records, edits and replays interactive NX sessions" (Siemens' fact sheet); Onshape: "Each individual change to the document creates a new document microversion." Labelled departure: better than Fusion (decision 290), b.2. Not built (ROADMAP's D3): an immutable saved history of every change.
 
@@ -327,6 +331,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Behaviour.** The operations and their parameters (a path, a unit, a name with an expression or a number, a feature's name, a plane's handle); a file dialog, the Units dialog and the Parameters dialog's cells become collectors. Show Dimensions, which changes a saved value outside undo today (a.1), becomes an operation with its own way back, so a transaction can take it back; what Ctrl+Z does in the window is unchanged. P66 (decision 274): a number given to `parameters.set` leaves the equivalent expression in the row's own unit (50.8 on an inch row reads `2 in`, not `50.8 mm`).
 
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
+
 **Source.** P66: Fusion's `Parameter.value`: "Setting this property will set/reset the expression value for this parameter." (`FA/fusion_Parameter_value.htm`); whether the text carries the unit is Confirm row U85. The rest: b.1.
 
 **Tests.**
@@ -345,6 +351,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Behaviour.** A point parameter is two numbers, or a handle to a point it joins, or a curve's handle with the place on it: the tool does the snapping and inference and passes what it found, so the operation snaps to nothing and the same parameters give the same sketch anywhere. Inferred constraints and the typed values that become driving dimensions are parameters. A typed point on the command line feeds the collector, as now.
 
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
+
 **Source.** b.1; the tools' behaviour is unchanged, each as `docs/research/fusion-sketcher-reference.md` sections 4 and 5 record it.
 
 **Tests.**
@@ -362,6 +370,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Behaviour.** `sketch.constraint.<type>` with the references; `sketch.dimension` with its type, references, value and text place; `sketch.dimension.set` (the value box), `sketch.toggle_driven`, `sketch.dimension.move`. `sketch.constraints.apply` takes a list of constraints, applies them in one transaction and answers which it took and which it refused, with each refusal's error object; the AI add-on after Phase 4 calls it.
 
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
+
 **Source.** P39: Autodesk's blog "AutoConstrain for Fusion is here" (the backlog's row; not read by PP1). The rest: b.1; behaviour unchanged (the reference's sections 7 and 8).
 
 **Tests.**
@@ -378,6 +388,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Behaviour.** These are `SketchEditor` methods with plain parameters already (a.2), so each operation is thin; a dialog's OK executes, its live preview stays the editor's cheap one.
 
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
+
 **Source.** b.1; behaviour unchanged (the reference's section 9; chunk 5's SPEC).
 
 **Tests.** One test per operation with no window; the replay-parity fixture compares the modify tools' UI tests; the counted list falls.
@@ -391,6 +403,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 **ITEM E5e:** A drag's release, a grip's drag, a dimension's value box, the palette's Linetype and option boxes and a preference change are typed operations, so no edit of a design starts from outside a command.
 
 **Behaviour.** `sketch.drag` takes the item, where it was let go and the path's sampled points, so a replay follows the same solves; the per-frame drag stays the editor's. The palette's saved options, changed outside undo today, become operations with their own way back, as Show Dimensions did in E5a.
+
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
 **Source.** b.1; behaviour unchanged (the reference's section 6.9).
 
@@ -408,6 +422,8 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 **ITEM E5f:** Insert and Export DXF and SVG and the view commands are typed operations; every registered command then runs with no window to a result or a plain refusal, never an exception, and the counted list is empty.
 
 **Behaviour.** The Insert dialogs hold a preview transaction open while they show (the provisional step of chunk 6b item F19 becomes it); Export is class `external`. A view command needs a view and says so. Each record carries an example of valid parameters with the starting state it needs, which the every-command test runs. From here an edit outside `execute` raises in the tests.
+
+Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
 **Source.** b.1. AutoCAD's engine with no window: "you will need to use the equavilent command-line version of that command" (the Core Console page): JJ CAD's every command is that version.
 

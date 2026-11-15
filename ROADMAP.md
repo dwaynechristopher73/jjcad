@@ -417,7 +417,7 @@ Hands-on script steps: written with the part's plan (decision 181).
 **Features:** patch, loft, offset, trim, extend, and stitch surfaces; thicken; mesh remesh and reduce; mesh to solid for simple meshes.
 **Features (added 2026-11-04):** zebra, draft, curvature-map and continuity analyses; surface fillet; ruled, surface extrude, revolve and sweep, reverse normal, unstitch, untrim. No native subdivision surfaces: the Out-of-scope line on Fusion's Form workspace stands (a change there is Dwayne's).
 **Features (added 2026-11-06, decision 226):** FreeCAD .FCStd and Rhino .3dm import as backlog rows for this phase's planning (P53, P54), labelled non-Fusion. Parasolid, ACIS, JT and native CAD files are not planned: STEP and IGES only (decision 225).
-**Tests:** a surface checklist test over the 19 surface commands of the SolidCraft list, each built or on the Not Fusion list.
+**Tests:** a surface checklist test over the 19 surface commands of the SolidCraft list, each built or on the Not Fusion list. (Amended 2026-11-15, decisions 299 and 308: the checklist is Fusion's Surface tab as Autodesk's help lists it, 7 Create and 13 Modify tools, each built or on the Not Fusion list; the SolidCraft list is a cross-check.)
 **Pass criteria:** stitched closed surfaces become valid solids.
 Hands-on script steps: written with the phase's plan (decision 181).
 

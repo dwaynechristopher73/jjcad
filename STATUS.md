@@ -140,7 +140,7 @@ Build session PP3 (Fable 5.2: `claude-fable-5-2`, at its default effort, decisio
 | E2: the review's majors | `7e88a05` | full: 2930 passed in 1032.59 s; the small-screen gate after it: 758 passed in 730.11 s | 843 (43672356770), attempt 1, green, 2172 passed in 496.42 s, ui skipped |
 | E2: 332 hands-on state goldens promoted; M2, S27; the progress files | `1ef251b` | quick: 1756 passed in 879.74 s | 844 (43678930217), attempt 1, green, 2172 passed in 321.53 s, ui skipped |
 | E2: the p2c5 script's step 6 reads its mirror line from the Symmetry | `9d15816` | quick: 1756 passed in 879.28 s | 845 (43685997682), attempt 1, green, 2172 passed in 502.51 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `d80a905`): 2930 passed in 1030.56 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `d80a905`): 2930 passed in 1030.56 s; quick on the closing tree | `310847a`: 846 (43688305513), attempt 1, green, 2912 passed (headless 2172 in 419.04 s; ui 740 in 3 shards: 250 in 663.61 s, 247 in 456.22 s, 243 in 643.89 s); read by session PP4's setup |
 
 ## Next step
 
