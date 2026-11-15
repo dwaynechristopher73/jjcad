@@ -789,18 +789,28 @@ def regions_with_edges(sketch: Sketch) -> list[Region]:
 
 def profile_keys(found: list[Region]) -> list[str]:
     """An id for each region made from its boundary, not from its place in the list (item E2): the names of the
-    pieces round it and round its holes, sorted and joined with ``+``. A piece is named as the faces' edges are:
-    the entity's id when the entity is whole, ``<entity>/k`` for its k-th piece (``L1+L2+L3+L4``, ``C1/1+L5``; not the edges' ``#``,
-    which the sketch selection reads as a spline's handle). Two
-    bounded regions never share every piece, so the key is the region's own; a drawing elsewhere in the sketch, which
-    moves the region's place in the list, leaves it as it was."""
-    pieces: dict[str, int] = {}
+    curves round it and round its holes, sorted and joined with ``+`` (``L1+L2+L3+L4``). A curve is named by its
+    entity's id alone where the region holds every piece of that entity that bounds any region, so a line that meets the
+    rectangle's edge from outside, cutting the edge in two, leaves the rectangle's id as it was; only where a region
+    holds part of an entity is the piece named, ``<entity>/k`` for its k-th (a circle's two halves either side of a
+    chord are ``C1/1+L1`` and ``C1/2+L1``; not the edges' ``#``, which the sketch selection reads as a spline's
+    handle). Two bounded regions never share every piece, so the key is the region's own; a drawing elsewhere in the
+    sketch, which moves the region's place in the list, leaves it as it was."""
+
+    def round_it(region: Region) -> list[SubEdge]:
+        return list(region.boundary) + [e for hole in region.holes for e in hole]
+
+    bounding: dict[str, set[int]] = {}  # entity -> its pieces that bound any region
     for region in found:
-        for edge in list(region.boundary) + [e for hole in region.holes for e in hole]:
-            pieces[edge.entity_id] = max(pieces.get(edge.entity_id, 0), edge.index + 1)
+        for edge in round_it(region):
+            bounding.setdefault(edge.entity_id, set()).add(edge.index)
     keys: list[str] = []
     for region in found:
-        names = {e.entity_id if pieces[e.entity_id] == 1 else f"{e.entity_id}/{e.index + 1}" for e in list(region.boundary) + [e for hole in region.holes for e in hole]}
+        held: dict[str, set[int]] = {}
+        for edge in round_it(region):
+            held.setdefault(edge.entity_id, set()).add(edge.index)
+        names = [entity for entity, own in held.items() if own == bounding[entity]]
+        names += [f"{entity}/{index + 1}" for entity, own in held.items() if own != bounding[entity] for index in own]
         key = "+".join(sorted(names))
         same = sum(1 for other in keys if other == key or other.startswith(f"{key}~"))
         keys.append(key if not same else f"{key}~{same + 1}")  # never met; kept so that two ids cannot be one

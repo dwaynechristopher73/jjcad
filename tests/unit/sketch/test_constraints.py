@@ -396,5 +396,6 @@ def test_fix_items_fixes_a_whole_selection_in_one_commit_and_unfixes_it_again(sk
     assert editor.fix_items(everything) is True  # all fixed: the same call unfixes them
     assert all(editor.fix_on(e) is None for e in everything) and not editor.report.fully_constrained
     assert editor.fix_items(["L1"]) is True and editor.fix_on("L1") is not None  # one item: the toggle
+    assert editor.region_ids, "the sketch has a profile to offer"
     with pytest.raises(Exception, match="Select sketch geometry to fix"):
-        editor.fix_items(["profile:0"])
+        editor.fix_items([editor.profile_item(0)])  # a real profile's name: Fix takes geometry, never a profile (E2's review)

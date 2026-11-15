@@ -68,7 +68,7 @@ class RegenContext:
         # The replay starts from the bodies no feature makes (an opened STEP model, F9), so a step keeps them and a
         # sketch finds its face on them; a body a feature makes is numbered after theirs.
         self.bodies: dict[str, Body] = dict(document.base_bodies)
-        self._made: dict[str, int] = {}  # feature name -> the bodies it has made in this regeneration
+        self._made: dict[int, int] = {}  # the feature (by identity) -> the bodies it has made in this regeneration
         # Sketch results by feature name (``core.sketch.SketchResult``); sketches
         # are not bodies (Phase 2).
         self.sketches: dict[str, Any] = {}
@@ -88,8 +88,8 @@ class RegenContext:
         """A body ``feature`` makes. Its id is the feature's own: given once, the first time the feature makes the
         body, saved with the feature and used again at every regeneration, so removing or suppressing an earlier
         feature leaves it as it was (item E2; the bodies were numbered again each time before, S49)."""
-        made = self._made.get(feature.name, 0)
-        self._made[feature.name] = made + 1
+        made = self._made.get(id(feature), 0)
+        self._made[id(feature)] = made + 1
         if made == len(feature.body_ids):
             feature.body_ids.append(self.document.allocate_body_id())
         body = Body(feature.body_ids[made], result.shape, name_new_body(feature.name, result), feature.name)

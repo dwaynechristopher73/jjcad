@@ -118,6 +118,80 @@ def test_a_line_drawn_after_an_undo_takes_a_new_id_and_a_redo_gives_the_redone_l
     assert again.id_marks["Sketch1"]["L"] == 3 and again.features[0].sketch().add_line((1.0, 1.0), (2.0, 2.0)).id == "L4"
 
 
+def test_a_mark_above_the_sketchs_own_counters_is_saved_and_read_back(registry, tmp_path):
+    """E2's review, major 3: draw L2, undo, save, reopen, draw. The reopened params say L1 was the last; only the
+    design's saved mark says L2 was given once."""
+    session = Session()
+    feature = SketchFeature("Sketch1", Sketch().to_params())
+    session.push(AddFeature(session.document, feature))
+    editor = SketchEditor(session, feature)
+    session.active_sketch = editor
+    for end in ((30.0, 0.0), (30.0, 20.0)):
+        editor.sketch.add_line((0.0, 0.0), end)
+        editor.commit("Line")
+    session.do_undo()
+    assert feature.params["next_ids"]["L"] == 1 and session.document.id_marks["Sketch1"]["L"] == 2
+    again = Session()
+    again.set_document(fileformat.load(fileformat.save(session.document, tmp_path / "undone.jjcad")))
+    reopened = SketchEditor(again, again.document.features[0])
+    assert sorted(reopened.sketch.entities) == ["L1"] and reopened.sketch.add_line((0.0, 0.0), (0.0, 25.0)).id == "L3"
+
+
+def test_a_profile_keeps_its_id_when_a_line_meets_its_edge_from_outside(registry):
+    """E2's review, major 2: a line drawn outward from the middle of the rectangle's L1 cuts L1 in two pieces, both
+    still round the same region, so the profile is the one it was and a selection of it is kept."""
+    sketch = Sketch()
+    rectangle(sketch, 0, 0, 40, 20)
+    session = Session()
+    feature = SketchFeature("Sketch1", sketch.to_params())
+    session.push(AddFeature(session.document, feature))
+    editor = SketchEditor(session, feature)
+    session.active_sketch = editor
+    editor.set_selection([editor.profile_item(0)])
+    assert editor.selection == ["profile:L1+L2+L3+L4"]
+    editor.sketch.add_line((20.0, 0.0), (20.0, -15.0))  # from the middle of L1, outward
+    editor.commit("Line")
+    assert editor.region_ids == ["L1+L2+L3+L4"] and editor.selection == ["profile:L1+L2+L3+L4"]
+    # a chord is another matter: each half holds its own part of the circle, and the two ids differ
+    other = Sketch()
+    other.add_circle((0.0, 0.0), 10.0)
+    other.add_line((-10.0, 0.0), (10.0, 0.0))
+    halves = profile_keys(regions(other))
+    assert sorted(halves) == ["C1/1+L1", "C1/2+L1"], halves
+
+
+def test_a_handle_reads_the_origin_the_axes_and_an_id_by_what_the_sketch_holds(registry):
+    """E2's review, major 1: the sketch origin and the axes are legal references today, and an id's kind is what the
+    sketch holds under it, never its first letter."""
+    from jjcad.core.sketch.model import Line
+
+    sketch = Sketch()
+    rectangle(sketch, 0, 0, 40, 20)
+    sketch._add(Line("d9", "normal", start=(50.0, 0.0), end=(60.0, 0.0)))  # an add-on entity type whose prefix is d
+    sketch._add(Line("KX-1", "normal", start=(50.0, 5.0), end=(60.0, 5.0)))  # and one outside letters and digits
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 40.0, dimension_id="d1")
+    session = Session()
+    session.push(AddFeature(session.document, SketchFeature("Sketch1", sketch.to_params())))
+    document = session.document
+    for text, kind in (
+        ("origin", "origin"),
+        ("axis:x", "axis"),
+        ("axis:y", "axis"),
+        ("d9", "entity"),
+        ("KX-1", "entity"),
+        ("d1", "dimension"),
+        ("K1", "constraint"),
+        ("L1", "entity"),
+        ("d9.end", "point"),
+    ):
+        found = resolve(document, text, "Sketch1")
+        assert (found.status, found.kind, found.error) == (EXACT, kind, None), (text, found)
+    assert resolve(document, "axis:z", "Sketch1").status == INVALID and resolve(document, "origin").status == INVALID  # no such axis; no sketch named
+    assert resolve(document, "Body1", "Sketch1").status == GONE and resolve(document, "Body1", "Sketch1").error.message == "Body1 is no longer in the design"
+    assert resolve(document, Handle("entity", "L1")).status == INVALID  # something inside a sketch must name its sketch
+    assert resolve(document, Handle("planet", "Mars")).error.message == "Mars is not a handle: planet is not a kind of thing a design holds"
+
+
 def boxes(registry, count: int) -> Session:
     session = Session(registry)
     box = registry.feature_type("Box")
@@ -228,7 +302,7 @@ def test_a_handles_lookup_answers_exact_suppressed_gone_or_invalid_each_with_its
     assert resolve(document, "Body2").error.message == "Body2 is not built: Box2 is suppressed" and resolve(document, "Body2").error.ids == ("Body2",)
     # a deleted feature's body and face; an entity the sketch never held; a sketch that is not there
     session.push(RemoveFeature(document, document.features[0]))
-    for text, inside in (("Body1", ""), ("F:Box1:top", ""), ("Body9", ""), ("L9", "Sketch1") if False else ("sketch:Sketch7", ""), ("L1", "Sketch7")):
+    for text, inside in (("Body1", ""), ("F:Box1:top", ""), ("Body9", ""), ("sketch:Sketch7", ""), ("L1", "Sketch7")):
         assert answer(text, inside) == (GONE, "handle.gone"), text
     session.push(SetSuppressed(document, document.features[-1], False))
     assert answer("L9", "Sketch1") == (GONE, "handle.gone") and answer("L1.middle", "Sketch1") == (GONE, "handle.gone")

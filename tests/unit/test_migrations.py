@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_10():
+def test_schema_is_11_and_every_older_one_has_its_migration():
     assert fileformat.SCHEMA_VERSION == 11
-    assert {1, 2, 3, 4, 5, 6, 7, 8, 9} <= set(fileformat.MIGRATIONS)
+    assert set(fileformat.MIGRATIONS) == set(range(1, 11))
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
