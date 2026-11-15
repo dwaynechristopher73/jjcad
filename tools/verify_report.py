@@ -30,8 +30,8 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - the invariants guard (chunk 6 item M-B, decision 137): no commit of the session (``base..HEAD``; the base is
   ``--base`` or the last commit before HEAD whose subject reads ``session <name> hand-off``) changed the INVARIANTS
   block of ``CLAUDE.md``, the charter's section 8 or its stack (``docs/research/jjcad-charter.md``), or removed,
-  narrowed (a tool dropped from a matcher, a matcher put on a hook that had none, ``onFailure`` no longer ``block``)
-  or disabled a hook of
+  narrowed (a tool dropped from a matcher, a matcher put on a hook that had none, ``onFailure`` no longer ``block``,
+  ``async`` or ``asyncRewake`` set) or disabled a hook of
   ``.claude/settings.json``, unless its message carries a line ``Invariants: decision N`` whose N is recorded in a
   ``docs/status/*-decisions.md`` at that commit (a decision named elsewhere in the message does not count, S101);
   an unreadable range or commit is a FAIL;
@@ -172,7 +172,8 @@ EVERY = "*"  # a hook's matcher when it runs for every case of its event (no mat
 
 def hooks_in(text: str | None) -> tuple[dict[tuple, tuple], bool]:
     """Every hook of a settings file, keyed by (event, command, args), with the tools its matcher names (``EVERY``
-    for a hook with no matcher) and its ``onFailure``; and whether ``disableAllHooks`` is set."""
+    for a hook with no matcher), its ``onFailure`` and whether it runs in the background (``async`` or
+    ``asyncRewake``, where it can refuse nothing); and whether ``disableAllHooks`` is set."""
     try:
         data = json.loads(text or "{}")
     except ValueError:
@@ -185,23 +186,26 @@ def hooks_in(text: str | None) -> tuple[dict[tuple, tuple], bool]:
             tools = frozenset({EVERY}) if matcher in ("", EVERY) else frozenset(t.strip() for t in matcher.split("|") if t.strip())
             for hook in group.get("hooks") or []:
                 key = (event, hook.get("command", ""), tuple(hook.get("args") or []))
-                old_tools = found.get(key, (frozenset(), ""))[0]
-                found[key] = (old_tools | tools, hook.get("onFailure", ""))
+                old_tools = found.get(key, (frozenset(), "", False))[0]
+                found[key] = (old_tools | tools, hook.get("onFailure", ""), bool(hook.get("async") or hook.get("asyncRewake")))
     return found, bool(data.get("disableAllHooks"))
 
 
 def hook_changes(before: str | None, after: str | None) -> list[str]:
-    """What a settings change took away: a hook removed, a tool dropped from its matcher, ``onFailure`` no longer
-    ``block``, or every hook disabled; each named by the hook's script."""
+    """What a settings change took away: a hook removed, a tool dropped from its matcher, a matcher put on a hook that
+    ran for every case, ``onFailure`` no longer ``block``, a hook made to run in the background, or every hook
+    disabled; each named by the hook's script."""
     old, _ = hooks_in(before)
     new, disabled = hooks_in(after)
     out = []
-    for key, (tools, failure) in old.items():
+    for key, (tools, failure, background) in old.items():
         script = next((a for a in reversed(key[2]) if a.endswith(".py")), key[2][-1] if key[2] else key[1]).rsplit("/", 1)[-1]
         if key not in new:
             out.append(f"{script} removed")
             continue
-        new_tools, new_failure = new[key]
+        new_tools, new_failure, new_background = new[key]
+        if new_background and not background:
+            out.append(f"{script} made to run in the background")
         if EVERY in new_tools:
             pass  # it runs for every case now: nothing was taken away
         elif EVERY in tools:

@@ -34,7 +34,14 @@ def test_a_compaction_is_refused_with_one_line(trigger, words):
     assert words in line and "decision 315" in line and "hand off" in line, f"the reason does not say what was refused, why and what to do: {line}"
 
 
-@pytest.mark.parametrize("text", ["", "not json", "[]", '{"hook_event_name": "PreCompact"}', '{"trigger": "something new"}'])
+DEEP = "[" * 100_000  # json's reader gives up on it with a RecursionError, which is no ValueError
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "not json", "[]", '{"hook_event_name": "PreCompact"}', '{"trigger": "something new"}', '{"trigger": ["a", "list"]}', DEEP],
+    ids=lambda text: text[:30],
+)
 def test_an_input_the_hook_cannot_read_is_refused_too(text):
     assert "refuses a compaction" in the_one_line(run_hook(text)), "the hook runs for PreCompact alone, so whatever its input, a compaction is refused"
 

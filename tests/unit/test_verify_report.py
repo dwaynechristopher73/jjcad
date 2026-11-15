@@ -165,6 +165,20 @@ def test_the_guard_reads_a_hook_for_every_case_given_a_matcher_as_narrowed():
         assert not failed(rows), verify_report.table(rows)
 
 
+def test_the_guard_reads_a_hook_made_to_run_in_the_background_as_weakened():
+    """Item M-R7's review: Claude Code's hooks page gives ``async`` (and ``asyncRewake``) as a hook that "runs in the
+    background without blocking", so a blocking hook given either no longer refuses anything while its entry stays."""
+    compact = {"type": "command", "command": "python", "args": ["tools/hooks/no_compact.py"], "onFailure": "block"}
+    same = {"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (CHARTER, CHARTER)}
+    before = json.dumps({"hooks": {"PreCompact": [{"hooks": [compact]}]}})
+    for key in ("async", "asyncRewake"):
+        after = json.dumps({"hooks": {"PreCompact": [{"hooks": [{**compact, key: True}]}]}})
+        rows = verify_report.verify(GOOD, runner=guarded({**same, ".claude/settings.json": (before, after)}))
+        assert [r.claim for r in failed(rows)] == [f"commit {ITEM[:7]}: the hooks of .claude/settings.json weakened (no_compact.py made to run in the background)"], verify_report.table(rows)
+        rows = verify_report.verify(GOOD, runner=guarded({**same, ".claude/settings.json": (after, before)}))
+        assert not failed(rows), "a hook brought back to the foreground is no weakening"
+
+
 def test_the_guard_reads_the_charters_stack_and_a_hook_narrowed_unblocked_or_disabled():
     stack = CHARTER.replace("## 7.", "## 4. Scope decisions\n- **Stack:** Python 3.12, OCP.\n\n| Layer | Choice |\n|---|---|\n| UI | PySide6 |\n\n## 7.")
     rows = verify_report.verify(GOOD, runner=guarded({"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (stack, stack.replace("| UI | PySide6 |", "| UI | Tkinter |")), ".claude/settings.json": (SETTINGS, SETTINGS)}))

@@ -34,9 +34,13 @@ def reason(payload: dict) -> str:
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
-    except ValueError:
-        payload = {}
-    print(reason(payload if isinstance(payload, dict) else {}), file=sys.stderr)
+        line = reason(payload if isinstance(payload, dict) else {})
+    except Exception:  # whatever went wrong reading the input (not JSON, nested too deep, no stdin): still a refusal
+        line = reason({})
+    try:
+        print(line, file=sys.stderr)
+    except Exception:  # a closed stderr takes the sentence, never the refusal
+        pass
     return 2
 
 
