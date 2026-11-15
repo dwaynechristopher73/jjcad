@@ -337,6 +337,20 @@ def test_what_leaves_a_transaction_any_other_way_also_takes_it_back(session, mon
     assert not preview.ok and preview.error.code == "internal.error" and saved(session) == before, "a preview whose changes cannot be read is still taken back"
 
 
+def test_a_transaction_that_cannot_open_leaves_no_hold_on_the_undo_list(session, monkeypatch):
+    """The second review round's finding: the hold was taken before the keys were read, so a failure there (no
+    ``__exit__`` follows a failed ``__enter__``) left the list held and its limit off for the rest of the session."""
+    real = state.entity_keys
+    monkeypatch.setattr(state, "entity_keys", lambda document: 1 / 0)
+    refused = session.execute("solid.box", BOX)
+    assert not refused.ok and refused.error.code == "internal.error" and session.active_transaction is None and session._held_events is None
+    monkeypatch.setattr(state, "entity_keys", real)
+    session.undo.limit = 2
+    for length in (5, 6, 7):
+        ok(session.execute("solid.box", {"length": length}))
+    assert session.undo.labels() == (["Add Box2", "Add Box3"], []), "the undo list keeps to its limit after a transaction that could not open"
+
+
 def test_inside_a_transaction_the_window_hears_of_the_history_before_the_selection_and_a_previewed_batch_tells_its_commands(session):
     seen = []
     PluginContext(session.registry, "planted").register_command(

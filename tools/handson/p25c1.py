@@ -53,7 +53,8 @@ class Run(GateRun):
 
 def is_model(colour) -> bool:
     """A shaded face of a body: grey-blue, at least 100 in every channel, blue the most (not the background, a grid
-    line or the sketch's blue; as p2c6b's ``model_drawn`` reads it)."""
+    line or the sketch's blue; as p2c6b's ``model_drawn`` reads it). The ViewCube's faces are the same colour, so a
+    count is judged against the empty view's (the first run of step 15 counted 1227 with no body)."""
     return min(colour) >= 100 and colour[0] <= colour[1] <= colour[2] and colour[2] - colour[0] <= 40
 
 
@@ -93,7 +94,9 @@ def step_15(run: Run) -> None:
         mask_status_message=True,
     )
     drawn = canvas_count(run, shot, origin, is_model)
-    r.check(empty == 0 and drawn > 400, f"a body's shaded faces are drawn in the view ({drawn} model-coloured pixels sampled; {empty} before)")
+    r.check(
+        drawn > empty + 2000, f"a body's shaded faces are drawn in the view ({drawn} model-coloured pixels sampled; {empty} before, the ViewCube's own faces)"
+    )
     state = run.app.state()
     document, undo = state.get("document") or {}, state.get("undo") or {}
     features = [(f.get("name"), f.get("type")) for f in document.get("features") or []]
@@ -113,7 +116,10 @@ def step_15(run: Run) -> None:
     )
     left = canvas_count(run, shot, origin, is_model)
     features = [(f.get("name"), f.get("type")) for f in (run.app.state().get("document") or {}).get("features") or []]
-    r.check(left == 0 and features == [], f"the box is gone after one Undo ({left} model-coloured pixels; features {features})")
+    r.check(
+        abs(left - empty) <= 20 and features == [],
+        f"the box is gone after one Undo ({left} model-coloured pixels, {empty} in the empty view before it; features {features})",
+    )
     r.note(
         "Item E3a: Session.invoke executes a command that has an execute and no dialog at once, in a transaction of its own (one undo step). "
         "Box's default sizes stand in for its dialog until Phase 4. tests/ui/test_command_search.py holds this on rendered pixels, and Fillet's refusal in the status bar."

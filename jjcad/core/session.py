@@ -84,7 +84,6 @@ class Transaction:
     def __enter__(self) -> Transaction:
         session = self.session
         self.parent = session.active_transaction
-        session.undo.hold()  # no step is dropped for the undo limit while this is open: the mark is a place in the list
         self._held = {
             "mark": session.undo.mark(),
             "dirty": session.dirty,
@@ -94,6 +93,9 @@ class Transaction:
             "counters": session.document.counters(),
             "keys": state.entity_keys(session.document),
         }
+        # Last, once nothing more can fail here (no ``__exit__`` follows a failed ``__enter__``): no step is dropped for
+        # the undo limit while this is open, since the mark is a place in the list.
+        session.undo.hold()
         if self.parent is None:
             session._held_events = []
         session.active_transaction = self
