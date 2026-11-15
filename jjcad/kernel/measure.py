@@ -24,6 +24,8 @@ from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
+from OCP.TopAbs import TopAbs_SOLID
+from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS_Shape
 
 EPS = 1e-6  # the relative accuracy asked of the volume and the area
@@ -34,25 +36,32 @@ Point = tuple[float, float, float]
 
 @dataclass(frozen=True)
 class Measure:
-    """A shape's measure. ``volume`` is None for what encloses nothing (a face); ``centre`` is the centre of mass of
-    the volume, or of the surface when there is no volume. The two ``*_error`` figures are OCCT's own estimates of
-    the relative error it reached, never above ``EPS``."""
+    """A shape's measure. ``volume`` is None for what encloses nothing (a face, a shell, loose faces), and
+    ``volume_error`` with it; ``centre`` is the centre of mass of the volume, or of the surface when there is no
+    volume. The two ``*_error`` figures are OCCT's own estimates of the relative error it reached."""
 
     volume: float | None
     area: float
     centre: Point
     box_min: Point
     box_max: Point
-    volume_error: float
+    volume_error: float | None
     area_error: float
 
 
-def measure(shape: TopoDS_Shape, solid: bool = True) -> Measure:
-    """Measure ``shape``: as a solid (volume, area, the volume's centre) or, with ``solid`` False, as a surface."""
+def has_solid(shape: TopoDS_Shape) -> bool:
+    """Whether ``shape`` holds a solid. An opened STEP model's body can be a shell or a compound of faces
+    (``jjcad.kernel.step``): it has no volume, and integrating its open boundary would give a figure that moves
+    with the origin."""
+    return TopExp_Explorer(shape, TopAbs_SOLID).More()
+
+
+def measure(shape: TopoDS_Shape) -> Measure:
+    """Measure ``shape``: with a volume and the volume's centre when it holds a solid, as a surface otherwise."""
     surface = GProp_GProps()
     area_error = float(BRepGProp.SurfaceProperties_s(shape, surface, EPS, False))
-    volume, volume_error, at = None, 0.0, surface.CentreOfMass()
-    if solid:
+    volume, volume_error, at = None, None, surface.CentreOfMass()
+    if has_solid(shape):
         props = GProp_GProps()
         volume_error = float(BRepGProp.VolumeProperties_s(shape, props, EPS, False, False))
         volume, at = float(props.Mass()), props.CentreOfMass()

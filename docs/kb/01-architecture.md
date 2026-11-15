@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 57 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 865 | JJ CAD public plugin API, version 1.21.0. |
+| `jjcad/api/__init__.py` | 867 | JJ CAD public plugin API, version 1.21.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 176 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -41,8 +41,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 623 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 399 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 247 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
-| `jjcad/core/execute.py` | 144 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
+| `jjcad/core/errors.py` | 248 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/execute.py` | 156 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 366 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/handles.py` | 199 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
@@ -52,7 +52,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/parameters.py` | 405 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
 | `jjcad/core/plugins.py` | 164 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 126 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
-| `jjcad/core/query.py` | 92 | The query API's two own answers (Phase 2.5 item E7): a design's summary and a measure. Both only read; the commands ``query.summary`` and ``query.measure`` (the built-in ``query`` plugin) call them, as ``query.snapshot`` and ``query.diff`` call ``jjcad.core.state``. Lengths are millimetres (architecture rule 9), areas square millimetres, volumes cubic millimetres. |
+| `jjcad/core/query.py` | 93 | The query API's two own answers (Phase 2.5 item E7): a design's summary and a measure. Both only read; the commands ``query.summary`` and ``query.measure`` (the built-in ``query`` plugin) call them, as ``query.snapshot`` and ``query.diff`` call ``jjcad.core.state``. Lengths are millimetres (architecture rule 9), areas square millimetres, volumes cubic millimetres. |
 | `jjcad/core/registry.py` | 1021 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/schema.py` | 169 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
@@ -92,12 +92,12 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/svg_export.py` | 221 | SVG writing (Phase 2 chunk 6 item X8; a JJ CAD addition, Fusion has none [A10]; no Qt). |
 | `jjcad/core/sketch/transform.py` | 133 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
-| `jjcad/core/state.py` | 226 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
+| `jjcad/core/state.py` | 237 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
 | `jjcad/core/thumbnail.py` | 44 | Thumbnail helpers. |
 | `jjcad/core/units.py` | 109 | Length units. |
 | `jjcad/kernel/__init__.py` | 1 | jjcad.kernel |
 | `jjcad/kernel/bspline2d.py` | 228 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
-| `jjcad/kernel/measure.py` | 62 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
+| `jjcad/kernel/measure.py` | 71 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 87 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
 | `jjcad/kernel/step.py` | 117 | STEP reading (no UI, no subprocess logic here). |
@@ -107,7 +107,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/kernel/validate.py` | 55 | Shape validation and healing. |
 | `jjcad/plugins/__init__.py` | 1 | jjcad.plugins |
 | `jjcad/plugins/query/__init__.py` | 65 | Built-in query plugin (Phase 2.5 item E7): four commands of class ``read`` that answer with data and need no window. A script, a test and the MCP add-on (item E8) run them through ``Session.execute``: |
-| `jjcad/plugins/query/records.py` | 129 | The typed records of the query plugin's commands (Phase 2.5 item E7; API 1.21): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All four are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
+| `jjcad/plugins/query/records.py` | 131 | The typed records of the query plugin's commands (Phase 2.5 item E7; API 1.21): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All four are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
 | `jjcad/plugins/shell/__init__.py` | 152 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
 | `jjcad/plugins/shell/app_bar.py` | 70 | Application bar: file and edit buttons on the left, the document title, then the View and Help buttons at the right end (where Fusion keeps its help and profile buttons). |
 | `jjcad/plugins/shell/browser.py` | 271 | Browser tree: the document, its settings, origin, bodies and sketches. |
@@ -186,7 +186,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-155 modules, 47969 lines.
+155 modules, 48007 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

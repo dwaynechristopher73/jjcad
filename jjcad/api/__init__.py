@@ -367,10 +367,12 @@ Version history:
            ``CommandRefused``, which carries the error). Nothing is
            raised by ``execute`` itself: a refusal is coded
            ``registry.unknown``, ``command.not_executable`` (no
-           ``execute`` yet), ``command.params.invalid``,
-           ``command.unavailable`` or ``needs.design``, ``needs.sketch``,
-           ``needs.view``, ``needs.window``, and an exception inside the
-           command comes back through ``error_of``. ``ctx`` is an
+           ``execute`` yet), ``command.record.invalid`` (the record is
+           not whole), ``command.params.invalid``, ``needs.design``,
+           ``needs.sketch``, ``needs.view``, ``needs.window`` or
+           ``command.unavailable``, in that order, and an exception
+           inside the command comes back through ``error_of``, its
+           traceback written to the log when it is a fault. ``ctx`` is an
            ``ExecuteContext`` (``session``, ``document``, ``registry``,
            ``source``, ``preview``). Four commands of class ``read``, in
            the built-in plugin ``query``, each run with no window:

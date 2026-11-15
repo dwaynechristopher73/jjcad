@@ -12,7 +12,8 @@ import pytest
 from jjcad import api
 from jjcad.api import AddFeature, CommandRefused, PluginContext, Result
 from jjcad.api.sketch import Sketch
-from jjcad.core import schema, state
+from jjcad.core import command_search, schema, state
+from jjcad.core.document import Body
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.sample import sample_document
@@ -53,6 +54,10 @@ def sketch(session):
     return editor
 
 
+def box_of(item):
+    return [*item["box"]["min"], *item["box"]["max"]]
+
+
 def value_of(session, command_id, params=None):
     """A query's value, checked against the command's own result schema."""
     result = session.execute(command_id, params)
@@ -72,6 +77,9 @@ def test_the_four_queries_are_read_operations_that_need_no_window_and_stay_out_o
         assert (spec.permission, spec.kind, spec.hidden) == ("read", "operation", True), spec.id
         assert not {"view", "window", "sketch"} & set(spec.needs) and callable(spec.execute), spec.id
         assert spec.flags() == {"read_only": True, "destructive": False, "idempotent": True}
+    everything = session.registry.commands()
+    for typed in ("", "query", "measure", "snapshot", "summary", "inspect"):
+        assert not [spec.id for spec in command_search.rank(everything, typed) if spec.owner == "query"], f"the search lists a query for {typed!r}"
 
 
 def test_the_measure_of_the_phase_0_box_equals_its_analytic_volume_area_and_centre(session):
@@ -82,7 +90,7 @@ def test_the_measure_of_the_phase_0_box_equals_its_analytic_volume_area_and_cent
     assert item["volume"] == pytest.approx(40 * 20 * 10, abs=1e-6)
     assert item["area"] == pytest.approx(2 * (40 * 20 + 40 * 10 + 20 * 10), abs=1e-6)
     assert item["centre_of_mass"] == pytest.approx([20.0, 10.0, 5.0], abs=1e-6)
-    assert item["box"] == {"min": [0.0, 0.0, 0.0], "max": [40.0, 20.0, 10.0]}, "the box is the surfaces' own: no tolerance is added to it"
+    assert box_of(item) == pytest.approx([0.0, 0.0, 0.0, 40.0, 20.0, 10.0], abs=1e-12), "the box is the surfaces' own: no tolerance is added to it"
     assert value["accuracy"] == {"relative": 1e-6, "box": 1e-7} and 0.0 <= item["accuracy"]["volume"] <= 1e-6 and 0.0 <= item["accuracy"]["area"] <= 1e-6
     labels = session.undo.labels()
     assert value_of(session, "query.measure") == value, "with no handle named, every body is measured"
@@ -93,10 +101,10 @@ def test_a_face_is_measured_as_a_surface_and_a_rounded_body_within_the_accuracy_
     session.set_document(sample_document(global_registry))  # the box with one 20 mm edge rounded at radius 2
     body, top = value_of(session, "query.measure", {"handles": ["Body1", "F:Box1:top"]})["items"]
     assert body["volume"] == pytest.approx(8000 - (4 - math.pi) * 20, rel=1e-6)
-    assert body["box"] == {"min": [0.0, 0.0, 0.0], "max": [40.0, 20.0, 10.0]}
-    assert top["kind"] == "face" and "volume" not in top
+    assert box_of(body) == pytest.approx([0.0, 0.0, 0.0, 40.0, 20.0, 10.0], abs=1e-12)
+    assert top["kind"] == "face" and "volume" not in top and set(top["accuracy"]) == {"area"}, "no volume was computed, so none is given an accuracy"
     assert top["area"] == pytest.approx(38 * 20, abs=1e-6) and top["centre_of_mass"] == pytest.approx([19.0, 10.0, 10.0], abs=1e-6)
-    assert top["box"] == {"min": [0.0, 0.0, 10.0], "max": [38.0, 20.0, 10.0]}
+    assert box_of(top) == pytest.approx([0.0, 0.0, 10.0, 38.0, 20.0, 10.0], abs=1e-12)
 
 
 def test_a_measure_of_what_is_gone_or_has_no_area_is_refused_with_its_code(session):
@@ -115,6 +123,19 @@ def test_a_measure_of_what_is_gone_or_has_no_area_is_refused_with_its_code(sessi
     with pytest.raises(CommandRefused, match="Body7 is no longer in the design") as raised:
         gone.unwrap()
     assert raised.value.error == gone.error and api.error_of(raised.value) == gone.error, "the exception carries the refusal's own code"
+
+
+def test_a_body_that_encloses_nothing_is_measured_as_a_surface_with_no_volume(session):
+    """An opened STEP model's body can be a shell or loose faces (``jjcad/kernel/step.py``): it has an area and no
+    volume, where integrating its open boundary gave a figure that moved with the origin."""
+    box(session)
+    face = session.document.bodies["Body1"].names.shape_of("F:Box1:top")
+    session.document.bodies["Body9"] = Body("Body9", face)
+    (item,) = value_of(session, "query.measure", {"handles": ["Body9"]})["items"]
+    assert item["kind"] == "body" and "volume" not in item and set(item["accuracy"]) == {"area"}
+    assert item["area"] == pytest.approx(40 * 20, abs=1e-6) and item["centre_of_mass"] == pytest.approx([20.0, 10.0, 10.0], abs=1e-6)
+    model = value_of(session, "query.snapshot", {"model": True})["model"]["bodies"]
+    assert model["Body9"]["volume"] is None and model["Body9"]["area"] == pytest.approx(800.0) and model["Body1"]["volume"] == pytest.approx(8000.0)
 
 
 def test_the_snapshot_equals_the_state_dump_and_holds_the_model_only_when_asked(session):
@@ -185,6 +206,7 @@ def test_the_diff_names_a_record_by_its_id_never_by_its_place_in_a_list():
     swapped = {**before, "document": {**before["document"], "features": before["document"]["features"][::-1]}}
     assert state.diff(before, swapped) == {"added": [], "removed": [], "changed": ["document/features"]}, "the same records in another order: the list changed"
     assert state.diff({"a": 1}, {"a": 1.0, "b": None}) == {"added": ["b"], "removed": [], "changed": []}
+    assert state.diff({"a": 1, "b": [0, 2]}, {"a": True, "b": [False, 2]}) == {"added": [], "removed": [], "changed": ["a", "b"]}, "true is not 1 in JSON"
 
 
 def test_the_summary_names_the_features_the_bodies_and_each_sketchs_solve(session):
@@ -211,7 +233,7 @@ def test_the_summary_names_the_features_the_bodies_and_each_sketchs_solve(sessio
 def planted(session, **record):
     """A command of the test's own on the session's registry: ``execute`` answers the values it was given."""
     ctx = PluginContext(session.registry, "planted")
-    ctx.register_command("planted.echo", "Echo", lambda session: None, kind="operation", permission="read", **record)
+    ctx.register_command("planted.echo", "Echo", lambda session: None, enabled=record.pop("enabled", None), kind="operation", permission="read", **record)
     return session
 
 
@@ -226,7 +248,7 @@ ECHO = {
 }
 
 
-def test_execute_checks_the_values_what_the_command_needs_and_answers_a_result_never_an_exception(session):
+def test_execute_checks_the_values_what_the_command_needs_and_answers_a_result_never_an_exception(session, caplog):
     unknown = session.execute("no.such.command")
     assert (unknown.ok, unknown.error.code, unknown.error.message) == (False, "registry.unknown", "There is no command 'no.such.command'.")
     untyped = session.execute("solid.box", {"length": 1})
@@ -252,20 +274,49 @@ def test_execute_checks_the_values_what_the_command_needs_and_answers_a_result_n
     fault = session.execute("planted.echo")
     assert (fault.error.code, fault.error.message) == ("internal.error", "JJ CAD met a fault of its own and could not finish. The log has the detail.")
     assert fault.error.detail == "ZeroDivisionError: division by zero", "what a command raises comes back as its error object"
+    logged = [record for record in caplog.records if record.name == "jjcad.core.execute" and record.exc_info]
+    assert len(logged) == 1 and logged[0].getMessage() == "The command planted.echo failed" and logged[0].exc_info[0] is ZeroDivisionError, (
+        "the sentence says the log has the detail, so the log has the traceback"
+    )
+
+    shared = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"names": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Names."}},
+    }
+    session.registry.describe_command("planted.echo", "planted", execute=lambda ctx, params: params["names"].append("x") or len(params["names"]), params=shared)
+    assert [session.execute("planted.echo").value for _ in range(2)] == [1, 1], "a command that changes its values does not change the schema's default"
+
+
+@pytest.mark.parametrize(
+    "record, words",
+    [
+        (
+            {"needs": ("viewer",)},
+            "Echo cannot be run: its record is not whole (planted.echo: it needs 'viewer', which is not one of design, sketch, view, window).",
+        ),
+        ({"params": {"type": "object", "properties": {"n": {"type": "whole"}}}}, None),
+    ],
+)
+def test_a_command_whose_record_is_not_whole_is_refused_never_raised(session, record, words):
+    planted(session, execute=lambda ctx, params: 1, **record)
+    refused = session.execute("planted.echo", {"n": 1} if "params" in record else None)
+    assert (refused.ok, refused.error.code) == (False, "command.record.invalid")
+    assert refused.error.message == words if words else refused.error.message.startswith("Echo cannot be run: its record is not whole (planted.echo: ")
 
 
 @pytest.mark.parametrize(
     "need, code, words",
     [
-        ("view", "needs.view", "Echo needs the 3D view, and JJ CAD is running with no window."),
+        ("view", "needs.view", "Echo needs the 3D view, and there is none."),
         ("window", "needs.window", "Echo needs JJ CAD's window, and there is none."),
         ("sketch", "needs.sketch", "Echo needs a sketch being edited."),
     ],
 )
 def test_a_command_that_needs_what_is_not_there_is_refused_with_its_code(session, need, code, words):
     ran = []
-    planted(session, needs=(need,), execute=lambda ctx, params: ran.append(1))
-    refused = session.execute("planted.echo")
+    planted(session, needs=(need,), execute=lambda ctx, params: ran.append(1), enabled=lambda session: "Not now")
+    refused = session.execute("planted.echo")  # what is missing is said before "Not now": the finer code
     assert (refused.ok, refused.error.code, refused.error.message, ran) == (False, code, words, [])
 
 

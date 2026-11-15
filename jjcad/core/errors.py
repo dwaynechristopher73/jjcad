@@ -34,6 +34,7 @@ INTERNAL_SENTENCE = "JJ CAD met a fault of its own and could not finish. The log
 CATALOGUE: dict[str, str] = {
     "command.not_executable": "The command has no typed form yet: it runs from the window only.",
     "command.params.invalid": "The values given to a command do not fit its parameters; its sentence names each.",
+    "command.record.invalid": "The command's own record is not whole, so it cannot be run the typed way; its sentence says what is wrong.",
     "command.refused": "A command run the typed way was refused; the error carries the refusal's own code when it has one.",
     "command.unavailable": "The command does not apply right now; its sentence says why.",
     "command_line.invalid": "What was typed on the command line cannot be used.",
@@ -59,7 +60,7 @@ CATALOGUE: dict[str, str] = {
     KERNEL: "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen.",
     "needs.design": "The command needs an open design.",
     "needs.sketch": "The command needs a sketch being edited.",
-    "needs.view": "The command needs the 3D view, and there is none (JJ CAD is running with no window).",
+    "needs.view": "The command needs the 3D view, and there is none.",
     "needs.window": "The command needs JJ CAD's window, and there is none.",
     "plugin.load":"A plugin could not be loaded, or is not loaded.",
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",

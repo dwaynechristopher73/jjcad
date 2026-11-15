@@ -58,7 +58,7 @@ def _refusal(error: CommandError) -> Exception:
 
 def measure(document: Any, handles: list[str] | None = None) -> dict[str, Any]:
     """The measure of each body or face ``handles`` names, every body of the design when none is named: its volume
-    (a body's), its area, its bounding box and its centre of mass, with the accuracy each was computed to. A handle
+    (a solid body's; a body that is a shell or loose faces has none), its area, its bounding box and its centre of mass, with the accuracy each was computed to. A handle
     that does not name exactly one built body or face is refused with the handle's own code."""
     names = list(document.bodies) if handles is None else list(handles)
     items = []
@@ -74,7 +74,7 @@ def measure(document: Any, handles: list[str] | None = None) -> dict[str, Any]:
                 ids=(name,),
             )
         target = found.entities[0]
-        m = kernel_measure.measure(target.shape if found.kind == "body" else target, solid=found.kind == "body")
+        m = kernel_measure.measure(target.shape if found.kind == "body" else target)
         item: dict[str, Any] = {
             "handle": name,
             "kind": found.kind,
@@ -82,9 +82,10 @@ def measure(document: Any, handles: list[str] | None = None) -> dict[str, Any]:
             "box": {"min": list(m.box_min), "max": list(m.box_max)},
             "centre_of_mass": list(m.centre),
         }
-        if m.volume is not None:
+        item["accuracy"] = {"area": max(m.area_error, 0.0)}
+        if m.volume is not None and m.volume_error is not None:  # a body that holds a solid; a shell or a face has none
             item["volume"] = m.volume
-        item["accuracy"] = {"volume": max(m.volume_error, 0.0), "area": max(m.area_error, 0.0)}
+            item["accuracy"]["volume"] = max(m.volume_error, 0.0)
         items.append(item)
     return {
         "items": items,

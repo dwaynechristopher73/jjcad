@@ -2,10 +2,12 @@
 transaction a mutating one runs in).
 
 ``run(session, command_id, params)`` is what ``Session.execute`` calls. In order it checks that the command is
-registered, that it has an ``execute``, that the values fit its parameter schema (``jjcad.core.schema``), that it
-applies right now (``enabled``) and that what it needs is there (a design, a sketch being edited, the 3D view, the
-window); then it calls ``spec.execute(ctx, params)`` and answers a ``Result``. Nothing is raised: a refusal, and an
-exception inside the command, come back as the result's error object (``jjcad.core.errors``).
+registered, that it has an ``execute``, that its own record is whole (an add-on's record is not checked when it is
+registered), that the values fit its parameter schema (``jjcad.core.schema``), that what it needs is there (a
+design, a sketch being edited, the 3D view, the window) and that it applies right now (``enabled``); then it calls
+``spec.execute(ctx, params)`` and answers a ``Result``. Nothing is raised: a refusal, and an exception inside the
+command, come back as the result's error object (``jjcad.core.errors``); an exception is written to the log with
+its traceback, since its sentence sends the reader there.
 
 A command's ``execute`` takes an ``ExecuteContext`` (the session, who asked, whether this is a preview) and the
 checked values, with each default of the schema filled in, and returns the command's value: JSON-ready data that
@@ -14,11 +16,15 @@ fits its ``result`` schema.
 
 from __future__ import annotations
 
+import copy
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from jjcad.core import schema
-from jjcad.core.errors import CommandError, coded, error_of
+from jjcad.core.errors import INTERNAL, KERNEL, CommandError, coded, error_of
+
+log = logging.getLogger(__name__)
 
 SOURCES = ("user", "script", "assistant")  # who asked; an MCP client is ``mcp:<client>``
 
@@ -26,7 +32,7 @@ SOURCES = ("user", "script", "assistant")  # who asked; an MCP client is ``mcp:<
 _NEEDS = {
     "design": ("needs.design", "an open design", lambda session: session.document is not None),
     "sketch": ("needs.sketch", "a sketch being edited", lambda session: session.mode == "sketch" and session.active_sketch is not None),
-    "view": ("needs.view", "the 3D view, and JJ CAD is running with no window", lambda session: session.view is not None),
+    "view": ("needs.view", "the 3D view, and there is none", lambda session: session.view is not None),
     "window": ("needs.window", "JJ CAD's window, and there is none", lambda session: session.ui is not None),
 }
 
@@ -109,7 +115,7 @@ def with_defaults(params: dict[str, Any], params_schema: dict[str, Any]) -> dict
     out = dict(params)
     for name, child in params_schema.get("properties", {}).items():
         if name not in out and isinstance(child, dict) and "default" in child:
-            out[name] = child["default"]
+            out[name] = copy.deepcopy(child["default"])  # the command's own copy: the schema's default stays as it is
     return out
 
 
@@ -123,6 +129,9 @@ def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, 
         return _refused(command_id, "command.params.invalid", f"{source!r} does not say who asks: user, script, assistant or mcp:<client>.")
     if spec.execute is None:
         return _refused(command_id, "command.not_executable", f"{spec.label} has no typed form yet: it runs from the window only.")
+    unsound = spec.record_problems()
+    if unsound:
+        return _refused(command_id, "command.record.invalid", f"{spec.label} cannot be run: its record is not whole ({'; '.join(unsound)}).")
     params_schema = spec.params if spec.params is not None else schema.empty()
     given = {} if params is None else params
     problems = schema.validate(given, params_schema)
@@ -130,15 +139,18 @@ def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, 
         names = tuple(dict.fromkeys(problem.split(" ", 1)[0].split(".")[0].split("[")[0] for problem in problems if isinstance(given, dict)))
         known = tuple(name for name in names if name in params_schema.get("properties", {}) or name in given)
         return _refused(command_id, "command.params.invalid", f"{spec.label}: {'; '.join(problems)}.", known)
-    available, reason = spec.availability(session)
-    if not available:
-        return _refused(command_id, "command.unavailable", reason)
-    for need in spec.needs:
+    for need in spec.needs:  # before the availability: what is missing is the finer answer
         code, words, there = _NEEDS[need]
         if not there(session):
             return _refused(command_id, code, f"{spec.label} needs {words}.")
+    available, reason = spec.availability(session)
+    if not available:
+        return _refused(command_id, "command.unavailable", reason)
     try:
         value = spec.execute(ExecuteContext(session, source, preview), with_defaults(given, params_schema))
     except Exception as exc:  # noqa: BLE001 - whatever a command raises goes back as its error object
-        return Result(command_id, False, error=error_of(exc))
+        fault = error_of(exc)
+        if fault.code in (INTERNAL, KERNEL):  # a fault, not a refusal: its sentence says the log has the detail
+            log.exception("The command %s failed", command_id)
+        return Result(command_id, False, error=fault)
     return Result(command_id, True, value)

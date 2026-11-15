@@ -76,12 +76,14 @@ MEASURE_RESULT = _object(
                 {
                     "handle": _TEXT,
                     "kind": {"type": "string", "enum": ["body", "face"]},
-                    "volume": {**_NUMBER, "description": "Cubic mm; a body's only."},
+                    "volume": {**_NUMBER, "description": "Cubic mm; a solid body's only (a face, a shell or loose faces enclose nothing)."},
                     "area": {**_NUMBER, "description": "Square mm."},
                     "box": _object({"min": _XYZ, "max": _XYZ}, ("min", "max"), "The bounding box along the design's axes, from the surfaces themselves."),
                     "centre_of_mass": {**_XYZ, "description": "The centre of the volume, or of the surface for a face; x, y and z in mm."},
                     "accuracy": _object(
-                        {"volume": _NUMBER, "area": _NUMBER}, ("volume", "area"), "The relative error the kernel estimates it reached for this one."
+                        {"volume": _NUMBER, "area": _NUMBER},
+                        ("area",),
+                        "The relative error the kernel estimates it reached for this one; volume only where a volume is given.",
                     ),
                 },
                 ("handle", "kind", "area", "box", "centre_of_mass", "accuracy"),

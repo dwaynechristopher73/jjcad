@@ -189,8 +189,19 @@ def _by_id(items: Any) -> dict[str, Any] | None:
     return None
 
 
+def _same(before: Any, after: Any) -> bool:
+    """Equal as JSON holds them: true is not 1 (Python's ``True == 1``), while 1 and 1.0 are one number."""
+    if isinstance(before, bool) != isinstance(after, bool):
+        return False
+    if isinstance(before, dict) and isinstance(after, dict):
+        return before.keys() == after.keys() and all(_same(value, after[key]) for key, value in before.items())
+    if isinstance(before, list) and isinstance(after, list):
+        return len(before) == len(after) and all(_same(a, b) for a, b in zip(before, after))
+    return before == after
+
+
 def _walk(before: Any, after: Any, path: tuple[str, ...], out: dict[str, list[str]]) -> None:
-    if before == after:
+    if _same(before, after):
         return
     old, new = _by_id(before), _by_id(after)
     if (old is not None or before == []) and (new is not None or after == []) and (old or new):

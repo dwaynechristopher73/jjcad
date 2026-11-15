@@ -521,7 +521,7 @@
        "properties": {
         "accuracy": {
          "additionalProperties": false,
-         "description": "The relative error the kernel estimates it reached for this one.",
+         "description": "The relative error the kernel estimates it reached for this one; volume only where a volume is given.",
          "properties": {
           "area": {
            "type": "number"
@@ -531,7 +531,6 @@
           }
          },
          "required": [
-          "volume",
           "area"
          ],
          "type": "object"
@@ -583,7 +582,7 @@
          "type": "string"
         },
         "volume": {
-         "description": "Cubic mm; a body's only.",
+         "description": "Cubic mm; a solid body's only (a face, a shell or loose faces enclose nothing).",
          "type": "number"
         }
        },
@@ -4031,6 +4030,10 @@
    "meaning": "The values given to a command do not fit its parameters; its sentence names each."
   },
   {
+   "code": "command.record.invalid",
+   "meaning": "The command's own record is not whole, so it cannot be run the typed way; its sentence says what is wrong."
+  },
+  {
    "code": "command.refused",
    "meaning": "A command run the typed way was refused; the error carries the refusal's own code when it has one."
   },
@@ -4132,7 +4135,7 @@
   },
   {
    "code": "needs.view",
-   "meaning": "The command needs the 3D view, and there is none (JJ CAD is running with no window)."
+   "meaning": "The command needs the 3D view, and there is none."
   },
   {
    "code": "needs.window",
