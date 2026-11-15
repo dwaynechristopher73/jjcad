@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method
+item M-R5, decision 312).
+
+    python tools/usage_report.py --session PP5          one session's usage line, for its report's first lines
+    python tools/usage_report.py                        a table of every session of the jjcad project folders
+    python tools/usage_report.py --since 2026-11-09     only sessions that started on or after that day
+    python tools/usage_report.py --csv .gate/usage.csv  the table as a CSV file too (inside .gate only)
+    python tools/usage_report.py --root <folder>        the transcripts' folder (default: ~/.claude/projects)
+    python tools/usage_report.py --project <part>       another project folder name's part (default: jjcad)
+
+It reads the ``.jsonl`` transcripts Claude Code keeps under ``~/.claude/projects`` and writes nothing but the CSV when
+asked, which it refuses outside this folder's ``.gate/``. Standard library only.
+
+What a figure is:
+
+- requests: model requests, one for each assistant message (a message written in several lines counts once, with its
+  last line's figures);
+- peak context: the largest context one request carried (input + cached re-read + cache write), in tokens;
+- cached re-reads: tokens read again from the cache, summed over every request: the price of carrying a long session,
+  since every request sends everything before it again;
+- output: tokens the model wrote.
+
+A session's own requests and its subagents' are kept apart (a subagent's transcript is
+``<session>/subagents/agent-<id>.jsonl``; a line marked ``isSidechain`` is a subagent's too), each by model and by the
+effort its lines carry, so a session that ran at two levels shows as two. The usage line names its source, the
+command and the transcript's path (invariant 5): ``tools/verify_report.py`` wants the line in a report's first lines.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path.home() / ".claude" / "projects"
+GATE = ".gate"
+USAGE_LINE = re.compile(r"^Usage: session \S+ at [^:]+: \d+ requests?, .*\(python tools/usage_report\.py --session \S+; transcript .+\)$")
+
+
+def entries(path: Path):
+    """Each line of one transcript that parses as a JSON object (a line that does not is skipped)."""
+    try:
+        handle = path.open(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    with handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(entry, dict):
+                yield entry
+
+
+def text_of(entry: dict) -> str:
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(part.get("text", "") for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
+    return ""
+
+
+def title_of(path: Path, lines: int = 400) -> str:
+    """What names a session: the title Claude Code keeps beside its transcript, else its first user message's text."""
+    try:
+        title = json.loads((path.parent / path.stem / "custom-title.json").read_text(encoding="utf-8")).get("customTitle")
+        if isinstance(title, str) and title:
+            return title
+    except (OSError, ValueError, AttributeError):
+        pass
+    for n, entry in enumerate(entries(path)):
+        if entry.get("type") == "user" and not entry.get("isSidechain") and text_of(entry):
+            return text_of(entry)
+        if n >= lines:
+            break
+    return ""
+
+
+def requests_of(path: Path, sub: bool) -> list[dict]:
+    """The requests of one transcript file, the last line kept for each message: its model, effort, figures, time,
+    and whether it is a subagent's (the file is one, or the line says so)."""
+    found: dict[tuple, dict] = {}
+    for entry in entries(path):
+        message = entry.get("message") or {}
+        usage = message.get("usage")
+        model = message.get("model") or ""
+        if entry.get("type") != "assistant" or not isinstance(usage, dict) or not model or model.startswith("<"):
+            continue
+        effort = entry.get("effort")
+        if isinstance(effort, dict):
+            effort = effort.get("level")
+
+        def tokens(key: str, usage=usage) -> int:
+            value = usage.get(key)
+            return value if isinstance(value, int) else 0
+
+        found[(message.get("id") or entry.get("uuid"), entry.get("requestId"))] = {
+            "model": model,
+            "effort": str(effort) if effort else "an unstated effort",
+            "context": tokens("input_tokens") + tokens("cache_read_input_tokens") + tokens("cache_creation_input_tokens"),
+            "reread": tokens("cache_read_input_tokens"),
+            "output": tokens("output_tokens"),
+            "at": entry.get("timestamp") or "",
+            "sub": bool(sub or entry.get("isSidechain")),
+            "agent": entry.get("agentId") or (path.stem if sub else ""),
+        }
+    return list(found.values())
+
+
+def read_session(path: Path) -> dict:
+    """One session: its own requests and its subagents', from its transcript and the files beside it."""
+    requests = requests_of(path, sub=False)
+    for sub in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
+        requests += requests_of(sub, sub=True)
+    stamps = sorted(r["at"] for r in requests if r["at"])
+    return {"id": path.stem, "path": path, "title": title_of(path), "requests": requests, "start": stamps[0] if stamps else ""}
+
+
+def groups(requests: list[dict]) -> list[tuple[tuple[str, str], dict]]:
+    """The requests by model and effort, in the order each pair was first used."""
+    out: dict[tuple[str, str], dict] = {}
+    for request in sorted(requests, key=lambda r: r["at"]):
+        row = out.setdefault((request["model"], request["effort"]), {"requests": 0, "peak": 0, "reread": 0, "output": 0, "agents": set()})
+        row["requests"] += 1
+        row["peak"] = max(row["peak"], request["context"])
+        row["reread"] += request["reread"]
+        row["output"] += request["output"]
+        row["agents"].add(request["agent"])
+    return list(out.items())
+
+
+def figures(row: dict) -> str:
+    plural = "" if row["requests"] == 1 else "s"
+    return f"{row['requests']} request{plural}, peak context {row['peak']} tokens, cached re-reads {row['reread']} tokens, output {row['output']} tokens"
+
+
+def usage_line(session: dict, name: str) -> str:
+    """The one line a report carries: the session's requests by model and effort, its subagents' apart, and the source."""
+    own = [r for r in session["requests"] if not r["sub"]]
+    subs = [r for r in session["requests"] if r["sub"]]
+    parts = [f"session {model} at {effort}: {figures(row)}" for (model, effort), row in groups(own)] or ["session: no request"]
+    for (model, effort), row in groups(subs):
+        agents = len(row["agents"])
+        parts.append(f"subagents {model} at {effort} ({agents} agent{'' if agents == 1 else 's'}): {figures(row)}")
+    if not subs:
+        parts.append("no subagent")
+    return f"Usage: {'; '.join(parts)} (python tools/usage_report.py --session {name}; transcript {session['path']})"
+
+
+def transcripts(root: Path, project: str) -> list[Path]:
+    """Every session's transcript in the project folders whose name holds ``project`` (a subagent's file is not one)."""
+    folders = sorted(d for d in root.iterdir() if d.is_dir() and project.lower() in d.name.lower()) if root.is_dir() else []
+    return [path for folder in folders for path in sorted(folder.glob("*.jsonl"))]
+
+
+def named(paths: list[Path], name: str) -> list[Path]:
+    """The transcripts of the session called ``name``: its id starts with it, or its title says ``session <name>``."""
+    words = re.compile(rf"\bsession {re.escape(name)}\b", re.IGNORECASE)
+    return [path for path in paths if path.stem.lower().startswith(name.lower()) or words.search(title_of(path))]
+
+
+def inside_gate(path: Path, repo: Path) -> bool:
+    try:
+        path.resolve().relative_to((repo / GATE).resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def table_row(session: dict) -> dict:
+    own = sorted((r for r in session["requests"] if not r["sub"]), key=lambda r: r["at"])
+    pairs = groups(own)
+    return {
+        "session": session["id"][:8],
+        "name": (re.search(r"\bsession ([A-Z][A-Z0-9]*[a-z]?)\b", session["title"]) or [None, ""])[1],
+        "start": session["start"][:16].replace("T", " "),
+        "model": "/".join(dict.fromkeys(model for (model, _), _ in pairs)),
+        "effort": "/".join(dict.fromkeys(effort for (_, effort), _ in pairs)),
+        "requests": len(own),
+        "peak": max((r["context"] for r in own), default=0),
+        "quarter": own[len(own) // 4]["context"] if own else 0,
+        "reread": sum(r["reread"] for r in own),
+        "output": sum(r["output"] for r in own),
+        "sub_requests": sum(1 for r in session["requests"] if r["sub"]),
+    }
+
+
+def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--session", default="", help="a session's name (PP5) or the start of its id: print its usage line")
+    parser.add_argument("--project", default="jjcad")
+    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--since", default="")
+    parser.add_argument("--min-requests", type=int, default=5, help="leave out sessions shorter than this (idle ticks)")
+    parser.add_argument("--csv", default="")
+    args = parser.parse_args(argv)
+    repo = repo or Path.cwd()
+
+    if args.csv and not inside_gate(Path(args.csv), repo):
+        print(f"{args.csv} is outside {GATE}/: this tool writes nowhere else. Nothing was written.", file=sys.stderr)
+        return 1
+    paths = transcripts(Path(args.root), args.project)
+    if not paths:
+        print(f"No transcript in a project folder holding '{args.project}' under {args.root}.", file=sys.stderr)
+        return 1
+
+    if args.session:
+        found = named(paths, args.session)
+        if not found:
+            print(f"No session called {args.session} among {len(paths)} transcripts under {args.root}.", file=sys.stderr)
+            return 1
+        sessions = sorted((read_session(path) for path in found), key=lambda s: s["start"])
+        if len(sessions) > 1:
+            print(f"{len(sessions)} transcripts are called {args.session}; the one started last is taken ({sessions[-1]['id']}).", file=sys.stderr)
+        print(usage_line(sessions[-1], args.session))
+        return 0
+
+    rows, short = [], 0
+    for path in paths:
+        session = read_session(path)
+        if not session["requests"] or (args.since and session["start"][:10] < args.since):
+            continue
+        row = table_row(session)
+        if row["requests"] < args.min_requests:
+            short += 1
+            continue
+        rows.append(row)
+    rows.sort(key=lambda r: r["start"])
+    head = f"{'session':<9}{'name':<6}{'start':<17}{'model':<24}{'effort':<13}{'requests':>9}{'peak k':>8}{'at 25% k':>10}{'re-read M':>11}{'out k':>8}{'sub req':>9}"
+    print(head)
+    print("-" * len(head))
+    for r in rows:
+        print(
+            f"{r['session']:<9}{r['name']:<6}{r['start']:<17}{r['model'][:23]:<24}{r['effort'][:12]:<13}{r['requests']:>9}"
+            f"{r['peak'] / 1000:>8.0f}{r['quarter'] / 1000:>10.0f}{r['reread'] / 1e6:>11.1f}{r['output'] / 1000:>8.0f}{r['sub_requests']:>9}"
+        )
+    print(f"\nSessions of fewer than {args.min_requests} requests, left out: {short}.")
+    if args.csv:
+        with open(args.csv, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(
+                [
+                    "session",
+                    "name",
+                    "start",
+                    "model",
+                    "effort",
+                    "requests",
+                    "peak_tokens",
+                    "tokens_at_25pct",
+                    "cache_read_tokens",
+                    "output_tokens",
+                    "subagent_requests",
+                ]
+            )
+            for r in rows:
+                writer.writerow(
+                    [
+                        r["session"],
+                        r["name"],
+                        r["start"],
+                        r["model"],
+                        r["effort"],
+                        r["requests"],
+                        r["peak"],
+                        r["quarter"],
+                        r["reread"],
+                        r["output"],
+                        r["sub_requests"],
+                    ]
+                )
+        print(f"CSV written: {args.csv}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

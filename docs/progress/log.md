@@ -1271,3 +1271,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 09:57 start M-R7: started in session PP5
 - 2026-11-15 10:18 gate full: passed, 2987 passed in 1027.98 s, 17.2 min (run 20261115-101821532931-8068)
 - 2026-11-15 10:28 method M4 (session PP5, 3252fa1): Before: nothing but the session's own reading of its context stood between a session and a compaction: decision 285's lines (no new item past 60 percent, a hand
+- 2026-11-15 10:53 gate full: passed, 2990 passed in 1028.06 s, 24.4 min (7.2 min of it the idle-input wait) (run 20261115-105355405520-8352)
+- 2026-11-15 11:11 gate full: passed, 2990 passed in 1030.58 s, 17.2 min (run 20261115-111155236489-13708)
+- 2026-11-15 11:13 pass M-R7: 3252fa1, d80cb49; full 2990 passed in 1030.58 s at d80cb49; reviewer: One round: PASS, no blocker, no major, eight notes. Four taken in d80cb49 (every fault of the hook ends in exit 2, seen failing on a deeply nested input; hook_changes' docstring; the report guard reads a hook given async or asyncRewake as made to run in the background, seen failing first; the first commit's message corrected on which stub ran); four answered in S37 (onFailure on PreCompact and the idle summary by Claude Code's pages; the live proof; the M-entry, M4). Full gate on the final tree fed2e6f twice: 2990 passed in 1028.06 s and in 1030.58 s, each pointer line a move on the second monitor by a person at the PC (S38).
+- 2026-11-15 11:13 start M-R5: started in session PP5

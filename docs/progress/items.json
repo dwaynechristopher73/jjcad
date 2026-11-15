@@ -3687,20 +3687,40 @@
    "chunk": "phase-2-5",
    "id": "M-R7",
    "spec": "docs/specs/phase-2-5.md#m-r7",
-   "status": "in-progress",
+   "status": "passed",
    "title": "No compaction, held by a hook",
    "sessions": [
     "PP5"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3252fa1",
+    "d80cb49"
+   ],
+   "gate": {
+    "tree": "fed2e6f86ee34c949a4e986fe3c12fe424fcf524",
+    "full": {
+     "count": 2990,
+     "seconds": 1030.58,
+     "head": "d80cb49",
+     "date": "2026-11-15T11:11:55"
+    }
+   },
+   "reviewer": "One round: PASS, no blocker, no major, eight notes. Four taken in d80cb49 (every fault of the hook ends in exit 2, seen failing on a deeply nested input; hook_changes' docstring; the report guard reads a hook given async or asyncRewake as made to run in the background, seen failing first; the first commit's message corrected on which stub ran); four answered in S37 (onFailure on PreCompact and the idle summary by Claude Code's pages; the live proof; the M-entry, M4). Full gate on the final tree fed2e6f twice: 2990 passed in 1028.06 s and in 1030.58 s, each pointer line a move on the second monitor by a person at the PC (S38).",
+   "passed": "2026-11-15"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R5",
    "spec": "docs/specs/phase-2-5.md#m-r5",
-   "status": "todo",
-   "title": "Usage in the report"
+   "status": "in-progress",
+   "title": "Usage in the report",
+   "sessions": [
+    "PP5"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "id": "E3b",

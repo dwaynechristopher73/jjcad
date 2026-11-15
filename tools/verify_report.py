@@ -37,7 +37,11 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
   an unreadable range or commit is a FAIL;
 - the M-entries: every M-entry the session's commits added to a decisions file (``docs/status/*-decisions.md``) is
   named in the report's "Method changes" section and has its five parts (``Before:``, ``After:``, ``Evidence:``,
-  ``Risk:`` with the guard, and a commit sha).
+  ``Risk:`` with the guard, and a commit sha);
+- the usage line (Phase 2.5 item M-R5): among the report's first twelve lines that are not empty there is the
+  line ``python tools/usage_report.py --session <name>`` prints, the session's requests, peak context, cached
+  re-reads and output by model and effort with its source. The line's being there is checked, not its figures:
+  they are read from this PC's transcripts, which no clone holds.
 
 This tool's own table pasted into the report is left out before any of that: its rows are its output, never claims
 (N3: "a red run's fix" in a ui-skipped row read as that run called red, sessions BC1's three false FAILs).
@@ -59,6 +63,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_count import count_lines, shard_of  # noqa: E402
+from usage_report import USAGE_LINE  # noqa: E402
 
 # The placeholder markers a finished report, prompt or commit message never holds (build-method.md, B6).
 PLACEHOLDERS = ("HANDOFF_", "FULL_COUNT", "[MAIN_SHA]", "<sha>")
@@ -335,7 +340,23 @@ def method_rows(text: str, base: str, ask: Callable[[list[str]], str | None]) ->
     return rows
 
 
-def verify(text: str, runner: Runner = run_command, branch: str | None = None, base: str | None = None) -> list[Row]:
+USAGE_WITHIN = 12  # the usage line is among this many of a report's first lines that are not empty
+
+
+def usage_row(text: str) -> Row:
+    """Whether the report's first lines carry the usage line ``tools/usage_report.py --session`` prints (item M-R5);
+    a list mark before it is allowed. The figures are not checked: the transcripts are on the session's PC alone."""
+    head = [line.strip() for line in text.splitlines() if line.strip()][:USAGE_WITHIN]
+    found = next((line for line in (h.lstrip("-*> ").strip() for h in head) if USAGE_LINE.match(line)), None)
+    claim = "the usage line in the report's first lines (item M-R5)"
+    if found:
+        return Row(claim, True, found.split(" (python tools/usage_report.py", 1)[0][:200])
+    return Row(claim, False, f"none among the first {USAGE_WITHIN} lines: run `python tools/usage_report.py --session` with the session's name and put the line it prints there")
+
+
+def verify(text: str, runner: Runner = run_command, branch: str | None = None, base: str | None = None, usage: bool = False) -> list[Row]:
+    """The report's rows. ``usage`` adds the usage line's row, as the command line does (the tests of the other rows
+    feed reports with no such line)."""
     rows: list[Row] = []
     text = without_own_table(text)
 
@@ -463,6 +484,9 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
     bad = {sha[:7]: placeholders_in(m) for sha, m in messages.items() if placeholders_in(m)}
     rows.append(Row(f"no placeholder in {len(messages)} commit message(s)", not bad, ", ".join(f"{s}: {', '.join(p)}" for s, p in bad.items()) or "none"))
 
+    if usage:
+        rows.append(usage_row(text))
+
     session = base or session_base(ask)
     if session:
         rows += guard_rows(session, ask)
@@ -488,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     branch = argv[argv.index("--branch") + 1] if "--branch" in argv else None
     base = argv[argv.index("--base") + 1] if "--base" in argv else None
-    rows = verify(Path(argv[0]).read_text(encoding="utf-8"), branch=branch, base=base)
+    rows = verify(Path(argv[0]).read_text(encoding="utf-8"), branch=branch, base=base, usage=True)
     print(table(rows))
     return 1 if any(not r.ok for r in rows) else 0
 
