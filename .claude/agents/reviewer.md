@@ -3,6 +3,7 @@ name: reviewer
 description: JJ CAD's fresh-context reviewer of one build item's change against the chunk SPEC and the Fusion reference (build-method.md, item B7). Use it from the item-done routine after an item's full gate passes; it reads and reports, never edits.
 tools: Read, Grep, Glob, PowerShell
 model: opus
+effort: xhigh
 hooks:
   PreToolUse:
     - matcher: "Bash|PowerShell"

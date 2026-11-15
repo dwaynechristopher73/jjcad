@@ -1258,3 +1258,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 06:46 gate full: passed, 2970 passed in 1026.96 s, 17.2 min (run 20261115-064628317396-10500)
 - 2026-11-15 07:14 gate full: passed, 2971 passed in 1034.55 s, 19.9 min (2.7 min of it the idle-input wait) (run 20261115-071456728726-31636)
 - 2026-11-15 07:15 pass E3a: 1fde62e, 2bfb3fe, a9dc227; full 2971 passed in 1034.55 s at 2bfb3fe; reviewer: Two rounds. Round one: FINDINGS, 1 blocker, 2 majors, each fixed test first in 2bfb3fe (a transaction crossing the undo limit; an angle parameter's bare name taken as a length; every edit measuring every body twice); notes: six taken in 2bfb3fe, six answered (S32). Round two, on the blocker's fix alone: the blocker fixed, 1 major (the undo list's hold leaked when a transaction could not open), fixed test first in a9dc227; two notes answered (S33).
+- 2026-11-15 07:41 gate full: passed, 2971 passed in 1030.66 s, 17.2 min (run 20261115-074135762512-32524)
+- 2026-11-15 07:42 gate quick: passed, 13 passed in 12.56 s, 0.3 min (run 20261115-074212354224-33064)
+- 2026-11-15 09:01 gate quick: passed, 13 passed in 10.38 s, 0.2 min (run 20261115-090110202578-20972)
+- 2026-11-15 09:06 gate quick: passed, 13 passed in 11.41 s, 0.3 min (run 20261115-090636855677-26484)
+- 2026-11-15 09:07 start M-R3: started in session PP5

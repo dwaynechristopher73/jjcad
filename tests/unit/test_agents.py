@@ -1,0 +1,71 @@
+"""The subagents' definition files (Phase 2.5 method item M-R3; decisions 142, 310, 312 and 313): each file of
+``.claude/agents`` names its model, its effort and its tools, none but the reviewer holds a tool that edits or runs, and
+CLAUDE.md's Subagents rule names each one."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+AGENTS = ROOT / ".claude" / "agents"
+
+# name: (model, effort, tools), as decision 312's item M-R3 sets them out
+EXPECTED = {
+    "reader": ("haiku", "low", ("Read", "Grep", "Glob")),
+    "view-reader": ("opus", "medium", ("Read", "Glob")),
+    "researcher": ("opus", "high", ("Read", "Grep", "Glob", "WebSearch", "WebFetch")),
+    "reviewer": ("opus", "xhigh", ("Read", "Grep", "Glob", "PowerShell")),
+}
+READ_ONLY = {"Read", "Grep", "Glob", "WebSearch", "WebFetch"}
+
+
+def frontmatter(path: Path) -> dict[str, str]:
+    """The top-level ``key: value`` lines between a file's two ``---`` lines (an indented line belongs to the key above
+    it and is left out)."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines and lines[0] == "---" and "---" in lines[1:], f"{path.name} does not start with its frontmatter"
+    out = {}
+    for line in lines[1 : lines.index("---", 1)]:
+        if line[:1].strip() and ":" in line:
+            key, value = line.split(":", 1)
+            out[key.strip()] = value.strip()
+    return out
+
+
+def tools_of(head: dict[str, str]) -> tuple[str, ...]:
+    return tuple(tool.strip() for tool in head.get("tools", "").split(",") if tool.strip())
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_an_agent_file_names_its_model_its_effort_and_its_tools(name):
+    path = AGENTS / f"{name}.md"
+    assert path.is_file(), f".claude/agents/{name}.md is missing (item M-R3)"
+    head = frontmatter(path)
+    model, effort, tools = EXPECTED[name]
+    assert head.get("name") == name, f"{path.name} is named {head.get('name')!r}: the Agent tool calls it by its file's name"
+    assert head.get("model") == model, f"{path.name} runs on {head.get('model')!r}, where item M-R3 gives it {model}"
+    assert head.get("effort") == effort, f"{path.name} runs at effort {head.get('effort')!r}, where item M-R3 gives it {effort}"
+    assert tools_of(head) == tools, f"{path.name} holds the tools {tools_of(head)}, where item M-R3 gives it {tools}"
+
+
+def test_no_agent_but_the_reviewer_holds_a_tool_that_edits_or_runs():
+    found = sorted(path.stem for path in AGENTS.glob("*.md"))
+    assert found == sorted(EXPECTED), f"the agents folder holds {found}: a new agent joins this test's table with its model, effort and tools"
+    for path in sorted(AGENTS.glob("*.md")):
+        head = frontmatter(path)
+        assert tools_of(head), f"{path.name} has no tools line, so it would be given every tool, those that edit and run included"
+        beyond = set(tools_of(head)) - READ_ONLY
+        if path.stem == "reviewer":
+            assert beyond == {"PowerShell"}, f"the reviewer holds {sorted(beyond)} beyond the reading tools, where its one shell is PowerShell"
+            assert "reviewer_guard.py" in path.read_text(encoding="utf-8"), "the reviewer's shell is held to git's read commands by its guard hook"
+        else:
+            assert not beyond, f"{path.name} holds {sorted(beyond)}: a subagent reads, and the session edits, commits and pushes (decision 142)"
+
+
+def test_claude_mds_subagents_rule_names_each_agent():
+    rules = [line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Subagents")]
+    assert len(rules) == 1, "CLAUDE.md has one Subagents rule"
+    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer"):
+        assert name in rules[0], f"CLAUDE.md's Subagents rule does not name {name}, so a session cannot tell which work goes to it"
