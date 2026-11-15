@@ -1566,7 +1566,12 @@ def step_6(run: SketchRun) -> None:
     if copy and copy in run.entities():
         # the construction mirror line is free, so the solve may move it with the drag (the first run: the line 3 mm, the
         # copy 1.5 mm); the Symmetry holds when the copy is drawn at the original's image about the line as it lies now
-        line_pts = run.entity("L1")["points"] if "L1" in run.entities() else None
+        # the mirror line by the Symmetry's own reference, never by a literal id: since Phase 2.5 item E2 an id is not
+        # given twice, so after the earlier steps' undos the line is no longer L1 (session PP3, S27)
+        entities = run.entities()
+        mirror = next((ref for refs in run.constraints("symmetric").values() if id1 in refs for ref in refs
+                       if ref in entities and ref not in (id1, copy) and "start" in run.entity(ref)["points"]), None)
+        line_pts = run.entity(mirror)["points"] if mirror else None
         pts = run.entity(copy)["points"]
         radius_px = math.dist(pts["center"], pts["east"])
         original_now = run.to_mm(run.entity(id1)["points"]["center"])
