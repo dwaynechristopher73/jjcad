@@ -1286,3 +1286,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 14:59 gate quick: passed, 13 passed in 10.58 s, 0.3 min (run 20261115-145956322864-32668)
 - 2026-11-15 15:00 gate quick: passed, 13 passed in 10.35 s, 0.2 min (run 20261115-150040897184-32504)
 - 2026-11-15 15:01 start E3b: started in session PP6
+- 2026-11-15 16:08 gate full: failed, 3020 passed in 1047.07 s, 2 failed, 3020 passed in 1047.07s (0:17:27), 21.5 min (4.0 min of it the idle-input wait) (run 20261115-160840090122-33368)
+- 2026-11-15 16:27 gate full: passed, 3022 passed in 1043.75 s, 17.4 min (run 20261115-162723050747-24456)
+- 2026-11-15 17:03 gate full: passed, 3027 passed in 1044.48 s, 17.4 min (run 20261115-170305624024-21988)
+- 2026-11-15 17:15 gate screen: passed, 759 passed in 735.82 s, 12.3 min (run 20261115-171523945974-32516)
+- 2026-11-15 18:15 pass E3b: d319a6d, 026d862; full 3027 passed in 1044.48 s at d319a6d; reviewer: one round (decision 138) on d319a6d: FINDINGS, 0 blocker, 2 major, 14 notes; both majors fixed test first in 026d862 (the record raised on a value its file cannot encode and a failed batch then skipped its restore; replay parity compared the state dumps alone); nine notes taken in 026d862, five answered (S42). Full gate on 026d862: 3027 passed in 1044.48 s; screen: 759 passed in 735.82 s
+- 2026-11-15 18:15 start E4: started in session PP6

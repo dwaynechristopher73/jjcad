@@ -3742,19 +3742,46 @@
    "chunk": "phase-2-5",
    "title": "The record of commands, history.list and history.diff",
    "spec": "docs/specs/phase-2-5.md#e3b",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP6"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d319a6d",
+    "026d862"
+   ],
+   "gate": {
+    "tree": "3d2893d16beaab7939d2b0f892b524f31fdc4bd0",
+    "full": {
+     "count": 3027,
+     "seconds": 1044.48,
+     "head": "d319a6d",
+     "date": "2026-11-15T17:03:05"
+    },
+    "screen": {
+     "count": 759,
+     "seconds": 735.82,
+     "head": "d319a6d",
+     "date": "2026-11-15T17:15:23"
+    }
+   },
+   "reviewer": "one round (decision 138) on d319a6d: FINDINGS, 0 blocker, 2 major, 14 notes; both majors fixed test first in 026d862 (the record raised on a value its file cannot encode and a failed batch then skipped its restore; replay parity compared the state dumps alone); nine notes taken in 026d862, five answered (S42). Full gate on 026d862: 3027 passed in 1044.48 s; screen: 759 passed in 735.82 s",
+   "explore": "p25c1 step 1 by real input: PASS on the script's first pass, nine checks ok (14 record lines, the undo list rebuilt from the record equals the app's), its two views NEW-VIEW, each read at full size and promoted (the first run's caption of step_01_undone was the script's mistake, corrected and run again); handson_check.py --all after the review's fixes: 8 of 8 chunks, 126 steps PASS, 0 FAIL, 50 NEEDS-HUMAN Confirm rows, 706 views PASS, 0 FAIL, 0 NEW-VIEW, no view moved",
+   "passed": "2026-11-15"
   },
   {
    "id": "E4",
    "chunk": "phase-2-5",
    "title": "Permission classes",
    "spec": "docs/specs/phase-2-5.md#e4",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP6"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "id": "E1b",
