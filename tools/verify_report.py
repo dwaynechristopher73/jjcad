@@ -63,7 +63,6 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_count import count_lines, shard_of  # noqa: E402
-from usage_report import USAGE_LINE  # noqa: E402
 
 # The placeholder markers a finished report, prompt or commit message never holds (build-method.md, B6).
 PLACEHOLDERS = ("HANDOFF_", "FULL_COUNT", "[MAIN_SHA]", "<sha>")
@@ -341,6 +340,9 @@ def method_rows(text: str, base: str, ask: Callable[[list[str]], str | None]) ->
 
 
 USAGE_WITHIN = 12  # the usage line is among this many of a report's first lines that are not empty
+# The line tools/usage_report.py prints for one session (item M-R5). The pattern is kept here, so that this module,
+# which the commit guard imports, does not run another tool's code to have it.
+USAGE_LINE = re.compile(r"^Usage: session \S+ at [^:]+: \d+ requests?, .*\(python tools/usage_report\.py --session \S+; transcript .+\)$")
 
 
 def usage_row(text: str) -> Row:

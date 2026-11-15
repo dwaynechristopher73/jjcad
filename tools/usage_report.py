@@ -10,7 +10,12 @@ item M-R5, decision 312).
     python tools/usage_report.py --project <part>       another project folder name's part (default: jjcad)
 
 It reads the ``.jsonl`` transcripts Claude Code keeps under ``~/.claude/projects`` and writes nothing but the CSV when
-asked, which it refuses outside this folder's ``.gate/``. Standard library only.
+asked, which it refuses outside this repository's ``.gate/``. Standard library only.
+
+Which transcript a name means: one whose id starts with it, when it is eight or more characters of an id; else those
+whose title, kept by Claude Code beside the transcript, says ``session <name>``; else, among the transcripts with no
+title, those whose first message says it. More than one left is refused with each one's id, never chosen between: a
+report's figures are one session's.
 
 What a figure is:
 
@@ -36,9 +41,9 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path.home() / ".claude" / "projects"
 GATE = ".gate"
-USAGE_LINE = re.compile(r"^Usage: session \S+ at [^:]+: \d+ requests?, .*\(python tools/usage_report\.py --session \S+; transcript .+\)$")
+REPO = Path(__file__).resolve().parents[1]  # the repository this tool is in: its .gate/ is the one place a CSV may go
+ID_START = re.compile(r"[0-9a-f-]{8,}", re.IGNORECASE)  # what reads as the start of a session's id: never a session's name (C6, BC1)
 
 
 def entries(path: Path):
@@ -69,14 +74,17 @@ def text_of(entry: dict) -> str:
     return ""
 
 
-def title_of(path: Path, lines: int = 400) -> str:
-    """What names a session: the title Claude Code keeps beside its transcript, else its first user message's text."""
+def kept_title(path: Path) -> str:
+    """The title Claude Code keeps beside a session's transcript ("" when there is none)."""
     try:
         title = json.loads((path.parent / path.stem / "custom-title.json").read_text(encoding="utf-8")).get("customTitle")
-        if isinstance(title, str) and title:
-            return title
     except (OSError, ValueError, AttributeError):
-        pass
+        return ""
+    return title if isinstance(title, str) else ""
+
+
+def first_message(path: Path, lines: int = 400) -> str:
+    """The text of a session's first user message ("" when its first lines hold none)."""
     for n, entry in enumerate(entries(path)):
         if entry.get("type") == "user" and not entry.get("isSidechain") and text_of(entry):
             return text_of(entry)
@@ -122,7 +130,7 @@ def read_session(path: Path) -> dict:
     for sub in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
         requests += requests_of(sub, sub=True)
     stamps = sorted(r["at"] for r in requests if r["at"])
-    return {"id": path.stem, "path": path, "title": title_of(path), "requests": requests, "start": stamps[0] if stamps else ""}
+    return {"id": path.stem, "path": path, "title": kept_title(path), "said": first_message(path), "requests": requests, "start": stamps[0] if stamps else ""}
 
 
 def groups(requests: list[dict]) -> list[tuple[tuple[str, str], dict]]:
@@ -163,9 +171,16 @@ def transcripts(root: Path, project: str) -> list[Path]:
 
 
 def named(paths: list[Path], name: str) -> list[Path]:
-    """The transcripts of the session called ``name``: its id starts with it, or its title says ``session <name>``."""
+    """The transcripts ``name`` means, the surest reading first: an id that starts with it (eight characters of an id
+    or more), else a kept title that says ``session <name>``, else, among the transcripts with no title, a first
+    message that says it."""
+    if ID_START.fullmatch(name):
+        by_id = [path for path in paths if path.stem.lower().startswith(name.lower())]
+        if by_id:
+            return by_id
     words = re.compile(rf"\bsession {re.escape(name)}\b", re.IGNORECASE)
-    return [path for path in paths if path.stem.lower().startswith(name.lower()) or words.search(title_of(path))]
+    titled = [path for path in paths if words.search(kept_title(path))]
+    return titled or [path for path in paths if not kept_title(path) and words.search(first_message(path))]
 
 
 def inside_gate(path: Path, repo: Path) -> bool:
@@ -176,12 +191,18 @@ def inside_gate(path: Path, repo: Path) -> bool:
     return True
 
 
+def name_in(text: str) -> str:
+    found = re.search(r"\bsession ([A-Z][A-Z0-9]*[a-z]?)\b", text)
+    return found.group(1) if found else ""
+
+
 def table_row(session: dict) -> dict:
     own = sorted((r for r in session["requests"] if not r["sub"]), key=lambda r: r["at"])
     pairs = groups(own)
     return {
         "session": session["id"][:8],
-        "name": (re.search(r"\bsession ([A-Z][A-Z0-9]*[a-z]?)\b", session["title"]) or [None, ""])[1],
+        # a name read from a first message, with no title kept, carries its doubt
+        "name": (name_in(session["title"]) or (name_in(session["said"]) + "?" if name_in(session["said"]) else "")),
         "start": session["start"][:16].replace("T", " "),
         "model": "/".join(dict.fromkeys(model for (model, _), _ in pairs)),
         "effort": "/".join(dict.fromkeys(effort for (_, effort), _ in pairs)),
@@ -198,30 +219,33 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--session", default="", help="a session's name (PP5) or the start of its id: print its usage line")
     parser.add_argument("--project", default="jjcad")
-    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--root", default="", help="the transcripts' folder (default: ~/.claude/projects)")
     parser.add_argument("--since", default="")
     parser.add_argument("--min-requests", type=int, default=5, help="leave out sessions shorter than this (idle ticks)")
     parser.add_argument("--csv", default="")
     args = parser.parse_args(argv)
-    repo = repo or Path.cwd()
+    repo = repo or REPO
+    root = Path(args.root) if args.root else Path.home() / ".claude" / "projects"
 
     if args.csv and not inside_gate(Path(args.csv), repo):
-        print(f"{args.csv} is outside {GATE}/: this tool writes nowhere else. Nothing was written.", file=sys.stderr)
+        print(f"{args.csv} is outside {repo / GATE}: this tool writes nowhere else. Nothing was written.", file=sys.stderr)
         return 1
-    paths = transcripts(Path(args.root), args.project)
+    paths = transcripts(root, args.project)
     if not paths:
-        print(f"No transcript in a project folder holding '{args.project}' under {args.root}.", file=sys.stderr)
+        print(f"No transcript in a project folder holding '{args.project}' under {root}.", file=sys.stderr)
         return 1
 
     if args.session:
         found = named(paths, args.session)
         if not found:
-            print(f"No session called {args.session} among {len(paths)} transcripts under {args.root}.", file=sys.stderr)
+            print(f"No session called {args.session} among {len(paths)} transcripts under {root}.", file=sys.stderr)
             return 1
         sessions = sorted((read_session(path) for path in found), key=lambda s: s["start"])
-        if len(sessions) > 1:
-            print(f"{len(sessions)} transcripts are called {args.session}; the one started last is taken ({sessions[-1]['id']}).", file=sys.stderr)
-        print(usage_line(sessions[-1], args.session))
+        if len(sessions) > 1:  # never chosen between: the line's figures would be given another session's source
+            each = "; ".join(f"{s['id']} ({s['title'] or 'no title'}, started {s['start'][:16].replace('T', ' ')})" for s in sessions)
+            print(f"{len(sessions)} transcripts are called {args.session}: {each}. Name the one you mean by its id.", file=sys.stderr)
+            return 1
+        print(usage_line(sessions[0], args.session))
         return 0
 
     rows, short = [], 0
@@ -245,6 +269,7 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
         )
     print(f"\nSessions of fewer than {args.min_requests} requests, left out: {short}.")
     if args.csv:
+        Path(args.csv).resolve().parent.mkdir(parents=True, exist_ok=True)  # inside the repository's .gate/, checked above
         with open(args.csv, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             writer.writerow(

@@ -1,0 +1,2 @@
+{"type": "user", "isSidechain": false, "sessionId": "0a1b2c3d-0000-4000-8000-000000000005", "timestamp": "2026-11-15T10:00:55.000Z", "message": {"role": "user", "content": "A session started twice."}}
+{"type": "assistant", "requestId": "f55", "timestamp": "2026-11-15T10:00:56.000Z", "sessionId": "0a1b2c3d-0000-4000-8000-000000000005", "isSidechain": false, "effort": "high", "message": {"id": "e55", "model": "claude-fable-5-2", "role": "assistant", "usage": {"input_tokens": 55, "cache_read_input_tokens": 10, "cache_creation_input_tokens": 1, "output_tokens": 6}}}
