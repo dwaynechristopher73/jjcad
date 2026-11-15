@@ -233,6 +233,22 @@ tag = "v5.2.3"
 [lessons]
 days = 8  # the window read at each weekly run, a day's overlap with the last
 
+# Decision 308: the lessons come first from the kernel JJ CAD runs on and the binding it installs. OCCT's issues
+# carry a component label ("1. Modeling") and a kind ("2. Bug"); every search of the source is held to
+# `with_label`, and `title_words` are looked for anywhere in a title (STEP in capitals only). SolidCraft and
+# solidcore, below, are watched for information only: their issues are leads, never evidence.
+[[lessons.repo]]
+name = "OCCT"
+github = "Open-Cascade-SAS/OCCT"
+with_label = "2. Bug"
+labels = ["1. Modeling", "1. Shape Healing", "1. Data Exchange"]
+title_words = ["Boolean", "fillet", "chamfer", "offset", "shell", "healing", "STEP"]
+
+[[lessons.repo]]
+name = "CadQuery/OCP"
+github = "CadQuery/OCP"
+labels = ["bug", "OCCT8"]
+
 [[lessons.repo]]
 name = "SolidCraft"
 github = "tangency-labs/solidcraft"
@@ -244,7 +260,8 @@ paths = ["tests/KNOWN_FAILING*"]
 [[lessons.repo]]
 name = "solidcore"
 github = "tangency-labs/solidcore"
-paths = ["plan/upstream-issues", "known_failing.json"]
+# the two known-failing lists, where they are (read on GitHub 2026-11-15; issue #3 found none at the root)
+paths = ["plan/upstream-issues", "crates/goldens/expected/known_failing.json", "crates/solidcore/tests/kernel_cases/known_failing.json"]
 
 [[lessons.repo]]
 name = "usd-brep"

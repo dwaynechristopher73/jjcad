@@ -3714,13 +3714,28 @@
    "chunk": "phase-2-5",
    "id": "M-R5",
    "spec": "docs/specs/phase-2-5.md#m-r5",
-   "status": "in-progress",
+   "status": "passed",
    "title": "Usage in the report",
    "sessions": [
     "PP5"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "1eb4c4f",
+    "0f42913"
+   ],
+   "gate": {
+    "tree": "4960fc5ca76372a198f2ea3e043b816b842aac2a",
+    "full": {
+     "count": 2998,
+     "seconds": 1029.39,
+     "head": "1eb4c4f",
+     "date": "2026-11-15T12:05:21"
+    }
+   },
+   "reviewer": "One round: FINDINGS, no blocker, 1 major, eight notes. The major (a name could take another session's transcript: an id matched from any length, a later title-less session by its first message, the one started last taken of several) fixed test first in 0f42913: an id from eight characters, a kept title before a first message, more than one left refused. Five notes taken in 0f42913 (the repository's own .gate for a CSV; the line's pattern in verify_report.py so the commit guard runs no other tool; a subagent's line in the session's own file in the fixture; the command line's row tested through main; --since and --project tested); three answered in S39. Full gate on the final tree 4960fc5: 2998 passed in 1029.39 s, the pointer where it was.",
+   "passed": "2026-11-15"
   },
   {
    "id": "E3b",

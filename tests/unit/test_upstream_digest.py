@@ -290,7 +290,84 @@ def test_the_watch_list_holds_decision_235s_groups_and_decision_245s_sources():
     kernel = [p["name"] for p in cfg["project"] if p["group"] == "kernel"]
     assert kernel.index("smlibpy") == kernel.index("usd-brep") + 1, kernel  # decision 241: beside usd-brep
     repos = [r["github"] for r in cfg["lessons"]["repo"]]
-    assert repos == ["tangency-labs/solidcraft", "tangency-labs/solidcore", "NVIDIA-Omniverse/usd-brep", "awv-informatik/smlibpy"], repos
-    assert cfg["lessons"]["repo"][0]["title_starts"] == ["FILLET", "CHAMFER", "SHELL", "DRAFT", "THREAD", "STEP"]
+    assert repos[-4:] == ["tangency-labs/solidcraft", "tangency-labs/solidcore", "NVIDIA-Omniverse/usd-brep", "awv-informatik/smlibpy"], repos
+    solidcraft = next(r for r in cfg["lessons"]["repo"] if r["github"] == "tangency-labs/solidcraft")
+    assert solidcraft["title_starts"] == ["FILLET", "CHAMFER", "SHELL", "DRAFT", "THREAD", "STEP"]
     assert all(p.get("pypi") or p.get("github") for p in cfg["project"]), "every project names where its releases are read"
     assert json.dumps(cfg).count("discord") == 0, "SolidCraft's Discord is not read (decision 245)"
+
+
+# ---------------------------------------------------------------------------- decision 308's method fix (session PP5)
+def test_a_tag_only_projects_newest_tag_is_of_its_recorded_tags_kind_and_no_pre_release():
+    """Issue #3 showed ezdxf's ``v1.4.5b2`` and solidcore's ``cpp-ref-v1-...`` as newer than the recorded tags: a beta
+    of the recorded release, and a tag of another kind whose digits happen to be larger."""
+    ezdxf = Net([("repos/o/e/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/e/tags", [{"name": n} for n in ("v1.4.5", "v1.4.5b2", "v1.4.5b1", "v1.4.4")])])
+    assert digest.github_latest("o/e", ezdxf, "v1.4.5")[0] == "v1.4.5", "a beta of the recorded release is not newer than it"
+    names = ("solidcore-v1.0.1", "solidcore-v0.0.1", "last-with-upstream-fixes", "cpp-ref-v1-c9c5979f04ce-726643fb17a52b7d")
+    core = Net([("repos/o/c/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/c/tags", [{"name": n} for n in names])])
+    assert digest.github_latest("o/c", core, "solidcore-v1.0.1")[0] == "solidcore-v1.0.1", "a tag of another kind is not a newer release"
+    newer = Net([("repos/o/n/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/n/tags", [{"name": n} for n in ("v1.4.5", "v1.4.6", "v1.5.0rc1", "docs-v9")])])
+    assert digest.github_latest("o/n", newer, "v1.4.5")[0] == "v1.4.6", "a newer release of the recorded kind is still named"
+    beta = Net([("repos/o/b/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/b/tags", [{"name": n} for n in ("v2.0.0b1", "v2.0.0b3")])])
+    assert digest.github_latest("o/b", beta, "v2.0.0b1")[0] == "v2.0.0b3", "a project recorded at a pre-release is read among its pre-releases"
+    other = Net([("repos/o/x/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/x/tags", [{"name": "release-7"}, {"name": "release-12"}])])
+    assert digest.github_latest("o/x", other, "v1.0.0")[0] == "release-12", "with no tag of the recorded kind the highest tag is named, never nothing"
+
+
+OCCT_LESSONS = """
+[lessons]
+days = 8
+
+[[lessons.repo]]
+name = "OCCT"
+github = "Open-Cascade-SAS/OCCT"
+with_label = "2. Bug"
+labels = ["1. Modeling"]
+title_words = ["fillet", "STEP"]
+
+[lessons.ladder]
+FILLET = ["G2"]
+STEP = ["S1"]
+"""
+
+
+def test_a_source_is_read_by_words_anywhere_in_a_title_and_only_among_the_issues_of_one_label():
+    """Decision 308: OCCT's own issues are the first lessons source. Its titles do not start with an operation in
+    capitals as SolidCraft's do, and its labels tell a bug from a question, so the source names words to find anywhere
+    in a title and the one label every search is held to."""
+
+    def occt(title: str, number: int) -> dict:
+        return {"title": title, "html_url": f"https://github.com/Open-Cascade-SAS/OCCT/issues/{number}", "number": number}
+
+    net = Net()
+    net.table = [
+        ("label%3A%221.%20Modeling%22%20label%3A%222.%20Bug%22", {"items": [occt("BRepFill: wrong result of a pipe", 11)]}),
+        ("in%3Atitle%20fillet%20label%3A%222.%20Bug%22", {"items": [occt("Fillet fails on a tangent chain", 12), occt("Filleting guide has a typo", 13)]}),
+        ("in%3Atitle%20STEP%20label%3A%222.%20Bug%22", {"items": [occt("STEP import loses colours", 14), occt("A step in the wrong direction", 15)]}),
+        ("OCCT/releases?", []),
+    ]
+    lines, _proposals, unread = digest.lessons(tomllib.loads(OCCT_LESSONS)["lessons"], net, NOW)
+    text = "\n".join(lines)
+    assert not unread, unread
+    assert "- BRepFill: wrong result of a pipe (Open-Cascade-SAS/OCCT, issue): https://github.com/Open-Cascade-SAS/OCCT/issues/11" in text
+    assert "issues/12; ladder: G2" in text, "a title that holds the word fillet, in any case, is a lesson"
+    assert "issues/13" not in text, "Filleting is another word"
+    assert "issues/14; ladder: S1" in text and "issues/15" not in text, "STEP only in capitals: a step is no STEP file"
+    assert all("label%3A%222.%20Bug%22" in url for url, _, _ in net.calls if "search/issues" in url), "every search is held to the one label"
+
+
+def test_the_watch_list_reads_occt_and_ocp_first_and_solidcores_known_failing_files_where_they_are():
+    """Decision 308's method fix: the kernel JJ CAD runs on and its binding are the first lessons sources; solidcore's
+    known-failing lists are under ``crates/`` (issue #3: "no file at known_failing.json")."""
+    cfg = tomllib.loads((REPO / "tools" / "upstream_watch.toml").read_text(encoding="utf-8"))
+    sources = {r["github"]: r for r in cfg["lessons"]["repo"]}
+    assert list(sources)[:2] == ["Open-Cascade-SAS/OCCT", "CadQuery/OCP"], list(sources)
+    occt = sources["Open-Cascade-SAS/OCCT"]
+    assert occt["with_label"] == "2. Bug" and occt["labels"] == ["1. Modeling", "1. Shape Healing", "1. Data Exchange"], occt
+    assert [w.lower() for w in occt["title_words"]] == ["boolean", "fillet", "chamfer", "offset", "shell", "healing", "step"], occt
+    assert "STEP" in occt["title_words"], "STEP in capitals, so a Newton step is not read as a STEP file"
+    assert sources["CadQuery/OCP"]["labels"] == ["bug", "OCCT8"], sources["CadQuery/OCP"]
+    paths = sources["tangency-labs/solidcore"]["paths"]
+    assert "known_failing.json" not in paths and "crates/goldens/expected/known_failing.json" in paths and "crates/solidcore/tests/kernel_cases/known_failing.json" in paths, paths
+    page = (REPO / "docs" / "testing" / "upstream-digest.md").read_text(encoding="utf-8")
+    assert "decision 308" in page, "the digest's page names decision 308"

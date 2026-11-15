@@ -134,8 +134,22 @@ def advisories(pinned: dict[str, str], fetch: Callable) -> dict[str, list[str]] 
     return {n: [v["id"] for v in (r or {}).get("vulns", [])] for n, r in zip(names, results, strict=False) if (r or {}).get("vulns")}
 
 
-def github_latest(repo: str, fetch: Callable) -> tuple[str, str, str]:
-    """The latest release's tag, date and link, else the latest tag's name (no date) and the repository's tags page."""
+_PLAIN_VERSION = re.compile(r"\d+(?:[._]\d+)*")
+
+
+def tag_kind(name: str) -> tuple[str, bool]:
+    """A tag's kind and whether it is a plain release: the kind is its text before the first digit (``v``,
+    ``solidcore-v``, ``cpp-ref-v``), and it is plain when what follows is digits joined by dots or underscores and
+    nothing more (``v1.4.5`` is, ``v1.4.5b2`` and ``cpp-ref-v1-c9c5979f04ce`` are not)."""
+    kind = re.match(r"\D*", name).group(0)
+    return kind, bool(_PLAIN_VERSION.fullmatch(name[len(kind) :]))
+
+
+def github_latest(repo: str, fetch: Callable, recorded: str | None = None) -> tuple[str, str, str]:
+    """The latest release's tag, date and link, else the latest tag's name (no date) and the repository's tags page.
+    Among tags the newest is the highest version of the recorded tag's kind, a pre-release left out unless the
+    recorded tag is one (decision 308's method fix: issue #3 named ``v1.4.5b2`` and ``cpp-ref-v1-...`` as newer than
+    ``v1.4.5`` and ``solidcore-v1.0.1``); with no tag of that kind, the highest of them all, as before."""
     try:
         release = fetch(f"{GITHUB}/repos/{repo}/releases/latest")
         return release.get("tag_name", "?"), (release.get("published_at") or "")[:10], release.get("html_url", "")
@@ -143,7 +157,12 @@ def github_latest(repo: str, fetch: Callable) -> tuple[str, str, str]:
         if "HTTP 404" not in str(exc):
             raise
     tags = fetch(f"{GITHUB}/repos/{repo}/tags?per_page=100")  # listed by name, not date: the highest version is taken
-    newest = max((t["name"] for t in tags), key=lambda name: [int(n) for n in re.findall(r"\d+", name)], default="no release or tag")
+    names = [t["name"] for t in tags]
+    if recorded:
+        kind, plain = tag_kind(recorded)
+        same = [name for name in names if tag_kind(name)[0] == kind and (tag_kind(name)[1] or not plain)]
+        names = same or names
+    newest = max(names, key=lambda name: [int(n) for n in re.findall(r"\d+", name)], default="no release or tag")
     return newest, "", f"https://github.com/{repo}/tags"
 
 
@@ -172,7 +191,7 @@ def project_row(project: dict, fetch: Callable) -> dict:
             row["found"].append(f"PyPI could not be read ({exc})")
     if project.get("github"):
         try:
-            tag, date, link = github_latest(project["github"], fetch)
+            tag, date, link = github_latest(project["github"], fetch, project.get("tag"))
             row["found"].append(f"{_against('GitHub', tag, project.get('tag'))} [link]({link})" + (f" {date}" if date else ""))
         except FetchError as exc:
             row["found"].append(f"GitHub could not be read ({exc})")
@@ -223,11 +242,19 @@ def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[
                 unread.append(f"{repo}: {what} could not be read ({exc})")
                 return []
 
+        # a source may hold every search to one label (OCCT's "2. Bug": decision 308's method fix)
+        held = f' label:"{source["with_label"]}"' if source.get("with_label") else ""
         for label in source.get("labels", []):
-            for hit in read(f"issues labelled {label}", lambda label=label: _search(repo, f'is:issue label:"{label}"', day, fetch, unread)):
+            for hit in read(f"issues labelled {label}", lambda label=label: _search(repo, f'is:issue label:"{label}"{held}', day, fetch, unread)):
                 items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
+        for word in source.get("title_words", []):
+            # the word anywhere in the title, as a whole word in any case; a word given in capitals (STEP) only so
+            flags = 0 if word.isupper() else re.IGNORECASE
+            for hit in read(f"issues with {word} in the title", lambda word=word: _search(repo, f"is:issue in:title {word}{held}", day, fetch, unread)):
+                if re.search(rf"\b{re.escape(word)}\b", hit["title"], flags):
+                    items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
         for word in source.get("title_starts", []):
-            for hit in read(f"issues titled {word}", lambda word=word: _search(repo, f"is:issue in:title {word}", day, fetch, unread)):
+            for hit in read(f"issues titled {word}", lambda word=word: _search(repo, f"is:issue in:title {word}{held}", day, fetch, unread)):
                 if hit["title"].startswith(word):  # the capitals at the start: "Threading ..." is no THREAD report
                     items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
         for word in source.get("pr_titles_with", []):
