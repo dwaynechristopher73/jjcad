@@ -5,8 +5,10 @@ One file for each design opened in an app session: ``<data folder>/journal/<stam
 the app session's first record was made and ``n`` the design's number in it. A line is appended, and the file closed,
 at each step, so what is on disk is whole up to the last step; the oldest files are removed past ``Journal.keep``.
 The folder is JJ CAD's own (``logging_setup.journal_dir``): nothing is ever written beside or inside a design file
-(decision 197's rule for recovery copies). A record that cannot be written never stops an edit: the fault is logged
-once and kept in ``Journal.fault``, and ``history.list`` then answers with it.
+(decision 197's rule for recovery copies). A record that cannot be written never stops an edit, whatever the cause
+(the folder, the disk, a value JSON or the file cannot hold): the fault is logged once and kept in ``Journal.fault``,
+and ``history.list`` then answers with it. The text is ASCII, every other character escaped, so any string a
+command was given reads back as it was.
 
 The file's first line is its header: ``seq`` 0, ``at``, ``journal`` (``jjcad.journal/1``), ``app`` (the app's
 version) and ``design``: how the design began (``start``: ``new``, ``open``, ``import`` or ``given``, a document handed
@@ -37,6 +39,7 @@ left and a save. What a command does inside its own ``execute`` is part of its l
 
 from __future__ import annotations
 
+import copy
 import itertools
 import json
 import logging
@@ -83,6 +86,21 @@ def _plain(changed: Any) -> dict[str, list[str]] | None:
     if hasattr(changed, "to_dict"):
         changed = changed.to_dict()
     return {key: list(changed.get(key, ())) for key in ("added", "removed", "modified")}
+
+
+def _held(values: Any) -> Any:
+    """A copy of a command's values that the caller cannot change afterwards (a line inside a transaction is written
+    when the transaction closes); the values themselves where they cannot be copied."""
+    try:
+        return copy.deepcopy(values)
+    except Exception:  # noqa: BLE001 - whatever a caller handed in: the record never stops a command
+        return values
+
+
+def _words(changed: Any) -> str:
+    """What a step changed, in words: ``added Body1, feature:Box1; removed nothing; modified nothing``."""
+    plain = _plain(changed) or NOTHING
+    return "; ".join(f"{kind} {', '.join(plain[kind]) or 'nothing'}" for kind in ("added", "removed", "modified"))
 
 
 def _inverse(changed: dict[str, list[str]] | None) -> dict[str, list[str]] | None:
@@ -152,7 +170,7 @@ class Journal:
             return None
         entry = _Entry(
             "muted" if preview else "command",
-            {"source": source if isinstance(source, str) else str(source), "command": str(command_id), "version": version, "params": params},
+            {"source": source if isinstance(source, str) else str(source), "command": str(command_id), "version": version, "params": _held(params)},
         )
         self._open.append(entry)
         return entry
@@ -170,7 +188,7 @@ class Journal:
         ok = bool(result.ok)
         record = {
             **entry.record,
-            "params": entry.record["params"] if entry.record["params"] is not None else {},
+            "params": _held(entry.record["params"]) if entry.record["params"] is not None else {},
             "ok": ok,
             "changed": _plain(result.changed) if ok else dict(NOTHING),
             "error": result.error.code if result.error is not None else None,
@@ -304,20 +322,20 @@ class Journal:
         try:
             if self.path is None:
                 self.path = self._new_file()
-            text = json.dumps(line, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
+            text = json.dumps(line, separators=(",", ":"), default=str) + "\n"
             with open(self.path, "a", encoding="utf-8", newline="\n") as handle:
                 if handle.tell() == 0:  # the file went (another JJ CAD's count of kept records): it starts again
                     handle.write(self._header_text())
                 handle.write(text)
             self.fault = ""
-        except OSError as exc:  # the record is never a reason to stop an edit
+        except Exception as exc:  # noqa: BLE001 - the record is never a reason to stop an edit: the folder, the disk, a value JSON cannot hold
             if not self.fault:
                 log.warning("The record of commands could not be written: %s", exc)
-            self.fault = f"The record of commands could not be written ({exc.strerror or exc})."
+            self.fault = f"The record of commands could not be written ({getattr(exc, 'strerror', None) or exc})."
         return line
 
     def _header_text(self) -> str:
-        return json.dumps(self._header, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
+        return json.dumps(self._header, separators=(",", ":"), default=str) + "\n"
 
     def _new_file(self) -> Path:
         """This design's file, made with its header under a name no other record has, and the oldest records past
@@ -338,7 +356,9 @@ class Journal:
         return path
 
     def _prune(self, folder: Path, keep_this: Path) -> None:
-        """Remove the oldest records past ``keep``: only files named as a record is, never this design's."""
+        """Remove the oldest records past ``keep``: only files named as a record is, never this design's. No file is
+        held open between lines, so the record of a JJ CAD left running across ``keep`` newer designs can go; its
+        next line starts the file again with its header."""
         try:
             found = sorted((m.group(1), int(m.group(2)), entry) for entry in folder.iterdir() if (m := _NAME.match(entry.name)))
         except OSError:
@@ -348,7 +368,7 @@ class Journal:
                 continue
             try:
                 entry.unlink()
-            except OSError:  # open in another JJ CAD: it stays
+            except OSError:  # it cannot be removed: it stays
                 pass
 
     def lines(self) -> list[dict[str, Any]]:
@@ -503,7 +523,9 @@ def replay(session: Any, lines: list[dict[str, Any]]) -> Replayed:
         if command is None:  # a transaction
             with session.transaction(line.get("label", "")) as step:
                 for part in line.get("steps", []):
-                    if not _again(session, part, seq).ok:
+                    if part.get("command") in (UNDO, REDO):  # an undo made by hand inside the transaction
+                        session.do_undo() if part["command"] == UNDO else session.do_redo()
+                    elif not _again(session, part, seq).ok:
                         break
             ok, error, changed = step.ok, step.error, step.changed
         else:
@@ -515,6 +537,9 @@ def replay(session: Any, lines: list[dict[str, Any]]) -> Replayed:
         if not ok:
             raise _refuse(seq, f"({line.get('label') or command}) was done when it was recorded and failed here: {getattr(error, 'message', '')}")
         if line.get("changed") is not None and _plain(changed) != _plain(line["changed"]):
-            raise _refuse(seq, f"({line.get('label') or command}) changed {_plain(changed)} here and {_plain(line['changed'])} when it was recorded.")
+            raise _refuse(
+                seq,
+                f"({line.get('label') or command}) changed other ids here than when it was recorded: {_words(changed)} here; {_words(line['changed'])} then.",
+            )
         done += 1
     return Replayed(done, tuple(skipped))

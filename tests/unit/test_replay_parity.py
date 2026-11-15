@@ -80,10 +80,20 @@ def test_the_list_of_compared_tests_names_real_tests_and_never_shrinks():
     names = [line.strip() for line in replay_parity.LIST.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
     assert names == sorted(set(names)), "the list is sorted, each test once"
     print(f"\nreplay parity: {len(names)} UI test(s) listed as compared (the floor is {FLOOR})")
-    assert len(names) >= FLOOR, f"{len(names)} UI tests are listed as compared, fewer than the {FLOOR} recorded: the count may only rise"
+    assert len(names) == FLOOR, (
+        f"{len(names)} UI tests are listed as compared and {FLOOR} are recorded: the count may only rise, and FLOOR is raised with the list"
+    )
     for name in names:
         path, _, test = name.partition("::")
         function = test.split("[")[0].split("::")[-1]
         assert (ROOT / path).is_file() and f"def {function}(" in (ROOT / path).read_text(encoding="utf-8"), (
             f"{name} is listed and is not a test of the UI suite any more"
         )
+
+
+def test_a_design_that_differs_where_the_state_dump_does_not_look_fails_the_test(session):
+    mark = replay_parity.begin(session)
+    assert session.execute("solid.box", {"length": 5}).ok
+    session.document.features[-1].params["length"] = 41.0  # the window's box is not the replay's; the state dump holds a feature's name only
+    with pytest.raises(replay_parity.ParityError, match=r"does not give the design the window gave.*features/Box1/params/length"):
+        replay_parity.end(session, mark, "tests/ui/test_x.py::test_sizes", known=set())

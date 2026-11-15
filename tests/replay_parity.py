@@ -2,7 +2,8 @@
 
 At the end of every UI test that uses the ``session`` fixture, the steps its record of commands holds since the test
 began (``jjcad.core.journal``) are replayed on the same starting design with no window, and the two state dumps are
-compared, the keys that are the window's left out (the selections, the sketch's message and its running tool). A test
+compared, the keys that are the window's left out (the selections, the sketch's message and its running tool), and
+then the two designs as a save holds them (the state dump names a feature and not its values). A test
 whose record holds a step made outside ``execute`` (``untyped``), a command a replay leaves out (``file``), or whose
 start cannot be set up again (``start``: a design with a file, an open sketch, undo steps or changes from before the
 test) is counted, not compared. The count of compared tests is printed every run and may only rise:
@@ -138,6 +139,16 @@ def _judge(session: Any, mark: Mark | None) -> str:
         places = api.state_diff(headless, window)
         raise ParityError(
             "The test's record of commands, replayed with no window, does not give the state the window gave. "
+            f"Only the window has: {places['added'] or 'nothing'}; only the replay has: {places['removed'] or 'nothing'}; they differ at: {places['changed'] or 'nothing'}. "
+            "Either a step changed the design with no line in the record, or a command does one thing from the window and another from execute."
+        )
+    # the designs themselves, as a save holds them: every feature's values, each sketch's geometry, the id counters
+    saved_window = json.loads(json.dumps(session.document.serialize(), sort_keys=True))
+    saved_replay = json.loads(json.dumps(replica.document.serialize(), sort_keys=True))
+    if saved_window != saved_replay:
+        places = api.state_diff(saved_replay, saved_window)
+        raise ParityError(
+            "The test's record of commands, replayed with no window, does not give the design the window gave: the two differ as a save holds them. "
             f"Only the window has: {places['added'] or 'nothing'}; only the replay has: {places['removed'] or 'nothing'}; they differ at: {places['changed'] or 'nothing'}. "
             "Either a step changed the design with no line in the record, or a command does one thing from the window and another from execute."
         )

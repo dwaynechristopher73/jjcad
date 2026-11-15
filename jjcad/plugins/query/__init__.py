@@ -50,7 +50,8 @@ def _points(ctx: ExecuteContext, params: dict[str, Any]) -> tuple[list[dict[str,
     if journal.fault:
         raise coded(OSError(journal.fault), "history.unavailable")
     after, upto = int(params.get("after", 0)), params.get("upto")
-    upto = journal.seq if upto is None else min(int(upto), journal.seq)
+    # with no upto: the last step, or the point asked for when that is past it (no step is after it, and nothing is refused)
+    upto = max(journal.seq, after) if upto is None else min(int(upto), journal.seq)
     if upto < after:
         raise coded(ValueError(f"upto ({upto}) is before after ({after}): the steps between two points run forward."), "command.params.invalid", params=("after", "upto"))
     return journal.lines(), after, upto

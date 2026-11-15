@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from types import SimpleNamespace
 from datetime import datetime
 from pathlib import Path
 
@@ -170,6 +171,8 @@ def test_history_list_gives_the_steps_between_two_points(session):
     middle = ok(session.execute("history.list", {"after": 1, "upto": 2})).value
     assert [s["command"] for s in middle["steps"]] == ["solid.fillet"] and (middle["after"], middle["upto"]) == (1, 2)
     assert ok(session.execute("history.list", {"after": 3})).value["steps"] == [] and ok(session.execute("history.list", {"upto": 99})).value["upto"] == 3
+    beyond = ok(session.execute("history.list", {"after": 9})).value
+    assert beyond["steps"] == [] and (beyond["after"], beyond["last"]) == (9, 3), "a point after the last step has no steps after it; nothing is refused"
     backwards = session.execute("history.list", {"after": 3, "upto": 1})
     assert (backwards.error.code, backwards.error.params) == ("command.params.invalid", ("after", "upto"))
     assert schema.validate(everything, session.registry.command("history.list").result) == [], "the answer fits the command's result schema"
@@ -242,7 +245,10 @@ def test_a_replay_stops_where_the_record_and_the_design_part(session):
     lines = session.journal.lines()
     moved = json.loads(json.dumps(lines))
     moved[2]["changed"]["added"] = ["feature:Fillet9"]
-    with pytest.raises(JournalError, match=r"Step 2 of the record \(solid.fillet\) changed .* here and .* when it was recorded") as parted:
+    with pytest.raises(
+        JournalError,
+        match=r"Step 2 of the record \(solid.fillet\) changed other ids here than when it was recorded: added feature:Fillet1; removed nothing; modified Body1 here; added feature:Fillet9",
+    ) as parted:
         api.replay(Session(session.registry), moved)
     assert parted.value.code == "history.replay.failed"
     older = json.loads(json.dumps(lines))
@@ -339,3 +345,53 @@ def test_a_line_cut_short_by_a_crash_is_left_out_when_the_record_is_read(session
     with open(session.journal.path, "a", encoding="utf-8") as handle:
         handle.write('{"seq": 4, "at": "2026-11-15T10:0')
     assert [line["seq"] for line in api.read_journal(session.journal.path)] == [0, 1, 2, 3]
+
+
+def test_a_value_the_file_cannot_hold_never_stops_an_edit_nor_a_failed_transactions_restore(session, monkeypatch):
+    lone = "\ud800"  # half a surrogate pair, as a script's or an MCP client's JSON can give: UTF-8 cannot encode it
+    failed = session.batch("Pair", [("solid.box", {"length": 5}), ("solid.box", {"length": lone})])
+    assert not failed.ok and failed.error is not None, "the batch answers a failed result; nothing is raised"
+    assert session.document.features == [] and not session.dirty and session.undo.labels() == ([], []), "taken back whole, the changed mark with it"
+    named = ok(session.execute("parameters.set", {"name": "R", "expression": "3", "comment": lone}))
+    assert named.value["name"] == "R" and session.journal.fault == ""
+    first, second = steps_of(session)
+    assert (first["label"], first["ok"], first["steps"][1]["params"]) == ("Pair", False, {"length": lone})
+    assert second["params"]["comment"] == lone and second["changed"]["added"] == ["parameter:R"], "the line reads back with the value as it was given"
+    assert ok(session.execute("solid.box", {"length": 5})).value == {"feature": "Box1", "bodies": ["Body1"]}, "the failed batch left no mark on the names"
+    session.do_undo()
+    assert steps_of(session)[-1]["undoes"] == 3, "the record still knows which step an undo takes back"
+
+    def broken(*args, **kwargs):
+        raise ValueError("a value JSON cannot hold")
+
+    monkeypatch.setattr(journal, "json", SimpleNamespace(dumps=broken, loads=json.loads))  # the record's own JSON alone
+    assert ok(session.execute("solid.box", {"length": 7})).value["feature"] == "Box2", "whatever goes wrong in the record, the edit is done"
+    assert session.journal.fault.startswith("The record of commands could not be written")
+
+
+def test_a_line_holds_the_values_as_they_were_when_the_command_ran(session):
+    edges = [EDGE]
+    values = {"body": "Body1", "edges": edges, "radius": 2}
+    with session.transaction("Rounded"):
+        ok(session.execute("solid.box", BOX))
+        ok(session.execute("solid.fillet", values))
+        edges.append("E:Box1:back|Box1:top")  # the caller's own list changes before the transaction's line is written
+    assert steps_of(session)[-1]["steps"][1]["params"]["edges"] == [EDGE]
+
+
+def test_a_replay_runs_an_undo_made_inside_a_transaction(session):
+    with session.transaction("Tried"):
+        ok(session.execute("solid.box", BOX))
+        ok(session.execute("parameters.set", {"name": "R", "expression": "3"}))
+        session.do_undo()
+    replica = Session(session.registry)
+    api.replay(replica, session.journal.lines())
+    assert dump(replica) == dump(session) and replica.undo.labels() == session.undo.labels()
+
+
+def test_a_kept_transactions_line_gives_the_undo_depth_the_list_is_cut_to(session):
+    session.undo.limit = 3
+    for size in (5, 6, 7):
+        ok(session.execute("solid.box", {"length": size}))
+    ok(session.batch("Two", [("solid.box", {"length": 8}), ("solid.box", {"length": 9})]))
+    assert session.undo.depth == 3 and steps_of(session)[-1]["undo_depth"] == 3, "as a lone command's line gives it"

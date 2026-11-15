@@ -127,8 +127,10 @@ class Transaction:
                 folded = None
                 if self.parent is None:
                     folded = session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
-                # its line is written before the window hears of it
-                session.journal.end_transaction(self._entry, True, None, self.changed, folded, session.undo.depth)
+                # a transaction's own line is written before the window hears of it (a command's is written as the command
+                # ends, after its own transaction has told the window); the depth is the one the list is cut to on release
+                depth = min(session.undo.depth, session.undo.limit) if self.parent is None else session.undo.depth
+                session.journal.end_transaction(self._entry, True, None, self.changed, folded, depth)
                 for event in events if self.parent is None else []:
                     session.notify(event)
                 return False
