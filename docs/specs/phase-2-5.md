@@ -65,6 +65,27 @@ Ids: ROADMAP's E1 to E16 are kept; where one is cut into steps it takes a letter
 | 27 | E15 | Import hardening | one step | E6a |
 | 28 | E16 | The licensing rule's test | no | E8, E12 |
 
+**Added 2026-11-15 (decisions 310, 312 and 314): each open item's route and effort tier.** Every open item is route A (decision 294's models); none is route C (Sonnet 5.5 at high: a session whose every item has no reviewer round under decision 138, and a KB pass). Tier 1 runs Fable 5.2 at xhigh, tier 2 at high; a session runs at its first item's tier and holds that level from start to hand-off.
+
+- E3b: route A, tier 1: a journal every committed step writes; core and the file's own folder.
+- E4: route A, tier 1: permission classes are enforced in `execute`; a refusal path for `machine`.
+- E1b: route A, tier 1: every way into a command changes; core and the whole UI's entry points.
+- E5a to E5f: route A, tier 2: each moves a family of commands onto typed operations in core, with a reviewer round and hands-on steps.
+- E6b: route A, tier 2: every refusal's code and fix, across core and plugins.
+- E8: route A, tier 2: a new process boundary (the MCP add-on) on the command layer.
+- E17: route A, tier 2: help records in the command record and a UI change.
+- E9 and E10: route A, tier 2: solver behaviour.
+- E11: route A, tier 1: the Job class and worker processes (architecture rule 12 binds once it passes).
+- E12: route A, tier 2: the add-on manifest and load-time import check (architecture rule 2).
+- E13: route A, tier 1: autosave and recovery touch Dwayne's files.
+- E19: route A, tier 1: the file format and an opened STEP model.
+- E14: route A, tier 2: sketch performance in core and solver.
+- E15: route A, tier 1: import hardening in a subprocess (architecture rule 10).
+- E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
+- The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
+
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16.
+
 ## The order and the sessions (part (d))
 
 Sessions of five items at most (decisions 141 and 155), each a planned hand-off. The groups below are the plan; a session hands off earlier when its context line says so, and `tools/make_prompt.py` takes the next items in this order. At the measured pace (2.0 items a session in chunk 6, 2.3 in chunk 6b: `docs/progress/items.json`) the 27 build items are 12 to 14 sessions, not ROADMAP's four; the close-out is one more.
@@ -651,6 +672,52 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 - `jjcad` imports no `pyautogui`. Seen failing on a planted import.
 
 **Depends on.** E8, E12.
+
+## Method items (decision 312)
+
+Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35). The seven method items of the model-routing proposal and of decision 315, in the order they are built: M-R3, M-R7 and M-R5 before item E3b; M-R4 once two sessions' reports carry M-R5's figures; M-R1, M-R2 and M-R6 after item E15 and before the close-out. Each is route A, tier 2. Under each heading the first paragraph is the outcome in short (the prompt's ITEM line); the paragraph after it is the planner chat's own text, word for word, with the outcome, the failing test and the guard. A method item logs its M-entry (decision 137).
+
+### M-R3. Subagents with their own models
+
+**ITEM M-R3:** Three read-only subagents with their own models (`reader`, `view-reader`, `researcher`) are committed, the reviewer runs at xhigh, the settings file pins Fable 5.2's effort, and CLAUDE.md's Subagents rule says which work goes to which.
+
+**M-R3. Subagents with their own models.** Outcome: `.claude/agents/reader.md` (Haiku 5.5 at low), `view-reader.md` (Opus 5.5 at medium) and `researcher.md` (Opus 5.5 at high) exist, from the drafts in `.gate/model-routing/agents/`; `.claude/agents/reviewer.md` gains `effort: xhigh`; `.claude/settings.json`'s `modelSettings` gains the Fable line of decision 313; CLAUDE.md's Subagents rule names the three and says which work goes to which. Failing test first: the test that holds the `modelSettings` line (`tests/unit/test_session_start.py`) asks for both lines and fails on today's file; a new test reads each agent file's frontmatter and fails while a file is missing or its `model`, `effort` or `tools` line differs (no agent but the reviewer may hold a tool that edits or runs). Guard that still holds: decision 142 (they read, the session edits, commits and pushes); the reviewer's own guard hook; a wrong MATCH from `view-reader` is covered by its UNSURE rule and by the planner chat's check of every promoted view. One limit: `docs/kb/07-tricky-code-solutions.md` is still read by the session itself until M-R4 says otherwise.
+
+### M-R7. No compaction, held by a hook
+
+**ITEM M-R7:** A committed `PreCompact` hook refuses every compaction in the jjcad folder, manual and automatic, with a one-line reason, so a session never loses its early content to a summary; CLAUDE.md's hand-off rule names it.
+
+**M-R7. No compaction, held by a hook.** Outcome: a `PreCompact` hook in `.claude/settings.json` (`tools/hooks/no_compact.py`) exits 2 for `manual` and `auto` with a one-line reason; CLAUDE.md's hand-off rule names it. Failing test first: a test runs the hook with a `PreCompact` input for each trigger and fails while it does not exit 2; the test that holds the settings file's hooks fails while the entry is missing. Guard that still holds: invariant 10 (a hook is added, none removed or bypassed); decision 285's lines; the reviewer reads the change before any real-input run.
+
+### M-R5. Usage in the report
+
+**ITEM M-R5:** `tools/usage_report.py` prints a session's requests, peak context, cached re-reads and output from this PC's transcripts, the session and its subagents apart, by model and effort; each report's first lines carry the figures and `verify_report.py` checks the line.
+
+**M-R5. Usage in the report.** Outcome: `tools/usage_report.py` (from the draft; it reads this PC's transcripts and writes nothing outside `.gate/`) gives a session's requests, peak context, cached re-reads and output, the session and its subagents apart, by model, with the effort the transcript shows; each report's first lines carry those figures and `verify_report.py` checks the line is there. Failing test first: a small transcript fixture in `tests/data` whose totals the tool must print exactly, with a subagent's requests kept apart from the session's and a session of two effort values shown as two; `verify_report.py`'s test fails on a report without the usage line. Guard that still holds: invariant 5 (a figure carries its source: the transcript's path and the command); the tool only reads `~/.claude/projects`.
+
+### M-R4. A lighter start
+
+**ITEM M-R4:** The context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after; the reading list's content is unchanged, only how much of it enters the session.
+
+**M-R4. A lighter start.** Outcome: the context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after. Likely means: KB look-ups through `reader` (it returns the entries and line ranges that bear on the item; the session reads those ranges), command output kept in `.gate/` with its tail read, `ROADMAP.md` by its phase's lines. Failing test first: a test over the session brief (`tools/session_brief.py`) and the Read first list that fails while the brief's text is over its new size budget; the measured before and after go in the item's evidence. Guard that still holds: the reading list's content is unchanged, only how much of it enters the session; the index of `docs/kb/07-tricky-code-solutions.md` is still read whole by the session, so a known trap is never missed because a subagent left it out; the reviewer still reads the change against the SPEC.
+
+### M-R1. The route is in the records
+
+**ITEM M-R1:** Each item carries its route in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes.
+
+**M-R1. The route is in the records.** Outcome: `items.json` items and SPEC headings carry `route` (absent reads A); `items.py list` shows it; `make_prompt.py` takes items of the first open item's route only and writes the route, model and effort in the header and in WHERE YOU RUN (route A: `claude-fable-5-2`, high; route C: `claude-sonnet-5-5`, high); `lint_prompt.py` fails a prompt that mixes routes. Failing test first: a prompt made from an A item followed by a C item must hold only the A item; a hand-mixed prompt must fail the lint. Guard that still holds: the header's body digest; the lint's other 18 checks.
+
+### M-R2. The start check knows the route
+
+**ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds Fable's usage out marks it, and route A runs on Opus 5.5 until the reset.
+
+**M-R2. The start check knows the route.** Outcome: `session_start.py --task --route <A or C>` stops when the prompt's route is not the task's; the task's instruction checks the session's model and effort against the prompt's header, not against a fixed name (today it accepts only `claude-opus-5-5` at xhigh, which decision 294 no longer matches); when Fable is out, a session that finds it so writes `.gate/fable-out` with the reset time and ends, and route A prompts run on Opus 5.5 at xhigh until that time passes. Failing test first: the start check's tests gain the route stop and the header-model check, each failing on today's script. Guard that still holds: stops 1 to 11; the session marks (two tasks never work together); decisions 266 and 269 (the scheduled build task is switched on only by Dwayne).
+
+### M-R6. The planner's check on a schedule
+
+**ITEM M-R6:** A scheduled task `jjcad-planner-check` verifies a finished session's hand-off as the planner chat does, answers by decision 295's rule into a file for Dwayne, and the build stops three sessions past an answer he has not read.
+
+**M-R6. The planner's check on a schedule.** Outcome: a scheduled task `jjcad-planner-check` (Opus 5.5 at high; one line and an end when there is no new hand-off) verifies a finished session's hand-off as the planner chat does, writes `.gate/planner-ok`, and works to decision 311: answers by decision 295's rule into `.gate/planner-answers.md`, and a counter that stops the build three sessions past an answer Dwayne has not marked read. Failing test first: the start check refuses a fourth session while an answer is unread, and refuses at once on a point decision 295 keeps for Dwayne. Guard that still holds: decision 101's stop list still stops the build session itself; the planner chat still checks at every message from Dwayne; the first runs are watched before the task is left alone.
 
 ## The step list of `tools/handson/p25c1.py` (part (e))
 

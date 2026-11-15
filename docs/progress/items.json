@@ -3657,6 +3657,27 @@
    "passed": "2026-11-15"
   },
   {
+   "chunk": "phase-2-5",
+   "id": "M-R3",
+   "spec": "docs/specs/phase-2-5.md#m-r3",
+   "status": "todo",
+   "title": "Subagents with their own models"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R7",
+   "spec": "docs/specs/phase-2-5.md#m-r7",
+   "status": "todo",
+   "title": "No compaction, held by a hook"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R5",
+   "spec": "docs/specs/phase-2-5.md#m-r5",
+   "status": "todo",
+   "title": "Usage in the report"
+  },
+  {
    "id": "E3b",
    "chunk": "phase-2-5",
    "title": "The record of commands, history.list and history.diff",
@@ -3690,6 +3711,13 @@
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
    "status": "todo"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R4",
+   "spec": "docs/specs/phase-2-5.md#m-r4",
+   "status": "todo",
+   "title": "A lighter start"
   },
   {
    "id": "E5c",
@@ -3795,6 +3823,27 @@
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
    "status": "todo"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R1",
+   "spec": "docs/specs/phase-2-5.md#m-r1",
+   "status": "todo",
+   "title": "The route is in the records"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R2",
+   "spec": "docs/specs/phase-2-5.md#m-r2",
+   "status": "todo",
+   "title": "The start check knows the route"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R6",
+   "spec": "docs/specs/phase-2-5.md#m-r6",
+   "status": "todo",
+   "title": "The planner's check on a schedule"
   },
   {
    "id": "E16",

@@ -154,7 +154,7 @@ Build session PP4 (Fable 5.2: `claude-fable-5-2`, at its default effort, decisio
 | E3a: transactions, previews, the three commands' `execute`, `p25c1.py`, API 1.22.0 | `1fde62e` | quick: 2530 passed in 931.27 s; full: 2964 passed in 1029.43 s; the small-screen gate: 759 passed in 721.94 s | 850 (43706469576), attempt 1, green, 2205 passed in 498.17 s, ui skipped |
 | E3a: the review's blocker and two majors | `2bfb3fe` | full: 2970 passed in 1026.96 s | 851 (43710583304), attempt 1, green, 2211 passed in 417.19 s, ui skipped |
 | E3a: round two's major; step 15's checks; four hands-on goldens promoted | `a9dc227` | full: 2971 passed in 1034.55 s (the pointer line read a move, S34 (c)) | 852 (43712915424), attempt 1, green, 2212 passed in 399.20 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`): 2971 passed in 1030.66 s; quick on the closing tree | `fa64650`: 853 (43715231385), attempt 1, green, 2953 passed (headless 2212 in 519.37 s; ui 741 in 3 shards: 246 in 445.00 s, 251 in 594.93 s, 244 in 687.32 s); read by session PP5's setup |
 
 ## Next step
 
