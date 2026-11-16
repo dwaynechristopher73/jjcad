@@ -49,13 +49,19 @@ def test_a_record_of_typed_steps_is_replayed_with_no_window_and_compared(session
     assert nothing.why_not == "start", "a session with undo steps from before the test cannot be set up again"
     fresh = Session(session.registry)
     assert replay_parity.end(fresh, replay_parity.begin(fresh), "tests/ui/test_x.py::test_looks", known=set()) == "compared"
-    # a test that clears the window's changed mark to close its window without the question (discard_changes) is
-    # still compared: a replay never saves, so the mark is left out (item E5a)
+    # a test that clears the window's changed mark to close its window without the question (discard_changes, which
+    # says so on the session) is still compared, the mark left out for it alone (item E5a and its review's note 5)
     closing = Session(session.registry)
     mark = replay_parity.begin(closing)
     assert closing.execute("parameters.set", {"name": "R", "expression": "3"}).ok
-    closing.dirty = False
+    closing.dirty, closing.parity_mark_cleared = False, True
     assert replay_parity.end(closing, mark, "tests/ui/test_x.py::test_closes", known=set()) == "compared"
+    forgot = Session(session.registry)  # a mark that differs with nothing said: an operation that forgot to mark the change
+    mark = replay_parity.begin(forgot)
+    assert forgot.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    forgot.dirty = False
+    with pytest.raises(replay_parity.ParityError, match=r"they differ at: \['document/modified'\]"):
+        replay_parity.end(forgot, mark, "tests/ui/test_x.py::test_forgot", known=set())
 
 
 def test_a_record_that_holds_a_step_made_outside_execute_is_counted_not_compared(session):

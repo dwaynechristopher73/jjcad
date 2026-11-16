@@ -58,7 +58,7 @@ What they do, with the evidence:
 
 #### Delete (`edit.delete`)
 
-- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:439`).
+- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:435`).
 - Reached from: key Del; marking menu S (bottom) wedge, outside a sketch; marking menu context list, a sketch open, no tool running; marking menu context list, a sketch tool running.
 - Not repeated by Repeat Last; available when `can_delete` says so.
 - Tooltip: Delete the selection
@@ -67,7 +67,7 @@ What they do, with the evidence:
 
 #### Redo (`edit.redo`)
 
-- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:369`).
+- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:365`).
 - Reached from: App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_redo` says so.
 - Fusion equivalent: Redo, Ctrl+Y; the E wedge (§11, §12)
@@ -75,7 +75,7 @@ What they do, with the evidence:
 
 #### Repeat Last (`edit.repeat`)
 
-- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:412`).
+- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:408`).
 - Reached from: marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_repeat` says so; label changes with the state (`repeat_label`).
 - Tooltip: Run the last command again
@@ -84,7 +84,7 @@ What they do, with the evidence:
 
 #### Undo (`edit.undo`)
 
-- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:364`).
+- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:360`).
 - Reached from: App bar > Edit: a button; key Ctrl+Z; marking menu W (left) wedge, a sketch open, no tool running; marking menu W (left) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_undo` says so.
 - Fusion equivalent: Undo, Ctrl+Z; the W wedge of the marking menu (§11, §12)
@@ -92,35 +92,35 @@ What they do, with the evidence:
 
 #### New (`file.new`)
 
-- Category File; owner `shell`; callback `new_document` (`jjcad/plugins/shell/file_commands.py:79`).
+- Category File; owner `shell`; callback `new_document` (`jjcad/plugins/shell/file_commands.py:75`).
 - Reached from: App bar > File: a button; key Ctrl+N.
 - Fusion equivalent: File > New Design, Ctrl+N (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Open (`file.open`)
 
-- Category File; owner `shell`; callback `open_document` (`jjcad/plugins/shell/file_commands.py:132`).
+- Category File; owner `shell`; callback `open_document` (`jjcad/plugins/shell/file_commands.py:128`).
 - Reached from: App bar > File: a button; key Ctrl+O.
 - Fusion equivalent: File > Open, Ctrl+O (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Save (`file.save`)
 
-- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:327`).
+- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:323`).
 - Reached from: App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S.
 - Fusion equivalent: Save, Ctrl+S (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Save As (`file.save_as`)
 
-- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:339`).
+- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:335`).
 - Reached from: App bar > File: the Save button's menu; key Ctrl+Shift+S.
 - Fusion equivalent: Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment)
 - Label: **UNCONFIRMED**
 
 #### Command search (`help.search`)
 
-- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:446`).
+- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:442`).
 - Reached from: key S.
 - Not repeated by Repeat Last.
 - Tooltip: Find and run a command by typing its name
@@ -129,7 +129,7 @@ What they do, with the evidence:
 
 #### Keyboard shortcuts (`help.shortcuts`)
 
-- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:354`).
+- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:350`).
 - Reached from: App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/.
 - Tooltip: List every keyboard shortcut
 - Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it)

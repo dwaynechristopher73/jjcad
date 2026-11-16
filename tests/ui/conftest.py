@@ -114,8 +114,11 @@ def window(qtbot, qapp, session):
 
 def discard_changes(window) -> None:
     """Before pytest-qt closes a test window: a dirty document would raise
-    the unsaved-changes prompt and block the teardown."""
+    the unsaved-changes prompt and block the teardown. The replay-parity
+    check is told the changed mark was cleared by hand, so it leaves the mark
+    out of its comparison for this test alone (item E5a's review, note 5)."""
     window.session.dirty = False
+    window.session.parity_mark_cleared = True
 
 
 def activate(window, qtbot) -> None:

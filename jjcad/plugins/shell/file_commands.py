@@ -63,11 +63,7 @@ def confirm_close(session: Session) -> bool:
     box.setEscapeButton(QMessageBox.StandardButton.Cancel)
     answer = box.exec()
     if answer == QMessageBox.StandardButton.Save:
-        held = session.last_command  # the save is part of the command that asked: Repeat Last still repeats that one
-        try:
-            return save_document(session)
-        finally:
-            session.last_command = held
+        return save_document(session)  # a run on given values: Repeat Last still repeats the command that asked
     return answer == QMessageBox.StandardButton.Discard
 
 
@@ -264,7 +260,7 @@ def save_failure_text(path: str, exc: BaseException) -> str:
 
 def with_extension(path: str) -> str:
     """The path a design is written to: ``.jjcad`` put in place of any other suffix, as Save As has always done."""
-    return path if path.endswith(FILE_EXTENSION) else str(Path(path).with_suffix(FILE_EXTENSION))
+    return path if path.lower().endswith(FILE_EXTENSION) else str(Path(path).with_suffix(FILE_EXTENSION))  # part.JJCAD is one
 
 
 def _save(ctx: ExecuteContext, path: str | None) -> dict:

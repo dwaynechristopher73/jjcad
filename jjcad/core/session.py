@@ -227,7 +227,11 @@ class Session:
         self._refuse_unavailable(spec, named)
         if self._class_refuses(spec, named):  # the class's question is asked of the values the command will run on
             return None
-        return self.registry.run_command(command_id, self, *args, **kwargs)
+        held, self._asked_for = self._asked_for, command_id  # asked here: the callback's own typed run asks no more
+        try:
+            return self.registry.run_command(command_id, self, *args, **kwargs)
+        finally:
+            self._asked_for = held
 
     def _refuse_unavailable(self, spec: Any, params: dict[str, Any] | None) -> None:
         """``CommandDisabled`` with the reason when the command's ``enabled`` check says it does not apply, on
@@ -238,7 +242,7 @@ class Session:
 
     def _named(self, spec: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any] | None:
         """``run``'s values under the names the command's callback gives them (``run("sketch.edit", "Sketch1")`` is
-        ``{"feature_name": "Sketch1"}``); None when there are none, or they do not fit the callback."""
+        ``{"sketch": "Sketch1"}``); None when there are none, or they do not fit the callback."""
         if not args and not kwargs:
             return None
         try:
@@ -287,8 +291,8 @@ class Session:
         puts at risk: by the class's question at the ``invoke`` that started the collector (Open's unsaved-changes
         box), or by a file dialog's own "replace it?" for the very name it hands in (decision 307 (b)); the class's
         question is then not asked a second time (S54). It is the person's way in only: ``execute`` takes no such
-        word, and a machine command is refused whatever it says. Repeatable commands are remembered for Repeat
-        Last."""
+        word, and a machine command is refused whatever it says. Repeatable commands started with no values are
+        remembered for Repeat Last; a run on given values (a collector's end, the Browser's Edit Sketch) is not."""
         spec = self.registry.command(command_id)
         if spec.permission == "machine":  # judged before whether it applies: its refusal is never hidden (item E4)
             self._class_refuses(spec)
@@ -296,8 +300,8 @@ class Session:
         if not typed:  # the typed way keeps its own order: the values against the schema, what it needs, whether it applies
             self._refuse_without_view(spec)
             self._refuse_unavailable(spec, params)
-        if spec.repeatable:
-            self.last_command = command_id
+        if spec.repeatable and params is None:  # started by the person; a run on given values is a collector's end,
+            self.last_command = command_id  # never what Repeat Last repeats (it keeps no values: S56 (4), the E5a review)
         starting = getattr(self.ui, "command_starting", None)
         if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
@@ -314,7 +318,8 @@ class Session:
         if params is not None:  # the values are given: nothing is collected
             if spec.execute is None:
                 return spec.callback(self, **params)
-            held, self._asked_for = self._asked_for, (command_id if asked else None)
+            # asked by the collector, or by the ``run`` whose callback this is (the E5a review's note 2)
+            held, self._asked_for = self._asked_for, (command_id if asked or self._asked_for == command_id else None)
             try:
                 result = self.execute(command_id, params)
             finally:
@@ -558,7 +563,7 @@ class Session:
         self._provisional = {command: self._changes for command in standing}
         logging_setup.current_document_path = str(saved)
         self.dirty = False
-        self.journal.note("Save", self.undo.depth, NOTHING)  # outside ``execute`` until item E5a; the design's ids are as they were
+        self.journal.note("Save", self.undo.depth, NOTHING)  # a save outside ``execute`` (file.save's own is its line); the ids are as they were
         # Only "dirty": the title and path listeners refresh on it, and the
         # same document stays open, so the viewer must not refit (a save
         # must not move or flicker the view).

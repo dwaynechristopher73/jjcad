@@ -81,6 +81,21 @@ def test_open_prompt_buttons(window, session, qtbot, tmp_path, button, monkeypat
         assert [f.name for f in load(path).features] == (["Box1"] if button == QMessageBox.StandardButton.Save else [])
 
 
+def test_a_design_file_that_cannot_be_opened_is_said_in_a_box_and_the_open_design_stays(window, session, qtbot, tmp_path, monkeypatch):
+    """Item E5a's review, major 4: Ctrl+O on a .jjcad that is not there runs the typed Open, whose refusal the window
+    says in its box "Cannot open file" with the plain sentence; the design open before stays open, unchanged."""
+    from jjcad.plugins.shell import file_commands
+
+    path = tmp_path / "work.jjcad"
+    session.run("file.save", str(path))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a: (str(tmp_path / "gone.jjcad"), "")))
+    shown: list = []
+    monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda _parent, title, text, *rest: shown.append((title, text)))
+    QTest.keyClick(window, Qt.Key.Key_O, CTRL)
+    assert shown == [("Cannot open file", "Could not open gone.jjcad: there is no such file.")]
+    assert session.document.path == str(path) and not session.dirty
+
+
 @pytest.mark.parametrize("button", [QMessageBox.StandardButton.Save, QMessageBox.StandardButton.Discard, QMessageBox.StandardButton.Cancel])
 def test_close_window_prompt_buttons(window, session, qtbot, tmp_path, button):
     path = _dirty_document(session, tmp_path)

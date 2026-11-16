@@ -160,6 +160,31 @@ def _sketch_feature(session: Session, name: str) -> SketchFeature:
     raise coded(SketchError(f"There is no sketch called {name}"), "handle.gone", params=("sketch",))
 
 
+def _open_feature(session: Session) -> SketchFeature | None:
+    editor = session.active_sketch if session.mode == "sketch" else None
+    return getattr(editor, "feature", None)
+
+
+def _keep_way_back(session: Session) -> None:
+    """The open sketch as it stands, put back if the transaction this runs in is taken back (the item's review,
+    blocker 1): Create, Edit and Finish Sketch change which sketch is open, which no undo step holds, so a preview or a
+    failed batch would otherwise leave the window in a sketch that is gone, or out of one it was in."""
+    if session.active_transaction is None:
+        return
+    before = _open_feature(session)
+
+    def put_back() -> None:
+        now = _open_feature(session)
+        if now is before:
+            return
+        if now is not None:
+            _leave(session)
+        if before is not None and before in session.document.features:
+            _enter(session, before)
+
+    session.outside_undo(put_back, design=False)
+
+
 def _enter(session: Session, feature: SketchFeature) -> None:
     """Open ``feature`` for editing: in the window by its sketch controller (the camera, the grid, the canvas's
     interaction); with no view a bare editor, the session in sketch mode. Either way another open sketch is finished
@@ -192,6 +217,7 @@ def execute_create(ctx: ExecuteContext, params: dict) -> dict:
     document, plane = session.document, plane_of(str(params["plane"]))
     plane_from_params(plane, document.bodies, "The sketch")
     feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
+    _keep_way_back(session)
     session.push(AddFeature(document, feature))
     _enter(session, feature)
     return {"name": feature.name}
@@ -200,6 +226,7 @@ def execute_create(ctx: ExecuteContext, params: dict) -> dict:
 def execute_edit(ctx: ExecuteContext, params: dict) -> dict:
     """Edit Sketch (item E5a): the named sketch opened for editing."""
     feature = _sketch_feature(ctx.session, str(params["sketch"]))
+    _keep_way_back(ctx.session)
     _enter(ctx.session, feature)
     return {"name": feature.name}
 
@@ -207,6 +234,7 @@ def execute_edit(ctx: ExecuteContext, params: dict) -> dict:
 def execute_finish(ctx: ExecuteContext, params: dict) -> dict:
     """Finish Sketch (item E5a): the open sketch kept and left."""
     name = getattr(ctx.session.active_sketch, "name", "")
+    _keep_way_back(ctx.session)
     _leave(ctx.session)
     return {"name": name}
 
@@ -441,12 +469,18 @@ def execute_show_dimensions(ctx: ExecuteContext, params: dict) -> dict:
     options = dict(feature.params.get("options", {}))
     if options.get("show_dimensions_outside", False) == shown:
         return {"sketch": name, "shown": shown}
-    held = feature.params
+    had = "show_dimensions_outside" in options
+    old = options.get("show_dimensions_outside")
     options["show_dimensions_outside"] = shown
-    feature.params = {**held, "options": options}
+    feature.params = {**feature.params, "options": options}
 
-    def put_back() -> None:
-        feature.params = held
+    def put_back() -> None:  # the one option, on the params as the rollback left them (the review, blocker 2)
+        restored = dict(feature.params.get("options", {}))
+        if had:
+            restored["show_dimensions_outside"] = old
+        else:
+            restored.pop("show_dimensions_outside", None)
+        feature.params = {**feature.params, "options": restored}
         session.notify("sketch_options")
 
     session.outside_undo(put_back)

@@ -10,8 +10,8 @@ What is counted, by an ``ast`` walk over ``jjcad/``:
   ``self.undo.push(...)``): an undo step made directly;
 * ``commit``: a call, on a sketch editor, of ``commit`` or of one of the ``SketchEditor`` methods that end in it (the
   set is read from ``jjcad/core/sketch/editor.py`` itself, so a new mutator is counted from the day it is written);
-* ``dirty``: a call of ``mark_dirty`` or ``outside_undo``, or on a sketch editor of a method that ends in one
-  (``set_option``): the design marked changed with no undo step.
+* ``dirty``: a call of ``mark_dirty`` or ``outside_undo`` (not one with ``design=False``, which marks nothing), or on
+  a sketch editor of a method that ends in one (``set_option``): the design marked changed with no undo step.
 
 What is not counted: a call inside a function that is a registered command's ``execute`` (read from the registry
 with the built-in plugins loaded), and the mechanism itself (``MECHANISM``: the session, the undo stack and the
@@ -113,6 +113,12 @@ def receiver(node: ast.expr) -> str:
     return ""
 
 
+def _marks_nothing(call: ast.Call) -> bool:
+    """``outside_undo(..., design=False)``: a way back kept for what is not the design (the open sketch, a
+    preference), which marks nothing changed (item E5a's review)."""
+    return any(kw.arg == "design" and isinstance(kw.value, ast.Constant) and kw.value.value is False for kw in call.keywords)
+
+
 def kind_of(call: ast.Call, committing: set[str], marking: set[str] = frozenset()) -> str:
     """Which of the three a call is, or '' for any other call."""
     func = call.func
@@ -121,7 +127,7 @@ def kind_of(call: ast.Call, committing: set[str], marking: set[str] = frozenset(
     on = receiver(func.value)
     if func.attr == "push" and (on.endswith("session") or on in ("undo", "undo_stack", "stack")):
         return "push"
-    if func.attr in MARKS:
+    if func.attr in MARKS and not _marks_nothing(call):
         return "dirty"
     if func.attr in committing and (on in EDITOR_NAMES or on.endswith("editor")):
         return "commit"
@@ -218,6 +224,7 @@ def test_a_planted_push_outside_an_operation_is_counted_and_fails_the_comparison
         "    session.push(object())\n"
         "    editor.commit('Plant')\n"
         "    session.mark_dirty()\n"
+        "    session.outside_undo(lambda: None, design=False)\n"
         "\n"
         "def execute(ctx, params):\n"
         "    ctx.session.push(object())\n"
@@ -226,9 +233,9 @@ def test_a_planted_push_outside_an_operation_is_counted_and_fails_the_comparison
     committing, marking = editor_methods()
     assert "commit" in committing and "set_option" in marking and "set_option" not in committing
     assert count_file(source, committing, marking=marking) == (2, 1, 1), "with no operation known, both pushes count"
-    assert count_file(source, committing, {6}, marking) == (1, 1, 1), "the push inside the registered execute (line 6) is not counted"
+    assert count_file(source, committing, {7}, marking) == (1, 1, 1), "the push inside the registered execute (line 7) is not counted, nor a way back that marks nothing"
     assert count_tree(tmp_path, Registry()) == {"jjcad/plugins/planted/tool.py": (2, 1, 1)}, "the walk over a tree finds the planted file"
-    found = {"jjcad/plugins/planted/tool.py": count_file(source, committing, {6}, marking)}
+    found = {"jjcad/plugins/planted/tool.py": count_file(source, committing, {7}, marking)}
     print(f"\nthe plant: {totals(found)}")
     assert compare(found, {}) == [
         "jjcad/plugins/planted/tool.py: 1 push call(s) outside an operation and 0 recorded: a new edit goes inside a command's execute",

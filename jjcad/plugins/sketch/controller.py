@@ -533,8 +533,8 @@ class SketchController:
         canvas = self.session.view
         if canvas is None or canvas.scene is None or not canvas.scene.is_attached:
             raise SketchError("A sketch needs the 3D view, which is not available")
-        if self.session.mode == "sketch":
-            self.finish()
+        if self.session.mode == "sketch":  # the open sketch is finished first, the typed way (the E5a review's note 6)
+            self.session.invoke("sketch.finish", {})
         self.pick = PlanePick(self.session, self, pending_tool)
         canvas.scene.show_origin_planes()
         canvas.set_interaction(self.pick)

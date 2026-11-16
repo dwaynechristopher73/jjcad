@@ -176,10 +176,15 @@ def typed_number(typed: str, unit: str) -> str:
     return f"{typed} {unit}" if _plain_number(node) else typed
 
 
-def _in_unit_text(value: float) -> str:
-    """A number converted into a row's unit, as an expression writes it: the float's last-bit noise of the division
-    left out (``number_text`` of the value rounded to nine places; 1 nm in millimetres)."""
-    return number_text(round(float(value), 9))
+def _in_unit_text(value: float, factor: float, given: float) -> str:
+    """A number converted into a row's unit, as an expression writes it: rounded to nine places when that reads back
+    as the number given (``50.8 / 25.4`` reads ``2``, the division's last-bit noise left out), otherwise in full, so
+    the expression is the value given (50.8 on a foot row reads ``0.16666666666666666 ft``, not 50.8000001 mm; the
+    E5a review)."""
+    rounded = round(float(value), 9)
+    if abs(rounded * factor - given) <= 1e-12 * max(1.0, abs(given)):
+        return number_text(rounded)
+    return number_text(value)
 
 
 def number_expression(value: float, unit: str) -> str:
@@ -193,7 +198,8 @@ def number_expression(value: float, unit: str) -> str:
         raise ExpressionError(f"A Text parameter holds text, not the number {number_text(value)}: {TEXT_RULE}")
     if kind == PLAIN or unit not in UNITS:
         return number_text(value)
-    return f"{_in_unit_text(float(value) / UNITS[unit][1])} {unit}"
+    factor = UNITS[unit][1]
+    return f"{_in_unit_text(float(value) / factor, factor, float(value))} {unit}"
 
 
 def unit_changed(expr: str, old: str, unit: str) -> str:

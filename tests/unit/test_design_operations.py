@@ -5,6 +5,8 @@ plugins; the window's own tests (``tests/ui``) and the replay-parity check compa
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from jjcad.core.fileformat import load, save
@@ -55,6 +57,9 @@ def test_parameters_set_with_a_number_leaves_the_same_value_written_in_the_rows_
     assert not both.ok and both.error.code == "command.params.invalid" and both.error.params == ("expression", "value")
     text = session.execute("parameters.set", {"name": "t", "expression": "'Hi'", "unit": "text"})
     assert text.ok and not session.execute("parameters.set", {"name": "t", "value": 2.0}).ok
+    # a value no nine places write exactly is written in full, so the row holds the value given (the review's note 9)
+    ok(session.execute("parameters.set", {"name": "f", "value": 50.8, "unit": "ft"}))
+    assert session.document.parameters["f"]["expr"] == "0.16666666666666666 ft" and session.document.parameters["f"]["value"] == pytest.approx(50.8, abs=1e-12)
 
 
 def test_a_dimension_rename_and_delete_run_through_the_parameters_operations(session):
@@ -111,6 +116,77 @@ def test_a_transaction_that_sets_show_dimensions_and_then_fails_puts_it_back(ses
         assert not shown() and session.active_sketch.option("show_dimensions_outside") is False
         step.fail(session.execute("parameters.set", {"name": "1bad", "expression": "2"}).error)
     assert shown() and session.active_sketch.option("show_dimensions_outside") is True
+
+
+def test_a_taken_back_show_dimensions_leaves_an_earlier_step_on_the_same_sketch_undone(session):
+    """The review's blocker 2: a put-back restores the one option on the params as the rollback left them, never a
+    snapshot of the whole params, so an earlier step of the transaction on the same sketch (a dimension's value) stays
+    undone; with the sketch closed, as a preview, and with it open."""
+    ok(session.execute("sketch.create", {"plane": "XY"}))
+    editor = session.active_sketch
+    line = editor.sketch.add_line((0.0, 0.0), (40.0, 0.0)).id
+    editor.commit("Line")
+    editor.add_dimension("distance", [f"{line}.start", f"{line}.end"], text_offset=(0.0, 8.0))
+    ok(session.execute("sketch.finish", {}))
+    saved = json.dumps(session.document.serialize(), sort_keys=True)
+
+    def steps(open_sketch: bool) -> list:
+        return [
+            ("parameters.set", {"name": "d1", "expression": "30 mm"}),
+            ("sketch.show_dimensions", {"sketch": "Sketch1", "shown": not open_sketch}),
+            ("parameters.set", {"name": "1bad", "expression": "2"}),
+        ]
+
+    assert not session.batch("Fails", steps(False)).ok
+    assert json.dumps(session.document.serialize(), sort_keys=True) == saved, "d1 back at 40 mm and the option off"
+    assert session.batch("Preview", steps(False)[:2], preview=True).ok
+    assert json.dumps(session.document.serialize(), sort_keys=True) == saved
+    ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
+    ok(session.execute("sketch.show_dimensions", {"sketch": "Sketch1", "shown": True}))
+    opened = json.dumps(session.document.serialize(), sort_keys=True)
+    assert not session.batch("Fails open", steps(True)).ok
+    assert json.dumps(session.document.serialize(), sort_keys=True) == opened and session.active_sketch.option("show_dimensions_outside") is True
+
+
+def test_a_taken_back_create_edit_or_finish_leaves_the_open_sketch_as_it_was(session):
+    """The review's blocker 1: which sketch is open is no undo step's, so a preview or a failed batch of Create, Edit
+    or Finish Sketch puts it back; the state dump, which holds the mode and the open sketch, is byte for byte as it
+    was."""
+    from jjcad import api
+
+    def dump() -> str:
+        return json.dumps(api.state_dump(session), sort_keys=True)
+
+    fail = ("parameters.set", {"name": "1bad", "expression": "2"})
+    ok(session.execute("sketch.create", {"plane": "XZ"}))
+    ok(session.execute("sketch.finish", {}))
+    for open_one in (None, "Sketch1"):  # from the model, and from inside another sketch
+        if open_one:
+            ok(session.execute("sketch.edit", {"sketch": open_one}))
+        before = dump()
+        for step in (("sketch.create", {"plane": "XY"}), ("sketch.edit", {"sketch": "Sketch1"}), ("sketch.finish", {})):
+            if step[0] == "sketch.finish" and not open_one:
+                continue
+            assert session.execute(*step, preview=True).ok, step
+            assert dump() == before, f"a preview of {step[0]} left the open sketch changed"
+            assert not session.batch("Fails", [step, fail]).ok
+            assert dump() == before, f"a failed batch holding {step[0]} left the open sketch changed"
+    assert [f.name for f in session.document.features] == ["Sketch1"] and session.active_sketch.feature is session.document.features[0]
+
+
+def test_a_run_on_given_values_is_not_what_repeat_last_repeats(session):
+    """The review's major 3: a collector ends in ``invoke(id, values)``, which is not the person starting a command,
+    so Repeat Last still repeats the command they started (a Line before Change Parameters' cell; the tool whose key
+    started Create Sketch's pick); a command started with no values is remembered as before."""
+    ok(session.execute("sketch.create", {"plane": "XY"}))
+    ok(session.execute("sketch.finish", {}))
+    session.last_command = "sketch.line"
+    session.invoke("parameters.set", {"name": "w", "expression": "3 mm"})
+    session.invoke("sketch.edit", {"sketch": "Sketch1"})
+    session.invoke("sketch.finish", {})
+    assert session.last_command == "sketch.line"
+    session.invoke("solid.box")
+    assert session.last_command == "solid.box"
 
 
 def test_new_open_save_and_save_as_run_with_no_window(session, tmp_path):
@@ -184,6 +260,8 @@ def test_change_active_units_and_its_default_run_with_no_window(session):
     assert session.undo.labels()[0][-1] == "Change Active Units to in"
     ok(session.execute("edit.undo", {}))
     assert session.document.display_unit.value == "mm"
+    assert ok(session.execute("document.units", {"unit": other, "set_default": True})) == {"unit": other, "default": other}
+    assert session.new_document().display_unit.value == other, "kept: a new design starts in it"
 
 
 def test_create_edit_and_finish_a_sketch_with_no_window(session):
@@ -257,3 +335,7 @@ def test_save_as_is_asked_about_once_the_dialog_asked_and_again_for_a_name_the_e
     save(Document(), tmp_path / "plain.jjcad")
     chosen.append(str(tmp_path / "plain"))
     assert file_commands.save_document_as(session) and window.asked == ["the file plain.jjcad is already there and would be written over"]
+    # the deprecated way in asks once too: run asks, and the callback's own typed run is not asked again (note 2)
+    save(Document(), tmp_path / "third.jjcad")
+    session.run("file.save_as", str(tmp_path / "third.jjcad"))
+    assert window.asked[1:] == ["the file third.jjcad is already there and would be written over"]

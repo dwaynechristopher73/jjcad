@@ -59,15 +59,16 @@ def listed() -> set[str]:
     return {line.strip() for line in LIST.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
 
 
-def strip(dump: dict[str, Any]) -> dict[str, Any]:
-    """A state dump without what is the window's: the selections, the sketch's message and its running tool; and
-    without the design's changed mark, which a replay cannot follow: it never saves (a file's line is left out), and a
-    test clears the window's mark to close its window without the unsaved-changes box (``discard_changes``), which
-    no command does (item E5a, the first such test compared)."""
+def strip(dump: dict[str, Any], mark_cleared: bool = False) -> dict[str, Any]:
+    """A state dump without what is the window's: the selections, the sketch's message and its running tool. With
+    ``mark_cleared``, the design's changed mark too: the test cleared the window's mark by hand to close its window
+    without the unsaved-changes box (``discard_changes`` says so on the session), which no command does and a replay
+    cannot follow (item E5a, its review's note 5: only for that test, so an operation that forgets to mark the design
+    changed still fails the rest)."""
     out = {key: value for key, value in dump.items() if key != "selection"}
     if isinstance(out.get("sketch"), dict):
         out["sketch"] = {key: value for key, value in out["sketch"].items() if key not in ("selection", "message", "tool")}
-    if isinstance(out.get("document"), dict):
+    if mark_cleared and isinstance(out.get("document"), dict):
         out["document"] = {key: value for key, value in out["document"].items() if key != "modified"}
     return out
 
@@ -139,7 +140,8 @@ def _judge(session: Any, mark: Mark | None) -> str:
         journal_module.replay(replica, steps)
     except journal_module.JournalError as exc:
         raise ParityError(f"The test's record of commands could not be replayed with no window: {exc}") from exc
-    window, headless = strip(api.state_dump(session)), strip(api.state_dump(replica))
+    cleared = bool(getattr(session, "parity_mark_cleared", False))
+    window, headless = strip(api.state_dump(session), cleared), strip(api.state_dump(replica), cleared)
     if window != headless:
         places = api.state_diff(headless, window)
         raise ParityError(
