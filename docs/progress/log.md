@@ -1298,3 +1298,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 19:10 gate quick: passed, 13 passed in 10.69 s, 0.3 min (run 20261115-191045900122-14052)
 - 2026-11-15 19:12 todo E4: started in the list by session PP6, nothing of it written; back to todo for a route F session, decisions 316 and 318; S44
 - 2026-11-15 19:12 order M-R1, M-R2, M-R6: placed first among the open items, before E4 (decision 316)
+- 2026-11-15 19:13 gate quick: passed, 13 passed in 11.28 s, 0.3 min (run 20261115-191348118311-22268)
+- 2026-11-15 19:16 method M7 (session PP7, 6bf2f77): Before: docs/prompt-template.md's STANDING RULES line told every build session decision 285's context lines: no new item past a 60 percent reading, a hand-off p

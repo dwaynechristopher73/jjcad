@@ -331,14 +331,14 @@ def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting()
         "run .venv\\Scripts\\python.exe tools/session_mark.py release, print what they are and end",
         "If it prints STOP (exit code 1): print its sentence exactly as printed and end.",
         "If it prints GO (exit code 0): carry out docs/research/next-session-prompt.md",
-        '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "high"}}',
+        '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}}',
         "names its model and effort",
     ):
         assert words in page, f"docs/testing/build-task.md lacks: {words}"
     settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert settings.get("modelSettings") == {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "high"}}, (
-        "the project's settings set Opus 5.5's effort to xhigh (decisions 143 and 266) and Fable 5.2's to high (decision 313, item M-R3), "
-        "each without a typed step"
+    assert settings.get("modelSettings") == {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}}, (
+        "the project's settings set Opus 5.5's effort to xhigh (decisions 143, 266 and 318) and Fable 5.2's to medium, its default "
+        "(decision 318, in place of decision 313's high), each without a typed step"
     )
     assert "effortLevel" not in settings, "a top-level effortLevel would set one level for every model, where each model has its own line (decisions 264 and 313)"
 
