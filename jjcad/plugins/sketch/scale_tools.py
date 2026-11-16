@@ -47,7 +47,7 @@ class ScaleTool(SketchTool):
         self.dialog: ScaleDialog | None = None
         editor.set_selection(list(self.entities))
         if session.ui is not None:
-            self.dialog = session.ui.open_command_dialog(DIALOG)
+            self.dialog = session.invoke(DIALOG)  # through the one checked way in (item E1b)
         self._update()
 
     # -- state --------------------------------------------------------------------------------------------------------

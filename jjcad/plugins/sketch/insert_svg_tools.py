@@ -618,7 +618,9 @@ class InsertSvgDialog(QWidget):
             count = len(made)
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()
-        self.session.run("view.fit")
+        canvas = self.session.view  # the dialog's own last step, not a command started: the design is fitted in the view
+        if canvas is not None and getattr(canvas, "scene", None) is not None:
+            canvas.fit()
         _status(self.session, summary(drawing, count))
 
     def reject(self) -> None:

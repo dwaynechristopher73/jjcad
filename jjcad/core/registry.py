@@ -106,7 +106,9 @@ class CommandSpec:
     # ``enabled(session) -> bool | str``: True when the command applies right
     # now; False, or a plain-English reason, when it does not (the marking
     # menu greys it, the search lists it grey, a key press shows the reason
-    # in the status bar) (API 1.5).
+    # in the status bar) (API 1.5). ``enabled(session, params)``: a check with a
+    # parameter named ``params`` also reads the values the command is started
+    # with, None from a button (API 1.25).
     enabled: Callable[..., Any] | None = None
     # A hidden command lends a label and icon to a menu button but is not
     # itself listed in the command search (API 1.5).
@@ -228,14 +230,18 @@ class CommandSpec:
                 return self.label
         return self.label
 
-    def availability(self, session: Any) -> tuple[bool, str]:
+    def availability(self, session: Any, params: dict[str, Any] | None = None) -> tuple[bool, str]:
         """``(enabled, reason)`` from ``enabled(session)``; always enabled
         when no callback was given. A callback that raises counts as
-        disabled, with the error as the reason."""
+        disabled, with the error as the reason. A check with a parameter named ``params`` is handed the values
+        the command is started with (None from a button or a menu: API 1.25, item E1b), so Edit Sketch can say why
+        the sketch it is given cannot be edited."""
         if self.enabled is None:
             return True, ""
         try:
-            result = self.enabled(session)
+            code = getattr(getattr(self.enabled, "__func__", self.enabled), "__code__", None)
+            takes_values = code is not None and "params" in code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+            result = self.enabled(session, params=params) if takes_values else self.enabled(session)
         except Exception as exc:  # noqa: BLE001 - a broken check must not take the menu down
             return False, f"{self.label} cannot be checked: {exc}"
         if result is True:

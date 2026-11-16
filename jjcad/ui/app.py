@@ -91,7 +91,7 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     if files:
         open_path(session, files[0])
     if benchmark:
-        session.run("view.benchmark")  # loads now, or when the view comes up
+        session.invoke("view.benchmark")  # loads now, or when the view comes up
     return app, window, session
 
 

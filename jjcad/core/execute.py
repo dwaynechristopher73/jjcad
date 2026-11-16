@@ -193,7 +193,7 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
         code, words, there = _NEEDS[need]
         if not there(session):
             return _refused(command_id, code, f"{spec.label} needs {words}.")
-    available, reason = spec.availability(session)
+    available, reason = spec.availability(session, given)
     if not available:
         return _refused(command_id, "command.unavailable", reason)
     # a command inside a previewed transaction is told so: what it does is taken back with the rest

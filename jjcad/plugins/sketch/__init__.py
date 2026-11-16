@@ -370,8 +370,15 @@ def _has_entity_selected(session: Session) -> bool:
     return session.mode == "sketch" and editor is not None and any(i in editor.sketch.entities for i in editor.selection)
 
 
-def can_edit_sketch(session: Session):
-    """Edit Sketch from the Browser needs one sketch selected there (the key and the search say so in the status bar)."""
+def can_edit_sketch(session: Session, params=None):
+    """Edit Sketch on the sketch it is given (the Browser's and the timeline's double-click and menu name it:
+    ``feature_name``) needs that sketch to be in the design; from the key and the search it needs one sketch
+    selected in the Browser. Either way the reason goes to the status bar (item E1b: checked on every way in)."""
+    name = (params or {}).get("feature_name")
+    if name is not None:
+        if any(feature.name == name and isinstance(feature, SketchFeature) for feature in session.document.features):
+            return True
+        return f"There is no sketch called {name}"
     candidates = [s for s in session.selection if s.startswith("sketch:")]
     return True if len(candidates) == 1 else "Select one sketch in the Browser to edit it"
 
@@ -459,7 +466,7 @@ class SketchPlugin(Plugin):
         # Command panel; Edit Text and Explode Text on a selected text's right-click list.
         ctx.register_command("sketch.text", "Text", _tool_command("text"), "Sketch", icon="sketch-text", tooltip="Place text: click two opposite corners of its frame, then type it in the dialog")
         ctx.register_sketch_tool("text", "sketch.text", text_tools.TextTool)
-        ctx.register_command(text_tools.NEW_DIALOG, "Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(text_tools.NEW_DIALOG, "Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(text_tools.NEW_DIALOG, text_tools.new_dialog)
         ctx.register_command(text_tools.EDIT_DIALOG, "Edit Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
         ctx.register_command_dialog(text_tools.EDIT_DIALOG, text_tools.edit_dialog)
@@ -530,7 +537,7 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.mirror", "Mirror", _tool_command("mirror"), "Sketch", icon="sketch-mirror",
                              tooltip="Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint")
         ctx.register_sketch_tool("mirror", "sketch.mirror", mirror_tools.MirrorTool)
-        ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(mirror_tools.DIALOG, mirror_tools.mirror_dialog)
         ctx.add_to_panel("sketch.create", "sketch.mirror", 10, separator_before=True)
         # Rectangular Pattern and Circular Pattern (chunk 5 item 7; reference 7): one-shot dialogs in the Command panel
@@ -538,13 +545,13 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.pattern.rectangular", "Rectangular Pattern", _tool_command("pattern.rectangular"), "Sketch", icon="sketch-pattern-rectangular",
                              tooltip="Copy objects along one or two directions, each copy tied to the original by a pattern constraint")
         ctx.register_sketch_tool("pattern.rectangular", "sketch.pattern.rectangular", pattern_tools.RectangularPatternTool)
-        ctx.register_command(pattern_tools.RECT_DIALOG, "Rectangular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(pattern_tools.RECT_DIALOG, "Rectangular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(pattern_tools.RECT_DIALOG, pattern_tools.rectangular_dialog)
         ctx.add_to_panel("sketch.create", "sketch.pattern.rectangular", 12, on_row=False)  # after Circular Pattern, as the help lists them
         ctx.register_command("sketch.pattern.circular", "Circular Pattern", _tool_command("pattern.circular"), "Sketch", icon="sketch-pattern-circular",
                              tooltip="Copy objects round a centre point, each copy tied to the original by a pattern constraint")
         ctx.register_sketch_tool("pattern.circular", "sketch.pattern.circular", pattern_tools.CircularPatternTool)
-        ctx.register_command(pattern_tools.CIRC_DIALOG, "Circular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(pattern_tools.CIRC_DIALOG, "Circular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(pattern_tools.CIRC_DIALOG, pattern_tools.circular_dialog)
         ctx.add_to_panel("sketch.create", "sketch.pattern.circular", 11, on_row=False)
         ctx.add_to_panel("sketch.create", "sketch.dimension", 13, separator_before=True)
@@ -570,7 +577,7 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.offset", "Offset", _tool_command("offset"), "Sketch", icon="sketch-offset", shortcut="O",
                              tooltip="Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK")
         ctx.register_sketch_tool("offset", "sketch.offset", offset_tools.OffsetTool)
-        ctx.register_command(offset_tools.DIALOG, "Offset", offset_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(offset_tools.DIALOG, "Offset", offset_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(offset_tools.DIALOG, offset_tools.offset_dialog)
         ctx.register_command("sketch.offset.add_dimension", "Add Offset Dimension", offset_tools.add_offset_dimension, "Sketch", hidden=True, repeatable=False,
                              enabled=offset_tools.has_offset_badge, tooltip="Put a deleted offset dimension back on the selected offset badge")
@@ -579,14 +586,14 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.scale", "Scale", _tool_command("scale"), "Sketch", icon="sketch-scale",
                              tooltip="Scale the selected entities about a point by a factor; plain-number dimensions among them follow")
         ctx.register_sketch_tool("scale", "sketch.scale", scale_tools.ScaleTool)
-        ctx.register_command(scale_tools.DIALOG, "Scale", scale_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(scale_tools.DIALOG, "Scale", scale_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(scale_tools.DIALOG, scale_tools.scale_dialog)
         # Move/Copy (chunk 5 item 9; reference 6.7, 14.14; U40, U64; decision 39): key M, a one-shot dialog in the
         # Command panel (departure 42) with Fusion's five move types, the manipulator's arrows and ring on the selection
         ctx.register_command("sketch.move", "Move/Copy", _tool_command("move"), "Sketch", icon="sketch-move", shortcut="M",
                              tooltip="Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values")
         ctx.register_sketch_tool("move", "sketch.move", move_tools.MoveTool)
-        ctx.register_command(move_tools.DIALOG, "Move/Copy", move_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command(move_tools.DIALOG, "Move/Copy", move_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(move_tools.DIALOG, move_tools.move_dialog)
         # the row: Fillet, Trim, Offset; the drop-down in the order of the help's "Sketch modification tools" list
         # (Fillet, Chamfer, Trim, Extend, Break, Sketch Scale, Offset, Blend Curve, Move/Copy, Change Parameters; the

@@ -80,7 +80,7 @@ class MoveTool(SketchTool):
         self.ring_grab = 0.0
         editor.set_selection(list(self.objects))
         if session.ui is not None:
-            self.dialog = session.ui.open_command_dialog(DIALOG)
+            self.dialog = session.invoke(DIALOG)  # through the one checked way in (item E1b)
         self._update()
 
     # -- state --------------------------------------------------------------------------------------------------------

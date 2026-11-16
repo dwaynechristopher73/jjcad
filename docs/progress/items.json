@@ -3861,21 +3861,43 @@
    "chunk": "phase-2-5",
    "title": "Permission classes",
    "spec": "docs/specs/phase-2-5.md#e4",
-   "status": "in-progress",
+   "status": "passed",
    "blocked_by": null,
    "route": "F",
    "sessions": [
     "PP8"
    ],
-   "started": "2026-11-16"
+   "started": "2026-11-16",
+   "commits": [
+    "5cd36b7",
+    "74f1241",
+    "4173066"
+   ],
+   "gate": {
+    "tree": "035ceca4afa5c7dfe391b06a4c324461d6b9d0aa",
+    "full": {
+     "count": 3083,
+     "seconds": 1087.45,
+     "head": "74f1241",
+     "date": "2026-11-16T05:12:17"
+    }
+   },
+   "reviewer": "One round: 0 blockers, 3 majors, 13 notes. Major 2 (a failed at_risk or question escaped execute) and major 3 (a machine command's refusal hidden behind another check) fixed test first in 4173066; major 1 (an unclassed add-on refused at load in a minor release, rule 7) settled in S54 and the KB, for the planner chat to confirm. Seven notes taken in 4173066, six answered in S54.",
+   "explore": "p25c1 run whole by real input at 5cd36b7: steps 1, 3 and 15 PASS; step 3's three new views read at full size and promoted (74f1241); the six earlier views matched their goldens. The step's machine half is item E12's (S53 (i)).",
+   "passed": "2026-11-16"
   },
   {
    "id": "E1b",
    "chunk": "phase-2-5",
    "title": "One way in, and the list of edits made outside execute",
    "spec": "docs/specs/phase-2-5.md#e1b",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP8"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": null
   },
   {
    "id": "E5a",

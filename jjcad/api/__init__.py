@@ -470,6 +470,21 @@ Version history:
            not the open design's own makes the write destructive
            (decision 307); an ``external`` command with a ``path``
            parameter must carry it.
+    1.25.0 Phase 2.5 item E1b: one way in. ``Session.invoke(command_id,
+           params=None)`` takes the values a command is started with
+           (the Browser's Edit Sketch names its sketch): the command
+           runs on them with nothing collected, through its
+           ``execute`` when it has one, else its callback is handed
+           them by name. ``Session.run`` is deprecated (kept through
+           API major 1) and now checks that the command applies, as
+           ``invoke`` does. An ``enabled`` check with a parameter named
+           ``params`` is handed those values (None from a button):
+           ``enabled(session, params)``. A command that gathers its
+           values on the canvas (a sketch tool, the plane pick), or
+           whose record says it needs the 3D view, is refused with
+           ``needs.view`` when started with none. A tool opens its own
+           dialog with ``session.invoke(dialog command)``; the dialog's
+           command is registered ``within_command=True``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -553,7 +568,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.24.0"
+API_VERSION = "1.25.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

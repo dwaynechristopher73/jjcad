@@ -192,7 +192,7 @@ class PatternTool(SketchTool):
             signal.connect(self._on_frame)
             self._frame_connected = True
         if session.ui is not None:
-            self.dialog = session.ui.open_command_dialog(self.dialog_id)
+            self.dialog = session.invoke(self.dialog_id)  # through the one checked way in (item E1b)
         self._update()
 
     # -- state --------------------------------------------------------------------------------------------------------

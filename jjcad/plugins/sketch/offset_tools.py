@@ -57,7 +57,7 @@ class OffsetTool(SketchTool):
         if len(picked) == 1:
             self._pick(picked[0])
         if session.ui is not None:
-            self.dialog = session.ui.open_command_dialog(DIALOG)
+            self.dialog = session.invoke(DIALOG)  # through the one checked way in (item E1b)
             self._sync()
 
     # -- state -------------------------------------------------------------------------------------------------------

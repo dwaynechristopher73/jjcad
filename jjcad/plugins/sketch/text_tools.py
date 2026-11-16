@@ -109,7 +109,7 @@ class TextTool(SketchTool):
             self.opposite = point
             self.snaps.append(snap)
             self.snap_hit = None
-            self.dialog = self.session.ui.open_command_dialog(NEW_DIALOG) if self.session.ui is not None else None
+            self.dialog = self.session.invoke(NEW_DIALOG) if self.session.ui is not None else None  # the one checked way in (item E1b)
         self.changed()
         return True
 

@@ -19,6 +19,7 @@ Events (passed to subscribers as a string):
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 from collections.abc import Callable
@@ -202,18 +203,51 @@ class Session:
 
     # -- commands ---------------------------------------------------------
     def run(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
-        """Run a registered UI command: the callback receives this session first. The command's permission class is
-        judged first, as on every way in (item E4): a refusal is raised as ``CommandRefused``, and a question the
-        person declined runs nothing and answers None."""
-        if self._class_refuses(self.registry.command(command_id)):
+        """Deprecated since API 1.25 and kept through API major 1 (architecture rule 7): ``invoke(command_id, {name:
+        value})`` is the way in. Runs a registered command's callback with this session first and ``args`` after it.
+        It is checked as every way in is: the command's permission class is judged (item E4: a refusal is raised as
+        ``CommandRefused``, and a question the person declined runs nothing and answers None), and since item E1b a
+        command that does not apply raises ``CommandDisabled``, its ``enabled`` check reading the values under the
+        names the callback gives them."""
+        spec = self.registry.command(command_id)
+        if spec.permission == "machine":
+            self._class_refuses(spec)
+        self._refuse_unavailable(spec, self._named(spec, args, kwargs))
+        if self._class_refuses(spec):
             return None
         return self.registry.run_command(command_id, self, *args, **kwargs)
 
-    def _class_refuses(self, spec: Any) -> bool:
+    def _refuse_unavailable(self, spec: Any, params: dict[str, Any] | None) -> None:
+        """``CommandDisabled`` with the reason when the command's ``enabled`` check says it does not apply, on
+        ``invoke`` and on ``run`` alike (item E1b)."""
+        available, reason = spec.availability(self, params)
+        if not available:
+            raise CommandDisabled(reason)
+
+    def _named(self, spec: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any] | None:
+        """``run``'s values under the names the command's callback gives them (``run("sketch.edit", "Sketch1")`` is
+        ``{"feature_name": "Sketch1"}``); None when there are none, or they do not fit the callback."""
+        if not args and not kwargs:
+            return None
+        try:
+            bound = inspect.signature(spec.callback).bind(self, *args, **kwargs)
+        except (TypeError, ValueError):
+            return None
+        return dict(list(bound.arguments.items())[1:])
+
+    def _refuse_without_view(self, spec: Any) -> None:
+        """A command that gathers its values on the canvas (a sketch tool, the plane pick), or whose record says it
+        needs the 3D view, cannot start with none: refused with ``needs.view`` and its sentence (item E1b), where
+        the collector used to raise part way."""
+        if self.view is None and ("view" in spec.needs or self.registry.sketch_tool_for_command(spec.id) is not None):
+            code, words, _there = execute._NEEDS["view"]
+            Result(spec.id, False, error=CommandError(code, f"{spec.label} needs {words}.")).unwrap()
+
+    def _class_refuses(self, spec: Any, params: dict[str, Any] | None = None) -> bool:
         """The permission class's answer for the person's own ways in (``invoke`` and ``run``; item E4): False when
         the command may run; True when the person was asked and said no, which is no failure; any other refusal is
         raised as ``CommandRefused`` with its error object."""
-        refusal = permission.check(self, spec, {}, "user")
+        refusal = permission.check(self, spec, {} if params is None else params, "user")
         if refusal is None:
             return False
         if refusal.code == permission.DECLINED:
@@ -221,29 +255,41 @@ class Session:
         Result(spec.id, False, error=refusal).unwrap()  # raises ``CommandRefused`` carrying the refusal's code
         return True
 
-    def invoke(self, command_id: str) -> Any:
-        """What a toolbar button, a key, the search box or the marking menu
-        does: open the command's dialog if it has one; execute it the typed
-        way when it has an ``execute`` and nothing collects its values
-        (``Session.execute``); otherwise run the callback with this session. A command whose ``enabled`` check fails
-        raises ``CommandDisabled`` with the reason instead of running.
-        Repeatable commands are remembered for Repeat Last."""
+    def invoke(self, command_id: str, params: dict[str, Any] | None = None) -> Any:
+        """The one way in for the person at the window (item E1b): what a toolbar button, a menu entry, a key, the
+        marking menu, the search box, an alias, the Browser and the timeline do, and what a tool does to open its
+        own dialog. With no ``params`` (a button): open the command's dialog if it has one; execute it the typed
+        way when it has an ``execute`` and nothing collects its values (``Session.execute``); otherwise run the
+        callback with this session. With ``params`` (the Browser's Edit Sketch names its sketch) the command runs
+        on those values with nothing collected: through its ``execute`` when it has one, else its callback is
+        handed them by name. On every path a command whose ``enabled`` check fails raises ``CommandDisabled`` with
+        the reason, one that needs the 3D view and has none is refused with ``needs.view``, and its permission
+        class is judged (item E4). Repeatable commands are remembered for Repeat Last."""
         spec = self.registry.command(command_id)
         if spec.permission == "machine":  # judged before whether it applies: its refusal is never hidden (item E4)
             self._class_refuses(spec)
-        available, reason = spec.availability(self)
-        if not available:
-            raise CommandDisabled(reason)
+        typed = params is not None and spec.execute is not None  # runs through execute, which checks what it needs itself
+        if not typed:
+            self._refuse_without_view(spec)
+        self._refuse_unavailable(spec, params)
         if spec.repeatable:
             self.last_command = command_id
         starting = getattr(self.ui, "command_starting", None)
         if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
-        if spec.execute is None or self.registry.command_dialog(command_id) is not None or self.registry.sketch_tool_for_command(command_id) is not None:
+        collects = self.registry.command_dialog(command_id) is not None or self.registry.sketch_tool_for_command(command_id) is not None
+        if spec.execute is None or (params is None and collects):
             # the class is judged before a dialog, a tool or a callback starts (item E4); a command executed at once
             # is judged by ``execute``, once
-            if self._class_refuses(spec):
+            if self._class_refuses(spec, params):
                 return None
+        if params is not None:  # the values are given: nothing is collected
+            if spec.execute is None:
+                return spec.callback(self, **params)
+            result = self.execute(command_id, params)
+            if result.error is not None and result.error.code == permission.DECLINED:
+                return None
+            return result.unwrap()
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
         if spec.execute is not None and self.registry.sketch_tool_for_command(command_id) is None:
