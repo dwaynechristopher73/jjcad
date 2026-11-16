@@ -171,6 +171,10 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
     if not isinstance(command_id, str) or not registry.has_command(command_id):
         return _refused(str(command_id), "registry.unknown", f"There is no command {command_id!r}.")
     spec = registry.command(command_id)
+    if spec.permission == "machine":  # before every other check: a machine command is told this reason, always (item E4)
+        refusal = permission.machine(session, spec, source)
+        if refusal is not None:
+            return Result(command_id, False, error=refusal)
     if not isinstance(source, str) or not (source in SOURCES or (source.startswith("mcp:") and len(source) > 4)):
         return _refused(command_id, "command.params.invalid", f"{source!r} does not say who asks: user, script, assistant or mcp:<client>.")
     if spec.execute is None:

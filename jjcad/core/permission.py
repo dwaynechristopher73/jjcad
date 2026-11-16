@@ -7,10 +7,12 @@ starts another (Repeat Last, the search, an alias) starts it through one of thos
 by its own class at the moment it starts (decision 307 (a)).
 
 * ``read`` and ``edit`` run: Undo brings back whatever an edit did.
+* A record with no class, or with one that is not a class, runs on no way in (``command.record.invalid``).
 * ``machine`` moves a machine. It runs only when the person at the window of a program that moves machines starts
   it (``session.ui.moves_machines``; JJ Control's window, never JJ CAD's, which moves none): refused with
   ``permission.machine_refused`` from a script, the MCP server or the assistant, with no window, and in JJ CAD's own
-  window. Nothing allows it.
+  window. Nothing allows it, and it is judged before every other check (``machine``), so its refusal is never
+  hidden behind another's.
 * ``destructive`` does what Undo cannot bring back. What it would destroy this time is its ``at_risk(session,
   params)``: a few words, or nothing when this run destroys nothing (New on a design with no unsaved changes); a
   command with no ``at_risk`` is always taken to destroy. With something at risk, the person at the window is asked
@@ -28,17 +30,21 @@ This module imports nothing of Qt: the window is reached through the session.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from jjcad.core.errors import CommandError
+from jjcad.core.errors import CommandError, error_of
+
+log = logging.getLogger(__name__)
 
 NEEDS_PERSON = "permission.needs_person"
 MACHINE_REFUSED = "permission.machine_refused"
 DECLINED = "permission.declined"
 ALWAYS = "Undo cannot bring back what it does"  # what a destructive command with no ``at_risk`` of its own destroys
+UNKNOWN = "what it would destroy could not be worked out"  # an ``at_risk`` that failed: taken to be at risk
 
 
 def who_asks(source: str) -> str:
@@ -61,8 +67,12 @@ def overwrites(name: str = "path") -> Callable[[Any, dict[str, Any]], str]:
         if not isinstance(path, (str, os.PathLike)) or not str(path):
             return ""
         target = Path(path)
-        if not target.exists():
+        try:
+            target.stat()
+        except FileNotFoundError:
             return ""
+        except (OSError, ValueError):  # a folder that may not be read, a name Windows cannot take: not known to be free
+            return f"the file {target.name} could not be looked at and may be there to be written over"
         own = getattr(session.document, "path", None)
         if own:
             try:
@@ -70,35 +80,51 @@ def overwrites(name: str = "path") -> Callable[[Any, dict[str, Any]], str]:
                     return ""
             except OSError:  # the design's own file is gone: the target is another file
                 pass
-        return f"{target.name} is already there and would be written over"
+        return f"the file {target.name} is already there and would be written over"
 
     at_risk.param = name  # type: ignore[attr-defined]  # the parameter at fault, named in the refusal
     return at_risk
 
 
 def risk_of(spec: Any, session: Any, params: dict[str, Any]) -> str:
-    """What running ``spec`` with ``params`` would destroy, in a few words; empty when nothing."""
+    """What running ``spec`` with ``params`` would destroy, in a few words; empty when nothing. An ``at_risk`` that
+    fails is written to the log and taken to be at risk: the command never runs unasked on the strength of a fault."""
     if spec.at_risk is not None:
-        return str(spec.at_risk(session, params) or "")
+        try:
+            return str(spec.at_risk(session, params) or "")
+        except Exception:  # noqa: BLE001 - whatever an add-on's function raises
+            log.exception("The at_risk of %s failed; the command is taken to destroy", spec.id)
+            return UNKNOWN
     return ALWAYS if spec.permission == "destructive" else ""
+
+
+def machine(session: Any, spec: Any, source: str) -> CommandError | None:
+    """A machine command's own answer: None for the person at the window of a program that moves machines, else its
+    refusal. ``Session.execute`` and ``invoke`` ask this before any other check, so that a machine command is always
+    told this reason and never one that reads as something to mend (what it needs, its values, a preview)."""
+    window = session.ui
+    if window is not None and not getattr(window, "moves_machines", False):
+        return CommandError(MACHINE_REFUSED, f"{spec.label} moves a machine, and JJ CAD moves none: it runs from JJ Control's own window.")
+    if window is None or source != "user":
+        return CommandError(
+            MACHINE_REFUSED,
+            f"{spec.label} moves a machine, so it runs only when the person at the machine's own window starts it; nothing here may start it.",
+        )
+    return None
 
 
 def check(session: Any, spec: Any, params: dict[str, Any] | None, source: str) -> CommandError | None:
     """Whether ``spec`` may run now for ``source`` (the module's rules): None when it may, else the refusal. A
-    question to the person at the window is asked here, before anything of the command runs."""
+    question to the person at the window is asked here, before anything of the command runs. Nothing is raised: a
+    question that fails is a fault in the log and its error object, and the command does not run."""
     permission = spec.permission
-    if permission not in ("machine", "destructive", "external"):
-        return None
-    window = session.ui
     if permission == "machine":
-        if window is not None and not getattr(window, "moves_machines", False):
-            return CommandError(MACHINE_REFUSED, f"{spec.label} moves a machine, and JJ CAD moves none: it runs from JJ Control's own window.")
-        if window is None or source != "user":
-            return CommandError(
-                MACHINE_REFUSED,
-                f"{spec.label} moves a machine, so it runs only when the person at the machine's own window starts it; nothing here may start it.",
-            )
+        return machine(session, spec, source)
+    if permission in ("read", "edit"):
         return None
+    if permission not in ("destructive", "external"):  # no class, or one that is not a class: nothing runs it
+        return CommandError("command.record.invalid", f"{spec.label} cannot be run: its record is not whole ({spec.class_problem()}).")
+    window = session.ui
     risk = risk_of(spec, session, {} if params is None else params)
     if not risk:
         return None
@@ -106,10 +132,14 @@ def check(session: Any, spec: Any, params: dict[str, Any] | None, source: str) -
     at_fault = (named,) if isinstance(named, str) else ()
     ask = getattr(window, "confirm_command", None)
     if callable(ask):
-        if source == "user" and spec.confirm is not None:
-            agreed = spec.confirm(session)
-        else:
-            agreed = ask(spec, risk, who_asks(source))
+        try:
+            if source == "user" and spec.confirm is not None:
+                agreed = spec.confirm(session)
+            else:
+                agreed = ask(spec, risk, who_asks(source))
+        except Exception as exc:  # noqa: BLE001 - a question that could not be asked was not answered yes
+            log.exception("The question before %s failed; the command was not run", spec.id)
+            return error_of(exc)
         return None if agreed else CommandError(DECLINED, f"{spec.label} was not run: the person at JJ CAD's window said no.", params=at_fault)
     if session.allow_destructive:
         return None

@@ -6,14 +6,16 @@ handled as destructive."""
 
 from __future__ import annotations
 
+import logging
 import types
+from pathlib import Path
 
 import pytest
 
 from jjcad import api
 from jjcad.api import Plugin, PluginContext
 from jjcad.core.plugins import PluginError, PluginManager
-from jjcad.core.registry import PERMISSIONS, Registry
+from jjcad.core.registry import PERMISSIONS, CommandSpec, Registry
 from jjcad.core.session import Session
 
 TEXT = {"type": "object", "properties": {"path": {"type": "string", "description": "The file to write."}}, "additionalProperties": False}
@@ -30,7 +32,7 @@ def module_of(name: str, activate) -> types.ModuleType:
 def test_a_command_with_no_class_cannot_be_registered_and_every_registered_one_carries_one_of_the_five():
     registry = Registry()
     manager = PluginManager(registry)
-    manager.discover_builtin()
+    assert len(manager.discover_builtin()) == 6, "every built-in plugin loaded: none was refused for a command with no class"
     assert len(registry.commands()) >= 126 and all(spec.permission in PERMISSIONS for spec in registry.commands())
 
     def no_class(ctx: PluginContext) -> None:
@@ -44,6 +46,7 @@ def test_a_command_with_no_class_cannot_be_registered_and_every_registered_one_c
         "and a command cannot be registered without one"
     )
     assert not registry.has_command("planted.bare") and not registry.has_command("planted.whole"), "nothing of the plugin stays registered"
+    assert api.error_of(refused.value).code == "plugin.command.unclassed" and "planted" not in manager.loaded
 
     def wrong_class(ctx: PluginContext) -> None:
         ctx.register_command("planted.odd", "Odd", lambda session: None, kind="ui", permission="write")
@@ -136,7 +139,8 @@ def test_at_the_window_a_destructive_command_asks_first_naming_who_asks(session)
     assert (declined.error.code, declined.error.message, ran) == ("permission.declined", "Wipe was not run: the person at JJ CAD's window said no.", [])
     assert session.ui.asked == [("planted.wipe", "Undo cannot bring back what it does", "The MCP client claude")]
     assert session.invoke("planted.wipe") is None and ran == [], "the person's own Cancel is no failure: nothing runs and nothing is said"
-    assert session.ui.asked[-1] == ("planted.wipe", "Undo cannot bring back what it does", "")
+    assert session.run("planted.wipe") is None and ran == [] and len(session.ui.asked) == 3, "the old way in asks as well, and a no runs nothing"
+    assert session.ui.asked[-2:] == [("planted.wipe", "Undo cannot bring back what it does", "")] * 2
     session.ui = Window(True)
     assert session.execute("planted.wipe", source="script").ok and session.ui.asked[-1][2] == "A script"
     assert session.execute("planted.wipe", source="assistant").ok and session.ui.asked[-1][2] == "The assistant"
@@ -198,7 +202,7 @@ def test_an_export_over_another_existing_file_with_no_window_is_refused_without_
     assert (refused.error.code, there.read_text(encoding="utf-8")) == ("permission.needs_person", "someone's drawing")
     assert refused.error.params == ("path",)
     assert refused.error.message == (
-        "Export was not run: there.dxf is already there and would be written over, and nobody is at JJ CAD's window to ask. "
+        "Export was not run: the file there.dxf is already there and would be written over, and nobody is at JJ CAD's window to ask. "
         "It runs when the person who starts this path allows destructive commands."
     )
     session.document.path = str(there)  # the open design's own file is written over by every save: no question
@@ -210,7 +214,7 @@ def test_an_export_over_another_existing_file_with_no_window_is_refused_without_
     window = Session(registry)
     window.ui = Window(False)
     assert window.execute("planted.export", {"path": str(there)}).error.code == "permission.declined"
-    assert window.ui.asked == [("planted.export", "there.dxf is already there and would be written over", "")]
+    assert window.ui.asked == [("planted.export", "the file there.dxf is already there and would be written over", "")]
 
 
 def test_a_command_that_writes_a_file_it_is_given_must_say_what_it_would_write_over():
@@ -223,7 +227,112 @@ def test_a_command_that_writes_a_file_it_is_given_must_say_what_it_would_write_o
     ]
     registry.describe_command("planted.export", "planted", at_risk=api.overwrites("path"))
     assert registry.validate() == []
+    # a file parameter under another name is known by its format
+    named = {
+        "type": "object",
+        "properties": {"target": {"type": "string", "format": "path", "description": "The file to write."}},
+        "additionalProperties": False,
+    }
+    registry.describe_command("planted.export", "planted", params=named, at_risk=None)
+    assert registry.validate() == [
+        "planted.export: it writes the file its target names and does not say what it would write over (at_risk=overwrites('target'), decision 307)"
+    ]
 
 
 def test_the_three_refusals_are_in_the_catalogue():
     assert {"permission.needs_person", "permission.machine_refused", "permission.declined"} <= set(api.ERROR_CODES)
+
+
+SPEED = {"type": "object", "properties": {"speed": {"type": "number", "description": "The spindle's speed in turns a minute."}}, "additionalProperties": False}
+
+
+def test_a_machine_command_answers_its_own_code_whatever_else_would_also_refuse_it(session):
+    """Refused always, with ``permission.machine_refused``: a machine command that needs the window, does not apply
+    right now, is given values that do not fit, or runs as a preview or inside a batch is told the one true reason,
+    never one that reads as "mend this and try again"."""
+    ran: list = []
+    plant(session, "planted.jog", "machine", ran, needs=("window",), params=SPEED, enabled=lambda session: "The spindle is off")
+    for answer in (
+        session.execute("planted.jog", source="mcp:claude"),
+        session.execute("planted.jog", {"feed": 3}, source="script"),
+        session.execute("planted.jog", preview=True),
+        session.batch("Job", [("planted.jog", None)]),
+        Session(session.registry, allow_destructive=True).execute("planted.jog", source="script"),
+    ):
+        assert (answer.ok, answer.error.code) == (False, "permission.machine_refused"), answer.error
+    with pytest.raises(api.CommandRefused) as refused:  # not CommandDisabled's "The spindle is off"
+        session.invoke("planted.jog")
+    assert refused.value.error.code == "permission.machine_refused" and ran == []
+
+
+def test_a_command_with_no_class_runs_on_no_way_in(session):
+    """A record without a class reaches the registry only round the plugin loader (the core's own call, a command
+    described again): the class's check fails closed on it."""
+    ran: list = []
+    session.registry.register_command(CommandSpec("t.bare", "Bare", lambda session: ran.append("ran"), owner="t", kind="ui"))
+    words = "Bare cannot be run: its record is not whole (t.bare: it has no permission class (read, edit, destructive, external, machine), and a command cannot be registered without one)."
+    for way in (session.invoke, session.run):
+        with pytest.raises(api.CommandRefused) as refused:
+            way("t.bare")
+        assert (refused.value.error.code, str(refused.value)) == ("command.record.invalid", words)
+    assert session.execute("t.bare").error.code in ("command.not_executable", "command.record.invalid") and ran == []
+
+
+def test_an_at_risk_that_fails_is_taken_to_be_at_risk_and_a_question_that_fails_runs_nothing(session, caplog):
+    """``Session.execute`` raises nothing: a command's own ``at_risk`` or question that fails is a fault in the log,
+    and the command does not run on the strength of it."""
+    ran: list = []
+
+    def broken(*args):
+        raise RuntimeError("boom")
+
+    plant(session, "planted.wipe", "destructive", ran, at_risk=broken)
+    with caplog.at_level(logging.ERROR, logger="jjcad.core.permission"):
+        refused = session.execute("planted.wipe", source="script")
+    assert (refused.error.code, ran) == ("permission.needs_person", [])
+    assert refused.error.message == (
+        "Wipe was not run: what it would destroy could not be worked out, and nobody is at JJ CAD's window to ask. "
+        "It runs when the person who starts this path allows destructive commands."
+    )
+    assert "boom" in caplog.text, "the fault is in the log with its traceback"
+    session.ui = Window(True)
+    assert session.execute("planted.wipe", source="script").ok and session.ui.asked == [
+        ("planted.wipe", "what it would destroy could not be worked out", "A script")
+    ]
+    ran.clear()
+    plant(session, "planted.new", "destructive", ran, confirm=broken)
+    asked = session.execute("planted.new")  # the person's own question fails
+    assert (asked.ok, asked.error.code, ran) == (False, "internal.error", [])
+    with pytest.raises(api.CommandRefused):
+        session.invoke("planted.new")
+    session.ui.confirm_command = broken  # the window's box fails
+    assert session.execute("planted.new", source="script").error.code == "internal.error" and ran == []
+
+
+def test_a_file_that_cannot_be_looked_at_is_taken_to_be_at_risk(tmp_path, monkeypatch):
+    """A path in a folder the person may not read: Windows refuses the look itself (winerror 5). The write is then
+    handled as one over another file, not let through and not raised."""
+    registry = Registry()
+    wrote: list = []
+    PluginContext(registry, "planted").register_command(
+        "planted.export",
+        "Export",
+        lambda session: None,
+        kind="operation",
+        permission="external",
+        params=TEXT,
+        execute=lambda ctx, params: wrote.append(params["path"]),
+        at_risk=api.overwrites("path"),
+    )
+    target = tmp_path / "out.dxf"
+    real = Path.stat
+
+    def stat(self, *args, **kwargs):
+        if self.name == "out.dxf":
+            raise PermissionError(13, "Access is denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    refused = Session(registry).execute("planted.export", {"path": str(target)}, source="script")
+    assert (refused.error.code, wrote) == ("permission.needs_person", [])
+    assert refused.error.message.startswith("Export was not run: the file out.dxf could not be looked at and may be there to be written over, and nobody")

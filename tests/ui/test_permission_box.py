@@ -21,7 +21,7 @@ def colours(image) -> int:
     return len({image.pixel(x, y) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)})
 
 
-def answer(qtbot, box_name: str, button_name: str, seen: list) -> None:
+def answer(qtbot, box_name: str, button_name: str, seen: list, escape: bool = False) -> None:
     """Schedule a real click on the button named ``button_name`` of the box named ``box_name`` once it is up; what
     the box shows (its words, and whether its picture and the button's are drawn) goes to ``seen``."""
 
@@ -42,7 +42,10 @@ def answer(qtbot, box_name: str, button_name: str, seen: list) -> None:
                 "default": box.defaultButton().text(),
             }
         )
-        qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+        if escape:
+            QTest.keyClick(box, Qt.Key.Key_Escape)  # Esc answers as Cancel does
+        else:
+            qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
 
     QTimer.singleShot(0, attempt)
 
@@ -95,6 +98,10 @@ def test_a_destructive_command_asks_in_the_windows_box_and_names_who_asks(window
     assert seen == [{"text": "Run Wipe Notes?", "more": "Undo cannot bring back what it does.", "drawn": True, "button": True, "default": "Cancel"}]
     assert planted == [], "Cancel: nothing ran"
     assert window.statusBar().currentMessage() == resting, "the person's own Cancel is no failure and says nothing"
+    answer(qtbot, "confirm_command", "confirm_command_go", seen, escape=True)
+    QTest.keyClick(window, Qt.Key.Key_W, CTRL_ALT)
+    assert planted == [] and len(seen) == 2, "Esc is Cancel: nothing ran"
+    del seen[1]
     answer(qtbot, "confirm_command", "confirm_command_go", seen)
     QTest.keyClick(window, Qt.Key.Key_W, CTRL_ALT)
     assert planted == ["user"] and len(seen) == 2

@@ -205,8 +205,10 @@ class CommandSpec:
                         found.append(f"{self.id}: its parameter {key} is a length whose description does not name its unit (mm)")
                     elif isinstance(child, dict) and child.get("format") == "angle" and not re.search(r"\bdegrees?\b", text):
                         found.append(f"{self.id}: its parameter {key} is an angle whose description does not name its unit (degrees)")
-        if self.permission == "external" and self.at_risk is None and isinstance(self.params, dict) and "path" in (self.params.get("properties") or {}):
-            found.append(f"{self.id}: it writes the file its path names and does not say what it would write over (at_risk=overwrites('path'), decision 307)")
+        if self.permission == "external" and self.at_risk is None and isinstance(self.params, dict) and isinstance(self.params.get("properties"), dict):
+            for key, child in self.params["properties"].items():  # a file it is given: named path, or of the format path
+                if key == "path" or (isinstance(child, dict) and child.get("format") == "path"):
+                    found.append(f"{self.id}: it writes the file its {key} names and does not say what it would write over (at_risk=overwrites('{key}'), decision 307)")
         return found
 
     def class_problem(self) -> str:

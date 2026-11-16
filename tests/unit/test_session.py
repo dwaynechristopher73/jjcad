@@ -14,7 +14,7 @@ def _box(name="Box1"):
 
 def test_run_passes_session_first(registry):
     seen = []
-    registry.register_command(CommandSpec("t.echo", "Echo", lambda session, x: seen.append((session, x)), owner="t"))
+    registry.register_command(CommandSpec("t.echo", "Echo", lambda session, x: seen.append((session, x)), owner="t", kind="ui", permission="read"))
     session = Session(registry)
     session.run("t.echo", 42)
     assert seen == [(session, 42)]
@@ -22,7 +22,7 @@ def test_run_passes_session_first(registry):
 
 def test_invoke_opens_dialog_when_one_is_registered(registry):
     calls = []
-    registry.register_command(CommandSpec("t.dlg", "Dlg", lambda session: calls.append("callback"), owner="t"))
+    registry.register_command(CommandSpec("t.dlg", "Dlg", lambda session: calls.append("callback"), owner="t", kind="ui", permission="read"))
     session = Session(registry)
     session.invoke("t.dlg")
     assert calls == ["callback"]  # no dialog registered: the callback runs

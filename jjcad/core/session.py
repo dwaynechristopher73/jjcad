@@ -229,6 +229,8 @@ class Session:
         raises ``CommandDisabled`` with the reason instead of running.
         Repeatable commands are remembered for Repeat Last."""
         spec = self.registry.command(command_id)
+        if spec.permission == "machine":  # judged before whether it applies: its refusal is never hidden (item E4)
+            self._class_refuses(spec)
         available, reason = spec.availability(self)
         if not available:
             raise CommandDisabled(reason)
