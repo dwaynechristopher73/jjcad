@@ -3831,14 +3831,30 @@
    "chunk": "phase-2-5",
    "id": "M-R6",
    "spec": "docs/specs/phase-2-5.md#m-r6",
-   "status": "in-progress",
+   "status": "passed",
    "title": "The planner's check on a schedule",
    "route": "B",
    "sessions": [
     "PP7"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5b9d7d6",
+    "3af6581",
+    "bcbddff"
+   ],
+   "gate": {
+    "tree": "2c9a448b0d2d01799b71207cacc6083867989cf5",
+    "full": {
+     "count": 3063,
+     "seconds": 1084.47,
+     "head": "bcbddff",
+     "date": "2026-11-15T22:49:47"
+    }
+   },
+   "reviewer": "two rounds (decision 138). Round 1 on 5b9d7d6: FINDINGS, 1 blocker, 6 major, 9 notes; all fixed test first in 3af6581 (a check recorded so a closing commit is checked once; every one since the last check verified, a failed check holding later ones; the wider keep list; every new golden read; WAIT while a session works; a step for any other status line; a queue answer closing its row), seven notes taken, two answered (S51). Round 2 on 3af6581 (the fix alone): FINDINGS, 2 blocker, 3 major, 6 notes; all fixed test first in bcbddff (the next check starts after the last closed one; a check open until done closes it; accept; the NEW wording; a kept view read once), four notes taken, two answered (S52). Full gate on bcbddff: 3063 passed in 1084.47 s",
+   "passed": "2026-11-15"
   },
   {
    "id": "E4",
