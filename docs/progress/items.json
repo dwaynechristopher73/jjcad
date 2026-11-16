@@ -3928,7 +3928,8 @@
    "status": "passed",
    "route": "B",
    "sessions": [
-    "PP9"
+    "PP9",
+    "PP10"
    ],
    "started": "2026-11-16",
    "blocked_by": null,
@@ -3938,23 +3939,28 @@
     "25db9c6"
    ],
    "gate": {
-    "tree": "454785cfff609e73e8e70500e567601c0ef44611",
+    "tree": "16e9988cfb57d93743ddb0fa7937d30d4ade8159",
     "full": {
-     "count": 3111,
-     "seconds": 1100.74,
-     "head": "25db9c6",
-     "date": "2026-11-16T12:21:19"
+     "count": 3112,
+     "seconds": 1101.33,
+     "head": "ab75438",
+     "date": "2026-11-16T15:04:56"
     },
     "screen": {
      "count": 767,
-     "seconds": 737.18,
-     "head": "25db9c6",
-     "date": "2026-11-16T12:33:55"
+     "seconds": 738.6,
+     "head": "1c7153d",
+     "date": "2026-11-16T15:18:01"
     }
    },
-   "reviewer": "two rounds: round 1 on 6632fef FINDINGS, 2 blockers and 2 majors, each fixed test first in 568b28b, 13 notes (9 taken, 4 answered; S58); round 2 on the blockers' fix FINDINGS, 2 blockers and 1 major, each fixed test first in 25db9c6, 4 notes answered (S59)",
-   "explore": "p2c1, p2c3 and p2c6b whole by real input after 25db9c6: steps 56 PASS, 0 FAIL, 18 NEEDS-HUMAN by design; views 217 PASS, 0 FAIL, 0 NEW-VIEW; no view moved",
-   "passed": "2026-11-16"
+   "reviewer": "decision 323's further rounds on PP9's fix 25db9c6: round 3 FINDINGS, 1 blocker (a preview of Create, Edit or Finish Sketch no longer opened or left the sketch), fixed test first in ab75438, 7 notes (S60); round 4 on that fix: FINDINGS, 1 blocker (a failed batch [create, finish, X] left the view turned) and 1 major (the kept Finish camera untested), each fixed test first in 1c7153d, 5 notes, root-cause look in S61; round 5 on that fix: PASS, 0 blockers, 0 majors, 5 notes answered or taken",
+   "explore": "not re-run: the two fix commits change only a preview's and a failed batch's way back, which no hands-on step reaches; PP9's whole runs of p2c1, p2c3 and p2c6b at 25db9c6 stand (steps 56 PASS, 0 FAIL, views 217 PASS)",
+   "passed": "2026-11-16",
+   "rework": [
+    "ab75438",
+    "1c7153d"
+   ],
+   "fixed": "2026-11-16"
   },
   {
    "id": "E5b",
@@ -4191,6 +4197,12 @@
    "date": "2026-11-13",
    "item": "F22",
    "text": "Insert DXF: the view is fitted when the file is chosen and, by decision 283's words, not again; choosing Units in for no_units.dxf afterwards makes the drawing 25.4 times as large and it runs off the canvas (p2c6 step 19's view shows a stretch of one curve). Should a Units change fit the view again? Built as decided; an open point for Dwayne."
+  },
+  {
+   "chunk": "phase-2-5",
+   "date": "2026-11-16",
+   "item": "E5a",
+   "text": "E5a passed (PP9) with a blocker in its last fix 25db9c6, read by no reviewer: a preview of Create, Edit or Finish Sketch no longer opened or left the sketch, so a previewed batch differed from its commit; found by decision 323's round 3 (PP10), fixed test first in ab75438 (S60)"
   }
  ]
 }

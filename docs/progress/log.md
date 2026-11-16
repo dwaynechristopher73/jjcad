@@ -1355,3 +1355,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 12:21 gate full: passed, 3111 passed in 1100.74 s, 18.4 min (run 20261116-122119209401-39404)
 - 2026-11-16 12:33 gate screen: passed, 767 passed in 737.18 s, 12.3 min (run 20261116-123355338496-41620)
 - 2026-11-16 13:09 pass E5a: 6632fef, 568b28b, 25db9c6; full 3111 passed in 1100.74 s at 25db9c6; reviewer: two rounds: round 1 on 6632fef FINDINGS, 2 blockers and 2 majors, each fixed test first in 568b28b, 13 notes (9 taken, 4 answered; S58); round 2 on the blockers' fix FINDINGS, 2 blockers and 1 major, each fixed test first in 25db9c6, 4 notes answered (S59)
+- 2026-11-16 13:32 gate full: passed, 3111 passed in 1115.95 s, 20.8 min (2.1 min of it the idle-input wait) (run 20261116-133212722407-33324)
+- 2026-11-16 13:33 gate quick: passed, 13 passed in 13.5 s, 0.3 min (run 20261116-133323396323-40752)
+- 2026-11-16 13:59 gate quick: passed, 13 passed in 10.86 s, 0.3 min (run 20261116-135947258178-41840)
+- 2026-11-16 14:00 gate quick: passed, 13 passed in 10.94 s, 0.3 min (run 20261116-140042567993-40648)
+- 2026-11-16 14:31 gate full: passed, 3112 passed in 1104.28 s, 18.4 min (run 20261116-143121213790-41512)
+- 2026-11-16 14:44 gate screen: passed, 767 passed in 739.84 s, 12.4 min (run 20261116-144426259084-38012)
+- 2026-11-16 15:04 gate full: passed, 3112 passed in 1101.33 s, 18.4 min (run 20261116-150456570118-2948)
+- 2026-11-16 15:18 gate screen: passed, 767 passed in 738.6 s, 12.4 min (run 20261116-151801610054-37540)
+- 2026-11-16 15:18 start E5a: reopened for a fix in session PP10
+- 2026-11-16 15:18 pass E5a: fix ab75438, 1c7153d; full 3112 passed in 1101.33 s at ab75438; reviewer: decision 323's further rounds on PP9's fix 25db9c6: round 3 FINDINGS, 1 blocker (a preview of Create, Edit or Finish Sketch no longer opened or left the sketch), fixed test first in ab75438, 7 notes (S60); round 4 on that fix: FINDINGS, 1 blocker (a failed batch [create, finish, X] left the view turned) and 1 major (the kept Finish camera untested), each fixed test first in 1c7153d, 5 notes, root-cause look in S61; round 5 on that fix: PASS, 0 blockers, 0 majors, 5 notes answered or taken
+- 2026-11-16 15:18 finding phase-2-5 E5a: E5a passed (PP9) with a blocker in its last fix 25db9c6, read by no reviewer: a preview of Create, Edit or Finish Sketch no longer opened or left the sketch, so a previewed batch differed from its commit; found by decision 323's round 3 (PP10), fixed test first in ab75438 (S60)

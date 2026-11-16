@@ -226,7 +226,8 @@ def _leave_bare(session: Session) -> None:
 def _enter(session: Session, feature: SketchFeature) -> None:
     """Open ``feature`` for editing: in the window by its sketch controller (the camera, the grid, the canvas's
     interaction); with no view a bare editor, the session in sketch mode. Either way another open sketch is finished
-    first and the 3D selection is cleared (chunk 2's Confirm row)."""
+    first and the 3D selection is cleared (chunk 2's Confirm row); the sketch already open keeps its editor and is left
+    as it is, the selection with it (the E5a review, round 5, a note)."""
     if session.view is not None:
         ctl.controller(session).enter(feature)
         return
