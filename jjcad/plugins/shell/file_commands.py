@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from jjcad.api import Session, plain_words
+from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overwrites, plain_words
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImportJob
 from jjcad.kernel.step import is_step_path
@@ -63,7 +63,11 @@ def confirm_close(session: Session) -> bool:
     box.setEscapeButton(QMessageBox.StandardButton.Cancel)
     answer = box.exec()
     if answer == QMessageBox.StandardButton.Save:
-        return save_document(session)
+        held = session.last_command  # the save is part of the command that asked: Repeat Last still repeats that one
+        try:
+            return save_document(session)
+        finally:
+            session.last_command = held
     return answer == QMessageBox.StandardButton.Discard
 
 
@@ -73,9 +77,48 @@ def unsaved_at_risk(session: Session, params: dict | None = None) -> str:
 
 
 def new_document(session: Session) -> None:
-    """New. Its class is destructive: the unsaved-changes question was asked before this runs, by the class's
-    check on every way in (``jjcad.core.permission``, item E4)."""
-    session.new_document()
+    """New, by its old name (``Session.run``): the typed operation."""
+    session.invoke("file.new", {})
+
+
+def execute_new(ctx: ExecuteContext, params: dict) -> dict:
+    """New (item E5a): an empty design in the unit new designs start in. Its class is destructive: the unsaved-changes
+    question was asked before this runs, by the class's check on every way in (``jjcad.core.permission``, item E4)."""
+    document = ctx.session.new_document()
+    return {"unit": document.display_unit.value}
+
+
+def execute_open(ctx: ExecuteContext, params: dict) -> dict:
+    """Open (item E5a): a ``.jjcad`` design, or a STEP file for viewing only. With no window a STEP file is read in
+    the worker process and waited for; the window's Open hands a STEP file to the same worker on a background
+    thread instead (``open_step``), so the window keeps responding (architecture rule 12). A DXF or an SVG opens as
+    a sketch from the window's Open (the file openers), not here (S57)."""
+    session, path = ctx.session, str(params["path"])
+    if is_step_path(path):
+        session.open_step(path)
+    elif session.registry.file_opener_for(path) is not None or not path.lower().endswith(FILE_EXTENSION):
+        raise coded(
+            ValueError(f"{Path(path).name} is not a JJ CAD design or a STEP file: a DXF or an SVG drawing opens as a sketch from File > Open in the window."),
+            "file.format",
+            params=("path",),
+        )
+    else:
+        try:
+            session.open(path)
+        except OSError as exc:  # the file, not the design in it: said in plain words with what is at fault
+            raise coded(OSError(open_failure_text(path, exc)), "file.format", params=("path",)) from exc
+    document = session.document
+    return {"path": path, "view_only": bool(document.view_only), "unit": document.display_unit.value, "message": document.open_message or ""}
+
+
+def open_failure_text(path: str, exc: OSError) -> str:
+    """Plain words for a design file that could not be read off the disk."""
+    name = Path(path).name
+    if isinstance(exc, FileNotFoundError):
+        return f"Could not open {name}: there is no such file."
+    if isinstance(exc, PermissionError):
+        return f"Could not open {name}: another program has it open, or it may not be read."
+    return f"Could not open {name}: {exc.strerror or exc}."
 
 
 def open_filter(session: Session) -> str:
@@ -87,7 +130,10 @@ def open_filter(session: Session) -> str:
 
 
 def open_document(session: Session, path: str | None = None) -> None:
-    """Open. As New, the unsaved-changes question is asked first by the class's check (item E4)."""
+    """Open's collector (item E5a): the file dialog, then the typed ``file.open`` with the path. As New, the
+    unsaved-changes question was asked first, by the class's check at the ``invoke`` that started this (item E4), so
+    the typed run is told the person was asked (``asked``) and does not ask again. A STEP file goes to the worker on
+    a background thread (``open_step``) and a DXF or an SVG to its file opener, each as before."""
     if path is None:
         path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", open_filter(session))
     if not path:
@@ -98,7 +144,12 @@ def open_document(session: Session, path: str | None = None) -> None:
     elif opener is not None:
         opener.callback(session, path)
     else:
-        session.open(path)
+        try:
+            session.invoke("file.open", {"path": path}, asked=True)
+        except CommandRefused as exc:  # a file that cannot be opened is a box, as a STEP or an SVG file's is
+            log.warning("Open of %s refused: %s (%s)", path, exc.error.code, exc.error.detail or exc.error.message)
+            QMessageBox.warning(_parent(session), "Cannot open file", exc.error.message)
+            return
         if session.document.open_message:  # what opening changed: an expression naming a missing dimension (decision 176)
             _status(session, session.document.open_message)
 
@@ -211,39 +262,93 @@ def save_failure_text(path: str, exc: BaseException) -> str:
     return f"Could not save {name}.\n\n{reason}"
 
 
-def _save_to(session: Session, path: str | None) -> bool:
-    """Save, tell the user, and report success. Failures become a message box."""
-    target = path or session.document.path or ""
+def with_extension(path: str) -> str:
+    """The path a design is written to: ``.jjcad`` put in place of any other suffix, as Save As has always done."""
+    return path if path.endswith(FILE_EXTENSION) else str(Path(path).with_suffix(FILE_EXTENSION))
+
+
+def _save(ctx: ExecuteContext, path: str | None) -> dict:
+    session = ctx.session
+    if session.document.view_only:
+        raise coded(ValueError(f"{session.title} was opened for viewing. Import it into a design (Phase 4) to save it."), "file.view_only")
+    target = path or session.document.path
+    if target is None:
+        raise coded(
+            ValueError(f"{session.title} has no file yet: Save As writes it to one."),
+            "file.no_path",
+            fixes=[Fix("file.save_as", {}, "Save As")],
+        )
     try:
-        saved = session.save(path, thumbnail=_thumbnail(session))
-    except Exception as exc:  # noqa: BLE001 - any failure must be shown, not crash
-        log.warning("Save to %s failed: %r", target, exc)
-        QMessageBox.warning(_parent(session), "Save failed", save_failure_text(target, exc))
+        saved = session.save(target, thumbnail=_thumbnail(session))
+    except Exception as exc:  # the folder, the disk or another program: the plain words the window shows
+        raise coded(OSError(save_failure_text(str(target), exc)), "file.format", params=("path",) if path else ()) from exc
+    return {"path": str(saved)}
+
+
+def execute_save(ctx: ExecuteContext, params: dict) -> dict:
+    """Save (item E5a): the design to its own file; a design with none is refused (``file.no_path``), Save As
+    being the way to give it one."""
+    return _save(ctx, None)
+
+
+def execute_save_as(ctx: ExecuteContext, params: dict) -> dict:
+    """Save As (item E5a): the design to ``path``, ``.jjcad`` put in place of any other suffix first; the design's
+    file is that file from here on."""
+    return _save(ctx, with_extension(str(params["path"])))
+
+
+_overwrites = overwrites("path")
+
+
+def save_as_at_risk(session: Session, params: dict) -> str:
+    """Save As's ``at_risk`` (decision 307 (b), S54): judged on the name it writes, after ``.jjcad`` is added."""
+    path = params.get("path") if isinstance(params, dict) else None
+    return _overwrites(session, {"path": with_extension(path)} if isinstance(path, str) and path else {})
+
+
+save_as_at_risk.param = "path"  # type: ignore[attr-defined]  # the parameter at fault, named in the refusal
+
+
+def _save_to(session: Session, command_id: str, params: dict, asked: bool = False) -> bool:
+    """The typed save, then the status bar's "Saved name.jjcad"; a refusal or a failure becomes a message box. False
+    when nothing was written (a no to the question too)."""
+    try:
+        value = session.invoke(command_id, params, asked=asked)
+    except CommandRefused as exc:
+        log.warning("%s refused: %s (%s)", command_id, exc.error.code, exc.error.detail or exc.error.message)
+        QMessageBox.warning(_parent(session), "Save failed", exc.error.message)
         return False
-    _status(session, f"Saved {saved.name}", SAVED_MESSAGE_MS)
+    if value is None:  # the person said no to writing over another file
+        return False
+    _status(session, f"Saved {Path(value['path']).name}", SAVED_MESSAGE_MS)
     return True
 
 
 def save_document(session: Session, path: str | None = None) -> bool:
-    """Save to the document's file; a document that has never been saved
-    goes through Save As."""
+    """Save's collector (item E5a): the typed ``file.save``; a document that has never been saved goes through Save
+    As's dialog. With ``path`` (``Session.run``'s old form), Save As to that path."""
     if _refuse_view_only(session):
         return False
-    if path is None and session.document.path is None:
+    if path is not None:
+        return _save_to(session, "file.save_as", {"path": path})
+    if session.document.path is None:
         return save_document_as(session)
-    return _save_to(session, path)
+    return _save_to(session, "file.save", {})
 
 
 def save_document_as(session: Session, path: str | None = None) -> bool:
+    """Save As's collector (item E5a): the file dialog, then the typed ``file.save_as`` with the path. The dialog
+    asked "replace it?" about the very name it handed back, so when ``.jjcad`` adds nothing to it the typed run is
+    told the person was asked (decision 307 (b)); a name the extension changes is judged again, so a file the
+    dialog never named is not written over unasked (S54, notes 4 and 6)."""
     if _refuse_view_only(session):
         return False
+    chosen = path
     if path is None:
-        path, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", "", FILTER)
-    if not path:
+        chosen, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", "", FILTER)
+    if not chosen:
         return False
-    if not path.endswith(FILE_EXTENSION):
-        path = str(Path(path).with_suffix(FILE_EXTENSION))
-    return _save_to(session, path)
+    return _save_to(session, "file.save_as", {"path": chosen}, asked=path is None and with_extension(chosen) == chosen)
 
 
 def show_shortcuts(session: Session) -> None:
@@ -257,11 +362,24 @@ def show_shortcuts(session: Session) -> None:
 
 
 def undo(session: Session) -> None:
-    session.do_undo()
+    """Undo by its old name (``Session.run``): the typed operation."""
+    session.invoke("edit.undo", {})
 
 
 def redo(session: Session) -> None:
-    session.do_redo()
+    session.invoke("edit.redo", {})
+
+
+def execute_undo(ctx: ExecuteContext, params: dict) -> dict:
+    """Undo (item E5a): the last step taken back; its line in the record of commands names it and who asked."""
+    command = ctx.session.do_undo(source=ctx.source)
+    return {"label": str(getattr(command, "label", "") or "")}
+
+
+def execute_redo(ctx: ExecuteContext, params: dict) -> dict:
+    """Redo (item E5a): the last step undone done again."""
+    command = ctx.session.do_redo(source=ctx.source)
+    return {"label": str(getattr(command, "label", "") or "")}
 
 
 def can_undo(session: Session):

@@ -13,18 +13,54 @@ from typing import Any
 
 from jjcad.api import command_record as record
 
+_TEXT = {"type": "string"}
+_FLAG = {"type": "boolean"}
+UNIT_NAMES = ["cm", "mm", "m", "in", "ft"]  # Change Active Units' Unit Type list (Fusion's, chunk 6b item N26)
+
+
+def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+
+
+PATH = {"type": "string", "format": "path"}
+OPEN_PARAMS = _object({"path": {**PATH, "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens for viewing only."}}, ["path"])
+OPEN_RESULT = _object(
+    {
+        "path": _TEXT,
+        "view_only": {**_FLAG, "description": "True for a STEP file, which opens for viewing only."},
+        "unit": {**_TEXT, "description": "The design's unit."},
+        "message": {**_TEXT, "description": "What opening changed, in words (an expression naming a missing dimension), or empty."},
+    },
+    ["path", "view_only", "unit", "message"],
+)
+SAVE_AS_PARAMS = _object(
+    {"path": {**PATH, "description": "Where to write the design; .jjcad is put in place of any other suffix. A file already there that is not this design's own is asked about first."}},
+    ["path"],
+)
+SAVED = _object({"path": {**_TEXT, "description": "The file written."}}, ["path"])
+UNITS_PARAMS = _object(
+    {
+        "unit": {"type": "string", "enum": UNIT_NAMES, "description": "The unit every length in the design is shown in and a plain number is read in: cm, mm, m, in or ft."},
+        "set_default": {**_FLAG, "default": False, "description": "Also start every new design in this unit (Set as Default)."},
+    },
+    ["unit"],
+)
+UNITS_RESULT = _object({"unit": _TEXT, "default": {**_TEXT, "description": "The unit new designs start in."}}, ["unit", "default"])
+MOVED = _object({"label": {**_TEXT, "description": "The step taken back or done again."}}, ["label"])
+
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own
     "app.profile_menu": record("ui", "read", "window", idempotent=False),
-    "document.units": record("operation", "edit", "design"),
+    "document.units": record("operation", "edit", "design", params=UNITS_PARAMS, result=UNITS_RESULT),
     "edit.delete": record("operation", "edit", "design"),
-    "edit.undo": record("operation", "edit", "design"),
-    "edit.redo": record("operation", "edit", "design"),
+    "edit.undo": record("operation", "edit", "design", result=MOVED),
+    "edit.redo": record("operation", "edit", "design", result=MOVED),
     "edit.repeat": record("ui", "edit", "window"),  # runs the last command again: no work of its own
-    "file.new": record("operation", "destructive"),  # replaces the open design; its unsaved changes are asked about
-    "file.open": record("operation", "destructive"),
-    "file.save": record("operation", "external", "design", idempotent=True),
-    "file.save_as": record("operation", "external", "design"),
+    # replaces the open design; its unsaved changes are asked about
+    "file.new": record("operation", "destructive", result=_object({"unit": {**_TEXT, "description": "The new design's unit."}}, ["unit"])),
+    "file.open": record("operation", "destructive", params=OPEN_PARAMS, result=OPEN_RESULT, collects="window"),
+    "file.save": record("operation", "external", "design", idempotent=True, result=SAVED, collects="window"),
+    "file.save_as": record("operation", "external", "design", params=SAVE_AS_PARAMS, result=SAVED, collects="window"),
     "help.search": record("ui", "read", "window", idempotent=False),
     "help.shortcuts": record("ui", "read", "window"),
     "view.command_line": record("ui", "read", "window", idempotent=False),  # a switch: twice is not once

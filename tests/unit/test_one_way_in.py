@@ -82,8 +82,10 @@ def test_edit_sketch_says_why_a_named_sketch_cannot_be_edited(session):
     key and the search it is the one selected in the Browser."""
     with pytest.raises(CommandDisabled, match="^There is no sketch called Nope$"):
         session.run("sketch.edit", "Nope")
-    with pytest.raises(CommandDisabled, match="^There is no sketch called Nope$"):
-        session.invoke("sketch.edit", {"feature_name": "Nope"})
+    # since item E5a the named sketch runs the typed way: the check's reason comes as command.unavailable (S56 (3))
+    with pytest.raises(api.CommandRefused, match="^There is no sketch called Nope$") as refused:
+        session.invoke("sketch.edit", {"sketch": "Nope"})
+    assert refused.value.error.code == "command.unavailable"
     with pytest.raises(CommandDisabled, match="^Select one sketch in the Browser to edit it$"):
         session.invoke("sketch.edit")
 

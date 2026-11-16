@@ -3925,8 +3925,13 @@
    "chunk": "phase-2-5",
    "title": "Operations: design, file and parameters",
    "spec": "docs/specs/phase-2-5.md#e5a",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP9"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": null
   },
   {
    "id": "E5b",

@@ -1,5 +1,5 @@
 {
- "api": "1.25.0",
+ "api": "1.26.0",
  "commands": [
   {
    "category": "Profile",
@@ -71,7 +71,27 @@
    "owner": "shell",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "set_default": {
+      "default": false,
+      "description": "Also start every new design in this unit (Set as Default).",
+      "type": "boolean"
+     },
+     "unit": {
+      "description": "The unit every length in the design is shown in and a plain number is read in: cm, mm, m, in or ft.",
+      "enum": [
+       "cm",
+       "mm",
+       "m",
+       "in",
+       "ft"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "unit"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -79,7 +99,19 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "default": {
+      "description": "The unit new designs start in.",
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "unit",
+     "default"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -135,7 +167,15 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "label": {
+      "description": "The step taken back or done again.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+Y",
@@ -191,10 +231,113 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "label": {
+      "description": "The step taken back or done again.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+Z",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": true,
+   "id": "feature.delete",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Delete Feature",
+   "needs": [
+    "design"
+   ],
+   "owner": "design",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The feature's name, as the Browser and the timeline show it (Box1, Sketch2).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": true,
+   "id": "feature.suppress",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Suppress Feature",
+   "needs": [
+    "design"
+   ],
+   "owner": "design",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The feature's name, as the Browser and the timeline show it (Box1, Sketch2).",
+      "type": "string"
+     },
+     "suppressed": {
+      "default": true,
+      "description": "True leaves it out of the build; false puts it back in.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "suppressed": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "suppressed"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
    "version": 1
   },
   {
@@ -217,7 +360,15 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "unit": {
+      "description": "The new design's unit.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "unit"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+N",
@@ -235,7 +386,16 @@
    "owner": "shell",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "path": {
+      "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens for viewing only.",
+      "format": "path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
     "type": "object"
    },
    "permission": "destructive",
@@ -243,7 +403,29 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "message": {
+      "description": "What opening changed, in words (an expression naming a missing dimension), or empty.",
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "unit": {
+      "description": "The design's unit.",
+      "type": "string"
+     },
+     "view_only": {
+      "description": "True for a STEP file, which opens for viewing only.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path",
+     "view_only",
+     "unit",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+O",
@@ -271,7 +453,15 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "path": {
+      "description": "The file written.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+S",
@@ -291,7 +481,16 @@
    "owner": "shell",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "path": {
+      "description": "Where to write the design; .jjcad is put in place of any other suffix. A file already there that is not this design's own is asked about first.",
+      "format": "path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
     "type": "object"
    },
    "permission": "external",
@@ -299,7 +498,15 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "path": {
+      "description": "The file written.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
     "type": "object"
    },
    "shortcut": "Ctrl+Shift+S",
@@ -560,6 +767,114 @@
    "category": "Modify",
    "destructive": false,
    "hidden": true,
+   "id": "parameters.delete",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Delete Parameter",
+   "needs": [
+    "design"
+   ],
+   "owner": "design",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The user parameter's name; one an expression or a feature reads cannot be deleted.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": true,
+   "id": "parameters.rename",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Rename Parameter",
+   "needs": [
+    "design"
+   ],
+   "owner": "design",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The parameter's name: a user parameter's (letters, digits and _, not starting with a digit) or a dimension's (d1, or the name it was given).",
+      "type": "string"
+     },
+     "new_name": {
+      "description": "The new name (letters, digits and _, not starting with a digit).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "new_name"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "expression": {
+      "description": "The expression as the design holds it.",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "text": {
+      "description": "A Text parameter's text.",
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "value": {
+      "description": "Its value in mm, degrees or as a plain number, by what the parameter measures; left out for a Text parameter.",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "expression",
+     "unit"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": true,
    "id": "parameters.set",
    "idempotent": false,
    "kind": "operation",
@@ -576,21 +891,24 @@
       "type": "string"
      },
      "expression": {
-      "description": "A value or an expression over other parameters and dimensions: \"40\", \"40 mm\", \"L/2 + 3 mm\"; a Text parameter's is quoted text.",
+      "description": "A value or an expression over other parameters and dimensions: \"40\", \"40 mm\", \"L/2 + 3 mm\"; a Text parameter's is quoted text. Give this or value, or neither to set the comment alone.",
       "type": "string"
      },
      "name": {
-      "description": "The user parameter's name (letters, digits and _, not starting with a digit); created when the design has none by it.",
+      "description": "The parameter's name: a user parameter's (letters, digits and _, not starting with a digit) or a dimension's (d1, or the name it was given). A user parameter is created when the design has none by the name.",
       "type": "string"
      },
      "unit": {
-      "description": "The parameter's own unit (mm, cm, m, in, ft, yd, mil, micron, deg, rad, grad, text, or empty for a plain number); the design's unit for a new one when left out.",
+      "description": "A user parameter's own unit (mm, cm, m, in, ft, yd, mil, micron, deg, rad, grad, text, or empty for a plain number); the design's unit for a new one when left out. A dimension takes none.",
       "type": "string"
+     },
+     "value": {
+      "description": "A number in millimetres for a length, degrees for an angle, as it is for No unit; the row keeps the same value written in its own unit (50.8 on an inch row reads 2 in). Give this or expression, not both.",
+      "type": "number"
      }
     },
     "required": [
-     "name",
-     "expression"
+     "name"
     ],
     "type": "object"
    },
@@ -1803,13 +2121,20 @@
    "kind": "operation",
    "label": "Create Sketch",
    "needs": [
-    "design",
-    "view"
+    "design"
    ],
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "plane": {
+      "description": "The plane to sketch on: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "plane"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1817,7 +2142,15 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "name": {
+      "description": "The sketch's name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2098,7 +2431,15 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "sketch": {
+      "description": "The sketch's name, as the Browser and the timeline show it (Sketch1).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2106,7 +2447,15 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "name": {
+      "description": "The sketch's name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2278,7 +2627,15 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "name": {
+      "description": "The sketch's name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3021,7 +3378,20 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "shown": {
+      "default": true,
+      "description": "Whether the sketch's dimensions show outside it once it is finished.",
+      "type": "boolean"
+     },
+     "sketch": {
+      "description": "The sketch's name, as the Browser and the timeline show it (Sketch1).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3029,7 +3399,18 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "shown": {
+      "type": "boolean"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "shown"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4400,6 +4781,14 @@
   {
    "code": "file.format",
    "meaning": "A design file could not be read or written."
+  },
+  {
+   "code": "file.no_path",
+   "meaning": "The design has no file yet, so Save needs Save As and a path."
+  },
+  {
+   "code": "file.view_only",
+   "meaning": "The open model was opened for viewing only and cannot be saved as a design."
   },
   {
    "code": "geometry.invalid",

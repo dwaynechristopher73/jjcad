@@ -47,6 +47,8 @@ CATALOGUE: dict[str, str] = {
     "feature.parameter.unknown": "A feature names a parameter the design does not hold.",
     "feature.refused": "A feature could not be built from its values.",
     "file.format": "A design file could not be read or written.",
+    "file.no_path": "The design has no file yet, so Save needs Save As and a path.",
+    "file.view_only": "The open model was opened for viewing only and cannot be saved as a design.",
     "handle.gone": "A handle names something the design no longer holds.",
     "handle.invalid": "A handle does not read: its kind is unknown or its id is malformed.",
     "handle.several": "A handle now names several things (first answered in Phase 4).",

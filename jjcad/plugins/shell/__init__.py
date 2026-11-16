@@ -66,18 +66,28 @@ class ShellPlugin(Plugin):
         ctx.register_toolbar_tab(APP_BAR_TAB, "App bar", workspace="", order=0)
         ctx.register_panel("app.file", "File", tab=APP_BAR_TAB, order=0)
         ctx.register_panel("app.edit", "Edit", tab=APP_BAR_TAB, order=1)
+        # Item E5a: each is a typed operation (``execute``); the file dialogs are their collectors (``collects``)
         ctx.register_command(
-            "file.new", "New", file_commands.new_document, "File", icon="file-plus", shortcut="Ctrl+N",
+            "file.new", "New", file_commands.new_document, "File", icon="file-plus", shortcut="Ctrl+N", execute=file_commands.execute_new,
             at_risk=file_commands.unsaved_at_risk, confirm=file_commands.confirm_close,  # the unsaved-changes box is its question (item E4)
         )
         ctx.register_command(
-            "file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O",
+            "file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O", execute=file_commands.execute_open,
             at_risk=file_commands.unsaved_at_risk, confirm=file_commands.confirm_close,
         )
-        ctx.register_command("file.save", "Save", file_commands.save_document, "File", icon="device-floppy", shortcut="Ctrl+S")
-        ctx.register_command("file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S")
-        ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z", enabled=file_commands.can_undo, repeatable=False)
-        ctx.register_command("edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y", enabled=file_commands.can_redo, repeatable=False)
+        ctx.register_command("file.save", "Save", file_commands.save_document, "File", icon="device-floppy", shortcut="Ctrl+S", execute=file_commands.execute_save)
+        ctx.register_command(
+            "file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S",
+            execute=file_commands.execute_save_as, at_risk=file_commands.save_as_at_risk,
+        )
+        ctx.register_command(
+            "edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z", enabled=file_commands.can_undo, repeatable=False,
+            execute=file_commands.execute_undo,
+        )
+        ctx.register_command(
+            "edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y", enabled=file_commands.can_redo, repeatable=False,
+            execute=file_commands.execute_redo,
+        )
         # Marking menu entries (API 1.5): Repeat Last at the top, Undo left and
         # Redo right as in Fusion, Delete at the bottom (greyed until Phase 2).
         ctx.register_command(
@@ -132,6 +142,7 @@ class ShellPlugin(Plugin):
         ctx.register_command(
             document_settings.COMMAND, "Change Active Units", document_settings.change_units, "Document",
             icon="ruler-measure", tooltip="The unit every length in this design is shown in (Document Settings > Units)", repeatable=False,
+            execute=document_settings.execute_units,  # its dialog is the collector (item E5a)
         )
         ctx.register_command_dialog(document_settings.COMMAND, document_settings.units_dialog)
         # The profile button at the bar's very right end, Fusion's place for Preferences (chunk 6b item N26, decision

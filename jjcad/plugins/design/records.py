@@ -1,5 +1,5 @@
-"""The typed records of the design plugin's commands (Phase 2.5 item E3a; API 1.22): each one's parameters and what
-it answers with, in the schema subset ``jjcad.core.schema`` checks."""
+"""The typed records of the design plugin's commands (Phase 2.5 items E3a and E5a; API 1.22): each one's parameters and
+what it answers with, in the schema subset ``jjcad.core.schema`` checks."""
 
 from __future__ import annotations
 
@@ -7,29 +7,36 @@ from typing import Any
 
 from jjcad.api import command_record as record
 
-SET_PARAMS = {
-    "type": "object",
-    "properties": {
-        "name": {
-            "type": "string",
-            "description": "The user parameter's name (letters, digits and _, not starting with a digit); created when the design has none by it.",
-        },
+
+def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+
+
+NAME = {
+    "type": "string",
+    "description": "The parameter's name: a user parameter's (letters, digits and _, not starting with a digit) or a dimension's (d1, or the name it was given).",
+}
+SET_PARAMS = _object(
+    {
+        "name": {**NAME, "description": NAME["description"] + " A user parameter is created when the design has none by the name."},
         "expression": {
             "type": "string",
-            "description": 'A value or an expression over other parameters and dimensions: "40", "40 mm", "L/2 + 3 mm"; a Text parameter\'s is quoted text.',
+            "description": 'A value or an expression over other parameters and dimensions: "40", "40 mm", "L/2 + 3 mm"; a Text parameter\'s is quoted text. Give this or value, or neither to set the comment alone.',
+        },
+        "value": {
+            "type": "number",
+            "description": "A number in millimetres for a length, degrees for an angle, as it is for No unit; the row keeps the same value written in its own unit (50.8 on an inch row reads 2 in). Give this or expression, not both.",
         },
         "unit": {
             "type": "string",
-            "description": "The parameter's own unit (mm, cm, m, in, ft, yd, mil, micron, deg, rad, grad, text, or empty for a plain number); the design's unit for a new one when left out.",
+            "description": "A user parameter's own unit (mm, cm, m, in, ft, yd, mil, micron, deg, rad, grad, text, or empty for a plain number); the design's unit for a new one when left out. A dimension takes none.",
         },
         "comment": {"type": "string", "description": "The comment shown in Change Parameters; kept as it is when left out."},
     },
-    "required": ["name", "expression"],
-    "additionalProperties": False,
-}
-SET_RESULT = {
-    "type": "object",
-    "properties": {
+    ["name"],
+)
+SET_RESULT = _object(
+    {
         "name": {"type": "string"},
         "expression": {"type": "string", "description": "The expression as the design holds it."},
         "value": {
@@ -39,10 +46,23 @@ SET_RESULT = {
         "text": {"type": "string", "description": "A Text parameter's text."},
         "unit": {"type": "string"},
     },
-    "required": ["name", "expression", "unit"],
-    "additionalProperties": False,
-}
+    ["name", "expression", "unit"],
+)
+RENAME_PARAMS = _object({"name": NAME, "new_name": {"type": "string", "description": "The new name (letters, digits and _, not starting with a digit)."}}, ["name", "new_name"])
+DELETE_PARAMS = _object({"name": {"type": "string", "description": "The user parameter's name; one an expression or a feature reads cannot be deleted."}}, ["name"])
+NAMED = _object({"name": {"type": "string"}}, ["name"])
+FEATURE = {"type": "string", "description": "The feature's name, as the Browser and the timeline show it (Box1, Sketch2)."}
+DELETE_FEATURE_PARAMS = _object({"name": FEATURE}, ["name"])
+SUPPRESS_PARAMS = _object(
+    {"name": FEATURE, "suppressed": {"type": "boolean", "default": True, "description": "True leaves it out of the build; false puts it back in."}},
+    ["name"],
+)
+SUPPRESS_RESULT = _object({"name": {"type": "string"}, "suppressed": {"type": "boolean"}}, ["name", "suppressed"])
 
 RECORDS: dict[str, dict[str, Any]] = {
     "parameters.set": record("operation", "edit", "design", params=SET_PARAMS, result=SET_RESULT),
+    "parameters.rename": record("operation", "edit", "design", params=RENAME_PARAMS, result=SET_RESULT),
+    "parameters.delete": record("operation", "edit", "design", params=DELETE_PARAMS, result=NAMED),
+    "feature.delete": record("operation", "edit", "design", params=DELETE_FEATURE_PARAMS, result=NAMED),
+    "feature.suppress": record("operation", "edit", "design", params=SUPPRESS_PARAMS, result=SUPPRESS_RESULT, idempotent=True),
 }

@@ -16,7 +16,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.api import Session, SetDocumentUnit, Unit, plain_words
+from jjcad.api import ExecuteContext, Session, SetDocumentUnit, Unit, plain_words
 
 COMMAND = "document.units"
 # Fusion's names and order in its Unit Type list
@@ -29,11 +29,27 @@ def change_units(session: Session) -> None:
 
 
 def set_unit(session: Session, unit: Unit) -> bool:
-    """The document's display unit, as one undoable command; False when it is the unit already."""
+    """The document's display unit through the typed operation; False when it is the unit already."""
     if session.document.display_unit is Unit(unit):
         return False
-    session.push(SetDocumentUnit(session.document, Unit(unit)))
+    session.execute(COMMAND, {"unit": Unit(unit).value}).unwrap()
     return True
+
+
+def execute_units(ctx: ExecuteContext, params: dict) -> dict:
+    """Change Active Units (item E5a): the design's unit, as one undoable step when it changes (``SetDocumentUnit``),
+    and with ``set_default`` the unit new designs start in, a preference of JJ CAD's own that Undo never sees, but a
+    transaction that is taken back puts back (``Session.outside_undo``)."""
+    session, unit = ctx.session, Unit(params["unit"])
+    if session.document.display_unit is not unit:
+        session.push(SetDocumentUnit(session.document, unit))
+    if params.get("set_default"):  # after the unit change, so a refused change leaves the default as it was
+        preferences = session.preferences
+        held = preferences.get("default_design_unit")
+        if held != unit.value:
+            preferences.set("default_design_unit", unit.value)
+            session.outside_undo(lambda: preferences.set("default_design_unit", held), design=False)
+    return {"unit": session.document.display_unit.value, "default": session.default_design_unit().value}
 
 
 class UnitsDialog(QWidget):
@@ -89,12 +105,11 @@ class UnitsDialog(QWidget):
     def accept(self) -> None:
         bar = getattr(self.window(), "statusBar", None)
         try:
-            unit = Unit(self.unit_type.currentData())
-            set_unit(self.session, unit)
-            if self.set_default.isChecked():  # only when asked; after the unit change, so a refused change leaves the default
-                self.session.preferences.set("default_design_unit", unit.value)  # new designs start in it (Set as Default)
-                if self.session.preferences.save_error and callable(bar):
-                    bar().showMessage(f"The default unit was not saved: {self.session.preferences.save_error}", 8000)
+            # the dialog is the collector (item E5a): the typed operation does the work, one undo step
+            values = {"unit": Unit(self.unit_type.currentData()).value, "set_default": self.set_default.isChecked()}
+            self.session.invoke(COMMAND, values)
+            if values["set_default"] and self.session.preferences.save_error and callable(bar):
+                bar().showMessage(f"The default unit was not saved: {self.session.preferences.save_error}", 8000)
         except Exception as exc:  # noqa: BLE001 - shown, never a crash; the command put everything back (X2's review, note 2)
             if callable(bar):
                 bar().showMessage(f"The units were not changed: {plain_words(exc)}", 6000)

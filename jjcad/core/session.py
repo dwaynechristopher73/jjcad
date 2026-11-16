@@ -53,7 +53,8 @@ class Transaction:
     """Several steps as one (Phase 2.5 item E3a), made by ``Session.transaction``. While it is open every step pushed
     is its own; when it closes they become one undo step named ``label``, or, when a command in it failed, an
     exception left it or it is a ``preview``, every step since it opened is undone in reverse and dropped, the redo
-    list, the changed mark, the selection and the id counters put back as they were. Afterwards ``ok`` and ``error``
+    list, the changed mark, the selection and the id counters put back as they were, and every value changed inside
+    it with no undo step of its own put back too (``Session.outside_undo``, item E5a). Afterwards ``ok`` and ``error``
     say how it went and ``changed`` holds the ids it added, removed and modified (a preview's: what it would have).
     One opened inside another is part of it: kept, its steps are the outer one's; failed, it takes the outer one
     with it."""
@@ -69,6 +70,8 @@ class Transaction:
         self.parent: Transaction | None = None
         self._held: dict[str, Any] = {}
         self._entry: Any = None  # its line in the record of commands, in the making (item E3b)
+        # how to take back each change made inside it with no undo step of its own (``Session.outside_undo``; item E5a)
+        self._put_backs: list[Callable[[], None]] = []
 
     @property
     def previewing(self) -> bool:
@@ -125,6 +128,9 @@ class Transaction:
                     log.exception("What %s changed could not be read", self.label or "the transaction")
                     self.fail(error_of(fault))
             if self.ok and not self.preview:
+                if self.parent is not None:  # kept inside another: its changes outside undo are the outer one's to take back
+                    self.parent._put_backs.extend(self._put_backs)
+                self._put_backs = []
                 folded = None
                 if self.parent is None:
                     folded = session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
@@ -136,6 +142,9 @@ class Transaction:
                     session.notify(event)
                 return False
             session.undo.rollback(held["mark"])
+            put_backs, self._put_backs = self._put_backs, []
+            for put_back in reversed(put_backs):  # what changed outside undo inside it goes back too, the last first
+                put_back()
         except Exception:
             for event in events or ["history"]:  # the design may stand part way: whoever shows it reads it again
                 session.notify(event)
@@ -181,6 +190,8 @@ class Session:
         self.journal = Journal()
         self.journal.start("new" if document is None else "given", self.document)
         self._held_events: list[str] | None = None  # the events kept back while a transaction is open
+        # the command a collector said the person was asked about already (``invoke``'s ``asked``; item E5a), while it runs
+        self._asked_for: str | None = None
 
     # -- events -----------------------------------------------------------
     def subscribe(self, callback: Callable[[str], None]) -> None:
@@ -239,10 +250,14 @@ class Session:
     def _refuse_without_view(self, spec: Any) -> None:
         """A command that gathers its values on the canvas (a sketch tool, the plane pick), or whose record says it
         needs the 3D view, cannot start with none: refused with ``needs.view`` and its sentence (item E1b), where
-        the collector used to raise part way."""
-        if self.view is None and ("view" in spec.needs or self.registry.sketch_tool_for_command(spec.id) is not None):
+        the collector used to raise part way. One whose values a file dialog gathers cannot start with no window:
+        ``needs.window`` (item E5a)."""
+        if self.view is None and ("view" in spec.needs or spec.collects == "view" or self.registry.sketch_tool_for_command(spec.id) is not None):
             code, words, _there = execute._NEEDS["view"]
             Result(spec.id, False, error=CommandError(code, f"{spec.label} needs {words}.")).unwrap()
+        if self.ui is None and spec.collects == "window":
+            code, words, _there = execute._NEEDS["window"]
+            Result(spec.id, False, error=CommandError(code, f"{spec.label} needs {words} to gather its values; with none it runs on the values it is given.")).unwrap()
 
     def _class_refuses(self, spec: Any, params: dict[str, Any] | None = None) -> bool:
         """The permission class's answer for the person's own ways in (``invoke`` and ``run``; item E4): False when
@@ -256,16 +271,24 @@ class Session:
         Result(spec.id, False, error=refusal).unwrap()  # raises ``CommandRefused`` carrying the refusal's code
         return True
 
-    def invoke(self, command_id: str, params: dict[str, Any] | None = None) -> Any:
+    def invoke(self, command_id: str, params: dict[str, Any] | None = None, *, asked: bool = False) -> Any:
         """The one way in for the person at the window (item E1b): what a toolbar button, a menu entry, a key, the
         marking menu, the search box, an alias, the Browser and the timeline do, and what a tool does to open its
-        own dialog. With no ``params`` (a button): open the command's dialog if it has one; execute it the typed
-        way when it has an ``execute`` and nothing collects its values (``Session.execute``); otherwise run the
-        callback with this session. With ``params`` (the Browser's Edit Sketch names its sketch) the command runs
-        on those values with nothing collected: through its ``execute`` when it has one, else its callback is
-        handed them by name. On every path a command whose ``enabled`` check fails raises ``CommandDisabled`` with
-        the reason, one that needs the 3D view and has none is refused with ``needs.view``, and its permission
-        class is judged (item E4). Repeatable commands are remembered for Repeat Last."""
+        own dialog. With no ``params`` (a button): open the command's dialog if it has one; run its callback when
+        the record says the callback collects the values (``collects``: the plane pick, a file dialog; item E5a),
+        which ends in ``invoke(id, values)``; execute it the typed way when it has an ``execute`` and nothing
+        collects its values (``Session.execute``); otherwise run the callback with this session. With ``params``
+        (the Browser's Edit Sketch names its sketch) the command runs on those values with nothing collected:
+        through its ``execute`` when it has one, else its callback is handed them by name. On every path a command
+        whose ``enabled`` check fails raises ``CommandDisabled`` with the reason, one that needs the 3D view and has
+        none is refused with ``needs.view``, and its permission class is judged (item E4).
+
+        ``asked`` is a collector's word that the person at the window has been asked already about what this run
+        puts at risk: by the class's question at the ``invoke`` that started the collector (Open's unsaved-changes
+        box), or by a file dialog's own "replace it?" for the very name it hands in (decision 307 (b)); the class's
+        question is then not asked a second time (S54). It is the person's way in only: ``execute`` takes no such
+        word, and a machine command is refused whatever it says. Repeatable commands are remembered for Repeat
+        Last."""
         spec = self.registry.command(command_id)
         if spec.permission == "machine":  # judged before whether it applies: its refusal is never hidden (item E4)
             self._class_refuses(spec)
@@ -278,7 +301,11 @@ class Session:
         starting = getattr(self.ui, "command_starting", None)
         if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
-        collects = self.registry.command_dialog(command_id) is not None or self.registry.sketch_tool_for_command(command_id) is not None
+        collects = (
+            self.registry.command_dialog(command_id) is not None
+            or self.registry.sketch_tool_for_command(command_id) is not None
+            or (bool(spec.collects) and spec.execute is not None)
+        )
         if spec.execute is None or (params is None and collects):
             # the class is judged before a dialog, a tool or a callback starts (item E4); a command executed at once
             # is judged by ``execute``, once
@@ -287,12 +314,18 @@ class Session:
         if params is not None:  # the values are given: nothing is collected
             if spec.execute is None:
                 return spec.callback(self, **params)
-            result = self.execute(command_id, params)
+            held, self._asked_for = self._asked_for, (command_id if asked else None)
+            try:
+                result = self.execute(command_id, params)
+            finally:
+                self._asked_for = held
             if result.error is not None and result.error.code == permission.DECLINED:
                 return None
             return result.unwrap()
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
+        if spec.collects and spec.execute is not None:  # its callback gathers the values and invokes it with them
+            return spec.callback(self)
         if spec.execute is not None and self.registry.sketch_tool_for_command(command_id) is None:
             # nothing collects its values: it executes at once, on its defaults (item E3a); a refusal is raised as
             # ``CommandRefused`` with the error object
@@ -367,7 +400,9 @@ class Session:
         self._history_changed()
         return True
 
-    def do_undo(self) -> Command | None:
+    def do_undo(self, source: str | None = None) -> Command | None:
+        """Undo the last step; ``source`` is who asked, for its line in the record of commands (``edit.undo`` run
+        through ``execute`` names it; item E5a)."""
         command = self.undo.undo()
         if command is not None:
             unchanged = self._provisional.get(command) == self._changes  # nothing but this step since the save
@@ -375,17 +410,28 @@ class Session:
             if unchanged:
                 # a provisional step undone: the file never held it, so its undo changes nothing the file holds (F19)
                 self._provisional[command] = self._changes
-            self.journal.undone(command, self.undo.depth)
+            self.journal.undone(command, self.undo.depth, source=source)
             self._history_changed()
         return command
 
-    def do_redo(self) -> Command | None:
+    def do_redo(self, source: str | None = None) -> Command | None:
         command = self.undo.redo()
         if command is not None:
             self._mark_dirty()
-            self.journal.undone(command, self.undo.depth, redo=True)
+            self.journal.undone(command, self.undo.depth, redo=True, source=source)
             self._history_changed()
         return command
+
+    def outside_undo(self, put_back: Callable[[], None], *, design: bool = True) -> None:
+        """A value was just changed with no undo step of its own (a sketch's saved option such as Show Dimensions, a
+        preference such as Set as Default; item E5a): Ctrl+Z never sees it, as before, but the open transaction keeps
+        ``put_back`` and calls it if the transaction is taken back (a command in it failed, or it is a preview), so a
+        transaction leaves nothing of itself behind. With ``design`` the design is marked changed, as ``mark_dirty``
+        marks it; a preference is JJ CAD's own and changes no design."""
+        if self.active_transaction is not None:
+            self.active_transaction._put_backs.append(put_back)
+        if design:
+            self.mark_dirty()
 
     def _history_changed(self) -> None:
         """Tell the UI the history moved. What the step took away leaves the selection first, so the view rebuilds without

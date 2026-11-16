@@ -1342,3 +1342,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 06:36 gate full: passed, 3096 passed in 1089.14 s, 18.2 min (run 20261116-063622040637-36312)
 - 2026-11-16 06:49 gate screen: passed, 765 passed in 734.93 s, 12.3 min (run 20261116-064902157066-37660)
 - 2026-11-16 06:49 pass E1b: 51e4574, 0f01129; full 3096 passed in 1089.14 s at 51e4574; reviewer: One round: PASS, 0 blockers, 0 majors, 14 notes. Nine notes taken in 0f01129 (three with tests seen failing first), five answered in S56.
+- 2026-11-16 08:11 gate full: passed, 3096 passed in 1100.83 s, 21.4 min (3.1 min of it the idle-input wait) (run 20261116-081131867473-38324)
+- 2026-11-16 08:12 gate quick: passed, 13 passed in 13.46 s, 0.3 min (run 20261116-081229757029-35756)
+- 2026-11-16 09:32 gate quick: passed, 13 passed in 10.77 s, 0.3 min (run 20261116-093216810240-33104)
+- 2026-11-16 09:34 gate quick: passed, 13 passed in 10.73 s, 0.3 min (run 20261116-093415277809-18864)
+- 2026-11-16 09:34 start E5a: started in session PP9

@@ -40,7 +40,8 @@ TOOL_ZOOM = 0.5  # zoom out after entering a sketch so the test geometry fits th
 def manager():
     global_registry.clear()
     manager = PluginManager(global_registry)
-    for name in ("solid", "shell", "viewer", "sketch"):
+    # the design plugin since item E5a: the Parameters dialog's cells run its operations (parameters.set, .rename, .delete)
+    for name in ("solid", "shell", "viewer", "sketch", "design"):
         manager.load(f"jjcad.plugins.{name}", "builtin")
     yield manager
     manager.unload_all()

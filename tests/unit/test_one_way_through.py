@@ -10,8 +10,8 @@ What is counted, by an ``ast`` walk over ``jjcad/``:
   ``self.undo.push(...)``): an undo step made directly;
 * ``commit``: a call, on a sketch editor, of ``commit`` or of one of the ``SketchEditor`` methods that end in it (the
   set is read from ``jjcad/core/sketch/editor.py`` itself, so a new mutator is counted from the day it is written);
-* ``dirty``: a call of ``mark_dirty``, or on a sketch editor of a method that ends in one (``set_option``): the
-  design marked changed with no undo step.
+* ``dirty``: a call of ``mark_dirty`` or ``outside_undo``, or on a sketch editor of a method that ends in one
+  (``set_option``): the design marked changed with no undo step.
 
 What is not counted: a call inside a function that is a registered command's ``execute`` (read from the registry
 with the built-in plugins loaded), and the mechanism itself (``MECHANISM``: the session, the undo stack and the
@@ -44,16 +44,20 @@ MECHANISM = {
     EDITOR: "the sketch editor: its mutators commit, and commit pushes; their callers are what is counted",
 }
 EDITOR_NAMES = ("editor", "active_sketch", "ed")  # what a sketch editor is called where it is used
+# What marks the design changed with no undo step: ``mark_dirty``, and since item E5a ``outside_undo``, which marks it
+# and leaves an open transaction the way back (a palette option set through ``SketchEditor.set_option`` is one)
+MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 
-# Today's counts (2026-11-16, item E1b), by file: (push, commit, dirty). A figure may only fall; the item that
-# lowers one writes its new figure here. Items E5a to E5f lower them family by family; E5f leaves this empty.
+# Today's counts, by file: (push, commit, dirty). A figure may only fall; the item that lowers one writes its new
+# figure here. Items E5a to E5f lower them family by family; E5f leaves this empty. Item E1b (2026-11-16): 21 push, 48
+# commit, 3 mark-changed in 24 files. Item E5a (2026-11-16): 9, 48 and 1 in 22 files (Change Active Units, the
+# Parameters dialog's ten edits, Create Sketch and Show Dimensions moved onto ``execute``).
 COUNTS: dict[str, tuple[int, int, int]] = {
-    "jjcad/plugins/shell/document_settings.py": (1, 0, 0),
     "jjcad/plugins/shell/file_commands.py": (0, 1, 0),
     "jjcad/plugins/sketch/__init__.py": (0, 3, 1),
     "jjcad/plugins/sketch/arc_tools.py": (0, 3, 0),
     "jjcad/plugins/sketch/constraint_tools.py": (0, 2, 0),
-    "jjcad/plugins/sketch/controller.py": (1, 3, 2),
+    "jjcad/plugins/sketch/controller.py": (0, 3, 0),
     "jjcad/plugins/sketch/dimension_box.py": (1, 1, 0),
     "jjcad/plugins/sketch/dimension_tool.py": (0, 1, 0),
     "jjcad/plugins/sketch/insert_svg_tools.py": (3, 1, 0),
@@ -63,7 +67,6 @@ COUNTS: dict[str, tuple[int, int, int]] = {
     "jjcad/plugins/sketch/move_tools.py": (0, 1, 0),
     "jjcad/plugins/sketch/offset_tools.py": (0, 2, 0),
     "jjcad/plugins/sketch/palette.py": (0, 1, 0),
-    "jjcad/plugins/sketch/parameters_panel.py": (10, 0, 0),
     "jjcad/plugins/sketch/pattern_tools.py": (0, 2, 0),
     "jjcad/plugins/sketch/scale_tools.py": (0, 1, 0),
     "jjcad/plugins/sketch/shape_tools.py": (0, 5, 0),
@@ -87,7 +90,7 @@ def editor_methods() -> tuple[set[str], set[str]]:
         if isinstance(method, ast.FunctionDef):
             called = [node.func for node in ast.walk(method) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
             calls[method.name] = {func.attr for func in called if isinstance(func.value, ast.Name) and func.value.id == "self"}
-            if any(func.attr in ("mark_dirty", "_mark_dirty") for func in called):
+            if any(func.attr in MARKS for func in called):
                 marks.add(method.name)
 
     def closure(found: set[str]) -> set[str]:
@@ -118,7 +121,7 @@ def kind_of(call: ast.Call, committing: set[str], marking: set[str] = frozenset(
     on = receiver(func.value)
     if func.attr == "push" and (on.endswith("session") or on in ("undo", "undo_stack", "stack")):
         return "push"
-    if func.attr in ("mark_dirty", "_mark_dirty"):
+    if func.attr in MARKS:
         return "dirty"
     if func.attr in committing and (on in EDITOR_NAMES or on.endswith("editor")):
         return "commit"

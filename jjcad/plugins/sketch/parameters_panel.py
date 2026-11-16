@@ -63,7 +63,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
+from jjcad.api import CommandRefused, Session
 from jjcad.api.ui import Region
 from jjcad.core.expressions import ANGLE, LENGTH, PLAIN, TEXT, ExpressionError, format_number, parse, unit_kind
 from jjcad.core.parameters import OWN_UNITS, as_measured, typed_number, typed_text, unit_changed
@@ -504,10 +504,10 @@ class ParametersPanel(Region):
             self.draft["comment"] = text
         if self.draft["name"] and self.draft["expr"]:
             draft = self.draft
-            try:
+            try:  # the cell is the collector, the typed operation the work (item E5a)
                 expr = self._typed(draft["expr"], draft["unit"])
-                self.session.push(SetParameterExpression(self.session.document, draft["name"], expr, unit=draft["unit"], comment=draft["comment"]))
-            except (ExpressionError, ValueError, KeyError) as exc:
+                self.session.invoke("parameters.set", {"name": draft["name"], "expression": expr, "unit": draft["unit"], "comment": draft["comment"]})
+            except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
                 self._status(str(exc))
                 return  # the draft stays for another try
             self.draft = None
@@ -539,8 +539,9 @@ class ParametersPanel(Region):
         return self._typed(str(record["value"]), unit)
 
     def _apply_edit(self, kind: str, name: str, column: int, text: str) -> bool:
-        """One edit as a document command; False (with the message shown) when refused."""
-        document = self.session.document
+        """One edit through its typed operation (item E5a: the cell is the collector); False (with the message
+        shown) when refused."""
+        document, invoke = self.session.document, self.session.invoke
         try:
             if kind == "user":
                 record = document.parameters.get(name)
@@ -548,20 +549,20 @@ class ParametersPanel(Region):
                     raise ExpressionError(f"There is no parameter named {name}")
                 if column == NAME:
                     if text and text != name:
-                        self.session.push(RenameParameter(document, name, text))
+                        invoke("parameters.rename", {"name": name, "new_name": text})
                 elif column == UNIT:
                     unit = UNIT_KEYS.get(text)
                     if unit is None:
                         raise ExpressionError(f"{text!r} is not in the Unit list")
                     if unit != record.get("unit", LENGTH):
-                        self.session.push(SetParameterExpression(document, name, self._for_unit(record, unit), unit=unit))
+                        invoke("parameters.set", {"name": name, "expression": self._for_unit(record, unit), "unit": unit})
                 elif column == EXPR:
                     typed = self._typed(text, record.get("unit", LENGTH))
                     if typed != record.get("expr", ""):
-                        self.session.push(SetParameterExpression(document, name, typed))
+                        invoke("parameters.set", {"name": name, "expression": typed})
                 elif column == COMMENT:
                     if text != record.get("comment", ""):
-                        self.session.push(SetParameterExpression(document, name, record["expr"], comment=text))
+                        invoke("parameters.set", {"name": name, "comment": text})
             elif kind == "model":
                 current = next((m for m in document.model_parameters() if m.name == name), None)
                 if current is None:
@@ -570,16 +571,16 @@ class ParametersPanel(Region):
                     if current.driven:
                         raise ExpressionError(f"{name} is a driven dimension and shows the measured value; Toggle Driving in the sketch to set it")
                     if text != current.expr:
-                        self.session.push(SetModelParameterExpression(document, name, expr=text))
+                        invoke("parameters.set", {"name": name, "expression": text})
                 elif column == COMMENT:
                     if text != current.comment:
-                        self.session.push(SetModelParameterExpression(document, name, comment=text))
+                        invoke("parameters.set", {"name": name, "comment": text})
                 elif column == NAME:
                     if text and text != name:
-                        self.session.push(RenameParameter(document, name, text))  # the dimension keeps its ID; expressions follow
+                        invoke("parameters.rename", {"name": name, "new_name": text})  # the dimension keeps its ID; expressions follow
                 elif column == UNIT:
                     raise ExpressionError(f"{name} is a dimension: its unit comes from the sketch")
-        except (ExpressionError, ValueError, KeyError) as exc:
+        except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
             self._status(str(exc))
             return False
         self._taken()
@@ -611,8 +612,8 @@ class ParametersPanel(Region):
             unit = UNIT_KEYS.get(label)
             if unit is None:
                 raise ExpressionError(f"{label!r} is not in the Unit list")
-            self.session.push(SetParameterExpression(self.session.document, name, self._typed(text, unit), unit=unit))
-        except (ExpressionError, ValueError, KeyError) as exc:
+            self.session.invoke("parameters.set", {"name": name, "expression": self._typed(text, unit), "unit": unit})
+        except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
             self._status(str(exc))
             return False
         self._taken()
@@ -642,8 +643,8 @@ class ParametersPanel(Region):
             return
         name = item.data(0, ROLE_NAME)
         try:
-            self.session.push(DeleteParameter(self.session.document, name))
-        except (ExpressionError, ValueError, KeyError) as exc:
+            self.session.invoke("parameters.delete", {"name": name})
+        except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
             self._status(str(exc))
             return
         self.pending = {k: v for k, v in self.pending.items() if k[1] != name}

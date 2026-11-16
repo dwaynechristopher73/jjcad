@@ -20,7 +20,9 @@ by its own class at the moment it starts (decision 307 (a)).
   unsaved-changes box of New and Open), otherwise by the window's box, which names who asks
   (``session.ui.confirm_command(spec, risk, who)``). A no is ``permission.declined``. With no window it is refused
   with ``permission.needs_person``, unless the person who started that path allowed destructive commands
-  (``Session(allow_destructive=True)``; item E8's start option).
+  (``Session(allow_destructive=True)``; item E8's start option). A collector that hands its values to ``invoke`` with
+  ``asked`` (the person was asked already: at the ``invoke`` that started it, or by a file dialog's own "replace
+  it?") is not asked again (item E5a, S54).
 * ``external`` writes outside the design and runs, except that a write over a file that is already there, and is not
   the open design's own, is handled as destructive (decision 307 (b)): the command says so through ``at_risk``
   (``overwrites("path")``).
@@ -124,6 +126,8 @@ def check(session: Any, spec: Any, params: dict[str, Any] | None, source: str) -
         return None
     if permission not in ("destructive", "external"):  # no class, or one that is not a class: nothing runs it
         return CommandError("command.record.invalid", f"{spec.label} cannot be run: its record is not whole ({spec.class_problem()}).")
+    if source == "user" and getattr(session, "_asked_for", None) == spec.id:
+        return None  # the collector that hands in these values says the person was asked already (``Session.invoke``'s ``asked``, item E5a)
     window = session.ui
     risk = risk_of(spec, session, {} if params is None else params)
     if not risk:

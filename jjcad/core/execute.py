@@ -15,6 +15,8 @@ A command of class ``read`` is simply called. One of class ``edit`` runs in a tr
 removed and modified, a failure part way leaves the design as it was, and with ``preview`` it is always taken back,
 the result saying what it would have changed. A command of any other class writes a file or does what Undo cannot
 bring back: it runs as it is, and inside a transaction or as a preview it is refused (``transaction.not_allowed``).
+Undo and Redo (``MOVES``, item E5a) are of class edit but move along the undo list: they run as they are, outside any
+transaction, and their line in the record is the one the undo itself writes.
 
 A command's ``execute`` takes an ``ExecuteContext`` (the session, who asked, whether this is a preview) and the
 checked values, with each default of the schema filled in, and returns the command's value: JSON-ready data that
@@ -34,6 +36,9 @@ from jjcad.core.errors import INTERNAL, KERNEL, CommandError, coded, error_of
 log = logging.getLogger(__name__)
 
 SOURCES = ("user", "script", "assistant")  # who asked; an MCP client is ``mcp:<client>``
+# Undo and Redo (item E5a): class edit, yet they make no step of their own, so they run outside a transaction and the
+# record of commands writes their line as they move (``Journal.undone``), the step they take back named in it.
+MOVES = ("edit.undo", "edit.redo")
 
 # What a command may need, as (the code, the sentence's ending, whether the session has it).
 _NEEDS = {
@@ -148,10 +153,13 @@ def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, 
     outer = session.active_transaction
     registry, journal = session.registry, session.journal
     spec = registry.command(command_id) if isinstance(command_id, str) and registry.has_command(command_id) else None
-    # the record of commands (item E3b): a line for every command that is not a read and not a preview
-    entry = journal.begin_command(
-        command_id, spec.version if spec else None, spec.permission if spec else "", params, source, preview or (outer is not None and outer.previewing)
-    )
+    # the record of commands (item E3b): a line for every command that is not a read and not a preview; Undo and Redo
+    # write their own line as they move (``Journal.undone``, naming the step they take back), so none is begun here
+    entry = None
+    if command_id not in MOVES:
+        entry = journal.begin_command(
+            command_id, spec.version if spec else None, spec.permission if spec else "", params, source, preview or (outer is not None and outer.previewing)
+        )
     result: Result | None = None
     try:
         result = _run(session, command_id, params, preview, source, outer)
@@ -198,6 +206,13 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
         return _refused(command_id, "command.unavailable", reason)
     # a command inside a previewed transaction is told so: what it does is taken back with the rest
     ctx, values = ExecuteContext(session, source, preview or (outer is not None and outer.previewing)), with_defaults(given, params_schema)
+    if command_id in MOVES:  # Undo and Redo move along the undo list, which a transaction holds still: never inside one
+        if preview or outer is not None:
+            return _refused(command_id, "transaction.not_allowed", f"{spec.label} cannot run {'as a preview' if preview else 'inside a transaction'}: it moves along the undo list, which a transaction holds still.")
+        try:
+            return Result(command_id, True, spec.execute(ctx, values))
+        except Exception as exc:  # noqa: BLE001
+            return Result(command_id, False, error=_fault(command_id, exc))
     if spec.permission == "read":  # nothing to take back and nothing changed
         try:
             return Result(command_id, True, spec.execute(ctx, values))

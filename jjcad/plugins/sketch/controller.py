@@ -25,7 +25,6 @@ from OCP.GeomAbs import GeomAbs_Plane
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QWidget
 
-from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.badges import pick_badge
@@ -33,7 +32,7 @@ from jjcad.core.sketch.dimension_display import pick_dimension
 from jjcad.core.sketch import grid
 from jjcad.core.sketch.grid import GRID_MIN_PIXELS, GRID_SPACING, GRID_STEPS  # noqa: F401 - the tests read them here
 from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, grid_pixels_per_mm, pick, pixels_per_mm
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
 from jjcad.core.sketch.display import point_groups, style_groups
@@ -529,26 +528,6 @@ class SketchController:
         if not self.open_dimension_box(dimension_id, editor=editor, temporary=True):
             editor.leave()
 
-    def set_show_dimensions(self, feature_name: str, shown: bool) -> None:
-        """The Browser's Show Dimensions entry (reference 1, 10.2): the
-        dimensions shown outside the sketch once it is finished, the
-        sketch's option, saved with the file, with or without the sketch
-        open; the palette's Show Dimensions inside the sketch is apart
-        from it (session 4f fix 3)."""
-        if self.editor is not None and self.editor.name == feature_name:
-            self.editor.set_option("show_dimensions_outside", bool(shown))
-            return
-        feature = next((f for f in self.session.document.features if f.name == feature_name and isinstance(f, SketchFeature)), None)
-        if feature is None:
-            raise SketchError(f"There is no sketch called {feature_name}")
-        options = dict(feature.params.get("options", {}))
-        if options.get("show_dimensions_outside", False) == bool(shown):
-            return
-        options["show_dimensions_outside"] = bool(shown)
-        feature.params = {**feature.params, "options": options}
-        self.session.mark_dirty()
-        self.session.notify("sketch_options")
-
     # -- plane pick ----------------------------------------------------------------------
     def start_plane_pick(self, pending_tool: str = "") -> None:
         canvas = self.session.view
@@ -575,14 +554,15 @@ class SketchController:
         return self.pick is not None
 
     def create_on(self, plane: dict, pending_tool: str = "") -> None:
+        """The plane pick's end (item E5a): the picked plane handed to the typed ``sketch.create``, which adds the
+        sketch and opens it through ``enter``; then the tool whose key started the pick."""
         canvas = self.session.view
         canvas.scene.hide_origin_planes()
         canvas.set_interaction(None)
         self.pick = None
-        document = self.session.document
-        feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
-        self.session.push(AddFeature(document, feature))
-        self.enter(feature)
+        from jjcad.plugins.sketch import plane_text  # the plugin's own module, which imports this one
+
+        self.session.invoke("sketch.create", {"plane": plane_text(plane)})
         if pending_tool:
             self.start_tool(pending_tool)
 

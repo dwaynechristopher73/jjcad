@@ -485,6 +485,24 @@ Version history:
            ``needs.view`` when started with none. A tool opens its own
            dialog with ``session.invoke(dialog command)``; the dialog's
            command is registered ``within_command=True``.
+    1.26.0 Phase 2.5 item E5a: New, Open, Save, Save As, Change Active
+           Units, Undo, Redo, Create Sketch, Edit Sketch, Finish Sketch
+           and Show Dimensions are typed operations, and five more
+           (``parameters.rename``, ``parameters.delete``,
+           ``feature.delete``, ``feature.suppress``; ``parameters.set``
+           takes a ``value`` in database units and a dimension's name).
+           A record field ``collects`` (``"selection"``, ``"window"``,
+           ``"view"``) says where a command's callback gathers its
+           values when it is started with none: ``invoke`` then runs
+           the callback, the collector, which ends in ``invoke(id,
+           values)``. ``invoke(..., asked=True)``: the collector says
+           the person was asked already about what this run puts at
+           risk, so the class's question is not asked twice.
+           ``Session.outside_undo(put_back)``: a value changed with no
+           undo step of its own is put back by a transaction that is
+           taken back. Undo and Redo through ``execute`` run outside a
+           transaction, their line naming who asked. The codes
+           ``file.no_path`` and ``file.view_only``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -568,7 +586,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.25.0"
+API_VERSION = "1.26.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -747,8 +765,8 @@ class PluginContext:
         API 1.18: the typed record as keywords, any of ``params``,
         ``result``, ``version``, ``permission``, ``kind``, ``needs``,
         ``read_only``, ``destructive``, ``idempotent`` and ``execute``
-        (``CommandSpec``), and from API 1.24 ``at_risk`` and ``confirm``; or one table for the whole plugin through
-        ``describe_commands``."""
+        (``CommandSpec``), and from API 1.24 ``at_risk`` and ``confirm``, from API 1.26 ``collects``; or one table for
+        the whole plugin through ``describe_commands``."""
         unknown = [name for name in record if name not in RECORD_FIELDS]
         if unknown:  # before anything is registered, as a wrong keyword was refused before API 1.18
             raise TypeError(f"register_command({command_id!r}): {', '.join(unknown)} is not part of a command's record ({', '.join(RECORD_FIELDS)})")

@@ -320,14 +320,29 @@ class SketchEditor:
         still showed the free ends after Finish Sketch; session 4f fix 3.)"""
         if self.sketch.options.get(key) == value:
             return
-        self.sketch.options[key] = value
-        options = dict(self.feature.params.get("options", {}))
-        options[key] = value
-        self.feature.params = {**self.feature.params, "options": options}
+        missing = object()
+        held = (self.sketch.options.get(key, missing), self.feature.params)
+        self._put_option(key, value, {**self.feature.params, "options": {**self.feature.params.get("options", {}), key: value}})
+
+        def put_back() -> None:  # a transaction taken back puts the option back (item E5a); Undo never sees it
+            old, params = held
+            if old is missing:
+                self.sketch.options.pop(key, None)
+            self._put_option(key, None if old is missing else old, params, drop=old is missing)
+
+        self.session.outside_undo(put_back)
+
+    def _put_option(self, key: str, value: Any, params: dict[str, Any], drop: bool = False) -> None:
+        """The option in the working copy, the feature's params and the regenerated sketch, and the view told."""
+        if not drop:
+            self.sketch.options[key] = value
+        self.feature.params = params
         result = self.session.document.sketches.get(self.name)
         if result is not None:
-            result.sketch.options[key] = value
-        self.session.mark_dirty()
+            if drop:
+                result.sketch.options.pop(key, None)
+            else:
+                result.sketch.options[key] = value
         if key == "show_profile":
             self._refresh_regions()
         self.notify("sketch")

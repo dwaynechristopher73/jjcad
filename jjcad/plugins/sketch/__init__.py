@@ -10,12 +10,14 @@ Registered through the public API like any add-on (rule 2).
 
 from __future__ import annotations
 
-from jjcad.api import Plugin, PluginContext, Session
+from jjcad.api import AddFeature, ExecuteContext, Plugin, PluginContext, Session, coded
 from jjcad.core.sketch.constraints import BUILTIN_SPECS, ConstraintSpec, kind_of
 from jjcad.core.sketch.dimension_display import BUILTIN_DIMENSION_SPECS
+from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import BUILTIN as BUILTIN_ENTITIES
+from jjcad.core.sketch.profiles import ORIGIN_PLANES, plane_from_params
 from jjcad.core.sketch.snaps import BUILTIN_FINDERS
-from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
 from jjcad.plugins.sketch.dimension_tool import DimensionTool, active_dimension_tool
@@ -111,30 +113,102 @@ def no_tool_running(session: Session) -> bool:
     return session.mode == "sketch" and session.active_sketch is not None and session.active_sketch.tool is None
 
 
-def create_sketch(session: Session) -> None:
+def create_sketch(session: Session, plane: str | None = None) -> None:
+    """Create Sketch's collector (item E5a): the plane pick on the canvas, whose pick goes to the typed
+    ``sketch.create`` (``SketchController.create_on``). With ``plane`` (``Session.run``'s old form) the typed run."""
+    if plane is not None:
+        session.invoke("sketch.create", {"plane": plane})
+        return
     ctl.controller(session).start_plane_pick()
 
 
 def finish_sketch(session: Session) -> None:
-    if session.mode != "sketch":
-        raise SketchError(NOT_IN_SKETCH)
-    ctl.controller(session).finish()
+    """Finish Sketch by its old name (``Session.run``): the typed operation."""
+    session.invoke("sketch.finish", {})
 
 
-def edit_sketch(session: Session, feature_name: str | None = None) -> None:
-    """Edit Sketch from the Browser or the timeline (``feature_name``), or
-    the one sketch selected in the Browser."""
-    document = session.document
-    if feature_name is None:
+def edit_sketch(session: Session, sketch: str | None = None) -> None:
+    """Edit Sketch's collector (item E5a): the one sketch selected in the Browser, handed to the typed
+    ``sketch.edit``; the Browser and the timeline name their sketch and invoke it directly. ``sketch`` is
+    ``Session.run``'s old form, under the typed parameter's name, so its check reads it."""
+    if sketch is None:
         candidates = [s[len("sketch:"):] for s in session.selection if s.startswith("sketch:")]
         if len(candidates) != 1:
             raise SketchError("Select one sketch in the Browser to edit it")  # unreachable from the UI: can_edit_sketch says it first
-        feature_name = candidates[0]
-    for feature in document.features:
-        if feature.name == feature_name and isinstance(feature, SketchFeature):
-            ctl.controller(session).enter(feature)
-            return
-    raise SketchError(f"There is no sketch called {feature_name}")
+        sketch = candidates[0]
+    session.invoke("sketch.edit", {"sketch": sketch})
+
+
+def plane_of(text: str) -> dict:
+    """A sketch's plane from its name: an origin plane (XY, XZ, YZ) or a planar face's handle (``F:Box1:top``)."""
+    if text in ORIGIN_PLANES:
+        return {"kind": "origin", "name": text}
+    if text.startswith("F:"):
+        return {"kind": "face", "id": text}
+    raise coded(SketchError(f"{text!r} is not a plane to sketch on: XY, XZ, YZ or a flat face's handle (F:Box1:top)"), "handle.invalid", params=("plane",))
+
+
+def plane_text(plane: dict) -> str:
+    """The plane a picked or saved plane dict names, as ``sketch.create`` takes it."""
+    return str(plane.get("name", "XY")) if plane.get("kind") == "origin" else str(plane.get("id", ""))
+
+
+def _sketch_feature(session: Session, name: str) -> SketchFeature:
+    for feature in session.document.features:
+        if feature.name == name and isinstance(feature, SketchFeature):
+            return feature
+    raise coded(SketchError(f"There is no sketch called {name}"), "handle.gone", params=("sketch",))
+
+
+def _enter(session: Session, feature: SketchFeature) -> None:
+    """Open ``feature`` for editing: in the window by its sketch controller (the camera, the grid, the canvas's
+    interaction); with no view a bare editor, the session in sketch mode. Either way another open sketch is finished
+    first and the 3D selection is cleared (chunk 2's Confirm row)."""
+    if session.view is not None:
+        ctl.controller(session).enter(feature)
+        return
+    if session.mode == "sketch":
+        _leave(session)
+    editor = SketchEditor(session, feature)
+    session.set_selection([])
+    session.set_mode("sketch", editor)
+
+
+def _leave(session: Session) -> None:
+    controller = ctl.controller(session)
+    if session.view is not None and controller.editor is not None:
+        controller.finish()
+        return
+    editor = session.active_sketch
+    if editor is not None:
+        editor.leave()
+    session.set_mode("")
+
+
+def execute_create(ctx: ExecuteContext, params: dict) -> dict:
+    """Create Sketch (item E5a): a new sketch on ``plane``, opened for editing; a face that is not there is refused
+    before anything changes."""
+    session = ctx.session
+    document, plane = session.document, plane_of(str(params["plane"]))
+    plane_from_params(plane, document.bodies, "The sketch")
+    feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
+    session.push(AddFeature(document, feature))
+    _enter(session, feature)
+    return {"name": feature.name}
+
+
+def execute_edit(ctx: ExecuteContext, params: dict) -> dict:
+    """Edit Sketch (item E5a): the named sketch opened for editing."""
+    feature = _sketch_feature(ctx.session, str(params["sketch"]))
+    _enter(ctx.session, feature)
+    return {"name": feature.name}
+
+
+def execute_finish(ctx: ExecuteContext, params: dict) -> dict:
+    """Finish Sketch (item E5a): the open sketch kept and left."""
+    name = getattr(ctx.session.active_sketch, "name", "")
+    _leave(ctx.session)
+    return {"name": name}
 
 
 def _tool_command(tool_id: str):
@@ -349,8 +423,35 @@ def change_parameters(session: Session) -> None:
 
 
 def show_dimensions(session: Session, feature_name: str, shown: bool = True) -> None:
-    """The Browser's right-click Show Dimensions on a sketch row (reference 10.2)."""
-    ctl.controller(session).set_show_dimensions(feature_name, bool(shown))
+    """Show Dimensions by its old name (``Session.run``): the typed operation."""
+    session.invoke("sketch.show_dimensions", {"sketch": feature_name, "shown": bool(shown)})
+
+
+def execute_show_dimensions(ctx: ExecuteContext, params: dict) -> dict:
+    """The Browser's right-click Show Dimensions on a sketch row (reference 1, 10.2; item E5a): the dimensions shown
+    outside the sketch once it is finished, the sketch's option, saved with the file, with or without the sketch
+    open; the palette's Show Dimensions inside the sketch is apart from it (session 4f fix 3). Undo never sees it, as
+    before; a transaction that is taken back puts it back (``Session.outside_undo``)."""
+    session, name, shown = ctx.session, str(params["sketch"]), bool(params["shown"])
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if editor is not None and editor.name == name:
+        editor.set_option("show_dimensions_outside", shown)
+        return {"sketch": name, "shown": shown}
+    feature = _sketch_feature(session, name)
+    options = dict(feature.params.get("options", {}))
+    if options.get("show_dimensions_outside", False) == shown:
+        return {"sketch": name, "shown": shown}
+    held = feature.params
+    options["show_dimensions_outside"] = shown
+    feature.params = {**held, "options": options}
+
+    def put_back() -> None:
+        feature.params = held
+        session.notify("sketch_options")
+
+    session.outside_undo(put_back)
+    session.notify("sketch_options")
+    return {"sketch": name, "shown": shown}
 
 
 # The palette's check boxes (reference 2.1, defaults per U6), in their order.
@@ -372,9 +473,9 @@ def _has_entity_selected(session: Session) -> bool:
 
 def can_edit_sketch(session: Session, params=None):
     """Edit Sketch on the sketch it is given (the Browser's and the timeline's double-click and menu name it:
-    ``feature_name``) needs that sketch to be in the design; from the key and the search it needs one sketch
+    ``sketch``) needs that sketch to be in the design; from the key and the search it needs one sketch
     selected in the Browser. Either way the reason goes to the status bar (item E1b: checked on every way in)."""
-    name = (params or {}).get("feature_name")
+    name = (params or {}).get("sketch")
     if name is not None:
         if any(feature.name == name and isinstance(feature, SketchFeature) for feature in session.document.features):
             return True
@@ -425,9 +526,18 @@ class SketchPlugin(Plugin):
         # Snap finders (API 1.9): the built-ins registered the same way.
         for finder in BUILTIN_FINDERS:
             ctx.register_snap(finder.id, finder.finder, finder.group, finder.order)
-        ctx.register_command("sketch.create", "Create Sketch", create_sketch, "Sketch", icon="sketch", tooltip="Start a sketch on an origin plane or a flat face")
-        ctx.register_command("sketch.finish", "Finish Sketch", finish_sketch, "Sketch", icon="check", tooltip="Leave the sketch and keep it", enabled=in_sketch, repeatable=False)
-        ctx.register_command("sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False, enabled=can_edit_sketch)
+        # Item E5a: typed operations; the plane pick and the Browser's selection are their collectors (``collects``)
+        ctx.register_command(
+            "sketch.create", "Create Sketch", create_sketch, "Sketch", icon="sketch", tooltip="Start a sketch on an origin plane or a flat face", execute=execute_create,
+        )
+        ctx.register_command(
+            "sketch.finish", "Finish Sketch", finish_sketch, "Sketch", icon="check", tooltip="Leave the sketch and keep it", enabled=in_sketch, repeatable=False,
+            execute=execute_finish,
+        )
+        ctx.register_command(
+            "sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False, enabled=can_edit_sketch,
+            execute=execute_edit,
+        )
         ctx.register_command("sketch.line", "Line", _tool_command("line"), "Sketch", icon="sketch-line", tooltip="Draw lines; click points, press-drag for a tangent arc", shortcut="L")
         ctx.register_command("sketch.rectangle", "2-Point Rectangle", _tool_command("rectangle"), "Sketch", icon="sketch-rectangle", tooltip="Draw a rectangle from two corners", shortcut="R")
         ctx.register_command("sketch.circle", "Center Diameter Circle", _tool_command("circle"), "Sketch", icon="sketch-circle", tooltip="Draw a circle from its centre and a point on it", shortcut="C")
@@ -670,7 +780,10 @@ class SketchPlugin(Plugin):
                              checked=palette_open, enabled=lambda session: True if session.mode == "sketch" else PALETTE_OUTSIDE_SKETCH, repeatable=False)
         ctx.register_palette_option("auto_look_at_sketch", "Auto look at sketch", _auto_look_at, _set_auto_look_at, order=0, tooltip="Face the plane on entering a sketch and restore the camera on Finish (a preference)")
         ctx.register_palette_option("edit_dimension_when_created", "Edit dimension when created", _edit_dimension_when_created, _set_edit_dimension_when_created, order=0, tooltip="Open the value box as soon as a dimension is placed (a preference, reference 10.1)")
-        ctx.register_command("sketch.show_dimensions", "Show Dimensions", show_dimensions, "Sketch", hidden=True, repeatable=False, tooltip="Show a sketch's dimensions outside the sketch (the Browser's right-click entry)")
+        ctx.register_command(
+            "sketch.show_dimensions", "Show Dimensions", show_dimensions, "Sketch", hidden=True, repeatable=False,
+            tooltip="Show a sketch's dimensions outside the sketch (the Browser's right-click entry)", execute=execute_show_dimensions,
+        )
         for order, (key, label, tooltip) in enumerate(PALETTE_OPTIONS, start=1):
             getter, setter = _sketch_option(key)
             ctx.register_palette_option(key, label, getter, setter, order=order, tooltip=tooltip)

@@ -16,7 +16,7 @@ from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOOR = 73  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b
+FLOOR = 163  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 163 at item E5a
 
 
 @pytest.fixture
@@ -49,6 +49,13 @@ def test_a_record_of_typed_steps_is_replayed_with_no_window_and_compared(session
     assert nothing.why_not == "start", "a session with undo steps from before the test cannot be set up again"
     fresh = Session(session.registry)
     assert replay_parity.end(fresh, replay_parity.begin(fresh), "tests/ui/test_x.py::test_looks", known=set()) == "compared"
+    # a test that clears the window's changed mark to close its window without the question (discard_changes) is
+    # still compared: a replay never saves, so the mark is left out (item E5a)
+    closing = Session(session.registry)
+    mark = replay_parity.begin(closing)
+    assert closing.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    closing.dirty = False
+    assert replay_parity.end(closing, mark, "tests/ui/test_x.py::test_closes", known=set()) == "compared"
 
 
 def test_a_record_that_holds_a_step_made_outside_execute_is_counted_not_compared(session):

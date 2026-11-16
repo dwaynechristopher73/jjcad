@@ -176,6 +176,26 @@ def typed_number(typed: str, unit: str) -> str:
     return f"{typed} {unit}" if _plain_number(node) else typed
 
 
+def _in_unit_text(value: float) -> str:
+    """A number converted into a row's unit, as an expression writes it: the float's last-bit noise of the division
+    left out (``number_text`` of the value rounded to nine places; 1 nm in millimetres)."""
+    return number_text(round(float(value), 9))
+
+
+def number_expression(value: float, unit: str) -> str:
+    """The expression a row of ``unit`` keeps for a number given in database units, millimetres for a length and
+    degrees for an angle, as is for No unit (P66, decision 274): the equivalent value written in the row's own unit,
+    as Fusion's ``Parameter.value`` "will set/reset the expression value for this parameter", so 50.8 on an inch row
+    reads ``2 in``, not ``50.8 mm``. Whether Fusion's text carries the unit is Confirm row U85. A Text row takes no
+    number."""
+    kind = unit_kind(unit)
+    if kind == TEXT:
+        raise ExpressionError(f"A Text parameter holds text, not the number {number_text(value)}: {TEXT_RULE}")
+    if kind == PLAIN or unit not in UNITS:
+        return number_text(value)
+    return f"{_in_unit_text(float(value) / UNITS[unit][1])} {unit}"
+
+
 def unit_changed(expr: str, old: str, unit: str) -> str:
     """A numeric row's expression as its Unit list moves it from ``old`` to another numeric ``unit`` (U83): as it is, so
     the value stays; to a unit that measures something else a plain number, its unit written or not, keeps the number and

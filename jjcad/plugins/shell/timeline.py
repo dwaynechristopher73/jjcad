@@ -95,7 +95,7 @@ class Timeline(Region):
     def _edit_sketch(self, name: str) -> None:
         if self.session.registry.has_command("sketch.edit"):
             try:
-                self.session.invoke("sketch.edit", {"feature_name": name})
+                self.session.invoke("sketch.edit", {"sketch": name})
             except Exception as exc:  # noqa: BLE001
                 bar = getattr(self.window(), "statusBar", None)
                 if callable(bar):

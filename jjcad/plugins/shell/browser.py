@@ -195,7 +195,7 @@ class Browser(Region):
     def _edit(self, name: str) -> None:
         if self.session.registry.has_command("sketch.edit"):
             try:
-                self.session.invoke("sketch.edit", {"feature_name": name})
+                self.session.invoke("sketch.edit", {"sketch": name})
             except Exception as exc:  # noqa: BLE001 - shown, never a crash
                 bar = getattr(self.window(), "statusBar", None)
                 if callable(bar):
@@ -249,7 +249,7 @@ class Browser(Region):
 
     def _show_dimensions(self, name: str, shown: bool) -> None:
         try:
-            self.session.invoke("sketch.show_dimensions", {"feature_name": name, "shown": bool(shown)})
+            self.session.invoke("sketch.show_dimensions", {"sketch": name, "shown": bool(shown)})
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):

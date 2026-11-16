@@ -39,6 +39,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Redo | `edit.redo` | App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch | Redo, Ctrl+Y; the E wedge (§11, §12) | FUSION-REFERENCE §11, §12 |
 | Repeat Last | `edit.repeat` | marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch | Repeat <last command> at the N wedge (§12) | FUSION-REFERENCE §12 |
 | Undo | `edit.undo` | App bar > Edit: a button; key Ctrl+Z; marking menu W (left) wedge, a sketch open, no tool running; marking menu W (left) wedge, outside a sketch | Undo, Ctrl+Z; the W wedge of the marking menu (§11, §12) | FUSION-REFERENCE §11, §12 |
+| Delete Feature | `feature.delete` | no on-screen control | Fusion's timeline and Browser Delete on a feature; here a typed command for scripts (Phase 2.5 item E5a), its window control with Phase 4's timeline | PLANNED: Phase 4 (the window's control) |
+| Suppress Feature | `feature.suppress` | no on-screen control | Fusion's timeline Suppress Features; here a typed command for scripts (Phase 2.5 item E5a), its window control with Phase 4's timeline | PLANNED: Phase 4 (the window's control) |
 | New | `file.new` | App bar > File: a button; key Ctrl+N | File > New Design, Ctrl+N (outside the sketcher reference) | UNCONFIRMED |
 | Open | `file.open` | App bar > File: a button; key Ctrl+O | File > Open, Ctrl+O (outside the sketcher reference) | UNCONFIRMED |
 | Save | `file.save` | App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S | Save, Ctrl+S (outside the sketcher reference) | UNCONFIRMED |
@@ -48,6 +50,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Changes Between Steps | `history.diff` | no on-screen control | none: the ids changed between two points of the record of commands (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
 | Record of Commands | `history.list` | no on-screen control | none: the steps of the record of commands between two points (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
 | Change Parameters | `parameters.change` | Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down | Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12 | FUSION-REFERENCE §10.5 |
+| Delete Parameter | `parameters.delete` | no on-screen control | Change Parameters' Delete (reference 10.5) as a typed command (Phase 2.5 item E5a); the dialog's button is its control | BUILT (JJ CAD addition) |
+| Rename Parameter | `parameters.rename` | no on-screen control | a row's Name cell in Change Parameters (reference 10.5) as a typed command (Phase 2.5 item E5a); the cell is its control | BUILT (JJ CAD addition) |
 | Set Parameter | `parameters.set` | no on-screen control | a row of Change Parameters (reference 10.4) as a typed command for scripts and the MCP add-on (Phase 2.5 item E3a); no on-screen control of its own | BUILT (JJ CAD addition) |
 | Compare Snapshots | `query.diff` | no on-screen control | none: what changed between two snapshots (Phase 2.5 item E7) | BUILT (JJ CAD addition) |
 | Measure | `query.measure` | no on-screen control | the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated | BUILT (JJ CAD addition) |
@@ -166,7 +170,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-133 commands: 12 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 31 UNCONFIRMED.
+137 commands: 14 BUILT, 88 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

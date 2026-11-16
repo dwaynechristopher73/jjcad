@@ -60,10 +60,15 @@ def listed() -> set[str]:
 
 
 def strip(dump: dict[str, Any]) -> dict[str, Any]:
-    """A state dump without what is the window's: the selections, the sketch's message and its running tool."""
+    """A state dump without what is the window's: the selections, the sketch's message and its running tool; and
+    without the design's changed mark, which a replay cannot follow: it never saves (a file's line is left out), and a
+    test clears the window's mark to close its window without the unsaved-changes box (``discard_changes``), which
+    no command does (item E5a, the first such test compared)."""
     out = {key: value for key, value in dump.items() if key != "selection"}
     if isinstance(out.get("sketch"), dict):
         out["sketch"] = {key: value for key, value in out["sketch"].items() if key not in ("selection", "message", "tool")}
+    if isinstance(out.get("document"), dict):
+        out["document"] = {key: value for key, value in out["document"].items() if key != "modified"}
     return out
 
 

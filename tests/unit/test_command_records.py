@@ -294,4 +294,5 @@ def test_a_command_that_saves_something_is_not_classed_read(registry):
         ("design",),
     )
     assert (by_id["view.grid_settings"].kind, by_id["view.grid_settings"].permission) == ("ui", "edit")
-    assert "view" in by_id["sketch.create"].needs and "sketch" in by_id["view.sketch_palette"].needs
+    # since item E5a Create Sketch's plane is picked in the view by its collector, and the typed form needs no view
+    assert by_id["sketch.create"].collects == "view" and "view" not in by_id["sketch.create"].needs and "sketch" in by_id["view.sketch_palette"].needs

@@ -122,6 +122,10 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "solid.box": ("Create > Box (Phase 4); today a command with no button: from the command search it makes a 40 x 20 x 10 mm box at once (Phase 2.5 item E3a), and a script gives it its sizes", "PLANNED: Phase 4"),
     "solid.fillet": ("Modify > Fillet (Phase 4); today a command with no button, run with its values by a script; from the command search it is refused in a sentence, having nothing picked", "PLANNED: Phase 4"),
     "parameters.set": ("a row of Change Parameters (reference 10.4) as a typed command for scripts and the MCP add-on (Phase 2.5 item E3a); no on-screen control of its own", "BUILT (JJ CAD addition)"),
+    "parameters.rename": ("a row's Name cell in Change Parameters (reference 10.5) as a typed command (Phase 2.5 item E5a); the cell is its control", "BUILT (JJ CAD addition)"),
+    "parameters.delete": ("Change Parameters' Delete (reference 10.5) as a typed command (Phase 2.5 item E5a); the dialog's button is its control", "BUILT (JJ CAD addition)"),
+    "feature.delete": ("Fusion's timeline and Browser Delete on a feature; here a typed command for scripts (Phase 2.5 item E5a), its window control with Phase 4's timeline", "PLANNED: Phase 4 (the window's control)"),
+    "feature.suppress": ("Fusion's timeline Suppress Features; here a typed command for scripts (Phase 2.5 item E5a), its window control with Phase 4's timeline", "PLANNED: Phase 4 (the window's control)"),
     # query (Phase 2.5 item E7): answered through Session.execute, no on-screen control
     "query.summary": ("none: a typed command for scripts, tests and the MCP add-on (Phase 2.5 item E7); it answers with data and has no window", "BUILT (JJ CAD addition)"),
     "query.measure": ("the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated", "BUILT (JJ CAD addition)"),

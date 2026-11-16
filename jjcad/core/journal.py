@@ -279,12 +279,13 @@ class Journal:
             }
         )
 
-    def undone(self, command: Any, undo_depth: int, redo: bool = False) -> None:
-        """An undo (or, with ``redo``, a redo) ran: a line of its own, naming the step it took back or did again."""
+    def undone(self, command: Any, undo_depth: int, redo: bool = False, source: str | None = None) -> None:
+        """An undo (or, with ``redo``, a redo) ran: a line of its own, naming the step it took back or did again, and
+        who asked when it ran through ``execute`` (``edit.undo``, ``edit.redo``; item E5a)."""
         if self._muted() or self._inside_command() is not None:
             return
         seq, changed = self._steps.get(command, (None, None))
-        record = {"source": None, "command": REDO if redo else UNDO, "version": 1, "params": {}, "ok": True}
+        record = {"source": source, "command": REDO if redo else UNDO, "version": 1, "params": {}, "ok": True}
         if self._open:
             self._open[0].steps.append({**record, "changed": changed if redo else _inverse(changed), "error": None})
             return
@@ -454,6 +455,16 @@ class Replayed:
     skipped: tuple[int, ...] = ()
 
 
+NEW = "file.new"
+
+
+def _made_the_design(line: dict[str, Any]) -> bool:
+    """Whether ``line`` is New's own, which made the design its file records (item E5a): a command that makes a design
+    is that design's first line (S41 (e)), and the header says the design began new, so a replay starts from an
+    empty design and passes over the line."""
+    return line.get("seq") == 1 and line.get("command") == NEW
+
+
 def _all_steps(line: dict[str, Any]) -> list[dict[str, Any]]:
     return [line, *line.get("steps", [])] if line.get("command") is None and not line.get("untyped") else [line]
 
@@ -463,7 +474,7 @@ def why_not(lines: list[dict[str, Any]], registry: Any = None) -> str:
     made outside ``execute``) or, with a ``registry`` to read each command's class from, ``file`` (a command that
     writes a file or does what Undo cannot bring back, which a replay leaves out)."""
     for line in lines:
-        if "journal" in line or line.get("ok") is False:
+        if "journal" in line or line.get("ok") is False or _made_the_design(line):
             continue
         for part in _all_steps(line):
             if part.get("untyped"):
@@ -508,7 +519,7 @@ def replay(session: Any, lines: list[dict[str, Any]]) -> Replayed:
                     raise _refuse(0, "starts from a new design, and this design is not empty.")
                 session.document.display_unit = Unit(design.get("unit", "mm"))
             continue
-        if line.get("ok") is False:
+        if line.get("ok") is False or _made_the_design(line):
             continue
         seq = line.get("seq")
         if why_not([line]):

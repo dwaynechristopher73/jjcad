@@ -10,19 +10,24 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QComboBox
 
-from jjcad.api import SetParameterExpression
 from jjcad.core.units import Unit
 from jjcad.plugins.shell.document_settings import set_unit
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, UNIT, VALUE
-from tests.ui.sketch.conftest import LEFT, NONE, settle, toolbar_run
+from tests.ui.sketch.conftest import LEFT, NONE, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, panel, replace_cell
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 
 UNITS = ["mm", "cm", "m", "in", "ft", "yd", "mil", "micron", "deg", "rad", "grad", "Text", "No unit"]
 
 
-def open_table(qtbot, window, canvas, session) -> None:
-    line_sketch(qtbot, window, canvas, session)
+def open_table(qtbot, window, canvas, session, line: bool = False) -> None:
+    """Change Parameters from the Sketch tab, in a sketch on XY: with ``line`` the sketch holds the 40 mm line and its
+    dimension d1, the one model row; without, it is empty, every step of the test a typed operation, so the replay
+    of its record is compared with the window (Phase 2.5 item E5a)."""
+    if line:
+        line_sketch(qtbot, window, canvas, session)
+    else:
+        start_sketch_on_xy(qtbot, canvas, session)
     toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
 
@@ -140,7 +145,7 @@ def test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit(w
     """F16 (decision 278): Autodesk's API guide has the Value column "shown in the current document default unit". A
     length row reads in the design's unit and an angle row in degrees, the number alone as a dimension's label is
     (Confirm row U110); after the design's unit goes from inch to millimetre a 1 in row reads 25.4."""
-    open_table(qtbot, window, canvas, session)
+    open_table(qtbot, window, canvas, session, line=True)
     set_unit(session, Unit.INCH)
     settle(qtbot, canvas)
     add_row(qtbot, window, "w", "1")
@@ -234,7 +239,7 @@ def test_a_rows_bare_expression_from_the_api_stays_as_it_is_when_its_unit_change
     open_table(qtbot, window, canvas, session)
     set_unit(session, Unit.INCH)
     settle(qtbot, canvas)
-    session.push(SetParameterExpression(session.document, "w", "25"))
+    session.execute("parameters.set", {"name": "w", "expression": "25"}, source="script").unwrap()  # the API: the typed way (item E5a)
     settle(qtbot, canvas)
     draws(window, "w", EXPR, "25", qtbot)
     choose_unit(qtbot, window, "w", "cm")

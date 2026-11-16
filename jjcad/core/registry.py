@@ -36,7 +36,12 @@ PERMISSIONS = ("read", "edit", "destructive", "external", "machine")
 KINDS = ("operation", "ui")
 # What a command needs before it can run: an open design, a sketch being edited, a 3D view, the window.
 NEEDS = ("design", "sketch", "view", "window")
-RECORD_FIELDS = ("params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute", "at_risk", "confirm")
+# Where a command's callback gathers its values when it is started with none (item E5a, API 1.26): ``selection`` (the
+# Browser's selected sketch), ``window`` (a file dialog), ``view`` (a pick on the canvas); "" when nothing collects.
+COLLECTS = ("", "selection", "window", "view")
+RECORD_FIELDS = (
+    "params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute", "at_risk", "confirm", "collects",
+)
 REGISTRY_SCHEMA_NAME = "jjcad.registry/1"
 
 _TEXT = {"type": "string"}
@@ -145,6 +150,10 @@ class CommandSpec:
     # person at the window (the unsaved-changes box); without one the window's box asks.
     at_risk: Callable[..., Any] | None = None
     confirm: Callable[..., Any] | None = None
+    # Where the callback gathers the values of a command that has an ``execute`` (item E5a, API 1.26; ``COLLECTS``): a
+    # command started with no values from a button, a key or the search runs its callback, the collector, which ends
+    # in ``Session.invoke(id, values)``; "" when nothing collects, so it executes at once on its defaults.
+    collects: str = ""
 
     def flags(self) -> dict[str, bool]:
         """The three flags as a tool host reads them: each as stated, else from the class (a ``read`` command is
@@ -184,6 +193,10 @@ class CommandSpec:
         if self.permission not in PERMISSIONS:
             found.append(f"{self.id}: it has no permission class ({', '.join(PERMISSIONS)})" if not self.permission else f"{self.id}: its permission class is {self.permission!r}, not one of {', '.join(PERMISSIONS)}")
         found += [f"{self.id}: it needs {need!r}, which is not one of {', '.join(NEEDS)}" for need in self.needs if need not in NEEDS]
+        if self.collects not in COLLECTS:
+            found.append(f"{self.id}: it collects from {self.collects!r}, which is not one of {', '.join(repr(c) for c in COLLECTS)}")
+        elif self.collects and self.execute is None:
+            found.append(f"{self.id}: it says where its values are collected but has no execute to hand them to")
         if self.read_only and self.permission != "read":
             found.append(f"{self.id}: it is marked read-only but its class is {self.permission or 'not set'}")
         if self.read_only is False and self.permission == "read":

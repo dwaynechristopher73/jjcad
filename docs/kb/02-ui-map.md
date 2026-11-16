@@ -427,7 +427,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
 | Preferences | `app.preferences` | shell | `preferences_dialog` (`jjcad/plugins/shell/preferences_dialog.py:118`) |
-| Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:118`) |
+| Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:133`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:236`) |
 | Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:350`) |

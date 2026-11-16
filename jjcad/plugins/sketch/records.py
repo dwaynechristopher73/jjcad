@@ -62,21 +62,39 @@ _DIALOGS = (
 _WITHIN = ("dimension.center_tangent", "dimension.diametral", "dimension.driven", "dimension.lock_aligned", "dimension.lock_horizontal", "dimension.lock_vertical",
            "dimension.radius_diameter", "accept", "cancel_tool", "ok_tool")  # fmt: skip
 
+def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+
+
+SKETCH = {"type": "string", "description": "The sketch's name, as the Browser and the timeline show it (Sketch1)."}
+NAMED = _object({"name": {"type": "string", "description": "The sketch's name."}}, ["name"])
+CREATE_PARAMS = _object(
+    {"plane": {"type": "string", "description": "The plane to sketch on: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top)."}},
+    ["plane"],
+)
+SHOW_PARAMS = _object(
+    {"sketch": SKETCH, "shown": {"type": "boolean", "default": True, "description": "Whether the sketch's dimensions show outside it once it is finished."}},
+    ["sketch"],
+)
+SHOW_RESULT = _object({"sketch": {"type": "string"}, "shown": {"type": "boolean"}}, ["sketch", "shown"])
+
 RECORDS: dict[str, dict[str, Any]] = {
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _TOOLS},
     **{f"sketch.constraint.{name}": record("operation", "edit", "design", "sketch") for name in _CONSTRAINTS},
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _EDITS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _DIALOGS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _WITHIN},
-    "sketch.create": record("operation", "edit", "design", "view"),  # its plane is picked in the view
-    "sketch.edit": record("operation", "edit", "design"),
-    "sketch.finish": record("operation", "edit", "design", "sketch"),
+    # item E5a: its plane is picked in the view, the collector; the typed form takes it by name
+    "sketch.create": record("operation", "edit", "design", params=CREATE_PARAMS, result=NAMED, collects="view"),
+    "sketch.edit": record("operation", "edit", "design", params=_object({"sketch": SKETCH}, ["sketch"]), result=NAMED, collects="selection"),
+    "sketch.finish": record("operation", "edit", "design", "sketch", result=NAMED),
     "sketch.insert_dxf": record("operation", "edit", "design"),  # reads a file, changes the design
     "sketch.insert_svg": record("operation", "edit", "design"),
     "sketch.export_dxf": record("operation", "external", "design"),
     "sketch.export_svg": record("operation", "external", "design"),
     "sketch.look_at": record("operation", "read", "sketch", "view"),
-    "sketch.show_dimensions": record("operation", "edit", "design"),  # saved with the sketch (show_dimensions_outside), and marks the design changed
+    # saved with the sketch (show_dimensions_outside), and marks the design changed; Undo never sees it (item E5a)
+    "sketch.show_dimensions": record("operation", "edit", "design", params=SHOW_PARAMS, result=SHOW_RESULT),
     "parameters.change": record("ui", "edit", "design", "window"),  # the Parameters dialog: its rows do the edits
     "view.sketch_palette": record("ui", "read", "sketch", "window", idempotent=False),
 }
