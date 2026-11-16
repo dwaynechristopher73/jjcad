@@ -35,7 +35,10 @@ standard library, ``git`` and ``gh`` only. It stops, in this order, when:
     Fable's wait and both models out; with ``--route`` also on a header with no route and a prompt that runs on another
     route's model (that route's task starts it; route C has no task); with ``--model`` and ``--effort`` (the session's
     own readings, from ``get_session``, which ``--task --route`` must pass) on a model or level that is not the one the
-    prompt runs on. The GO line names the route of a header that has one.
+    prompt runs on. The GO line names the route of a header that has one;
+13. the planner's answers (item M-R6, decision 311): ``.gate/planner-answers.md``, written by the scheduled planner
+    check (``tools/planner_check.py``), holds a K line not marked read (a point decision 295 keeps for Dwayne: it stops
+    at once), or an A line not marked read with three sessions' hand-offs since the hand-off it was made on.
 
 It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file, a mark) is a STOP saying so.
 """
@@ -328,6 +331,38 @@ def the_route_holds(repo: Path, route: str | None = None, model: str | None = No
     return f"route {named}: run on {run_model} at {run_effort}{note}"
 
 
+def planner_check_module():
+    sys.path.insert(0, str(TOOLS))
+    import planner_check  # noqa: PLC0415 - standard library only, like this file
+
+    return planner_check
+
+
+def answers_are_read(repo: Path, git: Runner, gh: Runner) -> None:
+    """The thirteenth stop (item M-R6, decision 311): an unread K line in the planner's answers stops at once; an unread A
+    line stops once three sessions have handed off since the hand-off it was made on."""
+    checker = planner_check_module()
+    try:
+        lines = checker.entries(repo)
+    except checker.CheckError as exc:
+        raise Stop(f"{exc}, so the planner's answers cannot be read.") from None
+    unread = [e for e in lines if not e.read]
+    for entry in unread:
+        if entry.kind == "K":
+            raise Stop(
+                f"{checker.ANSWERS.as_posix()} holds K{entry.number}, not marked read: {short(entry.text)} A point decision 295 keeps for Dwayne"
+                " stops the build until he has read it (decision 311)."
+            )
+    for entry in unread:
+        subjects = git(["log", "--first-parent", "--format=%s", f"{entry.sha}..HEAD"]).splitlines()
+        past = sum(1 for subject in subjects if HANDOFF_SUBJECT.search(subject))
+        if past >= checker.MAX_PAST:
+            raise Stop(
+                f"{past} sessions have handed off since answer A{entry.number} ({entry.at}, on {entry.sha}), which Dwayne has not marked read in"
+                f" {checker.ANSWERS.as_posix()}: the build waits until he has (decision 311)."
+            )
+
+
 CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
     tree_is_clean,
     branch_is_the_chunks,
@@ -366,6 +401,7 @@ def check(
         for stop in CHECKS:
             stop(repo, git, gh or real_gh)
         on = the_route_holds(repo, route, model, effort, now)
+        answers_are_read(repo, git, gh or real_gh)
         found = header(repo)
         return True, f"GO: session {found['session']}'s prompt ({PROMPT.as_posix()}) on `{found['chunk']}` at HEAD {git(['rev-parse', 'HEAD'])[:7]}{'; ' + on if on else ''}."
     except Stop as exc:

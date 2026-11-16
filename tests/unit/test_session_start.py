@@ -575,6 +575,47 @@ def test_the_command_line_takes_the_route_and_the_sessions_readings(tmp_path, ca
         assert capsys.readouterr().out.startswith("STOP: tools/session_start.py takes --task, --route <B, C or F>"), args
 
 
+# ---------------------------------------------------------------------------- the thirteenth stop: the planner's answers (item M-R6, decision 311)
+
+
+def answers(made: Made, *lines: str) -> None:
+    write(made.repo / ".gate" / "planner-answers.md", "# The planner's answers\n\n" + "".join(f"{line}\n" for line in lines))
+
+
+def test_the_build_stops_three_sessions_past_an_unread_answer(made):
+    """Item M-R6 (decision 311): the start check refuses a fourth session while an answer is unread."""
+    first = git(made.repo, "rev-list", "--max-parents=0", "HEAD")
+    answers(made, f"- [ ] A1 2026-11-10 21:00 on {first[:7]}: decision 320: q? a. (reason: r; not taken: n)")
+    assert made.check()[0], "two hand-offs since the answer: a third session may start"
+
+    def gitfn(args):
+        return start.run_command(["git", *args], made.repo)
+
+    commit(made.repo, "P9: chunk 1 session A3 hand-off: K2 passed")
+    with pytest.raises(start.Stop) as stopped:
+        start.answers_are_read(made.repo, gitfn, made.gh)
+    assert str(stopped.value) == (
+        f"3 sessions have handed off since answer A1 (2026-11-10 21:00, on {first[:7]}), which Dwayne has not marked read in"
+        " .gate/planner-answers.md: the build waits until he has (decision 311)."
+    )
+    answers(made, f"- [x] A1 2026-11-10 21:00 on {first[:7]}: decision 320: q? a. (reason: r; not taken: n)")
+    start.answers_are_read(made.repo, gitfn, made.gh)  # read: no stop
+
+
+def test_a_point_kept_for_dwayne_stops_at_once_and_an_unreadable_answers_file_fails_closed(made):
+    """Item M-R6 (decision 311): what decision 295 keeps for Dwayne stops the build at once, read or not by a later
+    session; a file the check cannot read stops it too."""
+    answers(made, f"- [ ] K1 2026-11-15 20:00 on {made.head[:7]}: kept for Dwayne (money): Buy a second monitor?")
+    assert made.stop() == (
+        "STOP: .gate/planner-answers.md holds K1, not marked read: kept for Dwayne (money): Buy a second monitor? A point decision 295"
+        " keeps for Dwayne stops the build until he has read it (decision 311)."
+    )
+    answers(made, "- [?] broken line")
+    assert made.stop().startswith("STOP: .gate/planner-answers.md holds a line it cannot read")
+    answers(made, f"- [x] K1 2026-11-15 20:00 on {made.head[:7]}: kept for Dwayne (money): Buy a second monitor?")
+    assert made.check()[0]
+
+
 def test_a_route_c_prompt_is_started_by_hand_and_a_raised_level_by_dwayne(tmp_path):
     """M-R2's review notes: no task runs route C, so its STOP says Dwayne starts it; a route F item's raised level is
     typed, so a task session at the settings' medium stops naming the /effort Dwayne types."""

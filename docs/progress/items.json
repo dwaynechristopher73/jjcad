@@ -3803,22 +3803,42 @@
    "chunk": "phase-2-5",
    "id": "M-R2",
    "spec": "docs/specs/phase-2-5.md#m-r2",
-   "status": "in-progress",
+   "status": "passed",
    "title": "The start check knows the route",
    "route": "B",
    "sessions": [
     "PP7"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5157b83",
+    "67a00e3"
+   ],
+   "gate": {
+    "tree": "2d495752571d89989a95c1ddb57f686b2b7ae84d",
+    "full": {
+     "count": 3046,
+     "seconds": 1063.69,
+     "head": "67a00e3",
+     "date": "2026-11-15T21:13:45"
+    }
+   },
+   "reviewer": "one round (decision 138) on 5157b83: FINDINGS, 0 blocker, 3 major, 10 notes; the three majors fixed test first in 67a00e3 (both usage windows read and marked; a moved prompt's model read from the GO line, the template's WHERE YOU RUN saying so; the two tasks half an hour apart), eight notes taken in 67a00e3, two answered (S49). Full gate on 67a00e3: 3046 passed in 1063.69 s",
+   "passed": "2026-11-15"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R6",
    "spec": "docs/specs/phase-2-5.md#m-r6",
-   "status": "todo",
+   "status": "in-progress",
    "title": "The planner's check on a schedule",
-   "route": "B"
+   "route": "B",
+   "sessions": [
+    "PP7"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "id": "E4",

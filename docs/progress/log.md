@@ -1310,3 +1310,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 20:13 method M8 (session PP7, 57414fc): Before: nothing in the records said which model builds an item: docs/prompt-template.md told every session 'the model decision 294 names for these items', tools
 - 2026-11-15 20:13 pass M-R1: 57414fc, 46eae3b; full 3032 passed in 1039.34 s at 46eae3b; reviewer: one round (decision 138) on 57414fc: PASS, 0 blocker, 0 major, 8 notes; six taken in 46eae3b (the default letters held equal, a raised level on routes B and C refused by test, the refusal's wording, the header row's cause, a header naming two routes fails, the docstring), two answered (S47). Full gate on 46eae3b: 3032 passed in 1039.34 s
 - 2026-11-15 20:13 start M-R2: started in session PP7
+- 2026-11-15 20:22 gate quick: passed, 87 passed in 100.24 s, 1.9 min (run 20261115-202214742249-32816)
+- 2026-11-15 20:40 gate full: passed, 3044 passed in 1059.35 s, 17.7 min (run 20261115-204020573758-3932)
+- 2026-11-15 20:55 gate quick: passed, 110 passed in 105.21 s, 1.9 min (run 20261115-205539169103-10000)
+- 2026-11-15 21:13 gate full: passed, 3046 passed in 1063.69 s, 17.8 min (run 20261115-211345552271-18140)
+- 2026-11-15 21:14 method M9 (session PP7, 5157b83): Before: the scheduled build task's start check (tools/session_start.py, eleven stops) knew no route: its one task ran on Opus 5.5 and the instruction ended any 
+- 2026-11-15 21:14 pass M-R2: 5157b83, 67a00e3; full 3046 passed in 1063.69 s at 67a00e3; reviewer: one round (decision 138) on 5157b83: FINDINGS, 0 blocker, 3 major, 10 notes; the three majors fixed test first in 67a00e3 (both usage windows read and marked; a moved prompt's model read from the GO line, the template's WHERE YOU RUN saying so; the two tasks half an hour apart), eight notes taken in 67a00e3, two answered (S49). Full gate on 67a00e3: 3046 passed in 1063.69 s
+- 2026-11-15 21:14 start M-R6: started in session PP7
