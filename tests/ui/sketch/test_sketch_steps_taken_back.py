@@ -1,7 +1,9 @@
 """Item E5a's review, round 2 (major 3): Create, Edit and Finish Sketch are typed operations in the window too. A preview
 of each leaves the window's sketch as it is, the same editor open and the canvas unchanged; a failed batch holding one
-puts the open sketch back through the sketch controller, its grid drawn on the canvas again. Judged on the canvas's
-pixels and on which editor the controller holds."""
+puts the open sketch back through the sketch controller, its grid drawn on the canvas again, on the view it had (the
+review's round 3: a zoom made inside the sketch was lost). A previewed batch that leaves the sketch and acts outside
+it answers ok and leaves the window as it was (round 3's blocker). Judged on the canvas's pixels and on which editor
+the controller holds."""
 
 from __future__ import annotations
 
@@ -49,6 +51,13 @@ def test_a_previewed_or_failed_sketch_step_leaves_the_windows_sketch_as_it_was(w
     back = shot(qtbot, window, canvas)
     assert session.mode == "sketch" and session.active_sketch.feature is open_editor.feature and c.editor is session.active_sketch
     assert changed(back, model) > 0.01, "back in the sketch: its grid drawn again"
+    assert changed(back, inside) < 0.003, "the same view came back, the camera with it (the review's round 3, a note)"
     assert not session.batch("Fails too", [("sketch.create", {"plane": "XZ"}), FAIL]).ok
     assert session.active_sketch.feature is open_editor.feature and c.editor is session.active_sketch
     assert [f.name for f in session.document.features][-1] == open_editor.name, "no second sketch"
+    assert changed(shot(qtbot, window, canvas), inside) < 0.003, "a failed Create left the canvas on the sketch it was in"
+    # a previewed batch that leaves the sketch and acts outside it (round 3's blocker): ok, and the window untouched
+    held = session.active_sketch
+    assert session.batch("Preview", [("sketch.finish", {}), ("sketch.create", {"plane": "XZ"}), ("sketch.finish", {})], preview=True).ok
+    assert session.active_sketch is held and c.editor is held and session.mode == "sketch"
+    assert changed(shot(qtbot, window, canvas), inside) < 0.003, "a previewed batch changed the canvas"

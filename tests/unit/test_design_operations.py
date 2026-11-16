@@ -182,6 +182,44 @@ def test_a_taken_back_create_edit_or_finish_leaves_the_open_sketch_as_it_was(ses
     assert [f.name for f in session.document.features] == ["Sketch1"] and session.active_sketch.feature is session.document.features[0]
 
 
+def test_a_previewed_batch_that_opens_or_leaves_a_sketch_gives_what_its_commit_gives(session):
+    """The review's round 3 (decision 323), a blocker: a preview is the exact result (E3a), so a step after Create,
+    Edit or Finish Sketch in a previewed batch sees open the sketch its commit would see; the preview answers ok with
+    the changed ids of the commit that follows, and the very editor that was open comes back, still hearing the
+    session."""
+    from jjcad import api
+
+    def dump() -> str:
+        return json.dumps(api.state_dump(session), sort_keys=True)
+
+    # A, from the model: Create, then Finish
+    made = [("sketch.create", {"plane": "XY"}), ("sketch.finish", {})]
+    before = dump()
+    preview = session.batch("Made", made, preview=True)
+    assert preview.ok, preview.error
+    assert dump() == before and session.mode == ""
+    kept = session.batch("Made", made)
+    assert kept.ok and kept.changed == preview.changed and session.mode == ""
+    # Edit, then Finish, from the model
+    edited, before = [("sketch.edit", {"sketch": "Sketch1"}), ("sketch.finish", {})], dump()
+    preview = session.batch("Edited", edited, preview=True)
+    assert preview.ok, preview.error
+    assert dump() == before
+    # B, inside Sketch1: Finish, then delete it
+    ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
+    editor, before = session.active_sketch, dump()
+    gone = [("sketch.finish", {}), ("feature.delete", {"name": "Sketch1"})]
+    preview = session.batch("Gone", gone, preview=True)
+    assert preview.ok, preview.error
+    assert session.active_sketch is editor and dump() == before
+    line = editor.sketch.add_line((0.0, 0.0), (40.0, 0.0)).id
+    editor.commit("Line")
+    session.do_undo()
+    assert line not in editor.sketch.entities, "the editor put back still hears the session: an undo reaches its working copy"
+    kept = session.batch("Gone", gone)
+    assert kept.ok and kept.changed == preview.changed and session.mode == "" and not session.document.features
+
+
 def test_a_run_on_given_values_is_not_what_repeat_last_repeats(session):
     """The review's major 3: a collector ends in ``invoke(id, values)``, which is not the person starting a command,
     so Repeat Last still repeats the command they started (a Line before Change Parameters' cell; the tool whose key

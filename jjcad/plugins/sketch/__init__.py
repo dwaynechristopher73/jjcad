@@ -165,15 +165,31 @@ def _open_feature(session: Session) -> SketchFeature | None:
     return getattr(editor, "feature", None)
 
 
-def _keep_way_back(session: Session) -> None:
+def _keep_way_back(session: Session, preview: bool = False) -> None:
     """The open sketch as it stands, put back if the transaction this runs in is taken back (the item's review,
     blocker 1): Create, Edit and Finish Sketch change which sketch is open, which no undo step holds, so a preview or a
-    failed batch would otherwise leave the window in a sketch that is gone, or out of one it was in."""
+    failed batch would otherwise leave the window in a sketch that is gone, or out of one it was in.
+
+    A ``preview`` opens and leaves sketches at the session alone (``_enter_bare``, ``_leave_bare``), so the steps after
+    it see the sketch its commit would see open (the review's round 3, decision 323); its way back puts the very
+    editor that was open back as the session's, silently, since the window never heard of the preview (its events are
+    dropped), and leaves the editor the preview opened, which stops hearing the session."""
     if session.active_transaction is None:
         return
     before = _open_feature(session)
+    mode, editor = session.mode, session.active_sketch
+    # the view as it stands, and the camera the open sketch keeps for its Finish: a sketch left and opened again through
+    # the controller would otherwise come back on the camera from before it was first opened (the round 3 review's note)
+    scene = getattr(session.view, "scene", None) if not preview else None
+    camera, kept_camera = (scene.save_camera() if scene is not None else None), getattr(editor, "saved_camera", None)
 
     def put_back() -> None:
+        if preview:
+            now = session.active_sketch
+            if now is not None and now is not editor:
+                now.leave()  # a bare editor of the preview's own: nobody but the session hears it
+            session.mode, session.active_sketch = mode, editor
+            return
         now = _open_feature(session)
         if now is before:
             return
@@ -181,8 +197,26 @@ def _keep_way_back(session: Session) -> None:
             _leave(session)
         if before is not None and before in session.document.features:
             _enter(session, before)
+            if kept_camera is not None:
+                session.active_sketch.saved_camera = kept_camera
+        if scene is not None and camera is not None:
+            scene.restore_camera(camera)
 
     session.outside_undo(put_back, design=False)
+
+
+def _enter_bare(session: Session, feature: SketchFeature) -> None:
+    """A preview's Create or Edit Sketch: ``feature`` opened in a bare editor at the session alone, the window's own
+    editor, camera and canvas left as they are (the preview's way back puts the session's editor back)."""
+    if session.mode == "sketch":
+        _leave_bare(session)
+    session.set_selection([])
+    session.set_mode("sketch", SketchEditor(session, feature))
+
+
+def _leave_bare(session: Session) -> None:
+    """A preview's Finish Sketch: the session leaves the sketch; the editor stays whole, for the way back."""
+    session.set_mode("")
 
 
 def _enter(session: Session, feature: SketchFeature) -> None:
@@ -217,29 +251,27 @@ def execute_create(ctx: ExecuteContext, params: dict) -> dict:
     document, plane = session.document, plane_of(str(params["plane"]))
     plane_from_params(plane, document.bodies, "The sketch")
     feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
-    _keep_way_back(session)
+    _keep_way_back(session, ctx.preview)
     session.push(AddFeature(document, feature))
-    if not ctx.preview:  # a preview says what the design would gain; the open sketch and the window stay as they are
-        _enter(session, feature)
+    # a preview opens it at the session alone, so a later step of the batch sees it open; the window stays as it is
+    (_enter_bare if ctx.preview else _enter)(session, feature)
     return {"name": feature.name}
 
 
 def execute_edit(ctx: ExecuteContext, params: dict) -> dict:
-    """Edit Sketch (item E5a): the named sketch opened for editing; as a preview, nothing (the design is unchanged and
-    the open sketch stays: the E5a review, round 2)."""
+    """Edit Sketch (item E5a): the named sketch opened for editing; as a preview, at the session alone (the E5a
+    review, rounds 2 and 3)."""
     feature = _sketch_feature(ctx.session, str(params["sketch"]))
-    if not ctx.preview:
-        _keep_way_back(ctx.session)
-        _enter(ctx.session, feature)
+    _keep_way_back(ctx.session, ctx.preview)
+    (_enter_bare if ctx.preview else _enter)(ctx.session, feature)
     return {"name": feature.name}
 
 
 def execute_finish(ctx: ExecuteContext, params: dict) -> dict:
-    """Finish Sketch (item E5a): the open sketch kept and left; as a preview, nothing."""
+    """Finish Sketch (item E5a): the open sketch kept and left; as a preview, at the session alone."""
     name = getattr(ctx.session.active_sketch, "name", "")
-    if not ctx.preview:
-        _keep_way_back(ctx.session)
-        _leave(ctx.session)
+    _keep_way_back(ctx.session, ctx.preview)
+    (_leave_bare if ctx.preview else _leave)(ctx.session)
     return {"name": name}
 
 

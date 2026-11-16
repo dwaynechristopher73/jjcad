@@ -162,7 +162,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 <!-- kb:generated start:commands/sketch -->
 #### Change Parameters (`parameters.change`)
 
-- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:447`).
+- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:479`).
 - Reached from: Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down.
 - Not repeated by Repeat Last.
 - Tooltip: User and model parameters in a table: add, rename, edit expressions and comments
@@ -171,7 +171,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Accept (`sketch.accept`)
 
-- Category Sketch; owner `sketch`; callback `accept` (`jjcad/plugins/sketch/__init__.py:266`).
+- Category Sketch; owner `sketch`; callback `accept` (`jjcad/plugins/sketch/__init__.py:298`).
 - Reached from: key Return.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `in_sketch` says so.
 - Fusion equivalent: Enter commits the value and finishes the tool (§11)
@@ -179,7 +179,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 3-Point Arc (`sketch.arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu; command line alias `A`.
 - Tooltip: Draw an arc from its two ends and a point on it
 - Sketch tool `arc.3point`: handler `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:65`), repeats until Esc or Enter; value boxes: Chord length (mm, distance).
@@ -189,7 +189,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center Point Arc (`sketch.arc.center`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu.
 - Tooltip: Draw an arc from its centre and first end; the sweep follows the cursor
 - Sketch tool `arc.center`: handler `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:217`), repeats until Esc or Enter; value boxes: Angle (deg, sweep).
@@ -199,7 +199,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Tangent Arc (`sketch.arc.tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu.
 - Tooltip: Draw an arc leaving the end of a line or an arc along it
 - Sketch tool `arc.tangent`: handler `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:379`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -209,7 +209,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Break (`sketch.break`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `BR`.
 - Tooltip: Split a curve where other curves cross it; Shift-click to add more curves
 - Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:388`), repeats until Esc or Enter; value boxes: none.
@@ -218,7 +218,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Cancel (`sketch.cancel_tool`)
 
-- Category Sketch; owner `sketch`; callback `cancel_tool` (`jjcad/plugins/sketch/__init__.py:258`).
+- Category Sketch; owner `sketch`; callback `cancel_tool` (`jjcad/plugins/sketch/__init__.py:290`).
 - Reached from: marking menu W (left) wedge, a sketch tool running.
 - Not repeated by Repeat Last; available when `tool_running` says so.
 - Tooltip: Stop the running tool and drop the entity in progress
@@ -227,7 +227,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center Diameter Circle (`sketch.circle`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Circle submenu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
 - Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1119`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
@@ -237,7 +237,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 2-Point Circle (`sketch.circle.2point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle from the two ends of a diameter
 - Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:587`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
@@ -247,7 +247,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 2-Tangent Circle (`sketch.circle.2tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
 - Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:731`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -257,7 +257,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 3-Point Circle (`sketch.circle.3point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle through three points
 - Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:624`), repeats until Esc or Enter; value boxes: none.
@@ -267,7 +267,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 3-Tangent Circle (`sketch.circle.3tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
 - Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:778`), repeats until Esc or Enter; value boxes: none.
@@ -277,7 +277,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Coincident (`sketch.constraint.coincident`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Join two points, or put a point on a curve
@@ -287,7 +287,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Collinear (`sketch.constraint.collinear`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put two lines in one line
@@ -297,7 +297,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Concentric (`sketch.constraint.concentric`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give two circles or arcs one centre
@@ -307,7 +307,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Curvature (`sketch.constraint.curvature`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end
@@ -317,7 +317,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Equal (`sketch.constraint.equal`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give the second entity the first one's length or radius
@@ -327,7 +327,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Fix/UnFix (`sketch.constraint.fix`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Pin a point or a curve where it is; the same tool on fixed geometry unpins it
@@ -337,7 +337,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Horizontal/Vertical (`sketch.constraint.horizontal_vertical`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a line, or two points, horizontal or vertical, whichever is nearer
@@ -347,7 +347,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Midpoint (`sketch.constraint.midpoint`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put a point at the middle of a line or an arc
@@ -357,7 +357,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Parallel (`sketch.constraint.parallel`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines parallel
@@ -367,7 +367,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Perpendicular (`sketch.constraint.perpendicular`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines perpendicular
@@ -377,7 +377,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Symmetry (`sketch.constraint.symmetric`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Mirror two entities about a line or a point: pick both, then the axis
@@ -387,7 +387,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Tangent (`sketch.constraint.tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a curve tangent to a line or another curve
@@ -405,7 +405,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Delete Coincident (`sketch.delete_coincident`)
 
-- Category Sketch; owner `sketch`; callback `delete_coincident` (`jjcad/plugins/sketch/__init__.py:272`).
+- Category Sketch; owner `sketch`; callback `delete_coincident` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_joint_selected`; marking menu context list, a sketch tool running when `_has_joint_selected`.
 - Not repeated by Repeat Last; available when `can_delete_coincident` says so.
 - Tooltip: Take a chain joint apart
@@ -414,7 +414,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Sketch Dimension (`sketch.dimension`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `D`; key D.
 - Tooltip: Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type
 - Sketch tool `dimension`: handler `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`), repeats until Esc or Enter; value boxes: none.
@@ -423,7 +423,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Pick Circle/Arc Center/Tangent (`sketch.dimension.center_tangent`)
 
-- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:359`).
+- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:391`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_center_tangent_label`).
 - Fusion equivalent: right-click Pick Circle/Arc Tangent or Center before the placement click (§10.1)
@@ -431,7 +431,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Diameter to centreline (`sketch.dimension.diametral`)
 
-- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:377`).
+- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:409`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_diametral_label`).
 - Fusion equivalent: right-click Diameter to centreline before the placement click (§10.1)
@@ -439,7 +439,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Driven/Driving (`sketch.dimension.driven`)
 
-- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:349`).
+- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:381`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_driven_label`).
 - Fusion equivalent: right-click Driven / Driving before the placement click (§10.1, §10.3)
@@ -447,7 +447,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Aligned (`sketch.dimension.lock_aligned`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:370`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:402`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Aligned before the placement click (§10.1)
@@ -455,7 +455,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Horizontal (`sketch.dimension.lock_horizontal`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:370`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:402`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Horizontal before the placement click (§10.1)
@@ -463,7 +463,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Vertical (`sketch.dimension.lock_vertical`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:370`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:402`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Vertical before the placement click (§10.1)
@@ -471,7 +471,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Radius/Diameter (`sketch.dimension.radius_diameter`)
 
-- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:340`).
+- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:372`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_radius_diameter_label`).
 - Fusion equivalent: right-click Radius / Diameter before the placement click (§10.1, §14.12)
@@ -488,7 +488,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Ellipse (`sketch.ellipse`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `EL`.
 - Tooltip: Draw an ellipse from its centre, an axis end and a point on it
 - Sketch tool `ellipse`: handler `EllipseTool` (`jjcad/plugins/sketch/ellipse_tools.py:62`), repeats until Esc or Enter; value boxes: stage 1: Major (mm, distance), Angle (deg, angle); stage 2: Minor (mm, distance).
@@ -515,7 +515,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Extend (`sketch.extend`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `EX`.
 - Tooltip: Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on
 - Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:340`), repeats until Esc or Enter; value boxes: none.
@@ -524,7 +524,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Fillet (`sketch.fillet`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: an icon on the row and the panel's drop-down; command line alias `F`.
 - Tooltip: Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair
 - Sketch tool `fillet`: handler `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -558,7 +558,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Line (`sketch.line`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
 - Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:639`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
@@ -567,7 +567,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Look At (`sketch.look_at`)
 
-- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:309`).
+- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:341`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Turn the camera to face the sketch plane
@@ -576,7 +576,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Mirror (`sketch.mirror`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `MI`.
 - Tooltip: Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint
 - Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:154`), repeats until Esc or Enter; value boxes: none.
@@ -593,7 +593,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Move/Copy (`sketch.move`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `M`; key M.
 - Tooltip: Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values
 - Sketch tool `move`: handler `MoveTool` (`jjcad/plugins/sketch/move_tools.py:55`), repeats until Esc or Enter; value boxes: none.
@@ -610,7 +610,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Offset (`sketch.offset`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: an icon on the row and the panel's drop-down; command line alias `O`; key O.
 - Tooltip: Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK
 - Sketch tool `offset`: handler `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:39`), repeats until Esc or Enter; value boxes: none.
@@ -636,7 +636,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### OK (`sketch.ok_tool`)
 
-- Category Sketch; owner `sketch`; callback `ok_tool` (`jjcad/plugins/sketch/__init__.py:262`).
+- Category Sketch; owner `sketch`; callback `ok_tool` (`jjcad/plugins/sketch/__init__.py:294`).
 - Reached from: marking menu E (right) wedge, a sketch tool running.
 - Not repeated by Repeat Last; available when `tool_running` says so.
 - Tooltip: End the running tool
@@ -645,7 +645,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Circular Pattern (`sketch.pattern.circular`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `ARP`.
 - Tooltip: Copy objects round a centre point, each copy tied to the original by a pattern constraint
 - Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:379`), repeats until Esc or Enter; value boxes: none.
@@ -662,7 +662,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Rectangular Pattern (`sketch.pattern.rectangular`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `AR`.
 - Tooltip: Copy objects along one or two directions, each copy tied to the original by a pattern constraint
 - Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:372`), repeats until Esc or Enter; value boxes: none.
@@ -679,7 +679,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Point (`sketch.point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
 - Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:800`), repeats until Esc or Enter; value boxes: none.
@@ -688,7 +688,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Circumscribed Polygon (`sketch.polygon`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu; command line alias `POL`.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches the middle of a side
 - Sketch tool `polygon.circumscribed`: handler `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:158`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
@@ -698,7 +698,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Edge Polygon (`sketch.polygon.edge`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu.
 - Tooltip: Draw a regular polygon from one side's two ends, then the side it goes
 - Sketch tool `polygon.edge`: handler `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:169`), repeats until Esc or Enter; value boxes: stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension).
@@ -708,7 +708,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Inscribed Polygon (`sketch.polygon.inscribed`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches a corner
 - Sketch tool `polygon.inscribed`: handler `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:163`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
@@ -718,7 +718,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 2-Point Rectangle (`sketch.rectangle`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Rectangle submenu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
 - Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:987`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
@@ -728,7 +728,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 3-Point Rectangle (`sketch.rectangle.3point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Rectangle submenu.
 - Tooltip: Draw a rectangle from a corner, the next corner (its turn) and its height
 - Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:157`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
@@ -738,7 +738,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center Rectangle (`sketch.rectangle.center`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Rectangle submenu.
 - Tooltip: Draw a rectangle from its centre and a corner, with construction diagonals and a centre point
 - Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:352`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
@@ -748,7 +748,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Scale (`sketch.scale`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `SC`.
 - Tooltip: Scale the selected entities about a point by a factor; plain-number dimensions among them follow
 - Sketch tool `scale`: handler `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`), repeats until Esc or Enter; value boxes: none.
@@ -765,7 +765,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Show Dimensions (`sketch.show_dimensions`)
 
-- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:457`).
+- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:489`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Show a sketch's dimensions outside the sketch (the Browser's right-click entry)
@@ -774,7 +774,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center to Center Slot (`sketch.slot`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu; command line alias `SLOT`.
 - Tooltip: Draw a slot from its two arc centres, then its width
 - Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:216`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
@@ -784,7 +784,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### 3-Point Arc Slot (`sketch.slot.3point_arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its two end centres and a point on its arc, then its width
 - Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:348`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
@@ -794,7 +794,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center Point Slot (`sketch.slot.center_point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its centre and one arc centre, then its width
 - Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:251`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
@@ -804,7 +804,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Center Point Arc Slot (`sketch.slot.center_point_arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its arc centre and two end centres, then its width
 - Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:404`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
@@ -814,7 +814,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Overall Slot (`sketch.slot.overall`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its two outer ends, then its width
 - Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:224`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
@@ -824,7 +824,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Fit Point Spline (`sketch.spline`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `SPL`.
 - Tooltip: Draw a spline through points; click its start to close it or the green check to finish, Enter ends
 - Sketch tool `spline`: handler `SplineTool` (`jjcad/plugins/sketch/spline_tools.py:34`), repeats until Esc or Enter; value boxes: none.
@@ -857,7 +857,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Insert Fit Point (`sketch.spline.insert_fit_point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_spline` says so.
 - Sketch tool `spline_insert`: handler `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:210`), repeats until Esc or Enter; value boxes: none.
@@ -874,7 +874,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Text (`sketch.text`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `T`.
 - Tooltip: Place text: click two opposite corners of its frame, then type it in the dialog
 - Sketch tool `text`: handler `TextTool` (`jjcad/plugins/sketch/text_tools.py:74`), repeats until Esc or Enter; value boxes: none.
@@ -907,7 +907,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Normal / Construction (`sketch.toggle_construction`)
 
-- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:279`).
+- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:311`).
 - Reached from: key X; marking menu context list, a sketch open, no tool running when `_has_entity_selected`; marking menu context list, a sketch tool running when `_has_entity_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry
@@ -916,7 +916,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Toggle Driven (`sketch.toggle_driven`)
 
-- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:395`).
+- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:427`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_dimension_selected`; marking menu context list, a sketch tool running when `_has_dimension_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so; label changes with the state (`_toggle_driven_label`).
 - Tooltip: Make the selected dimension driven (reference only, in parentheses) or driving again
@@ -925,7 +925,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Trim (`sketch.trim`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:279`).
 - Reached from: Sketch > Modify: an icon on the row and the panel's drop-down; command line alias `TR`; key T.
 - Tooltip: Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces
 - Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:249`), repeats until Esc or Enter; value boxes: none.
@@ -934,7 +934,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Sketch Palette (`view.sketch_palette`)
 
-- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:289`).
+- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:321`).
 - Reached from: App bar (right) > View: the View button's menu.
 - Not repeated by Repeat Last; available when `SketchPlugin.activate.<locals>.<lambda>` says so; a toggle; its tick reads `palette_open`.
 - Tooltip: Open or minimize the Sketch Palette while a sketch is open
