@@ -6,8 +6,8 @@ way to refuse one ("Exit with code 2 to block compaction."; read 2026-11-15): a 
 automatic one triggered before the limit is skipped and "the conversation continues uncompacted", and one triggered
 by a context-limit error already returned makes the current request fail. So a session never loses its early
 content to a summary: at worst a request fails at a full window, with everything it did already committed or on
-disk. Decision 285's lines (no new item past 60 percent of the context, a hand-off past 77 percent inside an item)
-stay the first guard, so this hook should never fire.
+disk. Decision 285's lines, as decisions 317 and 324 set them (no new item past 70 percent of the context, a hand-off
+past 90 percent inside an item), stay the first guard, so this hook should never fire.
 
 It refuses whatever its input says, an input it cannot read included: ``.claude/settings.json`` runs it for
 ``PreCompact`` alone, so being run at all means a compaction is about to happen. It reads nothing but its input and

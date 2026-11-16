@@ -723,6 +723,8 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 
 **M-R4. A lighter start.** Outcome: the context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after. Likely means: KB look-ups through `reader` (it returns the entries and line ranges that bear on the item; the session reads those ranges), command output kept in `.gate/` with its tail read, `ROADMAP.md` by its phase's lines. Failing test first: a test over the session brief (`tools/session_brief.py`) and the Read first list that fails while the brief's text is over its new size budget; the measured before and after go in the item's evidence. Guard that still holds: the reading list's content is unchanged, only how much of it enters the session; the index of `docs/kb/07-tricky-code-solutions.md` is still read whole by the session, so a known trap is never missed because a subagent left it out; the reviewer still reads the change against the SPEC.
 
+Amended 2026-11-16 (decision 325): passed on its own measured evidence by the session that builds it; the two following sessions' after-setup readings are read by the planner chat, and a reading of 8 percent or more reopens the item.
+
 ### M-R1. The route is in the records (route B)
 
 **ITEM M-R1:** Each item carries its route (B, C or F) in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes.

@@ -235,7 +235,7 @@ Build session PP10 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | Step 0: decision 323 and its edits, run 888's counts | `6a78f11` | quick: 13 passed in 10.94 s | 889 (43934859317), attempt 1, green, 2344 passed in 541.47 s, ui skipped |
 | E5a: the review's round 3 (decision 323), a blocker; S60 | `ab75438` | full: 3112 passed in 1104.28 s; screen: 767 passed in 739.84 s | 890 (43940261478), attempt 1, green, 2345 passed in 553.3 s, ui skipped |
 | E5a: the review's round 4, a blocker and a major; S61 | `1c7153d` | full: 3112 passed in 1101.33 s; screen: 767 passed in 738.6 s | 891 (43946100689), attempt 1, green, 2345 passed in 402.09 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `dd215b9` | full on its tree before the report's copy (`.gate/records`, tree `ee9e2f6`): 3112 passed in 1101.84 s; quick on the closing tree: 13 passed in 10.93 s (session PP11's setup) | 892 (43952254525), attempt 1, green, 3094 passed (headless 2345 in 610.06 s, ui 749: shard 1 253 in 571.55 s, shard 2 250 in 652.8 s, shard 3 246 in 434.91 s), read by session PP11 with `tools/run_count.py` |
 
 ## Next step
 
