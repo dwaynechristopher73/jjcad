@@ -184,8 +184,12 @@ def route_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
     if header.startswith(GENERATED) or found:
         want = kinds[0] if len(kinds) == 1 else (None if ids else (routes.DEFAULT, routes.ROUTES[routes.DEFAULT].effort))
         guard = parts.get("WHERE YOU RUN", "")
-        if want is None:
+        if problems:
+            rows.append(Row(HEADER_ROUTE_ROW, False, f"an item's route or level is refused: {problems[0]}"))
+        elif want is None:
             rows.append(Row(HEADER_ROUTE_ROW, False, "the items are of more than one route or level"))
+        elif len(routes.HEADER_ROUTE.findall(header)) > 1:  # the first is the one read: a second, added by hand, would pass unread
+            rows.append(Row(HEADER_ROUTE_ROW, False, f"the header names {len(routes.HEADER_ROUTE.findall(header))} routes; it names one"))
         else:
             route, effort = want
             model = routes.ROUTES[route].model

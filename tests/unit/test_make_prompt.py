@@ -524,7 +524,10 @@ def test_a_route_its_spec_heading_does_not_name_or_no_route_at_all_is_refused(tm
     for fields, words in (
         ({"route": "A"}, "M-C has route 'A': a route is B, C or F"),
         ({"route": "F", "effort": "high"}, "M-C's raised level high carries no reason"),
-        ({"route": "F", "effort": "low", "effort_reason": "x"}, "M-C carries effort 'low' on route F: only a route F item's level is raised, to high or xhigh"),
+        ({"route": "F", "effort": "low", "effort_reason": "x"}, "M-C carries effort 'low' on route F: a level is raised on route F only, and only to high or xhigh"),
+        ({"route": "F", "effort": "medium", "effort_reason": "x"}, "route F runs at medium with no effort in its entry"),
+        ({"route": "B", "effort": "high", "effort_reason": "x"}, "M-C carries effort 'high' on route B: a level is raised on route F only"),
+        ({"route": "C", "effort": "xhigh", "effort_reason": "x"}, "M-C carries effort 'xhigh' on route C: a level is raised on route F only"),
     ):
         set_items(repo, **{"M-C": fields})
         with pytest.raises(make_prompt.PromptError, match=words):
@@ -557,6 +560,13 @@ def test_the_linter_fails_a_prompt_that_mixes_routes_or_names_another_route_in_i
         assert failed(text.replace("| Route B: /model claude-opus-5-5, /effort xhigh |", header), repo) == wanted, header
     guard = text.replace("Opus 5.5 (`claude-opus-5-5`) at effort xhigh", "Fable 5.2 (`claude-fable-5-2`) at effort medium")
     assert row in failed(guard, repo)
+    route_part = "| Route B: /model claude-opus-5-5, /effort xhigh |"
+    second = text.replace(route_part, route_part + " Route F: /model claude-fable-5-2, /effort medium |")  # read first, a second passed unread
+    assert failed(second, repo) == [row]
+    set_items(repo, **{"M-C": {"route": "Q"}})  # an item the linter cannot place: the header row names that cause
+    detail = next(r.detail for r in lint_prompt.lint(text, recorded, repo) if r.claim == row)
+    assert detail.startswith("an item's route or level is refused: M-C has route 'Q'"), detail
+    set_items(repo, **{"M-C": {"route": "B"}})
     hand = "[From: the planner chat]\n" + "\n".join(text.splitlines()[1:])  # a hand-written prompt: the mix still fails
     assert "BUILD ITEMS of one route" in failed(hand.replace("ITEM M-D:", "ITEM M-E: by hand.\nITEM M-D:"), repo)
     assert row not in failed(hand, repo)

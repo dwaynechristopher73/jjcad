@@ -317,6 +317,7 @@ def test_the_committed_open_items_carry_their_route_as_their_spec_headings_do():
     sys.path.insert(0, str(ROOT / "tools"))
     import routes  # noqa: PLC0415 - tools/ is not a package
 
+    assert items.ROUTE_DEFAULT == routes.DEFAULT, "items.py keeps the default route's letter of its own (S46 (a)); it is routes.py's"
     data = json.loads((ROOT / items.ITEMS).read_text(encoding="utf-8"))
     open_items = [item for item in data["items"] if item["status"] != "passed"]
     assert open_items and all(item.get("route") in routes.ROUTES for item in open_items), [i["id"] for i in open_items if i.get("route") not in routes.ROUTES]

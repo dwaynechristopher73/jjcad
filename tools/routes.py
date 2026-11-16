@@ -11,7 +11,8 @@
 An item carries its route in ``docs/progress/items.json`` (``"route": "F"``) and in its SPEC heading
 (``### E4. Permission classes (route F)``; a heading with none reads B); the two agree or ``tools/make_prompt.py``
 refuses. A prompt holds items of one route at one level, and its header names them for Dwayne as
-``| Route F: /model claude-fable-5-2, /effort medium |``, which ``tools/lint_prompt.py`` and the start check read.
+``| Route F: /model claude-fable-5-2, /effort medium |``, which ``tools/lint_prompt.py`` reads (and, from item M-R2,
+the start check); a header holds one such part.
 Standard library only.
 """
 
@@ -36,7 +37,7 @@ ROUTES = {
 DEFAULT = "B"
 RAISED = {"F": ("high", "xhigh")}  # decision 318: only a Fable item's level is raised, one step after a blocker or two majors
 HEADING_ROUTE = re.compile(r"\(route ([A-Za-z])\)\s*$")
-HEADER_ROUTE = re.compile(r"\| Route (?P<route>[A-Za-z]): /model (?P<model>[\w.-]+), /effort (?P<effort>\w+) \|")
+HEADER_ROUTE = re.compile(r"\| Route (?P<route>[A-Za-z]): /model (?P<model>[\w.-]+), /effort (?P<effort>\w+) (?=\|)")  # the closing bar is the next part's
 
 
 class RouteError(ValueError):
@@ -59,7 +60,8 @@ def item_effort(item: dict) -> str:
         return ROUTES[route].effort
     if effort not in RAISED.get(route, ()):
         raise RouteError(
-            f"{item.get('id', '?')} carries effort {effort!r} on route {route}: only a route F item's level is raised, to high or xhigh (decision 318)"
+            f"{item.get('id', '?')} carries effort {effort!r} on route {route}: a level is raised on route F only, and only to high or xhigh"
+            f" (decision 318); route {route} runs at {ROUTES[route].effort} with no effort in its entry"
         )
     if not str(item.get("effort_reason") or "").strip():
         raise RouteError(f"{item.get('id', '?')}'s raised level {effort} carries no reason (decision 318: a blocker or two majors on the item)")
