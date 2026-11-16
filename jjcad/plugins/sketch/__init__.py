@@ -191,14 +191,15 @@ def _keep_way_back(session: Session, preview: bool = False) -> None:
             session.mode, session.active_sketch = mode, editor
             return
         now = _open_feature(session)
-        if now is before:
-            return
-        if now is not None:
-            _leave(session)
-        if before is not None and before in session.document.features:
-            _enter(session, before)
-            if kept_camera is not None:
-                session.active_sketch.saved_camera = kept_camera
+        if now is not before:
+            if now is not None:
+                _leave(session)
+            if before is not None and before in session.document.features:
+                _enter(session, before)
+                if kept_camera is not None:
+                    session.active_sketch.saved_camera = kept_camera
+        # every way back puts its own view back, a step that changed no sketch too: they run newest first, so the
+        # first step's, the view the transaction started on, is the last put back (the review's round 4, blocker)
         if scene is not None and camera is not None:
             scene.restore_camera(camera)
 
@@ -207,7 +208,10 @@ def _keep_way_back(session: Session, preview: bool = False) -> None:
 
 def _enter_bare(session: Session, feature: SketchFeature) -> None:
     """A preview's Create or Edit Sketch: ``feature`` opened in a bare editor at the session alone, the window's own
-    editor, camera and canvas left as they are (the preview's way back puts the session's editor back)."""
+    editor, camera and canvas left as they are (the preview's way back puts the session's editor back). The sketch
+    already open keeps its editor, as the controller keeps it (the review's round 4, a note)."""
+    if session.mode == "sketch" and getattr(session.active_sketch, "feature", None) is feature:
+        return
     if session.mode == "sketch":
         _leave_bare(session)
     session.set_selection([])
@@ -226,6 +230,8 @@ def _enter(session: Session, feature: SketchFeature) -> None:
     if session.view is not None:
         ctl.controller(session).enter(feature)
         return
+    if session.mode == "sketch" and getattr(session.active_sketch, "feature", None) is feature:
+        return  # the sketch already open keeps its editor, as the controller keeps it (the E5a review, round 4)
     if session.mode == "sketch":
         _leave(session)
     editor = SketchEditor(session, feature)

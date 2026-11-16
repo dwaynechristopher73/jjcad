@@ -192,19 +192,30 @@ def test_a_previewed_batch_that_opens_or_leaves_a_sketch_gives_what_its_commit_g
     def dump() -> str:
         return json.dumps(api.state_dump(session), sort_keys=True)
 
-    # A, from the model: Create, then Finish
+    # A, from the model: Create, then Finish; the editor a preview opened stops hearing the session (round 4, a note)
     made = [("sketch.create", {"plane": "XY"}), ("sketch.finish", {})]
-    before = dump()
+    before, listeners = dump(), len(session._listeners)
     preview = session.batch("Made", made, preview=True)
     assert preview.ok, preview.error
-    assert dump() == before and session.mode == ""
+    assert dump() == before and session.mode == "" and len(session._listeners) == listeners
     kept = session.batch("Made", made)
     assert kept.ok and kept.changed == preview.changed and session.mode == ""
     # Edit, then Finish, from the model
-    edited, before = [("sketch.edit", {"sketch": "Sketch1"}), ("sketch.finish", {})], dump()
+    edited, before, listeners = [("sketch.edit", {"sketch": "Sketch1"}), ("sketch.finish", {})], dump(), len(session._listeners)
     preview = session.batch("Edited", edited, preview=True)
     assert preview.ok, preview.error
-    assert dump() == before
+    assert dump() == before and len(session._listeners) == listeners
+    kept = session.batch("Edited", edited)
+    assert kept.ok and kept.changed == preview.changed
+    # Edit Sketch on the sketch already open keeps its editor, as the window's controller does, previewed or not
+    ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
+    editor = session.active_sketch
+    with session.transaction("Again", preview=True):
+        ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
+        assert session.active_sketch is editor, "a preview's Edit of the open sketch kept its editor"
+    ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
+    assert session.active_sketch is editor, "Edit of the open sketch kept its editor"
+    ok(session.execute("sketch.finish", {}))
     # B, inside Sketch1: Finish, then delete it
     ok(session.execute("sketch.edit", {"sketch": "Sketch1"}))
     editor, before = session.active_sketch, dump()

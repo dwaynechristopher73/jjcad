@@ -38,6 +38,9 @@ def test_a_previewed_or_failed_sketch_step_leaves_the_windows_sketch_as_it_was(w
     assert session.execute("sketch.create", {"plane": "XY"}, preview=True).ok
     assert session.mode == "" and c.editor is None and session.active_sketch is None
     assert changed(shot(qtbot, window, canvas), model) < 0.003, "a preview drew no sketch and no grid"
+    # a failed batch that makes a sketch and finishes it: back on the view it started from (the review's round 4, blocker)
+    assert not session.batch("Made, then failed", [("sketch.create", {"plane": "XZ"}), ("sketch.finish", {}), FAIL]).ok
+    assert session.mode == "" and changed(shot(qtbot, window, canvas), model) < 0.003, "a failed batch left the view turned"
     start_sketch_on_xy(qtbot, canvas, session)  # by a real pick on the XY plane
     open_editor = session.active_sketch
     inside = shot(qtbot, window, canvas)
@@ -56,8 +59,14 @@ def test_a_previewed_or_failed_sketch_step_leaves_the_windows_sketch_as_it_was(w
     assert session.active_sketch.feature is open_editor.feature and c.editor is session.active_sketch
     assert [f.name for f in session.document.features][-1] == open_editor.name, "no second sketch"
     assert changed(shot(qtbot, window, canvas), inside) < 0.003, "a failed Create left the canvas on the sketch it was in"
-    # a previewed batch that leaves the sketch and acts outside it (round 3's blocker): ok, and the window untouched
+    # a previewed batch that leaves the sketch and deletes it (round 3's blocker): ok, and the window untouched
     held = session.active_sketch
-    assert session.batch("Preview", [("sketch.finish", {}), ("sketch.create", {"plane": "XZ"}), ("sketch.finish", {})], preview=True).ok
+    assert session.batch("Preview", [("sketch.finish", {}), ("feature.delete", {"name": open_editor.name})], preview=True).ok
     assert session.active_sketch is held and c.editor is held and session.mode == "sketch"
     assert changed(shot(qtbot, window, canvas), inside) < 0.003, "a previewed batch changed the canvas"
+    # from inside the sketch, a batch that makes another, finishes it and fails: Finish Sketch afterwards turns the view
+    # back to the model's, the camera the sketch kept from before it was opened (round 4, major 2)
+    assert not session.batch("Another, then failed", [("sketch.create", {"plane": "XZ"}), ("sketch.finish", {}), FAIL]).ok
+    assert changed(shot(qtbot, window, canvas), inside) < 0.003, "the view inside the sketch came back"
+    session.invoke("sketch.finish")
+    assert session.mode == "" and changed(shot(qtbot, window, canvas), model) < 0.003, "Finish went back to the model's view"
