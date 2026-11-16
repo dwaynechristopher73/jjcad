@@ -1337,3 +1337,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 05:12 gate full: passed, 3083 passed in 1087.45 s, 20.1 min (1.9 min of it the idle-input wait) (run 20261116-051217378157-37548)
 - 2026-11-16 05:13 pass E4: 5cd36b7, 74f1241, 4173066; full 3083 passed in 1087.45 s at 74f1241; reviewer: One round: 0 blockers, 3 majors, 13 notes. Major 2 (a failed at_risk or question escaped execute) and major 3 (a machine command's refusal hidden behind another check) fixed test first in 4173066; major 1 (an unclassed add-on refused at load in a minor release, rule 7) settled in S54 and the KB, for the planner chat to confirm. Seven notes taken in 4173066, six answered in S54.
 - 2026-11-16 05:13 start E1b: started in session PP8
+- 2026-11-16 05:39 gate quick: failed, 1755 passed in 887.1 s, 1 failed, 1747 passed in 880.67s (0:14:40), 15.0 min (run 20261116-053944347830-38664)
+- 2026-11-16 05:59 gate full: passed, 3093 passed in 1095.12 s, 18.3 min (run 20261116-055912648762-33924)
+- 2026-11-16 06:36 gate full: passed, 3096 passed in 1089.14 s, 18.2 min (run 20261116-063622040637-36312)
+- 2026-11-16 06:49 gate screen: passed, 765 passed in 734.93 s, 12.3 min (run 20261116-064902157066-37660)
+- 2026-11-16 06:49 pass E1b: 51e4574, 0f01129; full 3096 passed in 1089.14 s at 51e4574; reviewer: One round: PASS, 0 blockers, 0 majors, 14 notes. Nine notes taken in 0f01129 (three with tests seen failing first), five answered in S56.

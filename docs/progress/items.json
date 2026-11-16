@@ -3891,13 +3891,34 @@
    "chunk": "phase-2-5",
    "title": "One way in, and the list of edits made outside execute",
    "spec": "docs/specs/phase-2-5.md#e1b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP8"
    ],
    "started": "2026-11-16",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "51e4574",
+    "0f01129"
+   ],
+   "gate": {
+    "tree": "025fbe5f5c232b0c988936e4d2a0411210bf228e",
+    "full": {
+     "count": 3096,
+     "seconds": 1089.14,
+     "head": "51e4574",
+     "date": "2026-11-16T06:36:22"
+    },
+    "screen": {
+     "count": 765,
+     "seconds": 734.93,
+     "head": "0f01129",
+     "date": "2026-11-16T06:49:02"
+    }
+   },
+   "reviewer": "One round: PASS, 0 blockers, 0 majors, 14 notes. Nine notes taken in 0f01129 (three with tests seen failing first), five answered in S56.",
+   "passed": "2026-11-16"
   },
   {
    "id": "E5a",
