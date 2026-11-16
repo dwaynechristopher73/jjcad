@@ -53,7 +53,7 @@ A build session may not change these; only Dwayne changes them, by a numbered de
 4. **Stable element names.** Faces, edges and vertices get persistent IDs from OCCT history maps; downstream features reference those IDs, never raw indices; tested in every phase.
 5. **Validate every feature result** with `BRepCheck_Analyzer`; on failure retry with adjusted tolerance, then report a clear error. Never commit invalid geometry to the document.
 6. **Versioned file format.** Any schema change bumps `schema_version` and adds `migrate_vN_to_vN+1` with a test that opens an older sample file.
-7. **Versioned plugin and post-processor APIs.** Semantic versioning; deprecate for one major version before removing.
+7. **Versioned plugin and post-processor APIs.** Semantic versioning; deprecate for one major version before removing. (decision 322: the refusal, from API 1.24, of an add-on that leaves a command without a permission class is the one exception.)
 8. **All commands are undoable** through the command pattern.
 9. **Units.** Lengths stored in millimetres; displayed in inches or millimetres per document setting.
 10. **Untrusted imports** (STEP, outside mesh files) are validated and healed in a subprocess.
@@ -93,4 +93,4 @@ The UI and test rules load with `tests/ui/**`, `jjcad/ui/**` and `jjcad/plugins/
 
 - Personal use, so LGPL and GPL libraries are acceptable; PySide6 is LGPLv3, kept dynamically linked. Superseded 2026-11-04: see the licensing firewall below (decision 196).
 - For nesting, reuse only MIT-licensed SVGnest or legacy Deepnest code; the newer deepnest-next repository is AGPL. Superseded 2026-11-04: see the licensing firewall below (decision 196).
-- The licensing firewall (decision 196, Dwayne, 2026-11-04): the core and the public API are own code plus permissive or LGPL libraries (PySide6 is LGPLv3, kept dynamically linked); GPL and AGPL tools (slicers, SolveSpace libslvs, FEA solvers such as CalculiX, Gmsh, OpenMVS, CAMotics, deepnest-next, KiCad, Blender) run only as separate processes with a file or socket contract, never imported into the process; MPL-2.0 libraries are allowed in-process as is (jagua-rs); a Blender add-on carries its own GPL licence file; held by Phase 2.5 item E16's test.
+- The licensing firewall (decision 196, Dwayne, 2026-11-04): the core and the public API are own code plus permissive or LGPL libraries (PySide6 is LGPLv3, kept dynamically linked); GPL and AGPL tools (slicers, SolveSpace libslvs, FEA solvers such as CalculiX, Gmsh, OpenMVS, CAMotics, deepnest-next, KiCad, Blender) run only as separate processes with a file or socket contract, never imported into the process; MPL-2.0 libraries are allowed in-process as is (jagua-rs); a Blender add-on carries its own GPL licence file (no Blender add-on is built: decision 320); held by Phase 2.5 item E16's test.

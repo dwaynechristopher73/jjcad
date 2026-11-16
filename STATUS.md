@@ -212,7 +212,7 @@ Build session PP8 (Fable 5.2: `claude-fable-5-2`, at effort medium, both read fr
 | E4: the review's three majors and seven notes; S54 | `4173066` | full: 3083 passed in 1087.45 s | 880 (43846804267), attempt 1, green, 2321 passed in 449.72 s, ui skipped |
 | E1b: one way in, the counted list; S55 | `51e4574` | full: 3093 passed in 1095.12 s | 881 (43853741848), attempt 1, green, 2328 passed in 314.63 s, ui skipped |
 | E1b: the review's nine notes; S56 | `0f01129` | full: 3096 passed in 1089.14 s; screen: 765 passed in 734.93 s | 882 (43859277168), attempt 1, green, 2331 passed in 578.53 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `95c46d4` | full on its tree before the report's copy (`.gate/records`, tree `356f628`): 3096 passed in 1100.83 s; quick on the closing tree | 883 (43873603107), attempt 1, green, 3078 passed (headless 2331 in 571.69 s, ui 747: shard 1 248 in 662.11 s, shard 2 253 in 531.24 s, shard 3 246 in 448.74 s), read by session PP9 with `tools/run_count.py` |
 
 ## Next step
 

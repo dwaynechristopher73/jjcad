@@ -430,15 +430,15 @@ Hands-on script steps: written with the phase's plan (decision 181).
 ### Phase 12: Companion links
 | Need | Program | Handoff |
 |---|---|---|
-| Photoreal rendering | Blender | Export mesh with materials, open in Blender. Superseded 2026-11-04: see "The Blender bridge" below |
-| Organic sculpting | Blender | Round trip: mesh out, mesh back in as a body. Superseded 2026-11-04: see "The Blender bridge" below |
+| Photoreal rendering | Blender | Export mesh with materials, open in Blender. Superseded 2026-11-04: see "The Blender bridge" below. Superseded 2026-11-16 (decision 320): Blender is outside JJ CAD's scope; render and organic shapes are done in Blender outside JJ CAD on exported files |
+| Organic sculpting | Blender | Round trip: mesh out, mesh back in as a body. Superseded 2026-11-04: see "The Blender bridge" below. Superseded 2026-11-16 (decision 320): Blender is outside JJ CAD's scope; render and organic shapes are done in Blender outside JJ CAD on exported files |
 | Electronics | KiCad | Import board STEP into an assembly; export enclosure outline to KiCad. Superseded 2026-11-04: see "Electronics" below |
 | Version history | Git | Hidden behind a Versions panel |
 | Machine control | JJ Control | The `.jjjob` package by file or local API (decision 252) |
 
 **JJ Control (decisions 251 and 256):** a companion built by us, the machine sender and operator screen; JJ CAD's thin Machines panel (an add-on on Phase 2.5's E12 manifest) shows the machines JJ Control knows and their state, with Send to JJ Control and Open in JJ Control; JJ CAD never opens a serial port or a machine socket.
 
-**The Blender bridge (scope decision S1, scope-blender-electronics-cloud.md, 2026-10-25).** A JJ CAD add-on inside Blender giving it a "JJ Organic" workspace; a local socket; send a body as a mesh, pull the mesh back as a body; background renders and turntables; an optional MCP so an assistant can script Blender; the add-on carries its own GPL licence file; no Blender inside JJ CAD.
+**The Blender bridge (scope decision S1, scope-blender-electronics-cloud.md, 2026-10-25).** A JJ CAD add-on inside Blender giving it a "JJ Organic" workspace; a local socket; send a body as a mesh, pull the mesh back as a body; background renders and turntables; an optional MCP so an assistant can script Blender; the add-on carries its own GPL licence file; no Blender inside JJ CAD. Superseded 2026-11-16 (decision 320): Blender is outside JJ CAD's scope; render and organic shapes are done in Blender outside JJ CAD on exported files; no bridge, no add-on inside Blender, no "JJ Organic" workspace and no GPL add-on licence file are built.
 
 **Electronics (scope decision S2, 2026-10-25), after Phase 6.** 12a: the sketch outline and holes written to .kicad_pcb by a thin S-expression writer of our own (Edge.Cuts, mounting holes), the board's STEP back into the assembly, a render preview through kicad-cli, a sketch-point to footprint map for re-sync. 12b: kicad-python over KiCad's IPC API (a dependency decision for Dwayne at its planning), Edge.Cuts live, part positions both ways, out-of-sync markers; never the old in-process pcbnew module. 12c: a JJ CAD electronics browser, a device library with vendor part search, a guided new-board wizard, one-click fab outputs through KiCad's batch jobs, SPICE and ERC through KiCad; KiCad's editors open from JJ CAD and are never re-implemented.
 
@@ -472,13 +472,13 @@ Hands-on script steps: written with the phase's plan (decision 181).
 | Simulation lite | linear static, modal and thermal through Gmsh and CalculiX in a worker | Phase 9 part 1 (it leans on Phase 5) |
 | KiCad bridge | Phase 12's electronics as a pack, the front door in 12c | Phase 6 |
 | Scan-to-part | adapters for PLY, OBJ, STL, 3MF and E57 with units and scale confidence; XYZ, PTS and ASC point lists with a units and axis-order prompt (decision 217 rule 2, P56); Open3D clean-up, Manifold repair, RANSAC primitive fitting; the measured error recorded in the manifest; the hide scan into the nesting container; Open3D and COLMAP as dependency decisions for Dwayne at the pack's planning | Phase 9 part 1 (it leans on Phase 5) |
-| Render | Blender Cycles in the background over the bridge; an in-app preview render as an option | Phase 12 |
+| Render | Blender Cycles in the background over the bridge; an in-app preview render as an option. Superseded 2026-11-16 (decision 320): Blender is outside JJ CAD's scope; render and organic shapes are done in Blender outside JJ CAD on exported files; the in-app preview render stays as this row has it | Phase 12 |
 
 ---
 
 ## Out of scope
 
-- Fusion's T-spline Form workspace (Blender covers organic shapes)
+- Fusion's T-spline Form workspace (Blender covers organic shapes). Superseded 2026-11-16 (decision 320): Blender is outside JJ CAD's scope; render and organic shapes are done in Blender outside JJ CAD on exported files.
 - Cloud collaboration (local Git versions instead)
 - Running existing Fusion 360 or FreeCAD add-ins (different internal APIs)
 
