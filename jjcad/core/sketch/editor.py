@@ -292,7 +292,9 @@ class SketchEditor:
 
     def revert(self) -> None:
         """Drop uncommitted changes to the working copy (a cancelled tool, a transaction taken back): the working copy
-        and the kept ids (``_keep_ids``) as the design keeps them now."""
+        and the kept ids (``_keep_ids``) as the design holds them now. A d-number a window tool took outside any
+        transaction for an edit it then refused (Offset's two sides) stays held; items E5c and E5d make those tools
+        typed operations, whose failed transactions put the counters back."""
         self.sketch = Sketch.from_params(self.feature.params)
         self._keep_ids()
         self.report = self._word(solve_sketch(self.sketch))

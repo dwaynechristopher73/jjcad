@@ -96,7 +96,9 @@ def test_a_place_on_a_curve_and_a_handle_that_names_nothing(session):
     assert constraints(sketch_of(session), b) == [("coincident", (f"{b}.start", a), True)]
     error = refused(session, "sketch.line", {"points": [{"joins": "L99.end"}, at(5, 5)]}, "handle.gone")
     assert "L99.end" in error.message and error.params == ("points",)
-    refused(session, "sketch.line", {"points": [{"on": "L99", "at": [1.0, 1.0]}, at(5, 5)]}, "handle.gone")
+    assert refused(session, "sketch.line", {"points": [{"on": "L99", "at": [1.0, 1.0]}, at(5, 5)]}, "handle.gone").ids == ("L99",)
+    snapped = {"at": [1.0, 1.0], "snap": "intersection", "refs": [a, "L98"]}
+    assert refused(session, "sketch.line", {"points": [snapped, at(5, 5)]}, "handle.gone").ids == ("L98",)
     refused(session, "sketch.line", {"points": [at(0, 0)]}, "command.params.invalid")
     error = refused(session, "sketch.line", {"points": [at(0, 0), at(10, 0)], "values": {"length": "nonsense"}}, "command.params.invalid")
     assert error.params == ("values",) and "Length" in error.message
@@ -270,11 +272,15 @@ def test_a_preview_and_a_failed_batch_leave_the_sketch_and_its_working_copy(sess
     open sketch's working copy reads it again: the commit that follows a preview names what the preview named (the
     E5b review's blocker), and the line after a failed batch is L1."""
     editor = session.active_sketch
-    before, message = editor.sketch.to_params(), editor.message
+    before = editor.sketch.to_params()
+    editor.message, editor.tool_words = "Words shown before", "A tool's words"
     rectangle = {"points": [at(0, 0), at(30, 20)]}
     preview = session.execute("sketch.rectangle", rectangle, preview=True)
     assert preview.ok and preview.value["added"] == ["L1", "L2", "L3", "L4"]
-    assert editor.feature.params == before == editor.sketch.to_params() and editor.message == message
+    assert editor.feature.params == before == editor.sketch.to_params()
+    assert (editor.message, editor.tool_words) == ("Words shown before", "A tool's words")  # the commit's words went with it
+    refused_text = session.execute("sketch.text", {"points": [at(0, 0), at(30, 10)], "text": " ", "height": "5"}, preview=True)
+    assert not refused_text.ok and (editor.message, editor.tool_words) == ("Words shown before", "A tool's words")  # place_text's refusal too
     assert run(session, "sketch.rectangle", rectangle)["added"] == preview.value["added"]
     session.execute("edit.undo").unwrap()
     failed = session.batch("Two", [("sketch.line", {"points": [at(0, 0), at(10, 0)]}), ("sketch.line", {"points": [{"joins": "L42.end"}, at(1, 1)]})])
