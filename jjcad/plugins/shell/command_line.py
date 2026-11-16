@@ -164,7 +164,7 @@ class CommandLine(QWidget):
         tool = self._running_tool()
         if typed.kind == "empty":
             if tool is not None:
-                editor.enter()  # Enter inside the running tool
+                run_safely(self.session, "sketch.accept", self)  # Enter inside the running tool, through the one way in (item E1b)
             elif self.session.last_command:
                 self._run(self.session.last_command)
             else:

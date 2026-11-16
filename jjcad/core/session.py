@@ -212,8 +212,9 @@ class Session:
         spec = self.registry.command(command_id)
         if spec.permission == "machine":
             self._class_refuses(spec)
-        self._refuse_unavailable(spec, self._named(spec, args, kwargs))
-        if self._class_refuses(spec):
+        named = self._named(spec, args, kwargs)
+        self._refuse_unavailable(spec, named)
+        if self._class_refuses(spec, named):  # the class's question is asked of the values the command will run on
             return None
         return self.registry.run_command(command_id, self, *args, **kwargs)
 
@@ -269,9 +270,9 @@ class Session:
         if spec.permission == "machine":  # judged before whether it applies: its refusal is never hidden (item E4)
             self._class_refuses(spec)
         typed = params is not None and spec.execute is not None  # runs through execute, which checks what it needs itself
-        if not typed:
+        if not typed:  # the typed way keeps its own order: the values against the schema, what it needs, whether it applies
             self._refuse_without_view(spec)
-        self._refuse_unavailable(spec, params)
+            self._refuse_unavailable(spec, params)
         if spec.repeatable:
             self.last_command = command_id
         starting = getattr(self.ui, "command_starting", None)

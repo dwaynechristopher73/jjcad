@@ -240,8 +240,13 @@ class CommandSpec:
             return True, ""
         try:
             code = getattr(getattr(self.enabled, "__func__", self.enabled), "__code__", None)
-            takes_values = code is not None and "params" in code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
-            result = self.enabled(session, params=params) if takes_values else self.enabled(session)
+            named = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount] if code is not None else ()
+            if code is not None and "params" in named[: code.co_posonlyargcount]:
+                result = self.enabled(session, params)  # positional-only: handed in its place
+            elif "params" in named:
+                result = self.enabled(session, params=params)
+            else:
+                result = self.enabled(session)
         except Exception as exc:  # noqa: BLE001 - a broken check must not take the menu down
             return False, f"{self.label} cannot be checked: {exc}"
         if result is True:

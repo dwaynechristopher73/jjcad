@@ -15,7 +15,14 @@ What is counted, by an ``ast`` walk over ``jjcad/``:
 
 What is not counted: a call inside a function that is a registered command's ``execute`` (read from the registry
 with the built-in plugins loaded), and the mechanism itself (``MECHANISM``: the session, the undo stack and the
-sketch editor are what an ``execute`` calls)."""
+sketch editor are what an ``execute`` calls).
+
+What the walk cannot see, since it reads names and not types (the item's review, note 6): a push on an undo stack
+kept under another name (``self._undo``, ``history``), a call through a getter (``get_session().push(...)``,
+``self._editor().commit(...)``), a tool method that commits under a name other than ``commit``, and a new method
+of the session or the sketch editor that pushes by itself (the mechanism's four files are read by their reviewer,
+not by this count). The record of commands is the second guard: a step pushed outside ``execute`` is a line marked
+untyped, which the replay-parity check of every UI test counts (item E3b)."""
 
 from __future__ import annotations
 
@@ -217,6 +224,7 @@ def test_a_planted_push_outside_an_operation_is_counted_and_fails_the_comparison
     assert "commit" in committing and "set_option" in marking and "set_option" not in committing
     assert count_file(source, committing, marking=marking) == (2, 1, 1), "with no operation known, both pushes count"
     assert count_file(source, committing, {6}, marking) == (1, 1, 1), "the push inside the registered execute (line 6) is not counted"
+    assert count_tree(tmp_path, Registry()) == {"jjcad/plugins/planted/tool.py": (2, 1, 1)}, "the walk over a tree finds the planted file"
     found = {"jjcad/plugins/planted/tool.py": count_file(source, committing, {6}, marking)}
     print(f"\nthe plant: {totals(found)}")
     assert compare(found, {}) == [
@@ -237,10 +245,16 @@ ROUND_INVOKE = {
     "open_command_dialog": "a command's dialog opened round Session.invoke",
     "run": "Session.run, the deprecated way in",
     "run_command": "a command's callback called round the session",
+    "callback": "a callback called directly",
 }
 ROUND_ALLOWED = {
     ("jjcad/core/session.py", "open_command_dialog"): "Session.invoke itself",
     ("jjcad/core/session.py", "run_command"): "Session.run itself",
+    ("jjcad/core/session.py", "callback"): "Session.invoke itself",
+    ("jjcad/core/registry.py", "callback"): "Registry.run_command, which Session.run calls",
+    ("jjcad/ui/main_window.py", "callback"): "the close checks (CloseCheckSpec), not commands",
+    ("jjcad/plugins/shell/file_commands.py", "callback"): "a file opener (FileOpenerSpec), inside Open",
+    ("jjcad/ui/app.py", "callback"): "a file opener (FileOpenerSpec), for a file named at the launch",
 }
 
 
@@ -263,7 +277,15 @@ def test_nothing_in_jj_cad_starts_a_command_round_session_invoke(tmp_path):
     assert ways_round(REPO) == []
     planted = tmp_path / "jjcad"
     planted.mkdir()
-    (planted / "tool.py").write_text(
-        "def start(self):\n    self.dialog = self.session.ui.open_command_dialog('x')\n    self.session.run('view.fit')\n", encoding="utf-8"
+    source = (
+        "def start(self):\n"
+        "    self.dialog = self.session.ui.open_command_dialog('x')\n"
+        "    self.session.run('view.fit')\n"
+        "    self.session.registry.command('view.fit').callback(self.session)\n"
     )
-    assert ways_round(tmp_path) == ["jjcad/tool.py:2: a command's dialog opened round Session.invoke", "jjcad/tool.py:3: Session.run, the deprecated way in"]
+    (planted / "tool.py").write_text(source, encoding="utf-8")
+    assert ways_round(tmp_path) == [
+        "jjcad/tool.py:2: a command's dialog opened round Session.invoke",
+        "jjcad/tool.py:3: Session.run, the deprecated way in",
+        "jjcad/tool.py:4: a callback called directly",
+    ]

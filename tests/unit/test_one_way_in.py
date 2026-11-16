@@ -86,3 +86,53 @@ def test_edit_sketch_says_why_a_named_sketch_cannot_be_edited(session):
         session.invoke("sketch.edit", {"feature_name": "Nope"})
     with pytest.raises(CommandDisabled, match="^Select one sketch in the Browser to edit it$"):
         session.invoke("sketch.edit")
+
+
+def test_run_judges_the_class_with_the_values_it_is_given(session, tmp_path):
+    """The deprecated way in asks the class's question of the same values the command will run on: a write over
+    another file is refused with nobody at the window, as it is through ``execute`` (decision 307 (b))."""
+    wrote: list = []
+    PluginContext(session.registry, "planted").register_command(
+        "t.save", "Save Copy", lambda session, path=None: wrote.append(path), kind="operation", permission="external", at_risk=api.overwrites("path")
+    )
+    there = tmp_path / "there.dxf"
+    there.write_text("someone's drawing", encoding="utf-8")
+    with pytest.raises(api.CommandRefused) as refused:
+        session.run("t.save", str(there))
+    assert refused.value.error.code == "permission.needs_person" and wrote == []
+    session.run("t.save", str(tmp_path / "fresh.dxf"))
+    assert wrote == [str(tmp_path / "fresh.dxf")]
+
+
+def test_values_for_a_typed_command_are_checked_in_executes_order(session):
+    """With values and an ``execute`` the typed way's own order stands: the values against the schema first, then
+    whether the command applies, so a value of the wrong kind is told as that and never as a check that failed."""
+    PluginContext(session.registry, "planted").register_command(
+        "t.typed",
+        "Typed",
+        lambda session: None,
+        kind="operation",
+        permission="read",
+        params=NUMBER,
+        enabled=lambda session, params: True if params is None or params.get("x", 1) > 0 else "x must be above 0",
+        execute=lambda ctx, params: params["x"] * 2,
+    )
+    with pytest.raises(api.CommandRefused) as refused:
+        session.invoke("t.typed", {"x": "many"})
+    assert refused.value.error.code == "command.params.invalid"
+    with pytest.raises(api.CommandRefused) as refused:
+        session.invoke("t.typed", {"x": -4})
+    assert (refused.value.error.code, str(refused.value)) == ("command.unavailable", "x must be above 0")
+    assert session.invoke("t.typed", {"x": 4}) == 8
+
+
+def test_an_enabled_check_whose_params_is_positional_only_is_handed_the_values(session):
+    def check(session, params, /):
+        return True if (params or {}).get("x") != 13 else "13 is not taken"
+
+    seen: list = []
+    plant(session, "t.strict", lambda session, x=0: seen.append(x), enabled=check)
+    session.invoke("t.strict", {"x": 2})
+    with pytest.raises(CommandDisabled, match="^13 is not taken$"):
+        session.invoke("t.strict", {"x": 13})
+    assert seen == [2]

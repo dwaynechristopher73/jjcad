@@ -10,9 +10,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QAbstractButton, QMenu, QToolBar, QToolButton, QWidget
 
-from jjcad.api.ui import run_safely
 from jjcad.core.command_search import rank
-from tests.ui.sketch.conftest import draw_lines, editor, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import draw_lines, editor, settle, start_sketch_on_xy, toolbar_run
 
 LEFT, NONE = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 # The controls of the tool bars and the navigation bar that start no command, each with why (by the start of its name).
@@ -116,6 +115,14 @@ def status_words(window) -> str:
     return window.statusBar().currentMessage()
 
 
+def changed(a, b) -> float:
+    """The share of sampled pixels (every fourth, each way) that differ between two grabs of the same widget."""
+    if a.size() != b.size():
+        return 1.0
+    points = [(x, y) for x in range(0, a.width(), 4) for y in range(0, a.height(), 4)]
+    return sum(1 for x, y in points if a.pixel(x, y) != b.pixel(x, y)) / len(points)
+
+
 def refuse(monkeypatch, registry, command_id: str, check) -> None:
     """Give a registered command another ``enabled`` check for this test. The record is swapped in place: registering
     it again would tell the window, which builds its regions anew (the canvas with them)."""
@@ -144,13 +151,16 @@ def test_edit_sketch_from_the_browser_on_a_sketch_that_cannot_be_edited_is_refus
         qtbot.waitUntil(lambda: window.statusBar().grab().toImage() != bar, timeout=1000)  # the reason is on the screen
         timeline = window.region("timeline")
         marker = timeline.marker("Sketch1")
+        told = window.statusBar().grab().toImage()
         window.statusBar().clearMessage()
+        qtbot.waitUntil(lambda: window.statusBar().grab().toImage() != told, timeout=1000)  # the words are gone
         qtbot.mouseDClick(marker, LEFT, NONE, marker.rect().center())
         settle(qtbot, canvas)
         assert session.mode == "" and status_words(window) == reason, "the timeline's way in is checked as well"
+        qtbot.waitUntil(lambda: changed(window.statusBar().grab().toImage(), told) < 0.01, timeout=1000)  # the same words are on the screen again
         session.set_selection([])
         settle(qtbot, canvas)
-        assert canvas.grab().toImage() == before, "no sketch was entered: the view is as it was"
+        assert changed(canvas.grab().toImage(), before) < 0.02, "no sketch was entered: the view is as it was (entering turns the camera to the sketch)"
     finally:
         monkeypatch.setitem(registry._commands, "sketch.edit", spec)
     # with the command's own check back, the timeline enters the sketch though nothing is selected in the Browser
@@ -169,13 +179,15 @@ def test_a_tools_own_dialog_is_started_through_the_checked_path(window, canvas, 
     registry = session.registry
     spec = registry.command("sketch.mirror.dialog")
     refuse(monkeypatch, registry, "sketch.mirror.dialog", lambda session: "The Mirror dialog is switched off for this test")
+    quiet = window.statusBar().grab().toImage()
     try:
-        run_safely(session, "sketch.mirror", window)
+        toolbar_run(qtbot, window, "sketch.mirror")  # by real input: its icon, or its entry in the panel's drop-down
         settle(qtbot, canvas)
         assert editor(session).tool is None and not window.command_dialog_open()
         assert status_words(window) == "The Mirror dialog is switched off for this test"
+        qtbot.waitUntil(lambda: window.statusBar().grab().toImage() != quiet, timeout=1000)  # the reason is on the screen
     finally:
         monkeypatch.setitem(registry._commands, "sketch.mirror.dialog", spec)
-    run_safely(session, "sketch.mirror", window)
+    toolbar_run(qtbot, window, "sketch.mirror")
     settle(qtbot, canvas)
     assert editor(session).tool is not None and window.command_dialog_open(), "with the check back, Mirror starts with its dialog"
