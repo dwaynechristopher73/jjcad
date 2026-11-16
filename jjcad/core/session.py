@@ -70,8 +70,9 @@ class Transaction:
         self.parent: Transaction | None = None
         self._held: dict[str, Any] = {}
         self._entry: Any = None  # its line in the record of commands, in the making (item E3b)
-        # how to take back each change made inside it with no undo step of its own (``Session.outside_undo``; item E5a)
-        self._put_backs: list[Callable[[], None]] = []
+        # how to take back each change made inside it with no undo step of its own (``Session.outside_undo``; item E5a),
+        # each with whether it changes the design (True) or what stands round it (False: the open sketch, a preference)
+        self._put_backs: list[tuple[Callable[[], None], bool]] = []
 
     @property
     def previewing(self) -> bool:
@@ -143,7 +144,9 @@ class Transaction:
                 return False
             session.undo.rollback(held["mark"])
             put_backs, self._put_backs = self._put_backs, []
-            for put_back in reversed(put_backs):  # what changed outside undo inside it goes back too, the last first
+            # what changed outside undo inside it goes back too, the last first: the design's first, then what stands
+            # round it, so a sketch opened again reads its params as they are put back (the E5a review, round 2)
+            for put_back, _design in [entry for entry in reversed(put_backs) if entry[1]] + [entry for entry in reversed(put_backs) if not entry[1]]:
                 put_back()
         except Exception:
             for event in events or ["history"]:  # the design may stand part way: whoever shows it reads it again
@@ -190,8 +193,10 @@ class Session:
         self.journal = Journal()
         self.journal.start("new" if document is None else "given", self.document)
         self._held_events: list[str] | None = None  # the events kept back while a transaction is open
-        # the command a collector said the person was asked about already (``invoke``'s ``asked``; item E5a), while it runs
+        # the command a collector said the person was asked about already (``invoke``'s ``asked``; item E5a), while it runs,
+        # and, from ``run``, the values that question was about (None: any, the risk reading none of them)
         self._asked_for: str | None = None
+        self._asked_values: dict[str, Any] | None = None
 
     # -- events -----------------------------------------------------------
     def subscribe(self, callback: Callable[[str], None]) -> None:
@@ -227,11 +232,17 @@ class Session:
         self._refuse_unavailable(spec, named)
         if self._class_refuses(spec, named):  # the class's question is asked of the values the command will run on
             return None
-        held, self._asked_for = self._asked_for, command_id  # asked here: the callback's own typed run asks no more
+        # Asked here: the callback's own typed run of the same command is not asked again, but only about what was
+        # judged (the E5a review's round 2, blocker 1): a command whose risk reads its values passes the question on for
+        # those values alone, so a path a collector finds later (a dialog's name, .jjcad added) is judged again.
+        reads = isinstance(getattr(spec.at_risk, "param", None), str)
+        held = (self._asked_for, self._asked_values)
+        self._asked_for = command_id if (named is not None or not reads) else None
+        self._asked_values = named if reads else None
         try:
             return self.registry.run_command(command_id, self, *args, **kwargs)
         finally:
-            self._asked_for = held
+            self._asked_for, self._asked_values = held
 
     def _refuse_unavailable(self, spec: Any, params: dict[str, Any] | None) -> None:
         """``CommandDisabled`` with the reason when the command's ``enabled`` check says it does not apply, on
@@ -318,8 +329,9 @@ class Session:
         if params is not None:  # the values are given: nothing is collected
             if spec.execute is None:
                 return spec.callback(self, **params)
-            # asked by the collector, or by the ``run`` whose callback this is (the E5a review's note 2)
-            held, self._asked_for = self._asked_for, (command_id if asked or self._asked_for == command_id else None)
+            # asked by the collector, or by the ``run`` whose callback this is about these very values (the E5a review)
+            inherited = self._asked_for == command_id and (self._asked_values is None or self._asked_values == params)
+            held, self._asked_for = self._asked_for, (command_id if asked or inherited else None)
             try:
                 result = self.execute(command_id, params)
             finally:
@@ -434,7 +446,7 @@ class Session:
         transaction leaves nothing of itself behind. With ``design`` the design is marked changed, as ``mark_dirty``
         marks it; a preference is JJ CAD's own and changes no design."""
         if self.active_transaction is not None:
-            self.active_transaction._put_backs.append(put_back)
+            self.active_transaction._put_backs.append((put_back, design))
         if design:
             self.mark_dirty()
 

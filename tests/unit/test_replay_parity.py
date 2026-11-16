@@ -16,7 +16,7 @@ from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOOR = 163  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 163 at item E5a
+FLOOR = 164  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a
 
 
 @pytest.fixture

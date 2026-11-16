@@ -219,23 +219,27 @@ def execute_create(ctx: ExecuteContext, params: dict) -> dict:
     feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
     _keep_way_back(session)
     session.push(AddFeature(document, feature))
-    _enter(session, feature)
+    if not ctx.preview:  # a preview says what the design would gain; the open sketch and the window stay as they are
+        _enter(session, feature)
     return {"name": feature.name}
 
 
 def execute_edit(ctx: ExecuteContext, params: dict) -> dict:
-    """Edit Sketch (item E5a): the named sketch opened for editing."""
+    """Edit Sketch (item E5a): the named sketch opened for editing; as a preview, nothing (the design is unchanged and
+    the open sketch stays: the E5a review, round 2)."""
     feature = _sketch_feature(ctx.session, str(params["sketch"]))
-    _keep_way_back(ctx.session)
-    _enter(ctx.session, feature)
+    if not ctx.preview:
+        _keep_way_back(ctx.session)
+        _enter(ctx.session, feature)
     return {"name": feature.name}
 
 
 def execute_finish(ctx: ExecuteContext, params: dict) -> dict:
-    """Finish Sketch (item E5a): the open sketch kept and left."""
+    """Finish Sketch (item E5a): the open sketch kept and left; as a preview, nothing."""
     name = getattr(ctx.session.active_sketch, "name", "")
-    _keep_way_back(ctx.session)
-    _leave(ctx.session)
+    if not ctx.preview:
+        _keep_way_back(ctx.session)
+        _leave(ctx.session)
     return {"name": name}
 
 

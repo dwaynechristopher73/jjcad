@@ -146,6 +146,14 @@ def test_a_taken_back_show_dimensions_leaves_an_earlier_step_on_the_same_sketch_
     opened = json.dumps(session.document.serialize(), sort_keys=True)
     assert not session.batch("Fails open", steps(True)).ok
     assert json.dumps(session.document.serialize(), sort_keys=True) == opened and session.active_sketch.option("show_dimensions_outside") is True
+    # an option set on the open sketch, then the sketch left, taken back: the sketch opened again reads the option as
+    # put back, and a commit keeps it (round 2, blocker 2)
+    for preview in (True, False):
+        steps_left = [("sketch.show_dimensions", {"sketch": "Sketch1", "shown": False}), ("sketch.finish", {})]
+        session.batch("Then leave", steps_left if preview else [*steps_left, steps(True)[2]], preview=preview)
+        assert session.mode == "sketch" and session.active_sketch.option("show_dimensions_outside") is True
+        session.active_sketch.commit("Keep")
+        assert session.document.features[0].params["options"]["show_dimensions_outside"] is True
 
 
 def test_a_taken_back_create_edit_or_finish_leaves_the_open_sketch_as_it_was(session):
@@ -339,3 +347,8 @@ def test_save_as_is_asked_about_once_the_dialog_asked_and_again_for_a_name_the_e
     save(Document(), tmp_path / "third.jjcad")
     session.run("file.save_as", str(tmp_path / "third.jjcad"))
     assert window.asked[1:] == ["the file third.jjcad is already there and would be written over"]
+    # run with no path judged nothing: the name the dialog then hands back, .jjcad added, is asked about (round 2, blocker 1)
+    save(Document(), tmp_path / "fourth.jjcad")
+    chosen.append(str(tmp_path / "fourth"))
+    session.run("file.save_as")
+    assert window.asked[2:] == ["the file fourth.jjcad is already there and would be written over"]
