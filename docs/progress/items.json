@@ -3925,13 +3925,36 @@
    "chunk": "phase-2-5",
    "title": "Operations: design, file and parameters",
    "spec": "docs/specs/phase-2-5.md#e5a",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP9"
    ],
    "started": "2026-11-16",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "6632fef",
+    "568b28b",
+    "25db9c6"
+   ],
+   "gate": {
+    "tree": "454785cfff609e73e8e70500e567601c0ef44611",
+    "full": {
+     "count": 3111,
+     "seconds": 1100.74,
+     "head": "25db9c6",
+     "date": "2026-11-16T12:21:19"
+    },
+    "screen": {
+     "count": 767,
+     "seconds": 737.18,
+     "head": "25db9c6",
+     "date": "2026-11-16T12:33:55"
+    }
+   },
+   "reviewer": "two rounds: round 1 on 6632fef FINDINGS, 2 blockers and 2 majors, each fixed test first in 568b28b, 13 notes (9 taken, 4 answered; S58); round 2 on the blockers' fix FINDINGS, 2 blockers and 1 major, each fixed test first in 25db9c6, 4 notes answered (S59)",
+   "explore": "p2c1, p2c3 and p2c6b whole by real input after 25db9c6: steps 56 PASS, 0 FAIL, 18 NEEDS-HUMAN by design; views 217 PASS, 0 FAIL, 0 NEW-VIEW; no view moved",
+   "passed": "2026-11-16"
   },
   {
    "id": "E5b",

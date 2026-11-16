@@ -1347,3 +1347,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 09:32 gate quick: passed, 13 passed in 10.77 s, 0.3 min (run 20261116-093216810240-33104)
 - 2026-11-16 09:34 gate quick: passed, 13 passed in 10.73 s, 0.3 min (run 20261116-093415277809-18864)
 - 2026-11-16 09:34 start E5a: started in session PP9
+- 2026-11-16 10:41 gate quick: passed, 2483 passed in 936.44 s, 15.9 min (run 20261116-104109549434-4140)
+- 2026-11-16 10:59 gate full: passed, 3106 passed in 1099.92 s, 18.4 min (run 20261116-105953659068-37668)
+- 2026-11-16 11:12 gate screen: passed, 765 passed in 736.36 s, 12.3 min (run 20261116-111244895386-38140)
+- 2026-11-16 11:32 gate quick: passed, 934 passed in 793.8 s, 13.5 min (run 20261116-113250711092-37404)
+- 2026-11-16 12:02 gate quick: passed, 1154 passed in 851.82 s, 14.4 min (run 20261116-120242676055-40220)
+- 2026-11-16 12:21 gate full: passed, 3111 passed in 1100.74 s, 18.4 min (run 20261116-122119209401-39404)
+- 2026-11-16 12:33 gate screen: passed, 767 passed in 737.18 s, 12.3 min (run 20261116-123355338496-41620)
+- 2026-11-16 13:09 pass E5a: 6632fef, 568b28b, 25db9c6; full 3111 passed in 1100.74 s at 25db9c6; reviewer: two rounds: round 1 on 6632fef FINDINGS, 2 blockers and 2 majors, each fixed test first in 568b28b, 13 notes (9 taken, 4 answered; S58); round 2 on the blockers' fix FINDINGS, 2 blockers and 1 major, each fixed test first in 25db9c6, 4 notes answered (S59)
