@@ -328,7 +328,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E3a.
 
-### E4. Permission classes
+### E4. Permission classes (route F)
 
 **ITEM E4:** Every command carries one of five classes (read, edit, destructive, external, machine). A destructive command asks in JJ CAD's own window; a machine command is refused with its code on any path with no person at the window.
 
@@ -350,7 +350,7 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Depends on.** E3a.
 
-### E1b. One way in, and the list of edits made outside execute
+### E1b. One way in, and the list of edits made outside execute (route F)
 
 **ITEM E1b:** Every button, menu entry, key, marking-menu wedge, search row, alias, Browser and timeline action reaches a command through one checked path, and every edit still made outside `execute` is on a counted list that may only shrink.
 
@@ -366,7 +366,7 @@ Added 2026-11-14 (decision 307): a command's class is fixed in its record, and t
 
 **Depends on.** E3a, E3b. Not a UI item; the screen gate at its end.
 
-### E5a. Operations: design, file and parameters
+### E5a. Operations: design, file and parameters (route B)
 
 **ITEM E5a:** New, Open, Save, the units, the user and model parameters, a feature's removal and suppression, Undo, Redo, and a sketch's create, edit and finish are typed operations that run with no window and give the window's result.
 
@@ -386,7 +386,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E1b.
 
-### E5b. Operations: the sketch's create tools
+### E5b. Operations: the sketch's create tools (route B)
 
 **ITEM E5b:** Line, the rectangles, circles, arcs, ellipse, polygons, slots, spline, point and text are typed operations; each canvas tool collects its points, snaps and typed values and calls the operation, one execute for each entity as today.
 
@@ -405,7 +405,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5a.
 
-### E5c. Operations: constraints and dimensions
+### E5c. Operations: constraints and dimensions (route B)
 
 **ITEM E5c:** The twelve constraints, the dimension tool's kinds, a dimension's value, driven state and text place are typed operations, and one command applies a proposed set of constraints as a single undo step (the AutoConstrain seam, P39).
 
@@ -423,7 +423,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5b.
 
-### E5d. Operations: the modify tools
+### E5d. Operations: the modify tools (route B)
 
 **ITEM E5d:** Trim, Extend, Break, Fillet, Offset, Mirror, the two patterns, Scale, Move/Copy, Delete, the construction toggle, the spline's edits and the text's edit and explode are typed operations; their tools and dialogs only collect.
 
@@ -439,7 +439,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5b.
 
-### E5e. Operations: drags, grips, value boxes, the palette
+### E5e. Operations: drags, grips, value boxes, the palette (route B)
 
 **ITEM E5e:** A drag's release, a grip's drag, a dimension's value box, the palette's Linetype and option boxes and a preference change are typed operations, so no edit of a design starts from outside a command.
 
@@ -458,7 +458,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5c, E5d.
 
-### E5f. Operations: Insert and Export, the view; every command with no window
+### E5f. Operations: Insert and Export, the view; every command with no window (route B)
 
 **ITEM E5f:** Insert and Export DXF and SVG and the view commands are typed operations; every registered command then runs with no window to a result or a plain refusal, never an exception, and the counted list is empty.
 
@@ -476,7 +476,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5e.
 
-### E6b. Every refusal coded, its fix offered
+### E6b. Every refusal coded, its fix offered (route B)
 
 **ITEM E6b:** Each refusal a user can meet carries its own code and, where one exists, the command that would fix it; the status bar shows the sentence, unchanged, with the fix beside it as an offer one click runs.
 
@@ -493,7 +493,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E6a, E5d.
 
-### E8. The MCP add-on over stdio
+### E8. The MCP add-on over stdio (route B)
 
 **ITEM E8:** A bundled add-on serves JJ CAD over MCP's stdio transport on a design with no window: fifteen tools, each with all four hints set from its commands' classes, a file allow-list, raw scripting off, on the official SDK pinned exactly.
 
@@ -512,7 +512,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E4, E5f, E7.
 
-### E17. The help records and the two-stage tooltip
+### E17. The help records and the two-stage tooltip (route B)
 
 **ITEM E17:** Every command carries a help record; hovering a control shows a card in two stages (the one-liner and shortcut, then when to use it with a picture and a Learn-more link); one Preferences switch turns tooltips off.
 
@@ -534,7 +534,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5f.
 
-### E9. Redundant and conflicting constraints
+### E9. Redundant and conflicting constraints (route B)
 
 **ITEM E9:** A redundant constraint, a conflicting one and an over-constraining dimension each leave the degrees of freedom as they were and name the constraints involved; the Perpendicular case that slips through today is refused in its own words.
 
@@ -552,7 +552,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E6a.
 
-### E10. A dimension edit never flips the sketch
+### E10. A dimension edit never flips the sketch (route B)
 
 **ITEM E10:** A dimension edit never turns a sketch into its mirror solution: the solve keeps each corner's side, steps from the old value where the direct solve would flip, and refuses in plain words where only the mirror solves.
 
@@ -573,7 +573,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E6a.
 
-### E11. The Job class, the STEP import on it
+### E11. The Job class, the STEP import on it (route F)
 
 **ITEM E11:** Heavy work runs as a Job in a worker process with one JSON message contract (start, progress, cancel, done); the STEP import is its first user, with a progress readout and a working Cancel while the window keeps answering.
 
@@ -591,7 +591,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5a, E6a.
 
-### E12. The add-on manifest
+### E12. The add-on manifest (route B)
 
 **ITEM E12:** An add-on's manifest is checked at load (API range, licence against run mode, permissions with reasons, commands); a third-party add-on may import only `jjcad.api`; a saved feature records its owner, and a file whose add-on is missing opens with a placeholder.
 
@@ -606,7 +606,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E1a, E4, E6a. Not a UI item beyond the placeholder's row (the screen gate).
 
-### E13. Autosave and recovery
+### E13. Autosave and recovery (route F)
 
 **ITEM E13:** Recovery copies are written on a timer and the previous file's copy on each save, all in JJ CAD's own folder; after a crash the next launch offers them, and an unrecovered copy stays until opened and saved, or deleted (decisions 197 and 296).
 
@@ -625,7 +625,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E4, E6a.
 
-### E19. An opened STEP model saved as a design; the opened file's unit
+### E19. An opened STEP model saved as a design; the opened file's unit (route F)
 
 **ITEM E19:** An opened STEP model saves as a `.jjcad` design with what is made on it, its bodies kept as the design's base bodies; a design made by opening a STEP, DXF or SVG file takes the file's own unit when the file states one.
 
@@ -643,7 +643,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E2, E5a, E11.
 
-### E14. The sketch's two costs
+### E14. The sketch's two costs (route B)
 
 **ITEM E14:** A 10 x 10 pattern of a rectangle solves and diagnoses within its tier's budget with its copies coloured truly, and a large free outline's diagnosis is bounded: above a measured size it is deferred with a plain message and run on demand.
 
@@ -660,7 +660,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E6a.
 
-### E15. Import hardening
+### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
 
@@ -678,7 +678,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E6a.
 
-### E16. The licensing rule's test
+### E16. The licensing rule's test (route B)
 
 **ITEM E16:** A test proves that no GPL or AGPL distribution is imported into the JJ CAD process, every installed distribution is pinned and listed with its licence, and the hands-on driver's two GPL helpers are recorded as test tooling outside the app.
 
@@ -715,13 +715,13 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 
 **M-R5. Usage in the report.** Outcome: `tools/usage_report.py` (from the draft; it reads this PC's transcripts and writes nothing outside `.gate/`) gives a session's requests, peak context, cached re-reads and output, the session and its subagents apart, by model, with the effort the transcript shows; each report's first lines carry those figures and `verify_report.py` checks the line is there. Failing test first: a small transcript fixture in `tests/data` whose totals the tool must print exactly, with a subagent's requests kept apart from the session's and a session of two effort values shown as two; `verify_report.py`'s test fails on a report without the usage line. Guard that still holds: invariant 5 (a figure carries its source: the transcript's path and the command); the tool only reads `~/.claude/projects`.
 
-### M-R4. A lighter start
+### M-R4. A lighter start (route B)
 
 **ITEM M-R4:** The context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after; the reading list's content is unchanged, only how much of it enters the session.
 
 **M-R4. A lighter start.** Outcome: the context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after. Likely means: KB look-ups through `reader` (it returns the entries and line ranges that bear on the item; the session reads those ranges), command output kept in `.gate/` with its tail read, `ROADMAP.md` by its phase's lines. Failing test first: a test over the session brief (`tools/session_brief.py`) and the Read first list that fails while the brief's text is over its new size budget; the measured before and after go in the item's evidence. Guard that still holds: the reading list's content is unchanged, only how much of it enters the session; the index of `docs/kb/07-tricky-code-solutions.md` is still read whole by the session, so a known trap is never missed because a subagent left it out; the reviewer still reads the change against the SPEC.
 
-### M-R1. The route is in the records
+### M-R1. The route is in the records (route B)
 
 **ITEM M-R1:** Each item carries its route (B, C or F) in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes.
 
@@ -731,7 +731,7 @@ Amended 2026-11-15 (decision 318): the routes are B (`claude-opus-5-5`, xhigh), 
 
 Superseded 2026-11-15 (decision 318), the ITEM line as first written: "**ITEM M-R1:** Each item carries its route in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes."
 
-### M-R2. The start check knows the route
+### M-R2. The start check knows the route (route B)
 
 **ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds its model's usage out marks it, and that route's prompts run on the other model until the reset.
 
@@ -741,7 +741,7 @@ Amended 2026-11-15 (decision 318): `--route <B, C or F>`; the mark is `.gate/fab
 
 Superseded 2026-11-15 (decision 318), the ITEM line as first written: "**ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds Fable's usage out marks it, and route A runs on Opus 5.5 until the reset."
 
-### M-R6. The planner's check on a schedule
+### M-R6. The planner's check on a schedule (route B)
 
 **ITEM M-R6:** A scheduled task `jjcad-planner-check` verifies a finished session's hand-off as the planner chat does, answers by decision 295's rule into a file for Dwayne, and the build stops three sessions past an answer he has not read.
 

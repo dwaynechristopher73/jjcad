@@ -29,7 +29,7 @@ RUN = {"number": 441, "databaseId": 41204625027, "status": "completed", "conclus
 IDS = ("M-C", "M-D", "M-E", "D1", "D2", "D3", "D4")
 TEMPLATE = """{{HEADER}}
 
-WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
+WHERE YOU RUN. This PC's checkout, {{ROUTE}}. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
 
 ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the report goes to .gate\\session-{{SESSION_LOWER}}-report.md, also committed as `docs/progress/reports/session-{{SESSION_LOWER}}-report.md`.
 
@@ -461,6 +461,105 @@ def test_a_hand_edit_of_a_generated_prompt_fails_the_linter(tmp_path):
     header_only = text.replace("[From: tools/make_prompt.py, ", "[From: tools/make_prompt.py, edited by hand, ")
     assert not failed(header_only, repo)
     assert not [r for r in lint_prompt.lint(TEMPLATE.replace("{{HEADER}}", "[From: planner]"), recorded) if "digest" in r.claim]
+
+
+def set_items(repo: Path, **changes: dict) -> None:
+    """Fields set on items.json's entries by id (a keyword per id; an id with a hyphen through ``**{...}``)."""
+    path = repo / "docs" / "progress" / "items.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for item in data["items"]:
+        item.update(changes.get(item["id"], {}))
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def route_headings(repo: Path, routes: dict[str, str]) -> None:
+    """Each named item's SPEC heading given its route, as the planner chat writes it: ``### E4. Title (route F)``."""
+    path = repo / "docs" / "specs" / "c6.md"
+    text = path.read_text(encoding="utf-8")
+    for item_id, route in routes.items():
+        text = text.replace(f"### {item_id}. Item {item_id}\n", f"### {item_id}. Item {item_id} (route {route})\n")
+    path.write_text(text, encoding="utf-8")
+
+
+def taken(text: str) -> list[str]:
+    return [line.split(":")[0][len("ITEM ") :] for line in text.splitlines() if line.startswith("ITEM ")]
+
+
+def test_a_prompt_holds_the_items_of_one_route_and_names_its_model_and_effort(tmp_path):
+    """Item M-R1 (decisions 310 and 318): route B is Opus 5.5 at xhigh, C Sonnet 5.5 at high, F Fable 5.2 at its
+    default, medium, or at the level an item's entry raises with its reason; an item with no route reads B. A prompt
+    takes the first open item's route and level and stops at the first item of another, and names the route's /model
+    and /effort in its header for Dwayne and the model and effort in WHERE YOU RUN."""
+    repo = a_repo(tmp_path)
+    set_items(repo, **{"M-E": {"route": "F"}, "D1": {"route": "F"}, "D2": {"route": "B"}})
+    route_headings(repo, {"M-E": "F", "D1": "F", "D2": "B"})
+    text, notes = make_prompt.build(repo, recorded)
+    assert taken(text) == ["M-C", "M-D"]  # a B item followed by an F item: the prompt holds the B items alone
+    assert notes == ["items taken: M-C, M-D (2 of 7 todo; 5 at most, under 1200 words)", "items left for a later prompt: M-E, D1, D2, D3, D4 (M-E is route F at medium: a prompt holds one route at one level)"]
+    assert "| Route B: /model claude-opus-5-5, /effort xhigh |" in text.splitlines()[0]
+    assert "route B (decision 318): Opus 5.5 (`claude-opus-5-5`) at effort xhigh" in lint_prompt.sections(text)["WHERE YOU RUN"]
+    assert not failed(text, repo)
+    set_items(repo, **{"M-C": {"status": "passed"}, "M-D": {"status": "passed"}})
+    text, notes = make_prompt.build(repo, recorded)
+    assert taken(text) == ["M-E", "D1"] and "| Route F: /model claude-fable-5-2, /effort medium |" in text.splitlines()[0]
+    assert "route F (decision 318): Fable 5.2 (`claude-fable-5-2`) at effort medium" in lint_prompt.sections(text)["WHERE YOU RUN"]
+    assert not failed(text, repo)
+    set_items(repo, **{"M-E": {"status": "in-progress", "effort": "high", "effort_reason": "its review found a blocker"}})
+    text, notes = make_prompt.build(repo, recorded)
+    assert taken(text) == ["M-E"] and "| Route F: /model claude-fable-5-2, /effort high |" in text.splitlines()[0]
+    assert "Fable 5.2 (`claude-fable-5-2`) at effort high (raised: its review found a blocker)" in lint_prompt.sections(text)["WHERE YOU RUN"]
+    assert notes[1] == "items left for a later prompt: D1, D2, D3, D4 (D1 is route F at medium: a prompt holds one route at one level)"
+    assert not failed(text, repo)
+
+
+def test_a_route_its_spec_heading_does_not_name_or_no_route_at_all_is_refused(tmp_path):
+    """Item M-R1: items.json and the SPEC heading carry one route (a heading with none reads B), a route is B, C or F,
+    and only a route F item's level is raised, to high or xhigh, with its reason (decision 318)."""
+    repo = a_repo(tmp_path)
+    set_items(repo, **{"M-C": {"route": "F"}})
+    with pytest.raises(make_prompt.PromptError, match="M-C is route F in docs/progress/items.json and route B in its SPEC heading"):
+        make_prompt.build(repo, recorded)
+    route_headings(repo, {"M-C": "F"})
+    assert taken(make_prompt.build(repo, recorded)[0]) == ["M-C"]
+    for fields, words in (
+        ({"route": "A"}, "M-C has route 'A': a route is B, C or F"),
+        ({"route": "F", "effort": "high"}, "M-C's raised level high carries no reason"),
+        ({"route": "F", "effort": "low", "effort_reason": "x"}, "M-C carries effort 'low' on route F: only a route F item's level is raised, to high or xhigh"),
+    ):
+        set_items(repo, **{"M-C": fields})
+        with pytest.raises(make_prompt.PromptError, match=words):
+            make_prompt.build(repo, recorded)
+        set_items(repo, **{"M-C": {"route": "F", "effort": None, "effort_reason": None}})
+    (repo / "docs" / "prompt-template.md").write_text(TEMPLATE.replace("{{ROUTE}}", "the model decision 294 names"), encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="prompt-template.md has no \\{\\{ROUTE\\}\\}"):
+        make_prompt.build(repo, recorded)
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
+    assert "{{ROUTE}}" in lint_prompt.sections(real)["WHERE YOU RUN"] and "decision 294 names" not in real
+
+
+def test_the_linter_fails_a_prompt_that_mixes_routes_or_names_another_route_in_its_header(tmp_path):
+    """Item M-R1: a hand-mixed prompt fails the lint, and so does a header or a WHERE YOU RUN whose route, model or
+    effort is not the items' (the header lies outside the body's digest, so only this row catches it)."""
+    repo = a_repo(tmp_path)
+    set_items(repo, **{"M-E": {"route": "F"}})
+    route_headings(repo, {"M-E": "F"})
+    text, _notes = make_prompt.build(repo, recorded)
+    mixed = text.replace("ITEM M-D:", "ITEM M-E: added by hand.\nITEM M-D:")
+    assert "BUILD ITEMS of one route" in failed(mixed, repo)
+    row = "the header's route, model and effort are the items' and WHERE YOU RUN's"
+    other = text.replace("| Route B: /model claude-opus-5-5, /effort xhigh |", "| Route F: /model claude-fable-5-2, /effort medium |")
+    assert failed(other, repo) == [row]
+    for header, wanted in (
+        ("| Route B: /model claude-fable-5-2, /effort xhigh |", [row]),
+        ("| Route B: /model claude-opus-5-5, /effort high |", [row]),
+        ("|", [row]),
+    ):
+        assert failed(text.replace("| Route B: /model claude-opus-5-5, /effort xhigh |", header), repo) == wanted, header
+    guard = text.replace("Opus 5.5 (`claude-opus-5-5`) at effort xhigh", "Fable 5.2 (`claude-fable-5-2`) at effort medium")
+    assert row in failed(guard, repo)
+    hand = "[From: the planner chat]\n" + "\n".join(text.splitlines()[1:])  # a hand-written prompt: the mix still fails
+    assert "BUILD ITEMS of one route" in failed(hand.replace("ITEM M-D:", "ITEM M-E: by hand.\nITEM M-D:"), repo)
+    assert row not in failed(hand, repo)
 
 
 def test_a_digest_run_on_head_is_never_read_as_heads_run(tmp_path):

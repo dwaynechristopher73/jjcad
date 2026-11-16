@@ -24,6 +24,12 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   (the SPEC's order), five at most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with
   its SPEC section's text (the first paragraph under its heading in ``docs/specs/<chunk>.md``); with every item of the
   chunk passed and the branch not yet on ``main``, one ``ITEM CLOSE-OUT`` line: the close-out session's own prompt (N3);
+  the items of one route at one level only (item M-R1, decision 318, ``tools/routes.py``): the first item's, the prompt
+  stopping at the first item of another route or level, and each item's route in ``items.json`` the same as its SPEC
+  heading's, or the prompt is refused;
+- ``{{ROUTE}}`` (in WHERE YOU RUN) and the header: the route, its model and the level (M-R1): the header gives Dwayne
+  the ``/model`` and ``/effort`` commands, WHERE YOU RUN the model and effort the session reads at its start; the
+  close-out's prompt is route B's;
 - ``{{MERGE}}``: decision 182's merge block in the close-out's prompt, the session that runs the checklist merging
   (decisions 181, 182, 199), and, worded for the case, in a prompt that holds every open item of its chunk: the
   close-out run there once ``tools/items.py list`` shows every item of the chunk passed (the planner chat's edits may
@@ -53,6 +59,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import routes  # noqa: E402
 from lint_prompt import MAX_ITEMS, MAX_OPEN_POINTS, MAX_WORDS, PLANNER_FILE, body_digest, lint, numbered, word_count  # noqa: E402
 from verify_report import Row, placeholders_in, run_command, table  # noqa: E402
 
@@ -71,6 +78,7 @@ HANDOFF_SECTIONS = ("State", "Items left", OPEN_POINTS_HEADING, "Minors decided"
 CLOSE_OUT = "CLOSE-OUT"
 CLOSE_OUT_TEXT = "this session builds nothing and starts no item; it runs the close-out the MERGE section says."
 MERGE_LINE = "{{MERGE}}\n\n"
+ROUTE_FIELD = "{{ROUTE}}"  # item M-R1: WHERE YOU RUN names the route's model and effort
 # Decision 247 (M3): the session's report, as verify_report.py passed it, rides in the closing commit at this path
 COMMITTED_REPORT = "docs/progress/reports/session-{{SESSION_LOWER}}-report.md"
 # Decisions 181 and 182, and the push gate's rule for main; the commands are the ones session AP1's merge ran.
@@ -220,6 +228,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(f"{TEMPLATE.as_posix()} has no {{{{MERGE}}}} line with a gap after it: the close-out's prompt would lose decision 182's merge block")
     if COMMITTED_REPORT not in template:
         raise PromptError(f"{TEMPLATE.as_posix()} names no `{COMMITTED_REPORT}`: the closing commit would not carry the session's report (decision 247)")
+    if ROUTE_FIELD not in template:
+        raise PromptError(f"{TEMPLATE.as_posix()} has no {ROUTE_FIELD} in WHERE YOU RUN: the session would not know its model and effort (item M-R1, decision 318)")
     data = json.loads(read(repo, ITEMS))
     branch = branch or ask(["git", "rev-parse", "--abbrev-ref", "HEAD"])
     # an item a session left in progress comes first, then the todo items in file order (M4: session M4 stopped inside X4)
@@ -233,6 +243,19 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(f"no item with status todo in {ITEMS.as_posix()}: the planner chat adds the next items first")
     specs = {i["id"]: i.get("spec", f"docs/specs/{chunk}.md").split("#")[0] for i in todo}
     spec_texts = {path: read(repo, Path(path)) for path in set(specs.values())}
+    levels: dict[str, tuple[str, str]] = {}  # item M-R1: each item's route and level, its SPEC heading naming the same route
+    for item in todo:
+        try:
+            levels[item["id"]] = (routes.item_route(item), routes.item_effort(item))
+        except routes.RouteError as exc:
+            raise PromptError(str(exc)) from None
+        named = routes.spec_route(spec_texts[specs[item["id"]]], item["id"])
+        if named is not None and named != levels[item["id"]][0]:
+            raise PromptError(
+                f"{item['id']} is route {levels[item['id']][0]} in {ITEMS.as_posix()} and route {named} in its SPEC heading: the planner chat makes them one (decision 318)"
+            )
+    route, effort = levels[todo[0]["id"]] if todo else (routes.DEFAULT, routes.ROUTES[routes.DEFAULT].effort)
+    reason = todo[0].get("effort_reason") if todo else None
     spec_path = specs[todo[0]["id"]] if todo else mine[-1].get("spec", f"docs/specs/{chunk}.md").split("#")[0]
     decisions_path = f"docs/status/{chunk}-decisions.md"
     decisions = read(repo, Path(decisions_path))
@@ -275,6 +298,7 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         "{{DECISIONS}}": decisions_line(decisions, decisions_path, new),
         "{{LAST_DECISION}}": str(max([last, *new])),
         "{{OPEN_POINTS}}": "\n".join(open_points),
+        ROUTE_FIELD: routes.where_words(route, effort, reason),
     }
 
     open_ids = {i["id"] for i in mine if i.get("status") != "passed"}
@@ -295,7 +319,7 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         # The body's digest goes in it, so a hand edit fails the linter (decision 218).
         header = (
             f"[From: tools/make_prompt.py, {date.today().isoformat()}, body {body_digest(filled)} | Step: {chunk}, session {session}: "
-            f"{', '.join(i['id'] for i in items) or CLOSE_OUT} | "
+            f"{', '.join(i['id'] for i in items) or CLOSE_OUT} | {routes.header_part(route, effort)} | "
             f'main @ {main_sha}, {branch} @ {head[:7]} ("{subject}", run {run["number"]} ({run["databaseId"]}) on {head[:7]} green) '
             f"plus the closing commit on top of it, which carries this prompt and whose own run the setup reads]"
         )
@@ -303,7 +327,11 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
 
     taken: list[dict] = []
     text = filled_with([]) if closing else ""
+    stopped = ""
     for item in todo[:max_items]:
+        if levels[item["id"]] != (route, effort):  # a prompt holds one route at one level (item M-R1, decision 318)
+            stopped = f" ({item['id']} is route {levels[item['id']][0]} at {levels[item['id']][1]}: a prompt holds one route at one level)"
+            break
         candidate = taken + [item]
         filled = filled_with(candidate)
         if taken and word_count(filled) >= MAX_WORDS:
@@ -314,7 +342,7 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         return text, [f"no build item is left in {chunk}: the close-out's prompt, with decision 182's merge block"]
     notes = [f"items taken: {', '.join(i['id'] for i in taken)} ({len(taken)} of {len(todo)} todo; {max_items} at most, under {MAX_WORDS} words)"]
     if left:
-        notes.append(f"items left for a later prompt: {', '.join(left)}")
+        notes.append(f"items left for a later prompt: {', '.join(left)}{stopped}")
     return text, notes
 
 

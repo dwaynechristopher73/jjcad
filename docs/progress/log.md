@@ -1300,3 +1300,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 19:12 order M-R1, M-R2, M-R6: placed first among the open items, before E4 (decision 316)
 - 2026-11-15 19:13 gate quick: passed, 13 passed in 11.28 s, 0.3 min (run 20261115-191348118311-22268)
 - 2026-11-15 19:16 method M7 (session PP7, 6bf2f77): Before: docs/prompt-template.md's STANDING RULES line told every build session decision 285's context lines: no new item past a 60 percent reading, a hand-off p
+- 2026-11-15 19:18 gate quick: passed, 221 passed in 115.59 s, 2.1 min (run 20261115-191856382406-32208)
+- 2026-11-15 19:19 start M-R1: started in session PP7
+- 2026-11-15 19:22 routes: each open item's route set in items.json and in its SPEC heading, route F for E11, E13, E15, E19, E1b, E4, route B for the rest (item M-R1, decision 318)

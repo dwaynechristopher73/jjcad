@@ -3775,22 +3775,30 @@
    "chunk": "phase-2-5",
    "id": "M-R1",
    "spec": "docs/specs/phase-2-5.md#m-r1",
-   "status": "todo",
-   "title": "The route is in the records"
+   "status": "in-progress",
+   "title": "The route is in the records",
+   "sessions": [
+    "PP7"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null,
+   "route": "B"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R2",
    "spec": "docs/specs/phase-2-5.md#m-r2",
    "status": "todo",
-   "title": "The start check knows the route"
+   "title": "The start check knows the route",
+   "route": "B"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R6",
    "spec": "docs/specs/phase-2-5.md#m-r6",
    "status": "todo",
-   "title": "The planner's check on a schedule"
+   "title": "The planner's check on a schedule",
+   "route": "B"
   },
   {
    "id": "E4",
@@ -3798,147 +3806,168 @@
    "title": "Permission classes",
    "spec": "docs/specs/phase-2-5.md#e4",
    "status": "todo",
-   "blocked_by": null
+   "blocked_by": null,
+   "route": "F"
   },
   {
    "id": "E1b",
    "chunk": "phase-2-5",
    "title": "One way in, and the list of edits made outside execute",
    "spec": "docs/specs/phase-2-5.md#e1b",
-   "status": "todo"
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E5a",
    "chunk": "phase-2-5",
    "title": "Operations: design, file and parameters",
    "spec": "docs/specs/phase-2-5.md#e5a",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E5b",
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R4",
    "spec": "docs/specs/phase-2-5.md#m-r4",
    "status": "todo",
-   "title": "A lighter start"
+   "title": "A lighter start",
+   "route": "B"
   },
   {
    "id": "E5c",
    "chunk": "phase-2-5",
    "title": "Operations: constraints and dimensions",
    "spec": "docs/specs/phase-2-5.md#e5c",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E5d",
    "chunk": "phase-2-5",
    "title": "Operations: the modify tools",
    "spec": "docs/specs/phase-2-5.md#e5d",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E5e",
    "chunk": "phase-2-5",
    "title": "Operations: drags, grips, value boxes, the palette",
    "spec": "docs/specs/phase-2-5.md#e5e",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E5f",
    "chunk": "phase-2-5",
    "title": "Operations: Insert and Export, the view; every command with no window",
    "spec": "docs/specs/phase-2-5.md#e5f",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E6b",
    "chunk": "phase-2-5",
    "title": "Every refusal coded, its fix offered",
    "spec": "docs/specs/phase-2-5.md#e6b",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E8",
    "chunk": "phase-2-5",
    "title": "The MCP add-on over stdio",
    "spec": "docs/specs/phase-2-5.md#e8",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E17",
    "chunk": "phase-2-5",
    "title": "The help records and the two-stage tooltip",
    "spec": "docs/specs/phase-2-5.md#e17",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E9",
    "chunk": "phase-2-5",
    "title": "Redundant and conflicting constraints",
    "spec": "docs/specs/phase-2-5.md#e9",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E10",
    "chunk": "phase-2-5",
    "title": "A dimension edit never flips the sketch",
    "spec": "docs/specs/phase-2-5.md#e10",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E11",
    "chunk": "phase-2-5",
    "title": "The Job class, the STEP import on it",
    "spec": "docs/specs/phase-2-5.md#e11",
-   "status": "todo"
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E12",
    "chunk": "phase-2-5",
    "title": "The add-on manifest",
    "spec": "docs/specs/phase-2-5.md#e12",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E13",
    "chunk": "phase-2-5",
    "title": "Autosave and recovery",
    "spec": "docs/specs/phase-2-5.md#e13",
-   "status": "todo"
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E19",
    "chunk": "phase-2-5",
    "title": "An opened STEP model saved as a design; the opened file's unit",
    "spec": "docs/specs/phase-2-5.md#e19",
-   "status": "todo"
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E14",
    "chunk": "phase-2-5",
    "title": "The sketch's two costs",
    "spec": "docs/specs/phase-2-5.md#e14",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E15",
    "chunk": "phase-2-5",
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
-   "status": "todo"
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E16",
    "chunk": "phase-2-5",
    "title": "The licensing rule's test",
    "spec": "docs/specs/phase-2-5.md#e16",
-   "status": "todo"
+   "status": "todo",
+   "route": "B"
   }
  ],
  "findings": [

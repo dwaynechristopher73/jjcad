@@ -45,11 +45,12 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
-| `tools/items.py` | 614 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
+| `tools/items.py` | 617 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1166 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
-| `tools/lint_prompt.py` | 258 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
-| `tools/make_prompt.py` | 345 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
+| `tools/lint_prompt.py` | 310 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
+| `tools/make_prompt.py` | 373 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/nightly.py` | 417 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
+| `tools/routes.py` | 86 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
 | `tools/run_count.py` | 139 | The count of an Actions run split in jobs (chunk 6 item B3; Phase 2.5 item M-Q): each job's pytest summary line from the run's log, their sum and the run's artifacts. Since M-Q the ui job is three shards, so a closing run's line reads "N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)"; a run of before M-Q reads "N passed (headless A in X s, ui B in Y s)". |
 | `tools/session_brief.py` | 221 | The session brief (chunk 6 item M-E): the state a session otherwise reads from STATUS.md, as plain statements. |
 | `tools/session_mark.py` | 158 | A build session's mark that it is at work in the folder (chunk 6b item M-L, decision 269). |

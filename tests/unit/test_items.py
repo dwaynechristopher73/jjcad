@@ -298,6 +298,34 @@ def test_the_committed_item_list_holds_session_as_items_as_passed():
     assert len({item["id"] for item in data["items"]}) == len(data["items"])
 
 
+def test_list_shows_each_items_route_and_a_raised_level(tmp_path):
+    """Item M-R1 (decision 318): each item's route, B for an entry with none, and a route F item's raised level."""
+    repo = make_repo(tmp_path, ids=("I1", "I2", "I3"))
+    path = repo / items.ITEMS
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["items"][1]["route"] = "F"
+    data["items"][2].update(route="F", effort="xhigh", effort_reason="a second blocker on the item")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    lines = items.cmd_list(repo)
+    assert [line.split()[2:4] for line in lines] == [["route", "B"], ["route", "F"], ["route", "F"]]
+    assert "route F at xhigh session" in lines[2] and "route F session" in lines[1] and "route B session" in lines[0]
+
+
+def test_the_committed_open_items_carry_their_route_as_their_spec_headings_do():
+    """Item M-R1 (decisions 316 and 318): every open item names its route in items.json, its SPEC heading names the
+    same, and a raised level is a route F item's with its reason."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import routes  # noqa: PLC0415 - tools/ is not a package
+
+    data = json.loads((ROOT / items.ITEMS).read_text(encoding="utf-8"))
+    open_items = [item for item in data["items"] if item["status"] != "passed"]
+    assert open_items and all(item.get("route") in routes.ROUTES for item in open_items), [i["id"] for i in open_items if i.get("route") not in routes.ROUTES]
+    for item in open_items:
+        spec = (ROOT / item["spec"].split("#")[0]).read_text(encoding="utf-8")
+        assert routes.spec_route(spec, item["id"]) == item["route"], f"{item['id']}: route {item['route']} in items.json, {routes.spec_route(spec, item['id'])} in its SPEC heading"
+        routes.item_effort(item)  # raises on a level decision 318 does not allow
+
+
 def test_a_digest_run_on_an_items_commit_is_not_one_of_its_runs(tmp_path):
     """Decision 235 (item M-I): gh lists a commit's digest run beside its tests run unless asked for the tests workflow."""
     repo = make_repo(tmp_path)

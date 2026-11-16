@@ -1,6 +1,7 @@
 """The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5).
 
-    python tools/items.py list [--chunk C]                      one line per item: id, status, session, commits, title
+    python tools/items.py list [--chunk C]                      one line per item: id, status, route (and a raised
+                                                                level, item M-R1), session, commits, title
     python tools/items.py start ID --session S                  the item in progress; refuses a sixth item in session S
                                                                 (decision 54) and a second item in progress at once
     python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT]
@@ -68,6 +69,7 @@ M_PREAMBLE = (
     "the risk and the guard that still covers it, the commit."
 )
 _M_LINE = re.compile(r"^- \*\*M(\d+)\b")
+ROUTE_DEFAULT = "B"  # an item whose entry names no route is route B (decision 318; tools/routes.py holds the routes)
 MAX_ITEMS_A_SESSION = 5
 MAX_BLOCKED = 3
 QUICK_MINUTES_LIMIT = 5.0
@@ -286,7 +288,8 @@ def cmd_list(repo: Path, chunk: str | None = None) -> list[str]:
             continue
         commits = ", ".join(item.get("commits", []) + [f"{c} (fix)" for c in item.get("rework", [])]) or "-"
         sessions = ",".join(item.get("sessions", [])) or "-"
-        lines.append(f"{item['id']:<4} {item['status']:<11} session {sessions:<4} {commits:<24} {item['title']}")
+        route = f"route {item.get('route') or ROUTE_DEFAULT}" + (f" at {item['effort']}" if item.get("effort") else "")  # item M-R1, decision 318
+        lines.append(f"{item['id']:<4} {item['status']:<11} {route} session {sessions:<4} {commits:<24} {item['title']}")
     return lines
 
 

@@ -32,6 +32,15 @@ names its chunk (``Step: <chunk>, session``), three more against the records (de
   run on from;
 - decision 182's MERGE block exactly when the prompt holds every open item of the chunk (or is the close-out's).
 
+With the repository and its ``docs/progress/items.json``, two more for the routes (item M-R1, decision 318,
+``tools/routes.py``), whatever the header:
+
+- the BUILD ITEMS of one route at one level, each item's route and level read from its entry (a hand-mixed prompt
+  fails);
+- in a generated prompt, or one whose header names a route (``| Route F: /model ..., /effort ... |``): the header's
+  route, model and effort are the items' (route B's for the close-out), and WHERE YOU RUN names the same model and
+  effort; the header lies outside the body's digest, so this row is what catches a header edited by hand.
+
 These read the records as they are, so they hold when the prompt is made (``tools/make_prompt.py`` runs them then); once
 the next session records decisions or passes items, a later run against the same prompt reads FAIL by design.
 
@@ -48,6 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import routes  # noqa: E402
 from verify_report import Row, placeholders_in, run_command, table  # noqa: E402
 
 END_LINE = "END OF PROMPT. If this line did not reach you, STOP."
@@ -142,6 +152,47 @@ def record_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
         has = "MERGE" in parts
         detail = f"{'the chunk' if wanted else 'not the chunk'}'s last open items; block {'there' if has else 'absent'}"
         rows.append(Row("MERGE block exactly with the chunk's last open items", wanted == has, detail))
+    return rows
+
+
+ROUTE_ROW = "BUILD ITEMS of one route"
+HEADER_ROUTE_ROW = "the header's route, model and effort are the items' and WHERE YOU RUN's"
+
+
+def route_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
+    """Item M-R1's checks: the items of one route at one level, and the header and WHERE YOU RUN naming that route's
+    model and effort (decision 318)."""
+    items_path = repo / "docs" / "progress" / "items.json"
+    if not items_path.is_file():
+        return []
+    by_id = {item["id"]: item for item in json.loads(items_path.read_text(encoding="utf-8")).get("items", [])}
+    ids = [i for i in item_ids(parts.get("BUILD ITEMS", "")) if i in by_id]
+    levels: dict[str, tuple[str, str]] = {}
+    problems: list[str] = []
+    for item_id in ids:
+        try:
+            levels[item_id] = (routes.item_route(by_id[item_id]), routes.item_effort(by_id[item_id]))
+        except routes.RouteError as exc:
+            problems.append(str(exc))
+    kinds = sorted(set(levels.values()))
+    rows: list[Row] = []
+    if ids:
+        listed = "; ".join(f"route {r} at {e}: {', '.join(i for i in ids if levels.get(i) == (r, e))}" for r, e in kinds)
+        rows.append(Row(ROUTE_ROW, len(kinds) == 1 and not problems, problems[0] if problems else listed))
+    header = text.splitlines()[0] if text.strip() else ""
+    found = routes.HEADER_ROUTE.search(header)
+    if header.startswith(GENERATED) or found:
+        want = kinds[0] if len(kinds) == 1 else (None if ids else (routes.DEFAULT, routes.ROUTES[routes.DEFAULT].effort))
+        guard = parts.get("WHERE YOU RUN", "")
+        if want is None:
+            rows.append(Row(HEADER_ROUTE_ROW, False, "the items are of more than one route or level"))
+        else:
+            route, effort = want
+            model = routes.ROUTES[route].model
+            said = f"`{model}`) at effort {effort}" in guard
+            same = bool(found) and (found["route"], found["model"], found["effort"]) == (route, model, effort)
+            named = f"header: {found.group(0).strip('| ')}" if found else "no route in the header"
+            rows.append(Row(HEADER_ROUTE_ROW, same and said, f"the items: route {route}, {model} at {effort}; {named}; WHERE YOU RUN {'names' if said else 'does not name'} them"))
     return rows
 
 
@@ -241,6 +292,7 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
         )
     if repo is not None:
         rows.extend(record_rows(text, parts, repo))
+        rows.extend(route_rows(text, parts, repo))
     return rows
 
 
