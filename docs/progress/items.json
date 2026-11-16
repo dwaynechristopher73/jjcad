@@ -3775,22 +3775,42 @@
    "chunk": "phase-2-5",
    "id": "M-R1",
    "spec": "docs/specs/phase-2-5.md#m-r1",
-   "status": "in-progress",
+   "status": "passed",
    "title": "The route is in the records",
    "sessions": [
     "PP7"
    ],
    "started": "2026-11-15",
    "blocked_by": null,
-   "route": "B"
+   "route": "B",
+   "commits": [
+    "57414fc",
+    "46eae3b"
+   ],
+   "gate": {
+    "tree": "c0fdc0ecf0146ff573ebabab3486ef21890df0bd",
+    "full": {
+     "count": 3032,
+     "seconds": 1039.34,
+     "head": "46eae3b",
+     "date": "2026-11-15T20:12:43"
+    }
+   },
+   "reviewer": "one round (decision 138) on 57414fc: PASS, 0 blocker, 0 major, 8 notes; six taken in 46eae3b (the default letters held equal, a raised level on routes B and C refused by test, the refusal's wording, the header row's cause, a header naming two routes fails, the docstring), two answered (S47). Full gate on 46eae3b: 3032 passed in 1039.34 s",
+   "passed": "2026-11-15"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R2",
    "spec": "docs/specs/phase-2-5.md#m-r2",
-   "status": "todo",
+   "status": "in-progress",
    "title": "The start check knows the route",
-   "route": "B"
+   "route": "B",
+   "sessions": [
+    "PP7"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "chunk": "phase-2-5",

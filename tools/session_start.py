@@ -3,6 +3,9 @@
     python tools/session_start.py          prints one line, "GO: ..." or "STOP: ..." with its reason, and exits 0 or 1
     python tools/session_start.py --task   the scheduled task's form: the same, and on STOP the asking run's own
                                            session mark (item M-L) is taken away, since that run ends
+    python tools/session_start.py --task --route B --model <id> --effort <level>
+                                           a route's task (item M-R2, decision 318): the twelfth stop below, with the
+                                           session's own model and effort as it read them
 
 The Desktop scheduled task ``jjcad-build`` (``docs/testing/build-task.md``) runs this before anything else: on STOP it
 prints the sentence and ends; on GO it carries out ``docs/research/next-session-prompt.md``. A session Dwayne starts by
@@ -23,9 +26,17 @@ standard library, ``git`` and ``gh`` only. It stops, in this order, when:
     the last hand-off commit it has checked) names neither HEAD nor the hand-off commit before HEAD on the branch;
 11. another session is at work in the folder (decision 269, item M-L): a mark in ``.gate/sessions/`` that
     ``tools/session_mark.py`` wrote at another session's start, with no hand-off commit after it at HEAD and younger
-    than ``session_mark.MARK_HOURS``; the asking run's own mark (``CLAUDE_CODE_SESSION_ID``) never stops it.
+    than ``session_mark.MARK_HOURS``; the asking run's own mark (``CLAUDE_CODE_SESSION_ID``) never stops it;
+12. the route (item M-R2, decision 318): the prompt's header names its route, model and level (item M-R1,
+    ``tools/routes.py``), and the marks ``tools/model_out.py`` keeps say whose weekly usage is out: while
+    ``.gate/fable-out`` stands a route F prompt runs on Opus 5.5 at xhigh if the reset is a day or more away and
+    otherwise waits, and while ``.gate/opus-out`` stands a route B prompt runs on Fable 5.2 at medium. With ``--route``
+    it stops on a prompt whose header names no route or two, a route that runs on another route's model (that route's
+    task starts it), a wait, both models out; with ``--model`` and ``--effort`` (the session's own readings, from
+    ``get_session``) on a model or level that is not the one the prompt runs on. Without ``--route`` it stops on none of
+    these, and the GO line names the route of a header that has one.
 
-It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file) is a STOP saying so.
+It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file, a mark) is a STOP saying so.
 """
 
 from __future__ import annotations
@@ -36,10 +47,18 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+import model_out  # noqa: E402 - standard library only, like this file (item M-R2)
+import routes  # noqa: E402 - standard library only, like this file (item M-R1)
+
+OUT_MODEL = {"B": "opus", "F": "fable"}  # the mark that says a route's own model is out (decision 318; route C keeps none)
+OUT_LABEL = {"opus": "Opus 5.5", "fable": "Fable 5.2"}
+ARGS_LINE = "tools/session_start.py takes --task, --route <B, C or F>, and --model <id> with --effort <level>, each once, and nothing else"
 PROMPT = Path("docs") / "research" / "next-session-prompt.md"
 HANDOFF = Path("docs") / "progress" / "handoff.md"
 ITEMS = Path("docs") / "progress" / "items.json"
@@ -251,6 +270,52 @@ def no_other_session_is_at_work(repo: Path, git: Runner, gh: Runner) -> None:
         )
 
 
+def the_route_holds(repo: Path, route: str | None = None, model: str | None = None, effort: str | None = None, now: datetime | None = None) -> str:
+    """The twelfth stop (item M-R2, decision 318): the route the prompt runs on, the out marks considered. Returns the GO
+    line's words on it ("route F: run on claude-fable-5-2 at medium"), or "" for a header with no route checked by hand."""
+    first = (read(repo, PROMPT, "the next session's prompt").splitlines() or [""])[0]
+    parts = routes.HEADER_ROUTE.findall(first)
+    if len(parts) > 1:
+        raise Stop(f"{PROMPT.as_posix()}'s header names {len(parts)} routes; a prompt names one (item M-R1).")
+    found = routes.HEADER_ROUTE.search(first)
+    if not found:
+        if route or model or effort:
+            raise Stop(f"{PROMPT.as_posix()} names no route in its header (a prompt made before item M-R1), so the task cannot tell which model starts it.")
+        return ""
+    named, asked_model, asked_effort = found["route"], found["model"], found["effort"]
+    if named not in routes.ROUTES or asked_model != routes.ROUTES[named].model:
+        raise Stop(f"{PROMPT.as_posix()}'s header names route {named} on {asked_model}, not a route of decision 318 with its model (B, C or F).")
+    now = now or datetime.now(timezone.utc)
+    try:
+        out = model_out.standing(repo, now)
+    except model_out.MarkError as exc:
+        raise Stop(f"{exc}, so whose usage is out cannot be read.") from None
+
+    def until(name: str) -> str:
+        return f"{OUT_LABEL[name]}'s usage is out until {out[name].isoformat(timespec='minutes')}"
+
+    runs_on, run_model, run_effort, note = named, asked_model, asked_effort, ""
+    if named in OUT_MODEL and OUT_MODEL[named] in out:
+        own = OUT_MODEL[named]
+        if own == "fable" and out[own] - now < model_out.WAIT_UNDER:
+            raise Stop(f"the prompt is route F and {until(own)}, under a day away: route F waits for the reset (decision 318).")
+        runs_on = "B" if own == "fable" else "F"  # Fable's items on Opus 5.5 at xhigh; Opus's on Fable 5.2 at medium
+        run_model, run_effort, note = routes.ROUTES[runs_on].model, routes.ROUTES[runs_on].effort, f" while {until(own)}"
+        if OUT_MODEL[runs_on] in out:
+            raise Stop(
+                f"both models' usage is out: Opus 5.5's until {out['opus'].isoformat(timespec='minutes')}, Fable 5.2's until"
+                f" {out['fable'].isoformat(timespec='minutes')}; the build waits for a reset (decision 318)."
+            )
+    if route is not None and runs_on != route:
+        raise Stop(f"the prompt is route {named} ({run_model} at {run_effort}{note}), not this task's route {route}: the route {runs_on} task starts it (decision 318).")
+    if (model or effort) and (model, effort) != (run_model, run_effort):
+        raise Stop(
+            f"this session runs {model} at {effort}, where the prompt (route {named}) asks {run_model} at {run_effort}{note}: the task's model or"
+            " the settings' level is not the prompt's, so it ends here."
+        )
+    return f"route {named}: run on {run_model} at {run_effort}{note}"
+
+
 CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
     tree_is_clean,
     branch_is_the_chunks,
@@ -266,9 +331,16 @@ CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
 )
 
 
-def check(repo: Path, gh: Runner | None = None) -> tuple[bool, str]:
+def check(
+    repo: Path,
+    gh: Runner | None = None,
+    route: str | None = None,
+    model: str | None = None,
+    effort: str | None = None,
+    now: datetime | None = None,
+) -> tuple[bool, str]:
     """(True, the GO line) or (False, the STOP line): the first of decision 266's stops that holds, or a part that
-    cannot be read."""
+    cannot be read; the twelfth with the route and the session's readings (item M-R2)."""
 
     def git(args: list[str]) -> str:
         return run_command(["git", "--no-optional-locks", *args], repo)  # `git status` never refreshes .git/index
@@ -281,8 +353,9 @@ def check(repo: Path, gh: Runner | None = None) -> tuple[bool, str]:
             raise Stop(f"there is no folder {repo}.")
         for stop in CHECKS:
             stop(repo, git, gh or real_gh)
+        on = the_route_holds(repo, route, model, effort, now)
         found = header(repo)
-        return True, f"GO: session {found['session']}'s prompt ({PROMPT.as_posix()}) on `{found['chunk']}` at HEAD {git(['rev-parse', 'HEAD'])[:7]}."
+        return True, f"GO: session {found['session']}'s prompt ({PROMPT.as_posix()}) on `{found['chunk']}` at HEAD {git(['rev-parse', 'HEAD'])[:7]}{'; ' + on if on else ''}."
     except Stop as exc:
         return False, f"STOP: {exc}"
     except Exception as exc:  # noqa: BLE001 - the check fails closed on its own fault
@@ -295,14 +368,33 @@ def main(argv: list[str] | None = None, repo: Path | None = None, gh: Runner | N
     except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
         pass
     args = sys.argv[1:] if argv is None else argv
-    if args not in ([], ["--task"]):
-        print(f"STOP: tools/session_start.py takes no argument but --task (got {' '.join(args)}).")
+    opts = parse(args)
+    if opts is None:
+        print(f"STOP: {ARGS_LINE} (got {' '.join(args)}).")
         return 1
-    go, line = check(repo or REPO, gh)
-    if not go and args == ["--task"]:
+    go, line = check(repo or REPO, gh, opts["route"], opts["model"], opts["effort"])
+    if not go and opts["task"]:
         release_own_mark(repo or REPO)
     print(line)
     return 0 if go else 1
+
+
+def parse(args: list[str]) -> dict | None:
+    """The options, or None for anything else: ``--task``, ``--route`` with B, C or F, and ``--model`` with ``--effort``,
+    each once (the task never retries with different arguments)."""
+    opts: dict = {"task": False, "route": None, "model": None, "effort": None}
+    rest = list(args)
+    while rest:
+        flag = rest.pop(0)
+        if flag == "--task" and not opts["task"]:
+            opts["task"] = True
+        elif flag in ("--route", "--model", "--effort") and opts[flag[2:]] is None and rest and not rest[0].startswith("--"):
+            opts[flag[2:]] = rest.pop(0)
+        else:
+            return None
+    if opts["route"] is not None and opts["route"] not in routes.ROUTES:
+        return None
+    return opts if (opts["model"] is None) == (opts["effort"] is None) else None
 
 
 def release_own_mark(repo: Path) -> None:

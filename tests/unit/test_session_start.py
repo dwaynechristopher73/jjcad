@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,8 @@ def load(name: str, path: Path):
 
 start = load("session_start", TOOLS / "session_start.py")
 import session_mark  # noqa: E402 - the same module object tools/session_start.py imports
+import model_out  # noqa: E402 - item M-R2's marks, the module tools/session_start.py imports
+import routes  # noqa: E402 - item M-R1's routes
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -43,9 +46,10 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def prompt_text(sha: str, chunk: str = BRANCH) -> str:
+def prompt_text(sha: str, chunk: str = BRANCH, route: str = "") -> str:
+    """The header make_prompt.py writes; ``route`` its route part (item M-R1), as ``| Route F: /model ..., /effort ... |``."""
     return (
-        f"[From: tools/make_prompt.py, 2026-11-10, body 0123456789ab | Step: {chunk}, session A3: K1, K2 | main @ 1111111, {chunk} @ {sha[:7]} "
+        f"[From: tools/make_prompt.py, 2026-11-10, body 0123456789ab | Step: {chunk}, session A3: K1, K2 {route or '|'} main @ 1111111, {chunk} @ {sha[:7]} "
         f'("P9: chunk 1 A2 the item", run 11 (4099) on {sha[:7]} green) plus the closing commit on top of it, which carries this prompt and whose own '
         "run the setup reads]\n\nWHERE YOU RUN. The body.\n\nEND OF PROMPT. If this line did not reach you, STOP.\n"
     )
@@ -71,7 +75,7 @@ class Made:
     """The temporary repository as the last session left it: an earlier hand-off, an item's commit, then the closing
     commit that carries the prompt made on the item's commit, pushed, with the planner chat's note on the earlier one."""
 
-    def __init__(self, tmp_path: Path):
+    def __init__(self, tmp_path: Path, route: str = ""):
         self.repo = tmp_path / "jjcad"
         self.runs: list[dict] = [dict(RUN)]
         self.asked: list[list[str]] = []
@@ -83,7 +87,7 @@ class Made:
         commit(self.repo, "P9: the first commit")
         self.earlier = commit(self.repo, "P9: chunk 1 session A1 hand-off: K0 passed")
         self.item = commit(self.repo, "P9: chunk 1 A2 the item")
-        write(self.repo / "docs" / "research" / "next-session-prompt.md", prompt_text(self.item))
+        write(self.repo / "docs" / "research" / "next-session-prompt.md", prompt_text(self.item, route=route))
         write(
             self.repo / "docs" / "progress" / "handoff.md",
             "# Hand-off note: session A2\n\n## State\n\n- K0 passed; the report ends with its tables and STOP.\n",
@@ -286,7 +290,9 @@ def test_the_one_ahead_cap_stops_a_second_unchecked_session(made):
 def test_a_missing_record_fails_closed(made, tmp_path, capsys):
     assert start.check(tmp_path / "nowhere", gh=made.gh) == (False, f"STOP: there is no folder {tmp_path / 'nowhere'}.")
     assert start.main(["--force"], repo=made.repo, gh=made.gh) == 1, "an argument is refused: the task never retries with different arguments"
-    assert capsys.readouterr().out == "STOP: tools/session_start.py takes no argument but --task (got --force).\n"
+    assert capsys.readouterr().out == (
+        "STOP: tools/session_start.py takes --task, --route <B, C or F>, and --model <id> with --effort <level>, each once, and nothing else (got --force).\n"
+    )
     # each record a stop reads, missing: that stop's own sentence (asked of the one check, the tree being changed here)
     for path, part, words in (
         ("docs/progress/items.json", start.fewer_than_three_blocked, "docs/progress/items.json (the items) is missing or cannot be read."),
@@ -327,10 +333,14 @@ def test_the_real_records_are_read_as_the_tools_write_them():
 def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting():
     page = (REPO / "docs" / "testing" / "build-task.md").read_text(encoding="utf-8")
     for words in (
-        ".venv\\Scripts\\python.exe tools/session_start.py --task",
-        "run .venv\\Scripts\\python.exe tools/session_mark.py release, print what they are and end",
+        "JJ CAD build session, route B (decisions 215, 266 and 318). One fixed instruction.",  # item M-R2: a task a route
+        "Read this session's model and effort (the session tool's get_session on \"self\") and the plan's usage (its get_usage)",
+        ".venv\\Scripts\\python.exe tools/model_out.py mark <this session's model> --reset <that window's resetsAt>",
+        ".venv\\Scripts\\python.exe tools/session_start.py --task --route B --model <the model read> --effort <the effort read>",
+        "run .venv\\Scripts\\python.exe tools/session_mark.py release",
         "If it prints STOP (exit code 1): print its sentence exactly as printed and end.",
         "If it prints GO (exit code 0): carry out docs/research/next-session-prompt.md",
+        "`jjcad-build-fable`",
         '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}}',
         "names its model and effort",
     ):
@@ -434,4 +444,118 @@ def test_a_task_run_that_stops_takes_its_own_mark_so_the_next_tick_is_not_held(m
     planner_ok.unlink()
     assert start.main([], repo=made.repo, gh=made.gh) == 1 and second.exists()
     assert start.main(["--other"], repo=made.repo, gh=made.gh) == 1
-    assert capsys.readouterr().out.endswith("STOP: tools/session_start.py takes no argument but --task (got --other).\n")
+    assert capsys.readouterr().out.endswith("each once, and nothing else (got --other).\n")
+
+
+# ---------------------------------------------------------------------------- the twelfth stop: the route (item M-R2, decision 318)
+
+ROUTE_B = "| Route B: /model claude-opus-5-5, /effort xhigh |"
+ROUTE_F = "| Route F: /model claude-fable-5-2, /effort medium |"
+NOW = datetime.now(timezone.utc)
+
+
+def go_line(made: Made, words: str) -> str:
+    return f"GO: session A3's prompt (docs/research/next-session-prompt.md) on `{BRANCH}` at HEAD {made.head[:7]}; {words}."
+
+
+def test_the_task_starts_a_prompt_of_its_own_route_on_the_model_and_effort_its_header_names(tmp_path):
+    """Item M-R2: with --route the check stops on a prompt of another route, and with --model and --effort (the
+    session's own readings) on a model or level that is not the header's; the GO line names what the session runs on."""
+    made = Made(tmp_path, route=ROUTE_F)
+    assert start.check(made.repo, gh=made.gh, route="B") == (
+        False,
+        "STOP: the prompt is route F (claude-fable-5-2 at medium), not this task's route B: the route F task starts it (decision 318).",
+    )
+    assert start.check(made.repo, gh=made.gh, route="F") == (True, go_line(made, "route F: run on claude-fable-5-2 at medium"))
+    assert start.check(made.repo, gh=made.gh, route="F", model="claude-fable-5-2", effort="medium")[0]
+    for model, effort in (("claude-fable-5-2", "high"), ("claude-opus-5-5", "xhigh")):
+        go, line = start.check(made.repo, gh=made.gh, route="F", model=model, effort=effort)
+        assert not go and line == (
+            f"STOP: this session runs {model} at {effort}, where the prompt (route F) asks claude-fable-5-2 at medium: the task's model or"
+            " the settings' level is not the prompt's, so it ends here."
+        ), line
+    # a check by hand, without --route, names the route in its GO line too
+    assert start.check(made.repo, gh=made.gh) == (True, go_line(made, "route F: run on claude-fable-5-2 at medium"))
+
+
+def test_a_prompt_whose_header_names_no_route_or_two_stops_the_task(tmp_path):
+    """Item M-R2: a prompt made before item M-R1 names no route, so the task cannot tell which model starts it; a check
+    by hand without --route is as it was."""
+    made = Made(tmp_path)
+    go, line = start.check(made.repo, gh=made.gh, route="B")
+    assert not go and line == (
+        "STOP: docs/research/next-session-prompt.md names no route in its header (a prompt made before item M-R1), so the task cannot tell"
+        " which model starts it."
+    )
+    assert start.check(made.repo, gh=made.gh) == (True, f"GO: session A3's prompt (docs/research/next-session-prompt.md) on `{BRANCH}` at HEAD {made.head[:7]}.")
+    two = Made(tmp_path / "two", route=ROUTE_B + " Route F: /model claude-fable-5-2, /effort medium |")
+    assert start.check(two.repo, gh=two.gh, route="B")[1] == "STOP: docs/research/next-session-prompt.md's header names 2 routes; a prompt names one (item M-R1)."
+    odd = Made(tmp_path / "odd", route="| Route F: /model claude-opus-5-5, /effort medium |")
+    assert start.check(odd.repo, gh=odd.gh, route="F")[1] == (
+        "STOP: docs/research/next-session-prompt.md's header names route F on claude-opus-5-5, not a route of decision 318 with its model (B, C or F)."
+    )
+
+
+def mark_out(made: Made, name: str, hours: float) -> None:
+    write(made.repo / ".gate" / f"{name}-out", json.dumps({"model": name, "reset": (NOW + timedelta(hours=hours)).isoformat()}))
+
+
+def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait(tmp_path):
+    """Item M-R2 (decision 318): while .gate/fable-out stands a route F prompt runs on Opus 5.5 at xhigh if the reset is
+    a day or more away and otherwise waits; while .gate/opus-out stands a route B prompt runs on Fable 5.2 at medium; a
+    mark past its reset is gone; both out, or a mark that cannot be read, stops."""
+    made = Made(tmp_path, route=ROUTE_F)
+    mark_out(made, "fable", 30)
+    reset = model_out.standing(made.repo)["fable"].isoformat(timespec="minutes")
+    go, line = start.check(made.repo, gh=made.gh, route="F")
+    assert not go and line == (
+        f"STOP: the prompt is route F (claude-opus-5-5 at xhigh while Fable 5.2's usage is out until {reset}), not this task's route F:"
+        " the route B task starts it (decision 318)."
+    ), line
+    assert start.check(made.repo, gh=made.gh, route="B", model="claude-opus-5-5", effort="xhigh") == (
+        True,
+        go_line(made, f"route F: run on claude-opus-5-5 at xhigh while Fable 5.2's usage is out until {reset}"),
+    )
+    mark_out(made, "fable", 5)
+    reset = model_out.standing(made.repo)["fable"].isoformat(timespec="minutes")
+    for route in ("B", "F"):
+        assert start.check(made.repo, gh=made.gh, route=route)[1] == (
+            f"STOP: the prompt is route F and Fable 5.2's usage is out until {reset}, under a day away: route F waits for the reset (decision 318)."
+        )
+    mark_out(made, "fable", -1)  # its reset has passed: the mark is gone
+    assert start.check(made.repo, gh=made.gh, route="F")[0]
+    b = Made(tmp_path / "b", route=ROUTE_B)
+    mark_out(b, "opus", 2)
+    reset = model_out.standing(b.repo)["opus"].isoformat(timespec="minutes")
+    assert start.check(b.repo, gh=b.gh, route="B")[1].startswith("STOP: the prompt is route B (claude-fable-5-2 at medium while Opus 5.5's usage is out until")
+    assert start.check(b.repo, gh=b.gh, route="F", model="claude-fable-5-2", effort="medium") == (
+        True,
+        go_line(b, f"route B: run on claude-fable-5-2 at medium while Opus 5.5's usage is out until {reset}"),
+    )
+    mark_out(b, "fable", 40)
+    assert start.check(b.repo, gh=b.gh, route="F")[1].startswith("STOP: both models' usage is out: Opus 5.5's until ")
+    write(b.repo / ".gate" / "opus-out", "{")
+    assert start.check(b.repo, gh=b.gh, route="B")[1].startswith("STOP: .gate/opus-out cannot be read (")
+
+
+def test_the_command_line_takes_the_route_and_the_sessions_readings(tmp_path, capsys):
+    made = Made(tmp_path, route=ROUTE_B)
+    assert start.main(["--task", "--route", "B", "--model", "claude-opus-5-5", "--effort", "xhigh"], repo=made.repo, gh=made.gh) == 0
+    assert capsys.readouterr().out == go_line(made, "route B: run on claude-opus-5-5 at xhigh") + "\n"
+    for args in (["--route", "A"], ["--route"], ["--model", "claude-opus-5-5"], ["--route", "B", "--route", "F"], ["--task", "--task"]):
+        assert start.main(args, repo=made.repo, gh=made.gh) == 1, args
+        assert capsys.readouterr().out.startswith("STOP: tools/session_start.py takes --task, --route <B, C or F>"), args
+
+
+def test_the_start_check_reads_the_header_make_prompt_writes(tmp_path):
+    """M-R1's review note: the header patterns are read on make_prompt.py's own output, not only on the committed
+    prompt, which carries no route until a session made after M-R1 hands off."""
+    make_prompt = load("make_prompt", TOOLS / "make_prompt.py")
+    builder = load("test_make_prompt_fixture", REPO / "tests" / "unit" / "test_make_prompt.py")
+    repo = builder.a_repo(tmp_path)
+    text, _notes = make_prompt.build(repo, builder.recorded)
+    first = text.splitlines()[0]
+    found = start.HEADER.match(first)
+    assert found and found["chunk"] == "c6" and found["session"] == "M2" and found["sha"] == builder.HEAD[:7], first
+    route = routes.HEADER_ROUTE.search(first)
+    assert route and (route["route"], route["model"], route["effort"]) == ("B", "claude-opus-5-5", "xhigh")

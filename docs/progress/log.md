@@ -1303,3 +1303,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 19:18 gate quick: passed, 221 passed in 115.59 s, 2.1 min (run 20261115-191856382406-32208)
 - 2026-11-15 19:19 start M-R1: started in session PP7
 - 2026-11-15 19:22 routes: each open item's route set in items.json and in its SPEC heading, route F for E11, E13, E15, E19, E1b, E4, route B for the rest (item M-R1, decision 318)
+- 2026-11-15 19:26 gate quick: passed, 474 passed in 121.55 s, 2.2 min (run 20261115-192643976658-34616)
+- 2026-11-15 19:45 gate full: passed, 3032 passed in 1042.21 s, 17.4 min (run 20261115-194513673521-11804)
+- 2026-11-15 19:55 gate quick: passed, 100 passed in 35.79 s, 0.8 min (run 20261115-195503712940-34504)
+- 2026-11-15 20:12 gate full: passed, 3032 passed in 1039.34 s, 17.4 min (run 20261115-201243127728-11128)
+- 2026-11-15 20:13 method M8 (session PP7, 57414fc): Before: nothing in the records said which model builds an item: docs/prompt-template.md told every session 'the model decision 294 names for these items', tools
+- 2026-11-15 20:13 pass M-R1: 57414fc, 46eae3b; full 3032 passed in 1039.34 s at 46eae3b; reviewer: one round (decision 138) on 57414fc: PASS, 0 blocker, 0 major, 8 notes; six taken in 46eae3b (the default letters held equal, a raised level on routes B and C refused by test, the refusal's wording, the header row's cause, a header naming two routes fails, the docstring), two answered (S47). Full gate on 46eae3b: 3032 passed in 1039.34 s
+- 2026-11-15 20:13 start M-R2: started in session PP7
