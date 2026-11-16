@@ -27,6 +27,7 @@ GATE = Path(".gate")
 NAMES = {"claude-fable-5-2": "fable", "fable": "fable", "claude-opus-5-5": "opus", "opus": "opus"}
 MODELS = {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5"}
 WAIT_UNDER = timedelta(days=1)  # decision 318: Fable's items wait for a reset under a day away
+LONGEST = timedelta(days=8)  # a weekly window resets within a week; a later reset is a misreading (M-R2's review)
 
 
 class MarkError(ValueError):
@@ -60,6 +61,8 @@ def mark(repo: Path, model: str, reset: str, now: datetime | None = None) -> Pat
     now = now or datetime.now(timezone.utc)
     if when <= now:
         raise MarkError(f"the reset {when.isoformat()} has passed: a mark stands only until its model's reset")
+    if when - now > LONGEST:
+        raise MarkError(f"the reset {when.isoformat()} is more than 8 days away: a weekly window resets within a week, so it is misread")
     path = path_of(repo, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     body = {"model": MODELS[name], "reset": when.isoformat(), "marked": now.isoformat(), "session": os.environ.get("CLAUDE_CODE_SESSION_ID")}

@@ -572,6 +572,21 @@ def test_the_linter_fails_a_prompt_that_mixes_routes_or_names_another_route_in_i
     assert row not in failed(hand, repo)
 
 
+def test_the_start_check_reads_the_header_this_tool_writes(tmp_path):
+    """M-R1's review note, M-R2's (moved here from the start check's tests): the start check's header patterns are read
+    on this tool's own output, not only on the committed prompt."""
+    start_spec = importlib.util.spec_from_file_location("session_start", REPO / "tools" / "session_start.py")
+    start = importlib.util.module_from_spec(start_spec)
+    sys.modules["session_start"] = start
+    start_spec.loader.exec_module(start)
+    repo = a_repo(tmp_path)
+    first = make_prompt.build(repo, recorded)[0].splitlines()[0]
+    found = start.HEADER.match(first)
+    assert found and (found["chunk"], found["session"], found["sha"]) == ("c6", "M2", HEAD[:7]), first
+    route = start.routes.HEADER_ROUTE.search(first)
+    assert route and (route["route"], route["model"], route["effort"]) == ("B", "claude-opus-5-5", "xhigh")
+
+
 def test_a_digest_run_on_head_is_never_read_as_heads_run(tmp_path):
     """Decision 235 (item M-I): gh lists HEAD's digest run first unless asked for the tests workflow; the prompt's run is
     the tests run, and a failed digest run does not stop the prompt."""

@@ -30,11 +30,12 @@ standard library, ``git`` and ``gh`` only. It stops, in this order, when:
 12. the route (item M-R2, decision 318): the prompt's header names its route, model and level (item M-R1,
     ``tools/routes.py``), and the marks ``tools/model_out.py`` keeps say whose weekly usage is out: while
     ``.gate/fable-out`` stands a route F prompt runs on Opus 5.5 at xhigh if the reset is a day or more away and
-    otherwise waits, and while ``.gate/opus-out`` stands a route B prompt runs on Fable 5.2 at medium. With ``--route``
-    it stops on a prompt whose header names no route or two, a route that runs on another route's model (that route's
-    task starts it), a wait, both models out; with ``--model`` and ``--effort`` (the session's own readings, from
-    ``get_session``) on a model or level that is not the one the prompt runs on. Without ``--route`` it stops on none of
-    these, and the GO line names the route of a header that has one.
+    otherwise waits, and while ``.gate/opus-out`` stands a route B prompt runs on Fable 5.2 at medium. Whatever the
+    arguments, it stops on a header that names two routes or a route with another model, a mark that cannot be read,
+    Fable's wait and both models out; with ``--route`` also on a header with no route and a prompt that runs on another
+    route's model (that route's task starts it; route C has no task); with ``--model`` and ``--effort`` (the session's
+    own readings, from ``get_session``, which ``--task --route`` must pass) on a model or level that is not the one the
+    prompt runs on. The GO line names the route of a header that has one.
 
 It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file, a mark) is a STOP saying so.
 """
@@ -307,11 +308,22 @@ def the_route_holds(repo: Path, route: str | None = None, model: str | None = No
                 f" {out['fable'].isoformat(timespec='minutes')}; the build waits for a reset (decision 318)."
             )
     if route is not None and runs_on != route:
-        raise Stop(f"the prompt is route {named} ({run_model} at {run_effort}{note}), not this task's route {route}: the route {runs_on} task starts it (decision 318).")
+        if runs_on != named:  # the prompt runs on the other model while its own model's usage is out
+            raise Stop(
+                f"the prompt is route {named}, which runs on {run_model} at {run_effort}{note}; this task is route {route}'s, and the route"
+                f" {runs_on} task starts it (decision 318)."
+            )
+        starts = f"the route {runs_on} task starts it" if runs_on in OUT_MODEL else f"no task runs route {runs_on}, so Dwayne starts it by hand"
+        raise Stop(f"the prompt is route {named} ({run_model} at {run_effort}), not this task's route {route}: {starts} (decision 318).")
     if (model or effort) and (model, effort) != (run_model, run_effort):
+        typed = (
+            f"; a raised level is typed, so Dwayne starts this prompt by hand with /effort {run_effort}"
+            if model == run_model and run_effort != routes.ROUTES[runs_on].effort
+            else ""
+        )
         raise Stop(
             f"this session runs {model} at {effort}, where the prompt (route {named}) asks {run_model} at {run_effort}{note}: the task's model or"
-            " the settings' level is not the prompt's, so it ends here."
+            f" the settings' level is not the prompt's, so it ends here{typed}."
         )
     return f"route {named}: run on {run_model} at {run_effort}{note}"
 
@@ -393,6 +405,8 @@ def parse(args: list[str]) -> dict | None:
         else:
             return None
     if opts["route"] is not None and opts["route"] not in routes.ROUTES:
+        return None
+    if opts["task"] and opts["route"] is not None and opts["model"] is None:  # a route's task passes the session's readings (M-R2's review)
         return None
     return opts if (opts["model"] is None) == (opts["effort"] is None) else None
 

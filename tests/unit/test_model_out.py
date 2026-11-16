@@ -41,6 +41,7 @@ def test_a_mark_holds_its_model_and_reset_and_stands_until_the_reset(tmp_path, m
         ("fable", "2026-11-20T06:00:00", "names no time zone"),
         ("fable", "next Thursday", "is not a time"),
         ("fable", "2026-11-15T06:00:00Z", "has passed"),
+        ("opus", "2026-12-01T06:00:00Z", "more than 8 days away"),  # a weekly window resets within a week (M-R2's review)
     ],
 )
 def test_a_mark_is_refused_for_another_model_a_reset_with_no_zone_or_one_passed(tmp_path, model, reset, words):
