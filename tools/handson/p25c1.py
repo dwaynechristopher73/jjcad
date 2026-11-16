@@ -25,6 +25,7 @@ import pyautogui
 
 from handson import p2c5
 from handson.driver import App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, unguard_input
+from handson.p2c1 import _find_dialog
 from handson.p2c4 import draw_line, press, typed
 from handson.p2c6 import GateRun, canvas_count, clear_steps, dimension_at, earlier_run, merged, new_document, sketch_on_xy
 
@@ -39,6 +40,13 @@ STEPS = [
         "list is the one the app holds. A sketch tool's line is marked untyped until items E5b and E5c, which add the replay with no window.",
     ),
     (
+        3,
+        "E4: in a new design S, box, Enter (the design is changed), then Ctrl+N. New is of class destructive: with unsaved changes the class's check "
+        "asks first, in JJ CAD's own box (Save, Don't Save, Cancel). Cancel keeps the design: the box is still in the view and the title still marked "
+        "changed. Ctrl+N again and Don't Save: a new, empty design. The step's other half, a machine-class command of a test add-on typed by its alias "
+        "and refused with its code in the status bar, is written by item E12, which brings the add-on.",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -48,6 +56,7 @@ STEPS = [
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
     1: "E3b: the bracket drawn and dimensioned; the record of commands line by line",
+    3: "E4: New with unsaved changes asks first; Cancel keeps the design",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -181,6 +190,85 @@ def step_1(run: Run) -> None:
     )
 
 
+def design_of(run: Run) -> tuple[list, bool | None]:
+    """The open design's feature names and whether it is marked changed, from the state dump."""
+    document = run.app.state().get("document") or {}
+    return [f.get("name") for f in document.get("features") or []], document.get("modified")
+
+
+def step_3(run: Run) -> None:
+    r = run.begin("3", "Ctrl+N; S; box; Enter; Ctrl+N; Cancel; Ctrl+N; Don't Save", STEP_TEXT[3])
+    if not new_document(run, r):
+        return
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    typed("box")
+    time.sleep(0.4)
+    press("enter")
+    time.sleep(1.0)
+    run.park()
+    r.check(design_of(run) == (["Box1"], True), f"the design holds Box1 and is marked changed before New is asked for ({design_of(run)})")
+    pyautogui.hotkey("ctrl", "n")
+    if _find_dialog("Unsaved changes", timeout=4.0) is None:
+        run.fail(r, "no_question", "Ctrl+N asked nothing, though the design has unsaved changes")
+        return
+    words = run.box_message("unsaved_changes")
+    run.view(
+        r,
+        "step_03_question",
+        "Ctrl+N with unsaved changes: JJ CAD's own box over the window, titled Unsaved changes, asking 'Save changes to Untitled?' with "
+        "'Your changes will be lost if you don't save them.' and three buttons, Save (the default), Don't Save and Cancel; the box still in the view behind it.",
+        settle=0.4,
+        mask_status_message=True,
+    )
+    r.check(words == "Save changes to Untitled?", f"the box asks about the open design by its name ('{words}')")
+    r.check(design_of(run) == (["Box1"], True), f"nothing is replaced while the question stands ({design_of(run)})")
+    cancel = run.control("unsaved_changes_cancel", within="unsaved_changes")
+    if cancel is None:
+        run.fail(r, "no_cancel", "the question has no Cancel button")
+        return
+    run.click_control(cancel)
+    time.sleep(0.8)
+    run.park()
+    run.view(
+        r,
+        "step_03_kept",
+        "Cancel: the question is gone and the design is kept: the box still in the view, the timeline still holding Box1, the title still Untitled*.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    _pid, title = foreground_owner()
+    r.check(
+        _find_dialog("Unsaved changes", timeout=1.0) is None and design_of(run) == (["Box1"], True) and title.startswith("Untitled*"),
+        f"Cancel kept the design and its changed mark ({design_of(run)}, title '{title}')",
+    )
+    pyautogui.hotkey("ctrl", "n")
+    if _find_dialog("Unsaved changes", timeout=4.0) is None:
+        run.fail(r, "no_second_question", "the second Ctrl+N asked nothing, though the design is still changed")
+        return
+    dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+    if dont is None:
+        run.fail(r, "no_dont_save", "the question has no Don't Save button")
+        return
+    run.click_control(dont)
+    time.sleep(1.0)
+    run.park()
+    run.view(
+        r, "step_03_new", "Ctrl+N again and Don't Save: a new, empty design: no body in the view, the timeline empty, the title Untitled with no star.",
+        settle=0.5, mask_status_message=True,
+    )
+    r.check(design_of(run) == ([], False), f"Don't Save went ahead: the new design is empty and not marked changed ({design_of(run)})")
+    r.note(
+        "Item E4: a command's permission class is judged on every way in (jjcad/core/permission.py). New and Open are destructive: what is at risk is the "
+        "open design's unsaved changes, and their own unsaved-changes box is the question for the person at the window. tests/ui/test_permission_box.py "
+        "holds this box, the window's own box for a destructive command with no question of its own (naming who asks) and a machine command's refusal in "
+        "the status bar with its code, on rendered pixels; tests/unit/test_permission_classes.py holds the paths with no window. The machine-class stub of "
+        "a test add-on, typed by its alias, joins this step with item E12."
+    )
+
+
 def step_15(run: Run) -> None:
     r = run.begin("15", "Ctrl+N; S; box; Enter; Ctrl+Z", STEP_TEXT[15])
     if not new_document(run, r):
@@ -249,7 +337,7 @@ def step_15(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -138,7 +138,7 @@ def _plugin(shortcut: str, command_id: str = "sample.hello"):
         name = f"sample_{command_id}"
 
         def activate(self, ctx):
-            ctx.register_command(command_id, "Hello", lambda session: calls.append(session), "Test", shortcut=shortcut)
+            ctx.register_command(command_id, "Hello", lambda session: calls.append(session), "Test", shortcut=shortcut, kind="ui", permission="read")
 
     module.PLUGIN = SamplePlugin()
     module.calls = calls

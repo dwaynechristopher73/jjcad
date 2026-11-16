@@ -3861,9 +3861,13 @@
    "chunk": "phase-2-5",
    "title": "Permission classes",
    "spec": "docs/specs/phase-2-5.md#e4",
-   "status": "todo",
+   "status": "in-progress",
    "blocked_by": null,
-   "route": "F"
+   "route": "F",
+   "sessions": [
+    "PP8"
+   ],
+   "started": "2026-11-16"
   },
   {
    "id": "E1b",

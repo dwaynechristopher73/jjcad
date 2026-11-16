@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QScrollArea,
     QSizePolicy,
     QStatusBar,
@@ -871,6 +872,27 @@ class MainWindow(QMainWindow):
         bar = self.statusBar()
         if isinstance(bar, StatusBar):
             bar.command_started()
+
+    moves_machines = False  # JJ CAD moves no machine: a command of class machine is refused here too (item E4)
+
+    def confirm_command(self, spec, risk: str, who: str) -> bool:
+        """The question before a command runs that Undo cannot bring back (item E4; ``jjcad.core.permission``): what
+        would be lost and, when it is not the person at the window, who asks. Cancel is the default and the Esc
+        answer; True only for Go Ahead."""
+        box = QMessageBox(self)
+        box.setObjectName("confirm_command")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(spec.label)
+        box.setText(f"{who} asks to run {spec.label}." if who else f"Run {spec.label}?")
+        box.setInformativeText(f"{risk[:1].upper()}{risk[1:]}.")
+        go = box.addButton("Go Ahead", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        go.setObjectName("confirm_command_go")  # found by name by the hands-on scripts
+        cancel.setObjectName("confirm_command_cancel")
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        return box.clickedButton() is go
 
     # -- the keyboard (decision 53, Dwayne's finding F2) -------------------------------------------
     def command_started_from(self, place: str) -> None:

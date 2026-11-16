@@ -64,7 +64,9 @@ def run_safely(session: Session, command_id: str, parent: QWidget | None = None)
         window = parent.window() if parent is not None else None
         status_bar = getattr(window, "statusBar", None)
         if callable(status_bar):
-            status_bar().showMessage(str(exc), 6000)
+            # a permission class's refusal is shown with its code: it names the rule, not this run's values (item E4)
+            words = f"{exc} ({exc.error.code})" if exc.error.code.startswith("permission.") else str(exc)
+            status_bar().showMessage(words, 6000)
     except Exception as exc:  # noqa: BLE001 - every failure must reach the user
         log.exception("Command %s failed", command_id)
         QMessageBox.warning(parent, "Command failed", f"{command_id}: {plain_words(exc)}")

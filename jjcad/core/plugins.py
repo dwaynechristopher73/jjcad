@@ -25,6 +25,7 @@ from pathlib import Path
 from types import ModuleType
 
 from jjcad.api import API_MAJOR, Plugin, PluginContext
+from jjcad.core.errors import coded
 from jjcad.core.registry import Registry, registry as default_registry
 
 log = logging.getLogger(__name__)
@@ -83,6 +84,11 @@ class PluginManager:
         except Exception as exc:
             self.registry.unregister_owner(name)
             raise PluginError(f"Plugin {name!r} failed to activate: {exc}") from exc
+        # a command cannot be registered without a permission class (item E4): the whole plugin is refused
+        unclassed = [problem for spec in self.registry.commands() if spec.owner == name and (problem := spec.class_problem())]
+        if unclassed:
+            self.registry.unregister_owner(name)
+            raise coded(PluginError(f"Plugin {name!r} failed to activate: {'; '.join(unclassed)}"), "plugin.command.unclassed")
         loaded = LoadedPlugin(name, plugin, module, ctx, source)
         self.loaded[name] = loaded
         log.info("Loaded plugin %s %s (%s)", name, plugin.version, source)

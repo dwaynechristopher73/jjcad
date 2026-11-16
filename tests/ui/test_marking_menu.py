@@ -342,7 +342,7 @@ def test_marking_menu_items_come_from_the_registry(box, session, manager, window
         name = "ring_plugin"
 
         def activate(self, ctx):
-            ctx.register_command("ring.hello", "Hello", lambda s: calls.append("hello"), "Test", icon="bolt")
+            ctx.register_command("ring.hello", "Hello", lambda s: calls.append("hello"), "Test", icon="bolt", kind="ui", permission="read")
             ctx.register_marking_menu_item("s", "ring.hello")  # takes Delete's wedge
 
     module.PLUGIN = RingPlugin()

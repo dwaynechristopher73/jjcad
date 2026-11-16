@@ -181,6 +181,7 @@ def test_a_file_command_inside_a_batch_or_as_a_preview_is_refused_with_its_code(
     assert saved(session) == before and ran == [], "the box before it is taken back with the batch"
     preview = session.execute("planted.save", preview=True)
     assert (preview.error.code, preview.error.message, ran) == ("transaction.not_allowed", f"Save Copy cannot run as a preview: {why}.", [])
+    session.allow_destructive = True  # no window here: a destructive command runs only on a path started with it allowed (item E4)
     alone = ok(session.execute("planted.save"))
     assert alone.value == "written" and ran == [False] and session.undo.labels() == ([], []), "on its own it runs, outside any transaction"
 

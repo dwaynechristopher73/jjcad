@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from jjcad.core.document import Feature
 
 # The typed command record (Phase 2.5 item E1a, API 1.18). A command's permission class says what running it can
-# touch (E4 enforces the classes): ``read`` changes nothing but the view, the selection and the window's own layout;
+# touch (``jjcad.core.permission`` enforces the classes by who asks, item E4): ``read`` changes nothing but the view, the selection and the window's own layout;
 # ``edit`` changes the open design, or JJ CAD's own preferences, in a way Undo or the same dialog takes back;
 # ``destructive`` does what Undo cannot bring back (closing or replacing a design that has unsaved changes);
 # ``external`` writes a file outside JJ CAD's own folder (Save, Export); ``machine`` moves a machine and is never run
@@ -36,7 +36,7 @@ PERMISSIONS = ("read", "edit", "destructive", "external", "machine")
 KINDS = ("operation", "ui")
 # What a command needs before it can run: an open design, a sketch being edited, a 3D view, the window.
 NEEDS = ("design", "sketch", "view", "window")
-RECORD_FIELDS = ("params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute")
+RECORD_FIELDS = ("params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute", "at_risk", "confirm")
 REGISTRY_SCHEMA_NAME = "jjcad.registry/1"
 
 _TEXT = {"type": "string"}
@@ -136,6 +136,13 @@ class CommandSpec:
     destructive: bool | None = None
     idempotent: bool | None = None
     execute: Callable[..., Any] | None = None
+    # What the class asks for when the command runs (item E4; API 1.24; ``jjcad.core.permission``).
+    # ``at_risk(session, params) -> str``: what this run would destroy, in a few words, or nothing; a destructive
+    # command without one always destroys, and an external one that writes the file it is given says what it would
+    # write over (``overwrites``, decision 307). ``confirm(session) -> bool``: the command's own question to the
+    # person at the window (the unsaved-changes box); without one the window's box asks.
+    at_risk: Callable[..., Any] | None = None
+    confirm: Callable[..., Any] | None = None
 
     def flags(self) -> dict[str, bool]:
         """The three flags as a tool host reads them: each as stated, else from the class (a ``read`` command is
@@ -198,7 +205,17 @@ class CommandSpec:
                         found.append(f"{self.id}: its parameter {key} is a length whose description does not name its unit (mm)")
                     elif isinstance(child, dict) and child.get("format") == "angle" and not re.search(r"\bdegrees?\b", text):
                         found.append(f"{self.id}: its parameter {key} is an angle whose description does not name its unit (degrees)")
+        if self.permission == "external" and self.at_risk is None and isinstance(self.params, dict) and "path" in (self.params.get("properties") or {}):
+            found.append(f"{self.id}: it writes the file its path names and does not say what it would write over (at_risk=overwrites('path'), decision 307)")
         return found
+
+    def class_problem(self) -> str:
+        """Why the command cannot be registered for want of a class (item E4), in plain words; empty when it has one."""
+        if self.permission in PERMISSIONS:
+            return ""
+        if not self.permission:
+            return f"{self.id}: it has no permission class ({', '.join(PERMISSIONS)}), and a command cannot be registered without one"
+        return f"{self.id}: its permission class is {self.permission!r}, not one of {', '.join(PERMISSIONS)}"
 
     def label_for(self, session: Any) -> str:
         """The label to show now: ``dynamic_label(session)`` if given, else ``label``."""

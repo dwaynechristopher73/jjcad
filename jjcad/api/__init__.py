@@ -451,6 +451,25 @@ Version history:
            ``net_changed(lines, after, upto)``. ``UndoStack.depth``.
            The codes ``history.replay.failed``,
            ``history.replay.untyped`` and ``history.unavailable``.
+    1.24.0 Phase 2.5 item E4: the permission classes are enforced by
+           who asks, on ``Session.execute``, ``invoke`` and ``run``
+           (``jjcad.core.permission``). A plugin that leaves a command
+           without a class is not loaded. A ``machine`` command runs
+           only for the person at the window of a program that moves
+           machines, never in JJ CAD (``permission.machine_refused``).
+           A ``destructive`` command asks the person at the window
+           first, naming who asks (``permission.declined`` for a no),
+           and with no window is refused
+           (``permission.needs_person``) unless the session was made
+           with ``Session(allow_destructive=True)``. Two record fields:
+           ``at_risk(session, params) -> str`` says what this run would
+           destroy (nothing: no question), and ``confirm(session) ->
+           bool`` is the command's own question to the person.
+           ``overwrites("path")`` is the ``at_risk`` of a command that
+           writes the file it is given: a file already there that is
+           not the open design's own makes the write destructive
+           (decision 307); an ``external`` command with a ``path``
+           parameter must carry it.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -487,6 +506,7 @@ from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
 from jjcad.core.execute import Changed, CommandRefused, ExecuteContext, Result
 from jjcad.core.handles import Handle, Resolution, resolve
+from jjcad.core.permission import overwrites
 from jjcad.core.journal import JOURNAL_SCHEMA, Journal, JournalError, Replayed, net_changed, replay
 from jjcad.core.journal import read as read_journal
 from jjcad.core.preferences import Preferences
@@ -533,7 +553,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.23.0"
+API_VERSION = "1.24.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -587,6 +607,7 @@ __all__ = [
     "RegenError",
     "CommandError",
     "CommandRefused",
+    "overwrites",
     "Result",
     "Changed",
     "ExecuteContext",
@@ -711,7 +732,7 @@ class PluginContext:
         API 1.18: the typed record as keywords, any of ``params``,
         ``result``, ``version``, ``permission``, ``kind``, ``needs``,
         ``read_only``, ``destructive``, ``idempotent`` and ``execute``
-        (``CommandSpec``); or one table for the whole plugin through
+        (``CommandSpec``), and from API 1.24 ``at_risk`` and ``confirm``; or one table for the whole plugin through
         ``describe_commands``."""
         unknown = [name for name in record if name not in RECORD_FIELDS]
         if unknown:  # before anything is registered, as a wrong keyword was refused before API 1.18

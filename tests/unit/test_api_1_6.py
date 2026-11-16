@@ -86,7 +86,7 @@ def test_marking_menu_contexts_override_wedges_and_fill_the_list(reg):
 
     def register(ctx):
         for cid in ("edit.delete", "edit.repeat", "sketch.finish", "sketch.cancel", "sketch.ok", "edit.undo"):
-            ctx.register_command(cid, cid.split(".")[1].title(), lambda s: None)
+            ctx.register_command(cid, cid.split(".")[1].title(), lambda s: None, kind="ui", permission="read")
         ctx.register_marking_menu_item("s", "edit.delete")
         ctx.register_marking_menu_item("n", "edit.repeat")
         ctx.register_marking_menu_item("w", "edit.undo")
@@ -117,7 +117,7 @@ def test_sketch_tools_and_canvas_overlays_are_owned(reg):
     made: list = []
 
     def register(ctx):
-        ctx.register_command("sketch.line", "Line", lambda s: None, shortcut="L")
+        ctx.register_command("sketch.line", "Line", lambda s: None, shortcut="L", kind="ui", permission="read")
         ctx.register_sketch_tool("line", "sketch.line", lambda session, editor: made.append((session, editor)) or "handler")
         ctx.register_sketch_tool("point", "sketch.point", lambda session, editor: None, repeats=False)
         ctx.register_canvas_overlay("sketch", lambda session, canvas: "painter", order=5)

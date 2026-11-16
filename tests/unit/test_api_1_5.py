@@ -42,7 +42,7 @@ def test_marking_menu_items_are_owned_and_ordered_clockwise_from_the_top(reg):
 
     def register(ctx):
         for cid in ("a.n", "a.e", "a.w"):
-            ctx.register_command(cid, cid, lambda s: None)
+            ctx.register_command(cid, cid, lambda s: None, kind="ui", permission="read")
         ctx.register_marking_menu_item("w", "a.w")
         ctx.register_marking_menu_item("n", "a.n")
         ctx.register_marking_menu_item("e", "a.e")
@@ -93,10 +93,10 @@ def test_invoke_refuses_a_disabled_command_and_records_repeatable_ones(reg):
     manager = PluginManager(reg)
 
     def register(ctx):
-        ctx.register_command("t.fit", "Fit", lambda s: calls.append("fit"))
-        ctx.register_command("t.undo", "Undo", lambda s: calls.append("undo"), repeatable=False)
-        ctx.register_command("t.off", "Off", lambda s: calls.append("off"), enabled=lambda s: "Off is off")
-        ctx.register_command("t.menu", "Menu", lambda s: calls.append("menu"), hidden=True)
+        ctx.register_command("t.fit", "Fit", lambda s: calls.append("fit"), kind="ui", permission="read")
+        ctx.register_command("t.undo", "Undo", lambda s: calls.append("undo"), repeatable=False, kind="ui", permission="read")
+        ctx.register_command("t.off", "Off", lambda s: calls.append("off"), enabled=lambda s: "Off is off", kind="ui", permission="read")
+        ctx.register_command("t.menu", "Menu", lambda s: calls.append("menu"), hidden=True, kind="ui", permission="read")
 
     manager.load_module(_plugin("cmds", register))
     assert session.last_command is None

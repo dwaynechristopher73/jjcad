@@ -66,8 +66,14 @@ class ShellPlugin(Plugin):
         ctx.register_toolbar_tab(APP_BAR_TAB, "App bar", workspace="", order=0)
         ctx.register_panel("app.file", "File", tab=APP_BAR_TAB, order=0)
         ctx.register_panel("app.edit", "Edit", tab=APP_BAR_TAB, order=1)
-        ctx.register_command("file.new", "New", file_commands.new_document, "File", icon="file-plus", shortcut="Ctrl+N")
-        ctx.register_command("file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O")
+        ctx.register_command(
+            "file.new", "New", file_commands.new_document, "File", icon="file-plus", shortcut="Ctrl+N",
+            at_risk=file_commands.unsaved_at_risk, confirm=file_commands.confirm_close,  # the unsaved-changes box is its question (item E4)
+        )
+        ctx.register_command(
+            "file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O",
+            at_risk=file_commands.unsaved_at_risk, confirm=file_commands.confirm_close,
+        )
         ctx.register_command("file.save", "Save", file_commands.save_document, "File", icon="device-floppy", shortcut="Ctrl+S")
         ctx.register_command("file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S")
         ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z", enabled=file_commands.can_undo, repeatable=False)

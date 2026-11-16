@@ -67,9 +67,15 @@ def confirm_close(session: Session) -> bool:
     return answer == QMessageBox.StandardButton.Discard
 
 
+def unsaved_at_risk(session: Session, params: dict | None = None) -> str:
+    """What New or Open would destroy (their ``at_risk``, item E4): the open design's unsaved changes, or nothing."""
+    return f"the unsaved changes to {session.title.rstrip('*')} would be lost" if session.dirty else ""
+
+
 def new_document(session: Session) -> None:
-    if confirm_close(session):
-        session.new_document()
+    """New. Its class is destructive: the unsaved-changes question was asked before this runs, by the class's
+    check on every way in (``jjcad.core.permission``, item E4)."""
+    session.new_document()
 
 
 def open_filter(session: Session) -> str:
@@ -81,8 +87,7 @@ def open_filter(session: Session) -> str:
 
 
 def open_document(session: Session, path: str | None = None) -> None:
-    if not confirm_close(session):
-        return
+    """Open. As New, the unsaved-changes question is asked first by the class's check (item E4)."""
     if path is None:
         path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", open_filter(session))
     if not path:

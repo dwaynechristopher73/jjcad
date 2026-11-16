@@ -171,11 +171,11 @@ def _sample_plugin():
         name = "sample_ui"
 
         def activate(self, ctx):
-            ctx.register_command("sample.hello", "Hello", lambda session: calls.append(session), "Test", icon="bolt")
+            ctx.register_command("sample.hello", "Hello", lambda session: calls.append(session), "Test", icon="bolt", kind="ui", permission="read")
             ctx.register_panel("sample.panel", "Sample", tab="solid", order=99)
             ctx.add_to_panel("sample.panel", "sample.hello")
             ctx.register_region("sample.dock", "right_dock", lambda s, p: SampleRegion(p), "Sample dock")
-            ctx.register_command("sample.dialog", "With dialog", lambda session: calls.append("ran"), "Test")
+            ctx.register_command("sample.dialog", "With dialog", lambda session: calls.append("ran"), "Test", kind="ui", permission="read")
             ctx.register_command_dialog("sample.dialog", lambda s, p: QLabel("dialog body", p))
 
     module.PLUGIN = SamplePlugin()

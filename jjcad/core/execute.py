@@ -4,8 +4,9 @@ transaction a mutating one runs in).
 ``run(session, command_id, params)`` is what ``Session.execute`` calls. In order it checks that the command is
 registered, that no earlier command of an open transaction failed, that it has an ``execute``, that its own record is whole (an add-on's record is not checked when it is
 registered), that the values fit its parameter schema (``jjcad.core.schema``), that what it needs is there (a
-design, a sketch being edited, the 3D view, the window) and that it applies right now (``enabled``); then it calls
-``spec.execute(ctx, params)`` and answers a ``Result``. Nothing is raised: a refusal, and an exception inside the
+design, a sketch being edited, the 3D view, the window) and that it applies right now (``enabled``) and that its permission class lets it
+run for whoever asks (``jjcad.core.permission``, item E4: a destructive command asks the person at the window first);
+then it calls ``spec.execute(ctx, params)`` and answers a ``Result``. Nothing is raised: a refusal, and an exception inside the
 command, come back as the result's error object (``jjcad.core.errors``); an exception is written to the log with
 its traceback, since its sentence sends the reader there.
 
@@ -27,7 +28,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from jjcad.core import schema
+from jjcad.core import permission, schema
 from jjcad.core.errors import INTERNAL, KERNEL, CommandError, coded, error_of
 
 log = logging.getLogger(__name__)
@@ -201,6 +202,9 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
     if spec.permission != "edit":  # a written file cannot be taken back
         if preview or outer is not None:
             return _refused(command_id, "transaction.not_allowed", f"{spec.label} cannot run {'as a preview' if preview else 'inside a transaction'}: {_WHY_NOT[spec.permission]}.")
+        refusal = permission.check(session, spec, values, source)  # the class, by who asks (item E4); a question is asked here
+        if refusal is not None:
+            return Result(command_id, False, error=refusal)
         try:
             return Result(command_id, True, spec.execute(ctx, values))
         except Exception as exc:  # noqa: BLE001

@@ -1325,3 +1325,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 22:49 gate full: passed, 3063 passed in 1084.47 s, 18.1 min (run 20261115-224947903535-27924)
 - 2026-11-15 22:50 method M10 (session PP7, 5b9d7d6): Before: a finished session's hand-off was verified only by the planner chat, when Dwayne wrote to it (decision 271); .gate/planner-ok, the build task's one-ahea
 - 2026-11-15 22:50 pass M-R6: 5b9d7d6, 3af6581, bcbddff; full 3063 passed in 1084.47 s at bcbddff; reviewer: two rounds (decision 138). Round 1 on 5b9d7d6: FINDINGS, 1 blocker, 6 major, 9 notes; all fixed test first in 3af6581 (a check recorded so a closing commit is checked once; every one since the last check verified, a failed check holding later ones; the wider keep list; every new golden read; WAIT while a session works; a step for any other status line; a queue answer closing its row), seven notes taken, two answered (S51). Round 2 on 3af6581 (the fix alone): FINDINGS, 2 blocker, 3 major, 6 notes; all fixed test first in bcbddff (the next check starts after the last closed one; a check open until done closes it; accept; the NEW wording; a kept view read once), four notes taken, two answered (S52). Full gate on bcbddff: 3063 passed in 1084.47 s
+- 2026-11-15 23:09 gate full: passed, 3063 passed in 1086.75 s, 18.1 min (run 20261115-230923483701-22224)
+- 2026-11-15 23:10 gate quick: passed, 13 passed in 13.56 s, 0.3 min (run 20261115-231018106298-28068)
+- 2026-11-16 02:43 gate quick: passed, 13 passed in 10.55 s, 0.3 min (run 20261116-024334705153-37756)
+- 2026-11-16 02:44 gate quick: passed, 13 passed in 10.62 s, 0.3 min (run 20261116-024448855866-8468)
+- 2026-11-16 02:45 start E4: started in session PP8

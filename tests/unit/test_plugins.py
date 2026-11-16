@@ -27,7 +27,7 @@ SAMPLE_PLUGIN = textwrap.dedent(
 
         def activate(self, ctx):
             ctx.register_feature(HelloFeature)
-            ctx.register_command("hello.say", "Say hello", lambda who="world": f"hello {who}", category="Test")
+            ctx.register_command("hello.say", "Say hello", lambda who="world": f"hello {who}", category="Test", kind="ui", permission="read")
 
         def deactivate(self, ctx):
             CALLS.append("deactivated")
@@ -147,7 +147,7 @@ def test_duplicate_command_from_another_plugin_is_refused():
     def make(name):
         class P(Plugin):
             def activate(self, ctx):
-                ctx.register_command("shared.cmd", "x", lambda: None)
+                ctx.register_command("shared.cmd", "x", lambda: None, kind="ui", permission="read")
 
         P.name = name
         m = types.ModuleType(name)

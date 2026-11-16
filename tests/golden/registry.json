@@ -1,5 +1,5 @@
 {
- "api": "1.23.0",
+ "api": "1.24.0",
  "commands": [
   {
    "category": "Profile",
@@ -4476,6 +4476,22 @@
   {
    "code": "needs.window",
    "meaning": "The command needs JJ CAD's window, and there is none."
+  },
+  {
+   "code": "permission.declined",
+   "meaning": "The person at the window was asked before a command ran that Undo cannot bring back, and said no."
+  },
+  {
+   "code": "permission.machine_refused",
+   "meaning": "The command moves a machine: it runs only when the person at the window of a program that moves machines starts it."
+  },
+  {
+   "code": "permission.needs_person",
+   "meaning": "The command does what Undo cannot bring back, nobody is at the window to ask, and the path was not started with destructive commands allowed."
+  },
+  {
+   "code": "plugin.command.unclassed",
+   "meaning": "A plugin left a command without a permission class, so the plugin was not loaded."
   },
   {
    "code": "plugin.load",

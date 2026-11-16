@@ -25,7 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import execute, fileformat, importers, logging_setup, state
+from jjcad.core import execute, fileformat, importers, logging_setup, permission, state
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, error_of
 from jjcad.core.execute import Changed, Result
@@ -149,7 +149,7 @@ class Transaction:
 
 
 class Session:
-    def __init__(self, registry: Registry | None = None, document: Document | None = None) -> None:
+    def __init__(self, registry: Registry | None = None, document: Document | None = None, *, allow_destructive: bool = False) -> None:
         if registry is None:
             from jjcad.core.registry import registry as default_registry
 
@@ -165,6 +165,9 @@ class Session:
         self.workspace: str = ""
         self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
         self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id) and command_starting(command_id)
+        # Whether a destructive command may run with nobody at the window to ask (item E4): given by the person who
+        # starts a path with no window (item E8's start option), never by a command.
+        self.allow_destructive = bool(allow_destructive)
         self.last_command: str | None = None  # the last repeatable command invoked from the UI (Repeat Last)
         # Editing mode (API 1.6): "" for modelling, "sketch" while a sketch is
         # edited; ``active_sketch`` is then the core ``SketchEditor``.
@@ -199,8 +202,24 @@ class Session:
 
     # -- commands ---------------------------------------------------------
     def run(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
-        """Run a registered UI command: the callback receives this session first."""
+        """Run a registered UI command: the callback receives this session first. The command's permission class is
+        judged first, as on every way in (item E4): a refusal is raised as ``CommandRefused``, and a question the
+        person declined runs nothing and answers None."""
+        if self._class_refuses(self.registry.command(command_id)):
+            return None
         return self.registry.run_command(command_id, self, *args, **kwargs)
+
+    def _class_refuses(self, spec: Any) -> bool:
+        """The permission class's answer for the person's own ways in (``invoke`` and ``run``; item E4): False when
+        the command may run; True when the person was asked and said no, which is no failure; any other refusal is
+        raised as ``CommandRefused`` with its error object."""
+        refusal = permission.check(self, spec, {}, "user")
+        if refusal is None:
+            return False
+        if refusal.code == permission.DECLINED:
+            return True
+        Result(spec.id, False, error=refusal).unwrap()  # raises ``CommandRefused`` carrying the refusal's code
+        return True
 
     def invoke(self, command_id: str) -> Any:
         """What a toolbar button, a key, the search box or the marking menu
@@ -218,12 +237,20 @@ class Session:
         starting = getattr(self.ui, "command_starting", None)
         if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
+        if spec.execute is None or self.registry.command_dialog(command_id) is not None or self.registry.sketch_tool_for_command(command_id) is not None:
+            # the class is judged before a dialog, a tool or a callback starts (item E4); a command executed at once
+            # is judged by ``execute``, once
+            if self._class_refuses(spec):
+                return None
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
         if spec.execute is not None and self.registry.sketch_tool_for_command(command_id) is None:
             # nothing collects its values: it executes at once, on its defaults (item E3a); a refusal is raised as
             # ``CommandRefused`` with the error object
-            return self.execute(command_id, {}).unwrap()
+            result = self.execute(command_id, {})
+            if result.error is not None and result.error.code == permission.DECLINED:
+                return None  # the person's own no is no failure
+            return result.unwrap()
         return spec.callback(self)
 
     def execute(self, command_id: str, params: dict[str, Any] | None = None, *, preview: bool = False, source: str = "user") -> Result:

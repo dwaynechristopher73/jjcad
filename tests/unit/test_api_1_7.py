@@ -42,7 +42,7 @@ def test_register_sketch_constraint_keeps_the_spec_and_its_command(reg):
     spec = ConstraintSpec("perpendicular", "Perpendicular", "constraint-perpendicular", "perpendicular", (("line",), ("line",)), tooltip="Make two lines perpendicular")
 
     def register(ctx):
-        ctx.register_command("sketch.constraint.perpendicular", "Perpendicular", lambda session: None, "Sketch")
+        ctx.register_command("sketch.constraint.perpendicular", "Perpendicular", lambda session: None, "Sketch", kind="ui", permission="read")
         ctx.register_sketch_constraint("perpendicular", spec, "sketch.constraint.perpendicular")
 
     manager.load_module(_plugin("constraints", register))
@@ -83,8 +83,8 @@ def test_marking_menu_list_entry_with_when_is_left_out_while_false(reg):
     flags = {"ok": False}
 
     def register(ctx):
-        ctx.register_command("a", "A", lambda s: None)
-        ctx.register_command("b", "B", lambda s: None)
+        ctx.register_command("a", "A", lambda s: None, kind="ui", permission="read")
+        ctx.register_command("b", "B", lambda s: None, kind="ui", permission="read")
         ctx.register_marking_menu_item("list", "a", context="sketch")
         ctx.register_marking_menu_item("list", "b", context="sketch", when=lambda s: flags["ok"])
 
