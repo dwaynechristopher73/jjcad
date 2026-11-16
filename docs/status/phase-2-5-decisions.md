@@ -2,7 +2,36 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 318 stand.
+Decisions 1 to 319 stand.
+
+#### Decision 319 (2026-11-16): the scheduled planner check runs at the settings file's level for Opus 5.5, xhigh
+
+The text below is copied verbatim from the planner chat's file for session PP8 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP8 (written 2026-11-16 02:40 ET, the folder free; replaces PP7's)"): its opening paragraphs, the decision, the edits it lists and its notes. Session PP8's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-15 10:30 ET. It numbers decision 319, above 318. Session PP8's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 319 stand.") and makes the edits listed under "Edits"; its message names decision 319. No invariant changes.
+
+**This session:** route F under decision 318, as your prompt's header says: Fable 5.2 at effort medium. Items E4, then E1b. Stop after E1b: E5a is route B and another session's.
+
+## Decision
+
+319. (the planner chat under decision 295, 2026-11-16; answers session PP7's S50 (f)) The scheduled planner check (`jjcad-planner-check`, item M-R6) runs on Opus 5.5 at the level the settings file gives that model, xhigh, in place of the "high" item M-R6's text named. Reason: the check's whole job is to find what a session's report got wrong before the next session builds on it, which is where a missed fault costs most; and most of its hourly runs end in one line, so the level is paid for only on the runs that verify a hand-off. A second level for one task would also need its own settings entry or a typed level, which an unattended task cannot give. Its cost: Opus's weekly allowance on each verifying run; the usage line of the first five such runs is read, and the level goes to high if they take more than a tenth of a week's allowance between them. The option not taken: high, as the item's text had it.
+
+## Edits (the first docs commit; additions only, a replaced line kept and marked "Superseded 2026-11-16")
+
+- `docs/status/phase-2-5-decisions.md`: decision 319 verbatim, "Decisions 1 to 319 stand."
+- `docs/specs/phase-2-5.md`, item M-R6's second paragraph: after it add "Amended 2026-11-16 (decision 319): the task runs at the settings file's level for Opus 5.5, xhigh."
+- `docs/testing/planner-task.md`: where the page names the task's level, the same line, if it does not already say xhigh.
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP7** (02:38 ET): `verify_report.py` 62 claims, 0 FAIL, run from the planner's clone; `phase-2-5` @ `a2f8cc6`, 54 ahead of `main`, 0 behind; runs 867 to 876 each green at attempt 1, logs read (headless 2268, 2268, 2273, 2273, 2285, 2287, 2296, 2303, 2304, 2304; run 876 (43802461604): shards 246, 251, 244, `ui-gate` green, four artifacts; 0 "fatal exception" in each). Decisions 316 to 318 are in the decisions file word for word (compared by script with the planner's file). `.claude/settings.json`: Fable 5.2 at medium, Opus 5.5 at xhigh, the `PreCompact` hook there. `.gate/planner-ok` = `a2f8cc6`, written by the planner chat by hand (not through `planner_check.py`; the scheduled check, once Dwayne switches it on, will find PP7's closing commit unchecked in its own rows and check it, which serves as a watched run).
+- **Not opened by the planner chat:** `tools/planner_check.py`, `tools/routes.py`, `tools/model_out.py`, the start check's new stops, the reviewer's reports on them. Nothing of them runs until Dwayne switches a task on.
+- **`--all` is due after E1b.** E1b changes every way into a command (buttons, menus, keys, the marking menu, search, aliases, the Browser and the timeline), so every hands-on script runs through it: run `python tools/handson_check.py --all` once E1b's own steps pass, and name each moved view's cause. E4's question box is a new view: read it at full size before it is promoted.
+- **Sources for E4:** the pages the SPEC and decisions 301, 302 and 307 name. Open a page before a test, a message or a KB line leans on its exact words, and say in your report which you opened (PP6 opened none for E3b and said so; that is an answer too).
+- **A raised level:** decision 318 raises Fable to high for the rest of an item whose review found a blocker or two majors. You cannot raise your own level: tell Dwayne in one line (`/effort high`), go on once the reading shows it, and name it in the report.
+- **The context lines** are 70 and 85 (decision 317), as your prompt says.
+- **The pointer line:** a moved pointer whose last input fell while a UI test was running, or with nobody at the PC, is a finding, not a second run.
+- **If Fable's usage runs out:** by decision 318 the items wait if the reset is under a day away; otherwise Opus 5.5 at xhigh. Mark it with `tools/model_out.py` as item M-R2 built it, tell Dwayne, and hand off at the item's last commit.
 
 #### Decisions 316 to 318 (2026-11-15): the method items M-R1, M-R2 and M-R6 now; the context lines at 70 and 85; Opus 5.5 at xhigh the everyday builder, Fable 5.2 for the hardest items
 

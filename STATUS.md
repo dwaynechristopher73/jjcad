@@ -198,7 +198,7 @@ Build session PP7 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from 
 | M-R6: the planner's check on a schedule | `5b9d7d6` | quick: 111 passed in 116.73 s; full: 3055 passed in 1072.2 s | 873 (43791600992), attempt 1, green, 2296 passed in 481.84 s, ui skipped |
 | M-R6: the first round's blocker and six majors; S51 | `3af6581` | quick: 58 passed in 50.73 s; full: 3062 passed in 1081.63 s | 874 (43795249964), attempt 1, green, 2303 passed in 428.48 s, ui skipped |
 | M-R6: the second round's two blockers and three majors; S52 | `bcbddff` | quick: 59 passed in 54.51 s; full: 3063 passed in 1084.47 s | 875 (43798708928), attempt 1, green, read at the hand-off |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `a2f8cc6` | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | 876 (43802461604), attempt 1, green, 3045 passed (headless 2304 in 531.8 s, ui 741: shard 1 246 in 430.8 s, shard 2 251 in 632.95 s, shard 3 244 in 651.12 s), read by session PP8 with `tools/run_count.py` |
 
 ## Next step
 

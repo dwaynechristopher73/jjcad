@@ -747,6 +747,8 @@ Superseded 2026-11-15 (decision 318), the ITEM line as first written: "**ITEM M-
 
 **M-R6. The planner's check on a schedule.** Outcome: a scheduled task `jjcad-planner-check` (Opus 5.5 at high; one line and an end when there is no new hand-off) verifies a finished session's hand-off as the planner chat does, writes `.gate/planner-ok`, and works to decision 311: answers by decision 295's rule into `.gate/planner-answers.md`, and a counter that stops the build three sessions past an answer Dwayne has not marked read. Failing test first: the start check refuses a fourth session while an answer is unread, and refuses at once on a point decision 295 keeps for Dwayne. Guard that still holds: decision 101's stop list still stops the build session itself; the planner chat still checks at every message from Dwayne; the first runs are watched before the task is left alone.
 
+Amended 2026-11-16 (decision 319): the task runs at the settings file's level for Opus 5.5, xhigh.
+
 ## The step list of `tools/handson/p25c1.py` (part (e))
 
 Each UI item writes its steps into the script as it is built and runs them with `--steps` at its end (decision 186); the close-out session runs the whole script. Every step names its views and its state checks; a step that reads a file reads it from the script's own data folder.
