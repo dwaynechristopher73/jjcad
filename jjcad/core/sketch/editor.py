@@ -291,8 +291,10 @@ class SketchEditor:
         return report
 
     def revert(self) -> None:
-        """Drop uncommitted changes to the working copy (a cancelled tool)."""
+        """Drop uncommitted changes to the working copy (a cancelled tool, a transaction taken back): the working copy
+        and the kept ids (``_keep_ids``) as the design keeps them now."""
         self.sketch = Sketch.from_params(self.feature.params)
+        self._keep_ids()
         self.report = self._word(solve_sketch(self.sketch))
         self._refresh_regions()
         self.notify("sketch")

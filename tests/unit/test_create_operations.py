@@ -205,6 +205,9 @@ def test_ellipse(session):
     ellipse = sketch.entities[value["added"][0]]
     assert (ellipse.major, ellipse.minor) == pytest.approx((20.0, 10.0))
     refused(session, "sketch.ellipse", {"points": [at(0, 40), at(20, 40), at(30, 40)]}, "command.params.invalid")  # on the first axis
+    (a,) = run(session, "sketch.line", {"points": [at(60, 0), at(80, 0)]})["added"]
+    centred = run(session, "sketch.ellipse", {"points": [{"joins": f"{a}.end"}, at(100, 0), at(80, 8)]})["added"][0]  # a staged tool's joined place
+    assert ("coincident", (f"{a}.end", f"{centred}.center"), False) in constraints(sketch_of(session), centred)
 
 
 @pytest.mark.parametrize(("command", "points", "sides"), [
@@ -263,20 +266,44 @@ def test_text_in_its_frame_with_its_height_a_parameter(session):
 
 
 def test_a_preview_and_a_failed_batch_leave_the_sketch_and_its_working_copy(session):
-    """Taken back, the sketch is as it was and the open sketch's working copy reads it again; the ids used stay used
-    (item E2: an id is never reused in a design's life, ``next_ids``)."""
-
-    def content(params):
-        return {key: value for key, value in params.items() if key != "next_ids"}
-
+    """Taken back, the sketch is as it was, its id counters too (what was never kept leaves no mark, item E3a), and the
+    open sketch's working copy reads it again: the commit that follows a preview names what the preview named (the
+    E5b review's blocker), and the line after a failed batch is L1."""
     editor = session.active_sketch
-    before = content(editor.sketch.to_params())
-    preview = session.execute("sketch.rectangle", {"points": [at(0, 0), at(30, 20)]}, preview=True)
-    assert preview.ok and len(preview.value["added"]) == 4
-    assert content(editor.feature.params) == before == content(editor.sketch.to_params())
+    before, message = editor.sketch.to_params(), editor.message
+    rectangle = {"points": [at(0, 0), at(30, 20)]}
+    preview = session.execute("sketch.rectangle", rectangle, preview=True)
+    assert preview.ok and preview.value["added"] == ["L1", "L2", "L3", "L4"]
+    assert editor.feature.params == before == editor.sketch.to_params() and editor.message == message
+    assert run(session, "sketch.rectangle", rectangle)["added"] == preview.value["added"]
+    session.execute("edit.undo").unwrap()
     failed = session.batch("Two", [("sketch.line", {"points": [at(0, 0), at(10, 0)]}), ("sketch.line", {"points": [{"joins": "L42.end"}, at(1, 1)]})])
-    assert not failed.ok and failed.error.code == "handle.gone"
-    assert session.active_sketch is editor and content(editor.feature.params) == before == content(editor.sketch.to_params())
+    assert not failed.ok and failed.error.code == "handle.gone" and failed.error.ids == ("L42.end",)
+    assert session.active_sketch is editor and not editor.sketch.entities and not editor.feature.params["entities"]
+    assert run(session, "sketch.line", {"points": [at(0, 0), at(10, 0)]})["added"] == ["L5"]  # past the kept rectangle's ids (item E2)
+
+
+def test_a_commit_refused_after_a_preview_leaves_the_counters_as_the_preview_found_them(session, monkeypatch):
+    """The ids a refused commit puts back (S64) are the ones the design keeps after a preview was taken back, not the
+    preview's: what was never kept leaves no mark (the E5b review's blocker)."""
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(40, 0)]})["added"]
+    document, editor = session.document, session.active_sketch
+    kept = document.counters()
+    assert session.execute("sketch.line", {"points": [at(0, 10), at(40, 10)], "values": {"length": "40"}}, preview=True).ok
+    assert document.counters() == kept
+    real = SketchFeature.execute
+
+    def execute(self, ctx):
+        if self.params.get("dimensions"):
+            raise RuntimeError("no result")
+        return real(self, ctx)
+
+    monkeypatch.setattr(SketchFeature, "execute", execute)
+    editor.sketch.add_dimension("distance", [f"{a}.start", f"{a}.end"], 40.0, dimension_id=document.allocate_dimension_id())
+    assert editor.commit("Add d1").status == "failed"
+    assert document.counters() == kept
 
 
 def test_a_sketch_commit_refused_outside_a_transaction_leaves_no_mark(session, monkeypatch):

@@ -193,7 +193,7 @@ class SplineTool(SketchTool):
             return False
         tangent_to = given.get("tangent_to")
         if tangent_to is not None and tangent_to not in sketch.entities:
-            raise coded(SketchError(f"{self.label}: there is no line or arc {tangent_to} in this sketch"), "handle.gone", params=("tangent_to",))
+            raise coded(SketchError(f"{self.label}: there is no line or arc {tangent_to} in this sketch"), "handle.gone", params=("tangent_to",), ids=(str(tangent_to),))
         self.tangent_to = str(tangent_to) if tangent_to is not None else None
         try:
             spline = make_spline(sketch, self.fit, closed, self.new_linetype, start_tangent=None if closed else self._start_tangent())

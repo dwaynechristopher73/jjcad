@@ -788,7 +788,7 @@ class _TangentCircleTool(SketchTool):
         for line_id in lines:
             entity = sketch.entities.get(line_id)
             if entity is None:
-                raise coded(SketchError(f"{self.label}: there is no line {line_id} in this sketch"), "handle.gone", params=("lines",))
+                raise coded(SketchError(f"{self.label}: there is no line {line_id} in this sketch"), "handle.gone", params=("lines",), ids=(line_id,))
             if not isinstance(entity, Line):
                 raise coded(SketchError(not_a_line(self.label, entity.type)), "command.params.invalid", params=("lines",))
         self.lines = lines

@@ -185,7 +185,7 @@ def place_of(sketch: Any, value: dict[str, Any], name: str) -> tuple[Point2, Sna
     at, joins, on, kind = value.get("at"), value.get("joins"), value.get("on"), value.get("snap")
     if joins:
         if not sketch.is_point_ref(joins):
-            raise coded(SketchError(f"{name}: there is no point {joins} in this sketch to join"), "handle.gone", params=("points",))
+            raise coded(SketchError(f"{name}: there is no point {joins} in this sketch to join"), "handle.gone", params=("points",), ids=(joins,))
         point = (float(at[0]), float(at[1])) if at is not None else tuple(sketch.point(joins))
         return point, Snap("center" if joins.endswith(".center") else "endpoint", point, joins)
     if at is None:
@@ -193,24 +193,31 @@ def place_of(sketch: Any, value: dict[str, Any], name: str) -> tuple[Point2, Sna
     point = (float(at[0]), float(at[1]))
     if on:
         if on not in sketch.entities:
-            raise coded(SketchError(f"{name}: there is no curve {on} in this sketch to lie on"), "handle.gone", params=("points",))
+            raise coded(SketchError(f"{name}: there is no curve {on} in this sketch to lie on"), "handle.gone", params=("points",), ids=(on,))
         return point, Snap("on_curve", point, on)
     if kind:
         refs = [value.get("ref") or "", *(value.get("refs") or ())]
         for ref in refs:
             if ref and ref != ANCHOR and ref not in sketch.entities and not sketch.is_point_ref(ref):
-                raise coded(SketchError(f"{name}: there is nothing called {ref} in this sketch for its {kind} snap"), "handle.gone", params=("points",))
+                raise coded(
+                    SketchError(f"{name}: there is nothing called {ref} in this sketch for its {kind} snap"), "handle.gone", params=("points",), ids=(ref,)
+                )
         return point, Snap(str(kind), point, value.get("ref") or None, tuple(value.get("refs") or ()), group=str(value.get("group") or "object"))
     return point, None
 
 
 def _working_copy_way_back(session: Session, editor: Any) -> None:
     """The working copy is no undo step's: a transaction taken back (a preview, a failed batch) reads it again from the
-    sketch's params, which the rollback has put back, so the open sketch shows nothing the transaction made."""
+    sketch's params, which the rollback has put back with the design's id counters, so the open sketch shows nothing
+    the transaction made and numbers on from where the design stands; the sketch's message is put back with it (the
+    E5b review's notes)."""
+    message, words = editor.message, editor.tool_words
 
     def put_back() -> None:
         if editor.feature in session.document.features:
             editor.revert()
+        editor.message, editor.tool_words = message, words
+        editor.notify("message")
 
     session.outside_undo(put_back, design=False)
 
@@ -230,7 +237,7 @@ def _tool(ctx: ExecuteContext, command_id: str, params: dict[str, Any]) -> tuple
 def operation(command_id: str) -> Callable[[ExecuteContext, dict[str, Any]], dict[str, Any]]:
     """The ``execute`` of a create tool's command: the tool's own build on an instance with no view, then one commit.
     A build that cannot be made of the places it was given is refused with ``command.params.invalid`` and the tool's
-    own words; a solve that fails, with the sketch's (``sketch.refused``)."""
+    own words; a solve that will not take the entity, with the sketch's words (``sketch.edit.unsolved``)."""
     label = OPERATIONS[command_id][0]
 
     def execute(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:

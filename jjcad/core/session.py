@@ -143,6 +143,9 @@ class Transaction:
                     session.notify(event)
                 return False
             session.undo.rollback(held["mark"])
+            # the counters first, so a working copy or a sketch a put-back opens again reads the id marks as they were
+            # and the commit that follows names what this named (what was never kept leaves no mark; the E5b review)
+            session.document.restore_counters(held["counters"])
             put_backs, self._put_backs = self._put_backs, []
             # what changed outside undo inside it goes back too, the last first: the design's first, then what stands
             # round it, so a sketch opened again reads its params as they are put back (the E5a review, round 2)
@@ -156,7 +159,6 @@ class Transaction:
             session.undo.release()
             # taken back (a kept one's line is written already): a failed transaction is a line that changed nothing
             session.journal.end_transaction(self._entry, False, self.error, None, None, session.undo.depth)
-        session.document.restore_counters(held["counters"])
         session.dirty, session._changes, session._provisional, session.selection = held["dirty"], held["changes"], held["provisional"], held["selection"]
         return False
 
