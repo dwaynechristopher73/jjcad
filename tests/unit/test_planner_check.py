@@ -223,34 +223,32 @@ def test_a_point_decision_295_keeps_for_dwayne_is_listed_with_no_decision(made):
         planner.keep(made.repo, made.run, question="q?", why="taste")
 
 
-def test_planner_ok_is_written_only_on_a_clean_check_and_answers_are_marked_read(made):
-    with pytest.raises(planner.CheckError, match="verify_report.py passes docs/progress/reports/session-a2-report.md"):
-        made.verify_code, made.verify_out = 1, "| FAIL | a claim | x |\n"
+def test_planner_ok_waits_for_a_closed_reading_a_clean_check_and_dwaynes_reading(made):
+    """The ok is written only by a check whose reading closed (``done``, M-R6's second round, blocker 2), whose rows
+    passed and whose K lines Dwayne has read; answers are marked read."""
+    made.verify_code, made.verify_out = 1, "| FAIL | a claim | x |\n"
+    planner.verify(made.repo, made.run)
+    with pytest.raises(planner.CheckError, match="its reading has not closed"):
+        planner.mark_ok(made.repo, made.run)
+    assert planner.done(made.repo, made.run).startswith(f"closed the check of session A2's hand-off {made.head[:7]}; .gate/planner-ok waits: a row failed: verify_report.py passes")
+    with pytest.raises(planner.CheckError, match="a row failed"):
         planner.mark_ok(made.repo, made.run)
     assert (made.repo / ".gate" / "planner-ok").read_text(encoding="utf-8").strip() == made.earlier
-    made.verify_code, made.verify_out = 0, "| PASS | every claim |\n"
-    planner.keep(made.repo, made.run, question="A doubtful view?", why="view")
-    with pytest.raises(planner.CheckError, match="K1 is kept for Dwayne, unread"):
-        planner.mark_ok(made.repo, made.run)
-    assert planner.mark_read(made.repo, ["K1"]) == ["K1 marked read"]
-    assert planner.mark_ok(made.repo, made.run) == f".gate/planner-ok: {made.head}"
-    assert (made.repo / ".gate" / "planner-ok").read_text(encoding="utf-8").strip() == made.head
     planner.answer(made.repo, made.run, question="q?", answer="a.", reason="r", not_taken="n")
-    assert planner.mark_read(made.repo, ["--all"]) == ["A2 marked read"] and all(e.read for e in planner.entries(made.repo))
+    assert planner.mark_read(made.repo, ["--all"]) == ["A1 marked read"] and all(e.read for e in planner.entries(made.repo))
     with pytest.raises(planner.CheckError, match="no answer A7"):
         planner.mark_read(made.repo, ["A7"])
 
 
-def test_a_hand_off_once_checked_is_not_checked_again_and_its_ok_follows_dwaynes_reading(made):
-    """M-R6's review, the blocker: a check that failed a row or kept a point is recorded, so the next tick prints one
-    line and ends, asking and keeping nothing twice; once Dwayne has read the K line, the tick writes the ok."""
-    made.verify_code, made.verify_out = 1, "| FAIL | a claim | x |\n"
+def test_a_hand_off_is_checked_once_and_its_ok_follows_the_closed_reading_and_dwaynes(made):
+    """M-R6's review: a check is recorded, so a later tick prints one line and asks or keeps nothing twice; a reading a
+    tick left open is the planner chat's, never READY (the second round's blocker 2); once Dwayne has read the K line,
+    the tick writes the ok."""
     planner.verify(made.repo, made.run)
     word, line = planner.status(made.repo, made.run)
-    assert word == "CHECKED" and line.startswith(f"CHECKED: session A2's hand-off {made.head[:7]} was checked and a row failed: verify_report.py passes"), line
-    made.verify_code, made.verify_out = 0, "| PASS | every claim |\n"
-    planner.verify(made.repo, made.run)  # the planner chat's own look: the record now passes
+    assert word == "CHECKED" and line.startswith(f"CHECKED: the check of session A2's hand-off {made.head[:7]} stopped before its reading closed"), line
     planner.keep(made.repo, made.run, question="A doubtful view?", why="view")
+    assert planner.done(made.repo, made.run) == f"closed the check of session A2's hand-off {made.head[:7]}; .gate/planner-ok waits: K1 is kept for Dwayne, unread."
     assert planner.status(made.repo, made.run) == (
         "CHECKED",
         f"CHECKED: session A2's hand-off {made.head[:7]} was checked; K1 is kept for Dwayne and unread, so .gate/planner-ok waits for his reading.",
@@ -260,27 +258,62 @@ def test_a_hand_off_once_checked_is_not_checked_again_and_its_ok_follows_dwaynes
     assert planner.main(["ok"], repo=made.repo, runner=made.run) == 0
     assert planner.status(made.repo, made.run)[0] == "NONE"
     assert [f"{e.kind}{e.number}" for e in planner.entries(made.repo)] == ["K1"], "nothing was asked or kept twice"
+    clean = Made(made.repo.parent / "clean")  # a clean check closes with the ok itself
+    planner.verify(clean.repo, clean.run)
+    assert planner.done(clean.repo, clean.run) == f"closed the check of session A2's hand-off {clean.head[:7]}; .gate/planner-ok: {clean.head}"
 
 
-def test_every_hand_off_since_the_last_check_is_verified_and_an_earlier_failure_holds(made):
-    """M-R6's review, major 2: a failed check is never wiped out by the next hand-off's pass: it holds until the planner
-    chat clears it, and the next check verifies every session's report since the last checked hand-off."""
-    made.verify_code, made.verify_out = 1, "| FAIL | a claim | x |\n"
-    planner.verify(made.repo, made.run)
+def next_hand_off(made: Made) -> str:
     write(made.repo / "docs" / "progress" / "reports" / "session-a3-report.md", "# Session A3's report\n")
     after = commit(made.repo, "P9: chunk 1 session A3 hand-off: K2 passed")
     made.runs[after] = [dict(GREEN, number=13, databaseId=4101)]
-    word, line = planner.status(made.repo, made.run)
-    assert word == "CHECKED" and f"the check of session A2's hand-off {made.head[:7]} failed" in line and "planner_check.py clear" in line, line
-    made.verify_code, made.verify_out = 0, "| PASS | every claim |\n"
-    made.reports["docs/progress/reports/session-a2-report.md"] = (1, "| FAIL | a2's claim | x |\n")
-    assert planner.clear(made.repo, made.head) == f"cleared the failed check of {made.head[:7]}"
+    return after
+
+
+def test_the_next_check_starts_after_the_last_closed_one_and_lists_nothing_twice(made):
+    """M-R6's second round, blocker 1 and major 5: a hand-off checked and closed but never ok'd (a build tick came first)
+    is not read again at the next hand-off, its entries, goldens and kept views not listed, nothing asked again."""
+    made.kept = "1 kept golden(s) of 1 view(s) in handson_golden/.replaced, for the planner chat's check:\n  p9.kept: handson_golden/.replaced/p9/kept-1.png (replaced 2026-11-15)\n"
+    rows, reading = planner.verify(made.repo, made.run)
+    assert reading["kept views"] == ["p9.kept: handson_golden/.replaced/p9/kept-1.png (replaced 2026-11-15)"]
+    planner.keep(made.repo, made.run, question="The kept view p9.kept?", why="view")
+    planner.done(made.repo, made.run)
+    planner.mark_read(made.repo, ["K1"])
+    next_hand_off(made)
+    made.asked.clear()
     assert planner.status(made.repo, made.run)[0] == "NEW"
+    rows, reading = planner.verify(made.repo, made.run)
+    assert all(r.ok for r in rows), rows
+    assert [a[2] for a in made.asked if "verify_report.py" in " ".join(a)] == ["docs/progress/reports/session-a3-report.md"]
+    assert reading["entries"] == [] and reading["goldens"] == [] and reading["kept views"] == []
+    assert [f"{e.kind}{e.number}" for e in planner.entries(made.repo)] == ["K1"]
+
+
+def test_every_hand_off_since_the_last_check_is_verified_and_a_failed_check_holds_until_accepted(made):
+    """M-R6's review, major 2, and the second round's major 3: two hand-offs with none checked between are both
+    verified; a failed check holds every later one until the planner chat accepts it (a red run already fixed) or has it
+    checked again; a record of a commit no longer on the branch holds nothing."""
+    made.reports["docs/progress/reports/session-a2-report.md"] = (1, "| FAIL | a2's claim | x |\n")
+    next_hand_off(made)
     rows, _reading = planner.verify(made.repo, made.run)
     assert [r.claim for r in rows if not r.ok] == ["verify_report.py passes docs/progress/reports/session-a2-report.md on phase-9-chunk-1"]
-    assert ["tools/verify_report.py", "docs/progress/reports/session-a3-report.md", "--branch", BRANCH, "--base", made.head] in [a[1:] for a in made.asked]
-    with pytest.raises(planner.CheckError, match="session-a2-report.md"):
-        planner.mark_ok(made.repo, made.run)
+    assert [a[1:] for a in made.asked if "verify_report.py" in " ".join(a)][-1][-2:] == ["--base", made.head]
+    fresh = Made(made.repo.parent / "fresh")
+    fresh.runs[fresh.item] = [dict(GREEN, number=11, conclusion="failure")]  # a red run its fix followed
+    planner.verify(fresh.repo, fresh.run)
+    planner.done(fresh.repo, fresh.run)
+    after = next_hand_off(fresh)
+    word, line = planner.status(fresh.repo, fresh.run)
+    assert word == "CHECKED" and f"the check of session A2's hand-off {fresh.head[:7]} failed" in line, line
+    assert f"`python tools/planner_check.py accept {fresh.head[:7]}`" in line and f"`python tools/planner_check.py clear {fresh.head[:7]}`" in line
+    assert planner.accept(fresh.repo, fresh.head[:7]) == f"accepted the check of session A2's hand-off {fresh.head[:7]}: the next check starts after it"
+    gone = planner.records(fresh.repo)  # a failed check of a commit no longer on the branch holds nothing
+    gone["f" * 40] = {"session": "Z9", "at": "2026-11-01 00:00", "failed": ["a row"], "closed": True}
+    planner.write_records(fresh.repo, gone)
+    assert planner.status(fresh.repo, fresh.run)[0] == "NEW"
+    rows, _reading = planner.verify(fresh.repo, fresh.run)
+    assert all(r.ok for r in rows), [r for r in rows if not r.ok]
+    assert planner.done(fresh.repo, fresh.run) == f"closed the check of session A3's hand-off {after[:7]}; .gate/planner-ok: {after}"
 
 
 def test_the_check_waits_while_another_session_works_in_the_folder(made, monkeypatch):
@@ -337,7 +370,8 @@ def test_the_tasks_page_holds_its_one_instruction_and_the_hand_off_subject_is_re
         ".venv\\Scripts\\python.exe tools/planner_check.py status",
         "If it prints NONE, WAIT or CHECKED: print its line",
         "If it prints READY: run .venv\\Scripts\\python.exe tools/planner_check.py ok",  # the review's blocker
-        "If it prints anything else: print its line, run .venv\\Scripts\\python.exe tools/session_mark.py release",  # major 6
+        "If it prints anything but NONE, WAIT, CHECKED, READY or NEW: print its line, run .venv\\Scripts\\python.exe tools/session_mark.py release",  # major 6, the second round's major 4
+        "5. Run .venv\\Scripts\\python.exe tools/planner_check.py done",  # the second round's blocker 2: the reading closes
         "--why <trade-off, money, scope, files, machines, view, invariant or fusion>",  # major 3
         "--queue <its id>",  # major 7
         "at minute 15 of each hour",  # the review's note: apart from the build tasks' minutes 0 and 30

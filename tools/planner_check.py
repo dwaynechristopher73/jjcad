@@ -151,7 +151,48 @@ def records(repo: Path) -> dict[str, dict]:
             raise ValueError(data)
         return data
     except (OSError, ValueError) as exc:
-        raise CheckError(f"{CHECKED.as_posix()} cannot be read ({exc})") from None
+        raise CheckError(
+            f"{CHECKED.as_posix()} cannot be read ({exc}); the planner chat repairs it, or removes it, which sends every hand-off it holds back to NEW"
+        ) from None
+
+
+def first_parent_line(runner: Runner) -> list[str]:
+    """HEAD and the commits before it on the branch, newest first."""
+    return ask(runner, ["git", "log", "--first-parent", "--format=%H", "HEAD", "--max-count", "400"]).split()
+
+
+def base_of(repo: Path, runner: Runner) -> str | None:
+    """Where the next check starts (M-R6's second round, blocker 1): the newest commit before HEAD that
+    ``.gate/planner-ok`` names or whose check closed and passed or was accepted."""
+    done = records(repo)
+    marks = {sha for sha, r in done.items() if r.get("closed") and (not r.get("failed") or r.get("accepted"))}
+    ok = last_checked(repo)
+    if ok:
+        marks.add(ok)
+    return next((sha for sha in first_parent_line(runner)[1:] if sha in marks), ok)
+
+
+def holds(repo: Path, runner: Runner, head: str) -> str | None:
+    """Why ``.gate/planner-ok`` may not name HEAD yet, or None: no closed check of it, a row failed, an earlier check
+    that failed or never closed, a K line unread."""
+    done = records(repo)
+    record = done.get(head)
+    if record is None:
+        return "no check of it is recorded"
+    if not record.get("closed"):
+        return "its reading has not closed"
+    if record.get("failed") and not record.get("accepted"):
+        return f"a row failed: {record['failed'][0]}"
+    line = first_parent_line(runner)
+    stop = line.index(last_checked(repo)) if last_checked(repo) in line else len(line)
+    for sha in line[1:stop]:
+        earlier = done.get(sha)
+        if earlier and not earlier.get("accepted") and (earlier.get("failed") or not earlier.get("closed")):
+            return f"the check of {sha[:7]} stands open or failed until the planner chat accepts or clears it"
+    held = [e for e in entries(repo) if e.kind == "K" and not e.read]
+    if held:
+        return f"K{held[0].number} is kept for Dwayne, unread"
+    return None
 
 
 def write_records(repo: Path, data: dict[str, dict]) -> None:
@@ -183,18 +224,25 @@ def status(repo: Path, runner: Runner = run) -> tuple[str, str]:
     except start.Stop as exc:
         return "WAIT", f"WAIT: {exc}"
     done = records(repo)
-    for sha, record in done.items():
-        if sha != head and record.get("failed"):
-            return "CHECKED", (
-                f"CHECKED: the check of session {record.get('session')}'s hand-off {sha[:7]} failed ({record['failed'][0]}) and is not cleared;"
-                f" the planner chat looks and clears it (`python tools/planner_check.py clear {sha[:7]}`)."
-            )
+
+    def looks(sha: str) -> str:
+        return (
+            f"the planner chat looks, and accepts it (`python tools/planner_check.py accept {sha[:7]}`) or has it checked again"
+            f" (`python tools/planner_check.py clear {sha[:7]}`)."
+        )
+
+    line = first_parent_line(runner)
+    stop = line.index(last_checked(repo)) if last_checked(repo) in line else len(line)
+    for sha in line[1:stop]:  # an earlier check on the branch, after the last ok, that failed or never closed holds this one
+        record = done.get(sha)
+        if record and not record.get("accepted") and (record.get("failed") or not record.get("closed")):
+            why = f"failed ({record['failed'][0]})" if record.get("failed") else "stopped before its reading closed"
+            return "CHECKED", f"CHECKED: the check of session {record.get('session')}'s hand-off {sha[:7]} {why}; {looks(sha)}"
     if head in done:
-        if done[head].get("failed"):
-            return (
-                "CHECKED",
-                f"CHECKED: session {session}'s hand-off {head[:7]} was checked and a row failed: {done[head]['failed'][0]}; the planner chat looks.",
-            )
+        if not done[head].get("closed"):
+            return "CHECKED", f"CHECKED: the check of session {session}'s hand-off {head[:7]} stopped before its reading closed; {looks(head)}"
+        if done[head].get("failed") and not done[head].get("accepted"):
+            return "CHECKED", f"CHECKED: session {session}'s hand-off {head[:7]} was checked and a row failed: {done[head]['failed'][0]}; {looks(head)}"
         held = [e for e in entries(repo) if e.kind == "K" and not e.read]
         if held:
             return "CHECKED", (
@@ -268,7 +316,7 @@ def checked_once(repo: Path, runner: Runner) -> tuple[list[Row], dict[str, list[
     if session is None:
         raise CheckError("HEAD is not a session's hand-off, so there is nothing to verify")
     branch = ask(runner, ["git", "rev-parse", "--abbrev-ref", "HEAD"])
-    checked = last_checked(repo)
+    checked = base_of(repo, runner)  # the last closed check or ok, not planner-ok alone (M-R6's second round, blocker 1)
     rows: list[Row] = []
     for sha, name, base in handoffs_since(runner, checked):
         report = f"docs/progress/reports/session-{name.lower()}-report.md"
@@ -310,30 +358,71 @@ def checked_once(repo: Path, runner: Runner) -> tuple[list[Row], dict[str, list[
         reading["open points"] = [f"{HANDOFF.as_posix()} is missing"]
     reading["queue"] = [row for row in open_queue_rows(repo) if row_id(row) not in answered_rows(repo)]
     code, out = runner([sys.executable, "tools/golden.py", "kept", "--handson"])
+    listed = {view for sha, record in records(repo).items() if sha != head for view in record.get("views", [])}  # a kept view is read once
     reading["kept views"] = (
-        [line.strip() for line in out.splitlines() if line.startswith("  ")] if code == 0 else [f"golden.py kept --handson failed: {out.strip()[:160]}"]
+        [line.strip() for line in out.splitlines() if line.startswith("  ") and line.strip() not in listed]
+        if code == 0
+        else [f"golden.py kept --handson failed: {out.strip()[:160]}"]
     )
     return rows, reading, head, session
 
 
 def verify(repo: Path, runner: Runner = run, record: bool = True) -> tuple[list[Row], dict[str, list[str]]]:
-    """The rows and the lists; the outcome recorded for HEAD, so the hand-off is checked once (M-R6's review)."""
+    """The rows and the lists; the check recorded for HEAD, open until ``done`` closes its reading, so the hand-off is
+    checked once and never passed on a reading a tick left part way (M-R6's review rounds)."""
     rows, reading, head, session = checked_once(repo, runner)
     if record:
         done = records(repo)
-        done[head] = {"session": session, "at": f"{datetime.now():%Y-%m-%d %H:%M}", "failed": [f"{r.claim} ({r.detail})" for r in rows if not r.ok]}
+        done[head] = {
+            "session": session,
+            "at": f"{datetime.now():%Y-%m-%d %H:%M}",
+            "failed": [f"{r.claim} ({r.detail})" for r in rows if not r.ok],
+            "closed": False,
+            "accepted": False,
+            "views": reading["kept views"],
+        }
         write_records(repo, done)
     return rows, reading
 
 
-def clear(repo: Path, sha: str) -> str:
-    done = records(repo)
+def done(repo: Path, runner: Runner = run) -> str:
+    """The reading closed (the instruction's step 5, every NEW tick): the ok written when nothing holds it."""
+    head, _subject, session = head_and_session(runner)
+    checks = records(repo)
+    if head not in checks:
+        raise CheckError(f"no check of HEAD {head[:7]} is recorded: run `verify` first")
+    checks[head]["closed"] = True
+    write_records(repo, checks)
+    reason = holds(repo, runner, head)
+    if reason:
+        return f"closed the check of session {session}'s hand-off {head[:7]}; {PLANNER_OK.as_posix()} waits: {reason}."
+    return f"closed the check of session {session}'s hand-off {head[:7]}; {write_ok(repo, head)}"
+
+
+def one_record(done: dict[str, dict], sha: str) -> str:
     found = [full for full in done if full.startswith(sha)]
     if len(found) != 1:
         raise CheckError(f"{CHECKED.as_posix()} holds {len(found)} check(s) of {sha}: name one by its sha")
-    del done[found[0]]
-    write_records(repo, done)
-    return f"cleared the failed check of {found[0][:7]}"
+    return found[0]
+
+
+def accept(repo: Path, sha: str) -> str:
+    """The planner chat's: a check that failed or never closed accepted as checked (a red run whose fix followed), so
+    it holds nothing and the next check starts after it (M-R6's second round, major 3)."""
+    checks = records(repo)
+    full = one_record(checks, sha)
+    checks[full].update(closed=True, accepted=True)
+    write_records(repo, checks)
+    return f"accepted the check of session {checks[full].get('session')}'s hand-off {full[:7]}: the next check starts after it"
+
+
+def clear(repo: Path, sha: str) -> str:
+    """The planner chat's: a check taken away, so the next tick checks that hand-off again."""
+    checks = records(repo)
+    full = one_record(checks, sha)
+    del checks[full]
+    write_records(repo, checks)
+    return f"cleared the check of {full[:7]}: the next tick checks it again"
 
 
 # ---------------------------------------------------------------------------- the queue and the answers
@@ -434,24 +523,21 @@ def keep(repo: Path, runner: Runner = run, *, question: str, why: str) -> str:
     return f"K{k}: kept for Dwayne ({why}), listed in {ANSWERS.as_posix()}, unread; no decision recorded."
 
 
-def mark_ok(repo: Path, runner: Runner = run) -> str:
-    rows, _reading, head, session = checked_once(repo, runner)
-    failed = [r for r in rows if not r.ok]
-    done = records(repo)
-    done[head] = {"session": session, "at": f"{datetime.now():%Y-%m-%d %H:%M}", "failed": [f"{r.claim} ({r.detail})" for r in failed]}
-    write_records(repo, done)
-    if failed:
-        raise CheckError(f"{PLANNER_OK.as_posix()} not written: {failed[0].claim} fails ({failed[0].detail})")
-    earlier = [sha for sha, record in done.items() if sha != head and record.get("failed")]
-    if earlier:
-        raise CheckError(f"{PLANNER_OK.as_posix()} not written: the failed check of {earlier[0][:7]} stands until the planner chat clears it")
-    held = [e for e in entries(repo) if e.kind == "K" and not e.read]
-    if held:
-        raise CheckError(f"{PLANNER_OK.as_posix()} not written: K{held[0].number} is kept for Dwayne, unread ({held[0].text[:120]})")
+def write_ok(repo: Path, head: str) -> str:
     path = repo / PLANNER_OK
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(head + "\n", encoding="utf-8")  # the sha verified, not HEAD read again (M-R6's review)
+    path.write_text(head + "\n", encoding="utf-8")  # the sha whose check is recorded, not HEAD read again (M-R6's review)
     return f"{PLANNER_OK.as_posix()}: {head}"
+
+
+def mark_ok(repo: Path, runner: Runner = run) -> str:
+    """``.gate/planner-ok`` names HEAD once its recorded check closed and passed (or was accepted), no earlier check
+    stands open or failed, and no K line is unread."""
+    head = ask(runner, ["git", "rev-parse", "HEAD"])
+    reason = holds(repo, runner, head)
+    if reason:
+        raise CheckError(f"{PLANNER_OK.as_posix()} not written: {reason}")
+    return write_ok(repo, head)
 
 
 def mark_read(repo: Path, names: list[str]) -> list[str]:
@@ -487,8 +573,11 @@ def main(argv: list[str] | None = None, repo: Path = REPO, runner: Runner = run)
     k.add_argument("--question", required=True)
     k.add_argument("--why", required=True)
     sub.add_parser("ok")
+    sub.add_parser("done")
     c = sub.add_parser("clear")
     c.add_argument("sha")
+    p = sub.add_parser("accept")
+    p.add_argument("sha")
     r = sub.add_parser("read")
     r.add_argument("names", nargs="*")
     r.add_argument("--all", action="store_true")
@@ -511,8 +600,12 @@ def main(argv: list[str] | None = None, repo: Path = REPO, runner: Runner = run)
             print(keep(repo, runner, question=args.question, why=args.why))
         elif args.command == "ok":
             print(mark_ok(repo, runner))
+        elif args.command == "done":
+            print(done(repo, runner))
         elif args.command == "clear":
             print(clear(repo, args.sha))
+        elif args.command == "accept":
+            print(accept(repo, args.sha))
         elif args.command == "read":
             if not args.names and not args.all:
                 raise CheckError("name the lines to mark read (A1 K2 ...) or give --all")
