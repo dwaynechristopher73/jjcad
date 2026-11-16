@@ -2,7 +2,40 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 322 stand.
+Decisions 1 to 323 stand.
+
+#### Decision 323 (2026-11-16): a blocker's fix is always reviewed
+
+The text below is copied verbatim from the planner chat's file for session PP10 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP10 (written 2026-11-16 13:52 ET, the folder free; replaces PP9's)"): its opening paragraphs, the decision, the edits it lists and its notes. Session PP10's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-16 04:47 ET (Mr. Adams). It numbers decision 323, above 322. Session PP10's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 323 stand.") and makes the edits listed under "Edits"; its message names decision 323. No invariant changes.
+
+**This session:** route B under decision 318, as your prompt's header says: Opus 5.5 at effort xhigh. **Before item E5b:** the reviewer round decision 323 asks for on commit `25db9c6` alone (see "First job"). Then E5b, M-R4, E5c, E5d in `items.json`'s order, as many as fit.
+
+## Decision
+
+323. (the planner chat under decision 295, 2026-11-16; amends decision 138's "a second round only after a blocker, on the fix alone") The fix of a blocker is always reviewed: when a round on a fix finds a blocker itself, its fix gets a further round, on that fix alone, and so on until a round finds no blocker. An item is not passed while a blocker's fix stands unreviewed. Majors and notes start no further round, as before. A third round that still finds a blocker stops the item for a root-cause look before more fixes (the session says so to Dwayne in one line and goes on by its own judgement; on route F decision 318's raised level applies). Reason: on item E5a (session PP9) round 1 found two blockers and round 2, on their fix, found two more; the second pair's fix (`25db9c6`) passed its gates and the item was passed with that fix read by no reviewer. A blocker's fix is the code most likely to carry the next fault, and E5a's mechanism (collectors, `asked`, the put-backs) is what E5b to E5f are built on; chunk 6b's 14 escaped defects against a target of under 5 say the same. Its cost: one more reviewer round, on a small diff, only on items whose fix round found a blocker. The option not taken: decision 138 as it was (two rounds at most).
+
+## Edits (the first docs commit; additions only, a replaced line kept and marked "Superseded 2026-11-16")
+
+- `docs/status/phase-2-5-decisions.md`: decision 323 verbatim, "Decisions 1 to 323 stand."
+- `CLAUDE.md`, the reviewer working rule: after "a second round only after a blocker, on the fix alone" add "(decision 323: and a further round on the fix of any blocker a later round finds, until a round finds none)". The invariants block is not touched.
+- `.claude/skills/item-done/SKILL.md`, step 3: the same line where it says the reviewer is called for one round.
+- `docs/research/jjcad-charter.md`, section 5, the bracket on decision 138: add "; decision 323: a blocker's fix is always reviewed". (The next commit if the invariants guard wants it after the decision's record.)
+- The standing-rules wording of generated prompts (`docs/prompt-template.md`, "one reviewer round"): no change needed unless the lint's body check wants one; if you change it, an M-entry.
+
+## First job (before E5b; not a new item)
+
+Call the reviewer once on `25db9c6`'s diff alone (`git diff 568b28b 25db9c6`), with E5a's SPEC section and S59. A blocker or a major: fix test first in its own commit, with its gates, and a further round on a blocker's fix (decision 323). Nothing found: one line in the decisions file (an S-entry) and in the report. E5a stays passed in `items.json` unless a blocker is found; if one is, say so in the report's first lines. Its commits name E5a.
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP9** (13:51 ET): `verify_report.py` 31 claims, 0 FAIL, run from the planner's clone on the report staged from the PC (the same bytes as the committed one); `phase-2-5` @ `ad1698c`, 66 ahead of `main`, 0 behind; runs 884 to 888 each green at attempt 1, logs read (headless 2331, 2341, 2344, 2344, 2344; run 888 (43930105406): shards 253, 250, 246, four artifacts; 0 "fatal exception" in each). Decisions 320 to 322 are in the decisions file word for word (compared by script with the planner's file); the charter, ROADMAP (five lines), CLAUDE.md and the SPEC carry their edits. No view promoted; `kept.json` is empty. `.gate/planner-ok` = `ad1698c`, by hand.
+- **Not opened by the planner chat:** E5a's code, the reviewer's two reports, the 217 hands-on views (0 moved by the report), Autodesk's `Parameter.value` page (S57 leans on the SPEC's quote; P66).
+- **The pointer:** the item's gates read it at (-623, 564), the hand-off's full gate at (683, 20) after a 2.1 minute idle wait: moved between runs, by Dwayne at the PC, not inside one. No fault.
+- **Session size:** E5a took about 51 points of context. E5b is the same size: read the context before it and hand off rather than start an item that cannot finish under 85 percent (decision 317).
+- **M-R4** needs M-R5's figures on two sessions before and two after: PP5 to PP9's reports carry the usage lines.
+- **The scheduled tasks** are built and off; only Dwayne switches one on.
 
 #### Decisions 320 to 322 (2026-11-16): Blender leaves JJ CAD's scope; a machine command is refused on every path in JJ CAD; an add-on with an unclassed command is refused at load, the one exception to rule 7
 

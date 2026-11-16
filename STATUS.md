@@ -224,7 +224,7 @@ Build session PP9 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from 
 | E5a: the typed operations of the design, the file and the parameters; S57 | `6632fef` | quick: 2483 passed in 936.44 s; full: 3106 passed in 1099.92 s; screen: 765 passed in 736.36 s | 885 (43899083489), attempt 1, green, 2341 passed in 574.96 s, ui skipped |
 | E5a: the review's round 1, two blockers and two majors; S58 | `568b28b` | quick: 934 passed in 793.8 s | 886 (43908739380), attempt 1, green, 2344 passed in 587.61 s, ui skipped |
 | E5a: the review's round 2, two blockers and a major; S59 | `25db9c6` | quick: 1154 passed in 851.82 s; full: 3111 passed in 1100.74 s; screen: 767 passed in 737.18 s | 887 (43914163135), attempt 1, green, 2344 passed in 343.34 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `ad1698c` | full on its tree before the report's copy (`.gate/records`, tree `8e206cb`): 3111 passed in 1115.95 s; quick on the closing tree: 13 passed in 13.5 s | 888 (43930105406), attempt 1, green, 3093 passed (headless 2344 in 579.5 s, ui 749: shard 1 253 in 655.12 s, shard 2 250 in 684.24 s, shard 3 246 in 658.27 s), read by session PP10 with `tools/run_count.py` |
 
 ## Next step
 
