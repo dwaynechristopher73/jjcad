@@ -72,10 +72,10 @@ def _click(tool, point) -> None:
         call(InteractionEvent(pos, pos, button, Qt.KeyboardModifier.NoModifier, point))
 
 
-def _running(tool_class, sketch: Sketch):
+def _running(tool_class, sketch: Sketch, registry=None):
     from tests.unit.sketch.test_dimension_tool import make
 
-    editor, session = make(sketch)
+    editor, session = make(sketch, registry)  # a create tool runs its command on a real session (item E5b)
     tool = tool_class(session, editor)
     editor.set_tool(tool, tool.tool_id)
     return editor, tool
@@ -255,7 +255,7 @@ def test_typed_point_joins_only_an_exactly_hit_point_and_asks_a_plugins_endpoint
 
     sketch = Sketch()
     sketch.add_line((0, 0), (40, 0))
-    editor, tool = _running(LineTool, sketch)
+    editor, tool = _running(LineTool, sketch, app_registry)
     assert tool.prompt() == "Line: click, or type a point as x,y  @dx,dy  @r<angle; Enter ends, Esc cancels"
     tool.typed_point((40.0, 0.0))  # L1's end, exactly: joined as a click on its endpoint snap
     tool.typed_point((40.0, 30.0))  # straight up: no Vertical
@@ -270,12 +270,12 @@ def test_typed_point_joins_only_an_exactly_hit_point_and_asks_a_plugins_endpoint
         return None
 
     PluginContext(app_registry, "nopoints").register_snap("endpoint", nothing, "object", 10)
-    editor, tool = _running(LineTool, editor.sketch)
+    editor, tool = _running(LineTool, editor.sketch, app_registry)
     tool.typed_point((0.0, 0.0))  # L1's start, exactly: the add-on's finder is the one asked, and it finds nothing
     tool.typed_point((0.0, -20.0))
     assert (0.0, 0.0) in asked and not any("L1.start" in c.refs for c in editor.sketch.constraints.values())
     app_registry.unregister_owner("nopoints")
-    editor, tool = _running(LineTool, editor.sketch)
+    editor, tool = _running(LineTool, editor.sketch, app_registry)
     tool.typed_point((20.0, 10 * EXACT_MM))  # L3's free end, exactly: the built-in finder again, joined
     tool.typed_point((20.0, -20.0))
     assert any(set(c.refs) == {"L3.end", "L5.start"} and not c.badge for c in editor.sketch.constraints.values())

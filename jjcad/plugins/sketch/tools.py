@@ -64,8 +64,8 @@ from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.hittest import pixels_per_mm
-from jjcad.core.errors import plain_words
-from jjcad.core.sketch.model import Arc, Line
+from jjcad.core.errors import coded, plain_words
+from jjcad.core.sketch.model import Arc, Line, SketchError
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.snaps import finders as snap_finders
@@ -83,6 +83,38 @@ INFERENCE_KEEP = 4  # the inference set keeps the last few points and curves
 POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
 EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
 HANDLE_PIXELS = 8.0  # a press this close to a tool's grip drags the grip (API 1.10; Fillet's radius handle, reference 6.1)
+GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel an operation run with no window takes when it is given no zoom
+
+Point2 = tuple[float, float]
+
+
+def place_param(point: Point2, snap: Snap | None = None, joins: str | None = None) -> dict[str, Any]:
+    """A click as an operation's place (item E5b; ``create_ops.PLACE``): where it landed and what it landed on.
+    ``joins`` (a chain's end, a corner on an existing point) or a point snap is ``joins``; an on-curve snap is ``on``;
+    any other snap is written out (``snap``, ``ref``, ``refs``, ``group``) for ``snap_constraints`` to read again."""
+    out: dict[str, Any] = {"at": [float(point[0]), float(point[1])]}
+    if joins is None and snap is not None and snap.kind in POINT_KINDS and snap.ref and snap.group == "object":
+        if snap.kind == ("center" if snap.ref.endswith(".center") else "endpoint"):
+            joins = snap.ref
+    if joins is not None:
+        out["joins"] = joins
+    elif snap is not None and snap.kind == "on_curve" and snap.ref and snap.group == "object" and not snap.refs:
+        out["on"] = snap.ref
+    elif snap is not None:
+        out["snap"] = snap.kind
+        if snap.ref:
+            out["ref"] = snap.ref
+        if snap.refs:
+            out["refs"] = [str(ref) for ref in snap.refs]
+        if snap.group != "object":
+            out["group"] = snap.group
+    return out
+
+
+def need_places(label: str, places: list, count: int, what: str) -> None:
+    """An operation's ``points`` hold ``count`` places, or it is refused with ``command.params.invalid`` (item E5b)."""
+    if len(places) != count:
+        raise coded(SketchError(f"{label} takes {count} places ({what}), not {len(places)}"), "command.params.invalid", params=("points",))
 
 
 class InferenceSet:
@@ -156,11 +188,23 @@ def hover_candidate(snap: Snap | None) -> tuple[str, str] | None:
 
 
 class SketchTool:
+    """A tool on the sketch canvas (API 1.6). A create tool is the collector of its command's operation (Phase 2.5
+    item E5b): on the canvas it gathers the clicks, their snaps and the values typed in its boxes and hands them to
+    ``operate``, one execute for each entity; the operation (``create_ops``) builds the entity on an instance of the
+    same tool that has no view, its ``given`` the values it was handed, so the arithmetic is the tool's own and the
+    same values give the same sketch in the window and in a replay with no window. With ``given`` set the tool reads
+    its zoom, its linetype and its boxes from it, says nothing on the canvas (``refusal`` keeps what it would have
+    said) and leaves the commit to the operation."""
+
     tool_id = ""
     label = ""
     repeats = True
+    LINETYPE = True  # the operation takes the palette's linetype (Point's are always construction)
     FIELDS: tuple[ValueField, ...] = ()  # the value boxes the tool shows while placing (chunk 3 item 9)
     typing_point: tuple[float, float] | None = None  # while a typed point is placed (the command line): only an exactly hit point snaps
+    given: dict[str, Any] | None = None  # item E5b: the operation's values, on an instance of the tool with no view
+    refusal = ""  # item E5b: with ``given`` set, what the tool would have said
+    refused_code = ""  # the code of the last refusal ``operate`` heard (the window's tool)
 
     def __init__(self, session: Any, editor: SketchEditor) -> None:
         self.session = session
@@ -232,6 +276,8 @@ class SketchTool:
         return (p.x(), p.y())
 
     def mm_per_pixel(self) -> float:
+        if self.given is not None:  # the zoom the operation was given (the window passes its own; item E5b)
+            return float(self.given.get("scale", GIVEN_SCALE))
         pixels = pixels_per_mm(self.project)  # read over a span: one millimetre in whole pixels shrank the snaps' reach far out (X21)
         return 1.0 / pixels if pixels > 1e-9 else 1.0
 
@@ -313,18 +359,27 @@ class SketchTool:
         return self.press_pos is not None and math.dist(self.press_pos, event.xy) <= CLICK_SLOP
 
     def too_small(self, a, b) -> bool:
+        if self.given is not None:  # the same rule at the zoom the operation was given (item E5b)
+            return math.dist(a, b) < MIN_SIZE_PIXELS * self.mm_per_pixel()
         return math.dist(self.project(*a), self.project(*b)) < MIN_SIZE_PIXELS
 
     def changed(self) -> None:
-        self.editor.notify("preview")
+        if self.given is None:  # an instance with no view draws nothing (item E5b)
+            self.editor.notify("preview")
 
     def say(self, text: str) -> None:
-        """The tool's own words, a prompt or a refusal: they go when the tool ends (P38, U88)."""
+        """The tool's own words, a prompt or a refusal: they go when the tool ends (P38, U88). With ``given`` set they
+        are kept as the operation's refusal (item E5b)."""
+        if self.given is not None:
+            self.refusal = text
+            return
         self.editor.tool_words = text
         self.tell(text)
 
     def tell(self, text: str) -> None:
         """Words that outlive the tool, what it did or why it closed: they stay until the next message or command (decision 57)."""
+        if self.given is not None:
+            return
         self.editor.message = text
         self.editor.notify("message")
 
@@ -336,6 +391,67 @@ class SketchTool:
             self.tell(report.message)
         if not self.repeats:
             self.editor.set_tool(None)
+
+    # the tool's operation (Phase 2.5 item E5b) -------------------------------------------------------------------
+    @property
+    def command_id(self) -> str:
+        """The command the tool is registered under (``register_sketch_tool``)."""
+        return self.session.registry.sketch_tool(self.tool_id).command_id
+
+    @property
+    def new_linetype(self) -> str:
+        """The linetype new geometry takes: the palette's (2.1), or the one the operation was given."""
+        return str(self.given.get("linetype", "normal")) if self.given is not None else self.editor.linetype
+
+    def typed_texts(self, boxes: ToolValueBoxes | None = None) -> dict[str, str]:
+        """The values typed in ``boxes`` (the shown ones by default) that become driving dimensions, by box, as typed."""
+        boxes = self.boxes if boxes is None else boxes
+        return dict(boxes.dimensioned()) if boxes is not None and boxes.shown else {}
+
+    def load_given_boxes(self, boxes: ToolValueBoxes | None) -> None:
+        """With ``given`` set: ``boxes`` shown with the operation's values typed in them, so the tool's own rules
+        (``constrained``, ``add_box_dimensions``) read them as they read what a person typed. A value that does not
+        read is refused with ``command.params.invalid``, naming its box."""
+        self.boxes = boxes
+        if boxes is None or self.given is None:
+            return
+        boxes.reset()
+        boxes.show((0.0, 0.0))
+        for key, text in (self.given.get("values") or {}).items():
+            if key in boxes.keys:
+                boxes.set_typed(key, str(text))
+        try:
+            boxes.check()
+        except ValueError as exc:
+            raise coded(SketchError(f"{self.label}: {exc}"), "command.params.invalid", params=("values",)) from None
+
+    def operate(self, points: list[dict[str, Any]], values: dict[str, str] | None = None, command: str | None = None, **extras: Any) -> dict[str, Any] | None:
+        """The window's end of a create tool (item E5b): what it collected (the clicks as places, the values typed in
+        its boxes by box, any ``extras``) handed to its command with the palette's linetype and the zoom, so one
+        execute makes the entity as one undo step. Returns the operation's result, or None when it was refused (its
+        code kept in ``refused_code``): the refusal is said with the tool, which goes on (the Text dialog stays open
+        on it). A tool that does not repeat ends once its entity is made."""
+        from jjcad.core.execute import CommandRefused
+
+        params: dict[str, Any] = {"points": points, **extras}
+        if values:
+            params["values"] = dict(values)
+        if self.LINETYPE:
+            params["linetype"] = self.editor.linetype
+        params["scale"] = self.mm_per_pixel()
+        self.refused_code = ""
+        try:
+            result = self.session.invoke(command or self.command_id, params)
+        except CommandRefused as exc:
+            self.refused_code = exc.error.code
+            self.say(exc.error.message)
+            return None
+        message = result.get("message", "") if isinstance(result, dict) else ""
+        if message:
+            self.tell(message)
+        if not self.repeats:
+            self.editor.set_tool(None)
+        return result
 
     def preview_items(self) -> list[tuple]:
         return []
@@ -381,7 +497,8 @@ class SketchTool:
         return ToolValueBoxes(fields, evaluate=evaluate, format=lambda value, unit: value_text(value, unit, display_unit))
 
     def boxes_changed(self) -> None:
-        self.editor.notify("value_boxes")
+        if self.given is None:
+            self.editor.notify("value_boxes")
 
     def show_boxes(self, boxes: ToolValueBoxes | None = None) -> None:
         """Show (fresh: nothing typed, the first field active) beside the cursor."""
@@ -868,39 +985,52 @@ class LineTool(SketchTool):
             self._add_line_to(end, None)
 
     def _add_line_to(self, end, snap: Snap | None) -> None:
-        """One segment from the current start to ``end``: the chain's joint
-        (no badge), the first click's snap, and what the end's snap stands
-        for (coincident, midpoint, tangent, horizontal or vertical on the line
-        or with a tracked point, parallel, perpendicular)."""
+        """One segment from the current start to ``end``, made by the Line operation (item E5b; ``build_given``): the
+        chain's joint (no badge), the first click's snap, what the end's snap stands for and the typed values. The
+        chain then goes on from the new line's end."""
         if self.start is None or self.too_small(self.start, end):
             return
-        sketch = self.editor.sketch
-        line = sketch.add_line(self.start, end, self.editor.linetype)
-        if self.start_ref is not None:
-            sketch.add_constraint("coincident", [self.start_ref, f"{line.id}.start"], badge=False)
-        elif self.start_snap is not None:
-            self.apply_snap(self.start_snap, f"{line.id}.start")
-        self.apply_snap(snap, f"{line.id}.end", line.id, self.start_ref or ANCHOR)
-        self._add_line_dimensions(line.id, self.start, end)
-        self.chain_entities.append(line.id)
-        self.commit("Line")
-        if line.id not in sketch.entities and line.id not in self.editor.sketch.entities:
-            self.chain_entities.pop()  # the commit was refused (the typed values cannot be met): nothing placed
-            self.changed()
+        values = self.typed_texts() if self.boxes is self.line_boxes else {}
+        result = self.operate([place_param(self.start, self.start_snap, self.start_ref), place_param(end, snap)], values)
+        if result is None:
+            self.changed()  # refused (the typed values cannot be met): nothing placed
             return
+        line_id = result["added"][0]
+        self.chain_entities.append(line_id)
         self.start_snap = None
         if snap is not None and snap.group == "object":
             self.end_chain()  # closed onto the chain's start, or snapped onto existing geometry: the chain ends (5.1)
             return
-        sketch = self.editor.sketch
-        placed = sketch.entities[line.id]
+        placed = self.editor.sketch.entities[line_id]
         self.snap_hit = None
-        self.start, self.start_ref = placed.end, f"{line.id}.end"
-        self.previous = line.id
+        self.start, self.start_ref = placed.end, f"{line_id}.end"
+        self.previous = line_id
         self.direction = (placed.end[0] - placed.start[0], placed.end[1] - placed.start[1])
         self.cursor = placed.end
         self.show_boxes(self.line_boxes)  # fresh boxes for the next segment
         self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Line operation (item E5b): the segment from the first place to the second; a joint (no badge) or the
+        first place's snap at its start, what the second's snap stands for at its end (a Horizontal or Vertical on the
+        line itself when it aligns with its own start), and the typed Length and Angle as driving dimensions."""
+        need_places(self.label, places, 2, "its start and its end")
+        (start, start_snap), (end, end_snap) = places
+        self.start, self.start_ref = start, self.point_ref_of(start_snap)
+        self.start_snap = start_snap if self.start_ref is None else None
+        self.load_given_boxes(self.line_boxes)
+        if self.too_small(start, end):
+            self.say("Line: its two ends are too close together")
+            return False
+        sketch = self.editor.sketch
+        line = sketch.add_line(start, end, self.new_linetype)
+        if self.start_ref is not None:
+            sketch.add_constraint("coincident", [self.start_ref, f"{line.id}.start"], badge=False)
+        elif self.start_snap is not None:
+            self.apply_snap(self.start_snap, f"{line.id}.start")
+        self.apply_snap(end_snap, f"{line.id}.end", line.id, self.start_ref or ANCHOR)
+        self._add_line_dimensions(line.id, start, end)
+        return "Line"
 
     def _add_line_dimensions(self, line_id: str, start, end) -> None:
         dx, dy = end[0] - start[0], end[1] - start[1]
@@ -924,28 +1054,26 @@ class LineTool(SketchTool):
             return
         (cx, cy), r, a0, a1 = arc_def
         end = event.plane_point if self.constrained("radius") is None else (cx + r * math.cos(a1), cy + r * math.sin(a1))
-        if end is None or self.too_small(self.start, end) or r <= 0 or not self.check_boxes():
+        if end is None or self.too_small(self.start, end) or r <= 0 or not self.check_boxes() or self.start_ref is None or self.cursor is None or self.direction is None:
             self.show_boxes(self.line_boxes)
             self.changed()
             return
-        sketch = self.editor.sketch
-        arc = sketch.add_arc((cx, cy), r, a0, a1, self.editor.linetype)
-        if self.start_ref is not None:
-            sketch.add_constraint("coincident", [self.start_ref, f"{arc.id}.start"], badge=False)
-        sketch.add_constraint("tangent", [self.previous, arc.id])
-        mid = (a0 + a1) / 2.0
-        reach = r + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()
-        self.add_box_dimensions({"radius": ("radius", [arc.id], 0, (reach * math.cos(mid), reach * math.sin(mid)))})
-        self.chain_entities.append(arc.id)
-        self.commit("Tangent arc")
-        if arc.id not in self.editor.sketch.entities:
-            self.chain_entities.pop()
+        # the Tangent Arc operation (item E5b) leaving the chain's end along its direction, through the point the
+        # preview was drawn to (``_update_arc_preview``): the same arc, its joint and its Tangent to the previous curve
+        values = self.typed_texts() if self.boxes is self.arc_boxes else {}
+        result = self.operate(
+            [place_param(self.start, None, self.start_ref), place_param(self.cursor, None)], values, "sketch.arc.tangent",
+            curve=self.previous, direction=[float(self.direction[0]), float(self.direction[1])],
+        )
+        if result is None:
             self.show_boxes(self.line_boxes)
             self.changed()
             return
-        arc = self.editor.sketch.entities.get(arc.id, arc)
-        self.start, self.start_ref = arc.end, f"{arc.id}.end"
-        self.previous = arc.id
+        arc_id = result["added"][0]
+        self.chain_entities.append(arc_id)
+        arc = self.editor.sketch.entities[arc_id]
+        self.start, self.start_ref = arc.end, f"{arc_id}.end"
+        self.previous = arc_id
         sign = 1.0 if (a1 - a0) > 0 else -1.0
         self.direction = (-math.sin(a1) * sign, math.cos(a1) * sign)
         self.cursor = self.start
@@ -1068,13 +1196,33 @@ class RectangleTool(SketchTool):
             self._add_rectangle(opposite, None)
 
     def _add_rectangle(self, point, snap: Snap | None) -> None:
+        """The rectangle by its operation (item E5b; ``build_given``); the tool then waits for the next one."""
         if self.corner is None:
             return
         (x0, y0), (x1, y1) = self.corner, point
         if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(self.corner, point):
             return
+        values, corner = self.typed_texts(), place_param(self.corner, self.corner_snap, self.corner_ref)
+        self.corner = self.corner_ref = self.corner_snap = None
+        self.snap_hit = None
+        self.hide_boxes()
+        self.operate([corner, place_param(point, snap)], values)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The 2-Point Rectangle operation (item E5b): four lines from the first corner to the opposite one, badge-less
+        joints, Horizontal and Vertical on the sides, each corner's snap, the typed Width and Height."""
+        need_places(self.label, places, 2, "a corner and the opposite corner")
+        (corner, corner_snap), (point, snap) = places
+        self.corner_ref = self.point_ref_of(corner_snap)
+        self.corner_snap = corner_snap if self.corner_ref is None else None
+        self.load_given_boxes(self.boxes)
+        (x0, y0), (x1, y1) = corner, point
+        if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(corner, point):
+            self.say(f"{self.label}: the opposite corner must lie away from the first in both directions")
+            return False
         sketch = self.editor.sketch
-        linetype = self.editor.linetype
+        linetype = self.new_linetype
         a = sketch.add_line((x0, y0), (x1, y0), linetype)
         b = sketch.add_line((x1, y0), (x1, y1), linetype)
         c = sketch.add_line((x1, y1), (x0, y1), linetype)
@@ -1095,11 +1243,7 @@ class RectangleTool(SketchTool):
             "width": ("distance_x", [f"{a.id}.start", f"{a.id}.end"], 0, (0.0, -gap if y1 >= y0 else gap)),  # outside the bottom side
             "height": ("distance_y", [f"{b.id}.start", f"{b.id}.end"], 0, (gap if x1 >= x0 else -gap, 0.0)),  # outside the right side
         })
-        self.corner = self.corner_ref = self.corner_snap = None
-        self.snap_hit = None
-        self.hide_boxes()
-        self.commit("Rectangle")
-        self.changed()
+        return "Rectangle"
 
     def cancel(self) -> None:
         self.corner = self.corner_ref = self.corner_snap = None
@@ -1175,24 +1319,44 @@ class CircleTool(SketchTool):
         if not self.check_boxes():
             return True
         point, snap = self.find_snap(event)
-        self._add_circle(self._radius(point), snap if self.constrained("diameter") is None else None)
+        self._add_circle(point, snap if self.constrained("diameter") is None else None)
         return True
 
     def place_now(self) -> None:
-        self._add_circle(self._radius(self.cursor_raw))
+        self._add_circle(self.cursor_raw)
 
-    def _add_circle(self, radius: float, edge_snap: Snap | None = None) -> None:
-        """The circle; its centre's snap (a point: a badge-less coincident; a
-        circle's centre: Concentric; a curve: on it) and, for the edge, an
-        existing point it passes through (a point-on-circle coincident; other
-        edge snaps only place the click)."""
-        if self.center is None or radius <= 0:
+    def _add_circle(self, point: Point2 | None, edge_snap: Snap | None = None) -> None:
+        """The circle through ``point`` (or of the typed diameter) by its operation (item E5b; ``build_given``)."""
+        radius = self._radius(point)
+        if self.center is None or radius <= 0 or self.too_small(self.center, (self.center[0] + radius, self.center[1])):
             return
-        edge = (self.center[0] + radius, self.center[1])
-        if self.too_small(self.center, edge):
-            return
+        places = [place_param(self.center, self.center_snap, self.center_ref)] + ([place_param(point, edge_snap)] if point is not None else [])
+        values = self.typed_texts()
+        self.center = self.center_ref = self.center_snap = None
+        self.snap_hit = None
+        self.hide_boxes()
+        self.operate(places, values)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Center Diameter Circle operation (item E5b): the circle about the first place, through the second or of
+        the typed Diameter; its centre's snap (a point: a badge-less coincident; a circle's centre: Concentric; a
+        curve: on it) and, for the edge, an existing point it passes through (a point-on-circle coincident; other edge
+        snaps only place the click)."""
+        if len(places) not in (1, 2):
+            raise coded(SketchError(f"{self.label} takes its centre and a place on the circle; with a typed Diameter the place may be left out"), "command.params.invalid", params=("points",))
+        (center, center_snap), (point, edge_snap) = places[0], (places[1] if len(places) == 2 else (None, None))
+        self.center, self.center_ref = center, self.point_ref_of(center_snap)
+        self.center_snap = center_snap if self.center_ref is None else None
+        self.load_given_boxes(self.boxes)
+        if self.constrained("diameter") is not None:
+            edge_snap = None  # a typed diameter: the click only chose where the boxes stood
+        radius = self._radius(point)
+        if radius <= 0 or self.too_small(center, (center[0] + radius, center[1])):
+            self.say(f"{self.label}: give a place on the circle away from its centre, or a Diameter")
+            return False
         sketch = self.editor.sketch
-        circle = sketch.add_circle(self.center, radius, self.editor.linetype)
+        circle = sketch.add_circle(center, radius, self.new_linetype)
         if self.center_ref is not None:
             sketch.add_constraint("coincident", [self.center_ref, f"{circle.id}.center"], badge=False)
         elif self.center_snap is not None:
@@ -1202,11 +1366,7 @@ class CircleTool(SketchTool):
             sketch.add_constraint("coincident", [edge_ref, circle.id])
         reach = (radius + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()) / math.sqrt(2.0)
         self.add_box_dimensions({"diameter": ("diameter", [circle.id], 0, (reach, reach))})
-        self.center = self.center_ref = self.center_snap = None
-        self.snap_hit = None
-        self.hide_boxes()
-        self.commit("Circle")
-        self.changed()
+        return "Circle"
 
     def cancel(self) -> None:
         self.center = self.center_ref = self.center_snap = None

@@ -28,7 +28,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -615,9 +615,13 @@ class SketchPlugin(Plugin):
             "sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False, enabled=can_edit_sketch,
             execute=execute_edit,
         )
-        ctx.register_command("sketch.line", "Line", _tool_command("line"), "Sketch", icon="sketch-line", tooltip="Draw lines; click points, press-drag for a tangent arc", shortcut="L")
-        ctx.register_command("sketch.rectangle", "2-Point Rectangle", _tool_command("rectangle"), "Sketch", icon="sketch-rectangle", tooltip="Draw a rectangle from two corners", shortcut="R")
-        ctx.register_command("sketch.circle", "Center Diameter Circle", _tool_command("circle"), "Sketch", icon="sketch-circle", tooltip="Draw a circle from its centre and a point on it", shortcut="C")
+        # Item E5b: each create tool is the collector of its command's typed operation (``create_ops``)
+        ctx.register_command("sketch.line", "Line", _tool_command("line"), "Sketch", icon="sketch-line", tooltip="Draw lines; click points, press-drag for a tangent arc", shortcut="L",
+                             execute=create_ops.operation("sketch.line"))
+        ctx.register_command("sketch.rectangle", "2-Point Rectangle", _tool_command("rectangle"), "Sketch", icon="sketch-rectangle", tooltip="Draw a rectangle from two corners", shortcut="R",
+                             execute=create_ops.operation("sketch.rectangle"))
+        ctx.register_command("sketch.circle", "Center Diameter Circle", _tool_command("circle"), "Sketch", icon="sketch-circle", tooltip="Draw a circle from its centre and a point on it", shortcut="C",
+                             execute=create_ops.operation("sketch.circle"))
         # The marking menu's Cancel and OK end the running tool from inside it, as Esc and Enter do: no new command (decision 85)
         ctx.register_command("sketch.cancel_tool", "Cancel", cancel_tool, "Sketch", icon="x", tooltip="Stop the running tool and drop the entity in progress", enabled=tool_running, repeatable=False,
                              within_command=True)
@@ -632,13 +636,16 @@ class SketchPlugin(Plugin):
         # for the Create panel's dropdowns and the palette's Feature Options (API 1.9).
         for order, (group, tool_id, command_id, label, icon_name, tooltip, cls) in enumerate(SUBTYPES):
             if cls is not None:
-                ctx.register_command(command_id, label, _tool_command(tool_id), "Sketch", icon=icon_name, tooltip=tooltip)
+                ctx.register_command(command_id, label, _tool_command(tool_id), "Sketch", icon=icon_name, tooltip=tooltip, execute=create_ops.operation(command_id))
                 ctx.register_sketch_tool(tool_id, command_id, cls)
             ctx.register_tool_subtype(group, tool_id, label, order)
-        ctx.register_command("sketch.point", "Point", _tool_command("point"), "Sketch", icon="sketch-point", tooltip="Place sketch points; each click places one, Esc ends")
-        ctx.register_command("sketch.ellipse", "Ellipse", _tool_command("ellipse"), "Sketch", icon="sketch-ellipse", tooltip="Draw an ellipse from its centre, an axis end and a point on it")
+        ctx.register_command("sketch.point", "Point", _tool_command("point"), "Sketch", icon="sketch-point", tooltip="Place sketch points; each click places one, Esc ends",
+                             execute=create_ops.operation("sketch.point"))
+        ctx.register_command("sketch.ellipse", "Ellipse", _tool_command("ellipse"), "Sketch", icon="sketch-ellipse", tooltip="Draw an ellipse from its centre, an axis end and a point on it",
+                             execute=create_ops.operation("sketch.ellipse"))
         ctx.register_sketch_tool("ellipse", "sketch.ellipse", EllipseTool)
-        ctx.register_command("sketch.spline", "Fit Point Spline", _tool_command("spline"), "Sketch", icon="sketch-spline", tooltip="Draw a spline through points; click its start to close it or the green check to finish, Enter ends")
+        ctx.register_command("sketch.spline", "Fit Point Spline", _tool_command("spline"), "Sketch", icon="sketch-spline", tooltip="Draw a spline through points; click its start to close it or the green check to finish, Enter ends",
+                             execute=create_ops.operation("sketch.spline"))
         ctx.register_sketch_tool("spline", "sketch.spline", spline_tools.SplineTool)
         ctx.register_command("sketch.spline.insert_fit_point", "Insert Fit Point", _tool_command("spline_insert"), "Sketch", hidden=True, repeatable=False, enabled=spline_tools.has_one_spline)
         ctx.register_sketch_tool("spline_insert", "sketch.spline.insert_fit_point", spline_tools.InsertFitPointTool)
@@ -651,7 +658,8 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Text (chunk 4 item 12; reference 5.11): the tool places the frame, the dialog sits in the
         # Command panel; Edit Text and Explode Text on a selected text's right-click list.
-        ctx.register_command("sketch.text", "Text", _tool_command("text"), "Sketch", icon="sketch-text", tooltip="Place text: click two opposite corners of its frame, then type it in the dialog")
+        ctx.register_command("sketch.text", "Text", _tool_command("text"), "Sketch", icon="sketch-text", tooltip="Place text: click two opposite corners of its frame, then type it in the dialog",
+                             execute=create_ops.execute_text)
         ctx.register_sketch_tool("text", "sketch.text", text_tools.TextTool)
         ctx.register_command(text_tools.NEW_DIALOG, "Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(text_tools.NEW_DIALOG, text_tools.new_dialog)

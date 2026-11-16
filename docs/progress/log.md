@@ -1366,3 +1366,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 15:18 start E5a: reopened for a fix in session PP10
 - 2026-11-16 15:18 pass E5a: fix ab75438, 1c7153d; full 3112 passed in 1101.33 s at ab75438; reviewer: decision 323's further rounds on PP9's fix 25db9c6: round 3 FINDINGS, 1 blocker (a preview of Create, Edit or Finish Sketch no longer opened or left the sketch), fixed test first in ab75438, 7 notes (S60); round 4 on that fix: FINDINGS, 1 blocker (a failed batch [create, finish, X] left the view turned) and 1 major (the kept Finish camera untested), each fixed test first in 1c7153d, 5 notes, root-cause look in S61; round 5 on that fix: PASS, 0 blockers, 0 majors, 5 notes answered or taken
 - 2026-11-16 15:18 finding phase-2-5 E5a: E5a passed (PP9) with a blocker in its last fix 25db9c6, read by no reviewer: a preview of Create, Edit or Finish Sketch no longer opened or left the sketch, so a previewed batch differed from its commit; found by decision 323's round 3 (PP10), fixed test first in ab75438 (S60)
+- 2026-11-16 15:39 gate full: passed, 3112 passed in 1101.84 s, 18.4 min (run 20261116-153904213957-39552)
+- 2026-11-16 15:40 gate quick: passed, 67 passed in 49.13 s, 1.0 min (run 20261116-154029336917-39088)
+- 2026-11-16 16:18 gate quick: passed, 13 passed in 10.93 s, 0.3 min (run 20261116-161859111457-36992)
+- 2026-11-16 16:23 gate quick: passed, 104 passed in 46.91 s, 3.0 min (2.1 min of it the idle-input wait) (run 20261116-162341806269-38456)
+- 2026-11-16 16:24 method M11 (session PP11, 73a044e): Before: docs/prompt-template.md's standing rules gave the line inside an item as 'a hand-off past 85 percent inside an item, decision 317', and tools/hooks/no_c
+- 2026-11-16 16:24 start E5b: started in session PP11

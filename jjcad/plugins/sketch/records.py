@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
+from jjcad.plugins.sketch.create_ops import OPERATIONS, RESULT, TEXT_PARAMS
 
 # The canvas tools: each gathers its points and values on the canvas and ends in one edit of the sketch.
 _TOOLS = (
@@ -80,6 +81,9 @@ SHOW_RESULT = _object({"sketch": {"type": "string"}, "shown": {"type": "boolean"
 
 RECORDS: dict[str, dict[str, Any]] = {
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _TOOLS},
+    # item E5b: the create tools' typed operations (``create_ops``): the tool collects the places and the values
+    **{command: record("operation", "edit", "design", "sketch", params=params, result=RESULT) for command, (_label, params) in OPERATIONS.items()},
+    "sketch.text": record("operation", "edit", "design", "sketch", params=TEXT_PARAMS, result=RESULT),
     **{f"sketch.constraint.{name}": record("operation", "edit", "design", "sketch") for name in _CONSTRAINTS},
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _EDITS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _DIALOGS},

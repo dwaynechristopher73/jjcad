@@ -176,7 +176,7 @@ class _StraightSlotTool(_SlotTool):
         if self.too_small(c1, c2) or self.too_small(top[0], bottom[1]):
             return False
         sketch = self.editor.sketch
-        linetype = self.editor.linetype
+        linetype = self.new_linetype
         l1 = sketch.add_line(*top, linetype)
         l2 = sketch.add_line(*bottom, linetype)
         a1 = sketch.add_arc(*cap1, linetype)
@@ -325,7 +325,7 @@ class _CurvedSlotTool(_SlotTool):
             return False
         (centre, radius, a0, a1, first_is_start), w, arcs = found
         sketch = self.editor.sketch
-        linetype = self.editor.linetype
+        linetype = self.new_linetype
         path = sketch.add_arc(*arcs[0], "construction")
         members = [sketch.add_arc(*a, linetype) for a in arcs[1:]]
         sketch.add_constraint("slot_arc", [path.id, *(m.id for m in members)])
@@ -509,6 +509,12 @@ class CenterPointArcSlotTool(_CurvedSlotTool):
     def join_path(self, path_id, first_is_start) -> None:
         self.place_ref(0, f"{path_id}.center", path_id)
         self.place_ref(1, f"{path_id}.{'start' if first_is_start else 'end'}")
+
+    def extras(self) -> dict:
+        return {"sweep": math.degrees(self.final_sweep)}  # the cursor's travel round the centre (item E5b)
+
+    def load_extras(self, given: dict) -> None:
+        self.final_sweep = math.radians(float(given.get("sweep", 0.0)))
 
 
 SLOT_TOOLS = {t.tool_id: t for t in (CenterToCenterSlotTool, OverallSlotTool, CenterPointSlotTool, ThreePointArcSlotTool, CenterPointArcSlotTool)}

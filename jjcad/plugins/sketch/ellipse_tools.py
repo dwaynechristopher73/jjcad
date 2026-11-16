@@ -127,7 +127,7 @@ class EllipseTool(StagedTool):
             return False
         major, minor, angle, first_is_major = ellipse_model(a, b, theta)
         sketch = self.editor.sketch
-        ellipse = sketch.add_ellipse(c, major, minor, angle, self.editor.linetype)
+        ellipse = sketch.add_ellipse(c, major, minor, angle, self.new_linetype)
         first_end = self.points[1]
         # the second half-axis line goes to the positive end of the other half-axis
         if first_is_major:

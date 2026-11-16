@@ -1,5 +1,5 @@
 {
- "api": "1.26.0",
+ "api": "1.27.0",
  "commands": [
   {
    "category": "Profile",
@@ -1489,7 +1489,96 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "One end, the other end, then a place on the arc.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "chord": {
+        "description": "Chord length as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1497,7 +1586,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1518,7 +1627,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, then the first end.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "sweep": {
+      "description": "The arc's sweep in degrees from its first end round the centre, positive counter-clockwise, as the cursor travelled.",
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1526,7 +1728,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1547,7 +1769,109 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "curve": {
+      "description": "The line or arc it is tangent to; by default the curve whose end the first place joins.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     },
+     "direction": {
+      "description": "The direction it leaves along (a vector); by default the curve's own at that end.",
+      "format": "point",
+      "type": "array"
+     },
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The end of a line or an arc it leaves from (joins), then where the arc ends.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "radius": {
+        "description": "Radius as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1555,7 +1879,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1634,7 +1978,96 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, then a place on the circle (not needed with a typed diameter).",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "diameter": {
+        "description": "Diameter as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1642,7 +2075,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "C",
@@ -1663,7 +2116,96 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The two ends of a diameter.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "diameter": {
+        "description": "Diameter as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1671,7 +2213,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1692,7 +2254,107 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "lines": {
+      "description": "The lines the circle touches, in the order picked.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The place that chooses the side and, with no typed radius, the size.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "radius": {
+        "description": "Radius as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1700,7 +2362,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1721,7 +2403,84 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "Three places on the circle.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1729,7 +2488,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -1750,7 +2529,95 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "lines": {
+      "description": "The lines the circle touches, in the order picked.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The places each line was picked at: the circle nearest them is made.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1758,7 +2625,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2476,7 +3363,104 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, an end of the first axis, then a place on the ellipse.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "major": {
+        "description": "Major as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "minor": {
+        "description": "Minor as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2484,7 +3468,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2712,7 +3716,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The line's start, then its end.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "length": {
+        "description": "Length as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2720,7 +3817,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "L",
@@ -3118,7 +4235,74 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "points": {
+      "description": "The point (a construction point).",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3126,7 +4310,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3147,7 +4351,103 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, then the middle of the first side.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "sides": {
+      "default": 6,
+      "description": "The number of sides, 3 to 64.",
+      "maximum": 64,
+      "minimum": 3,
+      "type": "integer"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "radius": {
+        "description": "Radius as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3155,7 +4455,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3176,7 +4496,107 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The two ends of the first side, then a place on the side the polygon goes.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "sides": {
+      "default": 6,
+      "description": "The number of sides, 3 to 64.",
+      "maximum": 64,
+      "minimum": 3,
+      "type": "integer"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "length": {
+        "description": "Length as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3184,7 +4604,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3205,7 +4645,103 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, then the first corner.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "sides": {
+      "default": 6,
+      "description": "The number of sides, 3 to 64.",
+      "maximum": 64,
+      "minimum": 3,
+      "type": "integer"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "radius": {
+        "description": "Radius as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3213,7 +4749,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3234,7 +4790,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "A corner, then the opposite corner.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "height": {
+        "description": "Height as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3242,7 +4891,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "R",
@@ -3263,7 +4932,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "A corner, the next corner (the first side and its turn), then a place giving the height on its side.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "distance1": {
+        "description": "Distance 1 as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "distance2": {
+        "description": "Distance 2 as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3271,7 +5033,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3292,7 +5074,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, then a corner.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "height": {
+        "description": "Height as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3300,7 +5175,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3431,7 +5326,104 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The two arc centres, then a place giving the width.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "distance": {
+        "description": "Distance as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3439,7 +5431,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3460,7 +5472,100 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The two end centres, a place on the arc, then a place giving the width.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "distance": {
+        "description": "Distance as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3468,7 +5573,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3489,7 +5614,104 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The centre, an arc centre, then a place giving the width.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "half_length": {
+        "description": "Half-length as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3497,7 +5719,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3518,7 +5760,108 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The arc's centre, the first end centre, where the sweep ended, then a place giving the width.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "sweep": {
+      "description": "The arc's sweep in degrees from its first end round the centre, positive counter-clockwise, as the cursor travelled.",
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "radius": {
+        "description": "Radius as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3526,7 +5869,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3547,7 +5910,104 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The two outer ends, then a place giving the width.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "values": {
+      "additionalProperties": false,
+      "description": "The values typed in the tool's boxes, by the box; each becomes a driving dimension.",
+      "properties": {
+       "angle": {
+        "description": "Angle as typed in its box (a value in degrees, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "overall": {
+        "description": "Overall length as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       },
+       "width": {
+        "description": "Width as typed in its box (a value in the design's length unit, or an expression); it becomes a driving dimension.",
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3555,7 +6015,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3576,7 +6056,97 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "closed": {
+      "default": false,
+      "description": "Whether the spline closes on its first fit point (three or more).",
+      "type": "boolean"
+     },
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The fit points, in order.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "tangent_to": {
+      "description": "The line or arc whose end the first fit point joins, which the spline leaves along (a press-drag start).",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "points"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3584,7 +6154,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3750,7 +6340,148 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "height": {
+      "description": "The height as typed (a value in the design's length unit, or an expression); it becomes the text's height dimension.",
+      "type": "string"
+     },
+     "linetype": {
+      "default": "normal",
+      "description": "The linetype of the new geometry (the palette's Linetype).",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     },
+     "points": {
+      "description": "The frame's two opposite corners.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where the click landed: x and y in sketch millimetres.",
+         "format": "point",
+         "type": "array"
+        },
+        "group": {
+         "description": "The snap's group: object (on geometry, the default), tracking (an alignment, a tangent leaving a curve's end) or grid.",
+         "enum": [
+          "object",
+          "tracking",
+          "grid"
+         ],
+         "type": "string"
+        },
+        "joins": {
+         "description": "An existing point it lands on (L1.end, C1.center, origin): joined by a coincident with no badge, at that point's place unless at is given.",
+         "format": "handle",
+         "kinds": [
+          "point",
+          "origin"
+         ],
+         "type": "string"
+        },
+        "on": {
+         "description": "A curve it lands on, at the place at (a point-on-curve coincident).",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        },
+        "ref": {
+         "description": "The point or curve the snap found.",
+         "type": "string"
+        },
+        "refs": {
+         "description": "The snap's other references: an intersection's two curves, the points tracked, the line kept parallel or perpendicular (@anchor: the new line's own start).",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "snap": {
+         "description": "What the tool's snap finders found at the place: midpoint, intersection, concentric, tangent, horizontal, vertical, tracking, parallel, perpendicular, grid, or an add-on's kind; the constraints a click on it writes are written.",
+         "type": "string"
+        }
+       },
+       "required": [],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "settings": {
+      "additionalProperties": false,
+      "description": "The Text dialog's other settings; any left out keeps its default.",
+      "properties": {
+       "angle": {
+        "description": "The frame's turn, in radians, as the sketch saves it.",
+        "type": "number"
+       },
+       "bold": {
+        "description": "Bold letters.",
+        "type": "boolean"
+       },
+       "flip_h": {
+        "description": "Flipped left to right.",
+        "type": "boolean"
+       },
+       "flip_v": {
+        "description": "Flipped top to bottom.",
+        "type": "boolean"
+       },
+       "font": {
+        "description": "The font's name.",
+        "type": "string"
+       },
+       "h_align": {
+        "description": "The horizontal alignment in the frame.",
+        "enum": [
+         "left",
+         "center",
+         "right"
+        ],
+        "type": "string"
+       },
+       "italic": {
+        "description": "Italic letters.",
+        "type": "boolean"
+       },
+       "spacing": {
+        "description": "The character spacing, in per cent of the height.",
+        "type": "number"
+       },
+       "v_align": {
+        "description": "The vertical alignment in the frame.",
+        "enum": [
+         "bottom",
+         "middle",
+         "top"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "text": {
+      "description": "The text; lines split by a new line.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "points",
+     "text",
+     "height"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3758,7 +6489,27 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The ids of the entities made, in order.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4893,6 +7644,10 @@
   {
    "code": "registry.unknown",
    "meaning": "Something was asked of the registry under a name nothing registered."
+  },
+  {
+   "code": "sketch.edit.unsolved",
+   "meaning": "An entity was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed."
   },
   {
    "code": "sketch.refused",

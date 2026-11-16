@@ -71,6 +71,18 @@ class _PolygonTool(StagedTool):
     def side_count(self) -> int:
         return int(round(self.live_value("sides", self.sides)))
 
+    def extras(self) -> dict:
+        self._placing = self.side_count()  # the Sides box's count (a count, never a dimension)
+        return {"sides": self._placing}
+
+    def load_extras(self, given: dict) -> None:
+        self.sides = int(given.get("sides", DEFAULT_SIDES))
+
+    def placed(self) -> None:
+        self.sides = self._placing  # the next polygon starts at the last count placed (departure 20)
+
+    _placing = DEFAULT_SIDES
+
     def snap_for(self, stage, event):
         if stage == 0:
             return self.find_snap(event, placing="center" if self.CENTRED else "point")
@@ -93,7 +105,7 @@ class _PolygonTool(StagedTool):
         """The lines, their joints, the construction centre point and the composite (one badge)."""
         sketch = self.editor.sketch
         n = len(verts)
-        lines = [sketch.add_line(verts[i], verts[(i + 1) % n], self.editor.linetype) for i in range(n)]
+        lines = [sketch.add_line(verts[i], verts[(i + 1) % n], self.new_linetype) for i in range(n)]
         for i in range(n):
             sketch.add_constraint("coincident", [f"{lines[i].id}.end", f"{lines[(i + 1) % n].id}.start"], badge=False)
         point = sketch.add_point(centre, "construction")

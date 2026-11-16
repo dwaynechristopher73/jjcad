@@ -27,11 +27,12 @@ from __future__ import annotations
 
 import math
 
-from jjcad.core.sketch.model import Arc, Line
+from jjcad.core.errors import coded
+from jjcad.core.sketch.model import Arc, Line, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.shape_tools import circumcircle
-from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool, tangent_arc, tangent_arc_with_radius
+from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool, need_places, place_param, tangent_arc, tangent_arc_with_radius
 
 Point2 = tuple[float, float]
 TWO_PI = 2.0 * math.pi
@@ -166,15 +167,38 @@ class ThreePointArcTool(SketchTool):
             self._place_second(end, None)
 
     def _add(self, mid: Point2 | None) -> None:
+        """The arc through ``mid`` by its operation (item E5b; ``build_given``); the tool then waits for the next one."""
         if self.p0 is None or self.p1 is None or mid is None:
             return
-        found = arc_through(self.p0, mid, self.p1)
-        if found is None:
-            self.say("The three points are in a line; move the third point off the chord")
+        if arc_through(self.p0, mid, self.p1) is None:
+            self.say(self.IN_A_LINE)
             return
+        places = [place_param(self.p0, self.p0_snap, self.p0_ref), place_param(self.p1, self.p1_snap), place_param(mid)]
+        values = {"chord": self.chord[1]} if self.chord is not None else {}
+        self._reset()
+        self.operate(places, values)
+        self.changed()
+
+    IN_A_LINE = "The three points are in a line; move the third point off the chord"
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The 3-Point Arc operation (item E5b): the arc from the first place to the second through the third, each
+        end's snap, the typed Chord length as a distance between its ends."""
+        need_places(self.label, places, 3, "one end, the other end and a place on the arc")
+        (p0, snap0), (p1, snap1), (mid, _snap) = places
+        self.p0, self.p0_ref = p0, self.point_ref_of(snap0)
+        self.p0_snap = snap0 if self.p0_ref is None else None
+        self.p1, self.p1_snap = p1, snap1
+        self.load_given_boxes(self.boxes)
+        chord = self.constrained("chord")
+        self.chord = (chord, str(self.given["values"]["chord"]).strip()) if chord is not None and self.given is not None else None
+        found = arc_through(p0, mid, p1)
+        if found is None:
+            self.say(self.IN_A_LINE)
+            return False
         centre, r, a0, a1, p0_is_start = found
         sketch = self.editor.sketch
-        arc = sketch.add_arc(centre, r, a0, a1, self.editor.linetype)
+        arc = sketch.add_arc(centre, r, a0, a1, self.new_linetype)
         role0, role1 = ("start", "end") if p0_is_start else ("end", "start")
         if self.p0_ref is not None:
             sketch.add_constraint("coincident", [self.p0_ref, f"{arc.id}.{role0}"], badge=False)
@@ -187,9 +211,7 @@ class ThreePointArcTool(SketchTool):
             mid_angle = (a0 + a1) / 2.0
             gap = DIMENSION_GAP_PIXELS * self.mm_per_pixel()
             dimension.text_offset = (-math.cos(mid_angle) * gap, -math.sin(mid_angle) * gap)  # inside the chord, off the arc
-        self._reset()
-        self.commit("Arc")
-        self.changed()
+        return "Arc"
 
     def cancel(self) -> None:
         self._reset()
@@ -326,15 +348,40 @@ class CenterPointArcTool(SketchTool):
         self._add()
 
     def _add(self) -> None:
+        """The arc by its operation (item E5b; ``build_given``): the centre, the first end and the sweep the cursor
+        travelled; the tool then waits for the next one."""
         found = self.current_arc()
-        if found is None or self.center is None:
+        if found is None or self.center is None or self.first is None:
             return
-        centre, r, a0, a1 = found
+        centre, r, _a0, _a1 = found
         if self.too_small(centre, (centre[0] + r, centre[1])):
             return
+        places = [place_param(self.center, self.center_snap, self.center_ref), place_param(self.first, self.first_snap)]
+        values, sweep = self.typed_texts(), math.degrees(self.sweep)
+        self.hide_boxes()
+        self._reset()
+        self.operate(places, values, sweep=sweep)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Center Point Arc operation (item E5b): the arc about the first place from the second, through ``sweep``
+        degrees (signed: clockwise below zero, stored with its ends swapped), or the typed Angle on that side; the
+        centre's and the first end's snaps, the typed Angle as a sweep dimension."""
+        need_places(self.label, places, 2, "the centre and the first end")
+        (center, center_snap), (first, first_snap) = places
+        self.center, self.center_ref = center, self.point_ref_of(center_snap)
+        self.center_snap = center_snap if self.center_ref is None else None
+        self.first, self.first_snap = first, first_snap
+        self.sweep = math.radians(float(self.given.get("sweep", 0.0))) if self.given is not None else 0.0
+        self.load_given_boxes(self.boxes)
+        found = self.current_arc()
+        if found is None or self.too_small(found[0], (found[0][0] + found[1], found[0][1])):
+            self.say(f"{self.label}: give the first end away from the centre and a sweep, or an Angle")
+            return False
+        centre, r, a0, a1 = found
         clockwise = self.current_sweep() < 0
         sketch = self.editor.sketch
-        arc = sketch.add_arc(centre, r, a0, a1, self.editor.linetype)
+        arc = sketch.add_arc(centre, r, a0, a1, self.new_linetype)
         if self.center_ref is not None:
             sketch.add_constraint("coincident", [self.center_ref, f"{arc.id}.center"], badge=False)
         elif self.center_snap is not None:
@@ -348,10 +395,7 @@ class CenterPointArcTool(SketchTool):
         mid = (a0 + a1) / 2.0
         reach = 0.6 * r
         self.add_box_dimensions({"angle": ("sweep", [arc.id], 0, (reach * math.cos(mid), reach * math.sin(mid)))})
-        self.hide_boxes()
-        self._reset()
-        self.commit("Arc")
-        self.changed()
+        return "Arc"
 
     def cancel(self) -> None:
         self._reset()
@@ -461,31 +505,61 @@ class TangentArcTool(SketchTool):
             return True
         if not self.check_boxes():
             return True
-        self._add(self._arc_for(event.plane_point))
+        self._add(event.plane_point)
         return True
 
     def place_now(self) -> None:
-        self._add(self._arc_for(self.cursor_raw))
+        self._add(self.cursor_raw)
 
-    def _add(self, arc_def) -> None:
-        if arc_def is None or self.start is None:
+    TO_ONE_SIDE = "Move off the curve's direction: a tangent arc needs the end point to one side"
+
+    def _add(self, target: Point2 | None) -> None:
+        """The arc through ``target`` (or of the typed radius) by its operation (item E5b; ``build_given``)."""
+        arc_def = self._arc_for(target)
+        if arc_def is None or self.start is None or self.start_ref is None or target is None:
             if self.start is not None:
-                self.say("Move off the curve's direction: a tangent arc needs the end point to one side")
+                self.say(self.TO_ONE_SIDE)
             return
         (cx, cy), r, a0, a1 = arc_def
         if r <= 0 or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):
             return
-        sketch = self.editor.sketch
-        arc = sketch.add_arc((cx, cy), r, a0, a1, self.editor.linetype)
+        places, values = [place_param(self.start, None, self.start_ref), place_param(target)], self.typed_texts()
+        self.hide_boxes()
+        self._reset()
+        self.operate(places, values)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Tangent Arc operation (item E5b): from the end of a line or an arc the first place joins, leaving along
+        that curve (or along ``direction``, tangent to ``curve``: the Line chain's press-drag arc), through the second
+        place or at the typed Radius on its side; a joint with no badge, a Tangent, the typed Radius."""
+        need_places(self.label, places, 2, "the curve's end it leaves from and where it ends")
+        (_at, snap), (target, _snap) = places
+        sketch, given = self.editor.sketch, self.given or {}
+        ref = self.point_ref_of(snap)
+        curve = given.get("curve") or (sketch.entity_of(ref) if ref is not None else None)
+        direction = given.get("direction")
+        if direction is None and ref is not None and snap is not None and snap.kind == "endpoint":
+            direction = self.direction_at(ref)
+        if ref is None or direction is None or curve not in sketch.entities:
+            raise coded(SketchError(self.NOT_ON_AN_END), "command.params.invalid", params=("points",))
+        self.start, self.start_ref, self.curve, self.direction = sketch.point(ref), ref, curve, (float(direction[0]), float(direction[1]))
+        self.load_given_boxes(self.boxes)
+        arc_def = self._arc_for(target)
+        if arc_def is None:
+            self.say(self.TO_ONE_SIDE)
+            return False
+        (cx, cy), r, a0, a1 = arc_def
+        if r <= 0 or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):
+            self.say(f"{self.label}: the arc is too small to make")
+            return False
+        arc = sketch.add_arc((cx, cy), r, a0, a1, self.new_linetype)
         sketch.add_constraint("coincident", [self.start_ref, f"{arc.id}.start"], badge=False)
         sketch.add_constraint("tangent", [self.curve, arc.id])
         mid = (a0 + a1) / 2.0
         reach = r + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()
         self.add_box_dimensions({"radius": ("radius", [arc.id], 0, (reach * math.cos(mid), reach * math.sin(mid)))})
-        self.hide_boxes()
-        self._reset()
-        self.commit("Tangent arc")
-        self.changed()
+        return "Tangent arc"
 
     def cancel(self) -> None:
         self._reset()

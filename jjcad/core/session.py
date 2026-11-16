@@ -314,7 +314,9 @@ class Session:
         if spec.repeatable and params is None:  # started by the person; a run on given values is a collector's end,
             self.last_command = command_id  # never what Repeat Last repeats (it keeps no values: S56 (4), the E5a review)
         starting = getattr(self.ui, "command_starting", None)
-        if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
+        # a running sketch tool handing its entity to its command (item E5b) is that tool going on, no new command
+        placing = params is not None and self.registry.sketch_tool_for_command(command_id) is not None and getattr(self.active_sketch, "tool", None) is not None
+        if callable(starting) and not spec.within_command and not placing:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
         collects = (
             self.registry.command_dialog(command_id) is not None

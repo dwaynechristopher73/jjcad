@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import math
 
+from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.curve_types import curvature_handles, make_spline
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.model import Arc, Line, SketchError
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap
-from jjcad.plugins.sketch.tools import CHECK_RADIUS, SketchTool
+from jjcad.plugins.sketch.tools import CHECK_RADIUS, SketchTool, place_param
 
 Point2 = tuple[float, float]
 
@@ -166,9 +167,36 @@ class SplineTool(SketchTool):
             self.reset()
             self.changed()
             return False
-        sketch = self.editor.sketch
+        # the Spline operation (item E5b; ``build_given``)
+        places = [place_param(point, snap) for point, snap in zip(self.fit, self.snaps)]
+        extras: dict = {"closed": closed}
+        if self.tangent_to is not None and not closed:
+            extras["tangent_to"] = self.tangent_to
+        result = self.operate(places, None, **extras)
+        if result is None and self.refused_code == "command.params.invalid":
+            return False  # the spline in progress stays (its words said)
+        self.reset()
+        self.changed()
+        return True
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Fit Point Spline operation (item E5b): the spline through the places in order, open or ``closed`` on the
+        first (three or more), each place's snap on its fit point, and, open and ``tangent_to`` a line or an arc whose
+        end the first place joins, leaving along that curve with a Tangent (a press-drag start)."""
+        if len(places) < 2:
+            raise coded(SketchError(f"{self.label} takes two fit points or more"), "command.params.invalid", params=("points",))
+        given, sketch = self.given or {}, self.editor.sketch
+        closed = bool(given.get("closed", False))
+        self.fit, self.snaps = [point for point, _snap in places], [snap for _point, snap in places]
+        if any(self.too_small(a, b) for a, b in zip(self.fit, self.fit[1:])):
+            self.say(f"{self.label}: two fit points in a row are too close together")
+            return False
+        tangent_to = given.get("tangent_to")
+        if tangent_to is not None and tangent_to not in sketch.entities:
+            raise coded(SketchError(f"{self.label}: there is no line or arc {tangent_to} in this sketch"), "handle.gone", params=("tangent_to",))
+        self.tangent_to = str(tangent_to) if tangent_to is not None else None
         try:
-            spline = make_spline(sketch, self.fit, closed, self.editor.linetype, start_tangent=None if closed else self._start_tangent())
+            spline = make_spline(sketch, self.fit, closed, self.new_linetype, start_tangent=None if closed else self._start_tangent())
         except SketchError as exc:
             self.say(str(exc))
             return False
@@ -176,10 +204,7 @@ class SplineTool(SketchTool):
             self.apply_snap(snap, f"{spline.id}.p{i}")
         if self.tangent_to is not None and not closed:
             sketch.add_constraint("tangent", [self.tangent_to, spline.id])
-        self.reset()
-        self.commit("Spline")
-        self.changed()
-        return True
+        return "Spline"
 
     def accept(self) -> None:
         """Enter: finish the spline in progress, then the tool ends (5.8)."""

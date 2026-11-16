@@ -503,6 +503,21 @@ Version history:
            taken back. Undo and Redo through ``execute`` run outside a
            transaction, their line naming who asked. The codes
            ``file.no_path`` and ``file.view_only``.
+    1.27.0 Phase 2.5 item E5b: the sketch's create tools are typed
+           operations: ``sketch.line``, the rectangles, circles, arcs
+           (``sketch.arc.tangent`` too), ellipse, polygons, slots,
+           ``sketch.spline``, ``sketch.point`` and ``sketch.text`` take
+           ``points`` (each a place: ``at``, ``joins``, ``on``, or a
+           snap written out), ``values`` (the boxes' texts, which
+           become driving dimensions), ``linetype`` and ``scale``, and
+           extras (``sweep``, ``sides``, ``lines``, ``closed``,
+           ``tangent_to``, ``curve``, ``direction``; Text's ``text``,
+           ``height``, ``settings``). A canvas tool is their collector:
+           ``SketchTool.operate`` hands its entity to the command and
+           ``build_given`` builds it on an instance with no view
+           (``SketchTool.given``). ``SketchEditor.place_text`` takes a
+           ``linetype``. A sketch tool handing its entity to its own
+           command through ``invoke`` starts no new command.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -586,7 +601,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.26.0"
+API_VERSION = "1.27.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

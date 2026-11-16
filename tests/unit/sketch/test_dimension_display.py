@@ -182,7 +182,7 @@ def test_the_built_in_types_are_registered_through_api_1_8_and_an_add_on_type_is
     from jjcad.api import API_VERSION, Plugin, PluginContext
     from jjcad.core.registry import RegistryError
 
-    assert API_VERSION == "1.26.0"  # 1.8 added dimension types; 1.26 (Phase 2.5 item E5a) is current
+    assert API_VERSION == "1.27.0"  # 1.8 added dimension types; 1.27 (Phase 2.5 item E5b) is current
 
     def layout(sketch, dimension, project):
         return DimensionLayout(text=project(0.0, 0.0))

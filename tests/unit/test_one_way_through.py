@@ -51,11 +51,11 @@ MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 # Today's counts, by file: (push, commit, dirty). A figure may only fall; the item that lowers one writes its new
 # figure here. Items E5a to E5f lower them family by family; E5f leaves this empty. Item E1b (2026-11-16): 21 push, 48
 # commit, 3 mark-changed in 24 files. Item E5a (2026-11-16): 9, 48 and 1 in 22 files (Change Active Units, the
-# Parameters dialog's ten edits, Create Sketch and Show Dimensions moved onto ``execute``).
+# Parameters dialog's ten edits, Create Sketch and Show Dimensions moved onto ``execute``). Item E5b (2026-11-16): 9, 33
+# and 1 in 19 files (the create tools: each canvas tool hands its entity to its command's operation, ``create_ops``).
 COUNTS: dict[str, tuple[int, int, int]] = {
     "jjcad/plugins/shell/file_commands.py": (0, 1, 0),
     "jjcad/plugins/sketch/__init__.py": (0, 3, 1),
-    "jjcad/plugins/sketch/arc_tools.py": (0, 3, 0),
     "jjcad/plugins/sketch/constraint_tools.py": (0, 2, 0),
     "jjcad/plugins/sketch/controller.py": (0, 3, 0),
     "jjcad/plugins/sketch/dimension_box.py": (1, 1, 0),
@@ -69,11 +69,9 @@ COUNTS: dict[str, tuple[int, int, int]] = {
     "jjcad/plugins/sketch/palette.py": (0, 1, 0),
     "jjcad/plugins/sketch/pattern_tools.py": (0, 2, 0),
     "jjcad/plugins/sketch/scale_tools.py": (0, 1, 0),
-    "jjcad/plugins/sketch/shape_tools.py": (0, 5, 0),
-    "jjcad/plugins/sketch/spline_tools.py": (0, 4, 0),
-    "jjcad/plugins/sketch/staged.py": (0, 1, 0),
-    "jjcad/plugins/sketch/text_tools.py": (0, 3, 0),
-    "jjcad/plugins/sketch/tools.py": (0, 5, 0),
+    "jjcad/plugins/sketch/spline_tools.py": (0, 3, 0),
+    "jjcad/plugins/sketch/text_tools.py": (0, 2, 0),
+    "jjcad/plugins/sketch/tools.py": (0, 1, 0),
     "jjcad/plugins/solid/__init__.py": (2, 0, 0),
 }
 

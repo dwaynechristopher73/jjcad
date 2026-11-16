@@ -1,0 +1,310 @@
+"""Phase 2.5 item E5b: Line, the rectangles, circles, arcs, ellipse, polygons, slots, spline, point and text are typed
+operations. Each test here runs one the typed way (``Session.execute``) with keyword parameters on a session with no
+window and the six built-in plugins, and asserts the entities, joints, constraints and dimensions it makes as the
+canvas tool made them; the window's own tests (``tests/ui/sketch``) and the replay-parity check compare the two."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from jjcad.core.plugins import PluginManager
+from jjcad.core.registry import Registry
+from jjcad.core.session import Session
+
+
+@pytest.fixture(scope="module")
+def registry():
+    registry = Registry()
+    manager = PluginManager(registry)
+    assert len(manager.discover_builtin()) == 6
+    yield registry
+    manager.unload_all()
+
+
+@pytest.fixture
+def session(registry):
+    session = Session(registry)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    return session
+
+
+def run(session, command, params):
+    """One operation: its result's value, the one undo step it made checked."""
+    depth = session.undo.depth
+    result = session.execute(command, params)
+    assert result.ok, result.error
+    assert session.undo.depth == depth + 1, f"{command} made {session.undo.depth - depth} undo steps"
+    return result.value
+
+
+def refused(session, command, params, code):
+    """A refusal with ``code`` that leaves the sketch and the undo list as they were."""
+    before, depth = session.active_sketch.sketch.to_params(), session.undo.depth
+    result = session.execute(command, params)
+    assert not result.ok and result.error.code == code, result.error
+    assert session.active_sketch.sketch.to_params() == before and session.undo.depth == depth
+    return result.error
+
+
+def at(x, y):
+    return {"at": [float(x), float(y)]}
+
+
+def sketch_of(session):
+    return session.active_sketch.sketch
+
+
+def constraints(sketch, *ids):
+    """The constraints that name any of ``ids`` (or every one), as (type, refs, badge), sorted."""
+    found = [c for c in sketch.constraints.values() if not ids or any(r.split(".")[0] in ids for r in c.refs)]
+    return sorted((c.type, tuple(c.refs), c.badge) for c in found)
+
+
+def dimensions(sketch):
+    return sorted((d.type, tuple(d.refs), d.expr) for d in sketch.dimensions.values())
+
+
+def test_line_its_joint_its_snap_and_its_typed_values(session):
+    first = run(session, "sketch.line", {"points": [at(0, 0), at(40, 0)], "values": {"length": "40"}})
+    assert first["sketch"] == "Sketch1" and len(first["added"]) == 1
+    sketch = sketch_of(session)
+    (a,) = first["added"]
+    line = sketch.entities[a]
+    assert (line.type, line.linetype) == ("line", "normal")
+    assert line.start == pytest.approx((0.0, 0.0)) and line.end == pytest.approx((40.0, 0.0))
+    assert dimensions(sketch) == [("distance", (f"{a}.start", f"{a}.end"), "40")]
+    # the chain's next line: joined to the first's end (no badge), vertical on itself where it aligns with its own start
+    second = run(session, "sketch.line", {
+        "points": [{"joins": f"{a}.end"}, {"at": [40.0, 30.0], "snap": "vertical", "refs": [f"{a}.end"], "group": "tracking"}],
+        "linetype": "construction",
+    })  # fmt: skip
+    (b,) = second["added"]
+    sketch = sketch_of(session)
+    assert sketch.entities[b].linetype == "construction"
+    assert constraints(sketch, b) == [("coincident", (f"{a}.end", f"{b}.start"), False), ("vertical", (b,), True)]
+    # a typed Length the sketch cannot meet (both ends on the 40 mm line's ends): not made, its d-number not taken
+    counter = session.document.dimension_counter
+    error = refused(session, "sketch.line", {"points": [{"joins": f"{a}.start"}, {"joins": f"{a}.end"}], "values": {"length": "10"}}, "sketch.edit.unsolved")
+    assert error.message and session.document.dimension_counter == counter
+
+
+def test_a_place_on_a_curve_and_a_handle_that_names_nothing(session):
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(40, 0)]})["added"]
+    (b,) = run(session, "sketch.line", {"points": [{"on": a, "at": [20.0, 0.0]}, at(20, 25)]})["added"]
+    assert constraints(sketch_of(session), b) == [("coincident", (f"{b}.start", a), True)]
+    error = refused(session, "sketch.line", {"points": [{"joins": "L99.end"}, at(5, 5)]}, "handle.gone")
+    assert "L99.end" in error.message and error.params == ("points",)
+    refused(session, "sketch.line", {"points": [{"on": "L99", "at": [1.0, 1.0]}, at(5, 5)]}, "handle.gone")
+    refused(session, "sketch.line", {"points": [at(0, 0)]}, "command.params.invalid")
+    error = refused(session, "sketch.line", {"points": [at(0, 0), at(10, 0)], "values": {"length": "nonsense"}}, "command.params.invalid")
+    assert error.params == ("values",) and "Length" in error.message
+
+
+def test_two_point_rectangle(session):
+    value = run(session, "sketch.rectangle", {"points": [at(0, 0), at(30, 20)], "values": {"width": "30"}})
+    sketch = sketch_of(session)
+    a, b, c, d = value["added"]
+    assert [sketch.entities[i].type for i in value["added"]] == ["line"] * 4
+    kinds = [t for t, _refs, _badge in constraints(sketch, a, b, c, d)]
+    assert kinds.count("coincident") == 4 and kinds.count("horizontal") == 2 and kinds.count("vertical") == 2
+    assert dimensions(sketch) == [("distance_x", (f"{a}.start", f"{a}.end"), "30")]
+
+
+def test_three_point_rectangle(session):
+    value = run(session, "sketch.rectangle.3point", {"points": [at(0, 0), at(30, 0), at(10, 12)], "values": {"distance2": "20"}})
+    sketch = sketch_of(session)
+    a, b, c, d = value["added"]
+    assert sketch.entities[c].start == pytest.approx((30.0, 20.0))  # the typed Distance 2 on the third place's side
+    kinds = [t for t, _refs, _badge in constraints(sketch, a, b, c, d)]
+    assert kinds.count("perpendicular") == 1 and kinds.count("parallel") == 2 and kinds.count("coincident") == 4
+    assert dimensions(sketch) == [("distance", (f"{b}.start", f"{b}.end"), "20")]
+
+
+def test_center_rectangle(session):
+    value = run(session, "sketch.rectangle.center", {"points": [at(0, 0), at(15, 10)]})
+    sketch = sketch_of(session)
+    types = [(sketch.entities[i].type, sketch.entities[i].linetype) for i in value["added"]]
+    assert types == [("line", "normal")] * 4 + [("line", "construction")] * 2 + [("point", "construction")]
+    centre = sketch.entities[value["added"][-1]]
+    assert centre.at == pytest.approx((0.0, 0.0))
+
+
+def test_center_diameter_circle_of_a_typed_diameter_and_on_a_point(session):
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(40, 0)]})["added"]
+    value = run(session, "sketch.circle", {"points": [{"joins": f"{a}.end"}], "values": {"diameter": "20"}})
+    sketch = sketch_of(session)
+    (c,) = value["added"]
+    assert sketch.entities[c].radius == pytest.approx(10.0) and sketch.entities[c].center == pytest.approx((40.0, 0.0))
+    assert constraints(sketch, c) == [("coincident", (f"{a}.end", f"{c}.center"), False)]
+    assert dimensions(sketch) == [("diameter", (c,), "20")]
+    refused(session, "sketch.circle", {"points": [at(5, 5)]}, "command.params.invalid")  # no edge and no diameter
+
+
+def test_two_point_and_three_point_circles(session):
+    (c,) = run(session, "sketch.circle.2point", {"points": [at(0, 0), at(20, 0)]})["added"]
+    circle = sketch_of(session).entities[c]
+    assert circle.center == pytest.approx((10.0, 0.0)) and circle.radius == pytest.approx(10.0)
+    (d,) = run(session, "sketch.circle.3point", {"points": [at(60, 0), at(50, 10), at(40, 0)]})["added"]
+    circle = sketch_of(session).entities[d]
+    assert circle.center == pytest.approx((50.0, 0.0)) and circle.radius == pytest.approx(10.0)
+    error = refused(session, "sketch.circle.3point", {"points": [at(0, 30), at(10, 30), at(20, 30)]}, "command.params.invalid")
+    assert "in a line" in error.message
+
+
+def test_tangent_circles_take_lines_only(session):
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(50, 0)]})["added"]
+    (b,) = run(session, "sketch.line", {"points": [{"joins": f"{a}.start"}, at(0, 50)]})["added"]
+    (c,) = run(session, "sketch.circle.2tangent", {"points": [at(10, 10)], "lines": [a, b]})["added"]
+    sketch = sketch_of(session)
+    assert sketch.entities[c].radius == pytest.approx(10.0) and sketch.entities[c].center == pytest.approx((10.0, 10.0))
+    assert constraints(sketch, c) == [("tangent", (a, c), True), ("tangent", (b, c), True)]
+    error = refused(session, "sketch.circle.2tangent", {"points": [at(10, 10)], "lines": [a, c]}, "command.params.invalid")
+    assert "takes lines only" in error.message
+    (d,) = run(session, "sketch.line", {"points": [{"joins": f"{a}.end"}, {"joins": f"{b}.end"}]})["added"]
+    (e,) = run(session, "sketch.circle.3tangent", {"points": [at(25, 0), at(0, 25), at(25, 25)], "lines": [a, b, d]})["added"]
+    incircle = sketch_of(session).entities[e]
+    assert incircle.radius == pytest.approx(50.0 / (2.0 + math.sqrt(2.0)))  # the right triangle's incircle
+
+
+def test_three_point_arc_with_its_chord(session):
+    value = run(session, "sketch.arc", {"points": [at(10, 0), at(-10, 0), at(0, 10)], "values": {"chord": "20"}})
+    (a,) = value["added"]
+    arc = sketch_of(session).entities[a]
+    assert arc.center == pytest.approx((0.0, 0.0)) and arc.radius == pytest.approx(10.0)
+    assert dimensions(sketch_of(session)) == [("distance", (f"{a}.start", f"{a}.end"), "20")]
+
+
+def test_center_point_arc_follows_its_sweep_either_way(session):
+    (a,) = run(session, "sketch.arc.center", {"points": [at(0, 0), at(10, 0)], "sweep": 90.0})["added"]
+    arc = sketch_of(session).entities[a]
+    assert (arc.start_angle, arc.end_angle) == pytest.approx((0.0, math.pi / 2))
+    (b,) = run(session, "sketch.arc.center", {"points": [at(40, 0), at(50, 0)], "sweep": -90.0, "values": {"angle": "60"}})["added"]
+    arc = sketch_of(session).entities[b]  # clockwise: stored with its ends swapped; the typed Angle on the cursor's side
+    assert (arc.start_angle, arc.end_angle) == pytest.approx((-math.pi / 3, 0.0))
+    assert ("sweep", (b,), "60") in dimensions(sketch_of(session))
+
+
+def test_tangent_arc_leaves_the_end_of_a_line(session):
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(20, 0)]})["added"]
+    (b,) = run(session, "sketch.arc.tangent", {"points": [{"joins": f"{a}.end"}, at(30, 10)]})["added"]
+    sketch = sketch_of(session)
+    assert sketch.entities[b].type == "arc" and sketch.entities[b].start == pytest.approx((20.0, 0.0))
+    assert constraints(sketch, b) == [("coincident", (f"{a}.end", f"{b}.start"), False), ("tangent", (a, b), True)]
+    (c,) = run(session, "sketch.circle", {"points": [at(60, 0), at(65, 0)]})["added"]
+    error = refused(session, "sketch.arc.tangent", {"points": [{"joins": f"{c}.center"}, at(70, 10)]}, "command.params.invalid")
+    assert "end of a line or an arc" in error.message
+
+
+def test_ellipse(session):
+    value = run(session, "sketch.ellipse", {"points": [at(0, 0), at(20, 0), at(0, 10)], "values": {"major": "20"}})
+    sketch = sketch_of(session)
+    types = [(sketch.entities[i].type, sketch.entities[i].linetype) for i in value["added"]]
+    assert types == [("ellipse", "normal"), ("line", "construction"), ("line", "construction")]
+    ellipse = sketch.entities[value["added"][0]]
+    assert (ellipse.major, ellipse.minor) == pytest.approx((20.0, 10.0))
+    refused(session, "sketch.ellipse", {"points": [at(0, 40), at(20, 40), at(30, 40)]}, "command.params.invalid")  # on the first axis
+
+
+@pytest.mark.parametrize(("command", "points", "sides"), [
+    ("sketch.polygon", [at(0, 0), at(10, 0)], 6),
+    ("sketch.polygon.inscribed", [at(0, 0), at(10, 0)], 4),
+    ("sketch.polygon.edge", [at(0, 0), at(10, 0), at(5, 5)], 5),
+])  # fmt: skip
+def test_polygons(session, command, points, sides):
+    value = run(session, command, {"points": points, "sides": sides})
+    sketch = sketch_of(session)
+    types = [sketch.entities[i].type for i in value["added"]]
+    assert types == ["line"] * sides + ["point"]
+    polygon = [c for c in sketch.constraints.values() if c.type == "polygon"]
+    assert len(polygon) == 1 and polygon[0].refs == [value["added"][-1], *value["added"][:-1]]
+
+
+@pytest.mark.parametrize(("command", "points", "extra", "made"), [
+    ("sketch.slot", [at(0, 0), at(30, 0), at(30, 5)], {}, ["line", "line", "arc", "arc", "line"]),
+    ("sketch.slot.overall", [at(0, 0), at(40, 0), at(30, 5)], {}, ["line", "line", "arc", "arc", "line"]),
+    ("sketch.slot.center_point", [at(0, 0), at(15, 0), at(10, 5)], {}, ["line", "line", "arc", "arc", "line", "point"]),
+    ("sketch.slot.3point_arc", [at(10, 0), at(-10, 0), at(0, 10), at(0, 12)], {}, ["arc", "arc", "arc", "arc", "arc"]),
+    ("sketch.slot.center_point_arc", [at(0, 0), at(20, 0), at(0, 20), at(0, 23)], {"sweep": 90.0}, ["arc", "arc", "arc", "arc", "arc"]),
+])  # fmt: skip
+def test_slots(session, command, points, extra, made):
+    value = run(session, command, {"points": points, "values": {"width": "6"}, **extra})
+    sketch = sketch_of(session)
+    assert [sketch.entities[i].type for i in value["added"]] == made
+    assert any(d.expr == "6" for d in sketch.dimensions.values())
+
+
+def test_spline_open_closed_and_leaving_a_line(session):
+    (a,) = run(session, "sketch.spline", {"points": [at(0, 0), at(10, 10), at(20, 0)]})["added"]
+    assert sketch_of(session).entities[a].type == "spline"
+    (b,) = run(session, "sketch.spline", {"points": [at(40, 0), at(50, 10), at(60, 0)], "closed": True})["added"]
+    assert sketch_of(session).entities[b].closed
+    (c,) = run(session, "sketch.line", {"points": [at(0, 40), at(20, 40)]})["added"]
+    (d,) = run(session, "sketch.spline", {"points": [{"joins": f"{c}.end"}, at(30, 50), at(40, 40)], "tangent_to": c})["added"]
+    assert constraints(sketch_of(session), d) == [("coincident", (f"{c}.end", f"{d}.p0"), False), ("tangent", (c, d), True)]
+
+
+def test_point_is_a_construction_point_and_never_on_a_point(session):
+    (p,) = run(session, "sketch.point", {"points": [at(5, 5)]})["added"]
+    point = sketch_of(session).entities[p]
+    assert (point.type, point.linetype) == ("point", "construction") and point.at == pytest.approx((5.0, 5.0))
+    refused(session, "sketch.point", {"points": [{"joins": p}]}, "command.params.invalid")
+    refused(session, "sketch.point", {"points": [at(1, 1)], "linetype": "normal"}, "command.params.invalid")  # takes none
+
+
+def test_text_in_its_frame_with_its_height_a_parameter(session):
+    value = run(session, "sketch.text", {"points": [at(0, 0), at(30, 10)], "text": "JJ", "height": "5"})
+    sketch = sketch_of(session)
+    (t,) = value["added"]
+    assert sketch.entities[t].type == "text" and sketch.entities[t].string == "JJ"
+    assert dimensions(sketch) == [("text_height", (t,), "5")]
+    refused(session, "sketch.text", {"points": [at(0, 20), at(30, 30)], "text": "  ", "height": "5"}, "sketch.text.invalid")
+
+
+def test_a_preview_and_a_failed_batch_leave_the_sketch_and_its_working_copy(session):
+    """Taken back, the sketch is as it was and the open sketch's working copy reads it again; the ids used stay used
+    (item E2: an id is never reused in a design's life, ``next_ids``)."""
+
+    def content(params):
+        return {key: value for key, value in params.items() if key != "next_ids"}
+
+    editor = session.active_sketch
+    before = content(editor.sketch.to_params())
+    preview = session.execute("sketch.rectangle", {"points": [at(0, 0), at(30, 20)]}, preview=True)
+    assert preview.ok and len(preview.value["added"]) == 4
+    assert content(editor.feature.params) == before == content(editor.sketch.to_params())
+    failed = session.batch("Two", [("sketch.line", {"points": [at(0, 0), at(10, 0)]}), ("sketch.line", {"points": [{"joins": "L42.end"}, at(1, 1)]})])
+    assert not failed.ok and failed.error.code == "handle.gone"
+    assert session.active_sketch is editor and content(editor.feature.params) == before == content(editor.sketch.to_params())
+
+
+def test_a_sketch_commit_refused_outside_a_transaction_leaves_no_mark(session, monkeypatch):
+    """What was never kept leaves no mark (item E3a's rule): a commit refused by the safety net outside any transaction
+    (the Dimension tool's until item E5c) puts back the d-number its dimension took and the id marks the refused push
+    raised, so the next edit names what a replay of the record names (S64, the replay-parity check that found it)."""
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(40, 0)]})["added"]
+    document, editor = session.document, session.active_sketch
+    counter, marks = document.dimension_counter, dict(document.id_marks.get(editor.name, {}))
+    real = SketchFeature.execute
+
+    def execute(self, ctx):
+        if self.params.get("dimensions"):
+            raise RuntimeError("no result")
+        return real(self, ctx)
+
+    monkeypatch.setattr(SketchFeature, "execute", execute)
+    editor.sketch.add_dimension("distance", [f"{a}.start", f"{a}.end"], 40.0, dimension_id=document.allocate_dimension_id())
+    report = editor.commit("Add d1")
+    assert report.status == "failed" and "was not done" in editor.message
+    assert (document.dimension_counter, dict(document.id_marks.get(editor.name, {}))) == (counter, marks)
+    monkeypatch.setattr(SketchFeature, "execute", real)
+    assert document.allocate_dimension_id() == f"d{counter + 1}"
+
+
+def test_each_create_operation_needs_an_open_sketch(registry):
+    session = Session(registry)
+    result = session.execute("sketch.line", {"points": [at(0, 0), at(10, 0)]})
+    assert not result.ok and result.error.code.startswith("needs.")

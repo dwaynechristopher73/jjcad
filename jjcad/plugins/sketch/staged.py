@@ -19,10 +19,13 @@ built (``build``).
 from __future__ import annotations
 
 import math
+from typing import Any
 
+from jjcad.core.errors import coded
+from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.snaps import Snap
-from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
-from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.core.sketch.value_boxes import COUNT, ToolValueBoxes, ValueField
+from jjcad.plugins.sketch.tools import SketchTool, need_places, place_param
 
 Point2 = tuple[float, float]
 
@@ -189,15 +192,61 @@ class StagedTool(SketchTool):
             self._show_stage_boxes()
             self.changed()
             return
-        built = self.build()
-        if not built:
-            self.points.pop()
+        # the last click is in: the entity by the tool's operation (item E5b; ``build_given``)
+        places = [place_param(p, s) for p, s in zip(self.points, self.snaps)]
+        result = self.operate(places, {key: text for key, (_value, text) in self.typed.items()}, **self.extras())
+        if result is None and self.refused_code == "command.params.invalid":
+            self.points.pop()  # nothing can be built from the last click: it is placed again
             self.snaps.pop()
             self.changed()
             return
+        if result is not None:
+            self.placed()
         self.reset()
-        self.commit(self.COMMIT_LABEL or self.label)
         self.changed()
+
+    # -- the operation (Phase 2.5 item E5b) -------------------------------------------------------------------
+    def extras(self) -> dict[str, Any]:
+        """What the operation takes besides the places and the typed values (the polygon's sides, a sweep)."""
+        return {}
+
+    def placed(self) -> None:
+        """The window's tool after its entity was made (the polygon's Sides starts at the last count, departure 20)."""
+
+    def load_extras(self, given: dict[str, Any]) -> None:
+        """With ``given`` set: what ``extras`` handed over, back on the tool before ``build``."""
+
+    def given_typed(self) -> dict[str, tuple[float, str]]:
+        """The values the operation was given, as the earlier stages keep a typed value (``typed``: the value and its
+        text), in the order of the stages' boxes; a count box is no dimension and is left out. A value that does not
+        read is refused with ``command.params.invalid``, naming its box."""
+        values = (self.given or {}).get("values") or {}
+        typed: dict[str, tuple[float, str]] = {}
+        for stage in sorted(self.stage_boxes):
+            boxes = self.stage_boxes[stage]
+            for f in boxes.fields:
+                if f.key in values and f.unit != COUNT:
+                    text = str(values[f.key])
+                    try:
+                        typed[f.key] = (float(boxes.evaluate(text, f)), text.strip())
+                    except Exception as exc:  # noqa: BLE001 - the box's own words
+                        raise coded(SketchError(f"{self.label}: {f.label}: {exc}"), "command.params.invalid", params=("values",)) from None
+        return typed
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The tool's operation (item E5b): its clicks are the places, each later one apart from the one before where
+        it places the geometry; the typed values are kept as the stages keep them; then the tool's own ``build``."""
+        need_places(self.label, places, self.CLICKS, "its clicks, in order")
+        self.points, self.snaps, self.boxes = [], [], None
+        self.typed = self.given_typed()
+        self.load_extras(self.given or {})
+        for point, snap in places:
+            if self.points and self.places_geometry(self.stage) and self.too_small(point, self.points[-1]):
+                self.say(f"{self.label}: place {self.stage + 1} is too close to the one before it")
+                return False
+            self.points.append(point)
+            self.snaps.append(snap)
+        return (self.COMMIT_LABEL or self.label) if self.build() else False
 
     def place_now(self) -> None:
         if not self.points:

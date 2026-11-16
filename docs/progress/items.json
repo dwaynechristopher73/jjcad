@@ -3967,8 +3967,13 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP11"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": null
   },
   {
    "chunk": "phase-2-5",

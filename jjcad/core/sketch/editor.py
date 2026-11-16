@@ -125,6 +125,8 @@ class SketchEditor:
         self.name = feature.name
         self.sketch = Sketch.from_params(feature.params)
         self.report: SolveReport = self._word(solve_sketch(self.sketch))
+        self._kept_ids: tuple[int, dict[str, int]] | None = None
+        self._keep_ids()
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
         self.tool: Any = None  # the running interaction handler, or None
         self.tool_id: str = ""
@@ -195,6 +197,7 @@ class SketchEditor:
             if self.feature not in self.session.document.features:
                 return
             self.sketch = Sketch.from_params(self.feature.params)
+            self._keep_ids()
             self.report = self._word(solve_sketch(self.sketch))
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
@@ -245,6 +248,7 @@ class SketchEditor:
             except Exception:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
                 log.exception("The commit safety net refused %s: the regeneration raised", label)
                 return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the model could not be rebuilt with the result.", said=True)
+        self._keep_ids()  # what the design keeps now: a later refusal puts the ids back no further than this
         if resolved_text:  # said with the edit's own words: Delete's, or a tool's ahead of them (decision 176)
             self.message = report.message = f"{report.message}; {resolved_text}" if report.message else resolved_text
         self._refresh_regions()
@@ -272,7 +276,10 @@ class SketchEditor:
 
     def _refuse(self, report: SolveReport, message: str, said: bool = False) -> SolveReport:
         """The working copy back to the feature's params, the message kept (and said when ``said``: a caller that does
-        not read a refusal's status still shows it); ``report`` carries the message back."""
+        not read a refusal's status still shows it); ``report`` carries the message back. The ids the refused edit
+        took (a dimension's d-number, the sketch's id marks a refused push raised) are put back: what was never kept
+        leaves no mark (item E3a's rule for a commit refused outside a transaction; item E5b)."""
+        self._put_back_ids()
         self.sketch = Sketch.from_params(self.feature.params)
         self.report = self._word(solve_sketch(self.sketch))
         self.message = report.message = message
@@ -289,6 +296,26 @@ class SketchEditor:
         self.report = self._word(solve_sketch(self.sketch))
         self._refresh_regions()
         self.notify("sketch")
+
+    def _keep_ids(self) -> None:
+        """The design's d-number counter and this sketch's id marks as the design keeps them now (the working copy just
+        taken from the sketch's params, or a commit just kept)."""
+        document = getattr(self.session, "document", None)
+        if document is not None:
+            self._kept_ids = (int(document.dimension_counter), dict(document.id_marks.get(self.name, {})))
+
+    def _put_back_ids(self) -> None:
+        """A refused edit's ids back to the kept ones (``_keep_ids``): a d-number its dimension took and the marks a
+        refused push raised were never kept, so the next edit names what a replay of the record names."""
+        document = getattr(self.session, "document", None)
+        if document is None or self._kept_ids is None:
+            return
+        counter, marks = self._kept_ids
+        document.dimension_counter = counter
+        if marks:
+            document.id_marks[self.name] = dict(marks)
+        else:
+            document.id_marks.pop(self.name, None)
 
     def label(self) -> str:
         return self.report.label(self.name)
@@ -1406,21 +1433,22 @@ class SketchEditor:
         return value
 
     def place_text(self, corner: tuple[float, float], opposite: tuple[float, float], string: str, settings: dict[str, Any],
-                   height_text: str, on_made: Callable[[Any], None] | None = None) -> Any:
+                   height_text: str, on_made: Callable[[Any], None] | None = None, linetype: str | None = None) -> Any:
         """OK in the Text dialog for a new text: the text in its frame, its
         height a model parameter (a ``text_height`` dimension holding the typed
         expression, departure 9), the letters built once (5.11: on OK, not per
         keystroke); ``on_made(text)`` adds the frame corners' snap constraints.
         One undo step. A missing font or letter, an empty string or a height
         that does not read is refused in plain English (``message``) and
-        nothing changes. Returns the text, or None."""
+        nothing changes. Returns the text, or None. ``linetype`` is the Text
+        operation's (item E5b); by default the palette's."""
         from jjcad.core.sketch.curve_types import text_problem
 
         try:
             if not string.strip():
                 raise SketchError("Type the text first")
             height = self._text_height(height_text)
-            text = self.sketch.add_text(corner, opposite, string, {**settings, "height": height}, self.linetype)
+            text = self.sketch.add_text(corner, opposite, string, {**settings, "height": height}, self.linetype if linetype is None else linetype)
             problem = text_problem(text)
             if problem:
                 raise SketchError(problem)

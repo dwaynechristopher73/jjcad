@@ -45,7 +45,7 @@ from jjcad.core.expressions import number_text
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.model import TEXT_DEFAULTS, SketchError
 from jjcad.core.sketch.snaps import Snap
-from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.plugins.sketch.tools import SketchTool, place_param
 
 Point2 = tuple[float, float]
 
@@ -123,15 +123,12 @@ class TextTool(SketchTool):
         if self.corner is None or self.opposite is None:
             return False
 
-        def corners(text) -> None:
-            for snap, role in zip(self.snaps, ("corner", "opposite")):
-                self.apply_snap(snap, f"{text.id}.{role}")
-
-        text = self.editor.place_text(self.corner, self.opposite, string, settings, height_text, on_made=corners)
-        if text is None:
-            return False
+        # the Text operation (item E5b; ``create_ops.execute_text``): the frame's corners as places, the dialog's values
+        places = [place_param(point, snap) for point, snap in zip((self.corner, self.opposite), self.snaps)]
+        if self.operate(places, None, text=string, height=height_text, settings=dict(settings)) is None:
+            return False  # refused: the dialog stays open on the words
         self.dialog = None
-        self.editor.set_tool(None)
+        self.editor.set_tool(None)  # the text is made: the tool ends (it is registered repeating, yet Text ends here)
         self.editor.set_selection([])
         return True
 

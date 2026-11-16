@@ -76,6 +76,7 @@ CATALOGUE: dict[str, str] = {
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
+    "sketch.edit.unsolved": "An entity was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed.",
     "sketch.solver.failed": "The sketch solver could not build a constraint or a reference.",
     "sketch.text.invalid": "A sketch text cannot be built with its font, height or letters.",
     "transaction.failed": "An earlier command of the same transaction failed, so nothing more runs in it and all of it is taken back.",

@@ -21,10 +21,21 @@ from jjcad.plugins.sketch.dimension_tool import PROMPT_FIRST, PROMPT_SECOND, Dim
 from tests.unit.sketch.test_selection import FakeSession
 
 
-def make(sketch: Sketch):
+def make(sketch: Sketch, registry=None):
+    """A sketch editor on ``sketch`` with no view. With ``registry`` (the sketch plugin loaded) the session is a real
+    one and the sketch is opened by ``sketch.edit``, so a create tool's entity goes through its command's operation
+    (item E5b); otherwise a stand-in session for the tools that edit the working copy themselves."""
     from jjcad.plugins.sketch.feature import SketchFeature
 
     solve_sketch(sketch)
+    if registry is not None:
+        from jjcad.core.session import Session
+
+        real = Session(registry)
+        real.document.add_feature(SketchFeature("Sketch1", sketch.to_params()))
+        real.document.regenerate()
+        assert real.execute("sketch.edit", {"sketch": "Sketch1"}).ok
+        return real.active_sketch, real
     session = FakeSession()
     feature = SketchFeature("Sketch1", sketch.to_params())
     session.document.features.append(feature)

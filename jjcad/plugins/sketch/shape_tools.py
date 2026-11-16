@@ -44,11 +44,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from jjcad.core.errors import coded
 from jjcad.core.selection import SKETCH_TYPE_NAMES, sketch_type_name
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
+from jjcad.core.sketch.model import Line, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
-from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, SketchTool
+from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, SketchTool, need_places, place_param
 
 Point2 = tuple[float, float]
 
@@ -266,7 +268,7 @@ class ThreePointRectangleTool(SketchTool):
             return True
         if not self.check_boxes():
             return True
-        self._add(self._height(event.plane_point))
+        self._add(event.plane_point)
         return True
 
     def _place_second(self, corner: Point2, snap: Snap | None) -> None:
@@ -288,16 +290,42 @@ class ThreePointRectangleTool(SketchTool):
             return
         h = self._height(self.cursor_raw)
         if abs(h) > 1e-9:
-            self._add(h)
+            self._add(self.cursor_raw)
 
-    def _add(self, h: float) -> None:
-        if self.p0 is None or self.p1 is None or abs(h) < 1e-9:
+    def _add(self, raw: Point2 | None) -> None:
+        """The rectangle whose height the place ``raw`` gives (or the typed Distance 2, on its side) by its operation
+        (item E5b; ``build_given``); the tool then waits for the next one."""
+        h = self._height(raw)
+        if self.p0 is None or self.p1 is None or raw is None or abs(h) < 1e-9 or self.too_small(self.p1, self.corners(h)[2]):
             return
+        places = [place_param(self.p0, self.p0_snap, self.p0_ref), place_param(self.p1, self.p1_snap), place_param(raw)]
+        values = {**({"distance1": self.first_dimension[1]} if self.first_dimension is not None else {}), **self.typed_texts(self.second_boxes)}
+        self._reset()
+        self.hide_boxes()
+        self.boxes = self.first_boxes
+        self.operate(places, values)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The 3-Point Rectangle operation (item E5b): the first side from the first place to the second, the height
+        to the third place's side of it (or the typed Distance 2 on that side); badge-less joints, Perpendicular and
+        Parallel, the first two places' snaps, the typed Distance 1 and Distance 2."""
+        need_places(self.label, places, 3, "a corner, the next corner and a place giving the height")
+        (p0, snap0), (p1, snap1), (raw, _snap) = places
+        self.p0, self.p0_ref = p0, self.point_ref_of(snap0)
+        self.p0_snap = snap0 if self.p0_ref is None else None
+        self.p1, self.p1_snap = p1, snap1
+        self.load_given_boxes(self.first_boxes)
+        first = self.constrained("distance1")
+        self.first_dimension = (first, str(self.given["values"]["distance1"]).strip()) if first is not None and self.given is not None else None
+        self.load_given_boxes(self.second_boxes)
+        h = self._height(raw)
+        if self.too_small(p0, p1) or abs(h) < 1e-9 or self.too_small(self.corners(h)[1], self.corners(h)[2]):
+            self.say(f"{self.label}: give two corners apart and a height off the first side")
+            return False
         q = self.corners(h)
-        if self.too_small(q[1], q[2]):
-            return
         sketch = self.editor.sketch
-        linetype = self.editor.linetype
+        linetype = self.new_linetype
         a, b, c, d = (sketch.add_line(q[i], q[(i + 1) % 4], linetype) for i in range(4))
         for p, r in ((a, b), (b, c), (c, d), (d, a)):
             sketch.add_constraint("coincident", [f"{p.id}.end", f"{r.id}.start"], badge=False)
@@ -317,11 +345,7 @@ class ThreePointRectangleTool(SketchTool):
             dimension = sketch.add_dimension("distance", [f"{a.id}.start", f"{a.id}.end"], value, expr=text, dimension_id=self.session.document.allocate_dimension_id())
             dimension.text_offset = (-uy * gap * side, ux * gap * side)
         self.add_box_dimensions({"distance2": ("distance", [f"{b.id}.start", f"{b.id}.end"], 0, (ux * gap, uy * gap))})
-        self._reset()
-        self.hide_boxes()
-        self.boxes = self.first_boxes
-        self.commit("Rectangle")
-        self.changed()
+        return "Rectangle"
 
     def cancel(self) -> None:
         self._reset()
@@ -433,15 +457,36 @@ class CenterRectangleTool(SketchTool):
             self._add(corner, None)
 
     def _add(self, corner: Point2, snap: Snap | None) -> None:
+        """The rectangle by its operation (item E5b; ``build_given``); the tool then waits for the next one."""
         if self.center is None:
             return
-        cx, cy = self.center
-        dx, dy = corner[0] - cx, corner[1] - cy
+        dx, dy = corner[0] - self.center[0], corner[1] - self.center[1]
         if abs(dx) < 1e-9 or abs(dy) < 1e-9 or self.too_small(self.center, corner):
             return
+        places, values = [place_param(self.center, self.center_snap, self.center_ref), place_param(corner, snap)], self.typed_texts()
+        self.center = self.center_ref = self.center_snap = None
+        self.snap_hit = None
+        self.hide_boxes()
+        self.operate(places, values)
+        self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Center Rectangle operation (item E5b): four lines about the first place with a corner on the second,
+        construction diagonals and a construction centre point on both; the centre's and the corner's snaps, the
+        typed Width and Height."""
+        need_places(self.label, places, 2, "the centre and a corner")
+        (center, center_snap), (corner, snap) = places
+        self.center_ref = self.point_ref_of(center_snap)
+        self.center_snap = center_snap if self.center_ref is None else None
+        self.load_given_boxes(self.boxes)
+        cx, cy = center
+        dx, dy = corner[0] - cx, corner[1] - cy
+        if abs(dx) < 1e-9 or abs(dy) < 1e-9 or self.too_small(center, corner):
+            self.say(f"{self.label}: the corner must lie away from the centre in both directions")
+            return False
         (x0, y0), (x1, y1) = (cx - dx, cy - dy), (cx + dx, cy + dy)
         sketch = self.editor.sketch
-        linetype = self.editor.linetype
+        linetype = self.new_linetype
         a = sketch.add_line((x0, y0), (x1, y0), linetype)
         b = sketch.add_line((x1, y0), (x1, y1), linetype)
         c = sketch.add_line((x1, y1), (x0, y1), linetype)
@@ -469,11 +514,7 @@ class CenterRectangleTool(SketchTool):
             "width": ("distance_x", [f"{a.id}.start", f"{a.id}.end"], 0, (0.0, -gap if y1 >= y0 else gap)),
             "height": ("distance_y", [f"{b.id}.start", f"{b.id}.end"], 0, (gap if x1 >= x0 else -gap, 0.0)),
         })
-        self.center = self.center_ref = self.center_snap = None
-        self.snap_hit = None
-        self.hide_boxes()
-        self.commit("Rectangle")
-        self.changed()
+        return "Rectangle"
 
     def cancel(self) -> None:
         self.center = self.center_ref = self.center_snap = None
@@ -542,29 +583,50 @@ class _PointsCircleTool(SketchTool):
             return True
         if not self.check_boxes():
             return True
-        found = self.circle_for(point)
-        if found is None:
-            self.say("Those points are in a line; no circle passes through them")
+        if self.circle_for(point) is None:
+            self.say(self.IN_A_LINE)
             return True
-        self._add(found, [*self.point_snaps, snap])
+        self._add(point, snap)
         return True
 
-    def _add(self, circle_def: tuple[Point2, float], snaps: list[Snap | None]) -> None:
-        centre, radius = circle_def
+    IN_A_LINE = "Those points are in a line; no circle passes through them"
+
+    def _add(self, point: Point2, snap: Snap | None) -> None:
+        """The circle through the points placed and ``point`` by its operation (item E5b; ``build_given``)."""
+        found = self.circle_for(point)
+        if found is None:
+            return
+        centre, radius = found
         if radius <= 0 or self.too_small(centre, (centre[0] + radius, centre[1])):
             return
-        sketch = self.editor.sketch
-        circle = sketch.add_circle(centre, radius, self.editor.linetype)
-        for snap in snaps:
-            ref = self.point_ref_of(snap)
-            if ref is not None:
-                sketch.add_constraint("coincident", [ref, circle.id])  # through an existing point (point on circle)
-        self.add_dimension_for(circle.id, radius)
+        places = [place_param(p, s) for p, s in zip(self.points, self.point_snaps)] + [place_param(point, snap)]
+        values = self.typed_texts()
         self.points, self.point_snaps = [], []
         self.snap_hit = None
         self.hide_boxes()
-        self.commit("Circle")
+        self.operate(places, values)
         self.changed()
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The operation of a circle through points (item E5b): the circle the places give (and the typed Diameter),
+        through each existing point a place joins (a point-on-circle coincident)."""
+        need_places(self.label, places, self.POINTS, "places on the circle")
+        self.points, self.point_snaps = [p for p, _s in places[:-1]], [s for _p, s in places[:-1]]
+        self.load_given_boxes(self.boxes)
+        point, snap = places[-1]
+        found = self.circle_for(point)
+        if found is None or found[1] <= 0 or self.too_small(found[0], (found[0][0] + found[1], found[0][1])):
+            self.say(self.IN_A_LINE if found is None else f"{self.label}: the circle is too small to make")
+            return False
+        centre, radius = found
+        sketch = self.editor.sketch
+        circle = sketch.add_circle(centre, radius, self.new_linetype)
+        for each in [*self.point_snaps, snap]:
+            ref = self.point_ref_of(each)
+            if ref is not None:
+                sketch.add_constraint("coincident", [ref, circle.id])  # through an existing point (point on circle)
+        self.add_dimension_for(circle.id, radius)
+        return "Circle"
 
     def add_dimension_for(self, circle_id: str, radius: float) -> None:
         pass
@@ -612,9 +674,7 @@ class TwoPointCircleTool(_PointsCircleTool):
 
     def place_now(self) -> None:
         if self.points and self.cursor_raw is not None:
-            found = self.circle_for(self.cursor_raw)
-            if found is not None:
-                self._add(found, [*self.point_snaps, None])
+            self._add(self.cursor_raw, None)
 
     def add_dimension_for(self, circle_id: str, radius: float) -> None:
         reach = (radius + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()) / math.sqrt(2.0)
@@ -702,17 +762,47 @@ class _TangentCircleTool(SketchTool):
     def place(self, point) -> None:
         pass
 
-    def _add(self, centre: Point2, radius: float) -> None:
-        sketch = self.editor.sketch
-        circle = sketch.add_circle(centre, radius, self.editor.linetype)
-        for line_id in self.lines:
-            sketch.add_constraint("tangent", [line_id, circle.id])
-        self.add_dimension_for(circle.id, centre, radius)
+    def _add(self, points: list[Point2]) -> None:
+        """The circle touching the lines picked, chosen by the places ``points``, by its operation (item E5b;
+        ``build_given``): the cursor's place (2-Tangent) or the places the lines were picked at (3-Tangent)."""
+        places, values, lines = [place_param(point) for point in points], self.typed_texts(), list(self.lines)
         self.lines, self.picks = [], []
         self.editor.set_selection([])
         self.hide_boxes()
-        self.commit("Circle")
+        self.operate(places, values, lines=lines)
         self.changed()
+
+    def circle_given(self, places: list[tuple[Point2, Snap | None]]) -> tuple[Point2, float] | None:
+        """The circle the operation's places choose, the lines given (``lines``)."""
+        raise NotImplementedError
+
+    NO_CIRCLE = ""
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The operation of a circle touching lines (item E5b): the circle the places choose, a Tangent to each line,
+        the typed Radius. Lines only, as Fusion's (decision 211): any other curve is refused naming it."""
+        lines = [str(i) for i in ((self.given or {}).get("lines") or [])]
+        if len(lines) != self.LINES:
+            raise coded(SketchError(f"{self.label} takes {self.LINES} lines, not {len(lines)}"), "command.params.invalid", params=("lines",))
+        sketch = self.editor.sketch
+        for line_id in lines:
+            entity = sketch.entities.get(line_id)
+            if entity is None:
+                raise coded(SketchError(f"{self.label}: there is no line {line_id} in this sketch"), "handle.gone", params=("lines",))
+            if not isinstance(entity, Line):
+                raise coded(SketchError(not_a_line(self.label, entity.type)), "command.params.invalid", params=("lines",))
+        self.lines = lines
+        self.load_given_boxes(self.boxes)
+        found = self.circle_given(places)
+        if found is None:
+            self.say(self.NO_CIRCLE)
+            return False
+        centre, radius = found
+        circle = sketch.add_circle(centre, radius, self.new_linetype)
+        for line_id in self.lines:
+            sketch.add_constraint("tangent", [line_id, circle.id])
+        self.add_dimension_for(circle.id, centre, radius)
+        return "Circle"
 
     def add_dimension_for(self, circle_id: str, centre: Point2, radius: float) -> None:
         pass
@@ -752,19 +842,23 @@ class TwoTangentCircleTool(_TangentCircleTool):
         self._update_live()
         self.changed()
 
+    NO_CIRCLE = "No circle touches both lines there; move to the side the circle should be on"
+
     def place(self, point) -> None:
         if not self.check_boxes():
             return
-        found = self.circle_now(point)
-        if found is None:
-            self.say("No circle touches both lines there; move to the side the circle should be on")
+        if self.circle_now(point) is None:
+            self.say(self.NO_CIRCLE)
             return
-        self._add(*found)
+        self._add([point])
 
     def place_now(self) -> None:
-        found = self.circle_now(self.cursor_raw)
-        if found is not None:
-            self._add(*found)
+        if self.circle_now(self.cursor_raw) is not None:
+            self._add([self.cursor_raw])
+
+    def circle_given(self, places):
+        need_places(self.label, places, 1, "the place that chooses the side")
+        return self.circle_now(places[0][0])
 
     def add_dimension_for(self, circle_id: str, centre: Point2, radius: float) -> None:
         reach = radius + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()
@@ -780,15 +874,22 @@ class ThreeTangentCircleTool(_TangentCircleTool):
     label = "3-Tangent Circle"
     LINES = 3
 
+    NO_CIRCLE = "No circle touches those three lines; pick three lines that are not all parallel"
+
     def lines_picked(self) -> None:
         sketch = self.editor.sketch
         found = nearest_three_tangent_circle([sketch.entities[i] for i in self.lines], self.picks)
         if found is None:
-            self.say("No circle touches those three lines; pick three lines that are not all parallel")
+            self.say(self.NO_CIRCLE)
             self.lines, self.picks = [], []
             self.editor.set_selection([])
             return
-        self._add(*found)  # made at once, started on the circle nearest the picks (departure 14)
+        self._add(list(self.picks))  # made at once, started on the circle nearest the picks (departure 14)
+
+    def circle_given(self, places):
+        need_places(self.label, places, 3, "the places each line was picked at")
+        self.picks = [point for point, _snap in places]
+        return nearest_three_tangent_circle([self.editor.sketch.entities[i] for i in self.lines], self.picks)
 
     def preview_items(self) -> list[tuple]:
         return []
@@ -816,16 +917,28 @@ class PointTool(SketchTool):
         if not click:
             return True
         at, snap = self.find_snap(event)
-        sketch = self.editor.sketch
         if self.point_ref_of(snap) is not None:
-            self.say("There is a point there already")
+            self.say(self.THERE_ALREADY)
             return True
-        point = sketch.add_point(at, "construction")
-        self.apply_snap(snap, point.id)
         self.snap_hit = None
-        self.commit("Point")
+        self.operate([place_param(at, snap)])  # the Point operation (item E5b; ``build_given``)
         self.changed()
         return True
+
+    LINETYPE = False  # a point is a construction point whatever the palette says (U16)
+    THERE_ALREADY = "There is a point there already"
+
+    def build_given(self, places: list[tuple[Point2, Snap | None]]) -> str | bool:
+        """The Point operation (item E5b): a construction point at the place, with its snap's constraint; refused on
+        an existing point."""
+        need_places(self.label, places, 1, "where it goes")
+        (at, snap), = places
+        if self.point_ref_of(snap) is not None:
+            self.say(self.THERE_ALREADY)
+            return False
+        point = self.editor.sketch.add_point(at, "construction")
+        self.apply_snap(snap, point.id)
+        return "Point"
 
     def preview_items(self) -> list[tuple]:
         return self.snap_items()

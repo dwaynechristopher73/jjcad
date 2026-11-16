@@ -14,13 +14,30 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
+from jjcad.core.plugins import PluginManager
+from jjcad.core.registry import Registry
 from jjcad.core.sketch import Sketch
 from jjcad.plugins.sketch.tools import EXACT_MM, CircleTool, LineTool
 from tests.unit.sketch.test_dimension_tool import make
 
+REGISTRY: list[Registry] = []  # the registry the module's fixture loaded (the tools' commands run on a real session, item E5b)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def registry():
+    registry = Registry()
+    manager = PluginManager(registry)
+    manager.load("jjcad.plugins.sketch", "builtin")
+    REGISTRY.append(registry)
+    yield registry
+    REGISTRY.clear()
+    manager.unload_all()
+
 
 def running(tool_class, sketch: Sketch | None = None):
-    editor, session = make(sketch if sketch is not None else Sketch())
+    editor, session = make(sketch if sketch is not None else Sketch(), REGISTRY[0])
     tool = tool_class(session, editor)
     editor.set_tool(tool, tool.tool_id)
     return editor, tool
