@@ -3772,15 +3772,32 @@
    "passed": "2026-11-15"
   },
   {
+   "chunk": "phase-2-5",
+   "id": "M-R1",
+   "spec": "docs/specs/phase-2-5.md#m-r1",
+   "status": "todo",
+   "title": "The route is in the records"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R2",
+   "spec": "docs/specs/phase-2-5.md#m-r2",
+   "status": "todo",
+   "title": "The start check knows the route"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R6",
+   "spec": "docs/specs/phase-2-5.md#m-r6",
+   "status": "todo",
+   "title": "The planner's check on a schedule"
+  },
+  {
    "id": "E4",
    "chunk": "phase-2-5",
    "title": "Permission classes",
    "spec": "docs/specs/phase-2-5.md#e4",
-   "status": "in-progress",
-   "sessions": [
-    "PP6"
-   ],
-   "started": "2026-11-15",
+   "status": "todo",
    "blocked_by": null
   },
   {
@@ -3915,27 +3932,6 @@
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
    "status": "todo"
-  },
-  {
-   "chunk": "phase-2-5",
-   "id": "M-R1",
-   "spec": "docs/specs/phase-2-5.md#m-r1",
-   "status": "todo",
-   "title": "The route is in the records"
-  },
-  {
-   "chunk": "phase-2-5",
-   "id": "M-R2",
-   "spec": "docs/specs/phase-2-5.md#m-r2",
-   "status": "todo",
-   "title": "The start check knows the route"
-  },
-  {
-   "chunk": "phase-2-5",
-   "id": "M-R6",
-   "spec": "docs/specs/phase-2-5.md#m-r6",
-   "status": "todo",
-   "title": "The planner's check on a schedule"
   },
   {
    "id": "E16",

@@ -65,6 +65,26 @@ Ids: ROADMAP's E1 to E16 are kept; where one is cut into steps it takes a letter
 | 27 | E15 | Import hardening | one step | E6a |
 | 28 | E16 | The licensing rule's test | no | E8, E12 |
 
+**Added 2026-11-15 (decision 318): each open item's route.** Route F runs on Fable 5.2 (`claude-fable-5-2`) at its default effort, medium, raised to high for the rest of an item whose review found a blocker or two majors and to xhigh only after a second blocker on the same item; route B runs on Opus 5.5 (`claude-opus-5-5`) at xhigh; route C, on Sonnet 5.5 (`claude-sonnet-5-5`) at high, is no open item's. A session holds one route from start to hand-off. Decision 318's reason for route F: an item where a mistake can damage Dwayne's files or is hard to take back, or that every other command runs through.
+
+- E4: route F: permission classes are enforced in `execute`; a refusal path for `machine`.
+- E1b: route F: every way into a command changes; core and the whole UI's entry points.
+- E5a to E5f: route B: each moves a family of commands onto typed operations in core, with a reviewer round and hands-on steps.
+- E6b: route B: every refusal's code and fix, across core and plugins.
+- E8: route B: a new process boundary (the MCP add-on) on the command layer.
+- E17: route B: help records in the command record and a UI change.
+- E9 and E10: route B: solver behaviour.
+- E11: route F: the Job class and worker processes (architecture rule 12 binds once it passes).
+- E12: route B: the add-on manifest and load-time import check (architecture rule 2).
+- E13: route F: autosave and recovery touch Dwayne's files.
+- E19: route F: the file format and an opened STEP model.
+- E14: route B: sketch performance in core and solver.
+- E15: route F: import hardening in a subprocess (architecture rule 10).
+- E16: route B: a tests-only item, but it rides in the close-out session, and a session holds one route.
+- The method items M-R1, M-R2, M-R4 and M-R6: route B (decision 318's "and the method items").
+
+Superseded 2026-11-15 (decision 318), kept as written:
+
 **Added 2026-11-15 (decisions 310, 312 and 314): each open item's route and effort tier.** Every open item is route A (decision 294's models); none is route C (Sonnet 5.5 at high: a session whose every item has no reviewer round under decision 138, and a KB pass). Tier 1 runs Fable 5.2 at xhigh, tier 2 at high; a session runs at its first item's tier and holds that level from start to hand-off.
 
 - E3b: route A, tier 1: a journal every committed step writes; core and the file's own folder.
@@ -84,7 +104,7 @@ Ids: ROADMAP's E1 to E16 are kept; where one is cut into steps it takes a letter
 - E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
 - The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
 
-The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16.
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order.
 
 ## The order and the sessions (part (d))
 
@@ -675,7 +695,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 ## Method items (decision 312)
 
-Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35). The seven method items of the model-routing proposal and of decision 315, in the order they are built: M-R3, M-R7 and M-R5 before item E3b; M-R4 once two sessions' reports carry M-R5's figures; M-R1, M-R2 and M-R6 after item E15 and before the close-out. Each is route A, tier 2. Under each heading the first paragraph is the outcome in short (the prompt's ITEM line); the paragraph after it is the planner chat's own text, word for word, with the outcome, the failing test and the guard. A method item logs its M-entry (decision 137).
+Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35). The seven method items of the model-routing proposal and of decision 315, in the order they are built: M-R3, M-R7 and M-R5 before item E3b; M-R4 once two sessions' reports carry M-R5's figures; M-R1, M-R2 and M-R6 after item E15 and before the close-out. Each is route A, tier 2. Under each heading the first paragraph is the outcome in short (the prompt's ITEM line); the paragraph after it is the planner chat's own text, word for word, with the outcome, the failing test and the guard. A method item logs its M-entry (decision 137). Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 are built right after session PP6. (Decision 318): the method items are route B.
 
 ### M-R3. Subagents with their own models
 
@@ -703,15 +723,23 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 
 ### M-R1. The route is in the records
 
-**ITEM M-R1:** Each item carries its route in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes.
+**ITEM M-R1:** Each item carries its route (B, C or F) in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes.
 
 **M-R1. The route is in the records.** Outcome: `items.json` items and SPEC headings carry `route` (absent reads A); `items.py list` shows it; `make_prompt.py` takes items of the first open item's route only and writes the route, model and effort in the header and in WHERE YOU RUN (route A: `claude-fable-5-2`, high; route C: `claude-sonnet-5-5`, high); `lint_prompt.py` fails a prompt that mixes routes. Failing test first: a prompt made from an A item followed by a C item must hold only the A item; a hand-mixed prompt must fail the lint. Guard that still holds: the header's body digest; the lint's other 18 checks.
 
+Amended 2026-11-15 (decision 318): the routes are B (`claude-opus-5-5`, xhigh), C (`claude-sonnet-5-5`, high) and F (`claude-fable-5-2`, medium; an item's entry may carry a raised level, high or xhigh, with the reason decision 318 names); absent reads B. `make_prompt.py` writes the route's `/model` and `/effort` lines for Dwayne in the header and the model and effort in WHERE YOU RUN, in place of 'the model decision 294 names'. Failing test first, as written, with a B item followed by an F item.
+
+Superseded 2026-11-15 (decision 318), the ITEM line as first written: "**ITEM M-R1:** Each item carries its route in `items.json` and the SPEC; `items.py list` shows it; `make_prompt.py` takes items of one route and names the route, model and effort in the prompt; `lint_prompt.py` fails a prompt that mixes routes."
+
 ### M-R2. The start check knows the route
 
-**ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds Fable's usage out marks it, and route A runs on Opus 5.5 until the reset.
+**ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds its model's usage out marks it, and that route's prompts run on the other model until the reset.
 
 **M-R2. The start check knows the route.** Outcome: `session_start.py --task --route <A or C>` stops when the prompt's route is not the task's; the task's instruction checks the session's model and effort against the prompt's header, not against a fixed name (today it accepts only `claude-opus-5-5` at xhigh, which decision 294 no longer matches); when Fable is out, a session that finds it so writes `.gate/fable-out` with the reset time and ends, and route A prompts run on Opus 5.5 at xhigh until that time passes. Failing test first: the start check's tests gain the route stop and the header-model check, each failing on today's script. Guard that still holds: stops 1 to 11; the session marks (two tasks never work together); decisions 266 and 269 (the scheduled build task is switched on only by Dwayne).
+
+Amended 2026-11-15 (decision 318): `--route <B, C or F>`; the mark is `.gate/fable-out` or `.gate/opus-out` with the reset time; while `fable-out` stands a route F prompt runs on Opus 5.5 at xhigh if the reset is a day or more away and otherwise waits; while `opus-out` stands a route B prompt runs on Fable 5.2 at medium.
+
+Superseded 2026-11-15 (decision 318), the ITEM line as first written: "**ITEM M-R2:** `session_start.py --task --route` stops when the prompt's route is not the task's; the task checks the session's model and effort against the prompt's header; a session that finds Fable's usage out marks it, and route A runs on Opus 5.5 until the reset."
 
 ### M-R6. The planner's check on a schedule
 

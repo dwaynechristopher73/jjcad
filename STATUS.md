@@ -181,7 +181,7 @@ Build session PP6 (Fable 5.2: `claude-fable-5-2`, read at effort xhigh at its st
 | Step 0: run 862's counts | `bbb8fae` | quick: 13 passed in 10.35 s | 863 (43755611634), attempt 1, green, 2242 passed in 420.11 s, ui skipped |
 | E3b: the record of commands, `history.list`, `history.diff`, the replay, replay parity, `p25c1` step 1, API 1.23.0 | `d319a6d` | full: 2 failed, 3020 passed in 1047.07 s (two of the item's own tests, fixed before the commit); full: 3022 passed in 1043.75 s | 864 (43763841803), attempt 1, green, 2263 passed in 321.42 s, ui skipped |
 | E3b: the review's two majors and nine notes; S42 | `026d862` | full: 3027 passed in 1044.48 s; the small-screen gate: 759 passed in 735.82 s | 865 (43768306408), attempt 1, green, 2268 passed in 434.54 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | `383457b`: 866 (43776998557), attempt 1, green, 3009 passed (headless 2268 in 534.38 s; ui 741 in 3 shards: 246 in 460.32 s, 251 in 441.2 s, 244 in 612.6 s); read by session PP7's setup |
 
 ## Next step
 
