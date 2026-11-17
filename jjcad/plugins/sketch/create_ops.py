@@ -103,7 +103,7 @@ def _params(points: str, values: dict[str, Any] | None = None, linetype: bool = 
         }
     properties["scale"] = {
         "type": "number", "minimum": 1e-09,
-        "description": f"Millimetres per screen pixel where the window drew it (the window passes its zoom): there an entity under 2 pixels across is a stray click, too small to make, and a typed value's dimension text stands 18 pixels off the geometry. Left out, only an entity whose places coincide is refused (decision 327) and the text stands 18 pixels off at {GIVEN_SCALE} mm a pixel.",
+        "description": f"Millimetres per screen pixel where the window drew it (the window passes its zoom): there an entity under 2 pixels across is a stray click, too small to make, and a typed value's dimension text stands 18 pixels off the geometry. Left out, an entity is refused for its size only when its places coincide (decision 327), and the text stands 18 pixels off at {GIVEN_SCALE} mm a pixel.",
     }  # fmt: skip
     return {"type": "object", "properties": properties, "required": ["points"], "additionalProperties": False}
 

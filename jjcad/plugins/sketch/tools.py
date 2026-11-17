@@ -84,7 +84,8 @@ POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
 EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
 HANDLE_PIXELS = 8.0  # a press this close to a tool's grip drags the grip (API 1.10; Fillet's radius handle, reference 6.1)
 GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel that place a typed value's text when an operation is given no zoom
-DEGENERATE_MM = 1e-9  # decision 327: the model's own limit, under which an operation given no zoom refuses an entity
+DEGENERATE_MM = 1e-9  # decision 327 (PP10's draft's figure): an operation given no zoom refuses an entity only below it;
+# the solver's own limit is DEGENERATE_LENGTH, 1e-7 mm, which refuses a smaller entity as sketch.edit.unsolved (S70)
 
 Point2 = tuple[float, float]
 
