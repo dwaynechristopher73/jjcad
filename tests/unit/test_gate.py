@@ -356,7 +356,7 @@ def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, mon
 def test_every_level_that_runs_tests_keeps_each_tests_durations_and_prints_the_20_slowest(repo, monkeypatch):
     """Item M-R8 (decision 326): full, screen and both of a code change's quick runs pass pytest's ``--durations=20``
     (its report printed with the run) and the durations plugin, which keeps every test's set-up, call and teardown
-    seconds in its own file under ``.gate/durations``; a docs-only quick runs no suite and keeps none."""
+    seconds in its own file under ``.gate/durations``; a docs-only quick runs only the KB test, with neither."""
     monkeypatch.delenv(gate.DURATIONS_VAR, raising=False)  # a real gate run sets it for the suite running this test
     seen = []
 

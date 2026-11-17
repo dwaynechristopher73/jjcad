@@ -215,7 +215,8 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
 
     def choose() -> None:
         # Item M-R8: the drop-down is looked for every 10 ms from the click on (a fixed 150 ms first, then every 50 ms,
-        # until then); the 150 ms after it shows stay, the menu's fade-in on the screen, which has no signal to wait on.
+        # until then); the 150 ms after it shows stay as they were, so the pixels are read where they were read before
+        # (the dark theme's fade-in runs about 0.4 s and gives no signal to wait on; the entry is drawn well before it ends).
         if not top.isVisible():
             QTimer.singleShot(10, choose)
             return

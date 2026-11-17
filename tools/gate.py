@@ -29,8 +29,9 @@ by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/resear
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
 
-Every pytest run a level starts prints pytest's report of its 20 slowest phases and keeps each test's set-up, call and
-teardown seconds in ``.gate/durations/`` (``tools/gate_durations.py``, item M-R8, decision 326): where the time goes.
+Every pytest run of full, screen and a code change's quick prints pytest's report of its 20 slowest phases and keeps each
+test's set-up, call and teardown seconds in ``.gate/durations/`` (``tools/gate_durations.py``, item M-R8, decision 326):
+where the time goes. A docs-only quick's one KB test keeps none.
 """
 
 from __future__ import annotations
