@@ -10,6 +10,11 @@ job ("hand-off", "fix run N", "fix for run N"; decision 153, ``.github/workflows
 message) anywhere but in its subject (M2: four of session M1's runs ran the ui job on a body word). A command with no
 commit, or a commit whose message it cannot read (``-F -``, a file that is not there: git itself then refuses), exits
 0. Exec form, ``.venv``'s python on this script.
+
+Item M-R10 (decision 331): before a command that commits it notes HEAD; ``--after`` (a PostToolUse entry) reads each
+commit made since and reports, never blocks, one that changes or removes an existing test's assertion while it changes
+code under ``jjcad/`` with no "Test changed:" line giving the reason (``test_changes``); ``--range <base>`` reads every
+commit since ``base`` the same way, the item routine's step 3, so a commit no hook read is read all the same.
 """
 
 from __future__ import annotations
@@ -99,7 +104,9 @@ def decide(command: str, cwd: Path) -> str | None:
 HEAD_NOTE = Path(".gate") / "commit_guard_head"  # HEAD as the guard found it before a commit command ran
 REPORTS = Path(".gate") / "review" / "test-changes"  # one report a commit, which the item routine hands the reviewer first
 REASON = "Test changed:"  # a message line starting so says why the commit changes an existing test's assertions
-ASSERTION = re.compile(r"\bassert\b|\bpytest\.raises\(|\bpytest\.approx\(")
+# an assertion: a bare assert, the repository's assert_...( and _assert...( helpers, pytest's raises, approx and fail,
+# and qtbot's waitUntil (its condition is the check); a set-up line is none of these (the review's round 1, S81)
+ASSERTION = re.compile(r"\bassert\b|\bassert\w*\(|\b_assert\w*\(|\bpytest\.(?:raises|approx|fail)\(|\bwaitUntil\(")
 DEF = re.compile(r"^\s*(?:async\s+)?def\s+(\w+)\s*\(")
 COMMIT = re.compile(r"\bgit(?:\.exe)?\b[^;|&\n]*\bcommit\b")
 
@@ -109,13 +116,22 @@ def _git(repo: Path, *args: str) -> str:
     return proc.stdout
 
 
-def _changed_lines(repo: Path, sha: str, path: str) -> tuple[list[str], list[str]]:
-    """The lines a commit removes from and adds to one file, each stripped."""
-    removed, added = [], []
-    for row in _git(repo, "show", "--format=", "-U0", "--no-color", "--no-ext-diff", sha, "--", path).splitlines():
-        if row.startswith("-") and not row.startswith("---"):
-            removed.append(row[1:].strip())
-        elif row.startswith("+") and not row.startswith("+++"):
+def _test_lines(repo: Path, sha: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """The lines a commit removes from its existing test files (each with its file) and the lines it adds to any test
+    file, stripped: one diff of ``tests/`` with rename detection, so a file deleted is read whole, a file moved
+    (``git mv``) is read for what changed in it, and a line moved to another test file comes back among the added."""
+    removed: list[tuple[str, str]] = []
+    added: list[str] = []
+    path = ""
+    diff = _git(repo, "-c", "core.quotePath=false", "show", "--format=", "-U0", "-M", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", sha, "--", "tests")
+    for row in diff.splitlines():
+        if row.startswith("--- "):
+            path = row[6:] if row.startswith("--- a/") else ""
+        elif row.startswith("+++ "):
+            continue
+        elif row.startswith("-") and path.endswith(".py"):
+            removed.append((path, row[1:].strip()))
+        elif row.startswith("+"):
             added.append(row[1:].strip())
     return removed, added
 
@@ -126,29 +142,25 @@ def test_changes(repo: Path, sha: str) -> str | None:
     ``Test changed:``. A line that comes back elsewhere in the same file (moved), or comes back once a function the
     commit renames is read under its new name (a renamed fixture), is not a change; a new test file is never read."""
     message = _git(repo, "log", "-1", "--format=%B", sha)
-    if any(line.strip().startswith(REASON) for line in message.splitlines()):
+    if any(line.strip().startswith(REASON) and line.strip()[len(REASON) :].strip() for line in message.splitlines()):
+        return None  # a reason given (a bare "Test changed:" with nothing after it gives none)
+    status = [row.split("\t") for row in _git(repo, "-c", "core.quotePath=false", "diff-tree", "--no-commit-id", "-r", "--name-status", "--root", sha).splitlines() if row]
+    if not any(name.startswith("jjcad/") for parts in status for name in parts[1:]):
         return None
-    status = [row.split("\t") for row in _git(repo, "diff-tree", "--no-commit-id", "-r", "--name-status", "--root", sha).splitlines() if row]
-    if not any(parts[-1].startswith("jjcad/") for parts in status):
-        return None
+    removed, added = _test_lines(repo, sha)
+    old = [m.group(1) for _path, line in removed if (m := DEF.match(line))]
+    new = [m.group(1) for line in added if (m := DEF.match(line))]
+    renames = list(zip([n for n in old if n not in new], [n for n in new if n not in old]))
+    kept = set(added)
     found: list[tuple[str, str]] = []
-    for parts in status:
-        path = parts[-1]
-        if not (parts[0].startswith("M") and path.startswith("tests/") and path.endswith(".py")):
+    for path, line in removed:
+        if not ASSERTION.search(line):
             continue
-        removed, added = _changed_lines(repo, sha, path)
-        old = [m.group(1) for line in removed if (m := DEF.match(line))]
-        new = [m.group(1) for line in added if (m := DEF.match(line))]
-        renames = list(zip([n for n in old if n not in new], [n for n in new if n not in old]))
-        kept = set(added)
-        for line in removed:
-            if not ASSERTION.search(line):
-                continue
-            read = line
-            for before, after in renames:
-                read = re.sub(rf"\b{re.escape(before)}\b", after, read)
-            if read not in kept:
-                found.append((path, line))
+        read = line
+        for before, after in renames:
+            read = re.sub(rf"\b{re.escape(before)}\b", after, read)
+        if read not in kept:
+            found.append((path, line))
     if not found:
         return None
     subject = message.strip().splitlines()[0] if message.strip() else ""
@@ -163,34 +175,53 @@ def note_head(command: str, cwd: Path) -> None:
     """Before a command that commits: HEAD as it stands, so the run after it reads only the commits it made."""
     if not COMMIT.search(command):
         return
-    head = _git(cwd, "rev-parse", "HEAD").strip()
-    (cwd / HEAD_NOTE).parent.mkdir(parents=True, exist_ok=True)
-    (cwd / HEAD_NOTE).write_text(head, encoding="utf-8")
+    top = Path(_git(cwd, "rev-parse", "--show-toplevel").strip())  # a commit from a subfolder notes where it is read
+    head = _git(top, "rev-parse", "HEAD").strip()
+    (top / HEAD_NOTE).parent.mkdir(parents=True, exist_ok=True)
+    (top / HEAD_NOTE).write_text(head, encoding="utf-8")
+
+
+def _keep(top: Path, sha: str) -> str | None:
+    report = test_changes(top, sha)
+    if report:
+        (top / REPORTS).mkdir(parents=True, exist_ok=True)
+        (top / REPORTS / f"{sha}.md").write_text(report, encoding="utf-8")
+    return report
+
+
+def range_reports(top: Path, base: str) -> list[str]:
+    """Every commit since ``base`` read as the hook reads one, each report kept: the item routine's step 3 runs it before
+    the reviewer, so a commit no hook read (a failed or background command, a revert, a cherry-pick, a session started
+    before this hook) is read all the same."""
+    return [r for sha in _git(top, "rev-list", "--reverse", f"{base}..HEAD").split() if (r := _keep(top, sha))]
 
 
 def after(command: str, cwd: Path) -> str | None:
     """After a command that commits: each commit made since the note read by ``test_changes``; each report kept in
     ``.gate/review/test-changes/<sha>.md`` and returned for the session to read. Nothing is blocked."""
-    note = cwd / HEAD_NOTE
-    if not COMMIT.search(command) or not note.is_file():
+    if not COMMIT.search(command):
+        return None
+    top = cwd if (cwd / HEAD_NOTE).is_file() else Path(_git(cwd, "rev-parse", "--show-toplevel").strip())
+    note = top / HEAD_NOTE
+    if not note.is_file():
         return None
     before = note.read_text(encoding="utf-8").strip()
     note.unlink()
-    head = _git(cwd, "rev-parse", "HEAD").strip()
+    head = _git(top, "rev-parse", "HEAD").strip()
     if head == before:
         return None
-    shas = _git(cwd, "rev-list", "--reverse", f"{before}..{head}").split() or [head]  # an amend makes no range
-    reports = []
-    for sha in shas:
-        report = test_changes(cwd, sha)
-        if report:
-            (cwd / REPORTS).mkdir(parents=True, exist_ok=True)
-            (cwd / REPORTS / f"{sha}.md").write_text(report, encoding="utf-8")
-            reports.append(report)
+    # the commits made since the note; HEAD moved back to an ancestor (a reset within the command) reads HEAD alone
+    shas = _git(top, "rev-list", "--reverse", f"{before}..{head}").split() or [head]
+    reports = [r for sha in shas if (r := _keep(top, sha))]
     return "commit_guard: " + "\n".join(reports) if reports else None
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--range"] and len(sys.argv) == 3:  # the item routine's step 3 (item M-R10)
+        top = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+        reports = range_reports(top, sys.argv[2])
+        print("\n".join(reports) if reports else f"commit_guard: no commit since {sys.argv[2]} changes an existing test's assertions with product code unsaid")
+        return 0
     if "--after" in sys.argv[1:]:  # PostToolUse: report, never block (item M-R10)
         try:
             payload = json.loads(sys.stdin.read() or "{}")

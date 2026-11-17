@@ -103,6 +103,55 @@ def test_an_assertion_changed_with_product_code_is_reported_unless_the_message_s
     assert commit_guard.test_changes(tmp_path, sha) is None
 
 
+def test_a_test_file_deleted_moved_or_split_and_a_helper_assertion_are_read_and_a_set_up_line_is_not(tmp_path):
+    """The review's round 1 (S81): a test file deleted or moved (git mv) with product code is read whole; a test split
+    into a new file moves its lines and raises nothing; an `assert_...(` helper call removed is an assertion; a changed
+    set-up line is not one. The range mode writes the same reports for an item's commits whatever hook fired."""
+    a_repo(tmp_path)
+    base = git(tmp_path, "rev-parse", "HEAD")
+    code = iter(f"def f(x):\n    return x * 2  # {n}\n" for n in range(9))
+    split = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_x.py": "", "tests/unit/test_x2.py": TEST_X}, "P2.5: split")
+    assert commit_guard.test_changes(tmp_path, split) is None
+    git(tmp_path, "mv", "tests/unit/test_x2.py", "tests/unit/test_moved.py")
+    moved = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_moved.py": TEST_X.replace("== 4", "== 5")}, "P2.5: moved")
+    report = commit_guard.test_changes(tmp_path, moved)
+    assert report and "assert f(two) == 4" in report and "assert f(0) == 0" not in report, report
+    setup = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_moved.py": TEST_X.replace("== 4", "== 5").replace("return 2", "return 3")}, "P2.5: set-up")
+    assert commit_guard.test_changes(tmp_path, setup) is None
+    commit(tmp_path, {"tests/unit/test_h.py": "def assert_clean(x):\n    assert x\n\n\ndef test_h():\n    assert_clean(1)\n"}, "P2.5: a helper")
+    helper = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_h.py": "def assert_clean(x):\n    assert x\n\n\ndef test_h():\n    pass\n"}, "P2.5: no helper")
+    assert "assert_clean(1)" in (commit_guard.test_changes(tmp_path, helper) or "")
+    git(tmp_path, "rm", "-q", "tests/unit/test_moved.py")
+    deleted = commit(tmp_path, {"jjcad/core/x.py": next(code)}, "P2.5: deleted")
+    assert "assert f(0) == 0" in (commit_guard.test_changes(tmp_path, deleted) or "")
+    commit_guard.range_reports(tmp_path, base)
+    kept = sorted(p.stem for p in (tmp_path / ".gate" / "review" / "test-changes").glob("*.md"))
+    assert kept == sorted([moved, helper, deleted]), kept
+
+
+def test_the_hooks_entry_points_report_through_stdin_and_stdout_and_never_fail(tmp_path):
+    """The hook as Claude Code runs it: the PreToolUse call on a commit command writes the note; the --after call prints
+    the report as added context and exits 0; a cwd that is no repository exits 0 with the words."""
+    a_repo(tmp_path)
+    hook = REPO / "tools" / "hooks" / "commit_guard.py"
+
+    def call(*args, payload):
+        return subprocess.run([sys.executable, str(hook), *args], input=json.dumps(payload), capture_output=True, text=True)
+
+    command = "git commit -q -m done"
+    assert call(payload={"tool_input": {"command": command}, "cwd": str(tmp_path)}).returncode == 0
+    assert (tmp_path / ".gate" / "commit_guard_head").is_file()
+    sha = commit(tmp_path, {"jjcad/core/x.py": "def f(x):\n    return x * 3\n", "tests/unit/test_x.py": TEST_X.replace("== 4", "== 6")}, "P2.5: f triples")
+    after = call("--after", payload={"tool_input": {"command": command}, "cwd": str(tmp_path)})
+    context = json.loads(after.stdout)["hookSpecificOutput"]
+    assert after.returncode == 0 and context["hookEventName"] == "PostToolUse" and sha[:7] in context["additionalContext"]
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / ".gate").mkdir(parents=True)
+    (elsewhere / ".gate" / "commit_guard_head").write_text("0" * 40, encoding="utf-8")
+    broken = call("--after", payload={"tool_input": {"command": command}, "cwd": str(elsewhere)})
+    assert broken.returncode == 0 and "could not read" in json.loads(broken.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
 def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_for_the_reviewer(tmp_path):
     """The guard runs before a commit and after it: before, it notes HEAD; after, each commit made since is read, and a
     report goes to the session (the hook's added context) and to .gate/review/test-changes/<sha>.md, where the item
@@ -117,7 +166,7 @@ def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_
     assert context and sha[:7] in context and "assert f(two) == 4" in context, context
     kept = tmp_path / ".gate" / "review" / "test-changes" / f"{sha}.md"
     assert kept.is_file() and "assert f(two) == 4" in kept.read_text(encoding="utf-8")
-    assert commit_guard.after(command, tmp_path) is None  # read once: the next command finds HEAD where it was noted
+    assert commit_guard.after(command, tmp_path) is None  # read once: the note is gone after its reading
     settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
     (entry,) = [e for e in settings["hooks"]["PostToolUse"] if "commit_guard.py" in json.dumps(e)]
     assert entry["matcher"] == "Bash|PowerShell" and entry["hooks"][0]["args"][-1] == "--after"

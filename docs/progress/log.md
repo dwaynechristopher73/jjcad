@@ -1425,3 +1425,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 08:32 gate full: passed, 3173 passed in 1072.31 s, 17.9 min (run 20261117-083254214996-34176)
 - 2026-11-17 08:38 pass M-R9: 1754584, 332b55b, eaab5e2; full 3173 passed in 1072.31 s at eaab5e2; reviewer: Three rounds (decision 323): round 1 on 1754584 FINDINGS 1 blocker 4 majors 12 notes, fixed test first in 332b55b (S78); round 2 on 332b55b FINDINGS 1 blocker 2 majors 5 notes, fixed test first in eaab5e2 (S79); round 3 on eaab5e2 PASS, 7 notes answered (S80). Step 2a ran nothing (no core line). Evidence: the step on E5b's lines 550.6 s (9.2 min), over the 5-minute budget, to the planner chat
 - 2026-11-17 08:39 start M-R10: started in session PP13
+- 2026-11-17 08:41 gate quick: passed, 234 passed in 110.17 s, 2.0 min (run 20261117-084143282486-42980)
+- 2026-11-17 08:42 method M14 (session PP13, aac762b): Before: the commit guard (tools/hooks/commit_guard.py) read a commit's message only for placeholders and the ui job's words; nothing told the reviewer that a co
