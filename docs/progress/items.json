@@ -4035,15 +4035,33 @@
    "title": "A lighter start",
    "route": "B",
    "sessions": [
-    "PP12"
+    "PP12",
+    "PP13"
    ],
    "started": "2026-11-16",
    "blocked_by": [
-    "Q17"
+    "Q18"
    ],
    "questions": [
-    "Q17"
+    "Q17",
+    "Q18"
    ]
+  },
+  {
+   "id": "M-R9",
+   "chunk": "phase-2-5",
+   "title": "The tests are shown able to fail",
+   "spec": "docs/specs/phase-2-5.md#m-r9",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R10",
+   "chunk": "phase-2-5",
+   "title": "The tests are guarded from their builder",
+   "spec": "docs/specs/phase-2-5.md#m-r10",
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E5c",
@@ -4076,6 +4094,14 @@
    "spec": "docs/specs/phase-2-5.md#e5f",
    "status": "todo",
    "route": "B"
+  },
+  {
+   "id": "E20",
+   "chunk": "phase-2-5",
+   "title": "Files that fail, and properties below the window",
+   "spec": "docs/specs/phase-2-5.md#e20",
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E6b",

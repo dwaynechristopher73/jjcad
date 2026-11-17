@@ -104,7 +104,7 @@ Superseded 2026-11-15 (decision 318), kept as written:
 - E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
 - The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
 
-The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4.
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4; amended 2026-11-17 (decisions 330 to 332): M-R9 and M-R10 after M-R4; E20 after E5f.
 
 ## The order and the sessions (part (d))
 
@@ -396,6 +396,8 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 Amended 2026-11-16 (decision 327): with no `scale` given a create operation refuses only a degenerate entity; the 2-pixel rule is the window tool's, where the window passes its zoom.
 
+Amended 2026-11-17 (decision 338): the degenerate limit is the solver's `DEGENERATE_LENGTH`.
+
 Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
 **Source.** b.1; the tools' behaviour is unchanged, each as `docs/research/fusion-sketcher-reference.md` sections 4 and 5 record it.
@@ -449,6 +451,8 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Behaviour.** `sketch.drag` takes the item, where it was let go and the path's sampled points, so a replay follows the same solves; the per-frame drag stays the editor's. The palette's saved options, changed outside undo today, become operations with their own way back, as Show Dimensions did in E5a.
 
+Amended 2026-11-17 (decision 337): in the window a typed size is never refused by the 2-pixel rule, only when degenerate and then with words; S70's Circle case is traced and fixed here; a Confirm row records it.
+
 Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
 **Source.** b.1; behaviour unchanged (the reference's section 6.9).
@@ -479,6 +483,12 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 **Hands-on.** p2c6 whole, then `--all`.
 
 **Depends on.** E5e.
+
+### E20. Files that fail, and properties below the window (route F)
+
+**ITEM E20:** The DXF and SVG importers each have a fuzz test whose crashing files are kept and replayed; save and autosave leave the old file or the new one under every injected failure; a property holds over the typed create operations; the core's assertions are counted.
+
+**E20. Files that fail, and properties below the window.** Added 2026-11-17 (decisions 332 and 333). Outcome: (a) a fuzz test for the DXF importer and one for the SVG importer (`tests/**/test_*_fuzz.py`, found by the deep fuzz step), each file that ever crashes or hangs an importer kept under the tests' data and replayed by the normal suite; an importer never raises past its own coded refusal and never hangs past its time limit. (b) Save and autosave under injected failure: the write failing, or the process stopped, at each step of the save in turn; afterwards the file on disk is the old one or the new one, never a broken one, and it opens. (c) A Hypothesis property over the typed create operations: any accepted input gives a valid entity (the solve holds, the ids are stable), any refused input changes nothing in the document. (d) A count of what `jjcad/core`, `kernel` and `solver` assert today, with a short proposal for the planner chat; nothing is added to the core in this item. Failing test first: (b)'s test with the save's safe replace stubbed to a plain write must leave a broken file; (a)'s replay test with one planted crashing file; (c) with one operation stubbed to change the document before it refuses. Guard that still holds: invariant 7 (the tests write only under the tests' temporary folders); no new dependency (`hypothesis` is pinned); the deep steps run by event (decision 333): the fuzz step when an importer changes and at each close-out. Route F: a risk to files.
 
 ### E6b. Every refusal coded, its fix offered (route B)
 
@@ -732,6 +742,18 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 **M-R4. A lighter start.** Outcome: the context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after. Likely means: KB look-ups through `reader` (it returns the entries and line ranges that bear on the item; the session reads those ranges), command output kept in `.gate/` with its tail read, `ROADMAP.md` by its phase's lines. Failing test first: a test over the session brief (`tools/session_brief.py`) and the Read first list that fails while the brief's text is over its new size budget; the measured before and after go in the item's evidence. Guard that still holds: the reading list's content is unchanged, only how much of it enters the session; the index of `docs/kb/07-tricky-code-solutions.md` is still read whole by the session, so a known trap is never missed because a subagent left it out; the reviewer still reads the change against the SPEC.
 
 Amended 2026-11-16 (decision 325): passed on its own measured evidence by the session that builds it; the two following sessions' after-setup readings are read by the planner chat, and a reading of 8 percent or more reopens the item.
+
+### M-R9. The tests are shown able to fail (route B)
+
+**ITEM M-R9:** At an item's end, before the reviewer, mutmut runs on the lines the item changed in `jjcad/core`; each surviving mutant goes to the reviewer as a finding; every pixel-judging check carries a proof that it fails when its subject is drawn blank.
+
+**M-R9. The tests are shown able to fail.** Added 2026-11-17 (decisions 330 and 333). Outcome: the item routine gains a step before the reviewer: for an item that changed lines in `jjcad/core`, mutmut (pinned already) runs on those changed lines only, one mutant a line, and writes the survivors to a file the reviewer's brief names as read first; each survivor ends as a test that kills it or one line saying why the mutant changes nothing (an equivalent mutant). An item that changed no core line skips the step and says so. `tools/nightly.py` gains an entry point by step (decision 333), so the item routine and a close-out call one step each. Every pixel-judging check added from here on carries its "blanked" proof (the thing it looks for drawn blank, the test seen failing), written in the tests rule of `.claude/rules/ui-and-tests.md`; decision 329's seven corrected checks are its first cases. Failing test first: a test over a small fixture module with one line no test reaches, which must list that line's mutant as a survivor, and one that an item with no core change runs nothing. Evidence: the step's minutes on this session's own changed core lines (or on E5b's, if this session changed none), reported; over about 5 minutes an item, say so with the figure: the item still passes and the budget comes to the planner chat. Guard that still holds: no gate check is removed (decision 328); no new dependency; the reviewer's one round (decisions 138 and 323). M-entry for the routine's change.
+
+### M-R10. The tests are guarded from their builder (route B)
+
+**ITEM M-R10:** A commit that changes an existing test's assertions together with product code says why, and the reviewer reads that report first; the reviewer's brief names the four routes of a bent test; a test that disagrees with the SPEC stops as an open point.
+
+**M-R10. The tests are guarded from their builder.** Added 2026-11-17 (decision 331). Outcome: (a) the commit guard reports (it does not block) a commit that changes or removes an assertion in an existing test while it also changes a file under `jjcad/`, unless the commit message holds a line starting "Test changed:" with the reason; the report is kept where the item routine hands it to the reviewer as read first; a new test, a renamed fixture or a moved line raises nothing; a wrongly raised report is a fault to fix (invariant 10). (b) The reviewer's brief names the four routes: an expectation edited to fit the code, a comparison made always true, state kept to answer a test, an input special-cased. (c) CLAUDE.md's tests rule gains: "When a test and the SPEC disagree, stop and write it as an open point; bend neither." Failing test first: the guard's test over three made commits (an assertion changed with product code and no reason: reported; the same with its "Test changed:" line: not reported; a new test with product code: not reported). Guard that still holds: no test is hidden from or made read-only to the builder; the hooks are changed by the rule of invariant 10 (root cause, a failing test, an M-entry). M-entry for the guard's and the brief's change.
 
 ### M-R1. The route is in the records (route B)
 

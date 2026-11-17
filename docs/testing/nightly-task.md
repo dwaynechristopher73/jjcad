@@ -1,3 +1,5 @@
+Superseded 2026-11-16 (decision 333): the steps run by event; no scheduled task
+
 # The nightly task
 
 The Claude Desktop scheduled task that runs `tools/nightly.py` (chunk 6 item B10). It lives outside the repository, in `C:\Users\dwayn\.claude\scheduled-tasks\jjcad-nightly\SKILL.md`; this page is its copy, so it can be reviewed and made again (from a Claude Code session: the scheduled-tasks tool's `create_scheduled_task`, or the app's Scheduled section). The app runs it while it is open; a run missed while it was closed runs at its next launch. Its first run may stop to ask for approval of the PowerShell command: run it once from its page in the app ("Run now") to approve it.

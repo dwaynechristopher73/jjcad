@@ -261,7 +261,7 @@ Build session PP12 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | M-R8: the review's major | `e4eedb6` | full: 3146 passed in 1061.39 s | 903 (44007605131), attempt 1, green, 2378 passed in 321.11 s, ui skipped |
 | E5b: decision 327's fix; M-R4 to Q17; S68, S69 | `a2ccc86` | full: 3149 passed in 1054.57 s | 904 (44012000154), attempt 1, green, 2381 passed in 390.53 s, ui skipped |
 | E5b: decision 327's review, two majors; S70 | `f32bc22` | full: 3150 passed in 1058.47 s | 905 (44015443946), attempt 1, green, 2381 passed in 513.63 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `96fc2c0` | full on its tree before the report's copy (`.gate/records`, tree c88692e): 3150 passed in 1061.78 s; quick on the closing tree: 13 passed in 11.0 s (session PP13's setup) | 906 (44018970825), attempt 1, green, 3132 passed (headless 2381 in 529.09 s, ui 751: shard 1 252 in 624.67 s, shard 2 252 in 539.68 s, shard 3 247 in 525.71 s), read by session PP13 with `tools/run_count.py` |
 
 ## Next step
 
