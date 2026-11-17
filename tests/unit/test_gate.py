@@ -353,6 +353,38 @@ def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, mon
     assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
 
 
+def test_every_level_that_runs_tests_keeps_each_tests_durations_and_prints_the_20_slowest(repo, monkeypatch):
+    """Item M-R8 (decision 326): full, screen and both of a code change's quick runs pass pytest's ``--durations=20``
+    (its report printed with the run) and the durations plugin, which keeps every test's set-up, call and teardown
+    seconds in its own file under ``.gate/durations``; a docs-only quick runs no suite and keeps none."""
+    monkeypatch.delenv(gate.DURATIONS_VAR, raising=False)  # a real gate run sets it for the suite running this test
+    seen = []
+
+    def run(root, args, env=None):
+        seen.append((list(args), dict(env or {})))
+        return FakeRunner()(root, args, env)
+
+    assert gate.full(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    assert gate.screen(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    (repo / "tests" / "ui").mkdir()
+    edit(repo, "tests/ui/test_view.py", "def test_view():\n    assert True\n")
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=run, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
+    assert len(seen) == 4, seen
+    paths = []
+    for args, env in seen:
+        assert "--durations=20" in args and "tools.gate_durations" in args, args
+        paths.append(Path(env[gate.DURATIONS_VAR]))
+    assert all(p.parent == repo / ".gate" / "durations" and p.suffix == ".json" for p in paths), paths
+    assert [p.name.split("-")[0] for p in paths] == ["full", "screen", "quick", "quick"], paths
+    assert len(set(paths)) == 4, "two runs would write one file"
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the ui test")
+    edit(repo, "docs/notes.md", "# Notes\n\nmore\n")
+    seen.clear()
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=run, desktop=NO_DESKTOP) == 0
+    assert seen and all("--durations=20" not in args and gate.DURATIONS_VAR not in env for args, env in seen), seen
+
+
 def test_a_character_the_output_s_code_page_lacks_never_stops_a_level():
     """N2's fifth planted fault: a failed ``approx`` prints a character the code page lacks, and a level writing to a file in the Windows code page died
     there, with no summary, no result and no line in the log."""

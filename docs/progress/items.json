@@ -3997,8 +3997,13 @@
    "chunk": "phase-2-5",
    "title": "Where the gate's time goes",
    "spec": "docs/specs/phase-2-5.md#m-r8",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP12"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": null
   },
   {
    "chunk": "phase-2-5",

@@ -15,7 +15,8 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
-| `tools/gate.py` | 550 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 574 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/gate_reach.py` | 398 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
@@ -114,7 +115,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tests/ui/_caret_app.py` | 45 | Helper run by ``test_handson_caret.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``), a field with the keyboard, and how many different pictures of it a blink gives. Not a test module itself (leading underscore). |
 | `tests/ui/_pick_at_scale.py` | 112 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_relaunch_app.py` | 111 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 256 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 257 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check

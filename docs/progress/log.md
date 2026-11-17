@@ -1377,3 +1377,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 18:28 gate full: passed, 3140 passed in 1121.59 s, 21.3 min (2.6 min of it the idle-input wait) (run 20261116-182828848109-37540)
 - 2026-11-16 18:55 gate full: passed, 3140 passed in 1119.55 s, 18.7 min (run 20261116-185524108121-36248)
 - 2026-11-16 18:55 pass E5b: 0e4460c, b00d912, 8e50383; full 3140 passed in 1119.55 s at b00d912; reviewer: Round 1 on 0e4460c: FINDINGS, 1 blocker (a preview or failed batch left the working copy numbering past the ids it gave: the counters were put back after the put-backs), fixed test first in b00d912, 4 notes taken, 6 answered (S65). Round 2 on b00d912 alone (decision 323): the blocker closed; 1 major (the message put-back's test had no teeth) fixed test first in 8e50383, 2 notes taken, 3 answered (S66); a major's fix gets no further round.
+- 2026-11-16 19:22 gate full: passed, 3140 passed in 1122.23 s, 18.7 min (run 20261116-192255989551-39080)
+- 2026-11-16 19:23 gate quick: passed, 13 passed in 14.38 s, 0.3 min (run 20261116-192353572963-39760)
+- 2026-11-16 19:46 gate quick: passed, 13 passed in 10.94 s, 0.3 min (run 20261116-194630239410-35592)
+- 2026-11-16 19:49 gate quick: passed, 13 passed in 12.36 s, 0.3 min (run 20261116-194929104564-41712)
+- 2026-11-16 19:49 start M-R8: started in session PP12

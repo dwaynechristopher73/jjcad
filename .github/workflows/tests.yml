@@ -62,7 +62,8 @@ jobs:
           New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
           Get-ItemProperty -Path $key | Format-List DumpFolder, DumpCount, DumpType
 
-      # The error mode is cleared for the same reason as in the ui job's step.
+      # The error mode is cleared for the same reason as in the ui job's step. --durations=20 prints pytest's 20
+      # slowest phases in the log, as each ui shard and the local gate do (item M-R8; tools/gate_durations.py --log).
       - name: Run the headless tests
         shell: pwsh
         timeout-minutes: 15
@@ -71,7 +72,7 @@ jobs:
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
-          python -m pytest tests/unit tests/golden tests/regen -v
+          python -m pytest tests/unit tests/golden tests/regen -v --durations=20
           exit $LASTEXITCODE
 
       # The static checks (chunk 6 item B9): ruff, import-linter's layers contract and pyright on jjcad/core
@@ -202,7 +203,7 @@ jobs:
           # the committed file's entries into every shard's file, and a re-recording could never lower a time.
           $store = @()
           if ($env:STORE_DURATIONS -eq "true") { $store = @("--store-durations", "--clean-durations") }
-          python -m pytest tests/ui -v --splits 3 --group ${{ matrix.shard }} --splitting-algorithm least_duration --durations-path tests/ui/.test_durations @store
+          python -m pytest tests/ui -v --splits 3 --group ${{ matrix.shard }} --splitting-algorithm least_duration --durations-path tests/ui/.test_durations --durations=20 @store
           exit $LASTEXITCODE
 
       # A manual run with store_durations ticked: this shard's durations, merged by tools/ui_durations.py.

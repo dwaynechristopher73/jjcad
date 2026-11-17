@@ -174,6 +174,14 @@ def test_the_ui_job_is_three_shards_that_never_cancel_each_other():
     assert names and all(name.endswith("-${{ matrix.shard }}") for name in names), f"an artifact is not named per shard: {names}"
 
 
+def test_every_hosted_pytest_run_prints_its_20_slowest_durations():
+    """Item M-R8 (decision 326): the headless job and each ui shard print pytest's report of the 20 slowest phases in
+    their logs, as the local gate does, so a hosted run's time is read test by test (``tools/gate_durations.py --log``)."""
+    for job in ("headless", "ui"):
+        runs = [line.strip() for line in job_lines(job) if line.strip().startswith("python -m pytest")]
+        assert runs and all("--durations=20" in run for run in runs), f"the {job} job's pytest line does not print its 20 slowest: {runs}"
+
+
 def test_the_gate_job_needs_every_shard_and_runs_where_the_ui_job_does():
     """GitHub counts a skipped job as passing, so ``ui-gate`` reads the shards' joint result and fails on anything
     but success; it runs (behind ``always()``, so after a failed shard too) exactly where the ui job runs."""

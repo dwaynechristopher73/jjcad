@@ -28,6 +28,9 @@ by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/resear
 
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
+
+Every pytest run a level starts prints pytest's report of its 20 slowest phases and keeps each test's set-up, call and
+teardown seconds in ``.gate/durations/`` (``tools/gate_durations.py``, item M-R8, decision 326): where the time goes.
 """
 
 from __future__ import annotations
@@ -58,6 +61,12 @@ REACH_VAR = "JJCAD_GATE_REACH"  # tools/gate_reach.py's ENV_VAR
 REACH_RECORD = Path(".gate") / "reach.json"
 RUN_LOCK = Path(".gate") / "run.lock"
 RUNS_LOG = Path(".gate") / "runs.jsonl"
+# Item M-R8 (decision 326): pytest's own report of the 20 slowest phases, printed with each run, and every test's set-up,
+# call and teardown seconds kept by tools/gate_durations.py in a file of the run's own; `python tools/gate_durations.py
+# <file>` reads one.
+DURATIONS = "--durations=20"
+DURATIONS_VAR = "JJCAD_GATE_DURATIONS"  # tools/gate_durations.py's ENV_VAR
+DURATIONS_DIR = Path(".gate") / "durations"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
@@ -285,6 +294,17 @@ def traced_env(repo: Path, extra: dict | None = None) -> tuple[dict, Path]:
     return env, log
 
 
+def keep_durations(repo: Path, level: str, env: dict, notes: list[str], part: str = "") -> list[str]:
+    """The arguments that keep a run's durations (item M-R8): pytest's report of the 20 slowest and the durations
+    plugin, whose file for this run (``.gate/durations/<level>[-<part>]-<time>.json``) is set in ``env`` and named in
+    ``notes``. ``part`` keeps a level's second run apart (quick's small screen): Windows' clock can give two runs one
+    time."""
+    path = repo / DURATIONS_DIR / f"{level}{'-' + part if part else ''}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    env[DURATIONS_VAR] = str(path)
+    notes.append(f"{level}: every test's durations kept in {path.relative_to(repo)} (python tools/gate_durations.py <file> reads it)")
+    return ["-p", "tools.gate_durations", DURATIONS]
+
+
 def read_pointer() -> tuple[int, int] | None:
     """The real pointer's place on the screen (Windows), None elsewhere."""
     if sys.platform != "win32":
@@ -431,11 +451,13 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
             notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
         else:
             notes.append("quick: no UI test reached: no idle-input wait")
-        outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, REPORT], env))
+        kept = keep_durations(repo, "quick", env, notes)
+        outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], env))
         ui_tests = [p for p in changed_tests if is_ui_target(p)]
         if ui_tests:
             small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
-            outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, REPORT], small_env))
+            kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
+            outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))
             notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
@@ -484,9 +506,11 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
             plugins += ["-p", "tools.gate_reach"]
             env[REACH_VAR] = str(repo / REACH_RECORD)
+        kept_note: list[str] = []
+        plugins += keep_durations(repo, level, env, kept_note)
         outcome = runner(repo, [*args, *plugins, REPORT], env)
         after = pointer()
-        notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]),
+        notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
                  f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}"),
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
