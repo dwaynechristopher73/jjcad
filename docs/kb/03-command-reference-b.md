@@ -182,7 +182,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu; command line alias `A`.
 - Tooltip: Draw an arc from its two ends and a point on it
-- Sketch tool `arc.3point`: handler `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:66`), repeats until Esc or Enter; value boxes: Chord length (mm, distance).
+- Sketch tool `arc.3point`: handler `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:67`), repeats until Esc or Enter; value boxes: Chord length (mm, distance).
 - Feature Options group `arc`.
 - Fusion equivalent: 3-Point Arc (§5.4; live bulge U15)
 - Label: **FUSION-REFERENCE §5.4**
@@ -192,7 +192,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu.
 - Tooltip: Draw an arc from its centre and first end; the sweep follows the cursor
-- Sketch tool `arc.center`: handler `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:239`), repeats until Esc or Enter; value boxes: Angle (deg, sweep).
+- Sketch tool `arc.center`: handler `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:240`), repeats until Esc or Enter; value boxes: Angle (deg, sweep).
 - Feature Options group `arc`.
 - Fusion equivalent: Center Point Arc (§5.4; the sweep follows the cursor U15)
 - Label: **FUSION-REFERENCE §5.4**
@@ -202,7 +202,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Arc submenu.
 - Tooltip: Draw an arc leaving the end of a line or an arc along it
-- Sketch tool `arc.tangent`: handler `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:423`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `arc.tangent`: handler `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:424`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Feature Options group `arc`.
 - Fusion equivalent: Tangent Arc (§5.4)
 - Label: **FUSION-REFERENCE §5.4**
@@ -240,7 +240,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle from the two ends of a diameter
-- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:649`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -250,7 +250,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
-- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:821`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:822`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Tangent Circle (§5.3); lines only, as Fusion's (decision 211; an arc or a circle refused, chunk 6b item N18)
 - Label: **FUSION-REFERENCE §5.3 (lines only: decision 211)**
@@ -260,7 +260,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle through three points
-- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:684`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:685`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -270,7 +270,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
-- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:872`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:873`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Tangent Circle (§5.3); JJ CAD takes the circle nearest the picks (plan departure 14)
 - Label: **FUSION-REFERENCE §5.3**
@@ -682,7 +682,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
-- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:901`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:902`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Point (§5.10; Esc exits U16)
 - Label: **FUSION-REFERENCE §5.10**
 
@@ -731,7 +731,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Rectangle submenu.
 - Tooltip: Draw a rectangle from a corner, the next corner (its turn) and its height
-- Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:159`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
+- Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 3-Point Rectangle (§5.2; constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -741,7 +741,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Rectangle submenu.
 - Tooltip: Draw a rectangle from its centre and a corner, with construction diagonals and a centre point
-- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:376`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: Center Rectangle (§5.2; no symmetric constraint U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -777,7 +777,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu; command line alias `SLOT`.
 - Tooltip: Draw a slot from its two arc centres, then its width
-- Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:216`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:217`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Center to Center Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**
@@ -787,7 +787,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its two end centres and a point on its arc, then its width
-- Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:348`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
+- Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:349`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
 - Feature Options group `slot`.
 - Fusion equivalent: 3-Point Arc Slot (§5.7; one badge on the path arc, plan departure 21)
 - Label: **FUSION-REFERENCE §5.7**
@@ -797,7 +797,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its centre and one arc centre, then its width
-- Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:251`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:252`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Center Point Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**
@@ -807,7 +807,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its arc centre and two end centres, then its width
-- Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:404`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
+- Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:405`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
 - Feature Options group `slot`.
 - Fusion equivalent: Center Point Arc Slot (§5.7; plan departure 21)
 - Label: **FUSION-REFERENCE §5.7**
@@ -817,7 +817,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its two outer ends, then its width
-- Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:224`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:225`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Overall Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**

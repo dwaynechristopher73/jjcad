@@ -129,7 +129,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/toolbar.py` | 141 | Toolbar: tabs for the active workspace, each tab a row of panels. |
 | `jjcad/plugins/shell/workspace_selector.py` | 59 | Workspace selector: the drop-down at the left of the toolbar row. |
 | `jjcad/plugins/sketch/__init__.py` | 876 | Built-in sketch plugin (Phase 2). Chunk 1: the ``Sketch`` feature with regeneration, profiles and stable edge names; Create Sketch with the plane pick; the contextual Sketch tab with Line (L), 2-Point Rectangle (R), Center Diameter Circle (C) and Finish Sketch; Edit Sketch; the marking menu's sketch wedges; the overlay painter. Chunk 2: the constraint tools, the palette options. Chunk 3: the dimension types (API 1.8), Sketch Dimension (D) with its right-click overrides, Toggle Driven / Driving. Registered through the public API like any add-on (rule 2). |
-| `jjcad/plugins/sketch/arc_tools.py` | 576 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
+| `jjcad/plugins/sketch/arc_tools.py` | 577 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/comb_dialog.py` | 155 | Setup Curvature Display (Phase 2 chunk 6b item N17, backlog P3; reference 5.8; Confirm row U99). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 128 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
 | `jjcad/plugins/sketch/controller.py` | 825 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
@@ -153,8 +153,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/polygon_tools.py` | 252 | Chunk 4 item 10: Polygon in its three modes (reference 5.5; U14; spike C; departures 7 and 20). |
 | `jjcad/plugins/sketch/records.py` | 104 | The typed records of the sketch plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
 | `jjcad/plugins/sketch/scale_tools.py` | 286 | Scale (Phase 2 chunk 5 item 8; reference 6.6, 14.2; U21, U39; P20; departures 40 and 42). |
-| `jjcad/plugins/sketch/shape_tools.py` | 949 | Chunk 4 item 8: the Create panel's other rectangles and circles, and Point (reference 5.2, 5.3, 5.10, 2.1 Feature Options; U12, U13, U16; departures 13, 14, 15). |
-| `jjcad/plugins/sketch/slot_tools.py` | 520 | Chunk 4 item 10: Slot in its five modes (reference 5.7; spike C; departure 8). |
+| `jjcad/plugins/sketch/shape_tools.py` | 950 | Chunk 4 item 8: the Create panel's other rectangles and circles, and Point (reference 5.2, 5.3, 5.10, 2.1 Feature Options; U12, U13, U16; departures 13, 14, 15). |
+| `jjcad/plugins/sketch/slot_tools.py` | 521 | Chunk 4 item 10: Slot in its five modes (reference 5.7; spike C; departure 8). |
 | `jjcad/plugins/sketch/spline_tools.py` | 345 | Fit Point Spline (Phase 2 chunk 4 item 11; reference 5.8, U16; departures 25 to 28). |
 | `jjcad/plugins/sketch/staged.py` | 292 | A create tool placed by a fixed sequence of clicks, each with its own value boxes (chunk 4 item 10: Polygon, Slot, Ellipse; reference 5.5 to 5.7). |
 | `jjcad/plugins/sketch/text_tools.py` | 376 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
@@ -192,7 +192,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-161 modules, 51175 lines.
+161 modules, 51178 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

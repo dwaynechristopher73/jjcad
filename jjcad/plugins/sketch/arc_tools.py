@@ -33,6 +33,7 @@ from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.shape_tools import circumcircle
 from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool, need_places, place_param, tangent_arc, tangent_arc_with_radius
+from jjcad.solver.backend import DEGENERATE_LENGTH
 
 Point2 = tuple[float, float]
 TWO_PI = 2.0 * math.pi
@@ -550,7 +551,7 @@ class TangentArcTool(SketchTool):
             self.say(self.TO_ONE_SIDE)
             return False
         (cx, cy), r, a0, a1 = arc_def
-        if r <= 0 or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):
+        if r < DEGENERATE_LENGTH or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):  # its radius too (decision 338)
             self.say(f"{self.label}: the arc is too small to make")
             return False
         arc = sketch.add_arc((cx, cy), r, a0, a1, self.new_linetype)

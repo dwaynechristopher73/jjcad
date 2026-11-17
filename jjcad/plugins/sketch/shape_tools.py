@@ -51,6 +51,7 @@ from jjcad.core.sketch.model import Line, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, SketchTool, need_places, place_param
+from jjcad.solver.backend import DEGENERATE_LENGTH
 
 Point2 = tuple[float, float]
 
@@ -108,7 +109,7 @@ def two_tangent_circle(first, second, cursor: Point2, radius: float | None = Non
         r = ((cursor[0] - x[0]) * w[0] + (cursor[1] - x[1]) * w[1]) / (w[0] * w[0] + w[1] * w[1])
     else:
         r = radius
-    if r <= 1e-9:
+    if r < DEGENERATE_LENGTH:  # the model's own limit (decision 338)
         return None
     return (x[0] + r * w[0], x[1] + r * w[1]), r
 
@@ -134,7 +135,7 @@ def three_tangent_circles(lines) -> list[tuple[Point2, float, tuple[int, int, in
                   + mk[0][2] * (mk[1][0] * mk[2][1] - mk[1][1] * mk[2][0]))
             solved.append(dk / det)
         ox, oy, r = solved
-        if r > 1e-9 and not any(math.dist((ox, oy), c) < 1e-6 and abs(r - rr) < 1e-6 for c, rr, _s in out):
+        if r >= DEGENERATE_LENGTH and not any(math.dist((ox, oy), c) < 1e-6 and abs(r - rr) < 1e-6 for c, rr, _s in out):
             out.append(((ox, oy), r, s))
     return out
 
@@ -481,7 +482,7 @@ class CenterRectangleTool(SketchTool):
         self.load_given_boxes(self.boxes)
         cx, cy = center
         dx, dy = corner[0] - cx, corner[1] - cy
-        if abs(dx) < 1e-9 or abs(dy) < 1e-9 or self.too_small(center, corner):
+        if 2 * abs(dx) < DEGENERATE_LENGTH or 2 * abs(dy) < DEGENERATE_LENGTH or self.too_small(center, corner):  # its sides (decision 338)
             self.say(f"{self.label}: the corner must lie away from the centre in both directions")
             return False
         (x0, y0), (x1, y1) = (cx - dx, cy - dy), (cx + dx, cy + dy)

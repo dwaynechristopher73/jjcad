@@ -40,6 +40,7 @@ from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.arc_tools import FULL_TURN_MARGIN, TWO_PI, arc_through
 from jjcad.plugins.sketch.staged import StagedTool, length_angle_point, unit
 from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, X_AXIS, polar_degrees
+from jjcad.solver.backend import DEGENERATE_LENGTH
 
 Point2 = tuple[float, float]
 WIDTH = ValueField("width", "Width", "mm", "distance")
@@ -173,7 +174,7 @@ class _StraightSlotTool(_SlotTool):
         if found is None:
             return False
         (c1, c2), r, (top, bottom, cap1, cap2) = found
-        if self.too_small(c1, c2) or self.too_small(top[0], bottom[1]):
+        if self.too_small(c1, c2) or self.too_small(top[0], bottom[1]) or r < DEGENERATE_LENGTH:  # the end arcs' radius (decision 338)
             return False
         sketch = self.editor.sketch
         linetype = self.new_linetype
@@ -301,7 +302,7 @@ class _CurvedSlotTool(_SlotTool):
     def outline(self, cursor):
         found = self.path(None)
         r = self.half_width(cursor)
-        if found is None or r is None or r <= 1e-9 or r >= found[1] - 1e-9:
+        if found is None or r is None or r < DEGENERATE_LENGTH or r > found[1] - DEGENERATE_LENGTH:  # decision 338
             return None
         centre, radius, a0, a1, _first_is_start = found
         return found, r, curved_slot_outline(centre, radius, a0, a1, r)

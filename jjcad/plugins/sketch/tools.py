@@ -363,7 +363,7 @@ class SketchTool:
         if self.given is not None:  # an operation (item E5b): the window's 2-pixel rule at the zoom it passed
             if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327), closer
                 return math.dist(a, b) < DEGENERATE_LENGTH  # than the model's own limit, the solver's (decision 338)
-            return math.dist(a, b) < MIN_SIZE_PIXELS * self.mm_per_pixel()
+            return math.dist(a, b) < max(MIN_SIZE_PIXELS * self.mm_per_pixel(), DEGENERATE_LENGTH)  # never under the limit
         return math.dist(self.project(*a), self.project(*b)) < MIN_SIZE_PIXELS
 
     def changed(self) -> None:
@@ -1221,7 +1221,7 @@ class RectangleTool(SketchTool):
         self.corner_snap = corner_snap if self.corner_ref is None else None
         self.load_given_boxes(self.boxes)
         (x0, y0), (x1, y1) = corner, point
-        if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(corner, point):
+        if abs(x1 - x0) < DEGENERATE_LENGTH or abs(y1 - y0) < DEGENERATE_LENGTH or self.too_small(corner, point):  # decision 338
             self.say(f"{self.label}: the opposite corner must lie away from the first in both directions")
             return False
         sketch = self.editor.sketch

@@ -12,6 +12,7 @@ import pytest
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import Registry
 from jjcad.core.session import Session
+from jjcad.solver.backend import DEGENERATE_LENGTH
 
 
 @pytest.fixture(scope="module")
@@ -263,9 +264,38 @@ def test_with_no_scale_given_the_degenerate_limit_is_the_solvers_own(session):
     made is 2e-6 mm: the sketch's edge builder refuses a line under ``JOIN_TOLERANCE`` (1e-6 mm), so the decision's 2e-7
     mm passes this check and the solve and is refused when the sketch is rebuilt (S73, for the planner chat)."""
     error = refused(session, "sketch.line", {"points": [at(0, 0), at(5e-8, 0)]}, "command.params.invalid")
-    assert "Line: its two ends are too close together" in str(error)
+    assert "Line: its two ends are too close together" in error.message
+    tiny_zoom = {"points": [at(0, 0), at(5e-8, 0)], "scale": 1e-9}  # 2 pixels at 1e-9 mm a pixel fall under the limit
+    assert "too close together" in refused(session, "sketch.line", tiny_zoom, "command.params.invalid").message
     (line,) = run(session, "sketch.line", {"points": [at(0, 0), at(2e-6, 0)]})["added"]
     assert sketch_of(session).entities[line].type == "line"
+    # the limit held from both sides by a circle (its edge builder takes any radius the solve takes; S73)
+    error = refused(session, "sketch.circle", {"points": [at(0, 0), at(DEGENERATE_LENGTH / 2, 0)]}, "command.params.invalid")
+    assert "give a place on the circle away from its centre" in error.message
+    (circle,) = run(session, "sketch.circle", {"points": [at(0, 0), at(2 * DEGENERATE_LENGTH, 0)]})["added"]
+    assert sketch_of(session).entities[circle].radius == pytest.approx(2 * DEGENERATE_LENGTH)
+
+
+@pytest.mark.parametrize(("command", "points", "lines"), [
+    ("sketch.rectangle", [at(0, 0), at(10, 5e-8)], False),  # a side of 5e-8 mm
+    ("sketch.rectangle.center", [at(0, 0), at(5, 2.5e-8)], False),  # a side of 5e-8 mm
+    ("sketch.circle.2tangent", [at(5e-8, 5e-8)], True),  # a radius of 5e-8 mm
+    ("sketch.slot.3point_arc", [at(10, 0), at(-10, 0), at(0, 10), at(0, 10 + 5e-8)], False),  # a half-width of 5e-8 mm
+    ("sketch.slot", [at(0, 0), at(1, 0), at(1, 7.5e-8)], False),  # a width of 1.5e-7 mm: end arcs of radius 7.5e-8 mm
+    ("sketch.arc.tangent", [None, at(20, 1.5e-7)], False),  # a half turn on a chord of 1.5e-7 mm: a radius of 7.5e-8 mm
+])  # fmt: skip
+def test_with_no_scale_a_side_or_radius_under_the_limit_is_refused_by_the_operation_not_the_solve(session, command, points, lines):
+    """Decision 338 (review round 1 on `6c4771c`, a blocker and a major): every size a create operation checks with no
+    ``scale`` reads the solver's ``DEGENERATE_LENGTH``; a rectangle's side, a tangent circle's radius, a slot's half-width
+    or end arcs and a tangent arc's radius under it were passed to the solve, which refused them as
+    ``sketch.edit.unsolved``, saying nothing of their size."""
+    (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(20, 0)]})["added"]
+    params: dict = {"points": [{"joins": f"{a}.end"} if p is None else p for p in points]}
+    if lines:
+        (b,) = run(session, "sketch.line", {"points": [{"joins": f"{a}.start"}, at(0, 50)]})["added"]
+        params["lines"] = [a, b]
+    error = refused(session, command, params, "command.params.invalid")
+    assert error.message, error
 
 
 def test_spline_open_closed_and_leaving_a_line(session):
