@@ -1407,3 +1407,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 04:34 gate full: passed, 3150 passed in 1051.78 s, 17.6 min (run 20261117-043447639576-20680)
 - 2026-11-17 04:35 start E5b: reopened for a fix in session PP13
 - 2026-11-17 04:35 finding phase-2-5 E5b: Decision 338: a create operation given no scale called an entity degenerate only below DEGENERATE_MM (1e-9 mm), decision 327's figure; between it and the solver's DEGENERATE_LENGTH (1e-7 mm) the entity passed the size check and the solve refused it as sketch.edit.unsolved, a refusal that does not say what is wrong; the limit is now the solver's constant
+- 2026-11-17 04:50 gate quick: passed, 1493 passed in 748.82 s, 12.7 min (run 20261117-045025200420-26428)
+- 2026-11-17 05:08 gate full: passed, 3151 passed in 1049.88 s, 17.5 min (run 20261117-050819519396-3172)
+- 2026-11-17 05:27 gate quick: passed, 469 passed in 467.21 s, 8.0 min (run 20261117-052757268771-28952)
+- 2026-11-17 05:46 gate full: passed, 3157 passed in 1068.38 s, 17.8 min (run 20261117-054611777135-40152)
+- 2026-11-17 05:57 gate quick: passed, 133 passed in 76.42 s, 1.5 min (run 20261117-055741195034-23564)
+- 2026-11-17 06:15 gate full: passed, 3161 passed in 1051.05 s, 17.6 min (run 20261117-061538781484-3304)
+- 2026-11-17 06:21 pass E5b: fix 6c4771c, 313ffa2, 628dbbc; full 3161 passed in 1051.05 s at 628dbbc; reviewer: Decision 338's fix, three rounds (decision 323): round 1 on 6c4771c FINDINGS 1 blocker 2 majors 5 notes, fixed test first in 313ffa2 (S75); round 2 on 313ffa2 FINDINGS 1 blocker 1 major 5 notes, fixed test first in 628dbbc with two mutants of session.py killed (S76); round 3 on 628dbbc PASS, 3 notes answered (S77)
+- 2026-11-17 06:21 start M-R9: started in session PP13

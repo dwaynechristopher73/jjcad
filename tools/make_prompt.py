@@ -84,7 +84,9 @@ COMMITTED_REPORT = "docs/progress/reports/session-{{SESSION_LOWER}}-report.md"
 # Decisions 181 and 182, and the push gate's rule for main; the commands are the ones session AP1's merge ran.
 MERGE_BLOCK = (
     "MERGE (decision 182). Every item of {chunk} has passed. Run the chunk's whole hands-on script and "
-    "`python tools/handson_check.py --all` by real input, every view read (decision 181), then the hand-off above, but this hand-off "
+    "`python tools/handson_check.py --all` by real input, every view read (decision 181), and the deep steps by event (decision 333): "
+    "`python tools/nightly.py --only mutation,property,random,fuzz --since main`, each step's result in your report, a survivor or a "
+    "failure a finding fixed test first; then the hand-off above, but this hand-off "
     "makes no prompt: the merge comes after it and the next prompt is the planner chat's. With every step PASS and the closing commit's "
     "run green: `git checkout main`, `git pull --ff-only`, `git merge --ff-only {branch}`, "
     "`git push origin <the closing commit's full sha>:refs/heads/main`, then `main`'s own run green, read with "
@@ -95,7 +97,9 @@ MERGE_BLOCK = (
 MERGE_BLOCK_LAST = (
     "MERGE (decision 182). This prompt holds every open item of {chunk} as it was made. Once `python tools/items.py list` shows every "
     "item of {chunk} passed (the planner chat's edits may add some) and your context leaves room (decision 155), run the close-out here: the chunk's whole hands-on script and `python tools/handson_check.py --all` by real input, "
-    "every view read (decision 181), then the hand-off above, which makes no prompt. With every step PASS and the closing commit's run green: "
+    "every view read (decision 181), and the deep steps by event (decision 333): `python tools/nightly.py --only mutation,property,random,fuzz --since main`, "
+    "each step's result in your report, a survivor or a failure a finding fixed test first; then the hand-off above, which makes no prompt. "
+    "With every step PASS and the closing commit's run green: "
     "`git checkout main`, `git pull --ff-only`, `git merge --ff-only {branch}`, `git push origin <the closing commit's full sha>:refs/heads/main`, "
     "then `main`'s own run green, read with `python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. "
     "Any FAIL: no merge, the defect becomes an item, and that hand-off makes the next prompt. No room, or an item still open: hand "

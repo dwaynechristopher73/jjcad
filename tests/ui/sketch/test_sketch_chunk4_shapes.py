@@ -24,7 +24,6 @@ import math
 
 import pytest
 from PySide6.QtCore import QPoint, QRectF, QTimer, Qt
-from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtTest import QTest
 
 from tests.ui.sketch.conftest import (
@@ -38,6 +37,7 @@ from tests.ui.sketch.conftest import (
     has_colour_near,
     is_sketch_blue,
     key,
+    label_pixels,
     move_to,
     pixel,
     settle,
@@ -71,8 +71,8 @@ def lines_of(session) -> list:
 def pick_from_dropdown(qtbot, button, command_id: str) -> int:
     """Open a button's own dropdown (the app bar's Save and View buttons; a toolbar panel's tools are reached with
     ``toolbar_run``, chunk 6b item N22) with a real click on its arrow, or on the button where the whole of it opens
-    the menu, read the drawn entries off the screen, click ``command_id``'s entry; returns the drawn text pixels of
-    that entry."""
+    the menu, read the drawn entries off the screen, click ``command_id``'s entry; returns the bright pixels of that
+    entry's label, right of its icon (``label_pixels``, decision 329)."""
     menu, action = button.menu(), button.action(command_id)
     assert menu is not None and action is not None
     drawn: list[int] = []
@@ -82,18 +82,8 @@ def pick_from_dropdown(qtbot, button, command_id: str) -> int:
             QTimer.singleShot(50, choose)
             return
         QTest.qWait(150)
-        screen = menu.screen() or QGuiApplication.primaryScreen()
-        image = screen.grabWindow(menu.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
-        rect = menu.actionGeometry(action)
-        ratio = menu.devicePixelRatioF()
-        bright = 0
-        for x in range(rect.left(), rect.right(), 1):
-            for y in range(rect.top(), rect.bottom(), 1):
-                c = image.pixelColor(round(x * ratio), round(y * ratio))
-                if min(c.red(), c.green(), c.blue()) >= 150:
-                    bright += 1
-        drawn.append(bright)
-        qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=rect.center())
+        drawn.append(label_pixels(menu, action))
+        qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(action).center())
 
     QTimer.singleShot(150, choose)
     qtbot.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.rect().center() if button.menu_only else button.arrow_rect().center())

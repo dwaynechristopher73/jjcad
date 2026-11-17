@@ -185,9 +185,23 @@ def choose_in_list(qtbot, combo, text: str) -> None:
 
 # -- sketch helpers ------------------------------------------------------------------------
 
-# Decision 329: a drop-down entry's label is read from this many pixels right of its icon's column (the icon ends at
-# the row's column 16, the label starts at column 33: the margin sits between them).
+# Decision 329: a drop-down entry's label is read from this many pixels right of its icon's column (measured, the icon
+# fills the row's columns 1 to 15 and the label starts at column 33: the margin sits between them).
 LABEL_MARGIN_PX = 8
+
+
+def label_pixels(menu_widget, action) -> int:
+    """The bright pixels of ``action``'s label in an open menu, read off the screen: only the row's columns right of
+    its icon (the style's small icon, 16 px, drawn from the row's left edge) and the margin, so an icon or a highlight
+    alone counts nothing (decision 329: the whole row was read until then, and the icon alone passed a blank label)."""
+    screen = menu_widget.screen() or QGuiApplication.primaryScreen()
+    image = screen.grabWindow(menu_widget.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
+    rect, ratio = menu_widget.actionGeometry(action), menu_widget.devicePixelRatioF()
+    label_left = rect.left() + menu_widget.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize) + LABEL_MARGIN_PX
+    return sum(
+        1 for x in range(label_left, rect.right()) for y in range(rect.top(), rect.bottom())
+        if min(image.pixelColor(round(x * ratio), round(y * ratio)).getRgb()[:3]) >= 150
+    )
 
 
 def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bool = False) -> int:
@@ -210,16 +224,7 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
     failure: list[str] = []
 
     def bright(menu_widget) -> int:
-        screen = menu_widget.screen() or QGuiApplication.primaryScreen()
-        image = screen.grabWindow(menu_widget.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
-        rect, ratio = menu_widget.actionGeometry(action), menu_widget.devicePixelRatioF()
-        # The label's own columns: right of the icon (the style's small icon, 16 px, drawn from the row's left edge)
-        # and a margin; measured, the icon fills columns 1 to 15 of the row and the label starts at column 33.
-        label_left = rect.left() + menu_widget.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize) + LABEL_MARGIN_PX
-        return sum(
-            1 for x in range(label_left, rect.right()) for y in range(rect.top(), rect.bottom())
-            if min(image.pixelColor(round(x * ratio), round(y * ratio)).getRgb()[:3]) >= 150
-        )
+        return label_pixels(menu_widget, action)
 
     def choose() -> None:
         # Item M-R8: the drop-down is looked for every 10 ms from the click on (a fixed 150 ms first, then every 50 ms,
@@ -275,6 +280,7 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
     # a command the entry starts can rebuild its panel and delete the drop-down: a deleted drop-down is a closed one
     qtbot.waitUntil(lambda: (bool(drawn) or bool(failure)) and (not shiboken6.isValid(top) or not top.isVisible()), timeout=8000)
     assert not failure, failure[0]
+    print(f"toolbar_run: {command_id}'s label, {drawn[0]} bright pixel(s) right of its icon")  # the margin over a check's 20
     return drawn[0]
 
 

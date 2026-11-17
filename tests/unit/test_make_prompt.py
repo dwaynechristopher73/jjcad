@@ -305,6 +305,20 @@ def test_the_close_out_prompt_carries_decision_182s_merge_block(tmp_path):
     assert all(r.ok for r in rows), lint_prompt.table(rows)
 
 
+def test_both_merge_blocks_run_decision_333s_deep_steps_before_the_merge():
+    """Decision 333 (S71): a close-out runs the deep steps by event before its merge: mutation's wider net on every core
+    module changed since `main`, the deep property run, the random-order run and the importer fuzz, through
+    `tools/nightly.py`'s entry point by step, which keeps the session's mark; each step's result is in the report."""
+    for block in (make_prompt.MERGE_BLOCK, make_prompt.MERGE_BLOCK_LAST):
+        for words in (
+            "the deep steps by event (decision 333)",
+            "`python tools/nightly.py --only mutation,property,random,fuzz --since main`",
+            "each step's result in your report",
+        ):
+            assert words in block, words
+        assert block.index("decision 333") < block.index("`git checkout main`")
+
+
 def test_the_merge_block_goes_with_the_chunks_last_open_items(tmp_path):
     """Decision 218 (M-F; S14 had the close-out's prompt alone carry it): a prompt that holds every open item of its chunk
     carries decision 182's merge block, worded for the case: the close-out run here once the items pass and the context

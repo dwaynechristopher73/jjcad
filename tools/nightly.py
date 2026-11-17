@@ -1,6 +1,14 @@
 """The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night.
 
     python tools/nightly.py [--seeds N] [--only STEP[,STEP...]] [--dry-run]
+    python tools/nightly.py --only STEP[,STEP...] --since <commit>     (by event: a close-out, decision 333)
+    python tools/nightly.py --only mutation --lines-since <commit> [--item <id>]     (by event: an item, item M-R9)
+
+Since decision 333 the steps run by event, not by the clock: each when what it covers has changed or at a close-out,
+by the build session (the item routine's step 2a, the close-out's MERGE block). ``--since`` makes the mutation step
+take every ``jjcad/core`` module changed since that commit (the close-out's wider net) in place of the last 24 hours;
+``--lines-since`` runs only the item's step, ``tools/mutate_lines.py`` (the changed lines, one mutant a line). An event
+run keeps the session's mark (item M-L), which a night's run releases at its end.
 
 Run by a Claude Desktop scheduled task on this PC (local, while the PC is awake and the app is open; its prompt is in
 ``docs/testing/nightly-task.md``), from the repo root inside ``.venv``. The steps, in order:
@@ -167,6 +175,12 @@ def changed_core_modules(repo: Path, until: datetime) -> list[str]:
     return sorted({line.strip() for line in proc.stdout.splitlines() if line.strip().endswith(".py") and (repo / line.strip()).is_file()})
 
 
+def core_modules_since(repo: Path, ref: str) -> list[str]:
+    """The ``jjcad/core`` modules changed between ``ref`` and HEAD that still exist (a close-out's wider net)."""
+    proc = subprocess.run(["git", "diff", "--name-only", ref, "HEAD", "--", "jjcad/core"], cwd=repo, capture_output=True, text=True, check=True)
+    return sorted({line.strip() for line in proc.stdout.splitlines() if line.strip().endswith(".py") and (repo / line.strip()).is_file()})
+
+
 def run_mutmut(args: list[str], cwd: Path, timeout: float) -> tuple[int, str]:
     """``python -m mutmut <args>`` in the throwaway copy; UTF-8 so its legend's symbols print on Windows."""
     proc = subprocess.run(
@@ -227,9 +241,11 @@ def mutation_step(
     mutmut: Mutmut = run_mutmut,
     tests: list[str] | None = None,
     budget: float = STEP_TIMEOUT_S,
+    since: str | None = None,
 ) -> Step:
     if not modules:
-        return Step("mutation", "not run", "mutation: no jjcad/core module changed in the 24 hours before the run")
+        when = f"since {since}" if since else "in the 24 hours before the run"
+        return Step("mutation", "not run", f"mutation: no jjcad/core module changed {when}")
     listed = ", ".join(modules)
     if mutmut_version is None:
         return Step("mutation", "not run", f"mutation: mutmut is not installed; waiting: {listed}")
@@ -297,6 +313,7 @@ def run_night(
     until: datetime | None = None,
     mutmut: Mutmut = run_mutmut,
     mutation_tests: list[str] | None = None,
+    since: str | None = None,
 ) -> list[Step]:
     steps = []
     if "property" in only:
@@ -306,9 +323,14 @@ def run_night(
         env = {"JJCAD_RANDOM_ORDER_SEEDS": str(seeds), "JJCAD_RANDOM_ORDER_FIRST": str(block.start)}
         steps.append(pytest_step("random", [RANDOM_TEST], env, repo, night, runner, lock, f"random order, seeds {block.start} to {block.stop - 1}"))
     if "mutation" in only:
-        found = changed_core_modules(repo, until or datetime.now()) if modules is None else modules
+        if modules is not None:
+            found = modules
+        elif since:
+            found = core_modules_since(repo, since)
+        else:
+            found = changed_core_modules(repo, until or datetime.now())
         version = installed("mutmut") if mutmut_version == "?" else mutmut_version
-        steps.append(mutation_step(found, system or platform.system(), version, repo, night, mutmut, mutation_tests))
+        steps.append(mutation_step(found, system or platform.system(), version, repo, night, mutmut, mutation_tests, since=since))
     if "fuzz" in only:
         tests = fuzz_tests(repo)
         if tests:
@@ -369,12 +391,22 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     parser.add_argument("--seeds", type=int, default=DEFAULT_SEEDS)
     parser.add_argument("--only", default=",".join(STEPS), help="the steps to run, comma-separated: " + ", ".join(STEPS))
     parser.add_argument("--dry-run", action="store_true", help="print the steps and their inputs, run nothing")
+    parser.add_argument("--since", help="by event (decision 333): mutation takes the jjcad/core modules changed since this commit; the session's mark is kept")
+    parser.add_argument("--lines-since", help="by event (item M-R9): mutation on the jjcad/core lines changed since this commit, one mutant a line, and nothing else")
+    parser.add_argument("--item", default="item", help="with --lines-since: the item whose survivors' file (.gate/review/<item>-mutants.md) this writes")
     args = parser.parse_args(argv)
     only = tuple(s for s in args.only.split(",") if s)
     unknown = [s for s in only if s not in STEPS]
     if unknown:
         print(f"nightly: no step named {', '.join(unknown)}; the steps are {', '.join(STEPS)}")
         return 2
+    if args.lines_since:
+        if only != ("mutation",):
+            print("nightly: --lines-since runs the mutation step alone; give --only mutation")
+            return 2
+        import mutate_lines
+
+        return mutate_lines.main(["--base", args.lines_since, "--item", args.item], repo)
     started = datetime.now()
     day, night = started.date(), f"{started:%Y%m%d-%H%M%S}"
     if args.dry_run:
@@ -384,11 +416,12 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
             f"core modules changed in the 24 hours before now: {', '.join(changed_core_modules(repo, started)) or 'none'}; fuzz tests: {', '.join(fuzz_tests(repo)) or 'none'}"
         )
         return 0
-    print(f"nightly {day.isoformat()} started at {started:%H:%M}: {', '.join(only)}", flush=True)
+    print(f"nightly {day.isoformat()} started at {started:%H:%M}: {', '.join(only)}{f' (by event, since {args.since})' if args.since else ''}", flush=True)
     try:
-        return run_and_record(repo, started, day, night, args.seeds, only)
+        return run_and_record(repo, started, day, night, args.seeds, only, since=args.since)
     finally:
-        release_session_mark(repo)
+        if not args.since:  # an event run is the build session's own: its mark stays (item M-L)
+            release_session_mark(repo)
 
 
 def release_session_mark(repo: Path) -> None:
@@ -397,9 +430,9 @@ def release_session_mark(repo: Path) -> None:
         print(f"this nightly session's mark in {session_mark.MARKS.as_posix()} released (item M-L)", flush=True)
 
 
-def run_and_record(repo: Path, started: datetime, day: date, night: str, seeds: int, only: tuple[str, ...]) -> int:
+def run_and_record(repo: Path, started: datetime, day: date, night: str, seeds: int, only: tuple[str, ...], since: str | None = None) -> int:
     if wait_unlocked(repo, LOCK_WAIT_S):
-        steps = run_night(repo, night, day, seeds, only, until=started)
+        steps = run_night(repo, night, day, seeds, only, until=started, since=since)
     else:
         held = f"not run: a gate run held .gate/run.lock for the {LOCK_WAIT_S} s the night waits"
         steps = [Step(name, "not run", f"{name}: {held}") for name in only]

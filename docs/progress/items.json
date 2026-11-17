@@ -3967,7 +3967,7 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP11",
@@ -3982,22 +3982,25 @@
     "8e50383"
    ],
    "gate": {
-    "tree": "92badb6750c554f9efc2159d5f089d5e16eacc69",
+    "tree": "4204a28f0b91adf081fcd222c81fe90563fe6786",
     "full": {
-     "count": 3150,
-     "seconds": 1058.47,
-     "head": "a2ccc86",
-     "date": "2026-11-16T23:10:59"
+     "count": 3161,
+     "seconds": 1051.05,
+     "head": "628dbbc",
+     "date": "2026-11-17T06:15:38"
     }
    },
-   "reviewer": "Decision 327's fix a2ccc86, one round: FINDINGS, 0 blockers, 2 majors, 6 notes. Major 1 (the open point read through Session.execute, not the window: a Length typed under 2 pixels at the window's zoom makes nothing) fixed in f32bc22: S69 (d) corrected, the UI test that shows it, seen failing with too_small stubbed; a finding for the planner chat. Major 2 (nothing held that the window passes its zoom) fixed in f32bc22: the window test asserts the record's scale, seen failing with operate's zoom line stubbed. Notes: 2 taken (DEGENERATE_MM's comment, the scale description), 4 answered (S70).",
+   "reviewer": "Decision 338's fix, three rounds (decision 323): round 1 on 6c4771c FINDINGS 1 blocker 2 majors 5 notes, fixed test first in 313ffa2 (S75); round 2 on 313ffa2 FINDINGS 1 blocker 1 major 5 notes, fixed test first in 628dbbc with two mutants of session.py killed (S76); round 3 on 628dbbc PASS, 3 notes answered (S77)",
    "explore": "p2c1 whole by real input on 0e4460c: 10 PASS, 0 FAIL, 8 NEEDS-HUMAN (the Confirm rows), views 28 PASS, 0 FAIL, 0 NEW-VIEW; p2c4 whole: 17 PASS, 0 FAIL, 22 NEEDS-HUMAN, views 106 PASS, 0 FAIL, 0 NEW-VIEW (handson_out/p2c1 and p2c4 REPORT.md, 2026-11-16 17:54 and 18:04); the fixes after them change only a taken-back transaction's counters and words.",
    "passed": "2026-11-16",
    "rework": [
     "a2ccc86",
-    "f32bc22"
+    "f32bc22",
+    "6c4771c",
+    "313ffa2",
+    "628dbbc"
    ],
-   "fixed": "2026-11-16"
+   "fixed": "2026-11-17"
   },
   {
    "id": "M-R8",
@@ -4053,8 +4056,13 @@
    "chunk": "phase-2-5",
    "title": "The tests are shown able to fail",
    "spec": "docs/specs/phase-2-5.md#m-r9",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP13"
+   ],
+   "started": "2026-11-17",
+   "blocked_by": null
   },
   {
    "id": "M-R10",
