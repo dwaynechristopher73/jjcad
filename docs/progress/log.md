@@ -1439,3 +1439,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 10:46 answer Q18: decision Option 1 (decision 340): M-R4 is measured by the repository's own share, under 3 percent; built after E5f and E20, answered 2026-11-17 10:41
 - 2026-11-17 10:47 gate quick: passed, 13 passed in 10.93 s, 0.3 min (run 20261117-104737406023-38380)
 - 2026-11-17 10:49 start E5c: started in session PP14
+- 2026-11-17 11:36 gate quick: failed, 2540 passed in 917.95 s, 2 failed, 2532 passed in 911.13s (0:15:11), 15.5 min (run 20261117-113636233103-43940)
+- 2026-11-17 11:54 gate quick: passed, 2542 passed in 917.45 s, 15.5 min (run 20261117-115457455044-40772)
+- 2026-11-17 12:13 gate full: passed, 3193 passed in 1086.59 s, 18.1 min (run 20261117-121331354905-29120)
+- 2026-11-17 12:36 gate screen: passed, 770 passed in 735.27 s, 12.3 min (run 20261117-123612651283-17364)
+- 2026-11-17 12:44 gate quick: passed, 196 passed in 209.5 s, 3.7 min (run 20261117-124431014366-42852)
+- 2026-11-17 13:03 gate full: passed, 3196 passed in 1091.1 s, 18.2 min (run 20261117-130309469694-28996)
+- 2026-11-17 13:20 pass E5c: 74c7381, 7e1ee7f; full 3196 passed in 1091.1 s at 7e1ee7f; reviewer: One round on 74c7381: FINDINGS 0 blockers 2 majors 10 notes; both majors fixed test first in 7e1ee7f (the box's Name=value naming a dimension, Toggle Driving's refused words), no further round for a major's fix (decision 138); notes 1, 3 and 8 taken in 7e1ee7f, the rest answered (S88). Step 2a: 4 mutants on errors.py's 4 lines, 4 killed, 584.9 s

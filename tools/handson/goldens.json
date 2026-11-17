@@ -1672,7 +1672,7 @@
   "state_sha256": "5309bbe6e1f17a09d3817894f33d6fd40307ca27160536654d85cd5b8c44cd83"
  },
  "p2c3.step_02_dialog": {
-  "approved": "2026-11-10",
+  "approved": "2026-11-17",
   "capture": "region/1",
   "profile": {
    "device_pixel_ratio": 1.0,
@@ -1687,8 +1687,8 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "15c61e7fd279ed670b067503d98ab0ee51c746e5a121895dae624564774cae23",
-  "state_sha256": "f5d5dd736bc37e6cea4bfdfaf61ef42e769ea1139389b39d0457b3605e47a2a6"
+  "sha256": "d40afbb73fe09f2f2d22cd68f77498133d2d684519c27fdad1c3694f11560790",
+  "state_sha256": "f3d80a31e731ab98d8b79f7115e19901ffba2e13eff631193e8c1554e9b0f446"
  },
  "p2c3.step_02_driven_duplicate": {
   "approved": "2026-11-10",
@@ -1881,7 +1881,7 @@
   "state_sha256": "da8e8132097478bad68e198a1db9eaa41583c146dff554e6bd09c187b0e76046"
  },
  "p2c3.step_06_dialog": {
-  "approved": "2026-11-10",
+  "approved": "2026-11-17",
   "capture": "region/1",
   "profile": {
    "device_pixel_ratio": 1.0,
@@ -1896,8 +1896,8 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "1dafb37128b49647bc4d65c488699bbf74c2dbb896d28970ed1cdcadae5d5c05",
-  "state_sha256": "2326fdfaddd1b59e83ad4ec19887c155173da27c995935d7d183cf6bb81050ff"
+  "sha256": "40f7c1ae38bd9f899238a9ad7d82b58d128e3b2a95bd9eee94d0a2d81d8f306b",
+  "state_sha256": "110c5803b0ec37c95700e1bbd91a89ce79db04ec180c9dd3c1e3328fbef41cbd"
  },
  "p2c3.step_06_diameter_eight": {
   "approved": "2026-11-10",
