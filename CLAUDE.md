@@ -23,7 +23,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 | The golden images (review the candidates; approve a batch) | `python tools/golden.py review`, `python tools/golden.py promote <name> ...` (`--handson` for the hands-on views) |
 | Every chunk's hands-on script in one go | `python tools/handson_check.py --all` |
 | The side streams | `python tools/stream.py where`, `list`, `new <name>`, `merge <name>`, `rejoin <name>` |
-| The deep test steps (by event, decision 333) | `python tools/nightly.py` (`docs/testing/nightly-task.md`) |
+| The deep test steps (by event, decision 333) | `python tools/nightly.py --only <step>` (`property`, `random`, `mutation`, `fuzz`); an item's `python tools/nightly.py --only mutation --lines-since <base> --item <id>`; a close-out's `python tools/nightly.py --only mutation,property,random,fuzz --since main`; never with no `--only` (the whole night releases the session's mark) |
 | The scheduled build task's start check | `python tools/session_start.py` (GO or STOP in one line; `docs/testing/build-task.md`, decision 266) |
 | The report and the prompt checks | `python tools/verify_report.py <report.md> --branch <b>`, `python tools/lint_prompt.py <prompt.md>` |
 | Run the app | `python -m jjcad`; `--sample`; `<file.jjcad or .step>`; `--benchmark` (the one-million-triangle benchmark) |

@@ -112,8 +112,8 @@ def test_an_event_run_keeps_the_sessions_mark_and_a_close_out_takes_the_modules_
     released, seen = [], []
     monkeypatch.setattr(nightly, "release_session_mark", lambda repo: released.append(repo))
     monkeypatch.setattr(nightly, "run_and_record", lambda repo, *a, since=None: seen.append(since) or 0)
-    assert nightly.main(["--only", "mutation", "--since", base], repo=tmp_path) == 0
-    assert seen == [base] and not released  # the close-out's own session keeps its mark (item M-L)
+    assert nightly.main(["--only", "mutation", "--since", base], repo=tmp_path) == 0 and nightly.main(["--since", base], repo=tmp_path) == 0
+    assert seen == [base, base] and not released  # the close-out's own session keeps its mark (item M-L)
     assert nightly.main(["--only", "property"], repo=tmp_path) == 0 and nightly.main(["--only", "random"], repo=tmp_path) == 0
     assert not released  # step 2a's deep property and random-order runs, a build session's own (the review's blocker)
     assert nightly.main([], repo=tmp_path) == 0
@@ -142,6 +142,25 @@ def test_a_test_file_that_cannot_be_collected_in_the_copy_is_never_a_kill(tmp_pa
     result = mutate_lines.run(tmp_path, base, item="X7", tests=[A_TEST, broken], budget=600)
     assert [(m.line, m.outcome) for m in result.mutants] == [(1, "survived")], result.mutants  # no test reads NAME
     assert f"- `{broken}`" in (tmp_path / ".gate" / "review" / "X7-mutants.md").read_text(encoding="utf-8")
+
+
+def test_a_test_file_that_imports_a_tool_by_name_judges_in_the_mutant_runs_as_in_the_mapping(tmp_path):
+    """The mapping run and every mutant run share one environment (`tools/` on the path): a test file that imports a tool
+    by name collects in both, so a line it cannot judge survives rather than reading as killed by a collection error."""
+    tool_test = "tests/unit/test_a_tool.py"
+    base = repo_with_a_change(tmp_path, {MODULE: 'NAME = "scale"\n' + BEFORE, tool_test: "import routes\n\n\ndef test_routes():\n    assert routes\n"})
+    result = mutate_lines.run(tmp_path, base, item="X9", tests=[A_TEST, tool_test], budget=600)
+    assert [(m.line, m.outcome) for m in result.mutants] == [(1, "survived")], result.mutants  # no test reads NAME
+
+
+def test_a_module_first_imported_inside_a_test_is_judged_by_the_whole_set(tmp_path):
+    """A module imported lazily, first inside a test's body (as `jjcad/core`'s function-level imports do), runs its own
+    lines there: every later test leans on them, so a module-level line's mutant runs against the whole set."""
+    lazy = "tests/unit/test_lazy.py"
+    text = "def test_first():\n    import jjcad.core.scale  # noqa: F401\n\n\ndef test_second():\n    from jjcad.core.scale import NAME\n\n    assert NAME == 'scale'\n"
+    base = repo_with_a_change(tmp_path, {MODULE: 'NAME = "scale"\n' + BEFORE, lazy: text})
+    result = mutate_lines.run(tmp_path, base, item="X10", tests=[lazy], budget=600)
+    assert [(m.line, m.outcome) for m in result.mutants] == [(1, "killed")], result.mutants
 
 
 def test_a_line_run_in_a_module_fixtures_set_up_is_judged_by_the_whole_set(tmp_path):

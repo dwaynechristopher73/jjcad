@@ -9,7 +9,8 @@ by the build session (the item routine's step 2a, the close-out's MERGE block). 
 take every ``jjcad/core`` module changed since that commit (the close-out's wider net) in place of the last 24 hours;
 ``--lines-since`` runs only the item's step, ``tools/mutate_lines.py`` (the changed lines, one mutant a line). A run
 that names its steps (``--only``, ``--since``) is an event run, the build session's own, and keeps its mark (item M-L);
-only the whole night, every step with no ``--only``, a scheduled task's own session, releases its mark at its end.
+only the whole night, every step with no ``--only``, releases its mark at its end: the form of the scheduled task
+decision 333 retired, still on this PC (S79), whose session is its own. CLAUDE.md's row names only the event forms.
 
 Run by a Claude Desktop scheduled task on this PC (local, while the PC is awake and the app is open; its prompt is in
 ``docs/testing/nightly-task.md``), from the repo root inside ``.venv``. The steps, in order:

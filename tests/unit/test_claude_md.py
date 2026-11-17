@@ -44,6 +44,14 @@ def test_claude_md_is_under_200_lines():
     assert len(lines) < 200, f"CLAUDE.md has {len(lines)} lines"
 
 
+def test_the_deep_steps_row_names_only_the_runs_that_keep_the_sessions_mark():
+    """Item M-R9's round 2 (S79): `tools/nightly.py` with no `--only` is the whole night, which releases the mark of the
+    session that runs it; a build session reads its commands here, so this row names only the event forms."""
+    row = next(line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("| The deep test steps"))
+    commands = re.findall(r"`python tools/nightly\.py([^`]*)`", row)
+    assert commands and all("--only" in c for c in commands), row
+
+
 def test_the_invariants_block_is_the_charters_section_8_word_for_word():
     ours = claude_md_invariants((ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
     charter = charter_invariants((ROOT / "docs" / "research" / "jjcad-charter.md").read_text(encoding="utf-8"))
