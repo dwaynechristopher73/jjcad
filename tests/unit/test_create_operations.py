@@ -256,6 +256,18 @@ def test_with_no_scale_given_a_sub_millimetre_entity_is_made_and_only_a_degenera
     refused(session, command, {"points": points, "scale": 0.1}, "command.params.invalid")  # 2 pixels at 0.1 mm a pixel
 
 
+def test_with_no_scale_given_the_degenerate_limit_is_the_solvers_own(session):
+    """Decision 338: with no ``scale`` an entity is degenerate below the model's own limit, the solver's
+    ``DEGENERATE_LENGTH`` (1e-7 mm), and is refused with the operation's own words; decision 327's 1e-9 mm let a line
+    of 5e-8 mm through to the solve, which refused it as ``sketch.edit.unsolved``, saying nothing of its size. The line
+    made is 2e-6 mm: the sketch's edge builder refuses a line under ``JOIN_TOLERANCE`` (1e-6 mm), so the decision's 2e-7
+    mm passes this check and the solve and is refused when the sketch is rebuilt (S73, for the planner chat)."""
+    error = refused(session, "sketch.line", {"points": [at(0, 0), at(5e-8, 0)]}, "command.params.invalid")
+    assert "Line: its two ends are too close together" in str(error)
+    (line,) = run(session, "sketch.line", {"points": [at(0, 0), at(2e-6, 0)]})["added"]
+    assert sketch_of(session).entities[line].type == "line"
+
+
 def test_spline_open_closed_and_leaving_a_line(session):
     (a,) = run(session, "sketch.spline", {"points": [at(0, 0), at(10, 10), at(20, 0)]})["added"]
     assert sketch_of(session).entities[a].type == "spline"

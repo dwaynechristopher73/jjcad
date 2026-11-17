@@ -70,6 +70,7 @@ from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, 
 from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.snaps import finders as snap_finders
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
+from jjcad.solver.backend import DEGENERATE_LENGTH
 
 CLICK_SLOP = 3.0
 SNAP_PIXELS = POINT_PIXELS  # the press-drag tangent arc starts within this of the chain's end
@@ -84,8 +85,6 @@ POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
 EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
 HANDLE_PIXELS = 8.0  # a press this close to a tool's grip drags the grip (API 1.10; Fillet's radius handle, reference 6.1)
 GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel that place a typed value's text when an operation is given no zoom
-DEGENERATE_MM = 1e-9  # decision 327 (PP10's draft's figure): an operation given no zoom refuses an entity only below it;
-# the solver's own limit is DEGENERATE_LENGTH, 1e-7 mm, which refuses a smaller entity as sketch.edit.unsolved (S70)
 
 Point2 = tuple[float, float]
 
@@ -362,8 +361,8 @@ class SketchTool:
 
     def too_small(self, a, b) -> bool:
         if self.given is not None:  # an operation (item E5b): the window's 2-pixel rule at the zoom it passed
-            if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327)
-                return math.dist(a, b) < DEGENERATE_MM
+            if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327), closer
+                return math.dist(a, b) < DEGENERATE_LENGTH  # than the model's own limit, the solver's (decision 338)
             return math.dist(a, b) < MIN_SIZE_PIXELS * self.mm_per_pixel()
         return math.dist(self.project(*a), self.project(*b)) < MIN_SIZE_PIXELS
 

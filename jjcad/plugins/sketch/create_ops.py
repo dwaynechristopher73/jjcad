@@ -25,7 +25,7 @@ The entity is built by the tool's own code on an instance of the tool that has n
 makes is unchanged. ``scale`` is the zoom the window drew at, which it passes: there an entity under 2 pixels across is
 a stray click, too small to make, as the window refused it before. With no ``scale`` (a script, the AI server, a replay
 of a call that gave none) only an entity whose defining places coincide is refused, so a 0.05 mm line is made (decision
-327), and a typed value's dimension text stands 18 pixels off at ``GIVEN_SCALE``. The working copy of the open sketch is no
+327); they coincide closer than the solver's ``DEGENERATE_LENGTH`` (decision 338), and a typed value's dimension text stands 18 pixels off at ``GIVEN_SCALE``. The working copy of the open sketch is no
 undo step's: a transaction taken back (a preview, a failed batch) reads it again from the sketch's params
 (``Session.outside_undo``).
 """

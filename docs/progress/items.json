@@ -3967,11 +3967,12 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "passed",
+   "status": "in-progress",
    "route": "B",
    "sessions": [
     "PP11",
-    "PP12"
+    "PP12",
+    "PP13"
    ],
    "started": "2026-11-16",
    "blocked_by": null,
@@ -4302,6 +4303,12 @@
    "date": "2026-11-16",
    "item": "E5b",
    "text": "Decision 327 (the planner chat, 2026-11-16): an E5b create operation run with no scale took 0.1 mm a pixel from the parameter's default and refused an entity under 0.2 mm (a 0.05 mm line, a 0.1 mm circle, a 0.15 mm slot) that the window makes once zoomed in; escaped E5b's two review rounds, found by the planner chat reading S63 (a)."
+  },
+  {
+   "chunk": "phase-2-5",
+   "date": "2026-11-17",
+   "item": "E5b",
+   "text": "Decision 338: a create operation given no scale called an entity degenerate only below DEGENERATE_MM (1e-9 mm), decision 327's figure; between it and the solver's DEGENERATE_LENGTH (1e-7 mm) the entity passed the size check and the solve refused it as sketch.edit.unsolved, a refusal that does not say what is wrong; the limit is now the solver's constant"
   }
  ]
 }
