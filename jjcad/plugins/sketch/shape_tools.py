@@ -96,7 +96,7 @@ def two_tangent_circle(first, second, cursor: Point2, radius: float | None = Non
     if abs(det) < 1e-9:  # parallel: half the gap, centre on the midline under the cursor
         gap = abs(c2 * (1.0 if n1[0] * n2[0] + n1[1] * n2[1] > 0 else -1.0) - c1)
         r = gap / 2.0
-        if r < 1e-9:
+        if r < DEGENERATE_LENGTH:  # the model's own limit (decision 338)
             return None
         along = (-n1[1], n1[0])
         mid_offset = c1 + s1 * r

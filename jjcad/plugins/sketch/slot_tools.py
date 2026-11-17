@@ -322,7 +322,11 @@ class _CurvedSlotTool(_SlotTool):
         found = self.outline(self.points[3])
         if found is None:
             if self.path(None) is not None:
-                self.say("The slot is wider than its arc's radius allows; make it narrower")
+                r = self.half_width(self.points[3])
+                if r is not None and r < DEGENERATE_LENGTH:  # decision 338: too thin to be a slot at all
+                    self.say("The slot is too narrow to make; make it wider")
+                else:
+                    self.say("The slot is wider than its arc's radius allows; make it narrower")
             return False
         (centre, radius, a0, a1, first_is_start), w, arcs = found
         sketch = self.editor.sketch

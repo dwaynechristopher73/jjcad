@@ -6,6 +6,7 @@ canvas tool made them; the window's own tests (``tests/ui/sketch``) and the repl
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
@@ -276,26 +277,46 @@ def test_with_no_scale_given_the_degenerate_limit_is_the_solvers_own(session):
     assert sketch_of(session).entities[circle].radius == pytest.approx(2 * DEGENERATE_LENGTH)
 
 
-@pytest.mark.parametrize(("command", "points", "lines"), [
-    ("sketch.rectangle", [at(0, 0), at(10, 5e-8)], False),  # a side of 5e-8 mm
-    ("sketch.rectangle.center", [at(0, 0), at(5, 2.5e-8)], False),  # a side of 5e-8 mm
-    ("sketch.circle.2tangent", [at(5e-8, 5e-8)], True),  # a radius of 5e-8 mm
-    ("sketch.slot.3point_arc", [at(10, 0), at(-10, 0), at(0, 10), at(0, 10 + 5e-8)], False),  # a half-width of 5e-8 mm
-    ("sketch.slot", [at(0, 0), at(1, 0), at(1, 7.5e-8)], False),  # a width of 1.5e-7 mm: end arcs of radius 7.5e-8 mm
-    ("sketch.arc.tangent", [None, at(20, 1.5e-7)], False),  # a half turn on a chord of 1.5e-7 mm: a radius of 7.5e-8 mm
+LIMIT_GAP = 1.5e-7  # two parallel lines this far apart hold tangent circles of radius 7.5e-8 mm, under the limit
+
+
+@pytest.mark.parametrize(("command", "points", "more_lines", "words"), [
+    ("sketch.rectangle", [at(0, 0), at(10, 5e-8)], None, "away from the first in both directions"),  # a side of 5e-8 mm
+    ("sketch.rectangle.center", [at(0, 0), at(5, 2.5e-8)], None, "away from the centre in both directions"),  # a side of 5e-8 mm
+    ("sketch.circle.2tangent", [at(5e-8, 5e-8)], [((0, 0), (0, 50))], None),  # a radius of 5e-8 mm
+    ("sketch.circle.2tangent", [at(10, LIMIT_GAP / 2)], [((0, LIMIT_GAP), (20, LIMIT_GAP))], None),  # parallel: a radius of 7.5e-8 mm
+    ("sketch.circle.3tangent", [at(5, 0), at(5, LIMIT_GAP), at(10, 2)], [((0, LIMIT_GAP), (20, LIMIT_GAP)), ((10, -5), (10, 5))], None),
+    ("sketch.slot.3point_arc", [at(10, 0), at(-10, 0), at(0, 10), at(0, 10 + 5e-8)], None, "too narrow"),  # a half-width of 5e-8 mm
+    ("sketch.slot.3point_arc", [at(10, 0), at(-10, 0), at(0, 10), at(0, 5e-8)], None, "wider than its arc's radius allows"),  # an inner radius of 5e-8 mm
+    ("sketch.slot", [at(0, 0), at(1, 0), at(1, 7.5e-8)], None, None),  # a width of 1.5e-7 mm: end arcs of radius 7.5e-8 mm
+    ("sketch.arc.tangent", [None, at(20, LIMIT_GAP)], None, "the arc is too small to make"),  # a half turn on a 1.5e-7 mm chord
 ])  # fmt: skip
-def test_with_no_scale_a_side_or_radius_under_the_limit_is_refused_by_the_operation_not_the_solve(session, command, points, lines):
-    """Decision 338 (review round 1 on `6c4771c`, a blocker and a major): every size a create operation checks with no
-    ``scale`` reads the solver's ``DEGENERATE_LENGTH``; a rectangle's side, a tangent circle's radius, a slot's half-width
-    or end arcs and a tangent arc's radius under it were passed to the solve, which refused them as
-    ``sketch.edit.unsolved``, saying nothing of their size."""
+def test_with_no_scale_a_side_or_radius_under_the_limit_is_refused_by_the_operation_not_the_solve(session, command, points, more_lines, words):
+    """Decision 338 (review rounds 1 and 2 on `6c4771c` and `313ffa2`, a blocker each): every size a create operation
+    checks with no ``scale`` reads the solver's ``DEGENERATE_LENGTH``; a rectangle's side, a tangent circle's radius
+    (the two lines meeting or parallel, or three lines), a curved slot's half-width or inner radius, a straight slot's end
+    arcs and a tangent arc's radius under it were passed to the solve, which refused them as ``sketch.edit.unsolved``,
+    saying nothing of their size. ``words`` are the operation's own where they name the cause."""
     (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(20, 0)]})["added"]
     params: dict = {"points": [{"joins": f"{a}.end"} if p is None else p for p in points]}
-    if lines:
-        (b,) = run(session, "sketch.line", {"points": [{"joins": f"{a}.start"}, at(0, 50)]})["added"]
-        params["lines"] = [a, b]
+    if more_lines:
+        params["lines"] = [a, *(run(session, "sketch.line", {"points": [at(*p0), at(*p1)]})["added"][0] for p0, p1 in more_lines)]
     error = refused(session, command, params, "command.params.invalid")
-    assert error.message, error
+    assert error.message and (words is None or words in error.message), error
+
+
+def test_a_running_tools_own_placement_starts_no_command_and_a_run_with_values_does(session, monkeypatch):
+    """S63 (f), held headless since item M-R9's mutation step found `session.py`'s two lines unjudged (both mutants
+    survived the 20 headless tests that reach them, which run with no window): the window is told a command starts, so
+    it clears a message shown until the next command (decision 57), for a run with values and no tool running, never for
+    a running sketch tool handing its entity to its own command."""
+    started: list[str] = []
+    monkeypatch.setattr(session, "ui", SimpleNamespace(command_starting=started.append))
+    session.invoke("sketch.line", {"points": [at(0, 0), at(10, 0)]})
+    assert started == ["sketch.line"]
+    monkeypatch.setattr(session.active_sketch, "tool", object(), raising=False)  # a tool running in the window
+    session.invoke("sketch.line", {"points": [at(0, 10), at(10, 10)]})
+    assert started == ["sketch.line"] and len(sketch_of(session).entities) == 2  # placed, and no command started
 
 
 def test_spline_open_closed_and_leaving_a_line(session):
