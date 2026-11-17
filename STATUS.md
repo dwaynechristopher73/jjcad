@@ -291,7 +291,7 @@ Build session PP14 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | Step 0: decisions 340 to 342 and their edits; Q18 answered; M-R4 open again (S83) | `9784e3b` | quick (docs): 13 passed in 10.93 s; the record tests 148 passed in 76.15 s | 919 (44118720626), attempt 1, green, 2408 passed in 570.30 s, ui skipped |
 | E5c: the constraints and dimensions typed; S84 to S87 | `74c7381` | quick: 2542 passed in 917.45 s; the UI suite with the list's update: 770 passed in 741.03 s; full: 3193 passed in 1086.59 s; screen: 770 passed in 735.27 s | 920 (44131219175), attempt 1, green, 2423 passed in 571.86 s, ui skipped |
 | E5c: the review's round 1; S88 | `7e1ee7f` | quick: 196 passed in 209.5 s; full: 3196 passed in 1091.1 s | 921 (44140354848), attempt 1, green, 2424 passed in 540.98 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `944ae30` | full on its tree before the report's copy (`.gate/records`, tree `a4309ba`): 3196 passed in 1098.0 s; quick on the closing tree: 13 passed in 11.11 s (session PP15's setup) | 922 (44151423303), attempt 1, green, 3178 passed (headless 2424 in 535.04 s, ui 754: shard 1 253 in 587.72 s, shard 2 253 in 672.34 s, shard 3 248 in 644.5 s), read by session PP15 with `tools/run_count.py` |
 
 ## Next step
 

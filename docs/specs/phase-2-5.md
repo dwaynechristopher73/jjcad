@@ -151,6 +151,7 @@ Confirm rows number on from U116 in the project's one register, `docs/research/f
 | U126 | E4 | which commands ask first in Fusion's window: not surveyed | only what cannot be undone asks: today's unsaved-changes question and a recovery copy's delete |
 | U127 | E8 | whether Fusion's desktop MCP server can be started read-only: Autodesk's page is silent (added 2026-11-14, decision 301) | built: a start option, as Autodesk's Revit and AutoCAD servers |
 | U128 | E4 | what Fusion's export shows when the path names an existing file: not read (added 2026-11-14, decision 307) | the file dialog's own "replace it?" question (Windows' own save dialog) is the confirmation; off the window, refused with `permission.needs_person` unless allowed at the start |
+| U129 | E5c | a dimension cancelled at the over-constraint question: whether Fusion keeps or skips its d-number; no Autodesk source found (added 2026-11-17, decision 343) | A dimension cancelled at the over-constraint question uses no d-number (decision 343; no Autodesk source found). |
 
 | Departure or addition | Kind | Item |
 |---|---|---|
