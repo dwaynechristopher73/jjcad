@@ -240,6 +240,22 @@ def test_slots(session, command, points, extra, made):
     assert any(d.expr == "6" for d in sketch.dimensions.values())
 
 
+@pytest.mark.parametrize(("command", "points", "made", "degenerate"), [
+    ("sketch.line", [at(0, 0), at(0.05, 0)], ["line"], [at(1, 1), at(1, 1)]),
+    ("sketch.circle", [at(0, 0), at(0.05, 0)], ["circle"], [at(1, 1), at(1, 1)]),
+    ("sketch.slot", [at(0, 0), at(0.15, 0), at(0.15, 0.02)], ["line", "line", "arc", "arc", "line"], [at(1, 1), at(1, 1), at(1, 2)]),
+])  # fmt: skip
+def test_with_no_scale_given_a_sub_millimetre_entity_is_made_and_only_a_degenerate_one_is_refused(session, command, points, made, degenerate):
+    """Decision 327: a create operation run with no ``scale`` (a script, the AI server, a replay) refuses only an entity
+    whose defining places stand closer than the model's own limit; a 0.05 mm line, a circle 0.1 mm across and a slot
+    0.15 mm long are made. The 2-pixel rule is the window tool's: given the zoom it was drawn at, the operation still
+    refuses what the window's stray click would make."""
+    value = run(session, command, {"points": points})
+    assert [sketch_of(session).entities[i].type for i in value["added"]] == made
+    refused(session, command, {"points": degenerate}, "command.params.invalid")
+    refused(session, command, {"points": points, "scale": 0.1}, "command.params.invalid")  # 2 pixels at 0.1 mm a pixel
+
+
 def test_spline_open_closed_and_leaving_a_line(session):
     (a,) = run(session, "sketch.spline", {"points": [at(0, 0), at(10, 10), at(20, 0)]})["added"]
     assert sketch_of(session).entities[a].type == "spline"

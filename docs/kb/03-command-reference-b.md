@@ -230,7 +230,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Circle submenu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
-- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1263`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1266`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: Center Diameter Circle, C (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -561,7 +561,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
-- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:756`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
+- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:759`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
 - Fusion equivalent: Line, L (§5.1)
 - Label: **FUSION-REFERENCE §5.1**
 
@@ -721,7 +721,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Rectangle submenu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
-- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1115`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1118`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 2-Point Rectangle, R (§5.2; its constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**

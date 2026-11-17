@@ -3967,10 +3967,11 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "passed",
+   "status": "in-progress",
    "route": "B",
    "sessions": [
-    "PP11"
+    "PP11",
+    "PP12"
    ],
    "started": "2026-11-16",
    "blocked_by": null,
@@ -3997,21 +3998,47 @@
    "chunk": "phase-2-5",
    "title": "Where the gate's time goes",
    "spec": "docs/specs/phase-2-5.md#m-r8",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP12"
    ],
    "started": "2026-11-16",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "aca419a",
+    "b548864",
+    "e4eedb6"
+   ],
+   "gate": {
+    "tree": "0447b327f1afd748341cba7fc34d354eff58f3e7",
+    "full": {
+     "count": 3146,
+     "seconds": 1061.39,
+     "head": "b548864",
+     "date": "2026-11-16T22:04:15"
+    }
+   },
+   "reviewer": "FINDINGS, 0 blockers, 1 major: the hosted tables in docs/testing/gate-time.md gave headless tests the window's cause and showed 0.00 for phases pytest did not list; fixed in e4eedb6 (causes from the code, an unlisted phase -, two runner pauses named). 9 notes: 4 taken in e4eedb6 (screen-run count, the hosted headless spread, the docstrings and toolbar_run comment, M12's citation), the minutes after filled; 5 answered in the report (the quick gate's list, the 150 ms read, the seven label checks with no teeth S67 (b), the narrow no-path test, the unguarded finish write).",
+   "passed": "2026-11-16"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R4",
    "spec": "docs/specs/phase-2-5.md#m-r4",
-   "status": "todo",
+   "status": "blocked",
    "title": "A lighter start",
-   "route": "B"
+   "route": "B",
+   "sessions": [
+    "PP12"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": [
+    "Q17"
+   ],
+   "questions": [
+    "Q17"
+   ]
   },
   {
    "id": "E5c",
@@ -4238,6 +4265,12 @@
    "date": "2026-11-16",
    "item": "E5a",
    "text": "E5a passed (PP9) with a blocker in its last fix 25db9c6, read by no reviewer: a preview of Create, Edit or Finish Sketch no longer opened or left the sketch, so a previewed batch differed from its commit; found by decision 323's round 3 (PP10), fixed test first in ab75438 (S60)"
+  },
+  {
+   "chunk": "phase-2-5",
+   "date": "2026-11-16",
+   "item": "E5b",
+   "text": "Decision 327 (the planner chat, 2026-11-16): an E5b create operation run with no scale took 0.1 mm a pixel from the parameter's default and refused an entity under 0.2 mm (a 0.05 mm line, a 0.1 mm circle, a 0.15 mm slot) that the window makes once zoomed in; escaped E5b's two review rounds, found by the planner chat reading S63 (a)."
   }
  ]
 }

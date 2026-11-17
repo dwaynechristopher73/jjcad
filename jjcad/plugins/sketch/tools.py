@@ -83,7 +83,8 @@ INFERENCE_KEEP = 4  # the inference set keeps the last few points and curves
 POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
 EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
 HANDLE_PIXELS = 8.0  # a press this close to a tool's grip drags the grip (API 1.10; Fillet's radius handle, reference 6.1)
-GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel an operation run with no window takes when it is given no zoom
+GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel that place a typed value's text when an operation is given no zoom
+DEGENERATE_MM = 1e-9  # decision 327: the model's own limit, under which an operation given no zoom refuses an entity
 
 Point2 = tuple[float, float]
 
@@ -359,7 +360,9 @@ class SketchTool:
         return self.press_pos is not None and math.dist(self.press_pos, event.xy) <= CLICK_SLOP
 
     def too_small(self, a, b) -> bool:
-        if self.given is not None:  # the same rule at the zoom the operation was given (item E5b)
+        if self.given is not None:  # an operation (item E5b): the window's 2-pixel rule at the zoom it passed
+            if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327)
+                return math.dist(a, b) < DEGENERATE_MM
             return math.dist(a, b) < MIN_SIZE_PIXELS * self.mm_per_pixel()
         return math.dist(self.project(*a), self.project(*b)) < MIN_SIZE_PIXELS
 

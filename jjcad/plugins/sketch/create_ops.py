@@ -22,8 +22,10 @@ A place is where a click landed and what it landed on:
 
 The entity is built by the tool's own code on an instance of the tool that has no view and is never put on the canvas
 (``SketchTool.given`` holds the values; each tool's ``build_given``): the same arithmetic as before, so what each tool
-makes is unchanged. ``scale`` is the zoom the tool's rules read: a typed value's dimension text stands 18 pixels off
-the geometry, and an entity under 2 pixels across is too small to make. The working copy of the open sketch is no
+makes is unchanged. ``scale`` is the zoom the window drew at, which it passes: there an entity under 2 pixels across is
+a stray click, too small to make, as the window refused it before. With no ``scale`` (a script, the AI server, a replay
+of a call that gave none) only an entity whose defining places coincide is refused, so a 0.05 mm line is made (decision
+327), and a typed value's dimension text stands 18 pixels off at ``GIVEN_SCALE``. The working copy of the open sketch is no
 undo step's: a transaction taken back (a preview, a failed batch) reads it again from the sketch's params
 (``Session.outside_undo``).
 """
@@ -100,8 +102,8 @@ def _params(points: str, values: dict[str, Any] | None = None, linetype: bool = 
             "description": "The linetype of the new geometry (the palette's Linetype).",
         }
     properties["scale"] = {
-        "type": "number", "minimum": 1e-09, "default": GIVEN_SCALE,
-        "description": "Millimetres per screen pixel where it is drawn (the window passes its zoom): a typed value's dimension text stands 18 pixels off the geometry, and an entity under 2 pixels across is too small to make.",
+        "type": "number", "minimum": 1e-09,
+        "description": f"Millimetres per screen pixel where the window drew it (the window passes its zoom): there an entity under 2 pixels across is a stray click, too small to make, and a typed value's dimension text stands 18 pixels off the geometry. Left out, only an entity whose places coincide is refused (decision 327) and the text stands 18 pixels off at {GIVEN_SCALE} mm a pixel.",
     }  # fmt: skip
     return {"type": "object", "properties": properties, "required": ["points"], "additionalProperties": False}
 
