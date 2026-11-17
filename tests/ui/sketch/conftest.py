@@ -324,6 +324,32 @@ def start_sketch_on_xy(qtbot, canvas, session, zoom: float = TOOL_ZOOM):
     return editor(session)
 
 
+def typed(session, command: str, params: dict) -> dict:
+    """A test's own setup as one typed step (Phase 2.5 item E5d): through the command's ``execute``, so the
+    replay-parity check replays it with no window, where geometry built on the editor and committed is a step made
+    outside ``execute`` and leaves the test not compared. Returns the operation's result."""
+    result = session.execute(command, params)
+    assert result.ok, result.error
+    return result.value
+
+
+def typed_line(session, a, b, linetype: str = "normal") -> str:
+    """A line from ``a`` to ``b`` (sketch millimetres), as ``sketch.add_line`` makes it: its id."""
+    return typed(session, "sketch.line", {"points": [{"at": [float(a[0]), float(a[1])]}, {"at": [float(b[0]), float(b[1])]}], "linetype": linetype})["added"][0]
+
+
+def typed_circle(session, centre, radius: float) -> str:
+    """A circle at ``centre`` of ``radius``, as ``sketch.add_circle`` makes it: its id."""
+    x, y = float(centre[0]), float(centre[1])
+    return typed(session, "sketch.circle", {"points": [{"at": [x, y]}, {"at": [x + float(radius), y]}]})["added"][0]
+
+
+def typed_rectangle(session, x: float, y: float, w: float, h: float) -> list[str]:
+    """The 2-Point Rectangle from (x, y) to (x + w, y + h): what ``tests.unit.sketch.conftest.rectangle`` builds on the
+    editor (L1 bottom, L2 right, L3 top, L4 left, badge-less corner joints, H and V), the same ids, as one typed step."""
+    return typed(session, "sketch.rectangle", {"points": [{"at": [float(x), float(y)]}, {"at": [float(x + w), float(y + h)]}]})["added"]
+
+
 def draw_lines(qtbot, canvas, session, points: list[tuple[float, float]], end_with_escape: bool = True, window=None) -> None:
     key(qtbot, window or canvas.window(), Qt.Key.Key_L)
     for x, y in points:

@@ -16,6 +16,9 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
+    typed,
+    typed_circle,
+    typed_line,
     at,
     click,
     drag,
@@ -42,9 +45,9 @@ def is_marker_cyan(rgb) -> bool:
 
 
 def add_lines(ed, lines) -> None:
+    """The lines, each a typed step (item E5d)."""
     for a, b in lines:
-        ed.sketch.add_line(a, b)
-    ed.commit("Test geometry")
+        typed_line(ed.session, a, b)
 
 
 def blue_or_red(rgb) -> bool:
@@ -84,7 +87,8 @@ def test_trim_highlights_and_removes_the_hovered_piece_of_an_arc_drawn_either_wa
     centre, r = (0.0, -7.5), 20.0
     a0, a1 = math.radians(30), math.radians(150)
     ed.sketch.add_arc(centre, r, a1, a0) if way == "clockwise" else ed.sketch.add_arc(centre, r, a0, a1)
-    add_lines(ed, [((0, -17.5), (0, 22.5))])  # crossing the arc's top at (0, 12.5)
+    ed.sketch.add_line((0, -17.5), (0, 22.5))  # crossing the arc's top at (0, 12.5)
+    ed.commit("Test geometry")  # built on the editor: an arc stored turning right has no typed form here (S89)
     settle(qtbot, canvas, 3)
 
     def on_arc(degrees: float) -> tuple[float, float]:
@@ -155,8 +159,7 @@ def test_a_trimmed_end_shows_the_coincident_badge_where_a_user_made_one_shows_it
     ed = start_sketch_on_xy(qtbot, canvas, session)
     add_lines(ed, [((-40, 2.5), (-5, 2.5)), ((-30, -7.5), (-10, 12.5)),  # L1 crossing the slanted L2 at (-20, 2.5)
                    ((5, 2.5), (20, 2.5)), ((10, -7.5), (30, 12.5))])  # L3 ending on the slanted L4 at (20, 2.5)
-    user = ed.sketch.add_constraint("coincident", ["L3.end", "L4"]).id  # the user's point-on-curve coincident
-    ed.commit("Test coincident")
+    user = typed(session, "sketch.constraint.coincident", {"refs": ["L3.end", "L4"]})["added"][0]  # the user's point-on-curve coincident
     move_to(canvas, at(canvas, session, -30, 30))
     settle(qtbot, canvas, 3)
     offset = badge_centre(window, user) - at(canvas, session, 20, 2.5)  # where the user's badge sits from its point
@@ -176,9 +179,8 @@ def test_a_trimmed_end_shows_the_coincident_badge_where_a_user_made_one_shows_it
 
 def test_break_on_a_crossed_circle_shows_the_split_points_and_gives_two_arcs(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((2.5, 2.5), 15)
-    ed.sketch.add_line((-27.5, 2.5), (32.5, 2.5))
-    ed.commit("Test geometry")
+    typed_circle(session, (2.5, 2.5), 15)  # a typed step (item E5d)
+    typed_line(session, (-27.5, 2.5), (32.5, 2.5))
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.break")
     QApplication.instance().processEvents()

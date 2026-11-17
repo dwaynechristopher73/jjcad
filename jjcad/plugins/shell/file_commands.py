@@ -466,6 +466,8 @@ def execute_delete(ctx, params: dict) -> dict:
     editor = session.active_sketch
     sketch = editor.sketch
     items = list(dict.fromkeys(str(i) for i in params["items"]))
+    if not items:  # as the other operations' empty lists (the review's note)
+        raise coded(SketchError(DELETE_NEEDS_SKETCH_SELECTION), "command.params.invalid", params=("items",))
     for item in items:
         if not editor.is_selectable(item):
             raise coded(SketchError(f"There is nothing called {item} in this sketch"), "handle.gone", params=("items",), ids=(item,))

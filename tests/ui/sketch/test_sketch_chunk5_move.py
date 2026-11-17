@@ -13,12 +13,29 @@ from PySide6.QtWidgets import QApplication, QFormLayout
 
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
-from tests.ui.sketch.conftest import LEFT, at, click, drag, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, pixel, settle, start_sketch_on_xy
+from jjcad.plugins.sketch.pattern_tools import pattern_params
+from tests.ui.sketch.conftest import (
+    LEFT,
+    at,
+    click,
+    drag,
+    full_status,
+    grab_canvas,
+    has_colour_near,
+    is_sketch_blue,
+    key,
+    move_to,
+    pixel,
+    settle,
+    start_sketch_on_xy,
+    typed,
+    typed_circle,
+    typed_rectangle,
+)
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
 from tests.unit.sketch.cases._make_chunk5_move_cases import straight_slot
-from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_pattern import rect
 
 NONE = Qt.KeyboardModifier.NoModifier
@@ -67,8 +84,7 @@ def press_drag(qtbot, canvas, start: QPoint, points: list[QPoint]) -> None:
 
 def test_create_copy_of_a_rectangle_by_a_drag_of_the_x_arrow_by_real_input_leaves_the_original_and_draws_the_copy(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Test geometry")
+    typed_rectangle(session, *RECT)  # a typed step (item E5d)
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_M)  # Move/Copy's key (reference 11; departure 40's alias is M too)
     assert ed.tool_id == "move"
@@ -268,9 +284,8 @@ def test_a_refused_free_move_of_a_lone_pattern_copy_stands_its_arrows_and_ring_a
     every move type (decision 89). The preview was never drawn, but the manipulator stood displaced and its ring's grip
     turned; the arrows and the grip stand back at the held hub, the grip 45 degrees round, as before any move."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-30.0, 0.0), 4.0)
-    ed.commit("Test geometry")
-    assert ed.pattern("rectangular", ["C1"], rect(q1=2, q2=1, d1=15.0, d2=15.0)), ed.message
+    typed_circle(session, (-30.0, 0.0), 4.0)  # a typed step (item E5d)
+    typed(session, "sketch.pattern.rectangular", pattern_params(["C1"], rect(q1=2, q2=1, d1=15.0, d2=15.0), None))
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_M)
     click(qtbot, canvas, at(canvas, session, -15.0 + 4.0, 0.0))
@@ -310,8 +325,7 @@ def test_a_press_on_the_x_arrow_moved_2_px_leaves_the_move_and_6_px_drags_it(win
     Zoomed out a step further than the other tests: at their zoom on a 450 px canvas the X arrow's tip, 60 px from the
     hub, stands 4 px from the rectangle's right side, and the click the press is counted as picks that side."""
     ed = start_sketch_on_xy(qtbot, canvas, session, zoom=0.4)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Test geometry")
+    typed_rectangle(session, *RECT)  # a typed step (item E5d)
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_M)
     for m in side_mids(*RECT):

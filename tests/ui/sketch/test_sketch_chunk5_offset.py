@@ -13,6 +13,8 @@ from PySide6.QtWidgets import QApplication
 from jjcad.core.sketch.badges import badge_rects
 from jjcad.core.sketch.model import SketchError
 from tests.ui.sketch.conftest import (
+    typed_line,
+    typed_rectangle,
     LEFT,
     at,
     click,
@@ -31,7 +33,6 @@ from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
-from tests.unit.sketch.conftest import rectangle
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 CORNERS = ((-30, -12.5), (30, -12.5), (30, 17.5), (-30, 17.5))  # the 60 x 30 test rectangle
@@ -50,8 +51,7 @@ def offset_dialog(window):
 def start_offset(window, canvas, session, qtbot):
     """A 60 x 30 rectangle from (-30, -12.5), then O (reference 11): the dialog opens and the tool waits for a curve."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test rectangle")
+    typed_rectangle(session, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left: a typed step (item E5d)
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_O)
     QApplication.instance().processEvents()
@@ -196,9 +196,8 @@ def test_a_click_on_the_distance_grip_over_another_curve_picks_that_curve(window
     10 typed with the cursor below puts the grip on the lower one; a click on the grip picks the lower line, drawn
     selected. Before the fix the release only let the grip go and the upper line stayed picked."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-30.0, 2.5), (30.0, 2.5))  # L1
-    ed.sketch.add_line((-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
-    ed.commit("Test geometry")
+    typed_line(session, (-30.0, 2.5), (30.0, 2.5))  # L1, a typed step (item E5d)
+    typed_line(session, (-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_O)
     QApplication.instance().processEvents()
@@ -235,9 +234,8 @@ def test_a_press_on_the_distance_grip_moved_2_px_is_a_click_that_picks_and_6_px_
     a grip was held went to the grip, so the 2 px changed the distance before the click picked."""
     none = Qt.KeyboardModifier.NoModifier
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-30.0, 2.5), (30.0, 2.5))  # L1
-    ed.sketch.add_line((-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
-    ed.commit("Test geometry")
+    typed_line(session, (-30.0, 2.5), (30.0, 2.5))  # L1, a typed step (item E5d)
+    typed_line(session, (-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_O)
     QApplication.instance().processEvents()

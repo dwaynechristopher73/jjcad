@@ -13,6 +13,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from tests.ui.sketch.conftest import (
+    typed_rectangle,
     LEFT,
     arc_point,
     at,
@@ -32,7 +33,6 @@ from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import open_boxes
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, is_box_background, type_text
-from tests.unit.sketch.conftest import rectangle
 
 AWAY = (-45.0, 30.0)  # a cursor place off every curve
 
@@ -45,8 +45,7 @@ def is_grip_amber(rgb) -> bool:
 def start_fillet(window, canvas, session, qtbot):
     """A 60 x 30 rectangle from (-30, -12.5), then the Modify panel's Fillet button (it has no key, reference 11)."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test rectangle")
+    typed_rectangle(session, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left: a typed step (item E5d)
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.fillet")
     QApplication.instance().processEvents()

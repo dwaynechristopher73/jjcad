@@ -133,7 +133,7 @@
     "additionalProperties": false,
     "properties": {
      "items": {
-      "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions.",
+      "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions; an end or centre (L1.end), a profile or the sketch origin cannot go on its own and is refused.",
       "items": {
        "format": "handle",
        "kinds": [
@@ -5570,7 +5570,7 @@
       "type": "array"
      },
      "pattern": {
-      "description": "A pattern to change (its badge): its settings are those given, the rest kept; items are then not needed.",
+      "description": "A pattern to change (its badge): the settings given replace its own, the rest kept (a direction given is taken whole: its line left out, the sketch's axis); items are then not needed.",
       "format": "handle",
       "kinds": [
        "constraint"
@@ -5761,7 +5761,7 @@
       "type": "array"
      },
      "pattern": {
-      "description": "A pattern to change (its badge): its settings are those given, the rest kept; items are then not needed.",
+      "description": "A pattern to change (its badge): the settings given replace its own, the rest kept (a direction given is taken whole: its line left out, the sketch's axis); items are then not needed.",
       "format": "handle",
       "kinds": [
        "constraint"

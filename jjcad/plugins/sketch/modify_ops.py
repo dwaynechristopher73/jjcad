@@ -135,7 +135,7 @@ PATTERN = {
     "type": "string",
     "format": "handle",
     "kinds": ["constraint"],
-    "description": "A pattern to change (its badge): its settings are those given, the rest kept; items are then not needed.",
+    "description": "A pattern to change (its badge): the settings given replace its own, the rest kept (a direction given is taken whole: its line left out, the sketch's axis); items are then not needed.",
 }
 RECTANGULAR_PARAMS = _object(
     {
@@ -242,11 +242,25 @@ def _constraint(sketch: Any, given: Any, name: str, kind: str) -> str:
     return constraint_id
 
 
-def _pick(sketch: Any, given: dict[str, Any], name: str) -> tuple[str, tuple[float, float]]:
+def _curve(sketch: Any, given: Any, name: str, words: Any = None) -> str:
+    """A curve of the sketch, what Trim, Break and Fillet pick: ``handle.gone`` for a name not in it, and an entity
+    that is not a curve (a point, a text) ``command.params.invalid`` with ``words(sketch, id)`` or plain ones, never a
+    fault (the review's major 1)."""
+    from jjcad.core.sketch import geometry2d as g2
+
+    curve = _entity(sketch, given, name)
+    entity = sketch.entities[curve]
+    if not g2.is_trimmable(entity):
+        why = words(sketch, curve) if words is not None else ""
+        raise _empty(name, why or f"{curve} is a {g2._noun(entity)}, not a curve: pick a line, an arc, a circle, an ellipse or a spline")
+    return curve
+
+
+def _pick(sketch: Any, given: dict[str, Any], name: str, words: Any = None) -> tuple[str, tuple[float, float]]:
     """A curve and a place on it, the place taken to the curve's nearest point (as the tool's click is)."""
     from jjcad.plugins.sketch.modify_tools import _foot
 
-    curve = _entity(sketch, given["curve"], name)
+    curve = _curve(sketch, given["curve"], name, words)
     foot = _foot(sketch.entities[curve], (float(given["at"][0]), float(given["at"][1])))
     return curve, (float(foot[0]), float(foot[1]))
 
@@ -311,7 +325,7 @@ def execute_extend(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any
 def execute_break(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     """Break (reference 6.4): each curve split where other curves cross it; one undo step for the set."""
     editor = ctx.session.active_sketch
-    curves = list(dict.fromkeys(_entities(editor.sketch, params["curves"], "curves")))
+    curves = list(dict.fromkeys(_curve(editor.sketch, curve, "curves") for curve in params["curves"]))
     if not curves:
         raise _empty("curves", "Pick the curve to break")
     before = _ids(editor.sketch)
@@ -323,7 +337,9 @@ def execute_fillet(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any
     """Fillet (reference 6.1): the corner between the two curves rounded at the radius, its radius dimension's text
     18 pixels outside the arc at the zoom given."""
     editor = ctx.session.active_sketch
-    first, second = _pick(editor.sketch, params["first"], "first"), _pick(editor.sketch, params["second"], "second")
+    from jjcad.core.sketch.modify import fillet_pick_refusal  # the tool's own words for a pick that is not a curve
+
+    first, second = _pick(editor.sketch, params["first"], "first", fillet_pick_refusal), _pick(editor.sketch, params["second"], "second", fillet_pick_refusal)
     radius, expr = _length(editor, params["radius"], "radius")
     before = _ids(editor.sketch)
     _working_copy_way_back(ctx.session, editor)

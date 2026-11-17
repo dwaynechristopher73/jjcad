@@ -98,6 +98,19 @@ def test_trim_removes_the_piece_picked_and_a_stroke_trims_several_in_one_step(se
     assert d in sketch_of(session).entities
 
 
+def test_trim_fillet_and_break_refuse_what_is_not_a_curve_with_its_words(session):
+    """The review's major 1: a sketch point or a text named where a curve goes is refused with a code and plain words,
+    never a fault; Fillet's are its tool's own (``fillet_pick_refusal``)."""
+    a = line(session, (0, 0), (20, 0))
+    (point,) = run(session, "sketch.point", {"points": [{"at": [5, 5]}]})["added"]
+    refused(session, "sketch.trim", {"picks": [{"curve": point, "at": [5, 5]}]}, "command.params.invalid")
+    error = refused(
+        session, "sketch.fillet", {"first": {"curve": point, "at": [5, 5]}, "second": {"curve": a, "at": [1, 0]}, "radius": 1.0}, "command.params.invalid"
+    )
+    assert error.message == "A point cannot be filleted; pick two curves" and error.params == ("first",), error
+    assert refused(session, "sketch.break", {"curves": [a, point]}, "command.params.invalid").params == ("curves",)
+
+
 def test_extend_takes_the_end_to_the_next_curve(session):
     a, b = line(session, (0, 0), (10, 0)), line(session, (20, -10), (20, 10))
     value = run(session, "sketch.extend", {"curve": a, "end": "end"})
@@ -237,8 +250,13 @@ def test_delete_takes_the_items_with_their_constraints_and_keeps_the_rest_select
     value = run(session, "edit.delete", {"items": [a]})
     assert a in value["removed"] and not types(sketch_of(session), "parallel") and editor.selection == [b]
     refused(session, "edit.delete", {"items": ["L42"]}, "handle.gone")
+    refused(session, "edit.delete", {"items": []}, "command.params.invalid")
     refused(session, "edit.delete", {"items": ["origin"]}, "sketch.refused")
     refused(session, "edit.delete", {"items": [f"{b}.end"]}, "sketch.refused")
+    ring = circle(session, (40, 40), 5)  # a closed curve bounds a profile, which is not deleted on its own
+    profile = next(i for i in editor.region_ids if ring in i)
+    error = refused(session, "edit.delete", {"items": [f"profile:{profile}"]}, "sketch.refused")
+    assert error.message.startswith("A profile is the space between curves"), error.message
     assert session.execute("sketch.finish", {}).ok
     outside = session.execute("edit.delete", {"items": [b]})
     assert not outside.ok and outside.error.code == "command.unavailable", outside.error

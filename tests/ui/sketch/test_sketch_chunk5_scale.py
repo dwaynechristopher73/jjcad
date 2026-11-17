@@ -10,12 +10,11 @@ import math
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QFormLayout
 
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed_line, typed_rectangle
 from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
-from tests.unit.sketch.conftest import rectangle
 
 CORNER = (-30.0, -20.0)  # the square's bottom-left corner, the point scaled about
 SIDE = 20.0
@@ -33,8 +32,7 @@ def mids(side: float):
 
 def test_scale_a_square_by_2_about_its_corner_by_real_input_draws_it_twice_the_size_and_closes_the_dialog(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test geometry")
+    typed_rectangle(session, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 bottom, L2 right, L3 top, L4 left: a typed step (item E5d)
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)
     assert all(has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1) for m in mids(SIDE))
@@ -83,9 +81,8 @@ def test_a_click_on_the_factor_grip_over_another_curve_adds_that_curve_to_the_en
     grip on the far corner's image (10, 20), where a fifth line crosses; with the Entities selector active, a click on
     the grip adds that line, drawn selected. Before the fix the release only let the grip go."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4
-    ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
-    ed.commit("Test geometry")
+    typed_rectangle(session, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4, a typed step (item E5d)
+    typed_line(session, (4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.scale")
     QApplication.instance().processEvents()
@@ -128,9 +125,8 @@ def test_a_press_on_the_factor_grip_moved_2_px_is_a_click_that_picks_and_6_px_dr
     while the grip was held went to the grip."""
     none = Qt.KeyboardModifier.NoModifier
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4
-    ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
-    ed.commit("Test geometry")
+    typed_rectangle(session, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4, a typed step (item E5d)
+    typed_line(session, (4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.scale")
     QApplication.instance().processEvents()

@@ -52,7 +52,7 @@ DELETE_PARAMS = _object(
         "items": {
             "type": "array",
             "items": {"type": "string", "format": "handle", "kinds": ["entity", "constraint", "dimension"]},
-            "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions.",
+            "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions; an end or centre (L1.end), a profile or the sketch origin cannot go on its own and is refused.",
         }
     },
     ["items"],

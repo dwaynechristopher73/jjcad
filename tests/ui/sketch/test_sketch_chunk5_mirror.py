@@ -8,7 +8,7 @@ from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import badge_rects
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed_line
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter
 
 LINES = (((-25.0, -15.0), (-10.0, -15.0)), ((-25.0, -5.0), (-12.5, 5.0)), ((-20.0, 10.0), (-7.5, 15.0)))  # L1 to L3
@@ -21,9 +21,8 @@ def middle(a, b):
 def test_three_lines_mirrored_about_a_vertical_construction_line_by_real_input_show_the_copies_and_their_symmetry_badges(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
     for a, b in LINES:
-        ed.sketch.add_line(a, b)
-    ed.sketch.add_line((0.0, -22.5), (0.0, 22.5), linetype="construction")  # L4, the mirror line
-    ed.commit("Test geometry")
+        typed_line(session, a, b)  # a typed step (item E5d)
+    typed_line(session, (0.0, -22.5), (0.0, 22.5), linetype="construction")  # L4, the mirror line
     settle(qtbot, canvas, 3)
     mirrored = [middle((-a[0], a[1]), (-b[0], b[1])) for a, b in LINES]
     image, ratio = grab_canvas(window, canvas)
@@ -97,9 +96,8 @@ def test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_n
     is drawn pressed with the theme's accent, as a checked toolbar button is, and an inactive one is not. Mirror's
     Objects selector is active when the dialog opens; a click on Mirror Line makes that one active. The verdicts are
     screen grabs over each selector, polled (KB B8). Before the fix a checked selector drew as an unchecked one."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-25.0, -15.0), (-10.0, -15.0))
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_line(session, (-25.0, -15.0), (-10.0, -15.0))  # a typed step (item E5d)
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.mirror")
     QApplication.instance().processEvents()

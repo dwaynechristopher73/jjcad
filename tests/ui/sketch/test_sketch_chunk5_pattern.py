@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from jjcad.core.sketch.badges import badge_rects
 from jjcad.core.sketch.pattern import members
 from tests.ui.sketch.conftest import (
+    typed_circle,
     LEFT,
     at,
     click,
@@ -58,8 +59,7 @@ def retype(qtbot, field, text: str) -> None:
 
 def test_a_3_x_2_rectangular_pattern_of_a_circle_by_real_input_shows_six_circles_and_one_badge_and_undo_and_redo_take_all_six(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(SEED, RADIUS)  # C1
-    ed.commit("Test geometry")
+    typed_circle(session, SEED, RADIUS)  # C1, a typed step (item E5d)
     settle(qtbot, canvas, 3)
     copies = [(SEED[0] + i * 20.0, SEED[1] + j * 15.0) for j in (0, 1) for i in (0, 1, 2) if (i, j) != (0, 0)]
     image, ratio = grab_canvas(window, canvas)
@@ -116,8 +116,7 @@ def test_a_3_x_2_rectangular_pattern_of_a_circle_by_real_input_shows_six_circles
 
 def test_a_check_box_unticks_one_copy_and_the_badges_double_click_reopens_the_dialog_to_edit_the_pattern(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(SEED, RADIUS)
-    ed.commit("Test geometry")
+    typed_circle(session, SEED, RADIUS)  # a typed step (item E5d)
     settle(qtbot, canvas, 3)
     ed.set_selection(["C1"])  # selected before the tool starts: the Objects
     toolbar_run(qtbot, window, "sketch.pattern.rectangular")
@@ -172,8 +171,7 @@ def test_copies_closer_than_a_check_box_still_show_through_the_boxes_and_every_t
     box filled its square with the theme's background and the copies under the block of boxes were gone."""
     seed, radius = (-25.0, -10.0), 2.0
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(seed, radius)  # C1
-    ed.commit("Test geometry")
+    typed_circle(session, seed, radius)  # C1, a typed step (item E5d)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, seed[0] + radius, seed[1]))  # C1 selected before the tool: the Objects
     assert ed.selection == ["C1"]
@@ -214,8 +212,7 @@ def test_copies_closer_than_a_check_box_still_show_through_the_boxes_and_every_t
 def test_a_circular_pattern_of_six_about_the_origin_by_real_input_shows_six_circles_and_the_badge_at_the_origin(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
     centre0 = (22.0, 0.0)
-    ed.sketch.add_circle(centre0, RADIUS)  # C1
-    ed.commit("Test geometry")
+    typed_circle(session, centre0, RADIUS)  # C1, a typed step (item E5d)
     settle(qtbot, canvas, 3)
     copies = [(22.0 * math.cos(k * math.pi / 3), 22.0 * math.sin(k * math.pi / 3)) for k in range(1, 6)]
     toolbar_run(qtbot, window, "sketch.pattern.circular")
