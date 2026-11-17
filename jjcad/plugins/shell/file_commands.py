@@ -16,6 +16,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overwrites, plain_words
+from jjcad.core.errors import INTERNAL, KERNEL
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImportJob
 from jjcad.kernel.step import is_step_path
@@ -433,10 +434,60 @@ def can_delete(session: Session):
 
 
 def delete(session: Session) -> None:
-    if session.mode == "sketch" and session.active_sketch is not None:
-        session.active_sketch.delete_selection()
-        return
-    raise RuntimeError(DELETE_LATER)
+    """Delete's collector (Phase 2.5 item E5d): the sketch's selection handed to the typed operation; a refusal's words
+    stay in the status bar until the next command (decision 60), as the sketch's own did."""
+    editor = session.active_sketch
+    if session.mode != "sketch" or editor is None:
+        raise RuntimeError(DELETE_LATER)
+    try:
+        session.invoke("edit.delete", {"items": list(editor.selection)})
+    except CommandRefused as exc:
+        if exc.error.code in (INTERNAL, KERNEL):
+            raise
+        editor.message = exc.error.message
+        editor.notify("message")
+
+
+def can_delete_given(session: Session, params: dict | None = None):
+    """Delete's availability: from a button or a key (no values) the selection's (``can_delete``); with values, only
+    that a sketch is being edited, the values being judged by the operation (item E5d)."""
+    if params is None:
+        return can_delete(session)
+    return True if session.mode == "sketch" and session.active_sketch is not None else DELETE_LATER
+
+
+def execute_delete(ctx, params: dict) -> dict:
+    """Delete (reference 6.8; U22): the items go from the sketch being edited, an entity with its constraints and
+    dimensions, one undo step; an id that is not in the sketch is ``handle.gone``, what cannot go on its own (an end, the
+    origin, a profile) ``sketch.refused``. A refused delete leaves the working copy and its words as they were."""
+    from jjcad.core.sketch.model import SketchError
+
+    session = ctx.session
+    editor = session.active_sketch
+    sketch = editor.sketch
+    items = list(dict.fromkeys(str(i) for i in params["items"]))
+    for item in items:
+        if not editor.is_selectable(item):
+            raise coded(SketchError(f"There is nothing called {item} in this sketch"), "handle.gone", params=("items",), ids=(item,))
+    message, words = editor.message, editor.tool_words
+
+    def put_back() -> None:  # the working copy is no undo step's: a transaction taken back reads it again (item E5b)
+        if editor.feature in session.document.features:
+            editor.revert()
+        editor.message, editor.tool_words = message, words
+        editor.notify("message")
+
+    session.outside_undo(put_back, design=False)
+    before, saved = [*sketch.entities, *sketch.constraints, *sketch.dimensions], editor.feature.params
+    try:
+        editor.delete_selection(items)
+    except SketchError as exc:
+        raise coded(exc, "sketch.refused", params=("items",)) from None
+    if editor.feature.params is saved:  # the commit was refused: the solve would not take it
+        raise coded(SketchError(editor.message or "The delete was refused"), "sketch.edit.unsolved")
+    after = editor.sketch
+    kept = {*after.entities, *after.constraints, *after.dimensions}
+    return {"sketch": editor.name, "removed": [i for i in before if i not in kept], "message": editor.message}
 
 
 def show_search(session: Session) -> None:

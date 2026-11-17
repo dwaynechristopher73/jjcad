@@ -95,9 +95,11 @@ class ShellPlugin(Plugin):
             tooltip="Run the last command again", enabled=file_commands.can_repeat,
             dynamic_label=file_commands.repeat_label, repeatable=False,
         )
+        # Item E5d: a typed operation in the sketch being edited; the selection is its collector (``collects``)
         ctx.register_command(
             "edit.delete", "Delete", file_commands.delete, "Edit", icon="trash",
-            tooltip="Delete the selection", shortcut="Del", enabled=file_commands.can_delete, repeatable=False,
+            tooltip="Delete the selection", shortcut="Del", enabled=file_commands.can_delete_given, repeatable=False,
+            execute=file_commands.execute_delete,
         )
         ctx.register_marking_menu_item("n", "edit.repeat")
         ctx.register_marking_menu_item("e", "edit.redo")

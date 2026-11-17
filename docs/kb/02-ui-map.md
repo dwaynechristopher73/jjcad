@@ -434,14 +434,14 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:654`) |
 | Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:666`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:406`) |
-| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:484`) |
-| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:455`) |
-| Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:629`) |
-| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:625`) |
+| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:496`) |
+| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:456`) |
+| Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:647`) |
+| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:643`) |
 | Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:278`) |
 | Setup Curvature Display | `sketch.spline.comb_setup` | sketch | `comb_dialog` (`jjcad/plugins/sketch/comb_dialog.py:154`) |
-| Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:346`) |
-| Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:350`) |
+| Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:357`) |
+| Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:361`) |
 | Grid Settings | `view.grid_settings` | viewer | `grid_dialog` (`jjcad/plugins/viewer/grid_settings.py:142`) |
 <!-- kb:generated end:command-dialogs -->
 

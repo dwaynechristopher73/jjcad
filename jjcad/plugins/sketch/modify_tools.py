@@ -30,7 +30,9 @@ G).
   marker); a click splits it there (6.4); Shift-click adds curves to a
   set that the next plain click (or Enter) breaks with it.
 
-Refusals are the editor's plain messages (U20, U45, departure 41).
+Refusals are the editor's plain messages (U20, U45, departure 41). Since
+Phase 2.5 item E5d each tool is its command's collector: what it picked
+goes to the typed operation (``modify_ops``) through ``run_typed``.
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.hittest import PICK_PIXELS, hit_test, pick, pick_kinds
 from jjcad.core.sketch.model import ORIGIN, Arc, EllipseArc
 from jjcad.core.sketch.value_boxes import ValueField
-from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool
+from jjcad.plugins.sketch.tools import SketchTool, pick_param
 
 
 def _curve_kinds(sketch) -> tuple[str, ...]:
@@ -190,7 +192,9 @@ class FilletTool(_ModifyTool):
         first = self.first
         if self.second is None:
             self._clear()  # a pair filleted at once with the carried radius (U35): the next pair is picked afresh either way
-        if self.editor.fillet(first, second, radius, expr, text_gap=DIMENSION_GAP_PIXELS * self.mm_per_pixel()):
+        # the typed operation (item E5d): the typed text when there is one, which becomes the dimension's expression
+        made = self.run_typed({"first": pick_param(first), "second": pick_param(second), "radius": expr.strip() or float(radius), "scale": self.mm_per_pixel()})
+        if made is not None:
             self.carried = (radius, expr)
             self._clear()
         # refused: a pending pair keeps its curves and its Radius box, as for a zero radius (U49: only Esc drops it)
@@ -306,13 +310,13 @@ class TrimTool(_ModifyTool):
         if was_drag:
             picks, self.stroke, self.stroke_plans = self.stroke, [], []
             if picks:
-                self.editor.trim(picks)
+                self.run_typed({"picks": [pick_param(p) for p in picks]})
         elif self.plan is not None:
             plan, self.plan = self.plan, None
             if plan.refusal:
                 self.say(plan.refusal)
             else:
-                self.editor.trim([(plan.entity_id, self.plan_point)])
+                self.run_typed({"picks": [pick_param((plan.entity_id, self.plan_point))]})
         self.changed()
         return True
 
@@ -366,7 +370,7 @@ class ExtendTool(_ModifyTool):
             if plan.refusal:
                 self.say(plan.refusal)
             else:
-                self.editor.extend(plan.entity_id, plan.role)
+                self.run_typed({"curve": plan.entity_id, "end": plan.role})
         self.changed()
         return True
 
@@ -417,7 +421,7 @@ class BreakTool(_ModifyTool):
         self.editor.set_selection([])
         self.editor.set_hover(None)
         self.hovered = None
-        self.editor.break_at(curves)
+        self.run_typed({"curves": curves})
         self.changed()
         return True
 
@@ -431,7 +435,7 @@ class BreakTool(_ModifyTool):
         """Enter: a set picked with Shift is broken, then the tool ends."""
         curves = [i for i in self.editor.selection if i in self.editor.sketch.entities]
         if curves:
-            self.editor.break_at(curves)
+            self.run_typed({"curves": curves})
         self.editor.set_selection([])
         self.editor.set_hover(None)
         self.hovered = None

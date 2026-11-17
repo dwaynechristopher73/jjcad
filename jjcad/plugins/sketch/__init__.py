@@ -28,7 +28,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -46,7 +46,7 @@ from jjcad.plugins.sketch.shape_tools import (
     TwoPointCircleTool,
     TwoTangentCircleTool,
 )
-from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
+from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool, say_refusal
 from jjcad.plugins.sketch.records import RECORDS
 from jjcad.solver.backend import create_backend
 
@@ -309,17 +309,35 @@ def accept(session: Session) -> None:
 
 
 def delete_coincident(session: Session) -> None:
-    """Right-click Delete Coincident on a chain joint (reference 6.8, 14.9)."""
+    """Right-click Delete Coincident on a chain joint (reference 6.8, 14.9); the collector (item E5d): the selected
+    point handed to the typed operation."""
     if session.mode != "sketch" or session.active_sketch is None:
         raise SketchError(NOT_IN_SKETCH)
-    session.active_sketch.delete_coincident()
+    points = [i for i in session.active_sketch.selection if "." in i]
+    if len(points) != 1:
+        raise coded(SketchError("Select one point whose coincident you want to delete"), "command.unavailable")
+    say_refusal(session, "sketch.delete_coincident", {"point": points[0]})
 
 
 def toggle_construction(session: Session) -> None:
-    """X: Normal / Construction on the selection (reference 2.4)."""
+    """X: Normal / Construction on the selection (reference 2.4); the collector (item E5d): the selected entities handed
+    to the typed operation, none flipping the linetype for new geometry."""
     if session.mode != "sketch" or session.active_sketch is None:
         raise SketchError(NOT_IN_SKETCH)
-    session.active_sketch.toggle_construction()
+    editor = session.active_sketch
+    say_refusal(session, "sketch.toggle_construction", {"items": [i for i in editor.selection if i in editor.sketch.entities]})
+
+
+def _given(check):
+    """An ``enabled`` check that reads the selection, for a command typed in item E5d: started from a button, a key or
+    the right-click list (no values) it judges the selection; run on given values, only that a sketch is being edited,
+    the operation judging the values (``CommandSpec.availability`` hands them in)."""
+
+    def when(session: Session, params: dict | None = None):
+        return check(session) if params is None else in_sketch(session)
+
+    when.__name__ = f"given_{getattr(check, '__name__', 'check')}"
+    return when
 
 
 PALETTE_OUTSIDE_SKETCH = "The Sketch Palette shows inside a sketch: create or edit a sketch first"
@@ -665,14 +683,17 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.spline", "Fit Point Spline", _tool_command("spline"), "Sketch", icon="sketch-spline", tooltip="Draw a spline through points; click its start to close it or the green check to finish, Enter ends",
                              execute=create_ops.operation("sketch.spline"))
         ctx.register_sketch_tool("spline", "sketch.spline", spline_tools.SplineTool)
-        ctx.register_command("sketch.spline.insert_fit_point", "Insert Fit Point", _tool_command("spline_insert"), "Sketch", hidden=True, repeatable=False, enabled=spline_tools.has_one_spline)
+        ctx.register_command("sketch.spline.insert_fit_point", "Insert Fit Point", _tool_command("spline_insert"), "Sketch", hidden=True, repeatable=False, enabled=_given(spline_tools.has_one_spline),
+                             execute=modify_ops.execute_insert_fit_point)
         ctx.register_sketch_tool("spline_insert", "sketch.spline.insert_fit_point", spline_tools.InsertFitPointTool)
-        ctx.register_command("sketch.spline.open_close", "Close Spline", spline_tools.open_close_spline, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.open_close_label)
+        ctx.register_command("sketch.spline.open_close", "Close Spline", spline_tools.open_close_spline, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.open_close_label,
+                             execute=modify_ops.execute_open_close)
         ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False)
         # Setup Curvature Display (chunk 6b item N17): opened by Toggle Curvature Display turning a comb on
         ctx.register_command(comb_dialog.COMMAND, comb_dialog.TITLE, comb_dialog.comb_setup, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(comb_dialog.COMMAND, comb_dialog.comb_dialog)
-        ctx.register_command("sketch.spline.curvature_handle", "Activate Curvature Handle", spline_tools.curvature_handle, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.curvature_handle_label)
+        ctx.register_command("sketch.spline.curvature_handle", "Activate Curvature Handle", spline_tools.curvature_handle, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.curvature_handle_label,
+                             execute=modify_ops.execute_curvature_handle)
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Text (chunk 4 item 12; reference 5.11): the tool places the frame, the dialog sits in the
         # Command panel; Edit Text and Explode Text on a selected text's right-click list.
@@ -681,9 +702,11 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("text", "sketch.text", text_tools.TextTool)
         ctx.register_command(text_tools.NEW_DIALOG, "Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(text_tools.NEW_DIALOG, text_tools.new_dialog)
-        ctx.register_command(text_tools.EDIT_DIALOG, "Edit Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
+        ctx.register_command(text_tools.EDIT_DIALOG, "Edit Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, enabled=_given(text_tools.has_one_text),
+                             execute=modify_ops.execute_edit_text)  # the dialog collects; its OK runs the edit (item E5d)
         ctx.register_command_dialog(text_tools.EDIT_DIALOG, text_tools.edit_dialog)
-        ctx.register_command("sketch.text.explode", "Explode Text", text_tools.explode, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
+        ctx.register_command("sketch.text.explode", "Explode Text", text_tools.explode, "Sketch", hidden=True, repeatable=False, enabled=_given(text_tools.has_one_text),
+                             execute=modify_ops.execute_explode_text)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
         ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D",
@@ -729,9 +752,11 @@ class SketchPlugin(Plugin):
         # Dimension types (API 1.8): the six built-in types registered like an add-on's (rule 2).
         for spec in BUILTIN_DIMENSION_SPECS:
             ctx.register_sketch_dimension(spec.type, spec)
-        ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=can_delete_coincident, repeatable=False)
+        ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=_given(can_delete_coincident), repeatable=False,
+                             execute=modify_ops.execute_delete_coincident)
         ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False)
-        ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False,
+                             execute=modify_ops.execute_toggle_construction)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
         ctx.add_to_panel("solid.create", "sketch.create", 0)
         # The contextual Sketch tab, shown alone while a sketch is open.
@@ -759,7 +784,7 @@ class SketchPlugin(Plugin):
         # Mirror, then the patterns, then Sketch Dimension (reference 7; chunk 5 items 6 and 7): one-shot dialogs
         # in the Command panel (departure 42)
         ctx.register_command("sketch.mirror", "Mirror", _tool_command("mirror"), "Sketch", icon="sketch-mirror",
-                             tooltip="Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint")
+                             tooltip="Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint", execute=modify_ops.execute_mirror)
         ctx.register_sketch_tool("mirror", "sketch.mirror", mirror_tools.MirrorTool)
         ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(mirror_tools.DIALOG, mirror_tools.mirror_dialog)
@@ -767,13 +792,15 @@ class SketchPlugin(Plugin):
         # Rectangular Pattern and Circular Pattern (chunk 5 item 7; reference 7): one-shot dialogs in the Command panel
         # with the copies tied to the seed by a pattern constraint; a double-click on the badge reopens the dialog (U38)
         ctx.register_command("sketch.pattern.rectangular", "Rectangular Pattern", _tool_command("pattern.rectangular"), "Sketch", icon="sketch-pattern-rectangular",
-                             tooltip="Copy objects along one or two directions, each copy tied to the original by a pattern constraint")
+                             tooltip="Copy objects along one or two directions, each copy tied to the original by a pattern constraint",
+                             execute=modify_ops.pattern_operation("rectangular"))
         ctx.register_sketch_tool("pattern.rectangular", "sketch.pattern.rectangular", pattern_tools.RectangularPatternTool)
         ctx.register_command(pattern_tools.RECT_DIALOG, "Rectangular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(pattern_tools.RECT_DIALOG, pattern_tools.rectangular_dialog)
         ctx.add_to_panel("sketch.create", "sketch.pattern.rectangular", 12, on_row=False)  # after Circular Pattern, as the help lists them
         ctx.register_command("sketch.pattern.circular", "Circular Pattern", _tool_command("pattern.circular"), "Sketch", icon="sketch-pattern-circular",
-                             tooltip="Copy objects round a centre point, each copy tied to the original by a pattern constraint")
+                             tooltip="Copy objects round a centre point, each copy tied to the original by a pattern constraint",
+                             execute=modify_ops.pattern_operation("circular"))
         ctx.register_sketch_tool("pattern.circular", "sketch.pattern.circular", pattern_tools.CircularPatternTool)
         ctx.register_command(pattern_tools.CIRC_DIALOG, "Circular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(pattern_tools.CIRC_DIALOG, pattern_tools.circular_dialog)
@@ -786,36 +813,40 @@ class SketchPlugin(Plugin):
         # The modify tools (chunk 5, reference 6): Fillet, Trim, Extend, Break, Offset, Scale, Move/Copy, then
         # Change Parameters at the end; Fillet, Trim, Extend and Break repeat until Enter or Esc (U20, U35).
         ctx.register_command("sketch.fillet", "Fillet", _tool_command("fillet"), "Sketch", icon="sketch-fillet",
-                             tooltip="Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair")
+                             tooltip="Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair",
+                             execute=modify_ops.execute_fillet)
         ctx.register_sketch_tool("fillet", "sketch.fillet", FilletTool)
         ctx.register_command("sketch.trim", "Trim", _tool_command("trim"), "Sketch", icon="sketch-trim", shortcut="T",
-                             tooltip="Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces")
+                             tooltip="Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces", execute=modify_ops.execute_trim)
         ctx.register_sketch_tool("trim", "sketch.trim", TrimTool)
         ctx.register_command("sketch.extend", "Extend", _tool_command("extend"), "Sketch", icon="sketch-extend",
-                             tooltip="Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on")
+                             tooltip="Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on", execute=modify_ops.execute_extend)
         ctx.register_sketch_tool("extend", "sketch.extend", ExtendTool)
         ctx.register_command("sketch.break", "Break", _tool_command("break"), "Sketch", icon="sketch-break",
-                             tooltip="Split a curve where other curves cross it; Shift-click to add more curves")
+                             tooltip="Split a curve where other curves cross it; Shift-click to add more curves", execute=modify_ops.execute_break)
         ctx.register_sketch_tool("break", "sketch.break", BreakTool)
         # Offset (chunk 5 item 5; reference 6.5, 11): key O, a one-shot dialog in the Command panel (departure 42)
         ctx.register_command("sketch.offset", "Offset", _tool_command("offset"), "Sketch", icon="sketch-offset", shortcut="O",
-                             tooltip="Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK")
+                             tooltip="Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK",
+                             execute=modify_ops.execute_offset)
         ctx.register_sketch_tool("offset", "sketch.offset", offset_tools.OffsetTool)
         ctx.register_command(offset_tools.DIALOG, "Offset", offset_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(offset_tools.DIALOG, offset_tools.offset_dialog)
         ctx.register_command("sketch.offset.add_dimension", "Add Offset Dimension", offset_tools.add_offset_dimension, "Sketch", hidden=True, repeatable=False,
-                             enabled=offset_tools.has_offset_badge, tooltip="Put a deleted offset dimension back on the selected offset badge")
+                             enabled=_given(offset_tools.has_offset_badge), tooltip="Put a deleted offset dimension back on the selected offset badge",
+                             execute=modify_ops.execute_add_offset_dimension)
         # Scale (chunk 5 item 8; reference 6.6; U21, U39): a one-shot dialog in the Command panel (departure 42), the
         # sketch origin pickable as its Point (P20), the factor typed or dragged by the grip
         ctx.register_command("sketch.scale", "Scale", _tool_command("scale"), "Sketch", icon="sketch-scale",
-                             tooltip="Scale the selected entities about a point by a factor; plain-number dimensions among them follow")
+                             tooltip="Scale the selected entities about a point by a factor; plain-number dimensions among them follow", execute=modify_ops.execute_scale)
         ctx.register_sketch_tool("scale", "sketch.scale", scale_tools.ScaleTool)
         ctx.register_command(scale_tools.DIALOG, "Scale", scale_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(scale_tools.DIALOG, scale_tools.scale_dialog)
         # Move/Copy (chunk 5 item 9; reference 6.7, 14.14; U40, U64; decision 39): key M, a one-shot dialog in the
         # Command panel (departure 42) with Fusion's five move types, the manipulator's arrows and ring on the selection
         ctx.register_command("sketch.move", "Move/Copy", _tool_command("move"), "Sketch", icon="sketch-move", shortcut="M",
-                             tooltip="Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values")
+                             tooltip="Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values",
+                             execute=modify_ops.execute_move)
         ctx.register_sketch_tool("move", "sketch.move", move_tools.MoveTool)
         ctx.register_command(move_tools.DIALOG, "Move/Copy", move_tools.open_dialog, "Sketch", hidden=True, repeatable=False, within_command=True)
         ctx.register_command_dialog(move_tools.DIALOG, move_tools.move_dialog)

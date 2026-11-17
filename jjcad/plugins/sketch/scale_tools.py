@@ -114,7 +114,7 @@ class ScaleTool(SketchTool):
         if why:
             self.say(why)
             return False
-        if not self.editor.scale(self.entities, self.point_ref, self.factor):
+        if self.run_typed({"items": list(self.entities), "point": self.point_ref, "factor": float(self.factor)}) is None:  # item E5d
             return False
         self._close()
         self.editor.set_tool(None)

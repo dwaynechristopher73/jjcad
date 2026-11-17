@@ -43,6 +43,18 @@ FIELDS = (*LENGTH_FIELDS, "angle")
 PICKERS = {"pivot": "pivot_ref", "from": "from_ref", "to": "to_ref"}
 
 
+def move_params(objects: list[str], spec: mv.MoveSpec) -> dict[str, Any]:
+    """The dialog's move as ``sketch.move``'s parameters (item E5d; ``modify_ops.MOVE_PARAMS``): a pick left empty is
+    left out."""
+    params: dict[str, Any] = {"items": list(objects), "type": spec.move_type, "dx": float(spec.dx), "dy": float(spec.dy), "angle": float(spec.angle), "copy": bool(spec.copy)}
+    for name, ref in (("pivot", spec.pivot_ref), ("from", spec.from_ref), ("to", spec.to_ref)):
+        if ref:
+            params[name] = ref
+    if spec.position is not None:
+        params["position"] = [float(spec.position[0]), float(spec.position[1])]
+    return params
+
+
 def _wrap(a: float) -> float:
     a = math.fmod(a, 2 * math.pi)
     if a <= -math.pi:
@@ -195,7 +207,7 @@ class MoveTool(SketchTool):
         if why:
             self.say(why)
             return self._refuse()
-        if not self.editor.move(self.objects, self.spec()):
+        if self.run_typed(move_params(self.objects, self.spec())) is None:  # the typed operation (item E5d)
             return self._refuse()
         self._close()
         self.editor.set_tool(None)

@@ -154,6 +154,26 @@ class CopyCheckBoxes:
         self.widgets = {}
 
 
+def pattern_params(objects: list[str], settings: dict[str, Any], editing: str | None) -> dict[str, Any]:
+    """The dialog's pattern as ``sketch.pattern.<kind>``'s parameters (item E5d; ``modify_ops``): the objects, or the
+    pattern being changed, and each setting; a direction on the sketch's axis and an unpicked centre are left out."""
+    params: dict[str, Any] = {"pattern": editing} if editing else {"items": list(objects)}
+    if settings.get("kind") == "rectangular":
+        params["distance_type"] = str(settings["distance_type"])
+        for name in ("direction1", "direction2"):
+            direction = settings[name]
+            params[name] = {"quantity": int(direction["quantity"]), "distance": float(direction["distance"]), "symmetric": bool(direction.get("symmetric", False))}
+            if direction.get("line"):
+                params[name]["line"] = direction["line"]
+        params["suppressed"] = [[int(k) for k in index] for index in settings.get("suppressed", [])]
+    else:
+        params.update(spacing=str(settings["spacing"]), quantity=int(settings["quantity"]), angle=float(settings["angle"]))
+        if settings.get("center"):
+            params["center"] = settings["center"]
+        params["suppressed"] = [int(index) for index in settings.get("suppressed", [])]
+    return params
+
+
 class PatternTool(SketchTool):
     kind = ""
     dialog_id = ""
@@ -285,9 +305,7 @@ class PatternTool(SketchTool):
         if why:
             self.say(why)
             return False
-        params = self.effective()
-        made = self.editor.edit_pattern(self.editing, params) if self.editing else self.editor.pattern(self.kind, self.objects, params)
-        if not made:
+        if self.run_typed(pattern_params(self.objects, self.effective(), self.editing)) is None:  # the typed operation (item E5d)
             return False
         self._close()
         self.editor.set_tool(None)

@@ -1446,3 +1446,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 12:44 gate quick: passed, 196 passed in 209.5 s, 3.7 min (run 20261117-124431014366-42852)
 - 2026-11-17 13:03 gate full: passed, 3196 passed in 1091.1 s, 18.2 min (run 20261117-130309469694-28996)
 - 2026-11-17 13:20 pass E5c: 74c7381, 7e1ee7f; full 3196 passed in 1091.1 s at 7e1ee7f; reviewer: One round on 74c7381: FINDINGS 0 blockers 2 majors 10 notes; both majors fixed test first in 7e1ee7f (the box's Name=value naming a dimension, Toggle Driving's refused words), no further round for a major's fix (decision 138); notes 1, 3 and 8 taken in 7e1ee7f, the rest answered (S88). Step 2a: 4 mutants on errors.py's 4 lines, 4 killed, 584.9 s
+- 2026-11-17 13:43 gate full: passed, 3196 passed in 1098.0 s, 21.2 min (2.8 min of it the idle-input wait) (run 20261117-134314993577-43812)
+- 2026-11-17 13:46 gate quick: passed, 181 passed in 77.65 s, 1.5 min (run 20261117-134603838229-40100)
+- 2026-11-17 15:33 gate quick: passed, 13 passed in 11.11 s, 0.3 min (run 20261117-153337319445-6024)
+- 2026-11-17 15:35 gate quick: passed, 13 passed in 11.07 s, 0.3 min (run 20261117-153513527845-31768)
+- 2026-11-17 15:35 start E5d: started in session PP15

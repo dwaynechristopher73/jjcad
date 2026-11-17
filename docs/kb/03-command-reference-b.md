@@ -162,7 +162,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 <!-- kb:generated start:commands/sketch -->
 #### Change Parameters (`parameters.change`)
 
-- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:504`).
+- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:522`).
 - Reached from: Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down.
 - Not repeated by Repeat Last.
 - Tooltip: User and model parameters in a table: add, rename, edit expressions and comments
@@ -212,7 +212,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `BR`.
 - Tooltip: Split a curve where other curves cross it; Shift-click to add more curves
-- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:388`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:392`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several, broken by the next click or Enter (U47); a broken circle's arcs (U44)
 - Label: **FUSION-REFERENCE §6.4**
 
@@ -230,7 +230,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Circle submenu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
-- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1266`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1298`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: Center Diameter Circle, C (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -397,7 +397,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Apply Constraints (`sketch.constraints.apply`)
 
-- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:455`).
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Apply a proposed set of constraints as one undo step, reporting each one refused
@@ -416,7 +416,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 - Category Sketch; owner `sketch`; callback `delete_coincident` (`jjcad/plugins/sketch/__init__.py:311`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_joint_selected`; marking menu context list, a sketch tool running when `_has_joint_selected`.
-- Not repeated by Repeat Last; available when `can_delete_coincident` says so.
+- Not repeated by Repeat Last; available when `_given.<locals>.when` says so.
 - Tooltip: Take a chain joint apart
 - Fusion equivalent: Delete Coincident on a point's right-click (§12; §6.8 and §14.9)
 - Label: **FUSION-REFERENCE §12**
@@ -432,7 +432,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Pick Circle/Arc Center/Tangent (`sketch.dimension.center_tangent`)
 
-- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:398`).
+- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:416`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_center_tangent_label`).
 - Fusion equivalent: right-click Pick Circle/Arc Tangent or Center before the placement click (§10.1)
@@ -440,7 +440,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Diameter to centreline (`sketch.dimension.diametral`)
 
-- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:416`).
+- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:434`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_diametral_label`).
 - Fusion equivalent: right-click Diameter to centreline before the placement click (§10.1)
@@ -448,7 +448,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Driven/Driving (`sketch.dimension.driven`)
 
-- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:388`).
+- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:406`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_driven_label`).
 - Fusion equivalent: right-click Driven / Driving before the placement click (§10.1, §10.3)
@@ -456,7 +456,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Aligned (`sketch.dimension.lock_aligned`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:409`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:427`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Aligned before the placement click (§10.1)
@@ -464,7 +464,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Horizontal (`sketch.dimension.lock_horizontal`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:409`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:427`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Horizontal before the placement click (§10.1)
@@ -472,7 +472,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Vertical (`sketch.dimension.lock_vertical`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:409`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:427`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Vertical before the placement click (§10.1)
@@ -480,7 +480,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Move Dimension Text (`sketch.dimension.move`)
 
-- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:455`).
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Put a dimension's text where it was dragged
@@ -489,7 +489,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Radius/Diameter (`sketch.dimension.radius_diameter`)
 
-- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:379`).
+- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:397`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_radius_diameter_label`).
 - Fusion equivalent: right-click Radius / Diameter before the placement click (§10.1, §14.12)
@@ -497,7 +497,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Set Dimension (`sketch.dimension.set`)
 
-- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:455`).
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Give a dimension a value, an expression or another dimension's name (its value box)
@@ -545,7 +545,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `EX`.
 - Tooltip: Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on
-- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:340`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:344`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), an end joined point-to-point or on a fixed curve refused, a point-on-curve hold replaced (U45, chunk 5 decision 11)
 - Label: **FUSION-REFERENCE §6.3**
 
@@ -554,7 +554,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Modify: an icon on the row and the panel's drop-down; command line alias `F`.
 - Tooltip: Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair
-- Sketch tool `fillet`: handler `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `fillet`: handler `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:94`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Fusion equivalent: Modify > Fillet (§6.1, §14.2): two curves, the Radius box or the radius handle, Enter; the radius carries to the next pair (U35); parallel lines and a corner point refused (U19); a dimension on a filleted line kept (chunk 5 decision 4; plan departure 44)
 - Label: **FUSION-REFERENCE §6.1**
 
@@ -588,13 +588,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
-- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:759`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
+- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:791`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
 - Fusion equivalent: Line, L (§5.1)
 - Label: **FUSION-REFERENCE §5.1**
 
 #### Look At (`sketch.look_at`)
 
-- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:348`).
+- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:366`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Turn the camera to face the sketch plane
@@ -623,13 +623,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Modify: the panel's drop-down; command line alias `M`; key M.
 - Tooltip: Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values
-- Sketch tool `move`: handler `MoveTool` (`jjcad/plugins/sketch/move_tools.py:55`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `move`: handler `MoveTool` (`jjcad/plugins/sketch/move_tools.py:67`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Move/Copy (§6.7, §14.14): Move Object, Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), Set Pivot (any point, the sketch origin included), X Distance, Y Distance and Angle typed or dragged by the manipulator's arrows and ring, Create Copy, OK; Translate honours the constraints and slides when they hold it short, Rotate and a Free Move with a turn drop the links to the rest that forbid it and name them (U40, U65), a Fix among the selection goes with it (U64); the dialog's layout is plan departure 42
 - Label: **FUSION-REFERENCE §6.7**
 
 #### Move/Copy (`sketch.move.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:488`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:500`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Move/Copy dialog in the Command panel (§6.7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -646,16 +646,16 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Add Offset Dimension (`sketch.offset.add_dimension`)
 
-- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:478`).
+- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:479`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge`.
-- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_offset_badge` says so.
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `_given.<locals>.when` says so.
 - Tooltip: Put a deleted offset dimension back on the selected offset badge
 - Fusion equivalent: Right-click an offset badge > Add Offset Dimension (§6.5): the deleted offset dimension put back
 - Label: **FUSION-REFERENCE §6.5**
 
 #### Offset (`sketch.offset.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:459`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:460`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -675,13 +675,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `ARP`.
 - Tooltip: Copy objects round a centre point, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:379`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:397`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Circular Pattern (§7, §14.13): Objects, Center Point (any point, the sketch origin included), Angular Spacing Full / Angle / Symmetric, Quantity, Total Angle, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge at the centre (U55 to U57, U60, U61, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Circular Pattern (`sketch.pattern.circular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:633`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:651`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Circular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -692,13 +692,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `AR`.
 - Tooltip: Copy objects along one or two directions, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:372`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:390`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Rectangular Pattern (§7, §14.13): Objects, Direction 1 and 2 (the sketch axes or a picked line, Direction 2 perpendicular to a picked Direction 1), Distance Type Extent or Spacing, per direction Quantity, Distance and One Direction or Symmetric, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge beside the seed (U55 to U57, U60, U62, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Rectangular Pattern (`sketch.pattern.rectangular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:633`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:651`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Rectangular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -748,7 +748,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Rectangle submenu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
-- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1118`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1150`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 2-Point Rectangle, R (§5.2; its constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -792,7 +792,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Show Dimensions (`sketch.show_dimensions`)
 
-- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:514`).
+- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:532`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Show a sketch's dimensions outside the sketch (the Browser's right-click entry)
@@ -860,7 +860,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Toggle Curvature Display (`sketch.spline.comb`)
 
-- Category Sketch; owner `sketch`; callback `toggle_comb` (`jjcad/plugins/sketch/spline_tools.py:301`).
+- Category Sketch; owner `sketch`; callback `toggle_comb` (`jjcad/plugins/sketch/spline_tools.py:300`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: Toggle Curvature Display (§5.8); turning a comb on opens Setup Curvature Display (chunk 6b item N17, backlog P3)
@@ -876,7 +876,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Activate Curvature Handle (`sketch.spline.curvature_handle`)
 
-- Category Sketch; owner `sketch`; callback `curvature_handle` (`jjcad/plugins/sketch/spline_tools.py:331`).
+- Category Sketch; owner `sketch`; callback `curvature_handle` (`jjcad/plugins/sketch/spline_tools.py:330`).
 - Reached from: marking menu context list, a sketch open, no tool running when `on_handle`; marking menu context list, a sketch tool running when `on_handle`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`curvature_handle_label`).
 - Fusion equivalent: Activate / Deactivate Curvature Handle (§5.8; plan departure 26)
@@ -886,14 +886,14 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
-- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_spline` says so.
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `_given.<locals>.when` says so.
 - Sketch tool `spline_insert`: handler `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:235`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Insert Fit Point on a spline's right-click (§5.8; plan departure 28)
 - Label: **FUSION-REFERENCE §5.8**
 
 #### Close Spline (`sketch.spline.open_close`)
 
-- Category Sketch; owner `sketch`; callback `open_close_spline` (`jjcad/plugins/sketch/spline_tools.py:288`).
+- Category Sketch; owner `sketch`; callback `open_close_spline` (`jjcad/plugins/sketch/spline_tools.py:287`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`open_close_label`).
 - Fusion equivalent: Close Spline / Open Spline on a spline's right-click (§5.8; plan departure 27)
@@ -910,7 +910,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Text (`sketch.text.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:367`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:378`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: the Text dialog (§5.11, SKT-REF-TEXT-DIALOG); JJ CAD shows it in the Command panel (plan departure 32)
@@ -918,23 +918,23 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Edit Text (`sketch.text.edit`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:367`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:378`).
 - Reached from: a command dialog in the Command panel (right dock); marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
-- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `_given.<locals>.when` says so.
 - Fusion equivalent: Edit Text by double-click or right-click (§5.11 as changed 2026-10-21; plan departure 32(h))
 - Label: **FUSION-REFERENCE §5.11**
 
 #### Explode Text (`sketch.text.explode`)
 
-- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:371`).
+- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:382`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
-- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `_given.<locals>.when` says so.
 - Fusion equivalent: Explode Text (§5.11); fixed lines and B-splines joined end to end (plan departure 10; backlog P18 built)
 - Label: **FUSION-REFERENCE §5.11**
 
 #### Normal / Construction (`sketch.toggle_construction`)
 
-- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:318`).
+- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:322`).
 - Reached from: key X; marking menu context list, a sketch open, no tool running when `_has_entity_selected`; marking menu context list, a sketch tool running when `_has_entity_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry
@@ -943,7 +943,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Toggle Driven (`sketch.toggle_driven`)
 
-- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:434`).
+- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:452`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_dimension_selected`; marking menu context list, a sketch tool running when `_has_dimension_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so; label changes with the state (`_toggle_driven_label`).
 - Tooltip: Make the selected dimension driven (reference only, in parentheses) or driving again
@@ -955,13 +955,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Modify: an icon on the row and the panel's drop-down; command line alias `TR`; key T.
 - Tooltip: Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces
-- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:249`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:253`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined by a point-on-curve coincident with its badge (U42, U46), a press-drag stroke; the red highlight is plan departure 39
 - Label: **FUSION-REFERENCE §6.2**
 
 #### Sketch Palette (`view.sketch_palette`)
 
-- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:328`).
+- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:346`).
 - Reached from: App bar (right) > View: the View button's menu.
 - Not repeated by Repeat Last; available when `SketchPlugin.activate.<locals>.<lambda>` says so; a toggle; its tick reads `palette_open`.
 - Tooltip: Open or minimize the Sketch Palette while a sketch is open

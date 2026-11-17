@@ -45,7 +45,7 @@ from jjcad.core.expressions import number_text
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.model import TEXT_DEFAULTS, SketchError
 from jjcad.core.sketch.snaps import Snap
-from jjcad.plugins.sketch.tools import SketchTool, place_param
+from jjcad.plugins.sketch.tools import SketchTool, place_param, say_refusal
 
 Point2 = tuple[float, float]
 
@@ -296,10 +296,21 @@ class TextDialog(QWidget):
             self.message.setText(str(exc))
             return
         if self.mode == "edit":
-            ok = self.text_id is not None and editor.edit_text(self.text_id, self.string.toPlainText(), settings, self.height_field.text())
-        else:
-            tool = editor.tool if isinstance(editor.tool, TextTool) else None
-            ok = tool is not None and tool.make(self.string.toPlainText(), settings, self.height_field.text())
+            if self.text_id is None:
+                return
+            from jjcad.core.execute import CommandRefused
+
+            try:  # the typed operation (item E5d): the dialog collects, its OK runs Edit Text with what it read
+                self.session.invoke(EDIT_DIALOG, {"entity": self.text_id, "text": self.string.toPlainText(), "height": self.height_field.text(), "settings": settings})
+            except CommandRefused as exc:  # said in the dialog and the status bar, and gone with the dialog (U88)
+                editor.message = editor.tool_words = exc.error.message
+                editor.notify("message")
+                self.message.setText(exc.error.message)
+                return
+            self.close_quietly()
+            return
+        tool = editor.tool if isinstance(editor.tool, TextTool) else None
+        ok = tool is not None and tool.make(self.string.toPlainText(), settings, self.height_field.text())
         if not ok:
             self.message.setText(editor.message or "The text could not be made")
             return
@@ -372,5 +383,5 @@ def explode(session) -> None:
     found = _one_text(session)
     if found is None:
         raise SketchError("Select one text to explode it")
-    editor, text_id = found
-    editor.explode_text(text_id)
+    _editor, text_id = found
+    say_refusal(session, "sketch.text.explode", {"entity": text_id})  # the typed operation (item E5d)

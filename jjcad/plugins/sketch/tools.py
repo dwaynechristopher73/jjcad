@@ -89,6 +89,31 @@ GIVEN_SCALE = 0.1  # item E5b: the millimetres per pixel that place a typed valu
 Point2 = tuple[float, float]
 
 
+def say_refusal(session: Any, command_id: str, params: dict[str, Any]) -> dict[str, Any] | None:
+    """A right-click entry's or a key's end (item E5d, as Toggle Driven's in E5c): what it collected handed to its
+    command; a refusal's words stay in the status bar until the next command (decision 60), as the sketch's own did.
+    Returns the operation's result, or None when it was refused."""
+    from jjcad.core.errors import INTERNAL, KERNEL
+    from jjcad.core.execute import CommandRefused
+
+    editor = session.active_sketch
+    try:
+        result = session.invoke(command_id, params)
+    except CommandRefused as exc:
+        if exc.error.code in (INTERNAL, KERNEL) or editor is None:
+            raise  # a fault: the window's own box
+        editor.message = exc.error.message
+        editor.notify("message")
+        return None
+    return result if isinstance(result, dict) else {}
+
+
+def pick_param(pick: tuple[str, Point2]) -> dict[str, Any]:
+    """A curve picked and the place on it as a modify operation's pick (item E5d; ``modify_ops.PICK``)."""
+    curve, (x, y) = pick
+    return {"curve": curve, "at": [float(x), float(y)]}
+
+
 def place_param(point: Point2, snap: Snap | None = None, joins: str | None = None) -> dict[str, Any]:
     """A click as an operation's place (item E5b; ``create_ops.PLACE``): where it landed and what it landed on.
     ``joins`` (a chain's end, a corner on an existing point) or a point snap is ``joins``; an on-curve snap is ``on``;
@@ -386,14 +411,21 @@ class SketchTool:
         self.editor.message = text
         self.editor.notify("message")
 
-    def commit(self, label: str) -> None:
-        report = self.editor.commit(label)
-        if report.status in ("failed", "degenerate") and self.repeats:
-            self.say(report.message)  # refused, and the tool goes on: it goes with the tool
-        elif report.message:
-            self.tell(report.message)
-        if not self.repeats:
-            self.editor.set_tool(None)
+    def run_typed(self, params: dict[str, Any], command: str | None = None) -> dict[str, Any] | None:
+        """A modify tool's or a dialog's end (item E5d): what it picked and read handed to its command, one execute and
+        one undo step. Returns the operation's result, or None when it was refused (its code kept in ``refused_code``):
+        the refusal is said with the tool, which goes on, or the dialog that asked shows it. The edit's own words were
+        said by the editor."""
+        from jjcad.core.execute import CommandRefused
+
+        self.refused_code = ""
+        try:
+            result = self.session.invoke(command or self.command_id, params)
+        except CommandRefused as exc:
+            self.refused_code = exc.error.code
+            self.say(exc.error.message)
+            return None
+        return result if isinstance(result, dict) else {}
 
     # the tool's operation (Phase 2.5 item E5b) -------------------------------------------------------------------
     @property

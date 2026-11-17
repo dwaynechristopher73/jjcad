@@ -412,10 +412,12 @@ class SketchEditor:
         keys = [i.split(":", 1)[1] for i in self.selection if i.startswith("profile:")]
         return [self.region_ids.index(key) for key in keys if key in self.region_ids]
 
-    def toggle_construction(self) -> list[str]:
+    def toggle_construction(self, items: Sequence[str] | None = None) -> list[str]:
         """X (reference 2.4): the selected entities go from normal to
-        construction and back; a centerline goes to normal. One commit."""
-        entities = [i for i in self.selection if i in self.sketch.entities]
+        construction and back; a centerline goes to normal. One commit.
+        ``items`` (the typed operation's, Phase 2.5 item E5d) in place of
+        the selection."""
+        entities = [i for i in (self.selection if items is None else items) if i in self.sketch.entities]
         if not entities:
             # Nothing selected: the linetype for new geometry flips instead (the palette's
             # Linetype follows), never a refusal dialog (Dwayne's chunk 2 check; a Confirm row).
@@ -541,19 +543,21 @@ class SketchEditor:
             names[kind] = sketch_type_name(kind, noun)
         return selection_words(kinds, names)
 
-    def delete_selection(self) -> list[str]:
+    def delete_selection(self, items: Sequence[str] | None = None) -> list[str]:
         """Del: remove the selected entities with their constraints and
         dimensions (U22) and the selected constraints (badges, section 6.8).
         A selected point reference is an endpoint or centre of an entity and
-        cannot go on its own."""
-        entities = [i for i in self.selection if i in self.sketch.entities]
-        constraints = [i for i in self.selection if i in self.sketch.constraints or i in self.sketch.dimensions]
+        cannot go on its own. ``items`` (Delete's typed operation, Phase 2.5
+        item E5d) in place of the selection, which then keeps what is left."""
+        chosen = list(self.selection if items is None else items)
+        entities = [i for i in chosen if i in self.sketch.entities]
+        constraints = [i for i in chosen if i in self.sketch.constraints or i in self.sketch.dimensions]
         if not entities and not constraints:
-            if self.selected_profiles():
+            if any(i.startswith("profile:") for i in chosen):
                 raise SketchError("A profile is the space between curves and cannot be deleted; delete the curves around it")
-            if any(self.sketch.is_origin(i) for i in self.selection):
+            if any(self.sketch.is_origin(i) for i in chosen):
                 raise SketchError("The sketch origin is part of every sketch and cannot be deleted")  # reference 2.3
-            if self.selection:
+            if chosen:
                 raise SketchError("A line's end or a circle's centre cannot be deleted on its own; delete the line or circle")
             raise SketchError("Select a sketch line, arc, circle or point to delete")
         removed: list[str] = []
@@ -564,7 +568,7 @@ class SketchEditor:
             if constraint_id in self.sketch.constraints or constraint_id in self.sketch.dimensions:
                 self.sketch.remove_constraint(constraint_id)
                 removed.append(constraint_id)
-        self.selection = []
+        self.selection = [] if items is None else [i for i in self.selection if i not in chosen and self.is_selectable(i)]
         self.hover = None
         self.notify("selection")
         self.commit("Delete")

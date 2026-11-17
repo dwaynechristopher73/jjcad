@@ -54,23 +54,15 @@ MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 # Parameters dialog's ten edits, Create Sketch and Show Dimensions moved onto ``execute``). Item E5b (2026-11-16): 9, 33
 # and 1 in 19 files (the create tools: each canvas tool hands its entity to its command's operation, ``create_ops``). Item
 # E5c (2026-11-17): 8, 27 and 1 in 16 files (the constraints, the Dimension tool, the value box, Toggle Driven and the
-# dimension text's drag: each hands its values to its command's operation, ``constraint_ops``).
+# dimension text's drag: each hands its values to its command's operation, ``constraint_ops``). Item E5d (2026-11-17): 8, 5
+# and 1 in 6 files (the modify tools, Delete, the construction toggle, the spline's and the text's edits: each tool,
+# dialog and right-click entry hands its picks to its command's operation, ``modify_ops``; ``SketchTool.commit`` went).
 COUNTS: dict[str, tuple[int, int, int]] = {
-    "jjcad/plugins/shell/file_commands.py": (0, 1, 0),
-    "jjcad/plugins/sketch/__init__.py": (0, 2, 1),
+    "jjcad/plugins/sketch/__init__.py": (0, 0, 1),
     "jjcad/plugins/sketch/controller.py": (0, 2, 0),
     "jjcad/plugins/sketch/insert_svg_tools.py": (3, 1, 0),
     "jjcad/plugins/sketch/insert_tools.py": (3, 1, 0),
-    "jjcad/plugins/sketch/mirror_tools.py": (0, 1, 0),
-    "jjcad/plugins/sketch/modify_tools.py": (0, 6, 0),
-    "jjcad/plugins/sketch/move_tools.py": (0, 1, 0),
-    "jjcad/plugins/sketch/offset_tools.py": (0, 2, 0),
     "jjcad/plugins/sketch/palette.py": (0, 1, 0),
-    "jjcad/plugins/sketch/pattern_tools.py": (0, 2, 0),
-    "jjcad/plugins/sketch/scale_tools.py": (0, 1, 0),
-    "jjcad/plugins/sketch/spline_tools.py": (0, 3, 0),
-    "jjcad/plugins/sketch/text_tools.py": (0, 2, 0),
-    "jjcad/plugins/sketch/tools.py": (0, 1, 0),
     "jjcad/plugins/solid/__init__.py": (2, 0, 0),
 }
 

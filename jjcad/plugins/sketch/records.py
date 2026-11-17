@@ -13,6 +13,7 @@ from typing import Any
 
 from jjcad.api import command_record as record
 from jjcad.plugins.sketch import constraint_ops as cops
+from jjcad.plugins.sketch import modify_ops as mops
 from jjcad.plugins.sketch.create_ops import OPERATIONS, RESULT, TEXT_PARAMS
 
 # The canvas tools: each gathers its points and values on the canvas and ends in one edit of the sketch.
@@ -95,6 +96,21 @@ RECORDS: dict[str, dict[str, Any]] = {
     "sketch.dimension.move": record("operation", "edit", "design", "sketch", params=cops.MOVE_PARAMS, result=cops.DIMENSION_RESULT),
     "sketch.toggle_driven": record("operation", "edit", "design", "sketch", params=cops.TOGGLE_PARAMS, result=cops.DIMENSION_RESULT, collects="selection"),
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _DIALOGS},
+    # item E5d: the modify tools (``modify_ops``): each tool or dialog collects its picks and values; a right-click entry
+    # and the X key collect the selection
+    **{f"sketch.{name}": record("operation", "edit", "design", "sketch", params=params, result=mops.RESULT) for name, params in (
+        ("trim", mops.TRIM_PARAMS), ("extend", mops.EXTEND_PARAMS), ("break", mops.BREAK_PARAMS), ("fillet", mops.FILLET_PARAMS),
+        ("offset", mops.OFFSET_PARAMS), ("mirror", mops.MIRROR_PARAMS), ("pattern.rectangular", mops.RECTANGULAR_PARAMS),
+        ("pattern.circular", mops.CIRCULAR_PARAMS), ("scale", mops.SCALE_PARAMS), ("move", mops.MOVE_PARAMS),
+        ("spline.insert_fit_point", mops.INSERT_FIT_POINT_PARAMS),
+        # the Edit Text dialog collects: its OK runs the command with what it read
+        ("text.edit", mops.EDIT_TEXT_PARAMS),
+    )},
+    **{f"sketch.{name}": record("operation", "edit", "design", "sketch", params=params, result=mops.RESULT, collects="selection") for name, params in (
+        ("offset.add_dimension", mops.ADD_OFFSET_DIMENSION_PARAMS), ("toggle_construction", mops.TOGGLE_CONSTRUCTION_PARAMS),
+        ("delete_coincident", mops.DELETE_COINCIDENT_PARAMS), ("spline.open_close", mops.OPEN_CLOSE_PARAMS),
+        ("spline.curvature_handle", mops.CURVATURE_HANDLE_PARAMS), ("text.explode", mops.EXPLODE_PARAMS),
+    )},  # fmt: skip
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _WITHIN},
     # item E5a: its plane is picked in the view, the collector; the typed form takes it by name
     "sketch.create": record("operation", "edit", "design", params=CREATE_PARAMS, result=NAMED, collects="view"),

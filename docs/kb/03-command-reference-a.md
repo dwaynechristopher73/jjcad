@@ -58,16 +58,16 @@ What they do, with the evidence:
 
 #### Delete (`edit.delete`)
 
-- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:435`).
+- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:436`).
 - Reached from: key Del; marking menu S (bottom) wedge, outside a sketch; marking menu context list, a sketch open, no tool running; marking menu context list, a sketch tool running.
-- Not repeated by Repeat Last; available when `can_delete` says so.
+- Not repeated by Repeat Last; available when `can_delete_given` says so.
 - Tooltip: Delete the selection
 - Fusion equivalent: Delete: the Del key and the context list; Fusion's S wedge outside a sketch is Sketch (§6.8, §11, §12; plan 1.2 keeps Delete on S)
 - Label: **FUSION-REFERENCE §11, §12**
 
 #### Redo (`edit.redo`)
 
-- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:365`).
+- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:366`).
 - Reached from: App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_redo` says so.
 - Fusion equivalent: Redo, Ctrl+Y; the E wedge (§11, §12)
@@ -75,7 +75,7 @@ What they do, with the evidence:
 
 #### Repeat Last (`edit.repeat`)
 
-- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:408`).
+- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:409`).
 - Reached from: marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_repeat` says so; label changes with the state (`repeat_label`).
 - Tooltip: Run the last command again
@@ -84,7 +84,7 @@ What they do, with the evidence:
 
 #### Undo (`edit.undo`)
 
-- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:360`).
+- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:361`).
 - Reached from: App bar > Edit: a button; key Ctrl+Z; marking menu W (left) wedge, a sketch open, no tool running; marking menu W (left) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_undo` says so.
 - Fusion equivalent: Undo, Ctrl+Z; the W wedge of the marking menu (§11, §12)
@@ -92,35 +92,35 @@ What they do, with the evidence:
 
 #### New (`file.new`)
 
-- Category File; owner `shell`; callback `new_document` (`jjcad/plugins/shell/file_commands.py:75`).
+- Category File; owner `shell`; callback `new_document` (`jjcad/plugins/shell/file_commands.py:76`).
 - Reached from: App bar > File: a button; key Ctrl+N.
 - Fusion equivalent: File > New Design, Ctrl+N (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Open (`file.open`)
 
-- Category File; owner `shell`; callback `open_document` (`jjcad/plugins/shell/file_commands.py:128`).
+- Category File; owner `shell`; callback `open_document` (`jjcad/plugins/shell/file_commands.py:129`).
 - Reached from: App bar > File: a button; key Ctrl+O.
 - Fusion equivalent: File > Open, Ctrl+O (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Save (`file.save`)
 
-- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:323`).
+- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:324`).
 - Reached from: App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S.
 - Fusion equivalent: Save, Ctrl+S (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Save As (`file.save_as`)
 
-- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:335`).
+- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:336`).
 - Reached from: App bar > File: the Save button's menu; key Ctrl+Shift+S.
 - Fusion equivalent: Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment)
 - Label: **UNCONFIRMED**
 
 #### Command search (`help.search`)
 
-- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:442`).
+- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:493`).
 - Reached from: key S.
 - Not repeated by Repeat Last.
 - Tooltip: Find and run a command by typing its name
@@ -129,7 +129,7 @@ What they do, with the evidence:
 
 #### Keyboard shortcuts (`help.shortcuts`)
 
-- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:350`).
+- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:351`).
 - Reached from: App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/.
 - Tooltip: List every keyboard shortcut
 - Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it)
@@ -392,9 +392,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:759`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1118`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1266`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:791`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1150`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1298`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`) | Diameter (mm, diameter) |
@@ -431,15 +431,15 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
 | `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
 | `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:154`) | none |
-| `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:372`) | none |
-| `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:379`) | none |
-| `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`) | Radius (mm, radius) |
-| `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:249`) | none |
-| `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:340`) | none |
-| `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:388`) | none |
+| `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:390`) | none |
+| `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:397`) | none |
+| `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:94`) | Radius (mm, radius) |
+| `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:253`) | none |
+| `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:344`) | none |
+| `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:392`) | none |
 | `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:39`) | none |
 | `scale` | Scale | `sketch.scale` | yes | `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`) | none |
-| `move` | Move/Copy | `sketch.move` | yes | `MoveTool` (`jjcad/plugins/sketch/move_tools.py:55`) | none |
+| `move` | Move/Copy | `sketch.move` | yes | `MoveTool` (`jjcad/plugins/sketch/move_tools.py:67`) | none |
 <!-- kb:generated end:sketch-tools -->
 
 How a typed value behaves (`jjcad/plugins/sketch/tools.py:42-54`; `jjcad/plugins/sketch/staged.py:1-17`): the first box takes digits with no click; Tab locks a typed value (a padlock beside the box) and moves on, Shift+Tab moves back; Enter commits the typed values and the rest follow the cursor; with every box locked Enter places the entity; a typed value becomes a driving dimension on the new geometry with the typed text as its expression; a click without typing leaves none; Esc exits the tool and drops the entity in progress. Evidence: `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py`, `test_sketch_chunk3_value_box.py`; p2c3 steps 7 and 8 (local, 2026-10-18). **BUILT**; **FUSION-REFERENCE §4, §14.4**.

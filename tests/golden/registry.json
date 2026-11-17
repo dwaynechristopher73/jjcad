@@ -1,5 +1,5 @@
 {
- "api": "1.28.0",
+ "api": "1.29.0",
  "commands": [
   {
    "category": "Profile",
@@ -131,7 +131,24 @@
    "owner": "shell",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "items": {
+      "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "constraint",
+        "dimension"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -139,7 +156,27 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "message": {
+      "description": "What the sketch says after the edit: the dependents of what went, by name.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Every entity, constraint and dimension taken away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "Del",
@@ -1917,7 +1954,22 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "curves": {
+      "description": "The curves split, each where other curves cross it.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "curves"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -1925,7 +1977,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3735,7 +3815,20 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "point": {
+      "description": "A point joined to another (L1.end): the joint comes apart.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "point"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3743,7 +3836,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4464,7 +4585,28 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "curve": {
+      "description": "The line or arc to lengthen.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     },
+     "end": {
+      "description": "The end that goes on: the one nearest the click.",
+      "enum": [
+       "start",
+       "end"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "curve",
+     "end"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4472,7 +4614,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4493,7 +4663,72 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "first": {
+      "additionalProperties": false,
+      "description": "The first curve and a place on it near the corner.",
+      "properties": {
+       "at": {
+        "description": "Where it was picked, in sketch millimetres; taken to the curve's nearest point.",
+        "format": "point",
+        "type": "array"
+       },
+       "curve": {
+        "description": "The curve picked.",
+        "format": "handle",
+        "kinds": [
+         "entity"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "curve",
+       "at"
+      ],
+      "type": "object"
+     },
+     "radius": {
+      "description": "The radius: a length in millimetres, or an expression as typed in the design's unit (it becomes the dimension's expression).",
+      "format": "length",
+      "type": "number"
+     },
+     "scale": {
+      "default": 0.1,
+      "description": "The zoom the window drew at, millimetres a pixel: the radius dimension's text stands 18 pixels outside the arc at it.",
+      "minimum": 1e-09,
+      "type": "number"
+     },
+     "second": {
+      "additionalProperties": false,
+      "description": "The second curve and a place on it near the corner.",
+      "properties": {
+       "at": {
+        "description": "Where it was picked, in sketch millimetres; taken to the curve's nearest point.",
+        "format": "point",
+        "type": "array"
+       },
+       "curve": {
+        "description": "The curve picked.",
+        "format": "handle",
+        "kinds": [
+         "entity"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "curve",
+       "at"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "first",
+     "second",
+     "radius"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4501,7 +4736,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4785,7 +5048,31 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "items": {
+      "description": "The sketch entities the edit acts on, by id (L1, C2).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "line": {
+      "description": "The straight line, normal or construction, to mirror about.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "items",
+     "line"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4793,7 +5080,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4843,7 +5158,86 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "angle": {
+      "default": 0.0,
+      "description": "The turn, radians counter-clockwise (Free Move and Rotate).",
+      "type": "number"
+     },
+     "copy": {
+      "default": false,
+      "description": "Create Copy: the originals stay and the copies move.",
+      "type": "boolean"
+     },
+     "dx": {
+      "default": 0.0,
+      "description": "The X Distance, sketch millimetres (Free Move and Translate).",
+      "type": "number"
+     },
+     "dy": {
+      "default": 0.0,
+      "description": "The Y Distance, sketch millimetres.",
+      "type": "number"
+     },
+     "from": {
+      "description": "Point to Point and Point to Position: the point that moves.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     },
+     "items": {
+      "description": "The sketch entities the edit acts on, by id (L1, C2).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "pivot": {
+      "description": "The point turned about; left out, the selection's centre.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     },
+     "position": {
+      "description": "Point to Position: where it moves to, sketch millimetres.",
+      "format": "point",
+      "type": "array"
+     },
+     "to": {
+      "description": "Point to Point: the point it moves onto.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     },
+     "type": {
+      "default": "free",
+      "description": "Free Move, Translate, Rotate, Point to Point or Point to Position.",
+      "enum": [
+       "free",
+       "translate",
+       "rotate",
+       "point_to_point",
+       "point_to_position"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "items"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4851,7 +5245,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "M",
@@ -4901,7 +5323,44 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "curve": {
+      "description": "A curve of the chain to offset; its chain is taken whole.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     },
+     "distance": {
+      "description": "The distance, more than zero: a length in millimetres, or an expression as typed in the design's unit (it becomes the dimension's expression).",
+      "format": "length",
+      "type": "number"
+     },
+     "mode": {
+      "default": "one",
+      "description": "One Side, Two Sides (a link each side at the distance) or Symmetric (each side at half of it).",
+      "enum": [
+       "one",
+       "two",
+       "symmetric"
+      ],
+      "type": "string"
+     },
+     "side": {
+      "default": 1,
+      "description": "1: the right of the chain's travel; -1: its left (the tool takes the cursor's side).",
+      "enum": [
+       1,
+       -1
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "curve",
+     "distance"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4909,7 +5368,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "O",
@@ -4930,7 +5417,19 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "constraint": {
+      "description": "The offset link (its badge).",
+      "format": "handle",
+      "kinds": [
+       "constraint"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "constraint"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -4938,7 +5437,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -5017,7 +5544,61 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "angle": {
+      "description": "The Total Angle, radians.",
+      "type": "number"
+     },
+     "center": {
+      "description": "The centre point: a point, a centre or the sketch origin.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     },
+     "items": {
+      "description": "The sketch entities the edit acts on, by id (L1, C2).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "pattern": {
+      "description": "A pattern to change (its badge): its settings are those given, the rest kept; items are then not needed.",
+      "format": "handle",
+      "kinds": [
+       "constraint"
+      ],
+      "type": "string"
+     },
+     "quantity": {
+      "description": "The instances, the original's included.",
+      "type": "integer"
+     },
+     "spacing": {
+      "description": "Full (a whole turn), Angle (over the Total Angle one way) or Symmetric (over it both ways).",
+      "enum": [
+       "full",
+       "angle",
+       "symmetric"
+      ],
+      "type": "string"
+     },
+     "suppressed": {
+      "description": "The instances left out, by index.",
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [],
     "type": "object"
    },
    "permission": "edit",
@@ -5025,7 +5606,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -5075,7 +5684,102 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "direction1": {
+      "additionalProperties": false,
+      "description": "Direction 1; any setting left out keeps its default (or the pattern's).",
+      "properties": {
+       "distance": {
+        "description": "Extent: the whole distance; Spacing: the gap; sketch millimetres.",
+        "type": "number"
+       },
+       "line": {
+        "description": "The straight line it runs along; left out of a direction given, the sketch's axis.",
+        "format": "handle",
+        "kinds": [
+         "entity"
+        ],
+        "type": "string"
+       },
+       "quantity": {
+        "description": "The instances along it, the original's included.",
+        "type": "integer"
+       },
+       "symmetric": {
+        "description": "Symmetric: the instances on both sides of the original.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "direction2": {
+      "additionalProperties": false,
+      "description": "Direction 2.",
+      "properties": {
+       "distance": {
+        "description": "Extent: the whole distance; Spacing: the gap; sketch millimetres.",
+        "type": "number"
+       },
+       "line": {
+        "description": "The straight line it runs along; left out of a direction given, the sketch's axis.",
+        "format": "handle",
+        "kinds": [
+         "entity"
+        ],
+        "type": "string"
+       },
+       "quantity": {
+        "description": "The instances along it, the original's included.",
+        "type": "integer"
+       },
+       "symmetric": {
+        "description": "Symmetric: the instances on both sides of the original.",
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "distance_type": {
+      "description": "Extent or Spacing.",
+      "enum": [
+       "extent",
+       "spacing"
+      ],
+      "type": "string"
+     },
+     "items": {
+      "description": "The sketch entities the edit acts on, by id (L1, C2).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "pattern": {
+      "description": "A pattern to change (its badge): its settings are those given, the rest kept; items are then not needed.",
+      "format": "handle",
+      "kinds": [
+       "constraint"
+      ],
+      "type": "string"
+     },
+     "suppressed": {
+      "description": "The instances left out, each [i, j].",
+      "items": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      },
+      "type": "array"
+     }
+    },
+    "required": [],
     "type": "object"
    },
    "permission": "edit",
@@ -5083,7 +5787,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -6107,7 +6839,38 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "factor": {
+      "description": "The scale factor, a plain number.",
+      "minimum": 1e-06,
+      "type": "number"
+     },
+     "items": {
+      "description": "The sketch entities the edit acts on, by id (L1, C2).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "point": {
+      "description": "The point to scale about: an end, a centre, a sketch point or the sketch origin.",
+      "format": "handle",
+      "kinds": [
+       "point",
+       "origin"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "items",
+     "point",
+     "factor"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -6115,7 +6878,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7138,7 +7929,33 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "active": {
+      "description": "True activates its curvature handle, false deactivates it.",
+      "type": "boolean"
+     },
+     "end": {
+      "description": "The start's handle (0) or the end's (1).",
+      "enum": [
+       0,
+       1
+      ],
+      "type": "integer"
+     },
+     "entity": {
+      "description": "The spline.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity",
+     "end",
+     "active"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7146,7 +7963,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7167,7 +8012,25 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "at": {
+      "description": "Where on the spline the fit point goes, sketch millimetres.",
+      "format": "point",
+      "type": "array"
+     },
+     "entity": {
+      "description": "The spline.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity",
+     "at"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7175,7 +8038,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7196,7 +8087,24 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "closed": {
+      "description": "True closes it, false opens it.",
+      "type": "boolean"
+     },
+     "entity": {
+      "description": "The spline.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity",
+     "closed"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7204,7 +8112,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7434,16 +8370,92 @@
    "hidden": true,
    "id": "sketch.text.edit",
    "idempotent": false,
-   "kind": "ui",
+   "kind": "operation",
    "label": "Edit Text",
    "needs": [
-    "sketch",
-    "window"
+    "design",
+    "sketch"
    ],
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entity": {
+      "description": "The text.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     },
+     "height": {
+      "description": "The height as typed (a value in the design's length unit, or an expression).",
+      "type": "string"
+     },
+     "settings": {
+      "additionalProperties": false,
+      "description": "The Text dialog's other settings; any left out is kept.",
+      "properties": {
+       "angle": {
+        "description": "The frame's turn, in radians, as the sketch saves it.",
+        "type": "number"
+       },
+       "bold": {
+        "description": "Bold letters.",
+        "type": "boolean"
+       },
+       "flip_h": {
+        "description": "Flipped left to right.",
+        "type": "boolean"
+       },
+       "flip_v": {
+        "description": "Flipped top to bottom.",
+        "type": "boolean"
+       },
+       "font": {
+        "description": "The font's name.",
+        "type": "string"
+       },
+       "h_align": {
+        "description": "The horizontal alignment in the frame.",
+        "enum": [
+         "left",
+         "center",
+         "right"
+        ],
+        "type": "string"
+       },
+       "italic": {
+        "description": "Italic letters.",
+        "type": "boolean"
+       },
+       "spacing": {
+        "description": "The character spacing, in per cent of the height.",
+        "type": "number"
+       },
+       "v_align": {
+        "description": "The vertical alignment in the frame.",
+        "enum": [
+         "bottom",
+         "middle",
+         "top"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
+     "text": {
+      "description": "The text; lines split by a new line.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity",
+     "text",
+     "height"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7451,7 +8463,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7472,7 +8512,19 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entity": {
+      "description": "The text.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7480,7 +8532,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7501,7 +8581,22 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "items": {
+      "description": "The entities to make construction (a normal or centerline one) or normal (a construction one); none: the linetype for new geometry flips instead.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7509,7 +8604,35 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "X",
@@ -7592,7 +8715,38 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "picks": {
+      "description": "Each piece to remove: the curve and a place on the piece (a click, or each crossing of a press-drag stroke).",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "Where it was picked, in sketch millimetres; taken to the curve's nearest point.",
+         "format": "point",
+         "type": "array"
+        },
+        "curve": {
+         "description": "The curve picked.",
+         "format": "handle",
+         "kinds": [
+          "entity"
+         ],
+         "type": "string"
+        }
+       },
+       "required": [
+        "curve",
+        "at"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "picks"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -7600,7 +8754,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The entities, constraints and dimensions the edit made, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit: what was done and what it removed.",
+      "type": "string"
+     },
+     "removed": {
+      "description": "Those it took away, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "T",
@@ -8580,7 +9762,7 @@
   },
   {
    "code": "sketch.edit.unsolved",
-   "meaning": "An entity was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed."
+   "meaning": "An edit was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed."
   },
   {
    "code": "sketch.refused",

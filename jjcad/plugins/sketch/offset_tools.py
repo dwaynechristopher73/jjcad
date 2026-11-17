@@ -26,7 +26,7 @@ from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel, RefusalLine
-from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.plugins.sketch.tools import SketchTool, say_refusal
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
 DIALOG = "sketch.offset.dialog"
@@ -187,7 +187,8 @@ class OffsetTool(SketchTool):
             self.say(ZERO_DISTANCE)
             return False
         chain_id, side, mode = self.chain_id, self.side, self.mode
-        if not self.editor.offset(chain_id, distance, side, mode, expr):
+        # the typed operation (item E5d): the typed text when there is one, which becomes the dimension's expression
+        if self.run_typed({"curve": chain_id, "distance": expr or float(distance), "side": int(side), "mode": mode}) is None:
             return False
         self.preview = []
         dialog, self.dialog = self.dialog, None
@@ -476,10 +477,12 @@ def has_offset_badge(session) -> bool:
 
 
 def add_offset_dimension(session) -> None:
+    """The collector (item E5d): the selected offset badge handed to the typed operation; a refusal's words stay until
+    the next command (decision 60), as the sketch's own did."""
     link = _selected_link(session)
     if link is None:
         raise SketchError("Select an offset badge to add its dimension")
-    session.active_sketch.add_offset_dimension(link)
+    say_refusal(session, "sketch.offset.add_dimension", {"constraint": link})
 
 
 def dimension_label(session) -> str:

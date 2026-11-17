@@ -27,7 +27,7 @@ from jjcad.core.sketch.curve_types import curvature_handles, make_spline
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.model import Arc, Line, SketchError
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap
-from jjcad.plugins.sketch.tools import CHECK_RADIUS, SketchTool, place_param
+from jjcad.plugins.sketch.tools import CHECK_RADIUS, SketchTool, place_param, say_refusal
 
 Point2 = tuple[float, float]
 
@@ -256,11 +256,10 @@ class InsertFitPointTool(SketchTool):
         if min(_segment_distance(event.xy, a, b) for a, b in zip(polyline, polyline[1:])) > POINT_PIXELS:
             self.say("Click on the spline where the fit point goes")
             return True
-        if self.editor.insert_fit_point(self.spline_id, event.plane_point):
+        at = [float(event.plane_point[0]), float(event.plane_point[1])]
+        if self.run_typed({"entity": self.spline_id, "at": at}) is not None:  # the typed operation (item E5d); a refusal is said
             self.editor.set_selection([self.spline_id])
             self.editor.set_tool(None)
-        else:
-            self.say(self.editor.message)
         return True
 
 
@@ -290,7 +289,7 @@ def open_close_spline(session) -> None:
     if found is None:
         raise SketchError("Select one spline to open or close it")
     editor, spline_id = found
-    editor.set_spline_closed(spline_id, not editor.sketch.entities[spline_id].closed)
+    say_refusal(session, "sketch.spline.open_close", {"entity": spline_id, "closed": not editor.sketch.entities[spline_id].closed})  # item E5d
 
 
 def open_close_label(session) -> str:
@@ -334,8 +333,8 @@ def curvature_handle(session) -> None:
         raise SketchError("Right-click a spline's handle to activate its curvature handle")
     editor, spline_id, end = found
     active = curvature_handles(editor.sketch.entities[spline_id])[end]
-    editor.set_curvature_handle(spline_id, end, not active)
     editor.handle_hit = None
+    say_refusal(session, "sketch.spline.curvature_handle", {"entity": spline_id, "end": int(end), "active": not active})  # item E5d
 
 
 def curvature_handle_label(session) -> str:

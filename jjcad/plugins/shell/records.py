@@ -47,12 +47,31 @@ UNITS_PARAMS = _object(
 )
 UNITS_RESULT = _object({"unit": _TEXT, "default": {**_TEXT, "description": "The unit new designs start in."}}, ["unit", "default"])
 MOVED = _object({"label": {**_TEXT, "description": "The step taken back or done again."}}, ["label"])
+DELETE_PARAMS = _object(
+    {
+        "items": {
+            "type": "array",
+            "items": {"type": "string", "format": "handle", "kinds": ["entity", "constraint", "dimension"]},
+            "description": "What to delete in the sketch being edited, by id: entities (with their constraints and dimensions), constraint badges and dimensions.",
+        }
+    },
+    ["items"],
+)
+DELETE_RESULT = _object(
+    {
+        "sketch": _TEXT,
+        "removed": {"type": "array", "items": _TEXT, "description": "Every entity, constraint and dimension taken away, by id."},
+        "message": {**_TEXT, "description": "What the sketch says after the edit: the dependents of what went, by name."},
+    },
+    ["sketch", "removed", "message"],
+)
 
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own
     "app.profile_menu": record("ui", "read", "window", idempotent=False),
     "document.units": record("operation", "edit", "design", params=UNITS_PARAMS, result=UNITS_RESULT),
-    "edit.delete": record("operation", "edit", "design"),
+    # item E5d: the sketch's selection is its collector; outside a sketch it waits for bodies (Phase 4)
+    "edit.delete": record("operation", "edit", "design", params=DELETE_PARAMS, result=DELETE_RESULT, collects="selection"),
     "edit.undo": record("operation", "edit", "design", result=MOVED),
     "edit.redo": record("operation", "edit", "design", result=MOVED),
     "edit.repeat": record("ui", "edit", "window"),  # runs the last command again: no work of its own

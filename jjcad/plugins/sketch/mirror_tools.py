@@ -211,7 +211,7 @@ class MirrorTool(SketchTool):
         if why:
             self.say(why)
             return False
-        if not self.editor.mirror(self.objects, self.line_id):
+        if self.run_typed({"items": list(self.objects), "line": self.line_id}) is None:  # the typed operation (item E5d)
             return False
         self.preview = []
         dialog, self.dialog = self.dialog, None
