@@ -104,7 +104,7 @@ Superseded 2026-11-15 (decision 318), kept as written:
 - E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
 - The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
 
-The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4; amended 2026-11-17 (decisions 330 to 332): M-R9 and M-R10 after M-R4; E20 after E5f.
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4; amended 2026-11-17 (decisions 330 to 332): M-R9 and M-R10 after M-R4; E20 after E5f; amended 2026-11-17 (decision 340): M-R4 after E5f and E20, before E6b.
 
 ## The order and the sessions (part (d))
 
@@ -496,6 +496,8 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Behaviour.** Codes for the editor's refusals and the 18 refusal functions (a.2); fixes where a command mends the cause (a conflict: delete the named constraint or make the dimension driven; a Fillet whose lines do not meet: extend them; an over-constraining dimension: create it driven). In the window the offer is a small button after the sentence ("Fix: ..."); a click runs the fix as one undo step. The recorded count of general codes falls to the figure the item states. A view that shows a refusal with a fix gains the offer: each is listed, read and promoted on purpose.
 
+Amended 2026-11-17 (decision 342): no create operation's size passes its check and then fails in the rebuild or the solve; a Line under `JOIN_TOLERANCE` is refused with its own words.
+
 **Source.** Creo offers the remedy with the conflict: "Dim > Ref—Converts a conflicting dimension to a reference dimension." (its Sketcher constraints page); SolidWorks' SketchXpert "Generates a list of solutions." Labelled: a JJ CAD addition on a better-than-Fusion point (b.5).
 
 **Tests.**
@@ -742,6 +744,8 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 **M-R4. A lighter start.** Outcome: the context reading after setup falls from 11 to 19 percent to under 8, shown by M-R5's figures on two sessions before and two after. Likely means: KB look-ups through `reader` (it returns the entries and line ranges that bear on the item; the session reads those ranges), command output kept in `.gate/` with its tail read, `ROADMAP.md` by its phase's lines. Failing test first: a test over the session brief (`tools/session_brief.py`) and the Read first list that fails while the brief's text is over its new size budget; the measured before and after go in the item's evidence. Guard that still holds: the reading list's content is unchanged, only how much of it enters the session; the index of `docs/kb/07-tricky-code-solutions.md` is still read whole by the session, so a known trap is never missed because a subagent left it out; the reviewer still reads the change against the SPEC.
 
 Amended 2026-11-16 (decision 325): passed on its own measured evidence by the session that builds it; the two following sessions' after-setup readings are read by the planner chat, and a reading of 8 percent or more reopens the item.
+
+Amended 2026-11-17 (decision 340): measured by the repository's own share, the reading at the end of setup (before the planner file and the first docs commit) less the session's first request, under 3 percent of the window; the first request is reported beside it; built after E5f and E20.
 
 ### M-R9. The tests are shown able to fail (route B)
 

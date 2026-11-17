@@ -280,7 +280,7 @@ Build session PP13 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | M-R10: the commit guard's report; M14 | `aac762b` | quick: 234 passed in 110.17 s; full: 3175 passed in 1079.66 s | 915 (44095384454), attempt 1, green, 2406 passed in 424.86 s, ui skipped |
 | M-R10: the review's round 1; S81 | `23793d3` | quick: 52 passed in 42.61 s; full: 3177 passed in 1078.17 s | 916 (44100839373), attempt 1, green, 2408 passed in 595.95 s, ui skipped |
 | M-R10: the review's round 2; S82 | `43025fc` | quick: 52 passed in 42.75 s; full: 3177 passed in 1079.0 s | 917 (44106076977), attempt 1, green, 2408 passed in 601.05 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`): 3177 passed in 1082.71 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `ed241bb` | full on its tree before the report's copy (`.gate/records`, tree `b245f10`): 3177 passed in 1082.71 s; quick on the closing tree: 13 passed in 11.02 s (session PP14's setup) | 918 (44113320647), attempt 1, green, 3159 passed (headless 2408 in 678.01 s, ui 751: shard 1 252 in 692.83 s, shard 2 252 in 561.34 s, shard 3 247 in 638.56 s), read by session PP14 with `tools/run_count.py` |
 
 ## Next step
 

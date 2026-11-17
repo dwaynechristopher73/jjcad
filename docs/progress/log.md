@@ -1433,3 +1433,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 09:42 gate quick: passed, 52 passed in 42.75 s, 0.9 min (run 20261117-094219308758-15268)
 - 2026-11-17 10:00 gate full: passed, 3177 passed in 1079.0 s, 18.0 min (run 20261117-100040397160-556)
 - 2026-11-17 10:00 pass M-R10: aac762b, 23793d3, 43025fc; full 3177 passed in 1079.0 s at 43025fc; reviewer: Two rounds (decision 323): round 1 on aac762b FINDINGS 1 blocker 5 majors 11 notes, fixed test first in 23793d3 (S81); round 2 on 23793d3 FINDINGS 0 blockers 3 majors 6 notes, fixed test first in 43025fc, no further round for a major's fix (decision 138; S82). Step 2a ran nothing (no core line)
+- 2026-11-17 10:19 gate full: passed, 3177 passed in 1082.71 s, 18.1 min (run 20261117-101941116428-4260)
+- 2026-11-17 10:20 gate quick: passed, 13 passed in 14.28 s, 0.3 min (run 20261117-102050206419-39048)
+- 2026-11-17 10:44 gate quick: passed, 13 passed in 11.02 s, 0.3 min (run 20261117-104459302082-36720)
+- 2026-11-17 10:46 answer Q18: decision Option 1 (decision 340): M-R4 is measured by the repository's own share, under 3 percent; built after E5f and E20, answered 2026-11-17 10:41

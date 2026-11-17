@@ -4032,26 +4032,6 @@
    "passed": "2026-11-16"
   },
   {
-   "chunk": "phase-2-5",
-   "id": "M-R4",
-   "spec": "docs/specs/phase-2-5.md#m-r4",
-   "status": "blocked",
-   "title": "A lighter start",
-   "route": "B",
-   "sessions": [
-    "PP12",
-    "PP13"
-   ],
-   "started": "2026-11-16",
-   "blocked_by": [
-    "Q18"
-   ],
-   "questions": [
-    "Q17",
-    "Q18"
-   ]
-  },
-  {
    "id": "M-R9",
    "chunk": "phase-2-5",
    "title": "The tests are shown able to fail",
@@ -4148,6 +4128,24 @@
    "spec": "docs/specs/phase-2-5.md#e20",
    "status": "todo",
    "route": "F"
+  },
+  {
+   "chunk": "phase-2-5",
+   "id": "M-R4",
+   "spec": "docs/specs/phase-2-5.md#m-r4",
+   "status": "todo",
+   "title": "A lighter start",
+   "route": "B",
+   "sessions": [
+    "PP12",
+    "PP13"
+   ],
+   "started": "2026-11-16",
+   "blocked_by": null,
+   "questions": [
+    "Q17",
+    "Q18"
+   ]
   },
   {
    "id": "E6b",
