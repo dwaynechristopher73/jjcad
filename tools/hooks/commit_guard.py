@@ -126,7 +126,7 @@ def _test_lines(repo: Path, sha: str) -> tuple[list[tuple[str, str]], list[str]]
     diff = _git(repo, "-c", "core.quotePath=false", "show", "--format=", "-U0", "-M", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", sha, "--", "tests")
     for row in diff.splitlines():
         if row.startswith("--- "):
-            path = row[6:] if row.startswith("--- a/") else ""
+            path = row[6:].rstrip("\t") if row.startswith("--- a/") else ""  # git ends a name holding a space with a tab
         elif row.startswith("+++ "):
             continue
         elif row.startswith("-") and path.endswith(".py"):
@@ -137,10 +137,11 @@ def _test_lines(repo: Path, sha: str) -> tuple[list[tuple[str, str]], list[str]]
 
 
 def test_changes(repo: Path, sha: str) -> str | None:
-    """The report for one commit, or None: an assertion of an existing test (a file under ``tests/`` the commit modifies)
-    removed or changed while the commit also changes a file under ``jjcad/``, and no message line starting
-    ``Test changed:``. A line that comes back elsewhere in the same file (moved), or comes back once a function the
-    commit renames is read under its new name (a renamed fixture), is not a change; a new test file is never read."""
+    """The report for one commit, or None: an assertion of an existing test (a test file the commit modifies, moves or
+    deletes) removed or changed while the commit also changes a file under ``jjcad/``, and no message line starting
+    ``Test changed:`` with its reason. A line that comes back in any test file of the commit (moved, split into a new
+    file), or comes back with a name the commit drops read as one it adds (a renamed fixture), is not a change; a new
+    file's lines only count as kept."""
     message = _git(repo, "log", "-1", "--format=%B", sha)
     if any(line.strip().startswith(REASON) and line.strip()[len(REASON) :].strip() for line in message.splitlines()):
         return None  # a reason given (a bare "Test changed:" with nothing after it gives none)
@@ -150,16 +151,16 @@ def test_changes(repo: Path, sha: str) -> str | None:
     removed, added = _test_lines(repo, sha)
     old = [m.group(1) for _path, line in removed if (m := DEF.match(line))]
     new = [m.group(1) for line in added if (m := DEF.match(line))]
-    renames = list(zip([n for n in old if n not in new], [n for n in new if n not in old]))
+    gone, came = [n for n in old if n not in new], [n for n in new if n not in old]
     kept = set(added)
     found: list[tuple[str, str]] = []
     for path, line in removed:
         if not ASSERTION.search(line):
             continue
-        read = line
-        for before, after in renames:
-            read = re.sub(rf"\b{re.escape(before)}\b", after, read)
-        if read not in kept:
+        # kept as it was, or under any one name the commit dropped read as any one name it added (a renamed fixture,
+        # in its file or a conftest), never paired by order: a new test beside a rename is no rename (S82)
+        reads = [line, *(re.sub(rf"\b{re.escape(before)}\b", after, line) for before in gone for after in came)]
+        if not any(read in kept for read in reads):
             found.append((path, line))
     if not found:
         return None
@@ -217,9 +218,17 @@ def after(command: str, cwd: Path) -> str | None:
 
 
 def main() -> int:
-    if sys.argv[1:2] == ["--range"] and len(sys.argv) == 3:  # the item routine's step 3 (item M-R10)
-        top = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
-        reports = range_reports(top, sys.argv[2])
+    if sys.argv[1:2] == ["--range"]:  # the item routine's step 3 (item M-R10)
+        if len(sys.argv) != 3:
+            print("commit_guard: --range takes one commit: the commit before the item's first", file=sys.stderr)
+            return 2
+        sys.stdout.reconfigure(errors="replace")  # a reported line may hold a character the console cannot show
+        try:
+            top = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+            reports = range_reports(top, sys.argv[2])
+        except subprocess.CalledProcessError as exc:
+            print(f"commit_guard: git could not read the commits since {sys.argv[2]}: {(exc.stderr or '').strip() or exc}", file=sys.stderr)
+            return 1
         print("\n".join(reports) if reports else f"commit_guard: no commit since {sys.argv[2]} changes an existing test's assertions with product code unsaid")
         return 0
     if "--after" in sys.argv[1:]:  # PostToolUse: report, never block (item M-R10)

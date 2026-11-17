@@ -97,7 +97,8 @@ def test_an_assertion_changed_with_product_code_is_reported_unless_the_message_s
     assert commit_guard.test_changes(tmp_path, sha) is None
     now = (tmp_path / "tests/unit/test_x.py").read_text(encoding="utf-8")
     moved = now.replace("    assert f(two) == 8\n    assert f(0) == 0\n", "    assert f(0) == 0\n    assert f(two) == 8\n").replace("two", "pair")
-    sha = commit(tmp_path, {"jjcad/core/y.py": "def g():\n    return 2\n", "tests/unit/test_x.py": moved}, "P2.5: a fixture renamed, two lines swapped")
+    renamed = {"jjcad/core/y.py": "def g():\n    return 2\n", "tests/unit/test_x.py": moved, "tests/unit/test_a.py": "def test_a():\n    assert 1\n"}
+    sha = commit(tmp_path, renamed, "P2.5: a fixture renamed, two lines swapped, a new test beside them")  # S82: test_a is no rename
     assert commit_guard.test_changes(tmp_path, sha) is None
     sha = commit(tmp_path, {"tests/unit/test_x.py": moved.replace("== 0", "== 0.0")}, "P2.5: a test alone")
     assert commit_guard.test_changes(tmp_path, sha) is None
@@ -118,9 +119,12 @@ def test_a_test_file_deleted_moved_or_split_and_a_helper_assertion_are_read_and_
     assert report and "assert f(two) == 4" in report and "assert f(0) == 0" not in report, report
     setup = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_moved.py": TEST_X.replace("== 4", "== 5").replace("return 2", "return 3")}, "P2.5: set-up")
     assert commit_guard.test_changes(tmp_path, setup) is None
-    commit(tmp_path, {"tests/unit/test_h.py": "def assert_clean(x):\n    assert x\n\n\ndef test_h():\n    assert_clean(1)\n"}, "P2.5: a helper")
-    helper = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_h.py": "def assert_clean(x):\n    assert x\n\n\ndef test_h():\n    pass\n"}, "P2.5: no helper")
-    assert "assert_clean(1)" in (commit_guard.test_changes(tmp_path, helper) or "")
+    forms = ["assert_clean(1)", "self._assert_ok(1)", 'pytest.fail("x")', "qtbot.waitUntil(lambda: x)"]
+    head = "def assert_clean(x):\n    assert x\n\n\ndef test_h(self, qtbot, x):\n"
+    commit(tmp_path, {"tests/unit/test_h.py": head + "".join(f"    {f}\n" for f in forms)}, "P2.5: a helper")
+    helper = commit(tmp_path, {"jjcad/core/x.py": next(code), "tests/unit/test_h.py": head + "    pass\n"}, "P2.5: no helper\n\nTest changed:")
+    report = commit_guard.test_changes(tmp_path, helper) or ""  # a bare "Test changed:" gives no reason (S81 note 3)
+    assert all(f in report for f in forms), report
     git(tmp_path, "rm", "-q", "tests/unit/test_moved.py")
     deleted = commit(tmp_path, {"jjcad/core/x.py": next(code)}, "P2.5: deleted")
     assert "assert f(0) == 0" in (commit_guard.test_changes(tmp_path, deleted) or "")
@@ -145,11 +149,19 @@ def test_the_hooks_entry_points_report_through_stdin_and_stdout_and_never_fail(t
     after = call("--after", payload={"tool_input": {"command": command}, "cwd": str(tmp_path)})
     context = json.loads(after.stdout)["hookSpecificOutput"]
     assert after.returncode == 0 and context["hookEventName"] == "PostToolUse" and sha[:7] in context["additionalContext"]
-    elsewhere = tmp_path / "elsewhere"
+    elsewhere = tmp_path / "elsewhere"  # a note no commit answers (an all-zero sha): the reading fails, the hook does not
     (elsewhere / ".gate").mkdir(parents=True)
     (elsewhere / ".gate" / "commit_guard_head").write_text("0" * 40, encoding="utf-8")
     broken = call("--after", payload={"tool_input": {"command": command}, "cwd": str(elsewhere)})
     assert broken.returncode == 0 and "could not read" in json.loads(broken.stdout)["hookSpecificOutput"]["additionalContext"]
+    # the item routine's step 3, as it runs it (S82): the range's reports printed and kept; a clean range said; a bad call refused
+    first = git(tmp_path, "rev-list", "--max-parents=0", "HEAD")
+    ranged = subprocess.run([sys.executable, str(hook), "--range", first], cwd=tmp_path, capture_output=True, text=True)
+    assert ranged.returncode == 0 and sha[:7] in ranged.stdout and (tmp_path / ".gate" / "review" / "test-changes" / f"{sha}.md").is_file()
+    clean = subprocess.run([sys.executable, str(hook), "--range", "HEAD"], cwd=tmp_path, capture_output=True, text=True)
+    assert clean.returncode == 0 and "no commit since HEAD" in clean.stdout
+    bad = subprocess.run([sys.executable, str(hook), "--range"], cwd=tmp_path, capture_output=True, text=True, input="")
+    assert bad.returncode == 2 and "--range" in bad.stderr
 
 
 def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_for_the_reviewer(tmp_path):
