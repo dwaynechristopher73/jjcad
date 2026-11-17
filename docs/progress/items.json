@@ -4085,13 +4085,29 @@
    "chunk": "phase-2-5",
    "title": "The tests are guarded from their builder",
    "spec": "docs/specs/phase-2-5.md#m-r10",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP13"
    ],
    "started": "2026-11-17",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "aac762b",
+    "23793d3",
+    "43025fc"
+   ],
+   "gate": {
+    "tree": "16d26a6b6428df82d209af426ea19591b7a17fa6",
+    "full": {
+     "count": 3177,
+     "seconds": 1079.0,
+     "head": "43025fc",
+     "date": "2026-11-17T10:00:40"
+    }
+   },
+   "reviewer": "Two rounds (decision 323): round 1 on aac762b FINDINGS 1 blocker 5 majors 11 notes, fixed test first in 23793d3 (S81); round 2 on 23793d3 FINDINGS 0 blockers 3 majors 6 notes, fixed test first in 43025fc, no further round for a major's fix (decision 138; S82). Step 2a ran nothing (no core line)",
+   "passed": "2026-11-17"
   },
   {
    "id": "E5c",
