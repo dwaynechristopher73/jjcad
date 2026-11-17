@@ -18,7 +18,7 @@ import shiboken6
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QStyle
 
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -185,13 +185,18 @@ def choose_in_list(qtbot, combo, text: str) -> None:
 
 # -- sketch helpers ------------------------------------------------------------------------
 
+# Decision 329: a drop-down entry's label is read from this many pixels right of its icon's column (the icon ends at
+# the row's column 16, the label starts at column 33: the margin sits between them).
+LABEL_MARGIN_PX = 8
+
 
 def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bool = False) -> int:
     """Run a command from the toolbar by real input, the way the user reaches it (chunk 6b item N22): a click on its
     icon where the row shows one; otherwise, or with ``menu``, a click on its panel's name and then on its entry in
     the drop-down, or the arrow keys and Enter through its family's submenu when it has one (Create > Arc > Tangent
-    Arc). Returns the bright pixels drawn in the entry's row of the menu, read off the screen (0 for an icon), so a
-    caller can assert that the entry's label is drawn."""
+    Arc). Returns the bright pixels drawn in the label's part of the entry's row, right of its icon, read off the
+    screen (0 for an icon), so a caller can assert that the entry's label is drawn (decision 329: the whole row was
+    read until then, and the icon alone gave the count with every label drawn blank)."""
     row = window.region("toolbar").panel_row(tab)
     button = row.button(command_id)
     if button is not None and not menu and not button.isHidden():
@@ -208,8 +213,11 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
         screen = menu_widget.screen() or QGuiApplication.primaryScreen()
         image = screen.grabWindow(menu_widget.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
         rect, ratio = menu_widget.actionGeometry(action), menu_widget.devicePixelRatioF()
+        # The label's own columns: right of the icon (the style's small icon, 16 px, drawn from the row's left edge)
+        # and a margin; measured, the icon fills columns 1 to 15 of the row and the label starts at column 33.
+        label_left = rect.left() + menu_widget.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize) + LABEL_MARGIN_PX
         return sum(
-            1 for x in range(rect.left(), rect.right()) for y in range(rect.top(), rect.bottom())
+            1 for x in range(label_left, rect.right()) for y in range(rect.top(), rect.bottom())
             if min(image.pixelColor(round(x * ratio), round(y * ratio)).getRgb()[:3]) >= 150
         )
 
