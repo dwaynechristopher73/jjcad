@@ -104,7 +104,7 @@ Superseded 2026-11-15 (decision 318), kept as written:
 - E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
 - The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
 
-The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order.
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4.
 
 ## The order and the sessions (part (d))
 
@@ -393,6 +393,8 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 **ITEM E5b:** Line, the rectangles, circles, arcs, ellipse, polygons, slots, spline, point and text are typed operations; each canvas tool collects its points, snaps and typed values and calls the operation, one execute for each entity as today.
 
 **Behaviour.** A point parameter is two numbers, or a handle to a point it joins, or a curve's handle with the place on it: the tool does the snapping and inference and passes what it found, so the operation snaps to nothing and the same parameters give the same sketch anywhere. Inferred constraints and the typed values that become driving dimensions are parameters. A typed point on the command line feeds the collector, as now.
+
+Amended 2026-11-16 (decision 327): with no `scale` given a create operation refuses only a degenerate entity; the 2-pixel rule is the window tool's, where the window passes its zoom.
 
 Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws again, this item may move the scripts' saved states as E2 did; a state-only FAIL whose picture is within the tolerance is read by M2's script and named in the report.
 
@@ -716,6 +718,12 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 **ITEM M-R5:** `tools/usage_report.py` prints a session's requests, peak context, cached re-reads and output from this PC's transcripts, the session and its subagents apart, by model and effort; each report's first lines carry the figures and `verify_report.py` checks the line.
 
 **M-R5. Usage in the report.** Outcome: `tools/usage_report.py` (from the draft; it reads this PC's transcripts and writes nothing outside `.gate/`) gives a session's requests, peak context, cached re-reads and output, the session and its subagents apart, by model, with the effort the transcript shows; each report's first lines carry those figures and `verify_report.py` checks the line is there. Failing test first: a small transcript fixture in `tests/data` whose totals the tool must print exactly, with a subagent's requests kept apart from the session's and a session of two effort values shown as two; `verify_report.py`'s test fails on a report without the usage line. Guard that still holds: invariant 5 (a figure carries its source: the transcript's path and the command); the tool only reads `~/.claude/projects`.
+
+### M-R8. Where the gate's time goes (route B)
+
+**ITEM M-R8:** The full gate, the small-screen gate and the hosted UI shards each list their 20 slowest tests with times and causes; the tests that hold most of the time are fixed without changing what they check; the gate's minutes before and after are the evidence.
+
+**M-R8. Where the gate's time goes.** Added 2026-11-16 (decision 326). Outcome: `python tools/gate.py full` and `screen` each run once with pytest's `--durations` report kept in `.gate/` (the gate's own option or a flag it passes through), and one hosted run's UI shards and headless job with the same report in their logs; the 20 slowest tests of each listed in `docs/testing/` with their seconds, set-up against call time, and the cause of each (a fixed sleep, a window made per test where a fixture could be shared, a wait on a timeout that always runs out, a file or kernel build repeated); the cause of the jump the research note calls CI3 (43 UI tests added 530 seconds between runs 764 and 775) named or shown gone; what a code change's quick gate runs and why it takes about 15 minutes (decision 261) set out the same way. Then the fixes, largest saving first, each one keeping what its test checks: a sleep becomes a wait on the state it waited for, a repeated set-up becomes a shared fixture where the tests do not change what they share. A fix to a test that judges pixels or timing is reviewed (the reviewer's round); a test that would have to check less to run faster is left as it is and listed. Failing test first: none for the measurement; a changed test is still seen failing with its feature stubbed, as before. Evidence: the full gate's and the quick gate's seconds before and after, from `.gate/runs.jsonl`, and the hosted run's. Guard that still holds: invariant 4 (real input, pixels, no test moving the real pointer); no test dropped, skipped, marked slow or moved out of a gate; no new dependency and no change to which gate runs when: each such saving found is written up with its figure as a proposal for Dwayne, not built. M-entry for any change to `gate.py` or the workflow.
 
 ### M-R4. A lighter start (route B)
 

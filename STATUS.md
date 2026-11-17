@@ -247,7 +247,7 @@ Build session PP11 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E5b: the create tools as typed operations; S62 to S64 | `0e4460c` | full: 3139 passed in 1201.44 s; screen: 768 passed in 769.1 s | 894 (43972116587), attempt 1, green, 2371 passed in 554.26 s, ui skipped |
 | E5b: the review's blocker; S65 | `b00d912` | full: 3140 passed in 1121.59 s | 895 (43979608599), attempt 1, green, 2372 passed in 553.53 s, ui skipped |
 | E5b: the review's round 2, a major; S66 | `8e50383` | full: 3140 passed in 1119.55 s | 896 (43983404299), attempt 1, green, 2372 passed in 362.78 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `0cdd50a` | full on its tree before the report's copy (`.gate/records`, tree `45749ab`): 3140 passed in 1122.23 s; quick on the closing tree: 13 passed in 10.94 s (session PP12's setup) | 897 (43987325079), attempt 1, green, 3122 passed (headless 2372 in 335.91 s, ui 750: shard 1 249 in 658.33 s, shard 2 254 in 612.4 s, shard 3 247 in 624.67 s), read by session PP12 with `tools/run_count.py` |
 
 ## Next step
 
