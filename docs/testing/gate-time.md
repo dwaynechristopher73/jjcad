@@ -1,0 +1,215 @@
+# Where the gate's time goes
+
+Item M-R8 (decision 326), measured by session PP12 on 2026-11-16 on Dwayne's PC (NVIDIA RTX 3060 Ti) and on the hosted runner (Mesa llvmpipe). Every gate level now keeps each test's set-up, call and teardown seconds in `.gate/durations/<level>-<time>.json` and prints pytest's 20 slowest phases; the hosted jobs print the same 20 in their logs (`tools/gate_durations.py <file>` or `--log <log>` reads either). M12 in `docs/status/phase-2-5-decisions.md` is the gate's change, S67 the builder's calls.
+
+## The minutes before
+
+| Gate | Figure | Source |
+|---|---|---|
+| Full gate | 3146 passed in 1122.33 s (18.7 min); on 2026-11-16, 16 full runs took 315.2 minutes, median 18.7 | `.gate/durations/full-20261116-195458-688532.json` on `aca419a`'s tree; `.gate/runs.jsonl` |
+| Small-screen gate | 768 passed in 747.2 s (12.5 min); 7 runs took 86.9 minutes, median 12.3 | `.gate/durations/screen-20261116-202823-030931.json` |
+| A code change's quick gate | 934 passed in 793.8 s, 1154 in 851.8 s, 2483 in 936.4 s, 2582 in 934.9 s (13.5 to 15.9 min) | `.gate/runs.jsonl`, 2026-11-16 |
+| Hosted run 897 (`0cdd50a`) | headless 2372 in 335.91 s; ui shards 249 in 658.33 s, 254 in 612.4 s, 247 in 624.67 s | `python tools/run_count.py 43987325079` |
+| Hosted run 900 (`aca419a`, manual, durations recorded) | headless 2378 in 563.61 s; ui shards 249 in 445.43 s, 254 in 672.19 s, 247 in 547.4 s | `python tools/run_count.py 43995804328` |
+
+## Where it goes
+
+The full gate's 1122 s, from its record (set-up, call and teardown summed; the rest is collection and the start):
+
+| Tier | Tests | Set-up s | Call s | Teardown s | All s |
+|---|---|---|---|---|---|
+| `tests/ui/sketch` | 565 | 102.0 | 506.0 | 28.4 | 636.4 |
+| `tests/ui` (the rest) | 203 | 25.0 | 91.4 | 7.3 | 123.8 |
+| `tests/unit` | 1230 | 75.8 | 165.2 | 0.0 | 241.0 |
+| `tests/unit/sketch` | 1122 | 1.4 | 103.7 | 0.0 | 105.1 |
+| `tests/regen`, `tests/golden` | 26 | 0.1 | 1.5 | 0.0 | 1.7 |
+
+The 768 UI tests hold 760 of the 1108 test-seconds. A UI test's median is 0.175 s of set-up (a new window, five plug-ins, the sample design), 0.665 s of body and 0.047 s of teardown; no test or fixture dominates. A scratch timing plugin over 131 UI tests in six files (100.9 s) found: `toolbar_run`'s menu path 14.8 s for 40 picks (0.37 s a pick: a fixed 150 ms before it looked for the drop-down, then 157 ms after it showed), the window's construction 4.1 s (31 ms a test), the replay-parity check 4.1 s (31 ms a test), the canvas's frames 2.9 s, other fixed waits 1.6 s. Ruled out, each measured on the same 131 tests: pytest-qt's 10 ms poll in `waitUntil` (a precise 2 ms poll: 101.3 s), the GL surface's wait for the screen's refresh (swap interval 0: 100.7 s), chunk 6b N30's status-bar refit on every layout request (switched off: 97.28 s against 96.93 s with it, 655 refits); `cProfile`'s 15 s in `kernel/topo.py` `canonical` was the profiler's error (13 calls, 0.0 ms, timed directly).
+
+### The 20 slowest of each
+
+#### The full gate (`aca419a`'s tree, 3146 passed in 1122.33 s)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 52.76 | 0.00 | 52.76 | 0.00 | `unit/sketch/test_modify_random_order.py` test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same | solver work: twelve seeds of 45 random edits each |
+| 11.06 | 0.00 | 11.05 | 0.00 | `ui/test_handson_caret.py` test_a_field_with_the_keyboard_blinks_only_without_the_probe | a timer under test: the caret's blink watched for seconds in a child app |
+| 9.35 | 0.17 | 9.13 | 0.04 | `ui/sketch/test_sketch_chunk5_status.py` test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_the_line_tool | a timer under test: the message still shown 8 s after OK |
+| 9.18 | 0.18 | 8.95 | 0.05 | `ui/sketch/test_chunk6b_refusals.py` test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_taken | a timer under test: the refusal kept past the old 5 s timer |
+| 9.05 | 0.00 | 9.05 | 0.00 | `unit/sketch/test_dimensions.py` test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits[400] | a timing test: each case timed twice (decision 168) |
+| 8.84 | 0.19 | 8.61 | 0.04 | `ui/sketch/test_chunk6b_refusals.py` test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_holds_a_valid_val | a timer under test: the refusal kept past the old 5 s timer |
+| 7.75 | 0.18 | 7.52 | 0.05 | `ui/sketch/test_phase2_acceptance.py` test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_constrained_with_th | a timing test: the bracket drawn and dimensioned by input, then the padlock timed |
+| 6.85 | 0.00 | 6.85 | 0.00 | `unit/test_session_start.py` test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait | a temporary git repository per test (copied from one per module since M-R8) and git calls |
+| 6.46 | 0.01 | 6.46 | 0.00 | `unit/sketch/test_sketch_properties.py` test_the_sketch_editor_keeps_its_invariants_through_random_edits | solver work: random edits with the invariants checked after each |
+| 5.44 | 0.00 | 5.44 | 0.00 | `unit/test_ui_durations.py` test_the_committed_file_names_at_least_nine_tenths_of_the_collected_ui_tests | a child pytest collecting every UI test |
+| 5.41 | 0.00 | 5.41 | 0.00 | `unit/test_kb_gen.py` test_rendering_twice_gives_the_same_text | the whole KB rendered twice |
+| 5.02 | 0.00 | 5.02 | 0.00 | `unit/test_locks.py` test_a_pytest_run_that_collects_a_ui_test_waits_for_the_desktop_unless_its_parent_holds_it | a child pytest run that waits on the desktop lock |
+| 4.96 | 0.00 | 4.96 | 0.00 | `ui/test_relaunch.py` test_layout_survives_a_real_quit_and_relaunch | a child process: the app quit and launched again |
+| 4.93 | 0.14 | 4.77 | 0.03 | `ui/test_step_open.py` test_window_responds_while_the_worker_reads | a child process: the STEP worker read while the window answers |
+| 4.74 | 0.00 | 4.74 | 0.00 | `unit/test_session_start.py` test_a_prompt_whose_header_names_no_route_or_two_stops_the_task | a temporary git repository per test (copied from one per module since M-R8) and git calls |
+| 4.66 | 0.00 | 4.66 | 0.00 | `ui/test_relaunch.py` test_the_launchs_empty_design_starts_in_the_default_unit | a child process: the app quit and launched again |
+| 4.62 | 0.13 | 4.45 | 0.05 | `ui/test_benchmark.py` test_benchmark_navigation_frame_rate | a timing test: frames timed twice, the better kept (B7) |
+| 4.20 | 0.13 | 4.04 | 0.03 | `ui/test_save.py` test_save_shows_a_status_message_that_times_out | a timer under test: Save's message waited out |
+| 4.07 | 0.00 | 4.07 | 0.00 | `ui/test_redraw_fault.py` test_the_scenarios_pass_in_their_own_process_and_leave_the_suites_temporary_folder_alone | a child process: the Redraw scenarios in their own process |
+| 3.84 | 0.00 | 3.84 | 0.00 | `unit/test_nightly.py` test_mutmut_2_5_1_runs_here_on_the_throwaway_copy_and_leaves_the_checkout_untouched | a child process: mutmut on a throwaway copy |
+
+#### The small-screen gate (1024 x 728, 768 passed in 747.2 s)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 11.05 | 0.00 | 11.05 | 0.00 | `ui/test_handson_caret.py` test_a_field_with_the_keyboard_blinks_only_without_the_probe | a timer under test: the caret's blink watched for seconds in a child app |
+| 9.30 | 0.17 | 9.09 | 0.04 | `ui/sketch/test_sketch_chunk5_status.py` test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_the_line_tool | a timer under test: the message still shown 8 s after OK |
+| 9.13 | 0.18 | 8.91 | 0.05 | `ui/sketch/test_chunk6b_refusals.py` test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_taken | a timer under test: the refusal kept past the old 5 s timer |
+| 8.79 | 0.18 | 8.58 | 0.04 | `ui/sketch/test_chunk6b_refusals.py` test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_holds_a_valid_val | a timer under test: the refusal kept past the old 5 s timer |
+| 7.70 | 0.17 | 7.48 | 0.05 | `ui/sketch/test_phase2_acceptance.py` test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_constrained_with_th | a timing test: the bracket drawn and dimensioned by input, then the padlock timed |
+| 4.98 | 0.00 | 4.97 | 0.00 | `ui/test_relaunch.py` test_layout_survives_a_real_quit_and_relaunch | a child process: the app quit and launched again |
+| 4.95 | 0.14 | 4.78 | 0.03 | `ui/test_step_open.py` test_window_responds_while_the_worker_reads | a child process: the STEP worker read while the window answers |
+| 4.69 | 0.00 | 4.69 | 0.00 | `ui/test_relaunch.py` test_the_launchs_empty_design_starts_in_the_default_unit | a child process: the app quit and launched again |
+| 4.63 | 0.12 | 4.46 | 0.05 | `ui/test_benchmark.py` test_benchmark_navigation_frame_rate | a timing test: frames timed twice, the better kept (B7) |
+| 4.19 | 0.13 | 4.03 | 0.03 | `ui/test_save.py` test_save_shows_a_status_message_that_times_out | a timer under test: Save's message waited out |
+| 4.09 | 0.00 | 4.09 | 0.00 | `ui/test_redraw_fault.py` test_the_scenarios_pass_in_their_own_process_and_leave_the_suites_temporary_folder_alone | a child process: the Redraw scenarios in their own process |
+| 3.62 | 0.18 | 3.37 | 0.07 | `ui/sketch/test_sketch_chunk4_inference.py` test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits | a timing test: each case timed twice (decision 168) |
+| 3.47 | 0.17 | 3.25 | 0.05 | `ui/sketch/test_parameter_units.py` test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit | the Parameters dialog's table edited cell by cell by real input |
+| 3.35 | 0.17 | 3.13 | 0.04 | `ui/sketch/test_parameter_units.py` test_a_text_row_keeps_what_was_typed_as_quoted_text_and_a_number_cannot_take_it | the Parameters dialog's table edited cell by cell by real input |
+| 3.35 | 0.17 | 3.13 | 0.04 | `ui/sketch/test_parameter_units.py` test_no_unit_fits_its_column_and_a_row_added_with_a_number_changes_kind_by_its_unit_list | the Parameters dialog's table edited cell by cell by real input |
+| 3.18 | 0.00 | 3.17 | 0.00 | `ui/test_modal_watchdog.py` test_a_test_that_leaves_a_modal_box_open_fails_in_seconds_naming_it | a timer under test: the modal watchdog's wait |
+| 2.96 | 0.18 | 2.72 | 0.05 | `ui/sketch/test_sketch_timing.py` test_painting_dimensions_per_frame_stays_within_the_spike_limits | a timing test: each case timed twice (decision 168) |
+| 2.89 | 0.18 | 2.68 | 0.04 | `ui/sketch/test_sketch_chunk4_shapes.py` test_tangent_circles_shade_their_discs_and_the_regions_round_them | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.74 | 0.17 | 2.52 | 0.04 | `ui/sketch/test_parameter_units.py` test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit | the Parameters dialog's table edited cell by cell by real input |
+| 2.67 | 0.17 | 2.45 | 0.05 | `ui/sketch/test_chunk6b_point_marker.py` test_a_clicked_points_marker_is_drawn_whole_wherever_it_stands | the app's own work by real input (window, solve, paint): no fixed wait found |
+
+#### Hosted run 900 (43995804328), headless, 2378 passed in 563.61 s (pytest's `--durations=20` phases; set-up and teardown under 0.005 s are not printed)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 94.03 | 0.00 | 94.03 | 0.00 | `unit/sketch/test_modify_random_order.py` test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same | solver work: twelve seeds of 45 random edits each |
+| 22.48 | 0.00 | 22.48 | 0.00 | `unit/sketch/test_dimensions.py` test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits[400] | a timing test: each case timed twice (decision 168) |
+| 18.46 | 0.00 | 18.46 | 0.00 | `unit/sketch/test_pieces.py` test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits[8000-one_fixed_outlin | a timing test: each case timed twice (decision 168) |
+| 13.68 | 0.00 | 13.68 | 0.00 | `unit/test_static_checks.py` test_pyright_finds_nothing_in_jjcad_core_beyond_the_baseline | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 11.34 | 0.00 | 11.34 | 0.00 | `unit/sketch/test_sketch_properties.py` test_the_sketch_editor_keeps_its_invariants_through_random_edits | solver work: random edits with the invariants checked after each |
+| 10.69 | 0.00 | 10.69 | 0.00 | `unit/test_kb_gen.py` test_rendering_twice_gives_the_same_text | the whole KB rendered twice |
+| 9.66 | 0.00 | 9.66 | 0.00 | `unit/test_session_start.py` test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait | a temporary git repository per test (copied from one per module since M-R8) and git calls |
+| 9.32 | 0.00 | 9.32 | 0.00 | `unit/sketch/test_fixed_constants.py` test_holding_fixed_geometry_as_constants_changes_no_dof_redundancy_or_conflict[a free line | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 8.77 | 0.00 | 8.77 | 0.00 | `unit/test_meshes.py` test_benchmark_mesh_has_a_million_triangles | a timing test: frames timed twice, the better kept (B7) |
+| 8.32 | 0.00 | 8.32 | 0.00 | `unit/test_session_start.py` test_a_prompt_whose_header_names_no_route_or_two_stops_the_task | a temporary git repository per test (copied from one per module since M-R8) and git calls |
+| 8.30 | 0.00 | 8.30 | 0.00 | `unit/test_session_start.py` test_the_task_starts_a_prompt_of_its_own_route_on_the_model_and_effort_its_header_names | a temporary git repository per test (copied from one per module since M-R8) and git calls |
+| 8.00 | 0.00 | 8.00 | 0.00 | `unit/test_ui_durations.py` test_the_committed_file_names_at_least_nine_tenths_of_the_collected_ui_tests | a child pytest collecting every UI test |
+| 6.29 | 0.00 | 6.29 | 0.00 | `unit/test_locks.py` test_a_pytest_run_that_collects_a_ui_test_waits_for_the_desktop_unless_its_parent_holds_it | a child pytest run that waits on the desktop lock |
+| 5.95 | 0.00 | 5.95 | 0.00 | `unit/test_kb_gen.py` test_blocks_carry_nothing_machine_specific | the whole KB rendered twice |
+| 5.46 | 0.00 | 5.46 | 0.00 | `unit/sketch/test_dxf_export.py` test_r12_keeps_lines_arcs_and_circles_within_a_millionth_and_its_polylines_within_a_tenth | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 5.22 | 0.00 | 5.22 | 0.00 | `unit/test_errors.py` test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 5.12 | 0.00 | 5.12 | 0.00 | `unit/test_nightly.py` test_the_mutation_tests_are_the_headless_files_the_quick_gates_map_finds_reaching_the_modu | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 4.91 | 0.00 | 4.91 | 0.00 | `unit/test_nightly.py` test_mutmut_2_5_1_runs_here_on_the_throwaway_copy_and_leaves_the_checkout_untouched | a child process: mutmut on a throwaway copy |
+| 4.88 | 0.00 | 4.88 | 0.00 | `unit/test_kb_gen.py` test_every_committed_block_is_fresh | the whole KB rendered twice |
+| 4.27 | 0.00 | 4.27 | 0.00 | `unit/sketch/test_pieces.py` test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits[8000-free_slots] | a timing test: each case timed twice (decision 168) |
+
+#### Hosted run 900 (43995804328), ui shard 1, 249 passed in 445.43 s (pytest's `--durations=20` phases; set-up and teardown under 0.005 s are not printed)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 20.67 | 0.00 | 20.67 | 0.00 | `ui/test_benchmark.py` test_benchmark_navigation_frame_rate | a timing test: frames timed twice, the better kept (B7) |
+| 5.02 | 0.00 | 5.02 | 0.00 | `ui/test_relaunch.py` test_layout_survives_a_real_quit_and_relaunch | a child process: the app quit and launched again |
+| 4.90 | 0.00 | 4.90 | 0.00 | `ui/test_step_open.py` test_window_responds_while_the_worker_reads | a child process: the STEP worker read while the window answers |
+| 3.76 | 0.00 | 3.76 | 0.00 | `ui/sketch/test_sketch_chunk4_inference.py` test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits | a timing test: each case timed twice (decision 168) |
+| 3.32 | 0.00 | 3.32 | 0.00 | `ui/sketch/test_parameter_units.py` test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit | the Parameters dialog's table edited cell by cell by real input |
+| 3.27 | 0.00 | 3.27 | 0.00 | `ui/sketch/test_sketch_chunk4_shapes.py` test_tangent_circles_shade_their_discs_and_the_regions_round_them | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.95 | 0.00 | 2.95 | 0.00 | `ui/sketch/test_sketch_chunk3_parameters.py` test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_rename_delete_and_a | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.78 | 0.00 | 2.78 | 0.00 | `ui/sketch/test_sketch_chunk4_text.py` test_the_height_is_a_model_parameter_and_the_frame_takes_a_dimension | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.65 | 0.00 | 2.65 | 0.00 | `ui/sketch/test_sketch_chunk2_palette.py` test_the_palette_minimizes_to_its_title_bar_and_comes_back_by_a_click_reset_layout_or_the_ | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.44 | 0.00 | 2.44 | 0.00 | `ui/sketch/test_chunk6b_comb_settings.py` test_a_second_spline_s_dialog_works_and_a_deleted_spline_takes_the_command_back | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.42 | 0.00 | 2.42 | 0.00 | `ui/test_status_bar.py` test_status_bar_labels_fit_without_overlap_at_1366_by_768 | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.41 | 0.00 | 2.41 | 0.00 | `ui/sketch/test_probe.py` test_the_probe_reading_the_origin_planes_lights_none_when_the_pointer_has_no_place_on_the_ | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.35 | 0.00 | 2.35 | 0.00 | `ui/sketch/test_insert_svg.py` test_the_manipulator_s_drags_write_the_fields_and_the_same_values_typed_give_the_same_geom | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.33 | 0.00 | 2.33 | 0.00 | `ui/sketch/test_sketch_chunk3_value_box.py` test_escape_keeps_the_measured_value_a_unit_a_name_an_expression_and_name_equals_value | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.11 | 0.00 | 2.11 | 0.00 | `ui/test_layout.py` test_layout_is_written_shortly_after_a_change_so_a_crash_loses_nothing | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.08 | 0.00 | 2.08 | 0.00 | `ui/sketch/test_parameter_units.py` test_a_number_waiting_for_apply_takes_the_unit_the_row_shows_whichever_cell_was_typed_firs | the Parameters dialog's table edited cell by cell by real input |
+| 2.06 | 0.00 | 2.06 | 0.00 | `ui/sketch/test_sketch_chunk2.py` test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.04 | 0.00 | 2.04 | 0.00 | `ui/sketch/test_sketch_chunk4_text.py` test_edit_text_and_explode_text_from_the_right_click_list | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 1.95 | 0.00 | 1.95 | 0.00 | `ui/test_e2e_window.py` test_window_survives_navigation_dock_and_resize_interactions | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 1.93 | 0.00 | 1.93 | 0.00 | `ui/sketch/test_chunk6b_comb_settings.py` test_cancel_and_esc_take_the_command_back_the_comb_off_and_its_settings_as_they_were | the app's own work by real input (window, solve, paint): no fixed wait found |
+
+#### Hosted run 900 (43995804328), ui shard 2, 254 passed in 672.19 s (pytest's `--durations=20` phases; set-up and teardown under 0.005 s are not printed)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 9.49 | 0.00 | 9.49 | 0.00 | `ui/sketch/test_chunk6b_refusals.py` test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_taken | a timer under test: the refusal kept past the old 5 s timer |
+| 9.40 | 0.00 | 9.40 | 0.00 | `ui/test_redraw_fault.py` test_the_scenarios_pass_in_their_own_process_and_leave_the_suites_temporary_folder_alone | a child process: the Redraw scenarios in their own process |
+| 8.98 | 0.00 | 8.98 | 0.00 | `ui/sketch/test_chunk6b_refusals.py` test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_holds_a_valid_val | a timer under test: the refusal kept past the old 5 s timer |
+| 7.23 | 0.00 | 7.23 | 0.00 | `ui/sketch/test_probe.py` test_the_probe_reading_the_origin_planes_leaves_no_origin_plane_lit | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 7.04 | 0.00 | 7.04 | 0.00 | `ui/sketch/test_sketch_timing.py` test_painting_dimensions_per_frame_stays_within_the_spike_limits | a timing test: each case timed twice (decision 168) |
+| 5.69 | 2.64 | 3.05 | 0.00 | `ui/sketch/test_sketch_steps_taken_back.py` test_a_previewed_or_failed_sketch_step_leaves_the_windows_sketch_as_it_was | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 4.68 | 0.00 | 4.68 | 0.00 | `ui/sketch/test_parameter_units.py` test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit | the Parameters dialog's table edited cell by cell by real input |
+| 4.62 | 0.00 | 4.62 | 0.00 | `ui/sketch/test_chunk6b_point_marker.py` test_a_clicked_points_marker_is_drawn_whole_wherever_it_stands | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 4.32 | 0.00 | 4.32 | 0.00 | `ui/test_box_selection.py` test_full_window_box_over_the_benchmark_scene_does_not_stall | a timing test: frames timed twice, the better kept (B7) |
+| 4.17 | 0.00 | 4.17 | 0.00 | `ui/test_layout.py` test_layout_comes_back_after_close_and_relaunch_and_reset_returns_to_default | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 3.89 | 0.00 | 3.89 | 0.00 | `ui/test_layout.py` test_maximized_window_comes_back_maximized_with_its_normal_size | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 3.42 | 0.00 | 3.42 | 0.00 | `ui/test_picking_scale.py` test_picking_at_display_scale[150pct] | the window at a display scale, a child app |
+| 3.06 | 0.00 | 3.06 | 0.00 | `ui/sketch/test_sketch_chunk2_palette.py` test_show_boxes_act_on_the_screen_and_are_saved_with_the_sketch | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.93 | 0.00 | 2.93 | 0.00 | `ui/sketch/test_sketch_chunk4_polygon_slot_ellipse.py` test_overall_and_center_point_slots_take_typed_values | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.87 | 0.00 | 2.87 | 0.00 | `ui/sketch/test_sketch_chunk3_dimension_tool.py` test_two_lines_angle_by_text_position_parallel_lines_and_point_to_line | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.76 | 2.76 | 0.00 | 0.00 | `ui/sketch/test_sketch_chunk1.py` test_tool_key_outside_a_sketch_starts_create_sketch_then_the_tool | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.75 | 0.00 | 2.75 | 0.00 | `ui/test_benchmark.py` test_benchmark_mesh_is_not_a_document_body_and_is_not_pickable | a timing test: frames timed twice, the better kept (B7) |
+| 2.66 | 0.00 | 2.66 | 0.00 | `ui/sketch/test_sketch_chunk4_spline.py` test_curvature_tool_joins_the_spline_to_the_line_with_its_badge_departure_30 | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.63 | 0.00 | 2.63 | 0.00 | `ui/sketch/test_chunk6b_comb_settings.py` test_esc_from_the_canvas_another_dialog_and_finish_sketch_close_it_as_cancel | the app's own work by real input (window, solve, paint): no fixed wait found |
+
+#### Hosted run 900 (43995804328), ui shard 3, 247 passed in 547.4 s (pytest's `--durations=20` phases; set-up and teardown under 0.005 s are not printed)
+
+| s | set-up | call | teardown | test | cause |
+|---|---|---|---|---|---|
+| 11.72 | 0.00 | 11.72 | 0.00 | `ui/test_handson_caret.py` test_a_field_with_the_keyboard_blinks_only_without_the_probe | a timer under test: the caret's blink watched for seconds in a child app |
+| 11.08 | 0.00 | 11.08 | 0.00 | `ui/test_relaunch.py` test_the_launchs_empty_design_starts_in_the_default_unit | a child process: the app quit and launched again |
+| 11.03 | 0.00 | 11.03 | 0.00 | `ui/sketch/test_phase2_acceptance.py` test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_constrained_with_th | a timing test: the bracket drawn and dimensioned by input, then the padlock timed |
+| 9.24 | 0.00 | 9.24 | 0.00 | `ui/sketch/test_sketch_chunk5_status.py` test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_the_line_tool | a timer under test: the message still shown 8 s after OK |
+| 4.19 | 0.00 | 4.19 | 0.00 | `ui/test_save.py` test_save_shows_a_status_message_that_times_out | a timer under test: Save's message waited out |
+| 3.28 | 0.00 | 3.28 | 0.00 | `ui/test_modal_watchdog.py` test_a_test_that_leaves_a_modal_box_open_fails_in_seconds_naming_it | a timer under test: the modal watchdog's wait |
+| 2.93 | 0.00 | 2.93 | 0.00 | `ui/test_picking_scale.py` test_picking_at_display_scale[100pct] | the window at a display scale, a child app |
+| 2.84 | 0.00 | 2.84 | 0.00 | `ui/sketch/test_parameter_units.py` test_no_unit_fits_its_column_and_a_row_added_with_a_number_changes_kind_by_its_unit_list | the Parameters dialog's table edited cell by cell by real input |
+| 2.78 | 0.00 | 2.78 | 0.00 | `ui/test_picking_scale.py` test_picking_at_display_scale[125pct] | the window at a display scale, a child app |
+| 2.74 | 0.00 | 2.74 | 0.00 | `ui/sketch/test_parameter_units.py` test_a_text_row_keeps_what_was_typed_as_quoted_text_and_a_number_cannot_take_it | the Parameters dialog's table edited cell by cell by real input |
+| 2.68 | 0.00 | 2.68 | 0.00 | `ui/test_layout.py` test_layout_survives_a_plugin_loading | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.63 | 0.00 | 2.63 | 0.00 | `ui/sketch/test_sketch_chunk4_arcs.py` test_center_point_arc_preview_holds_its_sweep_through_a_pause_after_an_endpoint_snap | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.38 | 0.00 | 2.38 | 0.00 | `ui/sketch/test_sketch_chunk5_dialog_fit.py` test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimize_keeps_its_r | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.34 | 0.00 | 2.34 | 0.00 | `ui/sketch/test_chunk6b_dialog_column.py` test_after_insert_dxf_with_no_sketch_the_next_sketch_shows_the_column_as_it_would_with_no_ | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.30 | 0.00 | 2.30 | 0.00 | `ui/sketch/test_chunk6b_parameters_dialog.py` test_a_driven_row_reads_the_design_as_it_now_stands_after_each_automatic_update | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.27 | 0.00 | 2.27 | 0.00 | `ui/sketch/test_sketch_chunk4_shapes.py` test_two_tangent_circle_with_radius_8_touches_both_lines_and_refuses_an_arc | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.24 | 0.00 | 2.24 | 0.00 | `ui/sketch/test_sketch_chunk4_arcs.py` test_the_parameters_table_takes_a_sweep_as_an_angle | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.17 | 0.00 | 2.17 | 0.00 | `ui/sketch/test_sketch_chunk2_palette.py` test_a_minimized_palette_stays_minimized_after_a_restart_and_reset_layout_expands_it | the app's own work by real input (window, solve, paint): no fixed wait found |
+| 2.14 | 0.00 | 2.14 | 0.00 | `ui/sketch/test_sketch_timing.py` test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits | a timing test: each case timed twice (decision 168) |
+| 2.13 | 0.00 | 2.13 | 0.00 | `ui/sketch/test_sketch_chunk4_parameters.py` test_a_row_clicked_then_a_tool_letter_starts_nothing_and_f2_still_edits | the app's own work by real input (window, solve, paint): no fixed wait found |
+
+## Why a code change's quick gate takes about 15 minutes
+
+`gate.py quick` runs the test files the change reaches (`tools/gate_map.py`'s import map, cut to the files whose tests ran the changed functions at the last full run, `tools/gate_reach.py`), the smoke set, every changed test file and a changed UI test again at 1024 x 728, then `kb_gen --check` and the static checks (decision 261 added the idle-input wait for a run that reaches a UI test). Every UI test builds the whole window, so a change to almost any module under `jjcad` reaches almost every UI test, and the UI tests are 760 of the full gate's 1108 test-seconds: the four code-change quick gates of 2026-11-16 ran 934 to 2582 tests in 794 to 936 s, of a full gate's 1122. The quick gate is the UI tier with the reached headless files beside it; it gets faster as the UI tests do, and only a narrower reach (which gate runs when) would make it much shorter.
+
+## CI3: 43 UI tests and 530 seconds between runs 764 and 775
+
+The jump is between runs 764 (`b5c753e`, ui 660 passed in 1243.51 s) and 768 (`f7e20dd`, ui 679 in 1786.54 s); run 775 (`ea9895e`) read 703 in 1773.21 s. Timed from each test's `-v` line in the two logs: the 19 tests added in between (item N30's `test_insert_dxf_preview.py`) took 56.9 s; the 659 tests in both runs took 1230.5 s, then 1713.8 s, every file 35 to 45 per cent slower, on the same runner image (`windows-2025-vs2026` 20261103.298.1) and Mesa 26.2.4, while the headless job moved 7 per cent (439.74 s, then 471.33 s). The one change those 659 tests all meet, N30's status-bar refit, costs nothing measurable on this PC (above). The same 655 tests took 1222.3 s in run 764, 1702.9 s in 768 and 1411.3 s in 900 (three shards on three machines): the hosted machines' speed varies from run to run by hundreds of seconds, and no code cause was found. Gone in effect: since item M-Q the UI tests run in three shards side by side (run 897's run took 13 minutes), and the timings file is now re-recorded (below).
+
+## The fixes
+
+| Fix | Saving measured | What still checks the same |
+|---|---|---|
+| `toolbar_run` (`tests/ui/sketch/conftest.py`) looks for the drop-down every 10 ms from the click on, not after a fixed 150 ms and then every 50 ms; a submenu every 10 ms, not 50; a deleted drop-down counts as closed | the 131-test sample 100.9 s to 97.0 s (40 picks: 14.8 s to 10.6 s) | the 150 ms and 100 ms after a menu shows stay (its fade-in on the screen); with every entry's label stubbed blank the same tests fail before and after (2 failed, 20 passed) |
+| `test_session_start.py`: the repository and its origin built once a module per route, each test given a copy | 73.7 s of test time to 45.6 s | the same commits, shas and files; with the check stubbed to GO, 32 of 38 fail |
+| `test_planner_check.py`: the repository built once a module, each test given a copy | 20.6 s to 13.2 s | with no hand-off found (stubbed), 4 of 15 fail |
+| `tests/ui/.test_durations` re-recorded from run 900 (`tools/ui_durations.py`) | the shards' split at run 900's times: 438, 652 and 532 s of tests under the old file, 541 each under the new; the run waits for its slowest shard | the same tests in each run, dealt out by time |
+
+Tried and dropped: a wait for two equal reads of the drop-down's pixels in place of the 150 ms (the dark theme's count kept changing for about 0.4 s: 17 reads a pick, 0.49 s against 0.37).
+
+## Left as they are
+
+Each would check less if it ran faster: the tests of a timer (the caret's blink, 11 s; a message 8 s after OK, 9 s; a refusal past the old timer, 9 s twice; Save's message, 4 s), the tests in a child process (the relaunch, the Redraw scenarios, the STEP worker), the timing tests (each case timed twice, decision 168), the random-order test's twelve seeds (52.8 s here, 94 s hosted), the hands-on guard's fresh import of every script for each of its 96 tests (21 s of set-up; it keeps each test's module state its own), the Move Type list's 250 ms (its opening animation, with no state to wait on).
+
+## For Dwayne: savings that need a decision
+
+| Proposal | Figure | Why it is not built |
+|---|---|---|
+| Run the headless tests in parallel (pytest-xdist, four workers) | the headless tiers are 348 of the full gate's 1108 test-seconds and 563.61 s of hosted run 900's headless job; about 4 minutes off each full gate, more on the runner | a new dependency (decision 326); KB B31 dropped xdist once for the solver figures' timing tests |
+| One window shared by the UI tests of a file | the UI tests' set-up and teardown are 163 s of a full gate (127 + 36) and of each code change's quick gate | it changes what the tests share (a test's window state would carry into the next) |
+| One full gate for a group of items | 18.7 minutes a gate; 16 full gates on 2026-11-16 | a change to which gate runs when (decision 326's options) |
+| Gates only while Dwayne is away from the PC | the idle-input wait took 18.2 of 2026-11-16's full-gate minutes | a change to which gate runs when |
+| A code change's quick gate reaching only the UI tests whose code the change touches | about 12.5 of a quick gate's 13.5 to 15.9 minutes are the UI tier | a change to which gate runs when |
+
+## The minutes after
+
+(filled by the item's last commit)

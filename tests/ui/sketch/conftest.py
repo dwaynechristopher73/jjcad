@@ -14,6 +14,7 @@ import math
 import os
 
 import pytest
+import shiboken6
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
 from PySide6.QtTest import QTest
@@ -213,8 +214,10 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
         )
 
     def choose() -> None:
+        # Item M-R8: the drop-down is looked for every 10 ms from the click on (a fixed 150 ms first, then every 50 ms,
+        # until then); the 150 ms after it shows stay, the menu's fade-in on the screen, which has no signal to wait on.
         if not top.isVisible():
-            QTimer.singleShot(50, choose)
+            QTimer.singleShot(10, choose)
             return
         try:
             QTest.qWait(150)
@@ -233,10 +236,10 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
                     failure.append(f"the Down key did not reach {sub.menuAction().text()} in the drop-down")
                     return
                 QTest.keyClick(top, Qt.Key.Key_Right)
-                for _ in range(40):
+                for _ in range(200):
                     if sub.isVisible():
                         break
-                    QTest.qWait(50)
+                    QTest.qWait(10)
                 if not sub.isVisible():
                     failure.append(f"the {sub.menuAction().text()} submenu did not open")
                     return
@@ -258,9 +261,10 @@ def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bo
             if failure or not drawn:
                 top.close()  # never leave the drop-down's event loop running under a failed pick
 
-    QTimer.singleShot(150, choose)
+    QTimer.singleShot(0, choose)
     qtbot.mouseClick(panel.menu_button, LEFT)  # the press opens the drop-down and returns once it has closed
-    qtbot.waitUntil(lambda: (bool(drawn) or bool(failure)) and not top.isVisible(), timeout=8000)
+    # a command the entry starts can rebuild its panel and delete the drop-down: a deleted drop-down is a closed one
+    qtbot.waitUntil(lambda: (bool(drawn) or bool(failure)) and (not shiboken6.isValid(top) or not top.isVisible()), timeout=8000)
     assert not failure, failure[0]
     return drawn[0]
 

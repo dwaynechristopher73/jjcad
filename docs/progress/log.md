@@ -1382,3 +1382,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 19:46 gate quick: passed, 13 passed in 10.94 s, 0.3 min (run 20261116-194630239410-35592)
 - 2026-11-16 19:49 gate quick: passed, 13 passed in 12.36 s, 0.3 min (run 20261116-194929104564-41712)
 - 2026-11-16 19:49 start M-R8: started in session PP12
+- 2026-11-16 20:13 gate full for quick: passed, 3146 passed in 1122.33 s, 18.9 min (run 20261116-201342937092-36724)
+- 2026-11-16 20:40 gate screen: passed, 768 passed in 747.2 s, 12.5 min (run 20261116-204052382061-42324)
+- 2026-11-16 20:55 method M12 (session PP12, aca419a): Before: a gate level printed only pytest's summary, and the hosted jobs only their -v lines, so where the 18 to 19 minutes of a full gate went was never measure

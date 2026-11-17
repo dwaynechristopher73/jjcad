@@ -4,9 +4,11 @@ sentence, a part that cannot be read failing closed, and the task's page and the
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -96,6 +98,16 @@ class Made:
         push(self.repo)
         write(self.repo / ".gate" / "planner-ok", self.earlier + "\n")
 
+    def copy(self, tmp_path: Path) -> Made:
+        """The same repository and origin copied into ``tmp_path``: every commit, sha and file as built, the copy the
+        test's own to change (item M-R8: building one took about a second, 38 times a run)."""
+        shutil.copytree(self.repo, tmp_path / "jjcad")
+        shutil.copytree(self.repo.parent / "origin.git", tmp_path / "origin.git")
+        git(tmp_path / "jjcad", "remote", "set-url", "origin", str(tmp_path / "origin.git"))
+        other = copy.copy(self)
+        other.repo, other.runs, other.asked = tmp_path / "jjcad", [dict(run) for run in self.runs], []
+        return other
+
     def gh(self, args: list[str]) -> str:
         self.asked.append(args)
         return json.dumps(self.runs)
@@ -110,9 +122,23 @@ class Made:
         return line
 
 
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """``built(tmp_path, route="")``: a copy of the repository for that route, each route's built once a module (item
+    M-R8); a test changes only its own copy."""
+    cache: dict[str, Made] = {}
+
+    def made_at(tmp_path: Path, route: str = "") -> Made:
+        if route not in cache:
+            cache[route] = Made(tmp_path_factory.mktemp("made"), route=route)
+        return cache[route].copy(tmp_path)
+
+    return made_at
+
+
 @pytest.fixture
-def made(tmp_path) -> Made:
-    return Made(tmp_path)
+def made(built, tmp_path) -> Made:
+    return built(tmp_path)
 
 
 def test_a_checked_hand_off_with_a_green_run_is_go(made, capsys):
@@ -471,10 +497,10 @@ def go_line(made: Made, words: str) -> str:
     return f"GO: session A3's prompt (docs/research/next-session-prompt.md) on `{BRANCH}` at HEAD {made.head[:7]}; {words}."
 
 
-def test_the_task_starts_a_prompt_of_its_own_route_on_the_model_and_effort_its_header_names(tmp_path):
+def test_the_task_starts_a_prompt_of_its_own_route_on_the_model_and_effort_its_header_names(built, tmp_path):
     """Item M-R2: with --route the check stops on a prompt of another route, and with --model and --effort (the
     session's own readings) on a model or level that is not the header's; the GO line names what the session runs on."""
-    made = Made(tmp_path, route=ROUTE_F)
+    made = built(tmp_path, route=ROUTE_F)
     assert start.check(made.repo, gh=made.gh, route="B") == (
         False,
         "STOP: the prompt is route F (claude-fable-5-2 at medium), not this task's route B: the route F task starts it (decision 318).",
@@ -491,19 +517,19 @@ def test_the_task_starts_a_prompt_of_its_own_route_on_the_model_and_effort_its_h
     assert start.check(made.repo, gh=made.gh) == (True, go_line(made, "route F: run on claude-fable-5-2 at medium"))
 
 
-def test_a_prompt_whose_header_names_no_route_or_two_stops_the_task(tmp_path):
+def test_a_prompt_whose_header_names_no_route_or_two_stops_the_task(built, tmp_path):
     """Item M-R2: a prompt made before item M-R1 names no route, so the task cannot tell which model starts it; a check
     by hand without --route is as it was."""
-    made = Made(tmp_path)
+    made = built(tmp_path)
     go, line = start.check(made.repo, gh=made.gh, route="B")
     assert not go and line == (
         "STOP: docs/research/next-session-prompt.md names no route in its header (a prompt made before item M-R1), so the task cannot tell"
         " which model starts it."
     )
     assert start.check(made.repo, gh=made.gh) == (True, f"GO: session A3's prompt (docs/research/next-session-prompt.md) on `{BRANCH}` at HEAD {made.head[:7]}.")
-    two = Made(tmp_path / "two", route=ROUTE_B + " Route F: /model claude-fable-5-2, /effort medium |")
+    two = built(tmp_path / "two", route=ROUTE_B + " Route F: /model claude-fable-5-2, /effort medium |")
     assert start.check(two.repo, gh=two.gh, route="B")[1] == "STOP: docs/research/next-session-prompt.md's header names 2 routes; a prompt names one (item M-R1)."
-    odd = Made(tmp_path / "odd", route="| Route F: /model claude-opus-5-5, /effort medium |")
+    odd = built(tmp_path / "odd", route="| Route F: /model claude-opus-5-5, /effort medium |")
     assert start.check(odd.repo, gh=odd.gh, route="F")[1] == (
         "STOP: docs/research/next-session-prompt.md's header names route F on claude-opus-5-5, not a route of decision 318 with its model (B, C or F)."
     )
@@ -513,11 +539,11 @@ def mark_out(made: Made, name: str, hours: float) -> None:
     write(made.repo / ".gate" / f"{name}-out", json.dumps({"model": name, "reset": (NOW + timedelta(hours=hours)).isoformat()}))
 
 
-def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait(tmp_path):
+def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait(built, tmp_path):
     """Item M-R2 (decision 318): while .gate/fable-out stands a route F prompt runs on Opus 5.5 at xhigh if the reset is
     a day or more away and otherwise waits; while .gate/opus-out stands a route B prompt runs on Fable 5.2 at medium; a
     mark past its reset is gone; both out, or a mark that cannot be read, stops."""
-    made = Made(tmp_path, route=ROUTE_F)
+    made = built(tmp_path, route=ROUTE_F)
     mark_out(made, "fable", 30)
     reset = model_out.standing(made.repo)["fable"].isoformat(timespec="minutes")
     go, line = start.check(made.repo, gh=made.gh, route="F")
@@ -542,7 +568,7 @@ def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wa
     assert start.check(made.repo, gh=made.gh, route="B", now=NOW)[0]
     assert "under a day away" in start.check(made.repo, gh=made.gh, route="B", now=NOW + timedelta(minutes=1))[1]
     (made.repo / ".gate" / "fable-out").unlink()
-    b = Made(tmp_path / "b", route=ROUTE_B)
+    b = built(tmp_path / "b", route=ROUTE_B)
     mark_out(b, "opus", 2)
     reset = model_out.standing(b.repo)["opus"].isoformat(timespec="minutes")
     assert start.check(b.repo, gh=b.gh, route="B")[1] == (
@@ -559,8 +585,8 @@ def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wa
     assert start.check(b.repo, gh=b.gh, route="B")[1].startswith("STOP: .gate/opus-out cannot be read (")
 
 
-def test_the_command_line_takes_the_route_and_the_sessions_readings(tmp_path, capsys):
-    made = Made(tmp_path, route=ROUTE_B)
+def test_the_command_line_takes_the_route_and_the_sessions_readings(built, tmp_path, capsys):
+    made = built(tmp_path, route=ROUTE_B)
     assert start.main(["--task", "--route", "B", "--model", "claude-opus-5-5", "--effort", "xhigh"], repo=made.repo, gh=made.gh) == 0
     assert capsys.readouterr().out == go_line(made, "route B: run on claude-opus-5-5 at xhigh") + "\n"
     for args in (
@@ -616,13 +642,13 @@ def test_a_point_kept_for_dwayne_stops_at_once_and_an_unreadable_answers_file_fa
     assert made.check()[0]
 
 
-def test_a_route_c_prompt_is_started_by_hand_and_a_raised_level_by_dwayne(tmp_path):
+def test_a_route_c_prompt_is_started_by_hand_and_a_raised_level_by_dwayne(built, tmp_path):
     """M-R2's review notes: no task runs route C, so its STOP says Dwayne starts it; a route F item's raised level is
     typed, so a task session at the settings' medium stops naming the /effort Dwayne types."""
-    c = Made(tmp_path, route="| Route C: /model claude-sonnet-5-5, /effort high |")
+    c = built(tmp_path, route="| Route C: /model claude-sonnet-5-5, /effort high |")
     assert start.check(c.repo, gh=c.gh, route="B")[1] == (
         "STOP: the prompt is route C (claude-sonnet-5-5 at high), not this task's route B: no task runs route C, so Dwayne starts it by hand (decision 318)."
     )
-    raised = Made(tmp_path / "raised", route="| Route F: /model claude-fable-5-2, /effort high |")
+    raised = built(tmp_path / "raised", route="| Route F: /model claude-fable-5-2, /effort high |")
     line = start.check(raised.repo, gh=raised.gh, route="F", model="claude-fable-5-2", effort="medium")[1]
     assert line.endswith("so it ends here; a raised level is typed, so Dwayne starts this prompt by hand with /effort high."), line

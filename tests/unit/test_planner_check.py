@@ -6,8 +6,10 @@ on a clean check; answers marked read."""
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +104,14 @@ class Made:
         self.kept = "0 kept golden(s) of 0 view(s) in handson_golden/.replaced, for the planner chat's check:\n"
         self.asked: list[list[str]] = []
 
+    def copy(self, tmp_path: Path) -> Made:
+        """The same repository copied into ``tmp_path``, every commit, sha and file as built, the copy and the recorded
+        answers the test's own (item M-R8: building one took about 0.7 s, 15 times a run)."""
+        shutil.copytree(self.repo, tmp_path / "jjcad")
+        other = copy.deepcopy(self)
+        other.repo = tmp_path / "jjcad"
+        return other
+
     def run(self, args: list[str]) -> tuple[int, str]:
         self.asked.append(args)
         if args[:3] == ["gh", "run", "list"]:
@@ -120,9 +130,15 @@ class Made:
         raise AssertionError(args)
 
 
+@pytest.fixture(scope="module")
+def built(tmp_path_factory) -> Made:
+    """The repository built once a module (item M-R8); each test gets its own copy."""
+    return Made(tmp_path_factory.mktemp("made"))
+
+
 @pytest.fixture
-def made(tmp_path) -> Made:
-    return Made(tmp_path)
+def made(built, tmp_path) -> Made:
+    return built.copy(tmp_path)
 
 
 def test_with_no_new_hand_off_the_check_prints_one_line_and_ends(made):
