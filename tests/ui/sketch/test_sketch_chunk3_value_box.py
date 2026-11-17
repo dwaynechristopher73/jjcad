@@ -422,3 +422,31 @@ def test_edit_dimension_when_created_is_a_palette_check_box_saved_in_preferences
     qtbot.mouseClick(check, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(8, check.height() // 2))
     assert check.isChecked() and session.preferences.get("edit_dimension_when_created") is True
     assert is_background((0, 0, 0)) is not None and pixel is not None and has_colour_near is not None  # helpers kept for readers
+
+
+def test_name_equals_value_naming_another_dimension_is_refused_and_changes_nothing(window, canvas, session, qtbot):
+    """Item E5c's review, major 1: d1=5 typed in d2's box names a dimension, not a new parameter. The box refuses it
+    with the words the parameter's own check gave (S84), stays open with its text ready to be replaced, and neither
+    dimension, the parameters nor the undo list changes (Set Parameter, which the box runs for Name=value, would set
+    d1 itself)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)  # L1, 40
+    draw_lines(qtbot, canvas, session, [(-50, 20), (-30, 20)], window=window)  # L2, 20
+    place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
+    open_box(window)
+    focused_key(qtbot, Qt.Key.Key_Escape)  # d1 keeps its measured value
+    settle(qtbot, canvas)
+    place_dimension(qtbot, window, canvas, session, (-40, 20), (-40, 32))  # d2 on L2
+    box = open_box(window)
+    ed = editor(session)
+    depth, d1_expr, lengths = session.undo.depth, ed.sketch.dimensions["d1"].expr, [ed.sketch.entities[i].length for i in ("L1", "L2")]
+    type_text(qtbot, "d1=5")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    assert box.isVisible() and box.selectedText() == box.text(), "a refused Name=value keeps the box open"
+    assert full_status(window) == "A parameter named d1 already exists (it is a dimension)", full_status(window)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d1"].expr == d1_expr and "d1" not in session.document.parameters
+    assert [ed.sketch.entities[i].length for i in ("L1", "L2")] == pytest.approx(lengths) and session.undo.depth == depth
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    key(qtbot, window, Qt.Key.Key_Escape)

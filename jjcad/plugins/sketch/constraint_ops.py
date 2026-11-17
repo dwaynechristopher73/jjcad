@@ -244,12 +244,12 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
         raise coded(SketchError("A dimension measures one or two picks"), "command.params.invalid", params=("refs",))
     _check_refs(sketch, refs)
     quadrant, diametral, driven = int(params["quadrant"]), bool(params["diametral"]), bool(params["driven"])
-    if kind in ("distance_x", "distance_y"):  # as ``add_dimension`` orders them, so the text's anchor is the one it draws
-        if len(refs) == 1:
-            refs = [f"{refs[0]}.start", f"{refs[0]}.end"]
-        refs = order_refs_for_extent(sketch, kind, refs)
     offset = None
-    try:
+    try:  # references that do not fit the type (a circle's ends) are the caller's values refused
+        if kind in ("distance_x", "distance_y"):  # as ``add_dimension`` orders them, so the text's anchor is the one it draws
+            if len(refs) == 1:
+                refs = [f"{refs[0]}.start", f"{refs[0]}.end"]
+            refs = order_refs_for_extent(sketch, kind, refs)
         if params.get("text") is not None:
             anchor = anchor_for(kind)(sketch, Dimension("new", kind, refs, 0.0, quadrant=quadrant, diametral=diametral))
             offset = (float(params["text"][0]) - anchor[0], float(params["text"][1]) - anchor[1])
@@ -274,8 +274,9 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
             raise coded(SketchError(OVER_CONSTRAINED), "sketch.dimension.over_constrained", params=("refs",))
         raise coded(SketchError(editor.message or "The dimension could not be added"), "sketch.edit.unsolved")
     words = editor.message  # a dimension made driven says so
-    if params.get("value") is not None:  # the value typed, as the value box's Enter sets it
-        words = words or str(execute_set(ctx, {"dimension": dimension.id, "value": str(params["value"])})["message"])
+    if params.get("value") is not None:  # the value typed, as the value box's Enter sets it; one made driven refuses it
+        set_words = str(execute_set(ctx, {"dimension": dimension.id, "value": str(params["value"])})["message"])
+        words = words or set_words
     made = editor.sketch.dimensions[dimension.id]
     return {"sketch": editor.name, "dimension": made.id, "driven": bool(made.driven), "message": words}
 

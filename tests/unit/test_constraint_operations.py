@@ -147,7 +147,9 @@ def test_apply_takes_a_proposed_set_as_one_step_and_reports_each_refusal(session
     ]
     editor = session.active_sketch
     before, depth = editor.feature.params, session.undo.depth
+    editor.message = "Words shown before"
     whole = session.execute("sketch.constraints.apply", {"constraints": proposals, "all_or_nothing": True})
+    assert editor.message == "Words shown before", "taken back whole, the sketch's words are as they were"
     assert not whole.ok and whole.error.code == "sketch.constraint.conflict" and "Constraint 3 of 3 (perpendicular)" in whole.error.message
     assert editor.feature.params == before == editor.sketch.to_params() and session.undo.depth == depth
     value = run(session, "sketch.constraints.apply", {"constraints": proposals})
@@ -209,6 +211,15 @@ def test_a_dimension_that_would_over_constrain_is_made_driven_or_refused(session
     assert "over-constrain" in error.message and session.document.dimension_counter == counter, "its d-number was never kept"
     made = run(session, "sketch.dimension", {"type": "distance_x", "refs": [a]})
     assert made["driven"] is True and made["dimension"] == f"d{counter + 1}" and "over-constrain" in made["message"]
+    # a value given with one that comes out driven is refused, not dropped (the E5c review's note 1): nothing is made
+    error = refused(session, "sketch.dimension", {"type": "distance", "refs": [f"{a}.start", f"{a}.end"], "value": "5"}, "sketch.dimension.driven")
+    assert "driven" in error.message and session.document.dimension_counter == counter + 1
+
+
+def test_references_that_do_not_fit_the_type_are_the_callers_values_refused(session):
+    """The E5c review's note 3: a Horizontal dimension on a circle's ends is refused as the values given."""
+    run(session, "sketch.circle", {"points": [{"at": [0, 0]}, {"at": [5, 0]}]})
+    refused(session, "sketch.dimension", {"type": "distance_x", "refs": ["C1"]}, "command.params.invalid")
 
 
 def test_the_value_box_sets_a_value_and_refuses_a_driven_one_with_its_code(session):

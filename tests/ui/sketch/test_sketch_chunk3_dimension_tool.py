@@ -345,6 +345,40 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     menu.close_menu()
 
 
+def test_toggle_driving_refused_from_the_list_says_why_and_the_dimension_stays_driven(window, canvas, session, qtbot):
+    """Item E5c's review, major 2: Toggle Driving chosen from the right-click list on a dimension the sketch already
+    sets is refused; its words stay on the status bar until the next command (decision 60), though the typed
+    operation's way back puts the sketch's earlier words back, and the dimension stays driven with no undo step."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
+    ed = editor(session)
+    ed.sketch.add_constraint("fix", ["L1.start"])
+    ed.sketch.add_constraint("fix", ["L1.end"])
+    ed.commit("Fix")
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -20, -10))
+    place = at(canvas, session, -20, 5)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    click(qtbot, canvas, place)  # over-constraining: the fixture's answer is Create driven
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d1"].driven is True and ed.tool is None
+    depth = session.undo.depth
+    centre = text_centre(window, "d1")
+    click(qtbot, canvas, centre)
+    assert ed.selection == ["d1"]
+    menu = right_click(qtbot, canvas, window, centre)
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.toggle_driven").label == "Toggle Driving"
+    choose(qtbot, canvas, menu, "sketch.toggle_driven")
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d1"].driven is True and session.undo.depth == depth
+    assert full_status(window).startswith("d1 cannot be made driving: that measure is already set"), full_status(window)
+
+
 def test_line_to_circle_centre_by_default_pick_tangent_to_the_edge_and_the_horizontal_lock(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -20), (0, -20)], window=window)  # L1 horizontal
