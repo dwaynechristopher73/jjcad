@@ -188,6 +188,9 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.dimension.lock_vertical": ("right-click Vertical before the placement click (§10.1)", "FUSION-REFERENCE §10.1"),
     "sketch.dimension.diametral": ("right-click Diameter to centreline before the placement click (§10.1)", "FUSION-REFERENCE §10.1"),
     "sketch.toggle_driven": ("Toggle Driven / Toggle Driving on a dimension's right-click (§10.3, §12)", "FUSION-REFERENCE §10.3"),
+    "sketch.dimension.set": ("a dimension's value box, Enter (§10.1, §10.4), as a typed command (Phase 2.5 item E5c)", "FUSION-REFERENCE §10.1"),
+    "sketch.dimension.move": ("a dimension's text dragged and let go (§10.2), as a typed command (Phase 2.5 item E5c)", "FUSION-REFERENCE §10.2"),
+    "sketch.constraints.apply": ("none on screen: a proposed set of constraints applied as one undo step, the seam for AutoConstrain (backlog P39; Phase 2.5 item E5c)", "BUILT (JJ CAD addition)"),
     "parameters.change": ("Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12", "FUSION-REFERENCE §10.5"),
     # sketch: modify tools (chunk 5; §6)
     "sketch.fillet": ("Modify > Fillet (§6.1, §14.2): two curves, the Radius box or the radius handle, Enter; the radius carries to the next pair (U35); parallel lines and a corner point refused (U19); a dimension on a filleted line kept (chunk 5 decision 4; plan departure 44)", "FUSION-REFERENCE §6.1"),

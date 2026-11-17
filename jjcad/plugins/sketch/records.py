@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
+from jjcad.plugins.sketch import constraint_ops as cops
 from jjcad.plugins.sketch.create_ops import OPERATIONS, RESULT, TEXT_PARAMS
 
 # The canvas tools: each gathers its points and values on the canvas and ends in one edit of the sketch.
@@ -86,6 +87,13 @@ RECORDS: dict[str, dict[str, Any]] = {
     "sketch.text": record("operation", "edit", "design", "sketch", params=TEXT_PARAMS, result=RESULT),
     **{f"sketch.constraint.{name}": record("operation", "edit", "design", "sketch") for name in _CONSTRAINTS},
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _EDITS},
+    # item E5c: the constraints and dimensions (``constraint_ops``): each tool collects its picks, the value box its text
+    **{f"sketch.constraint.{name}": record("operation", "edit", "design", "sketch", params=cops.CONSTRAINT_PARAMS, result=cops.CONSTRAINT_RESULT) for name in _CONSTRAINTS},
+    "sketch.constraints.apply": record("operation", "edit", "design", "sketch", params=cops.APPLY_PARAMS, result=cops.APPLY_RESULT),
+    "sketch.dimension": record("operation", "edit", "design", "sketch", params=cops.DIMENSION_PARAMS, result=cops.DIMENSION_RESULT),
+    "sketch.dimension.set": record("operation", "edit", "design", params=cops.SET_PARAMS, result=cops.DIMENSION_RESULT),
+    "sketch.dimension.move": record("operation", "edit", "design", "sketch", params=cops.MOVE_PARAMS, result=cops.DIMENSION_RESULT),
+    "sketch.toggle_driven": record("operation", "edit", "design", "sketch", params=cops.TOGGLE_PARAMS, result=cops.DIMENSION_RESULT, collects="selection"),
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _DIALOGS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _WITHIN},
     # item E5a: its plane is picked in the view, the collector; the typed form takes it by name

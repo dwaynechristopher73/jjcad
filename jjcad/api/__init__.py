@@ -518,6 +518,21 @@ Version history:
            (``SketchTool.given``). ``SketchEditor.place_text`` takes a
            ``linetype``. A sketch tool handing its entity to its own
            command through ``invoke`` starts no new command.
+    1.28.0 Phase 2.5 item E5c: the constraints and dimensions are typed
+           operations: ``sketch.constraint.<type>`` takes ``refs`` (the
+           picks, in order); ``sketch.dimension`` takes ``type``,
+           ``refs``, ``text`` (where the text goes), ``quadrant``,
+           ``driven``, ``diametral``, ``value`` and
+           ``over_constrained`` (``driven`` or ``refuse``);
+           ``sketch.dimension.set`` (the value box), ``sketch.dimension
+           .move`` (the text's drag) and ``sketch.toggle_driven`` take
+           ``dimension``. ``sketch.constraints.apply`` applies a list of
+           ``{type, refs}`` in one transaction, one undo step, and
+           answers ``taken`` and ``refused`` (each with its error
+           object); ``all_or_nothing`` takes them all back on one
+           refusal. The codes ``sketch.constraint.conflict``,
+           ``sketch.constraint.redundant``, ``sketch.dimension.driven``
+           and ``sketch.dimension.over_constrained``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -601,7 +616,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.27.0"
+API_VERSION = "1.28.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

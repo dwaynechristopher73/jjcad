@@ -41,7 +41,7 @@ class ConstraintTool(SketchTool):
         preselected = [i for i in editor.selection if kind_of(editor.sketch, i) is not None]
         if spec.type == "fix" and len(preselected) > 1:
             # Fix on a selection of several items (a box round everything): all of them, one commit
-            self._report(editor.fix_items(preselected))
+            self._operate(preselected)
             editor.set_selection([])
         elif preselected and spec.refs_for(editor.sketch, preselected) is not None:
             self.picks = preselected
@@ -49,10 +49,24 @@ class ConstraintTool(SketchTool):
         else:
             editor.set_selection([])
 
-    def _report(self, added: bool) -> None:
-        """What the editor said of a constraint: a refusal goes with the tool, a note on one added stays (U88, decision 57)."""
-        if self.editor.message:
-            (self.tell if added else self.say)(self.editor.message)
+    def _operate(self, picks: list[str]) -> None:
+        """The picks handed to the constraint's typed operation (Phase 2.5 item E5c), one execute and one undo step;
+        what it said of the constraint: a refusal goes with the tool, a note on one added stays (U88, decision 57)."""
+        from jjcad.core.execute import CommandRefused
+
+        try:
+            result = self.session.invoke(self.spec_command, {"refs": list(picks)})
+        except CommandRefused as exc:
+            self.say(exc.error.message)
+            return
+        message = result.get("message", "") if isinstance(result, dict) else ""
+        if message:
+            self.tell(message)
+
+    @property
+    def spec_command(self) -> str:
+        """The command the constraint is registered under (``register_sketch_constraint``)."""
+        return self.session.registry.sketch_constraint(self.spec.type).command_id
 
     # -- picking -----------------------------------------------------------------------------
     def _accepted_now(self) -> tuple[str, ...]:
@@ -95,7 +109,7 @@ class ConstraintTool(SketchTool):
             self.picks = []
             self.editor.set_selection([])
             return
-        self._report(self.editor.add_constraint(self.spec, refs))
+        self._operate(self.picks)
         if self.spec.repeats_with_first:
             self.picks = [self.picks[0]]
             self.editor.set_selection(list(self.picks))

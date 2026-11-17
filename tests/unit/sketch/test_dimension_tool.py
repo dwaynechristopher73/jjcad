@@ -74,7 +74,7 @@ def test_cursor_zones_for_one_line():
     assert linear_type_for(a, b, (60, 3)) == "distance_x"
 
 
-def test_types_from_the_picks_and_the_overrides():
+def test_types_from_the_picks_and_the_overrides(sketch_registry):
     sketch = Sketch()
     sketch.add_line((0, 0), (40, 0))  # L1
     sketch.add_line((0, 0), (30, 40))  # L2
@@ -84,7 +84,7 @@ def test_types_from_the_picks_and_the_overrides():
     sketch.add_point((20, 12))  # P1
     sketch.add_line((0, -30), (40, -30), linetype="centerline")  # L4
     sketch.add_constraint("fix", ["L4"])  # held, so a typed diameter moves the point
-    editor, session = make(sketch)
+    editor, session = make(sketch, sketch_registry)  # a real session: the placement goes through sketch.dimension (item E5c)
     tool = DimensionTool(session, editor)
     assert tool.picks == [] and not tool.placing and tool.candidate is None
     tool.picks = ["L1"]
@@ -152,12 +152,12 @@ def test_a_dimension_chosen_driven_is_created_driven_without_the_warning():
     assert second.driven is False and editor.report.dof == 3  # the driven one took nothing, so the driving one is free to
 
 
-def test_a_placed_dimension_says_the_first_prompt_but_never_over_the_editors_warning():
+def test_a_placed_dimension_says_the_first_prompt_but_never_over_the_editors_warning(sketch_registry):
     """F6 (decision 207): the tool says its first prompt once a dimension is placed; a dimension made driven with no dialog to
     ask has the editor's warning to say, and that stays (S28)."""
     sketch = Sketch()
     sketch.add_line((0, 0), (40, 0))
-    editor, session = make(sketch)
+    editor, session = make(sketch, sketch_registry)  # a real session: the placement goes through sketch.dimension (item E5c)
     tool = DimensionTool(session, editor)
     for expected in (PROMPT_FIRST, None):
         tool.picks = ["L1"]

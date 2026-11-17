@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from jjcad.api import state_dump
 from jjcad.core.session import Session
 from tests.ui.sketch.conftest import at, click, key, move_to, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text
 
 SKETCH_KEYS = ("name", "plane", "entities", "constraints", "dimensions", "solve", "profiles")
 
@@ -46,6 +46,41 @@ def test_a_line_with_a_typed_length_drawn_in_the_window_gives_the_state_its_valu
     assert headless.view is None and headless.ui is None
     assert headless.execute("sketch.create", {"plane": "XY"}).ok
     assert headless.execute("sketch.line", params).ok
+    assert sketch_state(headless) == window_state
+
+
+def test_a_line_and_its_dimension_set_in_the_value_box_give_the_state_their_record_gives_with_no_window(window, canvas, session, qtbot):
+    """ROADMAP's E5 test, its Dimension half (item E5c, S62): a Line drawn by two clicks, the Dimension tool's pick and
+    placement click, then 30 typed in the value box and Enter. The record holds three typed commands, and the same
+    values run with no window give the same sketch."""
+    session.new_document()
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, -300, -100))  # long enough at the launch view's zoom that the pick is the line
+    click(qtbot, canvas, at(canvas, session, 300, -100))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    place_dimension(qtbot, window, canvas, session, (100, -100), (0, 60))  # straight off the middle: the aligned zone
+    settle(qtbot, canvas)
+    open_box(window)
+    type_text(qtbot, "30")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    window_state = sketch_state(session)
+    dimensions = window_state["sketch"]["dimensions"]
+    assert list(dimensions) == ["d1"] and session.active_sketch.sketch.dimensions["d1"].expr == "30", dimensions
+    typed = [line for line in session.journal.lines() if str(line.get("command", "")).startswith("sketch.") and line.get("command") != "sketch.create"]
+    assert [line["command"] for line in typed] == ["sketch.line", "sketch.dimension", "sketch.dimension.set"], typed
+    assert all(line["ok"] and not line.get("untyped") for line in typed)
+    assert typed[1]["params"]["type"] == "distance" and typed[2]["params"]["value"] == "30"
+    headless = Session(session.registry)
+    assert headless.view is None and headless.ui is None
+    assert headless.execute("sketch.create", {"plane": "XY"}).ok
+    for line in typed:
+        result = headless.execute(line["command"], line["params"])
+        assert result.ok, result.error
     assert sketch_state(headless) == window_state
 
 

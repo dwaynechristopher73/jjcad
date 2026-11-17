@@ -83,6 +83,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Perpendicular | `sketch.constraint.perpendicular` | Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when` | Perpendicular (§9.2) | FUSION-REFERENCE §9.2 |
 | Symmetry | `sketch.constraint.symmetric` | Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when` | Symmetric (§9.2) | FUSION-REFERENCE §9.2 |
 | Tangent | `sketch.constraint.tangent` | Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when` | Tangent (§9.2) | FUSION-REFERENCE §9.2 |
+| Apply Constraints | `sketch.constraints.apply` | no on-screen control | none on screen: a proposed set of constraints applied as one undo step, the seam for AutoConstrain (backlog P39; Phase 2.5 item E5c) | BUILT (JJ CAD addition) |
 | Create Sketch | `sketch.create` | Solid > Create: an icon on the row and the panel's drop-down | Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2) | FUSION-REFERENCE §1 |
 | Delete Coincident | `sketch.delete_coincident` | marking menu context list, a sketch open, no tool running when `_has_joint_selected`; marking menu context list, a sketch tool running when `_has_joint_selected` | Delete Coincident on a point's right-click (§12; §6.8 and §14.9) | FUSION-REFERENCE §12 |
 | Sketch Dimension | `sketch.dimension` | Sketch > Create: an icon on the row and the panel's drop-down; command line alias `D`; key D | Sketch Dimension, D (§10.1) | FUSION-REFERENCE §10.1 |
@@ -92,7 +93,9 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Aligned | `sketch.dimension.lock_aligned` | marking menu context list, a sketch tool running when `_offers.<locals>.when` | right-click Aligned before the placement click (§10.1) | FUSION-REFERENCE §10.1 |
 | Horizontal | `sketch.dimension.lock_horizontal` | marking menu context list, a sketch tool running when `_offers.<locals>.when` | right-click Horizontal before the placement click (§10.1) | FUSION-REFERENCE §10.1 |
 | Vertical | `sketch.dimension.lock_vertical` | marking menu context list, a sketch tool running when `_offers.<locals>.when` | right-click Vertical before the placement click (§10.1) | FUSION-REFERENCE §10.1 |
+| Move Dimension Text | `sketch.dimension.move` | no on-screen control | a dimension's text dragged and let go (§10.2), as a typed command (Phase 2.5 item E5c) | FUSION-REFERENCE §10.2 |
 | Radius/Diameter | `sketch.dimension.radius_diameter` | marking menu context list, a sketch tool running when `_offers.<locals>.when` | right-click Radius / Diameter before the placement click (§10.1, §14.12) | FUSION-REFERENCE §10.1 |
+| Set Dimension | `sketch.dimension.set` | no on-screen control | a dimension's value box, Enter (§10.1, §10.4), as a typed command (Phase 2.5 item E5c) | FUSION-REFERENCE §10.1 |
 | Edit Sketch | `sketch.edit` | no on-screen control | Edit Sketch from the Browser's or the timeline's right-click (§1); double-click on the timeline icon is U2 | FUSION-REFERENCE §1 (double-click: UNCONFIRMED U2) |
 | Ellipse | `sketch.ellipse` | Sketch > Create: the panel's drop-down; command line alias `EL` | Ellipse (§5.6); JJ CAD adds construction half-axis lines (plan departure 6) | FUSION-REFERENCE §5.6 |
 | Export DXF | `sketch.export_dxf` | App bar > File: a button; a command dialog in the Command panel (right dock) | the Browser's right-click on a sketch > Export DXF: the unit (the design's), Visible Geometry's Points, Projected Geometry and Construction Geometry, then the save dialog (Autodesk help [A8] [A9] in docs/research/chunk-6-dxf-svg-spec.md); File > Export DXF and the R2010 or R12 choice are JJ CAD additions (chunk 6 X5, S130; Confirm rows DX10, DX13) | UNCONFIRMED |
@@ -170,7 +173,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-137 commands: 14 BUILT, 88 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
+140 commands: 15 BUILT, 90 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

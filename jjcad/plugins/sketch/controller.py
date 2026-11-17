@@ -303,7 +303,12 @@ class SketchSelect:
             self.text_dragging = False
             offset = self._text_offset_for(event)
             if offset is not None and self.hit in self.editor.sketch.dimensions:
-                self.editor.set_dimension_offset(self.hit, offset)  # one undo step for the whole drag
+                from jjcad.core.execute import CommandRefused
+
+                try:  # one undo step for the whole drag, the typed edit (item E5c); the drag acts inside what runs
+                    self.session.invoke("sketch.dimension.move", {"dimension": self.hit, "offset": [float(offset[0]), float(offset[1])]})
+                except CommandRefused as exc:
+                    _status(self.session, exc.error.message)
             self._text_start = None
             return True
         if math.dist(start, event.xy) > CLICK_SLOP:

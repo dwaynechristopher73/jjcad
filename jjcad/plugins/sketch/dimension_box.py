@@ -25,8 +25,8 @@ from typing import Any
 
 from PySide6.QtCore import QPoint
 
-from jjcad.core.commands import SetParameterExpression
 from jjcad.core.errors import error_of
+from jjcad.core.execute import CommandRefused
 from jjcad.core.expressions import ExpressionError, split_assignment
 from jjcad.core.sketch.dimension_display import is_expression, value_text
 from jjcad.core.sketch.model import SketchError
@@ -169,33 +169,36 @@ class DimensionValueBox:
         text = text.strip()
         made_parameter = False
         try:
+            # each a typed edit (Phase 2.5 item E5c), run as the box's Enter: inside what is running, so no command
+            # starts and the running tool's prompt stays; Name=value is two undo steps, the parameter's and the set's
             assignment = split_assignment(text)
             if assignment is not None:
                 name, expr = assignment
                 if not expr:
                     raise SketchError(f"Type a value after {name} =")
-                self.session.push(SetParameterExpression(self.session.document, name, expr))
+                document = self.session.document
+                if name not in document.parameters and name in {m.name for m in document.model_parameters()}:
+                    # a dimension's name: Set Parameter would set that dimension; the box makes user parameters only
+                    self._keep_open(f"A parameter named {name} already exists (it is a dimension)")
+                    return
+                self.session.execute("parameters.set", {"name": name, "expression": expr}).unwrap()
                 made_parameter = True
                 text = name
-            ok = editor.set_dimension_expression(dimension_id, text)
-        except (ExpressionError, SketchError, KeyError, ValueError) as exc:
+            self.session.invoke("sketch.dimension.set", {"sketch": editor.name, "dimension": dimension_id, "value": text})
+        except (CommandRefused, ExpressionError, SketchError, KeyError, ValueError) as exc:
             if made_parameter:
                 self.session.do_undo()  # the parameter was made for this dimension; a refused set takes it back
-            message = str(exc)
-            fault = error_of(exc)
+            fault = exc.error if isinstance(exc, CommandRefused) else error_of(exc)
+            message = fault.message
             if fault.code == "expression.name.unknown" and fault.params:
                 message = UNKNOWN_NAME.format(name=fault.params[0])
-            self._status(message)
-            if self.box is not None:
-                self.box.selectAll()
-                self.box.setFocus()
-            return  # the box stays open
-        if not ok:
-            if made_parameter:
-                self.session.do_undo()
-            self._status(editor.message or f"{dimension_id} could not be set")
-            if self.box is not None:
-                self.box.selectAll()
-                self.box.setFocus()
+            self._keep_open(message)
             return
         self.close()
+
+    def _keep_open(self, message: str) -> None:
+        """A refused Enter: its words on the status bar, the box open with its text ready to be replaced."""
+        self._status(message)
+        if self.box is not None:
+            self.box.selectAll()
+            self.box.setFocus()

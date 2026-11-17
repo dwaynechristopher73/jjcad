@@ -52,14 +52,13 @@ MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 # figure here. Items E5a to E5f lower them family by family; E5f leaves this empty. Item E1b (2026-11-16): 21 push, 48
 # commit, 3 mark-changed in 24 files. Item E5a (2026-11-16): 9, 48 and 1 in 22 files (Change Active Units, the
 # Parameters dialog's ten edits, Create Sketch and Show Dimensions moved onto ``execute``). Item E5b (2026-11-16): 9, 33
-# and 1 in 19 files (the create tools: each canvas tool hands its entity to its command's operation, ``create_ops``).
+# and 1 in 19 files (the create tools: each canvas tool hands its entity to its command's operation, ``create_ops``). Item
+# E5c (2026-11-17): 8, 27 and 1 in 16 files (the constraints, the Dimension tool, the value box, Toggle Driven and the
+# dimension text's drag: each hands its values to its command's operation, ``constraint_ops``).
 COUNTS: dict[str, tuple[int, int, int]] = {
     "jjcad/plugins/shell/file_commands.py": (0, 1, 0),
-    "jjcad/plugins/sketch/__init__.py": (0, 3, 1),
-    "jjcad/plugins/sketch/constraint_tools.py": (0, 2, 0),
-    "jjcad/plugins/sketch/controller.py": (0, 3, 0),
-    "jjcad/plugins/sketch/dimension_box.py": (1, 1, 0),
-    "jjcad/plugins/sketch/dimension_tool.py": (0, 1, 0),
+    "jjcad/plugins/sketch/__init__.py": (0, 2, 1),
+    "jjcad/plugins/sketch/controller.py": (0, 2, 0),
     "jjcad/plugins/sketch/insert_svg_tools.py": (3, 1, 0),
     "jjcad/plugins/sketch/insert_tools.py": (3, 1, 0),
     "jjcad/plugins/sketch/mirror_tools.py": (0, 1, 0),

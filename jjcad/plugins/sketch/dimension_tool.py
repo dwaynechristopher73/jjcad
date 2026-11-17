@@ -327,24 +327,45 @@ class DimensionTool(SketchTool):
         if resolved is None or self.cursor is None:
             return
         kind, refs, quadrant = resolved
-        probe = Dimension("new", kind, refs, 0.0, quadrant=quadrant, diametral=self.diametral)
-        try:
-            anchor = anchor_for(kind)(self.editor.sketch, probe)
-            offset = (self.cursor[0] - anchor[0], self.cursor[1] - anchor[1])
-            dimension = self.editor.add_dimension(kind, refs, quadrant=quadrant, text_offset=offset, driven=self.driven, diametral=self.diametral, confirm_driven=self.confirm_driven)
-        except SketchError as exc:
-            self.say(str(exc))
-            self._reset()
-            return
-        if self.editor.message and dimension is None:
-            self.say(self.editor.message)  # a refusal; a dimension made driven says so through the editor, and that stays
+        # what the click resolved to, handed to the typed operation (Phase 2.5 item E5c): one execute, one undo step
+        params: dict[str, Any] = {"type": kind, "refs": list(refs), "quadrant": quadrant, "text": [float(self.cursor[0]), float(self.cursor[1])]}
+        if self.driven:
+            params["driven"] = True
+        if self.diametral:
+            params["diametral"] = True
+        if self.confirm_driven is not None:  # the window asks its question (reference 9.3) before one is made driven
+            params["over_constrained"] = "refuse"
+        dimension, words = self._make(params)
+        if words and dimension is None:
+            self.say(words)  # a refusal; a dimension made driven says so through the editor, and that stays
         self._reset()
-        if not self.editor.message:
+        if not words:
             self.say(PROMPT_FIRST)  # the step is done and the tool waits for its next pick (decision 207); what the editor said stays
         if dimension is not None:
             self.placed.append(dimension.id)
             if self.on_placed is not None:
                 self.on_placed(dimension)
+
+    def _make(self, params: dict[str, Any]) -> tuple[Dimension | None, str]:
+        """The dimension ``params`` make and the words left standing: a refusal's, a dimension made driven's, or none.
+        One that would over-constrain the sketch is refused first, the question asked (Create driven makes it driven,
+        Cancel makes nothing and says nothing), so the record holds what the person chose."""
+        from jjcad.core.execute import CommandRefused
+
+        try:
+            result = self.session.invoke(self.command_id, params)
+        except CommandRefused as exc:
+            if exc.error.code != "sketch.dimension.over_constrained" or self.confirm_driven is None:
+                return None, exc.error.message
+            if not self.confirm_driven():
+                return None, ""
+            again = {key: value for key, value in params.items() if key != "over_constrained"}
+            try:
+                result = self.session.invoke(self.command_id, {**again, "driven": True})
+            except CommandRefused as second:
+                return None, second.error.message
+        made = self.editor.sketch.dimensions.get(result["dimension"]) if isinstance(result, dict) else None
+        return made, str(result.get("message", "")) if isinstance(result, dict) else ""
 
     def _reset(self) -> None:
         self.picks = []

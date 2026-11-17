@@ -28,7 +28,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -438,7 +438,25 @@ def toggle_driven(session: Session) -> None:
     dimension_id = _selected_dimension(session)
     if dimension_id is None:
         raise SketchError("Select one dimension to toggle it between driven and driving")
-    session.active_sketch.toggle_driven(dimension_id)
+    from jjcad.core.execute import CommandRefused
+
+    editor = session.active_sketch
+    try:  # the collector (item E5c): the selected dimension, handed to the typed operation
+        session.invoke("sketch.toggle_driven", {"dimension": dimension_id})
+    except CommandRefused as exc:  # its words stay until the next command (decision 60), as the sketch's own did
+        editor.message = exc.error.message
+        editor.notify("message")
+
+
+def _typed(command_id: str):
+    """A typed command's callback: the run with the values given by keyword (item E5c's value box, text drag and
+    proposed constraints, which the window hands over with their values)."""
+
+    def callback(session: Session, **params) -> object:
+        return session.execute(command_id, params).unwrap()
+
+    callback.__name__ = f"typed_{command_id.replace('.', '_')}"
+    return callback
 
 
 def _toggle_driven_label(session: Session) -> str:
@@ -668,7 +686,16 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.text.explode", "Explode Text", text_tools.explode, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
-        ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D")
+        ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D",
+                             execute=constraint_ops.execute_dimension)
+        # item E5c: a dimension's value box, its text's drag and a proposed set of constraints, each one typed edit;
+        # the value box and the drag act inside what is running, so no command starts (API 1.10)
+        ctx.register_command("sketch.dimension.set", "Set Dimension", _typed("sketch.dimension.set"), "Sketch", hidden=True, repeatable=False, within_command=True,
+                             tooltip="Give a dimension a value, an expression or another dimension's name (its value box)", execute=constraint_ops.execute_set)
+        ctx.register_command("sketch.dimension.move", "Move Dimension Text", _typed("sketch.dimension.move"), "Sketch", hidden=True, repeatable=False, within_command=True,
+                             tooltip="Put a dimension's text where it was dragged", execute=constraint_ops.execute_move)
+        ctx.register_command("sketch.constraints.apply", "Apply Constraints", _typed("sketch.constraints.apply"), "Sketch", hidden=True, repeatable=False,
+                             tooltip="Apply a proposed set of constraints as one undo step, reporting each one refused", execute=constraint_ops.execute_apply)
         ctx.register_sketch_tool("dimension", "sketch.dimension", DimensionTool)
         ctx.register_command("sketch.dimension.radius_diameter", "Radius/Diameter", dimension_radius_diameter, "Sketch", hidden=True, repeatable=False, dynamic_label=_radius_diameter_label)
         ctx.register_command("sketch.dimension.driven", "Driven/Driving", dimension_driven, "Sketch", hidden=True, repeatable=False, dynamic_label=_driven_label)
@@ -683,7 +710,8 @@ class SketchPlugin(Plugin):
         for kind in ("aligned", "horizontal", "vertical"):
             ctx.register_marking_menu_item("list", f"sketch.dimension.lock_{kind}", context="sketch_command", when=_offers("offers_lock"))
         ctx.register_marking_menu_item("list", "sketch.dimension.diametral", context="sketch_command", when=_offers("offers_diametral"))
-        ctx.register_command("sketch.toggle_driven", "Toggle Driven", toggle_driven, "Sketch", icon="sketch-dimension", tooltip="Make the selected dimension driven (reference only, in parentheses) or driving again", enabled=in_sketch, repeatable=False, dynamic_label=_toggle_driven_label)
+        ctx.register_command("sketch.toggle_driven", "Toggle Driven", toggle_driven, "Sketch", icon="sketch-dimension", tooltip="Make the selected dimension driven (reference only, in parentheses) or driving again", enabled=in_sketch, repeatable=False, dynamic_label=_toggle_driven_label,
+                             execute=constraint_ops.execute_toggle_driven)
         ctx.register_marking_menu_item("list", "sketch.toggle_driven", context="sketch", when=_has_dimension_selected)
         # The Constraints panel (reference 9.1, 9.2): one tool per spec, no keys, each
         # registered through the API like an add-on's (rule 2); the marking menu's
@@ -693,7 +721,8 @@ class SketchPlugin(Plugin):
             order = CONSTRAINT_ROW.index(spec.type)
             command_id = f"sketch.constraint.{spec.type}"
             tool_id = f"constraint.{spec.type}"
-            ctx.register_command(command_id, spec.label, _tool_command(tool_id), "Sketch", icon=spec.icon, tooltip=spec.tooltip, enabled=in_sketch)
+            ctx.register_command(command_id, spec.label, _tool_command(tool_id), "Sketch", icon=spec.icon, tooltip=spec.tooltip, enabled=in_sketch,
+                                 execute=constraint_ops.constraint_operation(spec.type))
             ctx.register_sketch_tool(tool_id, command_id, constraint_tool_factory(spec))
             ctx.register_sketch_constraint(spec.type, spec, command_id)
             ctx.add_to_panel("sketch.constraints", command_id, order)

@@ -109,7 +109,7 @@ def test_the_origin_is_picked_like_a_point_before_a_curve_and_after_a_point_of_t
     assert pick(s, at, project) == "L2.start"
 
 
-def test_a_dimension_from_the_origin_to_a_point_and_a_constraint_tool_take_the_origin():
+def test_a_dimension_from_the_origin_to_a_point_and_a_constraint_tool_take_the_origin(sketch_registry):
     """P20: the Dimension tool picks the origin and a point and measures between them, the value moving the point;
     the Coincident tool joins a point to the origin (the point moves, the origin stays); Fix refuses the origin."""
     from jjcad.core.sketch.constraints import spec_by_type
@@ -122,7 +122,7 @@ def test_a_dimension_from_the_origin_to_a_point_and_a_constraint_tool_take_the_o
     s = Sketch()
     s.add_point((30.0, 40.0))  # P1, 50 mm from the origin
     s.add_point((-12.0, 7.0))  # P2
-    editor, session = make(s)
+    editor, session = make(s, sketch_registry)  # a real session: the constraint tool's picks go through its command (item E5c)
     tool = DimensionTool(session, editor)
     picked = pick_kinds(editor.sketch, (project(0, 0)[0] + 1.0, project(0, 0)[1]), project, PICK_KINDS)
     assert picked == "origin"

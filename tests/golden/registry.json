@@ -1,5 +1,5 @@
 {
- "api": "1.27.0",
+ "api": "1.28.0",
  "commands": [
   {
    "category": "Profile",
@@ -2658,7 +2658,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2666,7 +2682,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2687,7 +2731,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2695,7 +2755,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2716,7 +2804,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2724,7 +2828,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2745,7 +2877,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2753,7 +2901,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2774,7 +2950,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2782,7 +2974,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2803,7 +3023,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2811,7 +3047,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2832,7 +3096,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2840,7 +3120,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2861,7 +3169,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2869,7 +3193,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2890,7 +3242,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2898,7 +3266,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2919,7 +3315,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2927,7 +3339,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2948,7 +3388,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2956,7 +3412,35 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -2977,7 +3461,23 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "refs": {
+      "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -2985,7 +3485,192 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "added": {
+      "description": "The constraints written, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "What the sketch says after the edit (its solve).",
+      "type": "string"
+     },
+     "removed": {
+      "description": "The constraints taken away (Fix on fixed geometry unfixes it).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "added",
+     "removed",
+     "message"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.constraints.apply",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Apply Constraints",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "all_or_nothing": {
+      "default": false,
+      "description": "One refused takes every one back, and the command is refused with its error; otherwise the rest are applied and each refused one is reported.",
+      "type": "boolean"
+     },
+     "constraints": {
+      "description": "The constraints proposed, applied in this order.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "refs": {
+         "description": "The geometry picked, in the order picked: entities (L1, C1) or points (L1.end, C1.center, origin), read as the constraint's tool reads its picks.",
+         "items": {
+          "format": "handle",
+          "kinds": [
+           "entity",
+           "point"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": {
+         "description": "The constraint's type, as its command names it: horizontal_vertical, coincident, tangent, equal, parallel, perpendicular, fix, midpoint, concentric, collinear, curvature, symmetric, or an add-on's.",
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "refs"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "constraints"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "message": {
+      "type": "string"
+     },
+     "refused": {
+      "description": "Each constraint refused: its index, its type, its refs and its error object.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "error": {
+         "description": "The refusal's error object.",
+         "format": "data",
+         "type": "object"
+        },
+        "index": {
+         "description": "Its place in the list given, from 0.",
+         "type": "integer"
+        },
+        "refs": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "index",
+        "type",
+        "refs",
+        "error"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "sketch": {
+      "type": "string"
+     },
+     "taken": {
+      "description": "Each constraint applied: its index in the list, its type, its refs and the ids it added and removed.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "added": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "index": {
+         "description": "Its place in the list given, from 0.",
+         "type": "integer"
+        },
+        "refs": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "removed": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "index",
+        "type",
+        "refs",
+        "added",
+        "removed"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "sketch",
+     "taken",
+     "refused",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3079,7 +3764,71 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "diametral": {
+      "default": false,
+      "description": "Diameter to a centreline: the value is twice the distance.",
+      "type": "boolean"
+     },
+     "driven": {
+      "default": false,
+      "description": "Made driven from the start (right-click Driven before placing): it shows the measured value in parentheses.",
+      "type": "boolean"
+     },
+     "over_constrained": {
+      "default": "driven",
+      "description": "A dimension that would over-constrain the sketch: made driven with the sketch's words (driven), or not made and refused with sketch.dimension.over_constrained (refuse).",
+      "enum": [
+       "driven",
+       "refuse"
+      ],
+      "type": "string"
+     },
+     "quadrant": {
+      "default": 0,
+      "description": "An angle's quadrant between its two lines, as the cursor chose it.",
+      "maximum": 3,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "refs": {
+      "description": "What it measures: two points (L1.start, L1.end), a point and a line, two lines, a circle or an arc (C1; C1.center to its centre).",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity",
+        "point"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "text": {
+      "description": "Where its text goes, in sketch millimetres (the placement click); left out, the text stands at its anchor.",
+      "format": "point",
+      "type": "array"
+     },
+     "type": {
+      "description": "Aligned (distance), Horizontal (distance_x), Vertical (distance_y), Angle, Radius or Diameter, as the Dimension tool's cursor zone picks it.",
+      "enum": [
+       "distance",
+       "distance_x",
+       "distance_y",
+       "angle",
+       "radius",
+       "diameter"
+      ],
+      "type": "string"
+     },
+     "value": {
+      "description": "A value as typed in its box (a value in the design's unit, an expression, a parameter's name); it becomes its expression. Left out, it keeps the measured value.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "refs"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3087,7 +3836,28 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "dimension": {
+      "description": "The dimension's id.",
+      "type": "string"
+     },
+     "driven": {
+      "type": "boolean"
+     },
+     "message": {
+      "description": "What the sketch says after the edit.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "dimension",
+     "driven",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "D",
@@ -3271,6 +4041,74 @@
    "category": "Sketch",
    "destructive": false,
    "hidden": true,
+   "id": "sketch.dimension.move",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Move Dimension Text",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "dimension": {
+      "description": "The dimension: its id (d1) or its name.",
+      "format": "handle",
+      "kinds": [
+       "dimension"
+      ],
+      "type": "string"
+     },
+     "offset": {
+      "description": "Where the text sits from the dimension's anchor, in sketch millimetres, as the sketch saves it.",
+      "format": "point",
+      "type": "array"
+     }
+    },
+    "required": [
+     "dimension",
+     "offset"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "dimension": {
+      "description": "The dimension's id.",
+      "type": "string"
+     },
+     "driven": {
+      "type": "boolean"
+     },
+     "message": {
+      "description": "What the sketch says after the edit.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "dimension",
+     "driven",
+     "message"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
    "id": "sketch.dimension.radius_diameter",
    "idempotent": false,
    "kind": "ui",
@@ -3291,6 +4129,76 @@
    "result": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.set",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Set Dimension",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "dimension": {
+      "description": "The dimension: its id (d1) or its name.",
+      "format": "handle",
+      "kinds": [
+       "dimension"
+      ],
+      "type": "string"
+     },
+     "sketch": {
+      "description": "The sketch it belongs to; left out, the sketch being edited (a finished sketch's shown dimension is set by naming its sketch).",
+      "type": "string"
+     },
+     "value": {
+      "description": "What is typed in the value box: a value, a unit, an expression or another dimension's name; it becomes the dimension's expression.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "dimension",
+     "value"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "dimension": {
+      "description": "The dimension's id.",
+      "type": "string"
+     },
+     "driven": {
+      "type": "boolean"
+     },
+     "message": {
+      "description": "What the sketch says after the edit.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "dimension",
+     "driven",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -6622,7 +7530,19 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "dimension": {
+      "description": "The dimension: its id (d1) or its name.",
+      "format": "handle",
+      "kinds": [
+       "dimension"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "dimension"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -6630,7 +7550,28 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "dimension": {
+      "description": "The dimension's id.",
+      "type": "string"
+     },
+     "driven": {
+      "type": "boolean"
+     },
+     "message": {
+      "description": "What the sketch says after the edit.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "dimension",
+     "driven",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -7620,6 +8561,22 @@
   {
    "code": "registry.unknown",
    "meaning": "Something was asked of the registry under a name nothing registered."
+  },
+  {
+   "code": "sketch.constraint.conflict",
+   "meaning": "A constraint was not added: with it the sketch would conflict, collapse a curve to nothing or not solve; nothing changed."
+  },
+  {
+   "code": "sketch.constraint.redundant",
+   "meaning": "A constraint was not added: the existing constraints and dimensions already hold it; nothing changed."
+  },
+  {
+   "code": "sketch.dimension.driven",
+   "meaning": "A driven dimension shows the measured value and takes none; Toggle Driving makes it driving."
+  },
+  {
+   "code": "sketch.dimension.over_constrained",
+   "meaning": "A dimension would over-constrain the sketch: what it measures is already set by the other constraints and dimensions; nothing changed."
   },
   {
    "code": "sketch.edit.unsolved",
