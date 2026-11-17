@@ -3967,13 +3967,30 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP11"
    ],
    "started": "2026-11-16",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "0e4460c",
+    "b00d912",
+    "8e50383"
+   ],
+   "gate": {
+    "tree": "740baaa82334775e0978b4a78d6ebf1b21a7e3eb",
+    "full": {
+     "count": 3140,
+     "seconds": 1119.55,
+     "head": "b00d912",
+     "date": "2026-11-16T18:55:24"
+    }
+   },
+   "reviewer": "Round 1 on 0e4460c: FINDINGS, 1 blocker (a preview or failed batch left the working copy numbering past the ids it gave: the counters were put back after the put-backs), fixed test first in b00d912, 4 notes taken, 6 answered (S65). Round 2 on b00d912 alone (decision 323): the blocker closed; 1 major (the message put-back's test had no teeth) fixed test first in 8e50383, 2 notes taken, 3 answered (S66); a major's fix gets no further round.",
+   "explore": "p2c1 whole by real input on 0e4460c: 10 PASS, 0 FAIL, 8 NEEDS-HUMAN (the Confirm rows), views 28 PASS, 0 FAIL, 0 NEW-VIEW; p2c4 whole: 17 PASS, 0 FAIL, 22 NEEDS-HUMAN, views 106 PASS, 0 FAIL, 0 NEW-VIEW (handson_out/p2c1 and p2c4 REPORT.md, 2026-11-16 17:54 and 18:04); the fixes after them change only a taken-back transaction's counters and words.",
+   "passed": "2026-11-16"
   },
   {
    "chunk": "phase-2-5",

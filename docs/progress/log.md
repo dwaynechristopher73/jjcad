@@ -1372,3 +1372,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-16 16:23 gate quick: passed, 104 passed in 46.91 s, 3.0 min (2.1 min of it the idle-input wait) (run 20261116-162341806269-38456)
 - 2026-11-16 16:24 method M11 (session PP11, 73a044e): Before: docs/prompt-template.md's standing rules gave the line inside an item as 'a hand-off past 85 percent inside an item, decision 317', and tools/hooks/no_c
 - 2026-11-16 16:24 start E5b: started in session PP11
+- 2026-11-16 17:38 gate full: passed, 3139 passed in 1201.44 s, 24.6 min (4.5 min of it the idle-input wait) (run 20261116-173854982938-36944)
+- 2026-11-16 17:52 gate screen: passed, 768 passed in 769.1 s, 12.9 min (run 20261116-175247697391-39584)
+- 2026-11-16 18:28 gate full: passed, 3140 passed in 1121.59 s, 21.3 min (2.6 min of it the idle-input wait) (run 20261116-182828848109-37540)
+- 2026-11-16 18:55 gate full: passed, 3140 passed in 1119.55 s, 18.7 min (run 20261116-185524108121-36248)
+- 2026-11-16 18:55 pass E5b: 0e4460c, b00d912, 8e50383; full 3140 passed in 1119.55 s at b00d912; reviewer: Round 1 on 0e4460c: FINDINGS, 1 blocker (a preview or failed batch left the working copy numbering past the ids it gave: the counters were put back after the put-backs), fixed test first in b00d912, 4 notes taken, 6 answered (S65). Round 2 on b00d912 alone (decision 323): the blocker closed; 1 major (the message put-back's test had no teeth) fixed test first in 8e50383, 2 notes taken, 3 answered (S66); a major's fix gets no further round.
