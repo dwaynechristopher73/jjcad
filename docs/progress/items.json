@@ -3967,7 +3967,7 @@
    "chunk": "phase-2-5",
    "title": "Operations: the sketch's create tools",
    "spec": "docs/specs/phase-2-5.md#e5b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP11",
@@ -3981,17 +3981,22 @@
     "8e50383"
    ],
    "gate": {
-    "tree": "740baaa82334775e0978b4a78d6ebf1b21a7e3eb",
+    "tree": "92badb6750c554f9efc2159d5f089d5e16eacc69",
     "full": {
-     "count": 3140,
-     "seconds": 1119.55,
-     "head": "b00d912",
-     "date": "2026-11-16T18:55:24"
+     "count": 3150,
+     "seconds": 1058.47,
+     "head": "a2ccc86",
+     "date": "2026-11-16T23:10:59"
     }
    },
-   "reviewer": "Round 1 on 0e4460c: FINDINGS, 1 blocker (a preview or failed batch left the working copy numbering past the ids it gave: the counters were put back after the put-backs), fixed test first in b00d912, 4 notes taken, 6 answered (S65). Round 2 on b00d912 alone (decision 323): the blocker closed; 1 major (the message put-back's test had no teeth) fixed test first in 8e50383, 2 notes taken, 3 answered (S66); a major's fix gets no further round.",
+   "reviewer": "Decision 327's fix a2ccc86, one round: FINDINGS, 0 blockers, 2 majors, 6 notes. Major 1 (the open point read through Session.execute, not the window: a Length typed under 2 pixels at the window's zoom makes nothing) fixed in f32bc22: S69 (d) corrected, the UI test that shows it, seen failing with too_small stubbed; a finding for the planner chat. Major 2 (nothing held that the window passes its zoom) fixed in f32bc22: the window test asserts the record's scale, seen failing with operate's zoom line stubbed. Notes: 2 taken (DEGENERATE_MM's comment, the scale description), 4 answered (S70).",
    "explore": "p2c1 whole by real input on 0e4460c: 10 PASS, 0 FAIL, 8 NEEDS-HUMAN (the Confirm rows), views 28 PASS, 0 FAIL, 0 NEW-VIEW; p2c4 whole: 17 PASS, 0 FAIL, 22 NEEDS-HUMAN, views 106 PASS, 0 FAIL, 0 NEW-VIEW (handson_out/p2c1 and p2c4 REPORT.md, 2026-11-16 17:54 and 18:04); the fixes after them change only a taken-back transaction's counters and words.",
-   "passed": "2026-11-16"
+   "passed": "2026-11-16",
+   "rework": [
+    "a2ccc86",
+    "f32bc22"
+   ],
+   "fixed": "2026-11-16"
   },
   {
    "id": "M-R8",
