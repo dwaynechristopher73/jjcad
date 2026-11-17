@@ -101,7 +101,7 @@ def test_an_item_that_changes_no_core_line_runs_nothing(tmp_path):
     base = repo_with_a_change(tmp_path, {"docs/notes.md": "a note\n", "jjcad/plugins/tool.py": "x = 1\n"})
     calls = []
     result = mutate_lines.run(tmp_path, base, item="X2", tests=[A_TEST], runner=lambda *a: calls.append(a) or 0)
-    assert result.summary == f"mutation: no line under jjcad/core changed since {base}, so nothing ran"
+    assert result.summary == f"mutation: no line under jjcad/core added or changed since {base}, so nothing ran"
     assert not calls and not result.mutants and result.report is None
     assert not (tmp_path / ".gate").exists()  # no copy made, no file written
 
@@ -114,6 +114,44 @@ def test_an_event_run_keeps_the_sessions_mark_and_a_close_out_takes_the_modules_
     monkeypatch.setattr(nightly, "run_and_record", lambda repo, *a, since=None: seen.append(since) or 0)
     assert nightly.main(["--only", "mutation", "--since", base], repo=tmp_path) == 0
     assert seen == [base] and not released  # the close-out's own session keeps its mark (item M-L)
-    assert nightly.main(["--only", "mutation"], repo=tmp_path) == 0
-    assert len(released) == 1  # a night's run still releases its own
+    assert nightly.main(["--only", "property"], repo=tmp_path) == 0 and nightly.main(["--only", "random"], repo=tmp_path) == 0
+    assert not released  # step 2a's deep property and random-order runs, a build session's own (the review's blocker)
+    assert nightly.main([], repo=tmp_path) == 0
+    assert len(released) == 1  # the whole night, a scheduled task's session, still releases its own
     assert nightly.main(["--only", "mutation,property", "--lines-since", base], repo=tmp_path) == 2
+
+
+def test_the_item_routines_command_runs_the_changed_lines_step_and_names_its_survivors_file(tmp_path, monkeypatch):
+    """Step 2a's own command, through nightly.py's entry point by step: the item's survivors' file is written under its
+    id, the summary printed, the session's mark kept."""
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER})
+    released = []
+    monkeypatch.setattr(nightly, "release_session_mark", lambda repo: released.append(repo))
+    monkeypatch.setattr(nightly, "mutation_tests", lambda repo, files: [A_TEST])  # the fixture repo has no import map
+    assert nightly.main(["--only", "mutation", "--lines-since", base, "--item", "X6"], repo=tmp_path) == 0
+    report = (tmp_path / ".gate" / "review" / "X6-mutants.md").read_text(encoding="utf-8")
+    assert f"| survived | `{MODULE}:6` |" in report and f"| killed | `{MODULE}:2` |" in report and not released
+
+
+def test_a_test_file_that_cannot_be_collected_in_the_copy_is_never_a_kill(tmp_path):
+    """A test file that fails at its import in the copy is left out of every run, the whole set's too: pytest collects a
+    file named on its command line whatever ``--ignore`` says, and its error would end the run as if the mutant killed."""
+    broken = "tests/unit/test_docs.py"
+    text = "from pathlib import Path\n\nassert Path('docs/notes.md').is_file()\n\n\ndef test_docs():\n    pass\n"
+    base = repo_with_a_change(tmp_path, {MODULE: 'NAME = "scale"\n' + BEFORE, "docs/notes.md": "a note\n", broken: text})
+    result = mutate_lines.run(tmp_path, base, item="X7", tests=[A_TEST, broken], budget=600)
+    assert [(m.line, m.outcome) for m in result.mutants] == [(1, "survived")], result.mutants  # no test reads NAME
+    assert f"- `{broken}`" in (tmp_path / ".gate" / "review" / "X7-mutants.md").read_text(encoding="utf-8")
+
+
+def test_a_line_run_in_a_module_fixtures_set_up_is_judged_by_the_whole_set(tmp_path):
+    """A module-scoped fixture's set-up runs inside its first test: a line it runs is leaned on by every test of the
+    module, so its mutant runs against the whole set, here killed by the second test alone."""
+    built = "tests/unit/test_built.py"
+    text = (
+        "import pytest\n\nfrom jjcad.core.scale import scale\n\n\n@pytest.fixture(scope='module')\ndef made():\n    return scale(2, 3)\n\n\n"
+        "def test_first(made):\n    assert made is not None\n\n\ndef test_second(made):\n    assert made == 6\n"
+    )
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, built: text})
+    result = mutate_lines.run(tmp_path, base, item="X8", tests=[built], budget=600)
+    assert {(m.line, m.outcome) for m in result.mutants} == {(2, "killed"), (6, "survived")}, result.mutants

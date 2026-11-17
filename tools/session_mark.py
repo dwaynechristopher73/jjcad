@@ -10,8 +10,9 @@ Every Claude Code session that starts in the folder, by the scheduled task ``jjc
 session need not remember to. ``tools/session_start.py``'s eleventh stop reads the marks: another session's mark stops a
 start while it counts; the asking run knows its own by ``CLAUDE_CODE_SESSION_ID``, which Claude Code sets in its
 PowerShell and hook subprocesses to the hook input's ``session_id``. A mark stops counting once a hand-off commit made
-after it is HEAD, or once it is ``MARK_HOURS`` old; Dwayne clears one sooner by deleting its file. The nightly run
-releases its own mark at its end (``tools/nightly.py``), since it never hands off. The hook prunes marks older than
+after it is HEAD, or once it is ``MARK_HOURS`` old; Dwayne clears one sooner by deleting its file. The whole night's run
+(``tools/nightly.py`` with no ``--only``) releases its own mark at its end, since it never hands off; a run of named
+steps is a build session's (decision 333) and leaves the mark alone. The hook prunes marks older than
 ``PRUNE_DAYS``.
 """
 

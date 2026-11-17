@@ -87,9 +87,8 @@ def run_pytest(args: list[str], cwd: Path, env: dict, timeout: float) -> int:
 
 def changed_lines(repo: Path, base: str, head: str = "HEAD", scope: str = SCOPE) -> dict[str, list[int]]:
     """The lines ``git diff <base> <head>`` adds or changes in the ``.py`` files under ``scope`` that still exist."""
-    proc = subprocess.run(
-        ["git", "diff", "-U0", "--no-color", "--no-ext-diff", base, head, "--", scope], cwd=repo, capture_output=True, text=True, encoding="utf-8", check=True
-    )
+    command = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--", scope]
+    proc = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8", check=True)
     found: dict[str, set[int]] = {}
     current: str | None = None
     for row in proc.stdout.splitlines():
@@ -124,12 +123,7 @@ def map_lines(copy: Path, files: list[str], tests: list[str], runner: Runner, br
     """Each line of ``files`` (in the copy) mapped to the tests that run it, by one pytest run under ``line_hits``; the
     tests that fail there with no mutant go into ``broken`` and reach no line."""
     out = copy / ".line_hits.json"
-    env = {
-        **os.environ,
-        line_hits.ENV_FILES: os.pathsep.join(str(copy / f) for f in files),
-        line_hits.ENV_OUT: str(out),
-        "PYTHONPATH": os.pathsep.join([str(TOOLS), *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]]),
-    }
+    env = {**test_env(), line_hits.ENV_FILES: os.pathsep.join(str(copy / f) for f in files), line_hits.ENV_OUT: str(out)}
     code = runner(["-q", "-p", "no:cacheprovider", "--continue-on-collection-errors", "-p", "line_hits", *tests], copy, env, MAP_TIMEOUT_S)
     output = copy / OUTPUT
     if code not in (0, 1) or not out.is_file():
@@ -153,12 +147,21 @@ def map_lines(copy: Path, files: list[str], tests: list[str], runner: Runner, br
             continue
         for file, line in places:
             by_place.setdefault((Path(file).relative_to(copy).as_posix(), line), []).append(test)
-    # A line run outside any test (a module's import, a constant, a catalogue's key) may be leaned on by any test: its
-    # mutant runs against the whole mapped set, the tests that fail in the copy left out, never counted as unreached.
-    whole = [*tests, *(f"--deselect={b}" if "::" in b else f"--ignore={b}" for b in broken)]
+    # A line run outside any test (a module's import, a constant, a catalogue's key, a set-up shared by a module's or a
+    # session's tests) may be leaned on by any test: its mutant runs against the whole mapped set, never counted as
+    # unreached. The tests that fail in the copy are left out of it: a file that cannot be collected is not named at
+    # all (pytest collects a file named on its command line whatever --ignore says), a failing test is deselected.
+    whole = [*(t for t in tests if t not in left_out), *(f"--deselect={b}" for b in broken if "::" in b)]
     for file, line in data.get("outside", []):
-        by_place.setdefault((Path(file).relative_to(copy).as_posix(), line), whole)
+        by_place[(Path(file).relative_to(copy).as_posix(), line)] = whole
     return by_place
+
+
+def test_env() -> dict[str, str]:
+    """The mapping run's and every mutant run's environment, alike: ``tools/`` on the path (the plugin's folder, and
+    what a test that imports a tool by name finds), no ``.pyc`` written (a mutant's could outlive it within a second)."""
+    path = [str(TOOLS), *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]]
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(path), "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def run_mutant(copy: Path, mutant: Mutant, tests: list[str], runner: Runner, timeout: float) -> None:
@@ -167,13 +170,13 @@ def run_mutant(copy: Path, mutant: Mutant, tests: list[str], runner: Runner, tim
     original = target.read_bytes()
     listing = copy / ".mutant_tests.txt"
     listing.write_text("\n".join(tests) + "\n", encoding="utf-8")
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}  # a mutant's .pyc could outlive it within the same second
     start = time.perf_counter()
+    named = len([t for t in tests if not t.startswith("--")])
     try:
         target.write_text(mutant.source, encoding="utf-8", newline="")
-        code = runner(["-x", "-q", "-p", "no:cacheprovider", f"@{listing}"], copy, env, timeout)
+        code = runner(["-x", "-q", "-p", "no:cacheprovider", f"@{listing}"], copy, test_env(), timeout)
         mutant.outcome, mutant.why = {
-            0: ("survived", f"{len(tests)} test(s) reach the line and pass"),
+            0: ("survived", f"{named} test(s) or file(s) reach the line and pass"),
             1: ("killed", ""),
             2: ("killed", "the tests could not be collected"),
         }.get(code, ("error", f"pytest exit {code}"))
@@ -182,7 +185,7 @@ def run_mutant(copy: Path, mutant: Mutant, tests: list[str], runner: Runner, tim
     finally:
         target.write_bytes(original)
         mutant.seconds = round(time.perf_counter() - start, 1)
-        mutant.tests = len(tests)
+        mutant.tests = named
 
 
 def run(
@@ -195,9 +198,12 @@ def run(
     scope: str = SCOPE,
 ) -> Result:
     start = time.perf_counter()
-    lines = changed_lines(repo, base, scope=scope)
+    try:
+        lines = changed_lines(repo, base, scope=scope)
+    except subprocess.CalledProcessError as exc:
+        raise MutateError(f"mutation: git could not read the changes since {base} ({(exc.stderr or '').strip() or exc})") from exc
     if not lines:
-        return Result(f"mutation: no line under {scope} changed since {base}, so nothing ran", [], None, 0.0)
+        return Result(f"mutation: no line under {scope} added or changed since {base}, so nothing ran", [], None, 0.0)
     dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", scope], cwd=repo).returncode
     if dirty:
         raise MutateError(f"mutation: the tree differs from HEAD under {scope}; commit the item first")
@@ -207,7 +213,10 @@ def run(
     mutants = [m for f in files for m in one_mutant_a_line(copy / f, f, lines[f])]
     counted = sum(len(v) for v in lines.values())
     broken: list[str] = []
-    reach = map_lines(copy, files, tests, runner, broken) if mutants and tests else {}
+    try:
+        reach = map_lines(copy, files, tests, runner, broken) if mutants and tests else {}
+    except subprocess.TimeoutExpired as exc:
+        raise MutateError(f"mutation: the mapping run passed its {MAP_TIMEOUT_S:g} s, so nothing can be judged") from exc
     for mutant in mutants:
         hitting = reach.get((mutant.file, mutant.line), [])
         if not hitting:
@@ -229,10 +238,15 @@ def run(
     return Result(summary, mutants, report, seconds)
 
 
+def cell(text: str) -> str:
+    """A line of code for a table cell: a ``|`` would end the cell even inside a code span."""
+    return text.replace("|", "\\|")
+
+
 def write_report(path: Path, item: str, base: str, summary: str, mutants: list[Mutant], broken: list[str] = ()) -> None:
     order = {"survived": 0, "error": 1, "not run": 2, "timed out": 3, "killed": 4}
     rows = [
-        f"| {m.outcome} | `{m.file}:{m.line}` | `{m.before}` | `{m.after}` | {m.tests} | {m.seconds} | {m.why} |"
+        f"| {m.outcome} | `{m.file}:{m.line}` | `{cell(m.before)}` | `{cell(m.after)}` | {m.tests} | {m.seconds} | {m.why} |"
         for m in sorted(mutants, key=lambda m: (order[m.outcome], m.file, m.line))
     ]
     path.parent.mkdir(parents=True, exist_ok=True)

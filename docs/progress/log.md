@@ -1415,3 +1415,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 06:15 gate full: passed, 3161 passed in 1051.05 s, 17.6 min (run 20261117-061538781484-3304)
 - 2026-11-17 06:21 pass E5b: fix 6c4771c, 313ffa2, 628dbbc; full 3161 passed in 1051.05 s at 628dbbc; reviewer: Decision 338's fix, three rounds (decision 323): round 1 on 6c4771c FINDINGS 1 blocker 2 majors 5 notes, fixed test first in 313ffa2 (S75); round 2 on 313ffa2 FINDINGS 1 blocker 1 major 5 notes, fixed test first in 628dbbc with two mutants of session.py killed (S76); round 3 on 628dbbc PASS, 3 notes answered (S77)
 - 2026-11-17 06:21 start M-R9: started in session PP13
+- 2026-11-17 06:39 gate quick: passed, 698 passed in 780.11 s, 13.2 min (run 20261117-063909227480-43056)
+- 2026-11-17 06:57 gate full: passed, 3167 passed in 1061.65 s, 17.7 min (run 20261117-065714892915-33520)
+- 2026-11-17 07:09 gate screen: passed, 769 passed in 727.62 s, 12.2 min (run 20261117-070925107001-16984)
+- 2026-11-17 07:10 method M13 (session PP13, 1754584): Before: a test was shown able to fail once, on the day it was written (its STUB run), and nothing showed it since; the mutation step of tools/nightly.py ran mut

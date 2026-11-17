@@ -6,12 +6,13 @@ source files to watch (absolute paths joined by ``os.pathsep``), and ``JJCAD_LIN
 at the end: ``{"tests": {"<test node id>": [["<watched file>", <line>], ...]}, "imported": ["<watched file>", ...]}``,
 each file as given and each line counted from 1; ``imported`` names the watched files whose code ran at all (their
 import included), so the caller can tell a line no test reaches from a file the tests took from somewhere else, and
-``outside`` (``[["<watched file>", <line>], ...]``) the lines run outside any test (a module's import, a set-up shared
-by many tests), which any test may lean on.
+``outside`` (``[["<watched file>", <line>], ...]``) the lines run outside any one test's own work: a module's own code
+(its import), and a fixture's set-up of module, class, package or session scope, which pytest runs inside the first
+test that asks for it though every later test leans on it. Any test may lean on such a line.
 
 It uses Python 3.12's ``sys.monitoring`` (the standard library: no coverage package): a LINE event records the place
 once and turns that place off, and each test's start turns every place on again, so a test pays once for each line it
-runs. Lines run outside a test (a module's import) are not counted: no test can be said to reach them.
+runs.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ _hits: dict[str, set[tuple[str, int]]] = {}
 _imported: set[str] = set()
 _outside: set[tuple[str, int]] = set()
 _current: str | None = None
+_shared = 0  # how deep inside a set-up of a fixture wider than one test the run is
 _tool: int | None = None
 
 
@@ -47,11 +49,23 @@ def _on_line(code, line: int):
         watched = _names[name] = _watched.get(_normal(name))
     if watched is not None:
         _imported.add(watched)
-        if _current is not None:
+        if _current is not None and not _shared and code.co_name != "<module>":
             _hits.setdefault(_current, set()).add((watched, line))
         else:
-            _outside.add((watched, line))  # run outside any test: a module's import, a fixture of a wider scope's set-up
+            _outside.add((watched, line))  # a module's own code, a wider fixture's set-up, no test running
     return sys.monitoring.DISABLE
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    """A fixture wider than one test is set up inside the first test that asks for it; what its set-up runs is shared."""
+    global _shared
+    shared = fixturedef.scope != "function"
+    _shared += shared
+    try:
+        yield
+    finally:
+        _shared -= shared
 
 
 def _start() -> str | None:

@@ -7,8 +7,9 @@
 Since decision 333 the steps run by event, not by the clock: each when what it covers has changed or at a close-out,
 by the build session (the item routine's step 2a, the close-out's MERGE block). ``--since`` makes the mutation step
 take every ``jjcad/core`` module changed since that commit (the close-out's wider net) in place of the last 24 hours;
-``--lines-since`` runs only the item's step, ``tools/mutate_lines.py`` (the changed lines, one mutant a line). An event
-run keeps the session's mark (item M-L), which a night's run releases at its end.
+``--lines-since`` runs only the item's step, ``tools/mutate_lines.py`` (the changed lines, one mutant a line). A run
+that names its steps (``--only``, ``--since``) is an event run, the build session's own, and keeps its mark (item M-L);
+only the whole night, every step with no ``--only``, a scheduled task's own session, releases its mark at its end.
 
 Run by a Claude Desktop scheduled task on this PC (local, while the PC is awake and the app is open; its prompt is in
 ``docs/testing/nightly-task.md``), from the repo root inside ``.venv``. The steps, in order:
@@ -389,13 +390,16 @@ def wait_unlocked(repo: Path, wait_s: float, poll: float = 60.0) -> bool:
 def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--seeds", type=int, default=DEFAULT_SEEDS)
-    parser.add_argument("--only", default=",".join(STEPS), help="the steps to run, comma-separated: " + ", ".join(STEPS))
+    parser.add_argument("--only", default=None, help="the steps to run, comma-separated (every step when left out): " + ", ".join(STEPS))
     parser.add_argument("--dry-run", action="store_true", help="print the steps and their inputs, run nothing")
     parser.add_argument("--since", help="by event (decision 333): mutation takes the jjcad/core modules changed since this commit; the session's mark is kept")
     parser.add_argument("--lines-since", help="by event (item M-R9): mutation on the jjcad/core lines changed since this commit, one mutant a line, and nothing else")
     parser.add_argument("--item", default="item", help="with --lines-since: the item whose survivors' file (.gate/review/<item>-mutants.md) this writes")
     args = parser.parse_args(argv)
-    only = tuple(s for s in args.only.split(",") if s)
+    only = STEPS if args.only is None else tuple(s for s in args.only.split(",") if s)
+    # An event run (decision 333) names its steps: the item routine's step 2a, a close-out. It is the build session's
+    # own, so its mark stays (item M-L); only the whole night, a scheduled task's own session, releases its mark.
+    event = args.only is not None or bool(args.since)
     unknown = [s for s in only if s not in STEPS]
     if unknown:
         print(f"nightly: no step named {', '.join(unknown)}; the steps are {', '.join(STEPS)}")
@@ -420,7 +424,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     try:
         return run_and_record(repo, started, day, night, args.seeds, only, since=args.since)
     finally:
-        if not args.since:  # an event run is the build session's own: its mark stays (item M-L)
+        if not event:
             release_session_mark(repo)
 
 

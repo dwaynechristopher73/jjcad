@@ -87,7 +87,7 @@ def test_the_nightly_releases_its_sessions_mark_at_the_end_of_its_night(tmp_path
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
     mark = session_mark.write_mark(tmp_path, {"session_id": SESSION}, env={})
     monkeypatch.setattr(nightly, "wait_unlocked", lambda repo, wait: False)  # a held lock: the night runs no step
-    assert nightly.main(["--only", "property"], repo=tmp_path) == 0
+    assert nightly.main([], repo=tmp_path) == 0  # the whole night, as the scheduled task runs it (a named step keeps the mark: M-R9)
     assert not mark.exists(), "the nightly's session never hands off, so its mark must go when the night ends"
     assert "this nightly session's mark in .gate/sessions released (item M-L)" in capsys.readouterr().out
 
