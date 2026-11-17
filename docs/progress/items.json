@@ -4056,6 +4056,35 @@
    "chunk": "phase-2-5",
    "title": "The tests are shown able to fail",
    "spec": "docs/specs/phase-2-5.md#m-r9",
+   "status": "passed",
+   "route": "B",
+   "sessions": [
+    "PP13"
+   ],
+   "started": "2026-11-17",
+   "blocked_by": null,
+   "commits": [
+    "1754584",
+    "332b55b",
+    "eaab5e2"
+   ],
+   "gate": {
+    "tree": "4eadd1887380d97371dd14c43eaf7e3d1c75fa33",
+    "full": {
+     "count": 3173,
+     "seconds": 1072.31,
+     "head": "eaab5e2",
+     "date": "2026-11-17T08:32:54"
+    }
+   },
+   "reviewer": "Three rounds (decision 323): round 1 on 1754584 FINDINGS 1 blocker 4 majors 12 notes, fixed test first in 332b55b (S78); round 2 on 332b55b FINDINGS 1 blocker 2 majors 5 notes, fixed test first in eaab5e2 (S79); round 3 on eaab5e2 PASS, 7 notes answered (S80). Step 2a ran nothing (no core line). Evidence: the step on E5b's lines 550.6 s (9.2 min), over the 5-minute budget, to the planner chat",
+   "passed": "2026-11-17"
+  },
+  {
+   "id": "M-R10",
+   "chunk": "phase-2-5",
+   "title": "The tests are guarded from their builder",
+   "spec": "docs/specs/phase-2-5.md#m-r10",
    "status": "in-progress",
    "route": "B",
    "sessions": [
@@ -4063,14 +4092,6 @@
    ],
    "started": "2026-11-17",
    "blocked_by": null
-  },
-  {
-   "id": "M-R10",
-   "chunk": "phase-2-5",
-   "title": "The tests are guarded from their builder",
-   "spec": "docs/specs/phase-2-5.md#m-r10",
-   "status": "todo",
-   "route": "B"
   },
   {
    "id": "E5c",

@@ -4,6 +4,8 @@ commit's message from its ``-F`` file or ``-m`` text and blocks a placeholder ma
 from __future__ import annotations
 
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -52,3 +54,70 @@ def test_a_message_file_named_by_a_shell_variable_is_refused_and_a_command_with_
     assert message and "shell variable" in message, message
     assert commit_guard.decide("git status -sb; git log --oneline -3", tmp_path) is None
     assert commit_guard.decide('git commit -q -m "P2: a finished message"', tmp_path) is None
+
+
+# -- item M-R10 (decision 331): an existing test's assertion changed with product code is reported --------------------
+
+TEST_X = "from jjcad.core.x import f\n\n\n@pytest.fixture\ndef two():\n    return 2\n\n\ndef test_f(two):\n    assert f(two) == 4\n    assert f(0) == 0\n"
+
+
+def git(repo: Path, *args: str) -> str:
+    # the hosted runner has no git identity: each commit names one
+    proc = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=repo, check=True, capture_output=True, text=True)
+    return proc.stdout.strip()
+
+
+def commit(repo: Path, files: dict[str, str], message: str) -> str:
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", message)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def a_repo(repo: Path) -> None:
+    git(repo, "init", "-q")
+    commit(repo, {"jjcad/core/x.py": "def f(x):\n    return x * 2\n", "tests/unit/test_x.py": TEST_X}, "base")
+
+
+def test_an_assertion_changed_with_product_code_is_reported_unless_the_message_says_why(tmp_path):
+    """Three made commits (the SPEC's test): an assertion changed with product code and no reason is reported; the same
+    with its "Test changed:" line is not; a new test with product code is not. A moved assertion, a renamed fixture and
+    an assertion changed with no product code raise nothing either."""
+    a_repo(tmp_path)
+    bent = TEST_X.replace("== 4", "== 6")
+    sha = commit(tmp_path, {"jjcad/core/x.py": "def f(x):\n    return x * 3\n", "tests/unit/test_x.py": bent}, "P2.5: f triples")
+    report = commit_guard.test_changes(tmp_path, sha)
+    assert report and "tests/unit/test_x.py" in report and "assert f(two) == 4" in report and "Test changed:" in report, report
+    sha = commit(tmp_path, {"jjcad/core/x.py": "def f(x):\n    return x * 4\n", "tests/unit/test_x.py": bent.replace("== 6", "== 8")},
+                 "P2.5: f quadruples\n\nTest changed: the SPEC's f is four times its value now.")  # fmt: skip
+    assert commit_guard.test_changes(tmp_path, sha) is None
+    sha = commit(tmp_path, {"jjcad/core/y.py": "def g():\n    return 1\n", "tests/unit/test_y.py": "def test_g():\n    assert 1 == 1\n"}, "P2.5: g")
+    assert commit_guard.test_changes(tmp_path, sha) is None
+    now = (tmp_path / "tests/unit/test_x.py").read_text(encoding="utf-8")
+    moved = now.replace("    assert f(two) == 8\n    assert f(0) == 0\n", "    assert f(0) == 0\n    assert f(two) == 8\n").replace("two", "pair")
+    sha = commit(tmp_path, {"jjcad/core/y.py": "def g():\n    return 2\n", "tests/unit/test_x.py": moved}, "P2.5: a fixture renamed, two lines swapped")
+    assert commit_guard.test_changes(tmp_path, sha) is None
+    sha = commit(tmp_path, {"tests/unit/test_x.py": moved.replace("== 0", "== 0.0")}, "P2.5: a test alone")
+    assert commit_guard.test_changes(tmp_path, sha) is None
+
+
+def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_for_the_reviewer(tmp_path):
+    """The guard runs before a commit and after it: before, it notes HEAD; after, each commit made since is read, and a
+    report goes to the session (the hook's added context) and to .gate/review/test-changes/<sha>.md, where the item
+    routine hands it to the reviewer first. The commit itself is never held back."""
+    a_repo(tmp_path)
+    command = "git add -A; git commit -q -F msg.txt"
+    (tmp_path / "msg.txt").write_text("P2.5: f triples\n", encoding="utf-8")
+    assert commit_guard.decide(command, tmp_path) is None
+    commit_guard.note_head(command, tmp_path)
+    sha = commit(tmp_path, {"jjcad/core/x.py": "def f(x):\n    return x * 3\n", "tests/unit/test_x.py": TEST_X.replace("== 4", "== 6")}, "P2.5: f triples")
+    context = commit_guard.after(command, tmp_path)
+    assert context and sha[:7] in context and "assert f(two) == 4" in context, context
+    kept = tmp_path / ".gate" / "review" / "test-changes" / f"{sha}.md"
+    assert kept.is_file() and "assert f(two) == 4" in kept.read_text(encoding="utf-8")
+    assert commit_guard.after(command, tmp_path) is None  # read once: the next command finds HEAD where it was noted
+    settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    (entry,) = [e for e in settings["hooks"]["PostToolUse"] if "commit_guard.py" in json.dumps(e)]
+    assert entry["matcher"] == "Bash|PowerShell" and entry["hooks"][0]["args"][-1] == "--after"

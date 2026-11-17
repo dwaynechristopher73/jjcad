@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,7 +94,114 @@ def decide(command: str, cwd: Path) -> str | None:
     return None
 
 
+# -- item M-R10 (decision 331): an existing test bent with the code is reported, never blocked ------------------------
+
+HEAD_NOTE = Path(".gate") / "commit_guard_head"  # HEAD as the guard found it before a commit command ran
+REPORTS = Path(".gate") / "review" / "test-changes"  # one report a commit, which the item routine hands the reviewer first
+REASON = "Test changed:"  # a message line starting so says why the commit changes an existing test's assertions
+ASSERTION = re.compile(r"\bassert\b|\bpytest\.raises\(|\bpytest\.approx\(")
+DEF = re.compile(r"^\s*(?:async\s+)?def\s+(\w+)\s*\(")
+COMMIT = re.compile(r"\bgit(?:\.exe)?\b[^;|&\n]*\bcommit\b")
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
+    return proc.stdout
+
+
+def _changed_lines(repo: Path, sha: str, path: str) -> tuple[list[str], list[str]]:
+    """The lines a commit removes from and adds to one file, each stripped."""
+    removed, added = [], []
+    for row in _git(repo, "show", "--format=", "-U0", "--no-color", "--no-ext-diff", sha, "--", path).splitlines():
+        if row.startswith("-") and not row.startswith("---"):
+            removed.append(row[1:].strip())
+        elif row.startswith("+") and not row.startswith("+++"):
+            added.append(row[1:].strip())
+    return removed, added
+
+
+def test_changes(repo: Path, sha: str) -> str | None:
+    """The report for one commit, or None: an assertion of an existing test (a file under ``tests/`` the commit modifies)
+    removed or changed while the commit also changes a file under ``jjcad/``, and no message line starting
+    ``Test changed:``. A line that comes back elsewhere in the same file (moved), or comes back once a function the
+    commit renames is read under its new name (a renamed fixture), is not a change; a new test file is never read."""
+    message = _git(repo, "log", "-1", "--format=%B", sha)
+    if any(line.strip().startswith(REASON) for line in message.splitlines()):
+        return None
+    status = [row.split("\t") for row in _git(repo, "diff-tree", "--no-commit-id", "-r", "--name-status", "--root", sha).splitlines() if row]
+    if not any(parts[-1].startswith("jjcad/") for parts in status):
+        return None
+    found: list[tuple[str, str]] = []
+    for parts in status:
+        path = parts[-1]
+        if not (parts[0].startswith("M") and path.startswith("tests/") and path.endswith(".py")):
+            continue
+        removed, added = _changed_lines(repo, sha, path)
+        old = [m.group(1) for line in removed if (m := DEF.match(line))]
+        new = [m.group(1) for line in added if (m := DEF.match(line))]
+        renames = list(zip([n for n in old if n not in new], [n for n in new if n not in old]))
+        kept = set(added)
+        for line in removed:
+            if not ASSERTION.search(line):
+                continue
+            read = line
+            for before, after in renames:
+                read = re.sub(rf"\b{re.escape(before)}\b", after, read)
+            if read not in kept:
+                found.append((path, line))
+    if not found:
+        return None
+    subject = message.strip().splitlines()[0] if message.strip() else ""
+    lines = "\n".join(f"- `{path}`: `{line}`" for path, line in found)
+    return (
+        f"Commit {sha[:7]} ({subject}) changes or removes {len(found)} assertion(s) of existing tests while it changes code under jjcad/, "
+        f"and its message has no line starting '{REASON}' saying why (decision 331): the reviewer reads this first.\n{lines}\n"
+    )
+
+
+def note_head(command: str, cwd: Path) -> None:
+    """Before a command that commits: HEAD as it stands, so the run after it reads only the commits it made."""
+    if not COMMIT.search(command):
+        return
+    head = _git(cwd, "rev-parse", "HEAD").strip()
+    (cwd / HEAD_NOTE).parent.mkdir(parents=True, exist_ok=True)
+    (cwd / HEAD_NOTE).write_text(head, encoding="utf-8")
+
+
+def after(command: str, cwd: Path) -> str | None:
+    """After a command that commits: each commit made since the note read by ``test_changes``; each report kept in
+    ``.gate/review/test-changes/<sha>.md`` and returned for the session to read. Nothing is blocked."""
+    note = cwd / HEAD_NOTE
+    if not COMMIT.search(command) or not note.is_file():
+        return None
+    before = note.read_text(encoding="utf-8").strip()
+    note.unlink()
+    head = _git(cwd, "rev-parse", "HEAD").strip()
+    if head == before:
+        return None
+    shas = _git(cwd, "rev-list", "--reverse", f"{before}..{head}").split() or [head]  # an amend makes no range
+    reports = []
+    for sha in shas:
+        report = test_changes(cwd, sha)
+        if report:
+            (cwd / REPORTS).mkdir(parents=True, exist_ok=True)
+            (cwd / REPORTS / f"{sha}.md").write_text(report, encoding="utf-8")
+            reports.append(report)
+    return "commit_guard: " + "\n".join(reports) if reports else None
+
+
 def main() -> int:
+    if "--after" in sys.argv[1:]:  # PostToolUse: report, never block (item M-R10)
+        try:
+            payload = json.loads(sys.stdin.read() or "{}")
+            command = (payload.get("tool_input") or {}).get("command") or ""
+            cwd = Path(payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+            context = after(command, cwd)
+        except Exception as exc:  # noqa: BLE001 - a report that cannot be made is said, the work goes on
+            context = f"commit_guard: could not read the commit's test changes ({exc})."
+        if context:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}}))
+        return 0
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         command = (payload.get("tool_input") or {}).get("command") or ""
@@ -104,6 +213,10 @@ def main() -> int:
     if message:
         print(f"commit_guard: {message}", file=sys.stderr)
         return 2
+    try:
+        note_head(command, cwd)
+    except Exception:  # noqa: BLE001 - no note, no report: the commit goes ahead as before
+        pass
     return 0
 
 

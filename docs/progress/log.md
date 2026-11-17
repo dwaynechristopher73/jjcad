@@ -1419,3 +1419,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 06:57 gate full: passed, 3167 passed in 1061.65 s, 17.7 min (run 20261117-065714892915-33520)
 - 2026-11-17 07:09 gate screen: passed, 769 passed in 727.62 s, 12.2 min (run 20261117-070925107001-16984)
 - 2026-11-17 07:10 method M13 (session PP13, 1754584): Before: a test was shown able to fail once, on the day it was written (its STUB run), and nothing showed it since; the mutation step of tools/nightly.py ran mut
+- 2026-11-17 07:42 gate quick: passed, 154 passed in 171.71 s, 3.1 min (run 20261117-074223719157-7276)
+- 2026-11-17 08:00 gate full: passed, 3170 passed in 1069.57 s, 17.9 min (run 20261117-080034654880-41140)
+- 2026-11-17 08:14 gate quick: passed, 99 passed in 120.42 s, 2.2 min (run 20261117-081441286408-38564)
+- 2026-11-17 08:32 gate full: passed, 3173 passed in 1072.31 s, 17.9 min (run 20261117-083254214996-34176)
+- 2026-11-17 08:38 pass M-R9: 1754584, 332b55b, eaab5e2; full 3173 passed in 1072.31 s at eaab5e2; reviewer: Three rounds (decision 323): round 1 on 1754584 FINDINGS 1 blocker 4 majors 12 notes, fixed test first in 332b55b (S78); round 2 on 332b55b FINDINGS 1 blocker 2 majors 5 notes, fixed test first in eaab5e2 (S79); round 3 on eaab5e2 PASS, 7 notes answered (S80). Step 2a ran nothing (no core line). Evidence: the step on E5b's lines 550.6 s (9.2 min), over the 5-minute budget, to the planner chat
+- 2026-11-17 08:39 start M-R10: started in session PP13
