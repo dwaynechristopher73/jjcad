@@ -39,6 +39,7 @@ from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
 from jjcad.core.sketch.transform import Similarity
 from jjcad.core.values import length_mm
+from jjcad.plugins.sketch.edit_ops import PALETTE_KEYS
 from jjcad.plugins.sketch.feature import SketchFeature
 
 SINGLE, PER_LAYER = "single", "per_layer"
@@ -55,10 +56,15 @@ PLANE = {
     "type": "string",
     "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",
 }
+OPTIONS = {
+    **_object({key: {"type": "boolean"} for key in PALETTE_KEYS}, []),
+    "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+}
 INSERT_DXF_PARAMS = _object(
     {
         "file": FILE,
         "plane": PLANE,
+        "options": OPTIONS,
         "mode": {
             "type": "string",
             "enum": [SINGLE, PER_LAYER],
@@ -85,6 +91,7 @@ INSERT_SVG_PARAMS = _object(
     {
         "file": FILE,
         "plane": PLANE,
+        "options": OPTIONS,
         "x": {
             "type": "number",
             "format": "length",
@@ -169,16 +176,24 @@ def unique_name(name: str, taken: set[str]) -> str:
 
 
 def sketch_features(
-    document: Document, drawing: ImportedDrawing, sim: Similarity, layers: list[str], plane: dict, per_layer: bool, replacing: SketchFeature | None = None
+    document: Document,
+    drawing: ImportedDrawing,
+    sim: Similarity,
+    layers: list[str],
+    plane: dict,
+    per_layer: bool,
+    replacing: SketchFeature | None = None,
+    options: dict[str, Any] | None = None,
 ) -> list[SketchFeature]:
     """The new sketches on ``plane``: one holding every ticked layer, or one per ticked layer named after it; a layer
     with nothing on it makes no sketch. Refused in words when nothing would be inserted. ``replacing`` is a sketch
-    whose name and settings Single Sketch's one sketch takes."""
+    whose name and settings Single Sketch's one sketch takes; ``options`` are each new sketch's palette options."""
     taken = {f.name for f in document.features if f is not replacing}
     groups = [[layer] for layer in layers] if per_layer else [layers]
     out: list[SketchFeature] = []
     for group in groups:
         sketch = Sketch.from_params(replacing.params) if replacing is not None and not per_layer else Sketch(plane)
+        sketch.options.update(options or {})
         if not place(sketch, drawing, sim, group):
             continue
         if per_layer:
@@ -268,7 +283,7 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
         raise coded(SketchError("One Sketch per Layer makes new sketches: give their plane"), "command.params.invalid", params=("plane",))
     plane = _new_sketch_plane(session, str(params["plane"]))
     try:
-        features = sketch_features(document, drawing, sim, layers, plane, per_layer)
+        features = sketch_features(document, drawing, sim, layers, plane, per_layer, options=params.get("options"))
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("layers",)) from None
     session.push(AddFeatures(document, features, "Insert DXF"))
@@ -297,6 +312,7 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
             raise _refused(editor, "Insert SVG")
         return {"sketches": [editor.name], "entities": len(made), "message": summary(drawing, len(made), units_note=False)}
     sketch = Sketch(_new_sketch_plane(session, str(params["plane"])))
+    sketch.options.update(params.get("options") or {})
     try:
         made = place(sketch, drawing, sim, None)
     except SketchError as exc:

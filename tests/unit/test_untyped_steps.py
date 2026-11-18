@@ -4,15 +4,20 @@ and the replay check's replay of a new design from its start (``tests/replay_par
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
 from jjcad.api import AddFeature
+from jjcad.core import journal as journal_module
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity, untyped_steps
+
+
+REPO = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -87,6 +92,20 @@ def test_an_update_takes_off_what_ran_clean_and_keeps_the_others_reasons(tmp_pat
     assert report == {"t::a": {"edits": ["a step pushed: X"], "lines": ["ui/test_x.py:12"]}}
 
 
+def test_geometry_added_on_the_editor_and_taken_into_the_next_typed_command_fails_the_test(session):
+    # E5f's review, major 3: four lines added on the working copy were committed by a typed construction line as its own
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    with pytest.MonkeyPatch.context() as patch, untyped_steps.watching("t::plain", patch, allowed=set()):
+        assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok  # typed: let through
+    session.active_sketch.sketch.add_line((0.0, 5.0), (20.0, 5.0))  # on the editor, not committed
+    with (
+        pytest.MonkeyPatch.context() as patch,
+        pytest.raises(untyped_steps.UntypedStep, match=r"t::swept made an edit outside a command's execute \(the open sketch edited outside a command before sketch.line"),
+    ):
+        with untyped_steps.watching("t::swept", patch, allowed=set()):
+            session.execute("sketch.line", {"points": [{"at": [0.0, 10.0]}, {"at": [20.0, 10.0]}]})
+
+
 def untyped_labels(session: Session) -> list[str]:
     return [part.get("label") for line in session.journal.lines() for part in [line, *line.get("steps", [])] if part.get("untyped")]
 
@@ -114,15 +133,19 @@ def test_an_undo_that_takes_away_the_sketch_being_edited_leaves_it_with_no_windo
     assert untyped_labels(session) == [], untyped_labels(session)
 
 
-def test_a_move_inside_a_move_keeps_the_outer_moves_notes_its_own_until_it_ends(session):
-    # step 2a's survivors (journal.py, Journal.moving): the count, not a flag
+def test_a_move_inside_a_move_keeps_the_outer_moves_sketch_leave_its_own_until_it_ends(session):
+    # step 2a's survivors (journal.py, Journal.moving): the count, not a flag; the review's note 1: only a sketch left
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    editor = session.active_sketch
     with session.journal.moving():
         with session.journal.moving():
             pass
-        session.mark_dirty()  # still inside the outer move: the move's own
-    assert untyped_labels(session) == []
-    session.mark_dirty()  # after it: a change with no undo step, as before
+        session.set_mode("")  # still inside the outer move: the move's own
+        session.mark_dirty()  # any other note is written, a move or not
     assert untyped_labels(session) == ["Change with no undo step"]
+    session.set_mode("sketch", editor)
+    session.set_mode("")  # after it: a sketch left outside execute, as before
+    assert untyped_labels(session) == ["Change with no undo step", "Edit Sketch1", "Leave the sketch"]
 
 
 def test_an_edit_that_changes_nothing_after_a_held_command_goes_with_it_when_it_is_withdrawn(session):
@@ -140,6 +163,42 @@ def test_a_held_step_that_is_neither_the_last_nor_the_next_redo_is_not_withdrawn
     second = session.hold("solid.box", {"length": 5})
     assert second.step is not None and len(session.document.features) == 1
     assert first.withdraw() is False and len(session.document.features) == 1
+
+
+def test_a_palette_option_given_to_a_held_preview_sketch_goes_with_it_and_its_withdraw_leaves_no_step(session):
+    # E5f's review, the blocker (Confirm row DX23): the option kept the held sketch, and Cancel left two steps
+    before = session.dirty
+    held = session.hold("sketch.create", {"plane": "XY"})
+    assert session.execute("sketch.option", {"option": "grid", "value": False}).ok and not held.written
+    with held.quietly():
+        assert session.execute("sketch.finish", {}).ok
+    assert held.withdraw() and not session.document.features
+    assert session.undo.labels() == ([], []) and session.dirty == before
+    assert [line for line in session.journal.lines() if "journal" not in line] == []
+
+
+def test_a_typed_insert_gives_its_new_sketch_the_palette_options_it_is_handed(session):
+    # E5f's review, the blocker (X7): OK hands the preview sketch's options to the insert, which is the one step
+    flag = REPO / "tests" / "data" / "insert_flag.svg"
+    result = session.execute("sketch.insert_svg", {"file": str(flag), "plane": "XY", "options": {"grid": False, "show_points": False}})
+    assert result.ok, result.error
+    (feature,) = session.document.features
+    assert feature.params["options"]["grid"] is False and feature.params["options"]["show_points"] is False
+    assert feature.params["options"]["show_profile"] is True and session.undo.labels() == (["Insert SVG"], [])
+    refused = session.execute("sketch.insert_svg", {"file": str(flag), "plane": "XY", "options": {"colour": True}})
+    assert not refused.ok and refused.error.code == "command.params.invalid"
+
+
+def test_a_held_step_undone_then_pushed_off_the_redo_list_is_written_with_its_undo(session):
+    # E5f's review, major 2: the record held the first box with no undo, which the design never kept (its name taken)
+    session.hold("solid.box", {})
+    assert session.execute("edit.undo").ok
+    assert session.execute("solid.box", {"length": 5}).ok
+    lines = [line for line in session.journal.lines() if "journal" not in line]
+    assert [line["command"] for line in lines] == ["solid.box", "edit.undo", "solid.box"] and lines[1]["undoes"] == lines[0]["seq"]
+    replica = Session(session.registry)
+    journal_module.replay(replica, lines)
+    assert [f.name for f in replica.document.features] == [f.name for f in session.document.features] == ["Box2"]
 
 
 def test_a_new_design_whose_fixtures_typed_steps_came_before_the_test_is_replayed_from_its_start(session):

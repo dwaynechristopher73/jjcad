@@ -71,10 +71,10 @@ def dark(image: QImage, corner: tuple[float, float], x: float, y: float) -> bool
 
 
 def test_file_export_svg_writes_the_sketch_and_the_file_draws_as_its_outline(window, canvas, session, qtbot, monkeypatch, tmp_path):
-    ed = start_sketch_on_xy(qtbot, canvas, session)
+    start_sketch_on_xy(qtbot, canvas, session)
     corners = [(0.0, 0.0), (40.0, 0.0), (40.0, 25.0), (0.0, 25.0)]
     for a, b in zip(corners, corners[1:] + corners[:1]):
-        ed.sketch.add_line(a, b)
+        typed_line(session, a, b)
     typed_line(session, (0.0, 0.0), (40.0, 25.0), "construction")
     settle(qtbot, canvas)
     target = tmp_path / "plate.svg"

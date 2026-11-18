@@ -66,6 +66,8 @@ log = logging.getLogger(__name__)
 JOURNAL_SCHEMA = "jjcad.journal/1"
 KEEP = 200  # how many designs' records the folder holds before the oldest go
 UNDO, REDO = "edit.undo", "edit.redo"
+KEPT = object()  # in a kept-back undo or redo: the held command's own line, whose number it takes when it is written
+LEAVE = "Leave the sketch"  # the note of a sketch left outside ``execute`` (``Session.set_mode``)
 STARTS = ("new", "open", "import", "given")
 NOTHING: dict[str, list[str]] = {"added": [], "removed": [], "modified": []}
 
@@ -136,6 +138,7 @@ class KeptBack:
     step: Any  # the undo step the held command made
     records: list[dict[str, Any]] = field(default_factory=list)
     written: bool = False
+    own: frozenset[str] = frozenset()  # what the held command added (the preview's sketch): a stepless change to it goes with it
 
 
 class Journal:
@@ -179,7 +182,7 @@ class Journal:
     def moving(self) -> Iterator[None]:
         """While an undo or a redo tells its listeners what moved (item E5f): a sketch left because the move took its
         feature away is the move's own, which its line already names and which the session does with no window too
-        (``Session._leave_what_the_move_took``), so no note of it is written as made outside ``execute``."""
+        (``Session._moved``), so no note of it is written as made outside ``execute``; any other note still is."""
         self._moving += 1
         try:
             yield
@@ -235,11 +238,14 @@ class Journal:
             self._open[0].steps.append(record)
             return
         if ok and entry.permission == "edit" and self._kept and self._diverted is None:
-            if any(record["changed"].get(kind) for kind in ("added", "removed", "modified")):
-                self._write_kept()  # an edit after a held command keeps it: its line first
-            else:  # an edit that changed nothing (Finish Sketch on the held sketch): it goes with the held command
+            touched = {str(i) for kind in ("added", "removed", "modified") for i in record["changed"].get(kind) or ()}
+            if not touched or (entry.step is None and touched <= self._kept[-1].own):
+                # an edit that changed nothing (Finish Sketch on the held sketch), or one with no undo step that changed
+                # only what the held command made (a palette option of the preview's sketch): it goes with the held
+                # command, kept back with it and withdrawn with it (Confirm row DX23: Cancel leaves no step; E5f's review)
                 self._kept[-1].records.append({**record, "undo_depth": undo_depth})
                 return
+            self._write_kept()  # an edit after a held command keeps it: its line first
         line = self._write({**record, "undo_depth": undo_depth})
         if ok and entry.step is not None:
             self._steps[entry.step] = (line["seq"], line["changed"])
@@ -305,9 +311,9 @@ class Journal:
 
     def note(self, label: str, undo_depth: int, changed: dict[str, list[str]] | None = None) -> None:
         """Something was done outside ``execute`` that is no undo step (a sketch entered, a save, a change with no
-        undo step): a line marked untyped, with what it changed where that is known. Nothing while an undo or a redo
-        tells its listeners (``moving``)."""
-        if self._muted() or self._inside_command() is not None or self._moving:
+        undo step): a line marked untyped, with what it changed where that is known. A sketch left while an undo or a
+        redo tells its listeners (``moving``) is the move's own and no line (E5f's review, note 1: only that)."""
+        if self._muted() or self._inside_command() is not None or (self._moving and label == LEAVE):
             return
         record: dict[str, Any] = {"untyped": True, "label": label}
         if self._open:
@@ -330,8 +336,22 @@ class Journal:
     def undone(self, command: Any, undo_depth: int, redo: bool = False, source: str | None = None) -> None:
         """An undo (or, with ``redo``, a redo) ran: a line of its own, naming the step it took back or did again, and
         who asked when it ran through ``execute`` (``edit.undo``, ``edit.redo``; item E5a)."""
-        if self._muted() or self._inside_command() is not None or self._unwritten(command) is not None:
-            return  # a held command's step undone or done again before its line was written: nothing to say of it
+        kept = self._unwritten(command)
+        if kept is not None:
+            # a held command's step undone or done again before its line was written: the undo or the redo is kept back
+            # with it, so a later step that keeps it writes the two in order and the record replays to the design (a
+            # held step undone and then pushed off the redo list by a new step is the design's no longer, while its name
+            # stays taken); a withdraw drops them together (E5f's review, major 2)
+            own = next((r for r in kept.records if r.get("command") is not None and r.get("command") not in (UNDO, REDO)), {})
+            changed = own.get("changed")
+            way = {"redoes": KEPT} if redo else {"undoes": KEPT}
+            kept.records.append(
+                {"source": source, "command": REDO if redo else UNDO, "version": 1, "params": {}, "ok": True,
+                 "changed": changed if redo else _inverse(changed), "undo_depth": undo_depth, "error": None, **way}
+            )  # fmt: skip
+            return
+        if self._muted() or self._inside_command() is not None:
+            return
         seq, changed = self._steps.get(command, (None, None))
         record = {"source": source, "command": REDO if redo else UNDO, "version": 1, "params": {}, "ok": True}
         if self._open:
@@ -385,7 +405,8 @@ class Journal:
 
     def keep_back(self, step: Any, records: list[dict[str, Any]]) -> KeptBack:
         """A held command's lines, kept back until a step that keeps ``step`` comes after it (``_write_kept``)."""
-        kept = KeptBack(step, list(records))
+        own = frozenset(str(i) for record in records for i in ((record.get("changed") or {}).get("added") or ()))
+        kept = KeptBack(step, list(records), own=own)
         self._kept.append(kept)
         return kept
 
@@ -400,14 +421,19 @@ class Journal:
             return
         kept, self._kept = self._kept, []
         for held in kept:
-            line = None
+            own = None  # the held command's own line, which names its step (an undo of it says which)
             for record in held.records:
+                for way in ("undoes", "redoes"):  # an undo or a redo kept back with it names its line once it has a number
+                    if record.get(way) is KEPT:
+                        record = {**record, way: own["seq"] if own is not None else None}
                 line = self._write(record)
+                if own is None and line.get("command") not in (None, UNDO, REDO):
+                    own = line
             held.written = True
             if held.step is not None:  # kept by a later step: the design's own from here on, so a save holds it (F19)
                 held.step.provisional = False
-            if line is not None and held.step is not None and line.get("command") is not None:
-                self._steps[held.step] = (line["seq"], line.get("changed"))
+            if own is not None and held.step is not None:
+                self._steps[held.step] = (own["seq"], own.get("changed"))
 
     # -- the file ---------------------------------------------------------------------
     def _write(self, record: dict[str, Any]) -> dict[str, Any]:

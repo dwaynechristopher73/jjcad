@@ -581,6 +581,13 @@ Version history:
            later step keeps it. ``CommandSpec.example`` (a record's
            ``example``): valid values and the start they need, which the
            every-command test runs with no window.
+    1.32.0 Phase 2.5 item E5f's review: ``sketch.insert_dxf`` and
+           ``sketch.insert_svg`` take ``options``, the new sketch's
+           Sketch Palette options (each left out at its default), which
+           the Insert dialogs hand over from their preview's sketch on OK.
+           A command with no undo step that changes only what a held
+           command made goes with it, and a held step undone before a
+           later step keeps it is never written.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -664,7 +671,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.31.0"
+API_VERSION = "1.32.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

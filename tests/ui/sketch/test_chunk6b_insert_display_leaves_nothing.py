@@ -112,6 +112,28 @@ def test_cancel_keeps_the_redo_list_so_ctrl_y_still_brings_back_what_was_undone(
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])
+@pytest.mark.parametrize("then", ["cancel", "ok"])
+def test_a_palette_option_given_to_the_display_s_sketch_goes_with_it(window, canvas, session, qtbot, monkeypatch, kind, then):
+    """E5f's review, the blocker: Show Grid unticked in the display's sketch by a real click wrote the held sketch, so
+    Cancel left Add and Remove steps and the design marked changed (Confirm row DX23: no sketch and no step), and OK
+    made two steps (X7: one). Now Cancel leaves the undo and redo lists and the changed mark as they were, and OK
+    makes the one step, its sketch with the grid off."""
+    from tests.ui.sketch.test_sketch_chunk2_palette import tick
+
+    before = session.dirty
+    dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
+    tick(qtbot, window, canvas, "grid")  # off, in the display's own sketch
+    assert session.active_sketch.sketch.options["grid"] is False
+    qtbot.mouseClick(dialog.cancel_button if then == "cancel" else dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    if then == "cancel":
+        assert session.undo.labels() == ([], []) and not sketches(session) and session.dirty == before, (session.undo.labels(), session.dirty)
+    else:
+        assert session.undo.labels() == ([KINDS[kind][2]], []) and len(sketches(session)) == 1, session.undo.labels()
+        assert sketches(session)[0].params["options"]["grid"] is False
+
+
+@pytest.mark.parametrize("kind", ["dxf", "svg"])
 def test_ok_after_the_display_is_one_step_and_clears_the_redo_list_as_any_step_does(window, canvas, session, qtbot, monkeypatch, kind):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, list(LINE), window=window)

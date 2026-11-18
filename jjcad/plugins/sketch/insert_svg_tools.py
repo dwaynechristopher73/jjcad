@@ -43,7 +43,7 @@ from jjcad.core.sketch.transform import Similarity, transformed
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
-from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, leave_held_sketch, plane_text
+from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, leave_held_sketch, plane_text, preview_options
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
@@ -604,9 +604,10 @@ class InsertSvgDialog(QWidget):
                 self.session.invoke("sketch.finish", {})  # left, as Insert DXF leaves its new sketches (S123)
         else:
             plane = plane_text(self.plane) if self.plane is not None else "XY"
+            options = preview_options(self.session)  # read before the preview's sketch goes
             self._end_tool()
             self._withdraw_sketch()  # the preview's sketch goes; the inserted sketch, under its name, is the one step
-            if not self._insert({**values, "plane": plane}):
+            if not self._insert({**values, "plane": plane, **({"options": options} if options else {})}):
                 return
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()

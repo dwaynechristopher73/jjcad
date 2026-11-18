@@ -1,5 +1,5 @@
 {
- "api": "1.31.0",
+ "api": "1.32.0",
  "commands": [
   {
    "category": "Profile",
@@ -5133,6 +5133,35 @@
       ],
       "type": "string"
      },
+     "options": {
+      "additionalProperties": false,
+      "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+      "properties": {
+       "grid": {
+        "type": "boolean"
+       },
+       "show_constraints": {
+        "type": "boolean"
+       },
+       "show_construction": {
+        "type": "boolean"
+       },
+       "show_dimensions": {
+        "type": "boolean"
+       },
+       "show_points": {
+        "type": "boolean"
+       },
+       "show_profile": {
+        "type": "boolean"
+       },
+       "snap_grid": {
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
+     },
      "plane": {
       "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",
       "type": "string"
@@ -5240,6 +5269,35 @@
       "default": false,
       "description": "Mirror the geometry left to right about its centre.",
       "type": "boolean"
+     },
+     "options": {
+      "additionalProperties": false,
+      "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+      "properties": {
+       "grid": {
+        "type": "boolean"
+       },
+       "show_constraints": {
+        "type": "boolean"
+       },
+       "show_construction": {
+        "type": "boolean"
+       },
+       "show_dimensions": {
+        "type": "boolean"
+       },
+       "show_points": {
+        "type": "boolean"
+       },
+       "show_profile": {
+        "type": "boolean"
+       },
+       "snap_grid": {
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "type": "object"
      },
      "plane": {
       "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",

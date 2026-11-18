@@ -64,6 +64,25 @@ def listed() -> set[str]:
     return set(entries())
 
 
+def working_copy_edited(session: Session) -> str:
+    """What the open sketch's working copy holds that its feature's saved form does not, when no tool or drag is
+    running (E5f's review, major 3): geometry added on the editor and not committed is taken into the next typed
+    command's commit as its own, a step the record names for one thing while it makes more. "" when they agree."""
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if editor is None or getattr(editor, "tool", None) is not None or getattr(editor, "drag", None) is not None:
+        return ""
+    # which entities, constraints and dimensions there are, by id: their values may lag or run ahead with no edit (a
+    # dimension's text being dragged, a solve the parameters table started, the id counters an undo leaves), the ids not
+    saved, working = editor.feature.params, editor.sketch.to_params()
+    differ = []
+    for kind in ("entities", "constraints", "dimensions"):
+        ids = [{str(item.get("id")) for item in (params.get(kind) or []) if isinstance(item, dict)} for params in (saved, working)]
+        added, removed = sorted(ids[1] - ids[0]), sorted(ids[0] - ids[1])
+        if added or removed:
+            differ.append(f"{kind}: {', '.join(added) or 'none'} added, {', '.join(removed) or 'none'} removed")
+    return "; ".join(differ)
+
+
 def _mode() -> str:
     return os.environ.get("JJCAD_UNTYPED_STEPS", "")
 
@@ -75,7 +94,7 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
     allowed = listed() if allowed is None else allowed
     on_list, recording = test in allowed, _mode() in ("update", "start")
     made: list[str] = []
-    push, mark_dirty = Session.push, Session.mark_dirty
+    push, mark_dirty, execute = Session.push, Session.mark_dirty, Session.execute
 
     def outside(session: Session, what: str) -> None:
         if session.journal.within_operation():
@@ -88,6 +107,12 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
                 "helpers, tests/ui/sketch/conftest.py typed) so the record of commands holds it; item E5f"
             )
 
+    def watched_execute(self: Session, command_id: Any, *args: Any, **kwargs: Any) -> Any:
+        edited = "" if self.journal.within_operation() else working_copy_edited(self)
+        if edited:  # the open sketch changed on the editor and not committed: the command would commit it as its own
+            outside(self, f"the open sketch edited outside a command before {command_id} ({edited})")
+        return execute(self, command_id, *args, **kwargs)
+
     def watched_push(self: Session, command: Any) -> None:
         outside(self, f"a step pushed: {getattr(command, 'label', '') or type(command).__name__}")
         return push(self, command)
@@ -96,6 +121,7 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
         outside(self, "the design marked changed with no step")
         return mark_dirty(self)
 
+    monkeypatch.setattr(Session, "execute", watched_execute)
     monkeypatch.setattr(Session, "push", watched_push)
     monkeypatch.setattr(Session, "mark_dirty", watched_mark_dirty)
     yield made

@@ -132,6 +132,18 @@ def plane_text(plane: dict) -> str:
     return str(plane.get("name", "XY")) if plane.get("kind") == "origin" else str(plane.get("id", ""))
 
 
+def preview_options(session) -> dict:
+    """The Sketch Palette options the preview's sketch was given while the dialog was open (those apart from a new
+    sketch's): OK hands them to the typed insert, whose new sketch takes them, as the preview's sketch kept them when it
+    was the inserted one (X7; E5f's review, the blocker)."""
+    from jjcad.core.sketch.model import DEFAULT_OPTIONS
+    from jjcad.plugins.sketch.edit_ops import PALETTE_KEYS
+
+    editor = session.active_sketch if session.mode == "sketch" else None
+    options = getattr(getattr(editor, "sketch", None), "options", None) or {}
+    return {key: bool(options[key]) for key in PALETTE_KEYS if key in options and options[key] != DEFAULT_OPTIONS.get(key)}
+
+
 def leave_held_sketch(session, held: Held) -> None:
     """An Insert dialog's preview sketch (``Session.hold``) left and taken away (E5f). Before anything kept it, it is
     left and withdrawn with no line in the record (its leaving kept back with it); once a later step keeps it, it is
@@ -574,12 +586,13 @@ class InsertDxfDialog(QWidget):
                 return
             finally:
                 document.restore_counters(counters)
+            options = preview_options(self.session) if held is not None else {}  # read before the preview's sketch goes
             self._end_tool()
             if held is not None:
                 self._withdraw_sketch()  # the preview's sketch goes; the inserted sketches are the one step
             elif editor is not None:
                 self.session.invoke("sketch.finish", {})  # One Sketch per Layer: the open sketch is finished first (S123)
-            if not self._insert({**values, "plane": plane_text(plane)}):
+            if not self._insert({**values, "plane": plane_text(plane), **({"options": options} if options else {})}):
                 return
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()

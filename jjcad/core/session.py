@@ -31,7 +31,7 @@ from jjcad.core import execute, fileformat, importers, logging_setup, permission
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, error_of
 from jjcad.core.execute import Changed, Result
-from jjcad.core.journal import NOTHING, Journal
+from jjcad.core.journal import LEAVE, NOTHING, Journal
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
@@ -539,7 +539,7 @@ class Session:
         self.mode = mode
         self.active_sketch = active_sketch
         # until Edit Sketch and Finish Sketch run through ``execute`` (item E5), a sketch entered or left is a line made outside it
-        self.journal.note(f"Edit {getattr(active_sketch, 'name', '') or 'a sketch'}" if mode else "Leave the sketch", self.undo.depth, NOTHING)
+        self.journal.note(f"Edit {getattr(active_sketch, 'name', '') or 'a sketch'}" if mode else LEAVE, self.undo.depth, NOTHING)
         self.notify("mode")
 
     @property
