@@ -302,7 +302,7 @@ Build session PP15 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | Step 0: decision 343 and its edits; the Confirm row U129; run 922's counts | `4749b22` | quick (docs): 13 passed in 11.07 s; the record tests 95 passed in 18.30 s | 923 (44170962021), attempt 1, green, 2424 passed in 577.97 s, ui skipped |
 | E5d: the modify tools, Delete and the spline's and text's edits typed; S89 to S92 | `631e8e8` | quick: 2696 passed in 961.6 s (a first run failed on `test_errors`' count, fixed before the commit); the UI suite with the list's update: 772 passed in 752.22 s; full: 3214 passed in 1099.78 s | 924 (44182831674), attempt 1, green, 2442 passed in 591.86 s, ui skipped |
 | E5d: the review's round 1; S89 rewritten | `91629c5` | quick: 1761 passed in 890.86 s; the seven chunk 5 files with the list's update: 34 passed in 40.16 s; full: 3215 passed in 1105.23 s; screen: 772 passed in 748.46 s | 925 (44192659587), attempt 1, green, 2443 passed in 468.94 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `b5fb734` | full on its tree before the report's copy (`.gate/records`, tree `1ad2f17`): 3215 passed in 1101.66 s; quick on the closing tree: 13 passed in 11.41 s (session PP16's setup) | 926 (44206337732), attempt 1, green, 3197 passed (headless 2443 in 562.24 s, ui 754: shard 1 253 in 565.62 s, shard 2 253 in 494.07 s, shard 3 248 in 534.24 s), read by session PP16 with `tools/run_count.py` |
 
 ## Next step
 

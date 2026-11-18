@@ -39,7 +39,7 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   a note missing one is refused), five lines at most: past five, the first four and a line saying how many more the
   note holds, so the items keep their room (decision 218);
 - ``{{SESSION}}``, ``{{SESSION_LOWER}}``, ``{{BRANCH}}``, ``{{SPEC}}``: the next session's name (``--session``, else
-  the letter after the last session in ``items.json``), the branch and the SPEC path.
+  the name after the latest session in ``items.json``: its last family's highest number), the branch and the SPEC path.
 
 A hand-off note or a template holding a placeholder marker (``tools/verify_report.py``'s list) is refused. The header
 carries the digest of the body below it (``body <12 hex>``), so ``tools/lint_prompt.py`` fails a prompt edited by hand
@@ -150,12 +150,22 @@ def spec_text(spec: str, item_id: str) -> str:
     return text
 
 
+def _session_parts(name: str) -> tuple[str, int]:
+    """A session name's family and number ("PP15-step0" -> ("PP", 15)); a name without a number counts as 1."""
+    m = re.match(r"^(.*?)(\d+)$", name.split("-")[0])
+    return (m.group(1), int(m.group(2))) if m else (name.split("-")[0], 1)
+
+
 def next_session(items: list[dict]) -> str:
-    """The name after the last session that started an item (M1 -> M2, C6 -> C7; a name without a number gets 2)."""
-    names = [s for item in items for s in item.get("sessions", [])]
-    last = names[-1] if names else "A"
-    m = re.match(r"^(.*?)(\d+)$", last.split("-")[0])
-    return f"{m.group(1)}{int(m.group(2)) + 1}" if m else f"{last.split('-')[0]}2"
+    """The name after the latest session that started an item (M1 -> M2, C6 -> C7; a name without a number gets 2):
+    the family that appears last in the list (the families follow the chunks' order), and the highest number in it, never
+    the list's last item's, since an item reopened or open again stands where its SPEC puts it (PP15's hand-off named
+    the next session PP14 from M-R4's PP13)."""
+    parts = [_session_parts(s) for item in items for s in item.get("sessions", [])]
+    if not parts:
+        return "A2"
+    family = list(dict.fromkeys(f for f, _ in parts))[-1]
+    return f"{family}{max(n for f, n in parts if f == family) + 1}"
 
 
 def capped(points: list[str]) -> list[str]:

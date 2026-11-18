@@ -244,6 +244,15 @@ def test_the_next_session_name_follows_the_last_one_and_no_todo_item_is_refused(
         make_prompt.build(repo, recorded)
 
 
+def test_the_next_session_name_follows_the_latest_session_not_the_last_item_in_the_list():
+    """PP15's hand-off named the next session PP14: M-R4, started by PP12 and PP13 and open again, stands after E5d
+    (PP15) in items.json's order, and the name was taken from the list's last item with a session."""
+    items = [{"sessions": ["PP14"]}, {"sessions": ["PP15"]}, {"sessions": ["PP12", "PP13"]}]
+    assert make_prompt.next_session(items) == "PP16"
+    assert make_prompt.next_session([{"sessions": ["PL30"]}, {"sessions": ["PP1"]}, {"sessions": ["PL12"]}]) == "PP2"
+    assert make_prompt.next_session([{"sessions": ["B"]}, {"sessions": ["B2", "C-step0"]}]) == "C2"
+
+
 def test_the_linter_refuses_a_prompt_over_its_word_limit():
     sound = (
         TEMPLATE.replace("{{HEADER}}", f"[From: planner | main @ {MAIN[:7]}]")
