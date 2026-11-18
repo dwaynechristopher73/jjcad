@@ -4158,13 +4158,30 @@
    "chunk": "phase-2-5",
    "title": "Operations: drags, grips, value boxes, the palette",
    "spec": "docs/specs/phase-2-5.md#e5e",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP16"
    ],
    "started": "2026-11-17",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "04ac712",
+    "eeb4df2",
+    "6bdefb3"
+   ],
+   "gate": {
+    "tree": "950e9db53b0bcdc2ecaf315434d0a2ad16b3304d",
+    "full": {
+     "count": 3249,
+     "seconds": 1107.34,
+     "head": "6bdefb3",
+     "date": "2026-11-17T22:46:01"
+    }
+   },
+   "reviewer": "one round, FINDINGS: 0 blockers, 2 majors, 8 notes. Major 1 (a drag whose working copy an undo replaced was taken as the record's; an edit while a drag is held carried its motion) fixed test first in 6bdefb3; major 2 (a handle name the sketch lacks ended as internal.error) fixed test first in 6bdefb3; notes 5 to 8 taken in 6bdefb3, notes 1 to 4 answered (S98). Step 2a: 16 mutants, 8 survived, 4 killed by tests in eeb4df2, 4 change nothing (S97)",
+   "explore": "p2c2 whole by real input: 11 steps PASS, 47 views PASS, 0 FAIL, 0 NEW-VIEW; p2c6b whole: 35 steps PASS, 147 views PASS, 0 FAIL, 0 NEW-VIEW (the Confirm rows NEEDS-HUMAN as always)",
+   "passed": "2026-11-17"
   },
   {
    "id": "E5f",

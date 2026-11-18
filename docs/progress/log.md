@@ -1464,3 +1464,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 19:49 gate quick: passed, 243 passed in 121.66 s, 4.4 min (2.2 min of it the idle-input wait) (run 20261117-194932026098-15336)
 - 2026-11-17 19:49 method M15 (session PP16, 7dc42ac): Before: tools/make_prompt.py named the next session after the last name in docs/progress/items.json's list order (next_session), so an item reopened or open aga
 - 2026-11-17 19:50 start E5e: started in session PP16
+- 2026-11-17 20:34 gate quick: failed, 2076 passed in 990.91 s, 2 failed, 2066 passed in 981.15s (0:16:21), 16.7 min (run 20261117-203431043060-4264)
+- 2026-11-17 20:52 gate quick: passed, 2078 passed in 995.4 s, 16.9 min (run 20261117-205224580479-41392)
+- 2026-11-17 21:14 gate full: passed, 3241 passed in 1103.14 s, 21.4 min (3.0 min of it the idle-input wait) (run 20261117-211409207130-41424)
+- 2026-11-17 21:24 gate quick: passed, 70 passed in 37.69 s, 0.8 min (run 20261117-212424844532-9932)
+- 2026-11-17 21:37 gate screen: passed, 774 passed in 745.28 s, 12.5 min (run 20261117-213727240326-37304)
+- 2026-11-17 21:53 gate quick: passed, 661 passed in 651.29 s, 11.1 min (run 20261117-215355999757-41304)
+- 2026-11-17 22:46 gate full: passed, 3249 passed in 1107.34 s, 23.1 min (4.7 min of it the idle-input wait) (run 20261117-224601866550-2008)
+- 2026-11-17 22:46 pass E5e: 04ac712, eeb4df2, 6bdefb3; full 3249 passed in 1107.34 s at 6bdefb3; reviewer: one round, FINDINGS: 0 blockers, 2 majors, 8 notes. Major 1 (a drag whose working copy an undo replaced was taken as the record's; an edit while a drag is held carried its motion) fixed test first in 6bdefb3; major 2 (a handle name the sketch lacks ended as internal.error) fixed test first in 6bdefb3; notes 5 to 8 taken in 6bdefb3, notes 1 to 4 answered (S98). Step 2a: 16 mutants, 8 survived, 4 killed by tests in eeb4df2, 4 change nothing (S97)
