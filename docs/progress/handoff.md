@@ -4,10 +4,10 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## State
 
-- Branch `phase-2-5`; decisions 1 to 346 and S1 to S111 of `docs/status/phase-2-5-decisions.md` in force; M1 to M15. Decision 346 recorded at step 0 (`ff110dc`).
+- Branch `phase-2-5`; decisions 1 to 346 and S1 to S112 of `docs/status/phase-2-5-decisions.md` in force; M1 to M15. Decision 346 recorded at step 0 (`ff110dc`).
 - The session read Opus 5.5 (`claude-opus-5-5`) at effort xhigh at its start, route B under decision 318. No summary of the context.
-- E5f in progress (`11825b8`, `3a1b27b`, `e356589`, `7bd6877`, `50be81c`): the untyped list 85 to 6, each with its reason (S106); an undo leaves the sketch it took away (S108); 676 compared, FLOOR 676; step 2a done; review rounds 1 and 2 fixed (S110, S111); API 1.32.0.
-- Not done for E5f: S109's answer (the SPEC's "compares every UI test"), the full and screen gates on the item's tree, the hands-on p2c6 then `--all`, `items.py pass`. No red run (937 to 942 green).
+- E5f in progress (`11825b8`, `3a1b27b`, `e356589`, `7bd6877`, `50be81c`, `020adf5`): the untyped list 85 to 9, each with its reason (S106); an undo leaves the sketch it took away (S108); 673 compared, FLOOR 673; step 2a done; review rounds 1 and 2 fixed (S110, S111); API 1.32.0.
+- Not done for E5f: S109's answer, the full and screen gates on the item's tree, the hands-on p2c6 then `--all`, `items.py pass`. Run 943 red (ui shard 3 past 30 minutes: the typed timing setups), fixed by S112 (`020adf5`).
 
 ## Items left
 
@@ -16,7 +16,7 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 ## Open points for Dwayne
 
 - For the planner chat: S109, the SPEC's "compares every UI test" (101 of 775 not): amend it, or a later item; E5f waits on it.
-- For the planner chat: S107, the typed timing setups cost about 13 minutes a UI run; a third list reason would take it back.
+- For the planner chat: S107 and S112, the typed timing setups ran a hosted shard past 30 minutes (run 943); listed again, for you to rule.
 - For E5f's builder: then the full and screen gates, the hands-on p2c6 whole then `--all` (Dwayne's "I'm away" first), `items.py pass`.
 - For Dwayne: the scheduled task jjcad-nightly is switched on (ran 2026-11-17 02:32) though decision 333 retired it.
 - For E8's builder: S110 note 2 (a preference set from the preview's palette stays set on Cancel, its line gone), S111 notes 4 and 5 (a kept-back redo's number; two held steps undone out of order), and PP17's: Undo's `Result.changed` is empty, a typed STEP open waits on the caller's thread (S58), `permission.py` trusts `_asked_for` alone (S60), `CommandSpec.example` is not in the registry's export (S102).
