@@ -114,6 +114,34 @@ def test_an_undo_that_takes_away_the_sketch_being_edited_leaves_it_with_no_windo
     assert untyped_labels(session) == [], untyped_labels(session)
 
 
+def test_a_move_inside_a_move_keeps_the_outer_moves_notes_its_own_until_it_ends(session):
+    # step 2a's survivors (journal.py, Journal.moving): the count, not a flag
+    with session.journal.moving():
+        with session.journal.moving():
+            pass
+        session.mark_dirty()  # still inside the outer move: the move's own
+    assert untyped_labels(session) == []
+    session.mark_dirty()  # after it: a change with no undo step, as before
+    assert untyped_labels(session) == ["Change with no undo step"]
+
+
+def test_an_edit_that_changes_nothing_after_a_held_command_goes_with_it_when_it_is_withdrawn(session):
+    # step 2a's survivor (journal.py, end_command): Finish Sketch on the held sketch keeps no line of its own
+    held = session.hold("sketch.create", {"plane": "XY"})
+    assert session.execute("sketch.finish", {}).ok and session.mode == ""
+    assert held.withdraw() and not session.document.features
+    assert [line for line in session.journal.lines() if "journal" not in line] == []
+
+
+def test_a_held_step_that_is_neither_the_last_nor_the_next_redo_is_not_withdrawn(session):
+    # step 2a's survivor (session.py, Held.withdraw): undone, then pushed out of the redo list by another held step
+    first = session.hold("solid.box", {})
+    assert session.execute("edit.undo").ok and not session.document.features
+    second = session.hold("solid.box", {"length": 5})
+    assert second.step is not None and len(session.document.features) == 1
+    assert first.withdraw() is False and len(session.document.features) == 1
+
+
 def test_a_new_design_whose_fixtures_typed_steps_came_before_the_test_is_replayed_from_its_start(session):
     assert session.execute("solid.box", {}).ok  # a fixture's step, before the test's body
     mark = replay_parity.begin(session)
