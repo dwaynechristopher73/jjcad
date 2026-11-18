@@ -18,7 +18,6 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_svg_tools import COMMAND
 from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype
@@ -317,7 +316,7 @@ def test_a_step_after_the_preview_sketch_keeps_it_on_ok_and_removes_it_as_a_step
     settle(qtbot, canvas)
     answer_file_dialogs(monkeypatch, FLAG)
     dialog = preview_on_xy(window, canvas, session, qtbot)
-    session.push(SetParameter(session.document, "grow", 2.0))
+    assert session.execute("parameters.set", {"name": "grow", "value": 2.0}).ok
     qtbot.mouseClick(dialog.ok if how == "ok" else dialog.cancel_button, LEFT)
     settle(qtbot, canvas, 3)
     sketches = [f for f in session.document.features if f.type_name == "Sketch"]

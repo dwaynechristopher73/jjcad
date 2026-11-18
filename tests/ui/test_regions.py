@@ -15,8 +15,6 @@ from PySide6.QtWidgets import QDockWidget, QLabel, QWidget
 
 from jjcad import __version__
 from jjcad.api import Plugin
-from jjcad.core.commands import AddFeature
-from jjcad.plugins.solid.features import BoxFeature, FilletFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 from tests.ui.conftest import discard_changes, simulated_screen
@@ -27,7 +25,8 @@ DOCKED = {"browser", "timeline", "command_dialogs"}
 
 
 def _add_box(session, name="Box1"):
-    session.push(AddFeature(session.document, BoxFeature(name, {"length": 40, "width": 20, "height": 10})))
+    result = session.execute("solid.box", {"length": 40, "width": 20, "height": 10})  # typed: the replay check follows it (item E5f)
+    assert result.ok and result.value["feature"] == name, result
 
 
 # -- the host ---------------------------------------------------------------
@@ -224,7 +223,7 @@ def test_timeline_shows_features_in_order(window, session):
     timeline = window.region("timeline")
     assert [m.text() for m in timeline.markers] == ["Empty history"]
     _add_box(session)
-    session.push(AddFeature(session.document, FilletFeature("Fillet1", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": 2})))
+    assert session.execute("solid.fillet", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": 2}).ok
     assert [m.objectName() for m in timeline.markers] == ["marker:Box1", "marker:Fillet1"]
     session.do_undo()
     assert [m.objectName() for m in timeline.markers] == ["marker:Box1"]

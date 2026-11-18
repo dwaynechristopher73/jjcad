@@ -84,14 +84,14 @@ def test_window_responds_while_the_worker_reads(canvas, window, session, qtbot, 
 
 
 def test_bad_step_file_shows_a_message_and_keeps_the_document(canvas, window, session, qtbot, tmp_path, monkeypatch):
-    from tests.ui.conftest import add_box
+    from tests.ui.conftest import add_box, discard_changes
 
     add_box(session)
     bad = tmp_path / "bad.step"
     bad.write_text("not a step file at all\n")
     shown: list[str] = []
     monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda *args: shown.append(args[2]))
-    session.dirty = False
+    discard_changes(window)  # nothing to ask about: the changed mark cleared by hand, said to the replay check
     session.run("file.open", str(bad))
     _wait_import(session, qtbot)
     assert shown and "bad.step" in shown[0]

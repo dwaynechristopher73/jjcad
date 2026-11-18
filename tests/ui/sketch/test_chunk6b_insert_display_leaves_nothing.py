@@ -18,7 +18,6 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QFileDialog
 
 from jjcad.core import fileformat
-from jjcad.core.commands import SetParameter
 from tests.ui.sketch import test_insert_dxf as dxf
 from tests.ui.sketch import test_insert_svg as svg
 from tests.ui.sketch.conftest import LEFT, click, draw_lines, grab_canvas, key, pixel, settle, start_sketch_on_xy, toolbar_run
@@ -135,7 +134,7 @@ def test_a_save_while_the_dialog_is_open_writes_no_display_sketch(window, canvas
     path = tmp_path / "design.jjcad"
     session.save(path)  # the design has its file: Ctrl+S saves with no question
     assert not session.dirty and "*" not in window.windowTitle()
-    session.push(SetParameter(session.document, "width", 12.0))  # a change the file does not hold yet
+    assert session.execute("parameters.set", {"name": "width", "value": 12.0}).ok  # a change the file does not hold yet
     settle(qtbot, canvas, 2)
     assert session.dirty and "*" in window.windowTitle()
     dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
@@ -176,7 +175,7 @@ def test_a_display_sketch_that_ok_keeps_after_a_later_step_is_saved_as_the_desig
     path = tmp_path / "design.jjcad"
     session.save(path)
     dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
-    session.push(SetParameter(session.document, "grow", 2.0))
+    assert session.execute("parameters.set", {"name": "grow", "value": 2.0}).ok
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
     assert len(sketches(session)) == 1 and session.undo.labels()[0][:2] == ["Add Sketch1", "Set grow"]
@@ -195,7 +194,7 @@ def test_a_display_sketch_cancelled_after_a_later_step_and_brought_back_by_undo_
     path = tmp_path / "design.jjcad"
     session.save(path)
     dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
-    session.push(SetParameter(session.document, "grow", 2.0))
+    assert session.execute("parameters.set", {"name": "grow", "value": 2.0}).ok
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas, 3)
     assert not sketches(session) and session.undo.labels() == (["Add Sketch1", "Set grow", "Remove Sketch1"], [])

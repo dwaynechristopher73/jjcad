@@ -11,11 +11,9 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from jjcad.core.commands import AddFeature
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
-from jjcad.plugins.solid.features import BoxFeature
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.app import apply_theme
 from tests.conftest import QT_PLATFORM
@@ -49,10 +47,24 @@ def pytest_runtest_call(item):
 
 
 def pytest_terminal_summary(terminalreporter):
-    from tests import replay_parity
+    from tests import replay_parity, untyped_steps
 
     if replay_parity.compared or replay_parity.not_compared:
         terminalreporter.write_line(replay_parity.summary())
+    line = untyped_steps.summary()
+    if line:
+        terminalreporter.write_line(line)
+
+
+@pytest.fixture(autouse=True)
+def steps_go_through_execute(request, monkeypatch):
+    """Item E5f: an edit of a design made outside a command's ``execute`` (a step pushed, the design marked changed)
+    fails the UI test that makes it, unless the test is on ``tests/ui/untyped_steps.txt``, the list of tests whose
+    own setups still make one, which may only shrink (``tests/untyped_steps.py``)."""
+    from tests import untyped_steps
+
+    with untyped_steps.watching(request.node.nodeid, monkeypatch):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -149,8 +161,10 @@ def canvas(window, qtbot):
 
 
 def add_box(session, name="Box1", size=(40, 20, 10)):
+    """A box through the typed ``solid.box`` (item E5f): a step the replay check follows, named as the test expects."""
     length, width, height = size
-    session.push(AddFeature(session.document, BoxFeature(name, {"length": length, "width": width, "height": height})))
+    result = session.execute("solid.box", {"length": length, "width": width, "height": height})
+    assert result.ok and result.value["feature"] == name, result
 
 
 def logical_point(canvas, px: int, py: int) -> QPoint:

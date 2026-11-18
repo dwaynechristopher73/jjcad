@@ -17,7 +17,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTreeWidget
 from pytestqt.exceptions import TimeoutError as QtTimeoutError
 
-from jjcad.api import SetParameterExpression
 from jjcad.plugins.sketch.parameters_panel import EXPR, VALUE
 from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_chunk6b_status_words import grab
@@ -154,7 +153,7 @@ def test_a_driven_row_reads_the_design_as_it_now_stands_after_each_automatic_upd
     on the screen's pixels against the Value cell of a driven row that measures 38.1 mm from the start (``d4`` on a second
     line that ``d3`` holds at 38.1): the two cells match, and did not before the edit."""
     ed = line_sketch(qtbot, window, canvas, session)  # L1, 40 mm, with d1 driving
-    session.push(SetParameterExpression(session.document, "width", "2 in", unit="mm"))
+    assert session.execute("parameters.set", {"name": "width", "expression": "2 in", "unit": "mm"}).ok
     ed = editor(session)
     assert ed.set_dimension_expression("d1", "width / 2")
     ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, -8.0), driven=True)  # d2, the same side

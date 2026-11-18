@@ -23,7 +23,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
 
-from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_tools import COMMAND, MISSING_UNITS
 from tests.ui.sketch.conftest import LEFT, at, choose_in_list, click, coverage, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_insert_dxf import BRACKET, NO_UNITS, OUTLINE, answer_file_dialogs, green_pixels, green_share, open_dialog, pick_mode, retype, untick
@@ -250,7 +249,7 @@ def test_a_step_after_the_preview_sketch_keeps_it_on_ok_and_removes_it_as_a_step
     settle(qtbot, canvas)
     answer_file_dialogs(monkeypatch, BRACKET)
     dialog = preview_on_xy(window, canvas, session, qtbot)
-    session.push(SetParameter(session.document, "grow", 2.0))
+    assert session.execute("parameters.set", {"name": "grow", "value": 2.0}).ok
     if how == "per_layer_ok":
         pick_mode(qtbot, dialog, "One Sketch per Layer")
     qtbot.mouseClick(dialog.cancel_button if how == "cancel" else dialog.ok, LEFT)

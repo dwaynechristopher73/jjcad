@@ -9,6 +9,8 @@ scheduled with a timer before the arrow is pressed."""
 
 from __future__ import annotations
 
+import shutil
+
 import pytest
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage
@@ -127,7 +129,10 @@ def test_save_shows_a_status_message_that_times_out(canvas, window, session, qtb
 def test_failed_save_shows_a_plain_english_message(canvas, window, session, qtbot, tmp_path, monkeypatch):
     add_box(session)
     missing_folder = tmp_path / "no-such-folder" / "part.jjcad"
-    session.document.path = str(missing_folder)
+    missing_folder.parent.mkdir()
+    assert session.execute("file.save_as", {"path": str(missing_folder)}).ok  # the design's file, typed (item E5f)
+    shutil.rmtree(missing_folder.parent)  # then its folder goes
+    add_box(session, name="Box2")  # a change to save
     shown: list[tuple[str, str]] = []
     monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda _parent, title, text, *rest: shown.append((title, text)))
     qtbot.mouseClick(_save_button(window), Qt.MouseButton.LeftButton)

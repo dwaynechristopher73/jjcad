@@ -28,7 +28,6 @@ from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
     full_status,
     CTRL,
-    SHIFT,
     at,
     click,
     coverage,
@@ -144,12 +143,10 @@ def test_box_opens_on_placement_with_the_value_selected_and_enter_sets_the_dimen
 def test_enter_on_an_untouched_new_dimension_keeps_the_measured_value_in_an_inch_design(window, canvas, session, qtbot):
     """X16 (the explore pass's finding 14; S119, S120, U27): the box opens on the value rounded to four decimals of an
     inch; Enter with nothing typed keeps the measured value, as Esc does, so the line never moves."""
-    from jjcad.core.commands import SetDocumentUnit
-    from jjcad.core.units import Unit
 
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-12.3, -10)], window=window)
-    session.push(SetDocumentUnit(session.document, Unit.INCH))
+    assert session.execute("document.units", {"unit": "in"}).ok
     measured = editor(session).sketch.entities["L1"].length
     place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
     box = open_box(window)

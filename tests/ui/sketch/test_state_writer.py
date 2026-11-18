@@ -19,7 +19,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF
 
-from jjcad.api import SetParameter
 from jjcad.core.session import Session
 from jjcad.ui import state_writer
 
@@ -79,7 +78,7 @@ def test_the_writer_writes_nothing_while_nothing_changes_and_once_when_a_value_d
     for _ in range(3):
         writer.check()
     assert writer.writes == 1, f"{writer.writes} writes with nothing changed"
-    session.push(SetParameter(session.document, "W", 30.0))
+    assert session.execute("parameters.set", {"name": "W", "value": 30.0}).ok
     writer.check()
     writer.check()
     assert writer.writes == 2 and _parameters(path)["W"] == 30.0
@@ -93,11 +92,11 @@ def test_an_undo_then_a_command_of_the_same_label_between_two_checks_is_written(
     path = tmp_path / "state.json"
     writer = state_writer.StateWriter(None, session, path)
     writer._timer.stop()  # the checks below are the only ones
-    session.push(SetParameter(session.document, "W", 10.0))
+    assert session.execute("parameters.set", {"name": "W", "value": 10.0}).ok
     writer.check()
     writes = writer.writes
     session.do_undo()
-    session.push(SetParameter(session.document, "W", 30.0))
+    assert session.execute("parameters.set", {"name": "W", "value": 30.0}).ok
     writer.check()
     assert _parameters(path)["W"] == 30.0
     assert writer.writes == writes + 1
@@ -116,7 +115,7 @@ def test_a_file_reopened_at_its_own_path_after_it_changed_on_disk_is_written(qap
     assert _parameters(path)["W"] == 20.0
     other = Session(session.registry)  # another copy of the app changes the file on disk
     other.open(part)
-    other.push(SetParameter(other.document, "W", 30.0))
+    assert other.execute("parameters.set", {"name": "W", "value": 30.0}).ok
     other.save()
     session.open(part)
     writer.check()

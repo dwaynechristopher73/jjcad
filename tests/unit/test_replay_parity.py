@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from jjcad.api import AddFeature
+from jjcad.core.document import Document
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
@@ -16,7 +17,7 @@ from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOOR = 352  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared)
+FLOOR = 489  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared), 489 at item E5f's first part (Insert and Export typed, add_box typed, a new design replayed from its start)
 
 
 @pytest.fixture
@@ -46,7 +47,11 @@ def test_a_record_of_typed_steps_is_replayed_with_no_window_and_compared(session
     assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_typed", known=set()) == "compared"
     assert replay_parity.compared == ["tests/ui/test_x.py::test_typed"] and replay_parity.not_compared == {}
     nothing = replay_parity.begin(session)  # a test that changes nothing is compared too: its design is as it began
-    assert nothing.why_not == "start", "a session with undo steps from before the test cannot be set up again"
+    # undo steps from before the test, on a design made new here: replayed from its start (item E5f)
+    assert nothing.from_start and not nothing.why_not
+    given = Session(session.registry, Document())  # a design handed in, with a step: it cannot be set up again
+    given.push(AddFeature(given.document, BoxFeature("Box1", {"length": 5, "width": 5, "height": 5})))
+    assert replay_parity.begin(given).why_not == "start"
     fresh = Session(session.registry)
     assert replay_parity.end(fresh, replay_parity.begin(fresh), "tests/ui/test_x.py::test_looks", known=set()) == "compared"
     # a test that clears the window's changed mark to close its window without the question (discard_changes, which

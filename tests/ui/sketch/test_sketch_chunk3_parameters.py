@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, VALUE
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, open_box, place_dimension, toolbar_pixels, type_text
@@ -336,7 +336,6 @@ def test_each_row_keeps_its_unit_and_its_value_reads_in_inches_after_change_acti
     default unit"): w typed 25 in a millimetre design, and d1, keep the Unit mm and their expression once the design is
     in inches, and their Value reads in inches, the cell's text on screen changed with it; a number with no unit is
     never converted."""
-    from jjcad.api import SetParameterExpression
     from jjcad.core.units import Unit
     from jjcad.plugins.shell.document_settings import set_unit
     from jjcad.plugins.sketch.parameters_panel import UNIT
@@ -354,7 +353,7 @@ def test_each_row_keeps_its_unit_and_its_value_reads_in_inches_after_change_acti
     focused_key(qtbot, Qt.Key.Key_Return)
     QApplication.instance().processEvents()
     assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25")
-    session.push(SetParameterExpression(session.document, "n", "3", unit=""))  # a count, no unit
+    assert session.execute("parameters.set", {"name": "n", "expression": "3", "unit": ""}).ok  # a count, no unit
     p.refresh()
     image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
     in_mm = len(light_pixels(image))

@@ -50,7 +50,6 @@ def test_drawing_in_a_new_document_leaves_the_view_where_it_was(window, canvas, 
 
 def test_the_first_body_of_an_empty_document_is_still_framed(window, canvas, session, qtbot):
     """The fit the fix keeps: a document's first body frames the view (Phase 1)."""
-    from jjcad.api import AddFeature
 
     QTest.keyClick(window, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
     QApplication.instance().processEvents()
@@ -59,8 +58,7 @@ def test_the_first_body_of_an_empty_document_is_still_framed(window, canvas, ses
     canvas.scene.zoom(0.05)  # far out: a 400 mm box would be a few pixels across
     settle(qtbot, canvas)
     before = canvas.scene.view.Scale()
-    box = session.registry.feature_type("Box")("Box1", {"length": 400.0, "width": 200.0, "height": 100.0})
-    session.push(AddFeature(session.document, box))  # the first body (no Extrude yet: the document command a feature makes)
+    assert session.execute("solid.box", {"length": 400.0, "width": 200.0, "height": 100.0}).ok  # the first body (no Extrude yet)
     settle(qtbot, canvas, 3)
     assert canvas.scene.body_count() == 1
     framed = canvas.scene.view.Scale()

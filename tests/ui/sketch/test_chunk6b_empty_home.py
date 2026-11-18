@@ -133,11 +133,9 @@ def test_fit_in_an_empty_design_leaves_the_view(window, canvas, session, qtbot):
 
 def test_a_new_design_opens_on_the_launch_view(window, canvas, session, qtbot):
     """Ctrl+N after a design holding a body, framed, zoomed and panned; then after an empty one moved the same way."""
-    from jjcad.api import AddFeature
 
     first = launch_view(window, canvas, qtbot)
-    box = session.registry.feature_type("Box")("Box1", {"length": 40.0, "width": 20.0, "height": 10.0})
-    session.push(AddFeature(session.document, box))  # the first body: the view frames it
+    assert session.execute("solid.box", {"length": 40.0, "width": 20.0, "height": 10.0}).ok  # the first body: the view frames it
     settle(qtbot, canvas, 3)
     assert canvas.scene.body_count() == 1
     move_the_view(canvas, qtbot)

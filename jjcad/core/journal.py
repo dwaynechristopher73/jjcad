@@ -177,6 +177,11 @@ class Journal:
     def _muted(self) -> bool:
         return any(entry.kind == "muted" for entry in self._open)
 
+    def within_operation(self) -> bool:
+        """Whether what is done now is a command's own (inside its ``execute``), a preview's, or kept back with a held
+        command (item E5f): anything else that changes the design is an edit made outside ``execute``."""
+        return self._inside_command() is not None or self._muted() or self._diverted is not None
+
     def _inside_command(self) -> _Entry | None:
         for entry in reversed(self._open):
             if entry.kind == "command":

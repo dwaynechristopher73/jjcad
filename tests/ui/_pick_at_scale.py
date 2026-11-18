@@ -16,11 +16,9 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from jjcad.core.commands import AddFeature
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry
 from jjcad.core.session import Session
-from jjcad.plugins.solid.features import BoxFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.viewer import configure_surface_format
@@ -50,7 +48,7 @@ def main() -> int:
         result["skip"] = canvas.error or "scene not attached"
         print(json.dumps(result))
         return 0
-    session.push(AddFeature(session.document, BoxFeature("Box1", {"length": L, "width": W, "height": H})))
+    assert session.execute("solid.box", {"length": L, "width": W, "height": H}).ok
     picks: dict[str, str | None] = {}
 
     def hover(name: str, point: QPoint) -> None:

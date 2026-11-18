@@ -6,7 +6,8 @@ compared, the keys that are the window's left out (the selections, the sketch's 
 then the two designs as a save holds them (the state dump names a feature and not its values). A test
 whose record holds a step made outside ``execute`` (``untyped``), a command a replay leaves out (``file``), or whose
 start cannot be set up again (``start``: a design with a file, an open sketch, undo steps or changes from before the
-test) is counted, not compared. The count of compared tests is printed every run and may only rise:
+test) is counted, not compared; but a design made new in this session whose whole record is typed is replayed from its
+start, the steps of the test's fixtures with it (item E5f). The count of compared tests is printed every run and may only rise:
 ``tests/ui/replay_parity.txt`` lists the tests compared so far, and a listed test that can no longer be compared
 fails. Each E5 item moves a family of tools onto ``execute`` and adds its tests to the list; E5f asserts every test.
 
@@ -50,6 +51,7 @@ class Mark:
     saved: str
     settings: dict[str, Any]
     why_not: str
+    from_start: bool = False  # the design began new in this session: the replay runs its whole record (item E5f)
 
 
 def listed() -> set[str]:
@@ -82,6 +84,10 @@ def begin(session: Any) -> Mark | None:
         why = "start"  # a design with a file, or an imported model: not set up again from its saved form alone
     elif session.mode or session.undo.can_undo or session.undo.can_redo or session.dirty:
         why = "start"  # the replay starts with no sketch open, nothing to undo and nothing changed
+        header = next((line for line in session.journal.lines() if "journal" in line), {})
+        if (header.get("design") or {}).get("start") == "new":
+            # made new here: its whole record, the fixtures' steps first, is replayed on a new design (item E5f)
+            return Mark(session.journal.design, 0, "", document.settings(), "", from_start=True)
     saved = "" if why else json.dumps(document.serialize(), sort_keys=True)
     return Mark(session.journal.design, session.journal.seq, saved, document.settings(), why)
 
@@ -91,6 +97,8 @@ def _replica(session: Session, mark: Mark, lines: list[dict[str, Any]]) -> Sessi
     if session.journal.design != mark.design:  # the test opened another design: its record says how that one began
         header = lines[0] if lines and "journal" in lines[0] else {}
         return Session(session.registry) if (header.get("design") or {}).get("start") == "new" else None
+    if mark.from_start:
+        return Session(session.registry)
     if mark.why_not:
         return None
     document = Document.deserialize(json.loads(mark.saved), mark.settings)
