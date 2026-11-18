@@ -1451,3 +1451,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 15:33 gate quick: passed, 13 passed in 11.11 s, 0.3 min (run 20261117-153337319445-6024)
 - 2026-11-17 15:35 gate quick: passed, 13 passed in 11.07 s, 0.3 min (run 20261117-153513527845-31768)
 - 2026-11-17 15:35 start E5d: started in session PP15
+- 2026-11-17 16:25 gate quick: failed, 1984 passed in 933.02 s, 1 failed, 1979 passed in 927.96s (0:15:27), 15.7 min (run 20261117-162528042738-25528)
+- 2026-11-17 16:43 gate quick: passed, 2696 passed in 961.6 s, 16.3 min (run 20261117-164326474421-42020)
+- 2026-11-17 17:02 gate full: passed, 3214 passed in 1099.78 s, 18.4 min (run 20261117-170221435297-20388)
+- 2026-11-17 17:42 gate quick: passed, 1761 passed in 890.86 s, 15.1 min (run 20261117-174211874473-33680)
+- 2026-11-17 18:01 gate full: passed, 3215 passed in 1105.23 s, 18.5 min (run 20261117-180104028482-38904)
+- 2026-11-17 18:13 gate screen: passed, 772 passed in 748.46 s, 12.5 min (run 20261117-181346924348-14840)
+- 2026-11-17 18:50 pass E5d: 631e8e8, 91629c5; full 3215 passed in 1105.23 s at 91629c5; reviewer: round 1 on 631e8e8: FINDINGS, 0 blockers, 3 majors, 11 notes; the majors fixed test first in 91629c5 (a pick that is not a curve coded command.params.invalid, seen failing as internal.error; the chunk 5 modify tests' setups typed, 26 more compared, 330; step 2a's survivor at editor.py:556 killed by the profile-delete check); notes 3 taken, 8 answered; no second round (no blocker)

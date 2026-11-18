@@ -5605,7 +5605,7 @@
   "state_sha256": "74619f5d3a052673b4671bb690d7bcbff22e8b9f090e471e449df5a1a6ef2046"
  },
  "p2c5.step_07_warning": {
-  "approved": "2026-11-14",
+  "approved": "2026-11-17",
   "capture": "region/1",
   "profile": {
    "device_pixel_ratio": 1.0,
@@ -5620,8 +5620,8 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "7f96095fb9d4dd10fd03a71cff0c896e3c4cc29c2f7ea38b381f416a75a14694",
-  "state_sha256": "260bf19c20aa1e060ab4dc5e9be05bb4b41218fe58402a7927ce752416db2ca8"
+  "sha256": "a15e475b838c5d0ba8239d7218be07d33402be1ffe3de91bb7aa4c3747e606d4",
+  "state_sha256": "362d1c93250bb080cffaa449d915122751f74496cee5a84cc08e2222645ec2bb"
  },
  "p2c5.step_08_centre_picked": {
   "approved": "2026-11-14",
