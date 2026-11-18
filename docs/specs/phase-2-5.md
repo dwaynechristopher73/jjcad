@@ -152,6 +152,7 @@ Confirm rows number on from U116 in the project's one register, `docs/research/f
 | U127 | E8 | whether Fusion's desktop MCP server can be started read-only: Autodesk's page is silent (added 2026-11-14, decision 301) | built: a start option, as Autodesk's Revit and AutoCAD servers |
 | U128 | E4 | what Fusion's export shows when the path names an existing file: not read (added 2026-11-14, decision 307) | the file dialog's own "replace it?" question (Windows' own save dialog) is the confirmation; off the window, refused with `permission.needs_person` unless allowed at the start |
 | U129 | E5c | a dimension cancelled at the over-constraint question: whether Fusion keeps or skips its d-number; no Autodesk source found (added 2026-11-17, decision 343) | A dimension cancelled at the over-constraint question uses no d-number (decision 343; no Autodesk source found). |
+| U130 | E5e | a size typed in a tool's value box under 2 pixels at the zoom: whether Fusion makes it; Autodesk's Line page says "Or specify the length and angle values, then click to place the second point" and names no smallest size or zoom (added 2026-11-17, decision 337) | A typed size is made at any zoom, never refused by the 2-pixel rule, which guards against a stray click and reads only the pointer's places; refused only when degenerate, with the operation's words (decision 337). |
 
 | Departure or addition | Kind | Item |
 |---|---|---|

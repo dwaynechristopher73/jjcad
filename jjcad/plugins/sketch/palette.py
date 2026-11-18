@@ -221,7 +221,15 @@ class SketchPalette(Region):
         if self._updating or self._editor is None:
             return
         key = self.linetype.itemData(index)
-        self._editor.set_linetype(key)
+        editor = self._editor
+        selected = [i for i in editor.selection if i in editor.sketch.entities]
+        try:  # the palette collects: the linetype and the selection handed to its command (item E5e)
+            self.session.invoke("sketch.linetype", {"linetype": key, "entities": selected})
+        except Exception as exc:  # noqa: BLE001 - say what went wrong, keep the palette alive
+            bar = getattr(self.session.ui, "statusBar", None)
+            if callable(bar):
+                bar().showMessage(f"Linetype: {plain_words(exc)}", 4000)
+            self.refresh()
 
     def _on_toggled(self, option_id: str, checked: bool) -> None:
         if self._updating or self._editor is None:

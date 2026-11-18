@@ -123,7 +123,7 @@ class EllipseTool(StagedTool):
             return False
         a, b, theta, phi = found
         c = self.points[0]
-        if self.too_small(c, (c[0] + b, c[1])):
+        if self.too_small(c, (c[0] + b, c[1]), typed=self.typed_size("minor")):
             return False
         major, minor, angle, first_is_major = ellipse_model(a, b, theta)
         sketch = self.editor.sketch

@@ -384,7 +384,13 @@ class SketchTool:
     def is_click(self, event) -> bool:
         return self.press_pos is not None and math.dist(self.press_pos, event.xy) <= CLICK_SLOP
 
-    def too_small(self, a, b) -> bool:
+    def too_small(self, a, b, typed: bool = False) -> bool:
+        """Whether ``a`` and ``b`` are too close to make anything of. The 2-pixel rule is the guard against a stray click
+        and reads only places the pointer gave: a size the person typed (``typed``, ``typed_size``) is refused only when
+        it is degenerate, under the model's own limit (decision 337; S70's typed Diameter of 20 was 1.95 pixels at 5.128
+        mm a pixel, and the circle was refused)."""
+        if typed:  # the window hands a typed size on: the operation refuses a degenerate one, with its words
+            return self.given is not None and math.dist(a, b) < DEGENERATE_LENGTH
         if self.given is not None:  # an operation (item E5b): the window's 2-pixel rule at the zoom it passed
             if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327), closer
                 return math.dist(a, b) < DEGENERATE_LENGTH  # than the model's own limit, the solver's (decision 338)
@@ -558,6 +564,11 @@ class SketchTool:
 
     def constrained(self, key: str) -> float | None:
         return self.boxes.constrained(key) if self.boxes is not None and self.boxes.shown else None
+
+    def typed_size(self, *keys: str) -> bool:
+        """Whether every size ``keys`` names was typed in its box (decision 337: such a size is never refused by the
+        2-pixel rule)."""
+        return bool(keys) and all(self.constrained(key) is not None for key in keys)
 
     def any_constrained(self) -> bool:
         return self.boxes is not None and self.boxes.shown and any(self.boxes.constrained(k) is not None for k in self.boxes.keys)
@@ -1006,7 +1017,7 @@ class LineTool(SketchTool):
         if self.chain_active() and self._on_check(event):
             self.end_chain()
             return True
-        if self.cursor is None or self.too_small(self.start, self.cursor):
+        if self.cursor is None or self.too_small(self.start, self.cursor, typed=self.typed_size("length")):
             return True  # the press that placed the first point, or a click on the current end
         if not self.check_boxes():
             return True
@@ -1016,14 +1027,14 @@ class LineTool(SketchTool):
 
     def place_now(self) -> None:
         end = self._constrained_end(self.cursor_raw)
-        if end is not None and self.start is not None and not self.too_small(self.start, end):
+        if end is not None and self.start is not None and not self.too_small(self.start, end, typed=self.typed_size("length")):
             self._add_line_to(end, None)
 
     def _add_line_to(self, end, snap: Snap | None) -> None:
         """One segment from the current start to ``end``, made by the Line operation (item E5b; ``build_given``): the
         chain's joint (no badge), the first click's snap, what the end's snap stands for and the typed values. The
         chain then goes on from the new line's end."""
-        if self.start is None or self.too_small(self.start, end):
+        if self.start is None or self.too_small(self.start, end, typed=self.boxes is self.line_boxes and self.typed_size("length")):
             return
         values = self.typed_texts() if self.boxes is self.line_boxes else {}
         result = self.operate([place_param(self.start, self.start_snap, self.start_ref), place_param(end, snap)], values)
@@ -1054,7 +1065,7 @@ class LineTool(SketchTool):
         self.start, self.start_ref = start, self.point_ref_of(start_snap)
         self.start_snap = start_snap if self.start_ref is None else None
         self.load_given_boxes(self.line_boxes)
-        if self.too_small(start, end):
+        if self.too_small(start, end, typed=self.typed_size("length")):
             self.say("Line: its two ends are too close together")
             return False
         sketch = self.editor.sketch
@@ -1089,7 +1100,7 @@ class LineTool(SketchTool):
             return
         (cx, cy), r, a0, a1 = arc_def
         end = event.plane_point if self.constrained("radius") is None else (cx + r * math.cos(a1), cy + r * math.sin(a1))
-        if end is None or self.too_small(self.start, end) or r <= 0 or not self.check_boxes() or self.start_ref is None or self.cursor is None or self.direction is None:
+        if end is None or self.too_small(self.start, end, typed=self.boxes is self.arc_boxes and self.typed_size("radius")) or r <= 0 or not self.check_boxes() or self.start_ref is None or self.cursor is None or self.direction is None:
             self.show_boxes(self.line_boxes)
             self.changed()
             return
@@ -1214,7 +1225,7 @@ class RectangleTool(SketchTool):
         self.press_pos = None
         if self.corner is None:
             return True
-        if click and self.cursor is not None and self.too_small(self.corner, self.cursor):
+        if click and self.cursor is not None and self.too_small(self.corner, self.cursor) and not self.typed_size("width", "height"):
             if self.boxes is not None and not self.boxes.shown:
                 self.show_boxes()  # the first corner is in: Width and Height beside the cursor (5.2)
             return True  # the click that placed the first corner
@@ -1235,7 +1246,7 @@ class RectangleTool(SketchTool):
         if self.corner is None:
             return
         (x0, y0), (x1, y1) = self.corner, point
-        if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(self.corner, point):
+        if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(self.corner, point, typed=self.typed_size("width", "height")):
             return
         values, corner = self.typed_texts(), place_param(self.corner, self.corner_snap, self.corner_ref)
         self.corner = self.corner_ref = self.corner_snap = None
@@ -1253,7 +1264,7 @@ class RectangleTool(SketchTool):
         self.corner_snap = corner_snap if self.corner_ref is None else None
         self.load_given_boxes(self.boxes)
         (x0, y0), (x1, y1) = corner, point
-        if abs(x1 - x0) < DEGENERATE_LENGTH or abs(y1 - y0) < DEGENERATE_LENGTH or self.too_small(corner, point):  # decision 338
+        if abs(x1 - x0) < DEGENERATE_LENGTH or abs(y1 - y0) < DEGENERATE_LENGTH or self.too_small(corner, point, typed=self.typed_size("width", "height")):  # decisions 337, 338
             self.say(f"{self.label}: the opposite corner must lie away from the first in both directions")
             return False
         sketch = self.editor.sketch
@@ -1363,7 +1374,7 @@ class CircleTool(SketchTool):
     def _add_circle(self, point: Point2 | None, edge_snap: Snap | None = None) -> None:
         """The circle through ``point`` (or of the typed diameter) by its operation (item E5b; ``build_given``)."""
         radius = self._radius(point)
-        if self.center is None or radius <= 0 or self.too_small(self.center, (self.center[0] + radius, self.center[1])):
+        if self.center is None or radius <= 0 or self.too_small(self.center, (self.center[0] + radius, self.center[1]), typed=self.typed_size("diameter")):
             return
         places = [place_param(self.center, self.center_snap, self.center_ref)] + ([place_param(point, edge_snap)] if point is not None else [])
         values = self.typed_texts()
@@ -1387,7 +1398,7 @@ class CircleTool(SketchTool):
         if self.constrained("diameter") is not None:
             edge_snap = None  # a typed diameter: the click only chose where the boxes stood
         radius = self._radius(point)
-        if radius <= 0 or self.too_small(center, (center[0] + radius, center[1])):
+        if radius <= 0 or self.too_small(center, (center[0] + radius, center[1]), typed=self.typed_size("diameter")):
             self.say(f"{self.label}: give a place on the circle away from its centre, or a Diameter")
             return False
         sketch = self.editor.sketch

@@ -11,7 +11,7 @@ and navigation bar.
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
-from jjcad.plugins.shell import document_settings, file_commands, layout_commands, preferences_dialog
+from jjcad.plugins.shell import document_settings, file_commands, layout_commands, preference_ops, preferences_dialog
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_line import CommandLine
@@ -21,6 +21,11 @@ from jjcad.plugins.shell.timeline import Timeline
 from jjcad.plugins.shell.toolbar import Toolbar
 from jjcad.plugins.shell.workspace_selector import WorkspaceSelector
 from jjcad.plugins.shell.records import RECORDS
+
+
+def _set_preferences(session, **params) -> object:
+    """``app.preferences.set``'s callback: the run with the preferences given by keyword (item E5e)."""
+    return session.execute(preference_ops.COMMAND, params).unwrap()
 
 WORKSPACES = [
     # id, label, enabled, order
@@ -159,6 +164,11 @@ class ShellPlugin(Plugin):
             icon="settings", tooltip="The unit new designs start in (Default Units > Design)", repeatable=False,
         )
         ctx.register_command_dialog(preferences_dialog.COMMAND, preferences_dialog.preferences_dialog)
+        # item E5e: a preference set by its typed command, whatever collects it (the palette, Grid Settings, Preferences)
+        ctx.register_command(
+            preference_ops.COMMAND, "Set Preferences", _set_preferences, "Profile", hidden=True, repeatable=False, within_command=True,
+            tooltip="Set one or more of JJ CAD's preferences by name", execute=preference_ops.execute_set,
+        )
         ctx.add_to_panel("app.profile", preferences_dialog.MENU_COMMAND, 0, dropdown=(preferences_dialog.COMMAND,), menu_only=True)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)

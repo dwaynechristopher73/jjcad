@@ -133,6 +133,11 @@ class SketchEditor:
         self.selection: list[str] = []  # entity IDs, point references and constraint IDs
         self.hover: str | None = None  # the item under the cursor with no tool running
         self.drag: DragSession | None = None  # the direct drag in progress (reference 6.9)
+        # the drag's path as ``drag_to`` was given it, and the zoom and Ctrl of its last move: what the window hands
+        # ``sketch.drag`` when it is let go, whose replay makes the same solves (item E5e)
+        self.drag_path: list[tuple[float, float]] = []
+        self.drag_scale: float | None = None
+        self.drag_ctrl = False
         self._drag_raised = False  # the drag raised a fit point's knot in the working copy (departure 31)
         self.drop: Snap | None = None  # the point the dragged point would be joined to if let go now (F24): its marker and glyph are drawn
         self.drop_refusal: str = ""  # why letting go on ``drop`` joins nothing (a line's end on its own other end): no marker then
@@ -390,18 +395,30 @@ class SketchEditor:
         self.notify("sketch")
         self.notify("options")
 
-    def set_linetype(self, linetype: str) -> None:
-        """The palette's Linetype (2.1): for new geometry, and the selected
-        entities are converted to it in one commit."""
+    def set_linetype(self, linetype: str, entities: list[str] | None = None) -> SolveReport | None:
+        """The palette's Linetype (2.1): for new geometry, and ``entities`` (the selected ones when None) converted to
+        it in one commit, whose report is returned (None when none changed). New geometry's linetype has no undo step;
+        a transaction taken back puts it back (item E5e)."""
         if linetype not in LINETYPES:
             raise SketchError(f"{linetype!r} is not a linetype; choose normal, construction or centerline")
-        self.linetype = linetype
-        entities = [i for i in self.selection if i in self.sketch.entities and self.sketch.entities[i].linetype != linetype]
-        if entities:
-            for entity_id in entities:
+        if linetype != self.linetype:
+            held = self.linetype
+
+            def put_back() -> None:
+                self.linetype = held
+                self.notify("options")
+
+            self.linetype = linetype
+            self.session.outside_undo(put_back, design=False)
+        chosen = self.selection if entities is None else entities
+        changing = [i for i in chosen if i in self.sketch.entities and self.sketch.entities[i].linetype != linetype]
+        report = None
+        if changing:
+            for entity_id in changing:
                 self.sketch.entities[entity_id].linetype = linetype
-            self.commit("Linetype")
+            report = self.commit("Linetype")
         self.notify("options")
+        return report
 
     def profile_item(self, index: int) -> str:
         """The selection's name for the profile at ``index`` of ``regions``: ``profile:`` and its boundary's id."""
@@ -1573,6 +1590,7 @@ class SketchEditor:
         if why:
             raise SketchError(why)
         self._drag_raised = False
+        self.drag_path, self.drag_scale, self.drag_ctrl = [], None, False
         if "#" in item and item.split("#", 1)[0] in self.sketch.entities:
             spline_id, name = item.split("#", 1)
             if name.startswith("f") and name[1:-1].isdigit():
@@ -1598,6 +1616,8 @@ class SketchEditor:
         (reference 2.3)."""
         if self.drag is None:
             return False
+        self.drag_path.append((float(point[0]), float(point[1])))
+        self.drag_scale, self.drag_ctrl = mm_per_px, bool(ctrl)
         changed = self.drag.move_to(point)
         before = (self.drop, self.drop_refusal)
         self.drop, self.drop_refusal = self._drop_at(point, mm_per_px, ctrl)

@@ -174,7 +174,7 @@ class _StraightSlotTool(_SlotTool):
         if found is None:
             return False
         (c1, c2), r, (top, bottom, cap1, cap2) = found
-        if self.too_small(c1, c2) or self.too_small(top[0], bottom[1]) or r < DEGENERATE_LENGTH:  # the end arcs' radius (decision 338)
+        if self.too_small(c1, c2, typed=self.stage_typed(1)) or self.too_small(top[0], bottom[1], typed=self.typed_size("width")) or r < DEGENERATE_LENGTH:  # the end arcs' radius (decision 338)
             return False
         sketch = self.editor.sketch
         linetype = self.new_linetype

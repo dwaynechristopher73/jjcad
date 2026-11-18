@@ -85,8 +85,8 @@ class PreferencesDialog(QWidget):
         """Write the page's settings; False, with the reason on the status bar, when they could not be kept."""
         problem = ""
         try:
-            self.session.preferences.set(PREFERENCE, Unit(self.default_units.currentData()).value)
-            problem = self.session.preferences.save_error  # the file could not be written: kept for this run only
+            done = self.session.invoke("app.preferences.set", {PREFERENCE: Unit(self.default_units.currentData()).value})  # item E5e
+            problem = done.get("problem", "") if isinstance(done, dict) else ""  # the file could not be written: kept for this run only
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             problem = plain_words(exc)
         if problem:

@@ -295,9 +295,7 @@ class SketchSelect:
             return True
         if self.dragging:
             self.dragging = False
-            report = self.editor.end_drag(join=not event.ctrl)  # Ctrl through the release joins nothing (F24)
-            if report is not None and report.message:
-                _status(self.session, report.message)
+            self._let_go(join=not event.ctrl)  # Ctrl through the release joins nothing (F24)
             return True
         if self.text_dragging:
             self.text_dragging = False
@@ -371,6 +369,40 @@ class SketchSelect:
         if offset is not None and self.hit in self.editor.sketch.dimensions:
             self.editor.preview_dimension_offset(self.hit, offset)
 
+    def _let_go(self, join: bool) -> None:
+        """The drag's release (item E5e): the path the drag went along, the zoom of its last move and whether it may
+        join handed to ``sketch.drag``, whose ``execute`` finishes the drag in progress (the same solves a replay
+        makes); its words in the status bar, a refusal's in the sketch's message too, as the sketch said them before."""
+        from jjcad.core.errors import INTERNAL, KERNEL
+        from jjcad.core.execute import CommandRefused
+
+        editor = self.editor
+        drag = editor.drag
+        if drag is None:
+            return
+        params: dict = {
+            "item": drag.item,
+            "start": [float(drag.start[0]), float(drag.start[1])],
+            "path": [[x, y] for x, y in editor.drag_path],
+            "join": bool(join and not editor.drag_ctrl),  # Ctrl at the last move found no point to join to (F24)
+        }
+        if editor.drag_scale is not None:
+            params["scale"] = float(editor.drag_scale)
+        if not params["path"]:  # pressed past the slop with no move handed on: nothing moved, nothing to keep
+            editor.cancel_drag()
+            return
+        try:
+            result = self.session.invoke("sketch.drag", params)
+        except CommandRefused as exc:
+            if exc.error.code in (INTERNAL, KERNEL):
+                raise  # a fault: the window's own box
+            editor.message = exc.error.message
+            editor.notify("message")
+            _status(self.session, exc.error.message)
+            return
+        if isinstance(result, dict) and result.get("moved") and result.get("message"):
+            _status(self.session, result["message"])
+
     def _apply(self, items: list[str], event) -> None:
         if event.ctrl:
             self.editor.toggle_each(items)
@@ -400,7 +432,7 @@ class SketchSelect:
             self.session.view.hide_band()
         if self.dragging:
             self.dragging = False
-            self.editor.end_drag(join=False)  # a drag cut short joins nothing
+            self._let_go(join=False)  # a drag cut short joins nothing
         if self.text_dragging:
             self.text_dragging = False
             self.editor.revert()  # an unfinished text drag goes back

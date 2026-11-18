@@ -83,6 +83,15 @@ class StagedTool(SketchTool):
         kept = self.typed.get(key)
         return kept[0] if kept is not None else None
 
+    def typed_size(self, *keys: str) -> bool:
+        """Whether every size ``keys`` names was typed, in this stage's box or an earlier one (decision 337)."""
+        return bool(keys) and all(self.value(key) is not None for key in keys)
+
+    def stage_typed(self, stage: int) -> bool:
+        """Whether click ``stage`` is placed by a size the person typed (a length of that stage's boxes, decision 337):
+        its distance from the click before is then never refused by the 2-pixel rule, only when degenerate."""
+        return any(self.value(field.key) is not None for field in self.STAGE_FIELDS.get(stage, ()) if field.unit == "mm")
+
     def live_value(self, key: str, default: float) -> float:
         """A box's value now: typed, else its live value, else ``default`` (the count boxes)."""
         typed = self.value(key)
@@ -182,7 +191,7 @@ class StagedTool(SketchTool):
         """Click ``stage`` lands at ``point``: the next stage, or the build after the last."""
         if point is None:
             return
-        if self.places_geometry(self.stage) and any(self.too_small(point, p) for p in self.points[-1:]):
+        if self.places_geometry(self.stage) and any(self.too_small(point, p, typed=self.stage_typed(self.stage)) for p in self.points[-1:]):
             return
         self._keep_typed()
         self.points.append(point)
@@ -241,7 +250,7 @@ class StagedTool(SketchTool):
         self.typed = self.given_typed()
         self.load_extras(self.given or {})
         for point, snap in places:
-            if self.points and self.places_geometry(self.stage) and self.too_small(point, self.points[-1]):
+            if self.points and self.places_geometry(self.stage) and self.too_small(point, self.points[-1], typed=self.stage_typed(self.stage)):
                 self.say(f"{self.label}: place {self.stage + 1} is too close to the one before it")
                 return False
             self.points.append(point)

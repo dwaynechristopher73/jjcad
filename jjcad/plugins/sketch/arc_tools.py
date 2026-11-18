@@ -143,7 +143,7 @@ class ThreePointArcTool(SketchTool):
         if self.p0 is None or not click:
             return True
         if self.p1 is None:
-            if self.cursor is None or self.too_small(self.p0, self.cursor):
+            if self.cursor is None or self.too_small(self.p0, self.cursor, typed=self.typed_size("chord")):
                 if self.boxes is not None and not self.boxes.shown:
                     self.show_boxes()  # the first end is in: Chord length beside the cursor (5.4)
                 return True
@@ -164,7 +164,7 @@ class ThreePointArcTool(SketchTool):
 
     def place_now(self) -> None:
         end = self._second_end(self.cursor_raw)
-        if end is not None and self.p0 is not None and not self.too_small(self.p0, end):
+        if end is not None and self.p0 is not None and not self.too_small(self.p0, end, typed=self.typed_size("chord")):
             self._place_second(end, None)
 
     def _add(self, mid: Point2 | None) -> None:
@@ -522,7 +522,7 @@ class TangentArcTool(SketchTool):
                 self.say(self.TO_ONE_SIDE)
             return
         (cx, cy), r, a0, a1 = arc_def
-        if r <= 0 or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):
+        if r <= 0 or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1)), typed=self.typed_size("radius")):
             return
         places, values = [place_param(self.start, None, self.start_ref), place_param(target)], self.typed_texts()
         self.hide_boxes()
@@ -551,7 +551,7 @@ class TangentArcTool(SketchTool):
             self.say(self.TO_ONE_SIDE)
             return False
         (cx, cy), r, a0, a1 = arc_def
-        if r < DEGENERATE_LENGTH or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1))):  # its radius too (decision 338)
+        if r < DEGENERATE_LENGTH or self.too_small(self.start, (cx + r * math.cos(a1), cy + r * math.sin(a1)), typed=self.typed_size("radius")):  # its radius too (decision 338)
             self.say(f"{self.label}: the arc is too small to make")
             return False
         arc = sketch.add_arc((cx, cy), r, a0, a1, self.new_linetype)

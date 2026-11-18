@@ -57,12 +57,12 @@ MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 # dimension text's drag: each hands its values to its command's operation, ``constraint_ops``). Item E5d (2026-11-17): 8, 5
 # and 1 in 6 files (the modify tools, Delete, the construction toggle, the spline's and the text's edits: each tool,
 # dialog and right-click entry hands its picks to its command's operation, ``modify_ops``; ``SketchTool.commit`` went).
+# Item E5e (2026-11-17): 8, 2 and 0 in 3 files (a drag's release and a drag cut short hand their path to ``sketch.drag``,
+# the palette's Linetype and check boxes to ``sketch.linetype`` and ``sketch.option``, ``edit_ops``; a preference goes
+# through ``app.preferences.set``). Left for E5f: Insert DXF and SVG and the solid plugin's pushes.
 COUNTS: dict[str, tuple[int, int, int]] = {
-    "jjcad/plugins/sketch/__init__.py": (0, 0, 1),
-    "jjcad/plugins/sketch/controller.py": (0, 2, 0),
     "jjcad/plugins/sketch/insert_svg_tools.py": (3, 1, 0),
     "jjcad/plugins/sketch/insert_tools.py": (3, 1, 0),
-    "jjcad/plugins/sketch/palette.py": (0, 1, 0),
     "jjcad/plugins/solid/__init__.py": (2, 0, 0),
 }
 

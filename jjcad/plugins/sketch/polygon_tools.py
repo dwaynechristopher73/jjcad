@@ -150,7 +150,7 @@ class _CentredPolygonTool(_PolygonTool):
 
     def build(self) -> bool:
         found = self.vertices(self.points[1])
-        if found is None or self.too_small(found[1][0], found[1][1]):
+        if found is None or self.too_small(found[1][0], found[1][1], typed=self.typed_size("radius") or self.typed_size("length")):
             return False
         centre, verts = found
         lines, point_id = self._make(centre, verts)

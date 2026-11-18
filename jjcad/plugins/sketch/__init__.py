@@ -28,7 +28,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, edit_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -495,10 +495,11 @@ def _sketch_option(key: str):
         return bool(editor.option(key)) if editor is not None else False
 
     def set_(session: Session, value: bool) -> None:
+        """The check box's collector (item E5e): its tick handed to ``sketch.option``."""
         editor = session.active_sketch
         if session.mode != "sketch" or editor is None:
             raise SketchError(NOT_IN_SKETCH)
-        editor.set_option(key, bool(value))
+        session.invoke("sketch.option", {"option": key, "value": bool(value)})
 
     return get, set_
 
@@ -508,7 +509,7 @@ def _auto_look_at(session: Session) -> bool:
 
 
 def _set_auto_look_at(session: Session, value: bool) -> None:
-    session.preferences.set("auto_look_at_sketch", bool(value))
+    session.invoke("app.preferences.set", {"auto_look_at_sketch": bool(value)})  # a preference, typed (item E5e)
 
 
 def _edit_dimension_when_created(session: Session) -> bool:
@@ -516,7 +517,7 @@ def _edit_dimension_when_created(session: Session) -> bool:
 
 
 def _set_edit_dimension_when_created(session: Session, value: bool) -> None:
-    session.preferences.set("edit_dimension_when_created", bool(value))
+    session.invoke("app.preferences.set", {"edit_dimension_when_created": bool(value)})
 
 
 def change_parameters(session: Session) -> None:
@@ -717,6 +718,13 @@ class SketchPlugin(Plugin):
                              tooltip="Give a dimension a value, an expression or another dimension's name (its value box)", execute=constraint_ops.execute_set)
         ctx.register_command("sketch.dimension.move", "Move Dimension Text", _typed("sketch.dimension.move"), "Sketch", hidden=True, repeatable=False, within_command=True,
                              tooltip="Put a dimension's text where it was dragged", execute=constraint_ops.execute_move)
+        # item E5e: a drag let go, the palette's Linetype and its check boxes (``edit_ops``): the window collects
+        ctx.register_command("sketch.drag", "Drag", _typed("sketch.drag"), "Sketch", hidden=True, repeatable=False, within_command=True,
+                             tooltip="Move sketch geometry or a spline's handle along a path and let it go: one undo step", execute=edit_ops.execute_drag)
+        ctx.register_command("sketch.linetype", "Linetype", _typed("sketch.linetype"), "Sketch", hidden=True, repeatable=False, within_command=True,
+                             tooltip="Set the linetype new geometry takes and convert the entities given to it", execute=edit_ops.execute_linetype)
+        ctx.register_command("sketch.option", "Sketch Palette Option", _typed("sketch.option"), "Sketch", hidden=True, repeatable=False, within_command=True,
+                             tooltip="Tick or clear one of the Sketch Palette's check boxes, saved with the sketch", execute=edit_ops.execute_option)
         ctx.register_command("sketch.constraints.apply", "Apply Constraints", _typed("sketch.constraints.apply"), "Sketch", hidden=True, repeatable=False,
                              tooltip="Apply a proposed set of constraints as one undo step, reporting each one refused", execute=constraint_ops.execute_apply)
         ctx.register_sketch_tool("dimension", "sketch.dimension", DimensionTool)

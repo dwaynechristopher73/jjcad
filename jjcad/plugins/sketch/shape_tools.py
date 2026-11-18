@@ -259,7 +259,7 @@ class ThreePointRectangleTool(SketchTool):
         if self.p0 is None or not click:
             return True
         if self.p1 is None:
-            if self.cursor is None or self.too_small(self.p0, self.cursor):
+            if self.cursor is None or self.too_small(self.p0, self.cursor, typed=self.typed_size("distance1")):
                 if self.boxes is not None and not self.boxes.shown:
                     self.show_boxes(self.first_boxes)  # the first corner is in: Distance 1 beside the cursor (5.2)
                 return True
@@ -286,7 +286,7 @@ class ThreePointRectangleTool(SketchTool):
             return
         if self.p1 is None:
             corner = self._second_corner(self.cursor_raw)
-            if corner is not None and not self.too_small(self.p0, corner):
+            if corner is not None and not self.too_small(self.p0, corner, typed=self.typed_size("distance1")):
                 self._place_second(corner, None)
             return
         h = self._height(self.cursor_raw)
@@ -297,7 +297,7 @@ class ThreePointRectangleTool(SketchTool):
         """The rectangle whose height the place ``raw`` gives (or the typed Distance 2, on its side) by its operation
         (item E5b; ``build_given``); the tool then waits for the next one."""
         h = self._height(raw)
-        if self.p0 is None or self.p1 is None or raw is None or abs(h) < 1e-9 or self.too_small(self.p1, self.corners(h)[2]):
+        if self.p0 is None or self.p1 is None or raw is None or abs(h) < 1e-9 or self.too_small(self.p1, self.corners(h)[2], typed=self.typed_size("distance2")):
             return
         places = [place_param(self.p0, self.p0_snap, self.p0_ref), place_param(self.p1, self.p1_snap), place_param(raw)]
         values = {**({"distance1": self.first_dimension[1]} if self.first_dimension is not None else {}), **self.typed_texts(self.second_boxes)}
@@ -321,7 +321,7 @@ class ThreePointRectangleTool(SketchTool):
         self.first_dimension = (first, str(self.given["values"]["distance1"]).strip()) if first is not None and self.given is not None else None
         self.load_given_boxes(self.second_boxes)
         h = self._height(raw)
-        if self.too_small(p0, p1) or abs(h) < 1e-9 or self.too_small(self.corners(h)[1], self.corners(h)[2]):
+        if self.too_small(p0, p1, typed=self.first_dimension is not None) or abs(h) < 1e-9 or self.too_small(self.corners(h)[1], self.corners(h)[2], typed=self.typed_size("distance2")):
             self.say(f"{self.label}: give two corners apart and a height off the first side")
             return False
         q = self.corners(h)
@@ -441,7 +441,7 @@ class CenterRectangleTool(SketchTool):
         self.press_pos = None
         if self.center is None:
             return True
-        if click and self.cursor is not None and self.too_small(self.center, self.cursor):
+        if click and self.cursor is not None and self.too_small(self.center, self.cursor) and not self.typed_size("width", "height"):
             if self.boxes is not None and not self.boxes.shown:
                 self.show_boxes()  # the centre is in: Width and Height beside the cursor (5.2)
             return True
@@ -462,7 +462,7 @@ class CenterRectangleTool(SketchTool):
         if self.center is None:
             return
         dx, dy = corner[0] - self.center[0], corner[1] - self.center[1]
-        if abs(dx) < 1e-9 or abs(dy) < 1e-9 or self.too_small(self.center, corner):
+        if abs(dx) < 1e-9 or abs(dy) < 1e-9 or self.too_small(self.center, corner, typed=self.typed_size("width", "height")):
             return
         places, values = [place_param(self.center, self.center_snap, self.center_ref), place_param(corner, snap)], self.typed_texts()
         self.center = self.center_ref = self.center_snap = None
@@ -482,7 +482,7 @@ class CenterRectangleTool(SketchTool):
         self.load_given_boxes(self.boxes)
         cx, cy = center
         dx, dy = corner[0] - cx, corner[1] - cy
-        if 2 * abs(dx) < DEGENERATE_LENGTH or 2 * abs(dy) < DEGENERATE_LENGTH or self.too_small(center, corner):  # its sides (decision 338)
+        if 2 * abs(dx) < DEGENERATE_LENGTH or 2 * abs(dy) < DEGENERATE_LENGTH or self.too_small(center, corner, typed=self.typed_size("width", "height")):  # its sides (decisions 337, 338)
             self.say(f"{self.label}: the corner must lie away from the centre in both directions")
             return False
         (x0, y0), (x1, y1) = (cx - dx, cy - dy), (cx + dx, cy + dy)
@@ -572,7 +572,7 @@ class _PointsCircleTool(SketchTool):
         if not click:
             return True
         point, snap = self.find_snap(event)
-        if any(self.too_small(point, p) for p in self.points):
+        if any(self.too_small(point, p, typed=self.typed_size("diameter")) for p in self.points):
             return True
         if len(self.points) + 1 < self.POINTS:
             self.points.append(point)
@@ -598,7 +598,7 @@ class _PointsCircleTool(SketchTool):
         if found is None:
             return
         centre, radius = found
-        if radius <= 0 or self.too_small(centre, (centre[0] + radius, centre[1])):
+        if radius <= 0 or self.too_small(centre, (centre[0] + radius, centre[1]), typed=self.typed_size("diameter")):
             return
         places = [place_param(p, s) for p, s in zip(self.points, self.point_snaps)] + [place_param(point, snap)]
         values = self.typed_texts()
@@ -616,7 +616,7 @@ class _PointsCircleTool(SketchTool):
         self.load_given_boxes(self.boxes)
         point, snap = places[-1]
         found = self.circle_for(point)
-        if found is None or found[1] <= 0 or self.too_small(found[0], (found[0][0] + found[1], found[0][1])):
+        if found is None or found[1] <= 0 or self.too_small(found[0], (found[0][0] + found[1], found[0][1]), typed=self.typed_size("diameter")):
             self.say(self.IN_A_LINE if found is None else f"{self.label}: the circle is too small to make")
             return False
         centre, radius = found

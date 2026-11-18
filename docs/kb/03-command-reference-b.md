@@ -162,7 +162,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 <!-- kb:generated start:commands/sketch -->
 #### Change Parameters (`parameters.change`)
 
-- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:522`).
+- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:523`).
 - Reached from: Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down.
 - Not repeated by Repeat Last.
 - Tooltip: User and model parameters in a table: add, rename, edit expressions and comments
@@ -230,7 +230,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Circle submenu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
-- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1298`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1309`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: Center Diameter Circle, C (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -504,6 +504,15 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Fusion equivalent: a dimension's value box, Enter (§10.1, §10.4), as a typed command (Phase 2.5 item E5c)
 - Label: **FUSION-REFERENCE §10.1**
 
+#### Drag (`sketch.drag`)
+
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Move sketch geometry or a spline's handle along a path and let it go: one undo step
+- Fusion equivalent: sketch geometry or a selected spline's handle dragged and let go (§6.9, §5.8), as a typed command (Phase 2.5 item E5e)
+- Label: **FUSION-REFERENCE §6.9**
+
 #### Edit Sketch (`sketch.edit`)
 
 - Category Sketch; owner `sketch`; callback `edit_sketch` (`jjcad/plugins/sketch/__init__.py:130`).
@@ -588,9 +597,18 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
-- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:791`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
+- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:802`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
 - Fusion equivalent: Line, L (§5.1)
 - Label: **FUSION-REFERENCE §5.1**
+
+#### Linetype (`sketch.linetype`)
+
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Set the linetype new geometry takes and convert the entities given to it
+- Fusion equivalent: the Sketch Palette's Linetype (§2.1), as a typed command (Phase 2.5 item E5e)
+- Label: **FUSION-REFERENCE §2.1**
 
 #### Look At (`sketch.look_at`)
 
@@ -670,6 +688,15 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Fusion equivalent: the E wedge reads OK while a command runs (§12)
 - Label: **FUSION-REFERENCE §12**
 
+#### Sketch Palette Option (`sketch.option`)
+
+- Category Sketch; owner `sketch`; callback `_typed.<locals>.callback` (`jjcad/plugins/sketch/__init__.py:473`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Tick or clear one of the Sketch Palette's check boxes, saved with the sketch
+- Fusion equivalent: a Sketch Palette check box (§2.1), as a typed command (Phase 2.5 item E5e)
+- Label: **FUSION-REFERENCE §2.1**
+
 #### Circular Pattern (`sketch.pattern.circular`)
 
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
@@ -748,7 +775,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:286`).
 - Reached from: Sketch > Create: an icon on the row; Sketch > Create: the panel's drop-down, Rectangle submenu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
-- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1150`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:1161`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 2-Point Rectangle, R (§5.2; its constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -792,7 +819,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Show Dimensions (`sketch.show_dimensions`)
 
-- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:532`).
+- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:533`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Show a sketch's dimensions outside the sketch (the Browser's right-click entry)

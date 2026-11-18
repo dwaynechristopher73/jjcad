@@ -38,6 +38,15 @@ What they do, with the evidence:
 - Fusion equivalent: Preferences from the profile's drop-down: Default Units > Design, 'Default units for a new design', Apply, OK (Autodesk support, 'How to change units in Autodesk Fusion'; outside the sketcher reference; chunk 6b N26, decision 270, S136); Fusion's other pages are backlog A1
 - Label: **UNCONFIRMED**
 
+#### Set Preferences (`app.preferences.set`)
+
+- Category Profile; owner `shell`; callback `_set_preferences` (`jjcad/plugins/shell/__init__.py:26`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Set one or more of JJ CAD's preferences by name
+- Fusion equivalent: none: what Fusion's Preferences dialog, the Sketch Palette's preferences and Grid Settings save, as one typed command (Phase 2.5 item E5e)
+- Label: **BUILT (JJ CAD addition, the typed form)**
+
 #### Profile (`app.profile_menu`)
 
 - Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:28`).
@@ -392,9 +401,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:791`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1150`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1298`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:802`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1161`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1309`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`) | Diameter (mm, diameter) |

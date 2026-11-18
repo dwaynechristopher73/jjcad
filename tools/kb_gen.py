@@ -190,6 +190,10 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.toggle_driven": ("Toggle Driven / Toggle Driving on a dimension's right-click (§10.3, §12)", "FUSION-REFERENCE §10.3"),
     "sketch.dimension.set": ("a dimension's value box, Enter (§10.1, §10.4), as a typed command (Phase 2.5 item E5c)", "FUSION-REFERENCE §10.1"),
     "sketch.dimension.move": ("a dimension's text dragged and let go (§10.2), as a typed command (Phase 2.5 item E5c)", "FUSION-REFERENCE §10.2"),
+    "sketch.drag": ("sketch geometry or a selected spline's handle dragged and let go (§6.9, §5.8), as a typed command (Phase 2.5 item E5e)", "FUSION-REFERENCE §6.9"),
+    "sketch.linetype": ("the Sketch Palette's Linetype (§2.1), as a typed command (Phase 2.5 item E5e)", "FUSION-REFERENCE §2.1"),
+    "sketch.option": ("a Sketch Palette check box (§2.1), as a typed command (Phase 2.5 item E5e)", "FUSION-REFERENCE §2.1"),
+    "app.preferences.set": ("none: what Fusion's Preferences dialog, the Sketch Palette's preferences and Grid Settings save, as one typed command (Phase 2.5 item E5e)", "BUILT (JJ CAD addition, the typed form)"),
     "sketch.constraints.apply": ("none on screen: a proposed set of constraints applied as one undo step, the seam for AutoConstrain (backlog P39; Phase 2.5 item E5c)", "BUILT (JJ CAD addition)"),
     "parameters.change": ("Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12", "FUSION-REFERENCE §10.5"),
     # sketch: modify tools (chunk 5; §6)

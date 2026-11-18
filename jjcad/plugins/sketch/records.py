@@ -13,6 +13,7 @@ from typing import Any
 
 from jjcad.api import command_record as record
 from jjcad.plugins.sketch import constraint_ops as cops
+from jjcad.plugins.sketch import edit_ops as eops
 from jjcad.plugins.sketch import modify_ops as mops
 from jjcad.plugins.sketch.create_ops import OPERATIONS, RESULT, TEXT_PARAMS
 
@@ -112,6 +113,11 @@ RECORDS: dict[str, dict[str, Any]] = {
         ("spline.curvature_handle", mops.CURVATURE_HANDLE_PARAMS), ("text.explode", mops.EXPLODE_PARAMS),
     )},  # fmt: skip
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _WITHIN},
+    # item E5e (``edit_ops``): the window's drag collects the path; the palette its Linetype with the selection, and its
+    # check boxes (saved with the sketch, no undo step, as Show Dimensions)
+    "sketch.drag": record("operation", "edit", "design", "sketch", params=eops.DRAG_PARAMS, result=eops.DRAG_RESULT),
+    "sketch.linetype": record("operation", "edit", "design", "sketch", params=eops.LINETYPE_PARAMS, result=eops.LINETYPE_RESULT),
+    "sketch.option": record("operation", "edit", "design", "sketch", params=eops.OPTION_PARAMS, result=eops.OPTION_RESULT),
     # item E5a: its plane is picked in the view, the collector; the typed form takes it by name
     "sketch.create": record("operation", "edit", "design", params=CREATE_PARAMS, result=NAMED, collects="view"),
     "sketch.edit": record("operation", "edit", "design", params=_object({"sketch": SKETCH}, ["sketch"]), result=NAMED, collects="selection"),

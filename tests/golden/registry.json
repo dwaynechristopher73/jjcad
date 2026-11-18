@@ -1,5 +1,5 @@
 {
- "api": "1.29.0",
+ "api": "1.30.0",
  "commands": [
   {
    "category": "Profile",
@@ -24,6 +24,91 @@
    "result": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Profile",
+   "destructive": false,
+   "hidden": true,
+   "id": "app.preferences.set",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Set Preferences",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "auto_look_at_sketch": {
+      "description": "Face the plane on entering a sketch and put the camera back on Finish Sketch (the Sketch Palette's Auto look at sketch).",
+      "type": "boolean"
+     },
+     "default_design_unit": {
+      "description": "The unit a new design starts in (Preferences > Default Units > Design).",
+      "enum": [
+       "cm",
+       "mm",
+       "m",
+       "in",
+       "ft"
+      ],
+      "type": "string"
+     },
+     "edit_dimension_when_created": {
+      "description": "Open the value box as soon as a dimension is placed (the Sketch Palette's Edit dimension when created).",
+      "type": "boolean"
+     },
+     "grid_major_mm": {
+      "description": "Grid Settings: a fixed grid's major spacing, in millimetres.",
+      "maximum": 100000.0,
+      "minimum": 0.01,
+      "type": "number"
+     },
+     "grid_mode": {
+      "description": "Grid Settings: adaptive (the spacing follows the zoom) or fixed.",
+      "enum": [
+       "adaptive",
+       "fixed"
+      ],
+      "type": "string"
+     },
+     "grid_subdivisions": {
+      "description": "Grid Settings: a fixed grid's subdivisions between major lines.",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "show_command_line": {
+      "description": "Show the command line strip at the next start (View > Command line).",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "problem": {
+      "description": "Why preferences.json could not be written (the values hold for this run), or empty.",
+      "type": "string"
+     },
+     "values": {
+      "description": "Each preference given, as it now stands.",
+      "format": "data",
+      "type": "object"
+     }
+    },
+    "required": [
+     "values",
+     "problem"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4328,6 +4413,99 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "hidden": true,
+   "id": "sketch.drag",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Drag",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "item": {
+      "description": "What was pressed: a curve (L1), a point (L1.end, C1.center, a sketch point) or a selected spline's handle end (S1#t0).",
+      "format": "handle",
+      "kinds": [
+       "entity",
+       "point",
+       "spline_handle"
+      ],
+      "type": "string"
+     },
+     "join": {
+      "default": true,
+      "description": "False when Ctrl was held at the last move or at the release: the point stays where it was let go, joined to nothing.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "The places the drag went through, in sketch millimetres and in order, one solve each; the last is where it was let go.",
+      "items": {
+       "format": "point",
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "scale": {
+      "description": "The millimetres per pixel at the last place: a point let go this near another point (a drawing tool's snap distance) is joined to it. Left out, nothing is joined.",
+      "type": "number"
+     },
+     "start": {
+      "description": "Where it was pressed, in sketch millimetres.",
+      "format": "point",
+      "type": "array"
+     }
+    },
+    "required": [
+     "item",
+     "start",
+     "path"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "item": {
+      "type": "string"
+     },
+     "joined": {
+      "description": "The point the dragged point was joined to, or empty.",
+      "type": "string"
+     },
+     "message": {
+      "description": "What the sketch says after the drag (its solve).",
+      "type": "string"
+     },
+     "moved": {
+      "description": "False when nothing moved: no step is taken.",
+      "type": "boolean"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "item",
+     "moved",
+     "joined",
+     "message"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
    "hidden": false,
    "id": "sketch.edit",
    "idempotent": false,
@@ -5007,6 +5185,79 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "hidden": true,
+   "id": "sketch.linetype",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Linetype",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "entities": {
+      "default": [],
+      "description": "The entities converted to it in one undo step (the palette hands its selection); left out, only new geometry's linetype changes.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "entity"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "linetype": {
+      "description": "Normal, Construction or Centerline: what new geometry is drawn as.",
+      "enum": [
+       "normal",
+       "construction",
+       "centerline"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "linetype"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "changed": {
+      "description": "The entities converted, by id.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "linetype": {
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "linetype",
+     "changed"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
    "hidden": false,
    "id": "sketch.look_at",
    "idempotent": true,
@@ -5524,6 +5775,72 @@
    "result": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.option",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Sketch Palette Option",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "option": {
+      "description": "The palette's check box: Sketch Grid, Snap to grid, Show Profile, Show Points, Show Dimensions, Show Constraints or Show Construction Geometries.",
+      "enum": [
+       "grid",
+       "snap_grid",
+       "show_profile",
+       "show_points",
+       "show_dimensions",
+       "show_constraints",
+       "show_construction"
+      ],
+      "type": "string"
+     },
+     "value": {
+      "description": "Ticked or not.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "option",
+     "value"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "option": {
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     },
+     "value": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sketch",
+     "option",
+     "value"
+    ],
     "type": "object"
    },
    "shortcut": "",

@@ -4158,8 +4158,13 @@
    "chunk": "phase-2-5",
    "title": "Operations: drags, grips, value boxes, the palette",
    "spec": "docs/specs/phase-2-5.md#e5e",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP16"
+   ],
+   "started": "2026-11-17",
+   "blocked_by": null
   },
   {
    "id": "E5f",

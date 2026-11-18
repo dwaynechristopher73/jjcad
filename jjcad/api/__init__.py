@@ -551,6 +551,19 @@ Version history:
            ``edit.delete`` (``items``). ``SketchEditor
            .toggle_construction`` and ``delete_selection`` take
            ``items``.
+    1.30.0 Phase 2.5 item E5e: ``sketch.drag`` (``item``, ``start``,
+           ``path``, ``scale``, ``join``: a drag let go, its path
+           replayed, the join with it), ``sketch.linetype`` (``linetype``,
+           ``entities``), ``sketch.option`` (``option``, ``value``: a
+           palette check box) and ``app.preferences.set`` (one or more
+           preferences by name) are typed operations; a linetype for new
+           geometry and a preference set inside a transaction that is
+           taken back are put back. ``SketchEditor.set_linetype`` takes
+           ``entities`` and returns the commit's report;
+           ``SketchEditor.drag_path``, ``drag_scale`` and ``drag_ctrl``
+           hold the drag in progress. A size typed in a tool's value box
+           is never refused by the 2-pixel rule, only when degenerate
+           (decision 337; ``SketchTool.too_small``'s ``typed``).
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -634,7 +647,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.29.0"
+API_VERSION = "1.30.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

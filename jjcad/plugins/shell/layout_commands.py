@@ -43,7 +43,7 @@ def toggle_command_line(session: Session) -> None:
 
     window = _window(session)
     shown = not window.dock_visible(REGION_ID)
-    session.preferences.set(PREFERENCE, shown)
+    session.invoke("app.preferences.set", {PREFERENCE: shown})  # the preference by its typed command (item E5e)
     window.set_dock_visible(REGION_ID, shown, announce=True)
     if shown:
         window.region(REGION_ID).take_keyboard(later=True)  # after the View menu has closed

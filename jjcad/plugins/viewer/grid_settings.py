@@ -105,7 +105,7 @@ class GridSettingsDialog(QWidget):
         self.subdivisions.setEnabled(on)
 
     def accept(self) -> None:
-        prefs = self.session.preferences
+        """OK: the dialog collects, its values handed to ``app.preferences.set`` in one run (item E5e)."""
         if self.fixed.isChecked():
             major, refusal = major_refusal(self.major.text(), self.session.document.display_unit)
             if major is None:
@@ -114,11 +114,10 @@ class GridSettingsDialog(QWidget):
                 if callable(bar):
                     bar().showMessage(refusal)
                 return
-            prefs.set("grid_major_mm", float(major))
-            prefs.set("grid_subdivisions", int(self.subdivisions.value()))
-            prefs.set("grid_mode", grid.FIXED)
+            values = {"grid_major_mm": float(major), "grid_subdivisions": int(self.subdivisions.value()), "grid_mode": grid.FIXED}
         else:
-            prefs.set("grid_mode", grid.ADAPTIVE)
+            values = {"grid_mode": grid.ADAPTIVE}
+        self.session.invoke("app.preferences.set", values)
         view = self.session.view
         if view is not None:
             view.update()  # the sketch grid redraws on the next frame by the new settings

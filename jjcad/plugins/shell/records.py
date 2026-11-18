@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
+from jjcad.core.sketch import grid
 
 _TEXT = {"type": "string"}
 _FLAG = {"type": "boolean"}
@@ -65,9 +66,32 @@ DELETE_RESULT = _object(
     },
     ["sketch", "removed", "message"],
 )
+PREFERENCES_PARAMS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "auto_look_at_sketch": {"type": "boolean", "description": "Face the plane on entering a sketch and put the camera back on Finish Sketch (the Sketch Palette's Auto look at sketch)."},
+        "edit_dimension_when_created": {"type": "boolean", "description": "Open the value box as soon as a dimension is placed (the Sketch Palette's Edit dimension when created)."},
+        "show_command_line": {"type": "boolean", "description": "Show the command line strip at the next start (View > Command line)."},
+        "grid_mode": {"type": "string", "enum": [grid.ADAPTIVE, grid.FIXED], "description": "Grid Settings: adaptive (the spacing follows the zoom) or fixed."},
+        "grid_major_mm": {"type": "number", "minimum": grid.MAJOR_RANGE_MM[0], "maximum": grid.MAJOR_RANGE_MM[1], "description": "Grid Settings: a fixed grid's major spacing, in millimetres."},
+        "grid_subdivisions": {"type": "integer", "minimum": grid.SUBDIVISIONS_RANGE[0], "maximum": grid.SUBDIVISIONS_RANGE[1], "description": "Grid Settings: a fixed grid's subdivisions between major lines."},
+        "default_design_unit": {"type": "string", "enum": UNIT_NAMES, "description": "The unit a new design starts in (Preferences > Default Units > Design)."},
+    },
+    "required": [],
+    "additionalProperties": False,
+}  # fmt: skip
+PREFERENCES_RESULT = _object(
+    {
+        "values": {"type": "object", "format": "data", "description": "Each preference given, as it now stands."},
+        "problem": {**_TEXT, "description": "Why preferences.json could not be written (the values hold for this run), or empty."},
+    },
+    ["values", "problem"],
+)
 
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own
+    # item E5e: what the palette, Grid Settings and the Preferences dialog set; JJ CAD's own, no design needed
+    "app.preferences.set": record("operation", "edit", params=PREFERENCES_PARAMS, result=PREFERENCES_RESULT),
     "app.profile_menu": record("ui", "read", "window", idempotent=False),
     "document.units": record("operation", "edit", "design", params=UNITS_PARAMS, result=UNITS_RESULT),
     # item E5d: the sketch's selection is its collector; outside a sketch it waits for bodies (Phase 4)
