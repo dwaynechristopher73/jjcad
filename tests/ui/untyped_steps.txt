@@ -4,6 +4,8 @@
 # off. Written from a whole UI run with JJCAD_UNTYPED_STEPS=start (186 tests, 2026-11-18); =update only removes.
 # Decision 346: each test stays for a written reason, beside its name after "  # ": its setup cannot go through typed
 # commands without changing what the test checks, or it tests the untyped path itself (tests/unit/test_untyped_steps.py).
+# Decision 348: a third reason, a spike-scale timing test (its subject the editor's cost at 400 entities, its setup only the
+# way to get there), whose typed setup ran the hosted UI shard past its 30-minute limit (run 943) and checked nothing more.
 tests/ui/golden/test_goldens_sketch.py::test_sketch_constraint_badges  # its Equal between the rectangle's two upright sides is refused by sketch.constraint.equal as already holding (sketch.constraint.redundant), and the golden shows that Equal's badge
 tests/ui/sketch/test_chunk6b_insert_display_leaves_nothing.py::test_a_change_made_after_a_save_while_the_dialog_is_open_leaves_the_design_marked_changed_after_cancel  # it tests the untyped path: the changed mark set with no step while the Insert dialog is open, which Cancel must keep; a typed option there goes with the preview's sketch and is taken back with it (S110), another case
 tests/ui/sketch/test_sketch_chunk2_feedback.py::test_determined_curve_goes_neutral_and_the_browser_shows_the_padlock  # its two fixed points stand on the drawn line's ends, where the Point command refuses a point (There is a point there already); fixing the line's own ends instead would test another case

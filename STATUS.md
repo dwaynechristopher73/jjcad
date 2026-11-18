@@ -343,7 +343,7 @@ Build session PP18 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E5f: the review's round 2; S111 | `50be81c` | quick: 2077 passed in 1775.03 s | 942 (44379290616), attempt 1, green, 2634 passed in 549.66 s, ui skipped |
 | Hand-off (the first) | `83d155c` | full on its tree before the report's copy (`.gate/records`, tree `0361399`): 3415 passed in 1974.04 s; quick on the closing tree: 13 passed in 14.36 s | 943 (44387449946), attempt 1, red: ui shard 3 timed out at 30 minutes (headless 2634 passed in 566.64 s; ui shards 256, 256, 178 passed) |
 | Fix run 943: the three spike-scale timing setups put back; S112 | `020adf5` | quick: 97 passed in 89.92 s | 944 (44394061245), attempt 1, green, 3397 passed (headless 2634 in 566.96 s, ui 763: shard 1 256 in 685.6 s, shard 2 256 in 575.52 s, shard 3 251 in 686.6 s) |
-| Hand-off (the second) | the closing commit | full on its tree before the report's copy; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off (the second) | `dc5edc1` | full on its tree before the report's copy (`.gate/records`, tree `cdf9ceb`): 3415 passed in 1137.63 s; quick on the closing tree: 13 passed in 14.55 s | 945 (44400247903), attempt 1, green, 3397 passed (headless 2634 in 461.17 s, ui 763: shard 1 256 in 692.04 s, shard 2 256 in 662.26 s, shard 3 251 in 545.72 s) |
 
 ## Next step
 

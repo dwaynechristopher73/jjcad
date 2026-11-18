@@ -481,7 +481,7 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Tests.**
 - One parametrized test runs every registered command with no window from its example and asserts a result or a refusal with a code, never an exception (ROADMAP's E5 test). Fails first on the commands with no example.
-- The counted list is zero and the replay-parity fixture compares every UI test. Fail first on the families not yet moved.
+- The counted list is zero and the replay-parity fixture compares every UI test whose record a replay can run and whose design a replay can start, the rest counted by group with its reason, each count only falling (amended 2026-11-18, decision 347). Fail first on the families not yet moved.
 
 **Hands-on.** p2c6 whole, then `--all`.
 
@@ -513,6 +513,12 @@ Amended 2026-11-17 (decision 342): no create operation's size passes its check a
 **Hands-on.** `p25c1` step 4.
 
 **Depends on.** E6a, E5d.
+
+### E21. The replay check past files (route B)
+
+**ITEM E21:** The replay-parity fixture compares a UI test whose record holds a file command or whose design was opened from a file: a replay passes a command that writes a file and changes no design, and starts an opened design from its file.
+
+**E21. The replay check past files.** Added 2026-11-18 (decision 347). Outcome: the replay check (`tests/replay_parity.py`) goes past a command that writes a file and changes no design (Export DXF and SVG, a save: the path and the changed mark left out of the comparison), and sets up a design that was opened from a file by opening that file again, so the groups decision 347 counts (26 with a file command, 42 opened or imported or not a typed start, 6 calling `Session.save`) are compared; a test that still cannot be compared keeps a written reason in its group, and each group's count may only fall. The 21 tests with no session stay counted as they are. Failing test first: a unit test of the fixture over a made record holding an export between two edits (compared, and seen failing with the pass-over stubbed out), and one over a design opened from a file. Guard that still holds: a replay never writes outside the tests' temporary folders (invariant 7); no test's checks are changed to be compared (decision 346); the FLOOR only rises.
 
 ### E8. The MCP add-on over stdio (route B)
 
@@ -680,6 +686,8 @@ Amended 2026-11-17 (decision 342): no create operation's size passes its check a
 **Hands-on.** `p25c1` step 7.
 
 **Depends on.** E6a.
+
+Amended 2026-11-18 (decision 349): a third cost: one typed step's cost at 50, 100, 200 and 400 entities, with and without the window, its growth explained root cause first and bounded where the command mechanism is the cause; the solve's own share reported to the planner chat with options.
 
 ### E15. Import hardening (route F)
 
