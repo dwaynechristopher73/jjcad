@@ -133,15 +133,14 @@ def plane_text(plane: dict) -> str:
 
 
 def preview_options(session) -> dict:
-    """The Sketch Palette options the preview's sketch was given while the dialog was open (those apart from a new
-    sketch's): OK hands them to the typed insert, whose new sketch takes them, as the preview's sketch kept them when it
-    was the inserted one (X7; E5f's review, the blocker)."""
+    """The saved options the preview's sketch was given while the dialog was open (those apart from a new sketch's: the
+    Sketch Palette's and the Browser's Show Dimensions): OK hands them to the typed insert, whose new sketch takes them,
+    as the preview's sketch kept them when it was the inserted one (X7; E5f's review, the blocker and round 2)."""
     from jjcad.core.sketch.model import DEFAULT_OPTIONS
-    from jjcad.plugins.sketch.edit_ops import PALETTE_KEYS
 
     editor = session.active_sketch if session.mode == "sketch" else None
     options = getattr(getattr(editor, "sketch", None), "options", None) or {}
-    return {key: bool(options[key]) for key in PALETTE_KEYS if key in options and options[key] != DEFAULT_OPTIONS.get(key)}
+    return {key: bool(options[key]) for key in DEFAULT_OPTIONS if key in options and options[key] != DEFAULT_OPTIONS[key]}
 
 
 def leave_held_sketch(session, held: Held) -> None:

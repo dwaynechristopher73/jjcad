@@ -582,12 +582,14 @@ Version history:
            ``example``): valid values and the start they need, which the
            every-command test runs with no window.
     1.32.0 Phase 2.5 item E5f's review: ``sketch.insert_dxf`` and
-           ``sketch.insert_svg`` take ``options``, the new sketch's
-           Sketch Palette options (each left out at its default), which
-           the Insert dialogs hand over from their preview's sketch on OK.
-           A command with no undo step that changes only what a held
-           command made goes with it, and a held step undone before a
-           later step keeps it is never written.
+           ``sketch.insert_svg`` take ``options``, the new sketch's saved
+           options (the Sketch Palette's and the Browser's Show
+           Dimensions, each left out at its default; refused with no
+           plane), which the Insert dialogs hand over from their preview's
+           sketch on OK. A command with no undo step that changes only
+           what a held command made goes with it, and an undo or a redo of
+           a held step made before a later step keeps it is kept back with
+           it and written with it, in order.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

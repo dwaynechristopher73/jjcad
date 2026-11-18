@@ -33,13 +33,12 @@ from jjcad.core.errors import plain_words
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch, SketchError
 from jjcad.core.sketch.profiles import plane_from_params
 from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
 from jjcad.core.sketch.transform import Similarity
 from jjcad.core.values import length_mm
-from jjcad.plugins.sketch.edit_ops import PALETTE_KEYS
 from jjcad.plugins.sketch.feature import SketchFeature
 
 SINGLE, PER_LAYER = "single", "per_layer"
@@ -57,8 +56,11 @@ PLANE = {
     "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",
 }
 OPTIONS = {
-    **_object({key: {"type": "boolean"} for key in PALETTE_KEYS}, []),
-    "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+    **_object({key: {"type": "boolean"} for key in DEFAULT_OPTIONS}, []),
+    "description": (
+        "The new sketch's saved options, the Sketch Palette's and the Browser's Show Dimensions (show_dimensions_outside), "
+        "as the Insert dialog's preview sketch was given them; each left out at its default. Given with no plane, refused."
+    ),
 }
 INSERT_DXF_PARAMS = _object(
     {
@@ -258,9 +260,17 @@ def _refused(editor: Any, label: str) -> Exception:
     return coded(SketchError(editor.message or f"The sketch refused {label}"), "sketch.refused")
 
 
+def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
+    """``options`` are a new sketch's: given with no plane (the geometry going into the open sketch), refused in words
+    rather than passed over (E5f's review, round 2, a note)."""
+    if params.get("options") and params.get("plane") is None:
+        raise coded(SketchError(f"{label}: options are for a new sketch, so give its plane"), "command.params.invalid", params=("options",))
+
+
 def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     """Insert DXF (X4): the ticked layers on a new sketch, a sketch per layer, or into the sketch being edited."""
     session, document = ctx.session, ctx.document
+    _options_need_a_plane(params, "Insert DXF")
     drawing = _read(read_dxf, str(params["file"]))
     unit = params.get("units") or drawing.unit or document.display_unit.value
     names = drawing.layer_names()
@@ -294,6 +304,7 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
 def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     """Insert SVG (X7): the geometry centred, flipped, scaled, turned and moved, on a new sketch or into the open one."""
     session, document = ctx.session, ctx.document
+    _options_need_a_plane(params, "Insert SVG")
     drawing = _read(read_svg, str(params["file"]))
     box = drawing_box(drawing)
     if box is None:

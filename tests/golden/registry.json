@@ -5135,7 +5135,7 @@
      },
      "options": {
       "additionalProperties": false,
-      "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+      "description": "The new sketch's saved options, the Sketch Palette's and the Browser's Show Dimensions (show_dimensions_outside), as the Insert dialog's preview sketch was given them; each left out at its default. Given with no plane, refused.",
       "properties": {
        "grid": {
         "type": "boolean"
@@ -5147,6 +5147,9 @@
         "type": "boolean"
        },
        "show_dimensions": {
+        "type": "boolean"
+       },
+       "show_dimensions_outside": {
         "type": "boolean"
        },
        "show_points": {
@@ -5272,7 +5275,7 @@
      },
      "options": {
       "additionalProperties": false,
-      "description": "The new sketch's Sketch Palette options (as the Insert dialog's preview sketch was given them), each left out at its default; for a new sketch only.",
+      "description": "The new sketch's saved options, the Sketch Palette's and the Browser's Show Dimensions (show_dimensions_outside), as the Insert dialog's preview sketch was given them; each left out at its default. Given with no plane, refused.",
       "properties": {
        "grid": {
         "type": "boolean"
@@ -5284,6 +5287,9 @@
         "type": "boolean"
        },
        "show_dimensions": {
+        "type": "boolean"
+       },
+       "show_dimensions_outside": {
         "type": "boolean"
        },
        "show_points": {

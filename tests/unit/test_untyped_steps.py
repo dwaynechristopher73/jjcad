@@ -187,6 +187,16 @@ def test_a_typed_insert_gives_its_new_sketch_the_palette_options_it_is_handed(se
     assert feature.params["options"]["show_profile"] is True and session.undo.labels() == (["Insert SVG"], [])
     refused = session.execute("sketch.insert_svg", {"file": str(flag), "plane": "XY", "options": {"colour": True}})
     assert not refused.ok and refused.error.code == "command.params.invalid"
+    outside = session.execute("sketch.insert_svg", {"file": str(flag), "plane": "XZ", "options": {"show_dimensions_outside": True}})
+    assert outside.ok and session.document.features[-1].params["options"]["show_dimensions_outside"] is True  # the eighth
+    bracket = REPO / "tests" / "data" / "r12_bracket.dxf"
+    per_layer = session.execute("sketch.insert_dxf", {"file": str(bracket), "plane": "YZ", "mode": "per_layer", "options": {"grid": False}})
+    assert per_layer.ok and len(per_layer.value["sketches"]) >= 2, per_layer.error  # One Sketch per Layer: each takes them
+    made = [f for f in session.document.features if f.name in per_layer.value["sketches"]]
+    assert all(f.params["options"]["grid"] is False for f in made) and len(made) == len(per_layer.value["sketches"])
+    assert session.execute("sketch.edit", {"sketch": session.document.features[0].name}).ok
+    into = session.execute("sketch.insert_svg", {"file": str(flag), "options": {"grid": False}})  # no plane: no new sketch
+    assert not into.ok and into.error.code == "command.params.invalid" and "plane" in into.error.message, into.error
 
 
 def test_a_held_step_undone_then_pushed_off_the_redo_list_is_written_with_its_undo(session):

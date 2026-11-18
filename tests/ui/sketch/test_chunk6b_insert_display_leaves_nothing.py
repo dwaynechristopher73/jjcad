@@ -134,6 +134,26 @@ def test_a_palette_option_given_to_the_display_s_sketch_goes_with_it(window, can
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])
+def test_show_dimensions_from_the_browser_on_the_display_s_sketch_is_kept_by_ok(window, canvas, session, qtbot, monkeypatch, kind):
+    """E5f's review, round 2, major 1: OK handed over the seven palette options and not the eighth saved one, the
+    Browser's Show Dimensions on the display's sketch, which was lost with the preview with nothing said."""
+    dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
+    browser = window.region("browser")
+    rect = browser.tree.visualItemRect(browser.sketch_item("Sketch1"))
+    browser.tree.customContextMenuRequested.emit(rect.center())
+    menu = browser.context_menu
+    qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
+    assert menu.actions()[1].text() == "Show Dimensions"
+    qtbot.mouseClick(menu, LEFT, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(menu.actions()[1]).center())
+    settle(qtbot, canvas, 2)
+    assert session.active_sketch.sketch.options["show_dimensions_outside"] is True
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert session.undo.labels() == ([KINDS[kind][2]], []) and len(sketches(session)) == 1, session.undo.labels()
+    assert sketches(session)[0].params["options"]["show_dimensions_outside"] is True
+
+
+@pytest.mark.parametrize("kind", ["dxf", "svg"])
 def test_ok_after_the_display_is_one_step_and_clears_the_redo_list_as_any_step_does(window, canvas, session, qtbot, monkeypatch, kind):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, list(LINE), window=window)
