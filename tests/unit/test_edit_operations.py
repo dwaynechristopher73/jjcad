@@ -50,6 +50,33 @@ def test_a_drag_s_path_moves_the_point_in_one_undo_step_and_the_same_values_give
     assert _end(session, f"{line}.end") == pytest.approx((15.0, 5.0))
 
 
+def test_a_drag_in_progress_is_finished_as_its_path_run_with_no_window_makes_it(session):
+    """The window's side with no window: the editor keeps the path its frames gave ``drag_to`` (``drag_path``), the
+    zoom and Ctrl of the last one; ``sketch.drag`` handed them finishes the drag in progress, and the same values run
+    on a fresh sketch give the same sketch (step 2a's survivor on ``drag_path``'s append)."""
+    line = _line(session, (0, 0), (10, 0))
+    editor = session.active_sketch
+    places = [(11.0, 1.5), (12.5, 3.0), (14.0, 6.5)]
+    editor.begin_drag(f"{line}.end", (10.0, 0.0))
+    for place in places:
+        editor.drag_to(place, 0.25, False)
+    assert editor.drag_path == places and editor.drag_scale == 0.25 and editor.drag_ctrl is False
+    params = {
+        "item": f"{line}.end",
+        "start": [10.0, 0.0],
+        "path": [list(p) for p in editor.drag_path],
+        "scale": editor.drag_scale,
+        "join": not editor.drag_ctrl,
+    }
+    assert session.execute("sketch.drag", params).ok and editor.drag is None
+    fresh = Session(session.registry)
+    assert fresh.execute("sketch.create", {"plane": "XY"}).ok
+    _line(fresh, (0, 0), (10, 0))
+    assert fresh.execute("sketch.drag", params).ok
+    assert fresh.active_sketch.sketch.to_params() == editor.sketch.to_params()
+    assert _end(session, f"{line}.end") == pytest.approx((14.0, 6.5))
+
+
 def test_a_point_let_go_near_another_is_joined_at_the_zoom_given_and_not_with_join_false(session):
     first, second = _line(session, (0, 0), (10, 0)), _line(session, (20, 0), (30, 10))
     near = {"item": f"{second}.start", "start": [20.0, 0.0], "path": [[15.0, 0.5], [10.2, 0.1]]}
@@ -79,8 +106,12 @@ def test_a_drag_that_cannot_be_made_is_refused_with_its_code_and_leaves_the_sket
 
 def test_the_linetype_converts_the_entities_given_in_one_step_and_sets_new_geometry_s(session):
     line = _line(session, (0, 0), (10, 0))
+    session.dirty = False
+    assert session.execute("sketch.linetype", {"linetype": "centerline"}).ok
+    assert not session.dirty, "new geometry's linetype is the open sketch's, not the design's: nothing is marked changed"
     result = session.execute("sketch.linetype", {"linetype": "construction", "entities": [line]})
     assert result.ok and result.value["changed"] == [line], result.error
+    assert session.undo.labels()[0][-1] == "Linetype (Sketch1)", session.undo.labels()
     editor = session.active_sketch
     assert editor.sketch.entities[line].linetype == "construction" and editor.linetype == "construction"
     assert session.execute("sketch.option", {"option": "grid", "value": False}).ok and editor.option("grid") is False
@@ -101,6 +132,20 @@ def test_an_option_set_inside_a_transaction_that_fails_is_put_back(session):
     assert editor.linetype == "normal", "the linetype for new geometry was not put back"
     assert editor.option("grid") is True
     assert session.preferences.get("auto_look_at_sketch") is True and session.preferences.get("grid_major_mm") == 10.0
+
+
+def test_the_palette_hears_the_linetype_put_back(session):
+    """The palette's Linetype box reads the editor again on "options": a linetype put back by a transaction taken
+    back says so, or the box would show the one that went (step 2a's survivor)."""
+    editor = session.active_sketch
+    heard: list[str] = []
+    editor.subscribe(heard.append)
+    with session.transaction("Linetype") as step:
+        assert session.execute("sketch.linetype", {"linetype": "construction"}).ok
+        assert not session.execute("sketch.drag", {"item": "L9", "start": [0.0, 0.0], "path": [[1.0, 0.0]]}).ok
+        set_at = len(heard)
+    assert not step.ok and editor.linetype == "normal"
+    assert "options" in heard[set_at:], heard
 
 
 def test_a_preference_of_the_wrong_kind_or_out_of_range_is_refused(session):
