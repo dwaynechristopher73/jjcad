@@ -17,6 +17,8 @@ from PySide6.QtWidgets import QApplication
 from jjcad.plugins.sketch.controller import controller
 from jjcad.plugins.sketch.parameters_panel import EXPR
 from tests.ui.sketch.conftest import (
+    typed_line,
+    typed_circle,
     CTRL,
     LEFT,
     NONE,
@@ -232,9 +234,8 @@ def test_a_pick_that_answers_a_refused_ok_clears_the_dialogs_line(window, canvas
 @pytest.mark.parametrize("kind", ["rectangular", "circular"])
 def test_a_pattern_refused_for_its_quantity_clears_once_the_field_holds_a_value_it_can_take(kind, window, canvas, session, qtbot):
     """Decision 92 on the pattern dialogs: OK refuses the cap (departure 43), a Quantity under it answers the refusal."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-30.0, 0.0), 4.0)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_circle(session, (-30.0, 0.0), 4.0)
     settle(qtbot, canvas, 3)
     dialog = start_tool(window, canvas, qtbot, f"sketch.pattern.{kind}")
     empty = lit(message_area(window))
@@ -260,9 +261,8 @@ def test_a_pattern_refused_for_its_quantity_clears_once_the_field_holds_a_value_
 def test_an_emptied_pattern_field_keeps_oks_words_on_the_line(kind, window, canvas, session, qtbot):
     """N11's review, round 2, a note: an empty Distance or Total Angle is no value, so it answers nothing: the line kept losing
     OK's words while the bar kept them."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-30.0, 0.0), 4.0)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_circle(session, (-30.0, 0.0), 4.0)
     settle(qtbot, canvas, 3)
     dialog = start_tool(window, canvas, qtbot, f"sketch.pattern.{kind}")
     click(qtbot, canvas, at(canvas, session, -26.0, 0.0))
@@ -434,8 +434,7 @@ REFUSED_WITH_NOTHING = {
 def test_a_refusal_goes_from_the_line_when_the_sketch_changes_under_the_dialog(command, window, canvas, session, qtbot):
     """What held it may be gone: Ctrl+Z under a refused dialog, in each of the six."""
     ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
-    ed.sketch.add_line((-60.0, 30.0), (-40.0, 30.0))
-    ed.commit("A step to undo")
+    typed_line(session, (-60.0, 30.0), (-40.0, 30.0))
     settle(qtbot, canvas, 3)
     dialog = start_tool(window, canvas, qtbot, command)
     quiet = line_drawn(window, dialog)
@@ -473,8 +472,7 @@ def test_a_drag_on_a_lone_pattern_copy_leaves_it_where_it_is_and_points_to_the_s
     """Decision 93 (U77): by its centre or its rim a copy stays where it is, with a message: the drag moved the seed and every
     copy with none, and a rim drag lagged the pointer (radius 4.69 for a rim dragged to 8 mm). The seed still drags them all."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-30.0, 0.0), 4.0)
-    ed.commit("Test geometry")
+    typed_circle(session, (-30.0, 0.0), 4.0)
     assert ed.pattern("rectangular", ["C1"], rect(q1=2, q2=1, d1=15.0, d2=15.0)), ed.message
     settle(qtbot, canvas, 3)
     copy = next(i for i in ed.sketch.entities if i != "C1")

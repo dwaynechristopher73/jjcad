@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import badge_rects
 from jjcad.core.sketch.pattern import default_params
-from tests.ui.sketch.conftest import LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_line, typed_circle, LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key
 
@@ -68,10 +68,8 @@ def paint_and_move(qtbot, canvas, session) -> None:
 def test_undo_redo_and_delete_under_an_open_modify_dialog_leave_the_tool_working(window, canvas, session, qtbot, tool_id):
     start, picks, selector, delete = CASES[tool_id]
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line(*LINE)  # L1
-    ed.commit("Test line")
-    ed.sketch.add_circle(CENTRE, RADIUS)  # C1
-    ed.commit("Test circle")
+    typed_line(session, *LINE)  # L1
+    typed_circle(session, CENTRE, RADIUS)  # C1
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *RIM))  # C1 selected before the tool starts
     assert ed.selection == ["C1"]
@@ -117,10 +115,8 @@ def test_undo_redo_and_delete_under_an_open_modify_dialog_leave_the_tool_working
 def test_after_ctrl_z_takes_one_of_two_objects_the_rectangular_pattern_patterns_the_other(window, canvas, session, qtbot):
     """F1's own case end to end: Objects a circle and a line, Ctrl+Z takes the circle, OK patterns the line."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line(*LINE)
-    ed.commit("Test line")
-    ed.sketch.add_circle(CENTRE, RADIUS)
-    ed.commit("Test circle")
+    typed_line(session, *LINE)
+    typed_circle(session, CENTRE, RADIUS)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *RIM))
     toolbar_run(qtbot, window, "sketch.pattern.rectangular")
@@ -142,8 +138,7 @@ def test_after_ctrl_z_takes_one_of_two_objects_the_rectangular_pattern_patterns_
 def test_a_pattern_being_edited_that_ctrl_z_takes_away_closes_its_dialog_with_a_plain_message(window, canvas, session, qtbot):
     """The badge's double-click reopens a pattern's dialog to edit it (U38); Ctrl+Z then undoes the pattern itself."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(CENTRE, RADIUS)
-    ed.commit("Test circle")
+    typed_circle(session, CENTRE, RADIUS)
     params = default_params("rectangular")
     params["direction2"]["quantity"] = 1
     assert ed.pattern("rectangular", ["C1"], params)  # the last commit: the pattern
@@ -166,10 +161,8 @@ def test_a_direction_line_ctrl_z_takes_away_goes_back_to_the_sketch_axis_and_ok_
     """Direction 1 picked as a line; Ctrl+Z takes the line away: the selector reads X axis and OK patterns along X,
     as it reads (not refused over a line that is gone)."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(CENTRE, RADIUS)  # C1
-    ed.commit("Test circle")
-    ed.sketch.add_line(*LINE)  # L1, the last commit
-    ed.commit("Test line")
+    typed_circle(session, CENTRE, RADIUS)  # C1
+    typed_line(session, *LINE)  # L1, the last commit
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *RIM))
     toolbar_run(qtbot, window, "sketch.pattern.rectangular")
@@ -192,8 +185,7 @@ def test_a_direction_line_ctrl_z_takes_away_goes_back_to_the_sketch_axis_and_ok_
 def test_offset_reads_its_chain_again_when_ctrl_z_takes_one_curve_of_it(window, canvas, session, qtbot):
     """The picked line stays; the line joined to its end, the last commit, goes: the chain is that one line now."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line(*LINE)  # L1
-    ed.commit("Test line")
+    typed_line(session, *LINE)  # L1
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     focused_key(qtbot, Qt.Key.Key_L)  # L2 drawn from L1's end by real clicks: joined to it, one commit

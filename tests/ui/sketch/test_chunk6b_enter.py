@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import CTRL, LEFT, at, click, count_matching, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, settle
+from tests.ui.sketch.conftest import typed_line, CTRL, LEFT, at, click, count_matching, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, settle
 from tests.ui.sketch.test_chunk6b_refusals import line_drawn, line_shown, start_tool
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, strip, turn_on
@@ -277,8 +277,7 @@ def test_the_sketch_changing_under_a_refused_field_leaves_no_words_beside_what_t
     """F4's review, round 2, blocker, road (b): d refused in a pattern, the canvas clicked, Ctrl+Z: the dialog put the value back
     and the words stood beside it."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
-    ed.sketch.add_line((-60.0, 30.0), (-40.0, 30.0))
-    ed.commit("A step to undo")
+    typed_line(session, (-60.0, 30.0), (-40.0, 30.0))
     settle(qtbot, canvas, 3)
     dialog, field, reason = rectangular_ready(window, canvas, session, qtbot)
     settle(qtbot, canvas, 3)

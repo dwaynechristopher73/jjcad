@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout, QStyle, QStyl
 
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
 from tests.ui.conftest import OUTPUT_DIR
-from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_circle, LEFT, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, drag_separator_below, shown_whole
@@ -75,8 +75,7 @@ def wait_until(qtbot, condition, timeout: int = 1000) -> bool:
 
 def a_circle_in_a_sketch(window, canvas, session, qtbot, strip: bool = False):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-20.0, -10.0), 4.0)
-    ed.commit("Test geometry")
+    typed_circle(session, (-20.0, -10.0), 4.0)
     if strip:
         turn_on(window, qtbot)
     settle(qtbot, canvas, 3)

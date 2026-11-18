@@ -12,7 +12,7 @@ from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.pattern import members
-from tests.ui.sketch.conftest import LEFT, at, grab_canvas, has_colour_near, is_sketch_blue, move_to, pixel, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_circle, LEFT, at, grab_canvas, has_colour_near, is_sketch_blue, move_to, pixel, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_offset import choose_direction
 from tests.ui.sketch.test_sketch_chunk5_pattern import RADIUS, SEED, dialogs, retype, rim, the_pattern
@@ -44,8 +44,7 @@ def counts(image, ratio, rect: QRect, inner: bool = False) -> tuple[int, int]:
 
 def a_3_x_2_pattern(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(SEED, RADIUS)  # C1
-    ed.commit("Test geometry")
+    typed_circle(session, SEED, RADIUS)  # C1
     settle(qtbot, canvas, 3)
     ed.set_selection(["C1"])  # selected before the tool: the Objects
     toolbar_run(qtbot, window, "sketch.pattern.rectangular")
@@ -156,8 +155,7 @@ def test_the_circular_dialog_has_the_suppress_row_too(window, canvas, session, q
     """N25's review, major 2: Circular Pattern's Suppress row, ticked at the opening with the copies' boxes on the
     canvas; unticked, the boxes leave it."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((22.0, 0.0), RADIUS)  # C1
-    ed.commit("Test geometry")
+    typed_circle(session, (22.0, 0.0), RADIUS)  # C1
     settle(qtbot, canvas, 3)
     ed.set_selection(["C1"])
     toolbar_run(qtbot, window, "sketch.pattern.circular")

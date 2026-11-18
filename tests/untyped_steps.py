@@ -23,6 +23,7 @@ from jjcad.core.session import Session
 
 LIST = Path(__file__).resolve().parent / "ui" / "untyped_steps.txt"
 seen: dict[str, list[str]] = {}  # this run's: test -> the edits it made outside execute
+ran: set[str] = set()  # this run's tests, so a part of the suite takes off the list only what it ran
 
 
 class UntypedStep(AssertionError):
@@ -69,6 +70,7 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
     monkeypatch.setattr(Session, "push", watched_push)
     monkeypatch.setattr(Session, "mark_dirty", watched_mark_dirty)
     yield made
+    ran.add(test)
     if made:
         seen[test] = made
     elif on_list and not recording:
@@ -82,7 +84,7 @@ def summary() -> str:
     if mode == "start":
         after = set(seen)
     elif mode == "update":
-        after = before & set(seen)
+        after = before - (ran - set(seen))  # a listed test that ran and made none goes; one not run stays
     elif seen:
         return f"untyped steps: {len(seen)} UI test(s) on tests/ui/untyped_steps.txt made an edit outside execute"
     else:

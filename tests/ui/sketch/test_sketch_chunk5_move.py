@@ -15,6 +15,7 @@ from jjcad.core.sketch.dimension_display import value_text
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.pattern_tools import pattern_params
 from tests.ui.sketch.conftest import (
+    typed_line,
     LEFT,
     at,
     click,
@@ -185,10 +186,8 @@ def held_line(qtbot, window, canvas, session):
     """A level line (-45, 5) to (-25, 5) held 5 mm above the origin by a vertical dimension (X15), Move/Copy on it,
     Translate, Y Distance 12.5 typed: a move its constraints refuse, the preview 12.5 mm up."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-45.0, 5.0), (-25.0, 5.0))
-    ed.commit("The line")
-    ed.sketch.add_dimension("distance_y", ["origin", "L1.start"], 5.0)
-    ed.commit("Its dimension")
+    typed_line(session, (-45.0, 5.0), (-25.0, 5.0))  # typed steps (item E5f): the line, then its dimension
+    typed(session, "sketch.dimension", {"type": "distance_y", "refs": ["origin", "L1.start"], "value": "5"})
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_M)
     click(qtbot, canvas, at(canvas, session, -32.5, 5.0))

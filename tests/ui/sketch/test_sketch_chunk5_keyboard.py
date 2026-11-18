@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QApplication
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_line, typed_circle, LEFT, at, click, coverage, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, strip
 
@@ -82,10 +82,8 @@ def strip_text_appears(window, qtbot, empty: int, timeout_ms: int) -> bool:
 
 def make_line_and_circle(qtbot, canvas, session):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line(*LINE)  # L1
-    ed.commit("Test line")
-    ed.sketch.add_circle(CENTRE, RADIUS)  # C1
-    ed.commit("Test circle")
+    typed_line(session, *LINE)  # L1
+    typed_circle(session, CENTRE, RADIUS)  # C1
     settle(qtbot, canvas, 3)
     return ed
 

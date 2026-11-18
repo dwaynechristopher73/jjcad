@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, VALUE
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_line, full_status, CTRL, LEFT, NONE, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, open_box, place_dimension, toolbar_pixels, type_text
@@ -371,9 +371,8 @@ def test_enter_on_an_untouched_dimension_of_a_whole_length_draws_the_shortest_nu
     """F1 (N1's reading of p2c4's step 15): since X16 Enter on an untouched box keeps what the dimension was made with, and
     that was ``repr(float)``, so Change Parameters read 40.0 where it read 40. Judged on the cell's pixels: the text drawn
     is as wide as 40, where 40.0 overruns it."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-50.0, -10.0), (-10.0, -10.0))
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_line(session, (-50.0, -10.0), (-10.0, -10.0))
     settle(qtbot, canvas)
     place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
     open_box(window)

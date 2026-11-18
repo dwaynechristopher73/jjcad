@@ -19,7 +19,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.core.sketch.solve import SolveReport
-from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed_rectangle
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
 from tests.ui.sketch.test_sketch_chunk4_text import start_text
@@ -184,8 +184,7 @@ def test_a_value_boxs_refusal_goes_when_the_box_takes_a_value(window, canvas, se
 
 def rectangle_sketch(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test geometry")
+    typed_rectangle(session, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left: one typed step (item E5f)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     return ed, lit(message_area(window))
