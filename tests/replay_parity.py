@@ -9,7 +9,10 @@ start cannot be set up again (``start``: a design with a file, an open sketch, u
 test) is counted, not compared; but a design made new in this session whose whole record is typed is replayed from its
 start, the steps of the test's fixtures with it (item E5f). The count of compared tests is printed every run and may only rise:
 ``tests/ui/replay_parity.txt`` lists the tests compared so far, and a listed test that can no longer be compared
-fails. Each E5 item moves a family of tools onto ``execute`` and adds its tests to the list; E5f asserts every test.
+fails. Each E5 item moved a family of tools onto ``execute`` and added its tests to the list. The tests a replay cannot
+compare are counted by group, each group with its reason (``GROUPS``), and a group's count may only fall (decision 347):
+the test that takes a group past its recorded count fails. A test that calls ``Session.save`` directly is its own group
+(``save``), apart from the tests on ``tests/ui/untyped_steps.txt`` (``untyped``); item E21 compares past files.
 
 ``tests/ui/conftest.py`` calls ``begin`` before each test's body and ``end`` after it, while the window is still
 open. ``JJCAD_REPLAY_PARITY=update`` adds a run's compared tests to the list (never removes one); every run writes
@@ -108,8 +111,9 @@ def _replica(session: Session, mark: Mark, lines: list[dict[str, Any]]) -> Sessi
 
 def end(session: Any, mark: Mark | None, test: str, known: set[str] | None = None) -> str:
     """After a test's body: replay what its record holds since ``mark`` and compare. Returns ``compared`` or why it
-    was not (``untyped``, ``file``, ``start``, ``no session``); raises ``ParityError`` with the places that differ,
-    or when ``test`` is in ``known`` (the list of tests compared so far) and can no longer be compared."""
+    was not (``untyped``, ``save``, ``file``, ``start``, ``no session``: ``GROUPS``); raises ``ParityError`` with the
+    places that differ, when ``test`` is in ``known`` (the list of tests compared so far) and can no longer be compared,
+    or when it takes its group past the group's recorded count (decision 347)."""
     why = _judge(session, mark)
     if why == "compared":
         compared.append(test)
@@ -117,18 +121,46 @@ def end(session: Any, mark: Mark | None, test: str, known: set[str] | None = Non
         not_compared[test] = why
         if test in (listed() if known is None else known):
             raise ParityError(
-                f"{test} was replayed and compared until now (tests/ui/replay_parity.txt) and cannot be any more: {_WORDS[why]} "
+                f"{test} was replayed and compared until now (tests/ui/replay_parity.txt) and cannot be any more: {GROUPS[why][1]} "
                 "A step that ran through execute now runs outside it; the count of compared tests may only rise."
+            )
+        count, most = sum(1 for group in not_compared.values() if group == why), GROUPS[why][0]
+        if count > most:
+            raise ParityError(
+                f"{test} cannot be compared with a replay ({why}: {GROUPS[why][1]}) and makes {count} UI tests of this run in that group, "
+                f"whose count is recorded as {most} and may only fall (decision 347, tests/replay_parity.py GROUPS). "
+                "Compare it (its session, a typed setup, a new design's start), or lower another group's count first; "
+                "test-output/replay_parity.json names each group's tests."
             )
     return why
 
 
-_WORDS = {
-    "untyped": "its record of commands holds a step made outside execute.",
-    "file": "its record holds a command that writes a file, which a replay leaves out.",
-    "start": "the design it starts from cannot be set up again (a file, an open sketch, undo steps or changes from before the test).",
-    "no session": "it has no session.",
+# Decision 347: the groups of UI tests a replay cannot compare, each with its reason and its count in a whole UI run,
+# which may only fall: lowered with a run's figures, never raised. As at dc5edc1 (session PP18's full gate, 104 not
+# compared): 21, 26, 42, and 15 untyped, of which 6 call Session.save directly and 9 are tests/ui/untyped_steps.txt's.
+GROUPS: dict[str, tuple[int, str]] = {
+    "no session": (21, "it has no session."),
+    "file": (26, "its record holds a command that writes a file, which a replay leaves out."),
+    "start": (
+        42,
+        "the design it starts from cannot be set up again (a file, an imported model, an open sketch, undo steps or changes from before the test that are no new design's typed start).",
+    ),
+    "untyped": (9, "its record of commands holds a step made outside execute (a test on tests/ui/untyped_steps.txt, its reason beside its name)."),
+    "save": (6, "it calls Session.save directly, a save outside execute, which a replay leaves out as it leaves file.save."),
 }
+SAVE = "Save"  # the label of the record's line for a save made outside execute (Session.save)
+
+
+def _only_saves(lines: list[dict[str, Any]]) -> bool:
+    """Whether every step of ``lines`` made outside ``execute`` is a save (``Session.save`` called directly)."""
+    labels = [
+        part.get("label")
+        for line in lines
+        if "journal" not in line and line.get("ok") is not False
+        for part in (line, *line.get("steps", []))
+        if part.get("untyped")
+    ]
+    return bool(labels) and all(label == SAVE for label in labels)
 
 
 def _judge(session: Any, mark: Mark | None) -> str:
@@ -139,6 +171,8 @@ def _judge(session: Any, mark: Mark | None) -> str:
     if session.journal.design == mark.design:
         steps = [line for line in lines if "journal" not in line and line.get("seq", 0) > mark.seq]
     why = journal_module.why_not(steps, session.registry)
+    if why == "untyped" and _only_saves(steps):
+        return "save"
     if why:
         return why
     replica = _replica(session, mark, lines)
@@ -178,7 +212,9 @@ def summary() -> str:
         reasons[why] = reasons.get(why, 0) + 1
     try:
         REPORT.parent.mkdir(exist_ok=True)
-        REPORT.write_text(json.dumps({"compared": sorted(compared), "not_compared": dict(sorted(not_compared.items()))}, indent=1), encoding="utf-8")
+        groups = {why: {"count": reasons.get(why, 0), "at most": most, "reason": words} for why, (most, words) in sorted(GROUPS.items())}
+        report = {"compared": sorted(compared), "not_compared": dict(sorted(not_compared.items())), "groups": groups}
+        REPORT.write_text(json.dumps(report, indent=1), encoding="utf-8")
     except OSError:
         pass
     added = 0

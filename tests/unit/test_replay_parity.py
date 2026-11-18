@@ -4,6 +4,7 @@ outside ``execute`` is counted, not compared; a test compared until now may not 
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,39 @@ def test_a_record_that_holds_a_step_made_outside_execute_is_counted_not_compared
     assert replay_parity.not_compared == {"tests/ui/test_x.py::test_untyped": "untyped", "tests/ui/test_x.py::test_bare": "no session"}
     line = replay_parity.summary()
     assert line == "replay parity: 0 UI test(s) compared with a replay of their record of commands, 2 not compared (1 no session, 1 untyped)", line
+
+
+def test_each_group_a_replay_cannot_compare_has_its_reason_and_a_count_that_may_only_fall(session):
+    # decision 347: the UI tests a replay cannot compare are counted by group, each with its reason; a count may only fall
+    assert set(replay_parity.GROUPS) == {"no session", "file", "start", "untyped", "save"}
+    for why, (most, reason) in replay_parity.GROUPS.items():
+        assert most >= 0 and reason.endswith(".") and len(reason.split()) >= 4, why
+    most = replay_parity.GROUPS["no session"][0]
+    for n in range(most):  # a whole run's group at its recorded count passes
+        assert replay_parity.end(None, None, f"tests/ui/test_x.py::test_bare{n}", known=set()) == "no session"
+    with pytest.raises(
+        replay_parity.ParityError,
+        match=rf"test_one_more cannot be compared with a replay \(no session: it has no session\.\) and makes {most + 1} UI tests of this run in that group, whose count is recorded as {most} and may only fall \(decision 347",
+    ):
+        replay_parity.end(None, None, "tests/ui/test_x.py::test_one_more", known=set())
+    replay_parity.summary()  # the run's report holds each group with its count, its recorded count and its reason
+    groups = json.loads(replay_parity.REPORT.read_text(encoding="utf-8"))["groups"]
+    assert groups["no session"] == {"count": most + 1, "at most": most, "reason": "it has no session."}, groups
+    assert groups["save"]["count"] == 0 and groups["save"]["at most"] == replay_parity.GROUPS["save"][0], groups
+
+
+def test_a_test_that_calls_save_directly_is_counted_in_its_own_group(session, tmp_path):
+    # decision 347's groups: a save made outside execute (Session.save called directly) apart from the untyped list's tests
+    mark = replay_parity.begin(session)
+    assert session.execute("solid.box", {"length": 5}).ok
+    session.save(tmp_path / "saved.jjcad")
+    assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_saves", known=set()) == "save"
+    both = Session(session.registry)  # a save and a step pushed by hand: the step made outside execute decides the group
+    mark = replay_parity.begin(both)
+    both.push(AddFeature(both.document, BoxFeature("Box1", {"length": 5, "width": 5, "height": 5})))
+    both.save(tmp_path / "both.jjcad")
+    assert replay_parity.end(both, mark, "tests/ui/test_x.py::test_both", known=set()) == "untyped"
+    assert replay_parity.not_compared == {"tests/ui/test_x.py::test_saves": "save", "tests/ui/test_x.py::test_both": "untyped"}
 
 
 def test_a_design_changed_with_no_line_in_the_record_fails_the_test_and_names_the_place(session):
