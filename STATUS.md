@@ -314,7 +314,7 @@ Build session PP16 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E5e: the drag, the palette and the preferences typed; decision 337; S93 to S96 | `04ac712` | the UI suite with the list's update: 773 passed, 1 failed (this item's, fixed before the commit, S96); quick: 2078 passed in 995.4 s; full: 3241 passed in 1103.14 s (the pointer moved a pixel on the second monitor, S97); screen: 774 passed in 745.28 s | 928 (44219112982), attempt 1, green, 2467 passed in 562.24 s, ui skipped |
 | E5e: step 2a's survivors killed; S97 | `eeb4df2` | quick: 70 passed in 37.69 s | 929 (44223035232), attempt 1, green, 2469 passed in 463.11 s, ui skipped |
 | E5e: the review's round 1; S98 | `6bdefb3` | quick: 661 passed in 651.29 s; full: 3249 passed in 1107.34 s, the pointer at (683, 20) before and after | 930 (44226582650), attempt 1, green, 2474 passed in 569.40 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `f2aac8a` | full on its tree before the report's copy (`.gate/records`, tree `4c9de7d`): 3249 passed in 1107.77 s; quick on the closing tree: 13 passed in 11.33 s (session PP17's setup) | 931 (44235085603), attempt 1, green, 3231 passed (headless 2474 in 574.23 s, ui 757: shard 1 254 in 697.45 s, shard 2 254 in 668.87 s, shard 3 249 in 633.64 s), read by session PP17 with `tools/run_count.py` |
 
 ## Next step
 

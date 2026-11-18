@@ -4192,14 +4192,6 @@
    "route": "B"
   },
   {
-   "id": "E20",
-   "chunk": "phase-2-5",
-   "title": "Files that fail, and properties below the window",
-   "spec": "docs/specs/phase-2-5.md#e20",
-   "status": "todo",
-   "route": "F"
-  },
-  {
    "chunk": "phase-2-5",
    "id": "M-R4",
    "spec": "docs/specs/phase-2-5.md#m-r4",
@@ -4216,6 +4208,14 @@
     "Q17",
     "Q18"
    ]
+  },
+  {
+   "id": "E20",
+   "chunk": "phase-2-5",
+   "title": "Files that fail, and properties below the window",
+   "spec": "docs/specs/phase-2-5.md#e20",
+   "status": "todo",
+   "route": "F"
   },
   {
    "id": "E6b",

@@ -104,7 +104,7 @@ Superseded 2026-11-15 (decision 318), kept as written:
 - E16: route A, tier 2: a tests-only item, but it rides in the close-out session, and a session holds one route.
 - The method items M-R1 to M-R7: route A, tier 2 (decision 314's "and the method items"); their sections are under "Method items (decision 312)" below.
 
-The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4; amended 2026-11-17 (decisions 330 to 332): M-R9 and M-R10 after M-R4; E20 after E5f; amended 2026-11-17 (decision 340): M-R4 after E5f and E20, before E6b.
+The method items' place in the order (decision 312; `docs/progress/items.json` holds it): M-R3, M-R7, M-R5, E3b, E4, E1b, E5a, E5b, M-R4, E5c to E15 as the table has them, M-R1, M-R2, M-R6, E16. Amended 2026-11-15 (decision 316): M-R1, M-R2 and M-R6 come first among the open items, in that order, before E4; the rest keep their order; amended 2026-11-16 (decision 326): M-R8 before M-R4; amended 2026-11-17 (decisions 330 to 332): M-R9 and M-R10 after M-R4; E20 after E5f; amended 2026-11-17 (decision 340): M-R4 after E5f and E20, before E6b; amended 2026-11-18 (decision 345): M-R4 right after E5f, before E20.
 
 ## The order and the sessions (part (d))
 
@@ -153,6 +153,7 @@ Confirm rows number on from U116 in the project's one register, `docs/research/f
 | U128 | E4 | what Fusion's export shows when the path names an existing file: not read (added 2026-11-14, decision 307) | the file dialog's own "replace it?" question (Windows' own save dialog) is the confirmation; off the window, refused with `permission.needs_person` unless allowed at the start |
 | U129 | E5c | a dimension cancelled at the over-constraint question: whether Fusion keeps or skips its d-number; no Autodesk source found (added 2026-11-17, decision 343) | A dimension cancelled at the over-constraint question uses no d-number (decision 343; no Autodesk source found). |
 | U130 | E5e | a size typed in a tool's value box under 2 pixels at the zoom: whether Fusion makes it; Autodesk's Line page says "Or specify the length and angle values, then click to place the second point" and names no smallest size or zoom (added 2026-11-17, decision 337) | A typed size is made at any zoom, never refused by the 2-pixel rule, which guards against a stray click and reads only the pointer's places; refused only when degenerate, with the operation's words (decision 337). |
+| U131 | E5e | an edit started while a drag is held (X, Delete, a right-click entry, the mouse button still down): what Fusion does with the drag's motion; no Autodesk source found (added 2026-11-18, decision 344) | An edit started while a drag is held drops the drag and its motion (decision 344; no Autodesk source found). |
 
 | Departure or addition | Kind | Item |
 |---|---|---|
@@ -748,6 +749,8 @@ Added 2026-11-15 by session PP5's first docs commit (decisions 312 and 315; S35)
 Amended 2026-11-16 (decision 325): passed on its own measured evidence by the session that builds it; the two following sessions' after-setup readings are read by the planner chat, and a reading of 8 percent or more reopens the item.
 
 Amended 2026-11-17 (decision 340): measured by the repository's own share, the reading at the end of setup (before the planner file and the first docs commit) less the session's first request, under 3 percent of the window; the first request is reported beside it; built after E5f and E20.
+
+Amended 2026-11-18 (decision 345): built right after E5f.
 
 ### M-R9. The tests are shown able to fail (route B)
 
