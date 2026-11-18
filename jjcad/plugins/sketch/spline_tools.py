@@ -304,9 +304,41 @@ def toggle_comb(session) -> None:
     if found is None:
         raise SketchError("Select one spline to show its curvature")
     editor, spline_id = found
-    if editor.toggle_comb(spline_id):
+    if session.invoke("sketch.spline.comb", {"spline": spline_id})["shown"]:  # the collector (item E5f): the typed toggle
         editor.comb_setup = spline_id
         session.invoke(COMB_SETUP)
+
+
+COMB_PARAMS = {
+    "type": "object",
+    "properties": {
+        "spline": {"type": "string", "format": "handle", "kinds": ["entity"], "description": "The spline whose comb is shown or hidden, by id (S1)."},
+        "shown": {"type": "boolean", "description": "Shown or hidden; left out, the other of what it is."},
+    },
+    "required": ["spline"],
+    "additionalProperties": False,
+}
+COMB_RESULT = {
+    "type": "object",
+    "properties": {"spline": {"type": "string"}, "shown": {"type": "boolean"}},
+    "required": ["spline", "shown"],
+    "additionalProperties": False,
+}
+
+
+def execute_comb(ctx, params: dict) -> dict:
+    """Toggle Curvature Display, typed (item E5f): the comb is display state, saved nowhere, so the class is read; a
+    name that is no spline of the sketch is refused with ``handle.gone``."""
+    from jjcad.api import coded
+
+    editor, spline_id = ctx.session.active_sketch, str(params["spline"])
+    entity = editor.sketch.entities.get(spline_id)
+    if entity is None or entity.type != "spline":
+        raise coded(SketchError(f"There is no spline called {spline_id} in this sketch"), "handle.gone", params=("spline",), ids=(spline_id,))
+    shown = spline_id in editor.combs
+    if params.get("shown") is None or bool(params["shown"]) != shown:
+        shown = editor.toggle_comb(spline_id)
+    return {"spline": spline_id, "shown": shown}
 
 
 COMB_SETUP = "sketch.spline.comb_setup"  # comb_dialog.COMMAND, named here so this module stays free of Qt

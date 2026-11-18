@@ -1472,3 +1472,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-17 21:53 gate quick: passed, 661 passed in 651.29 s, 11.1 min (run 20261117-215355999757-41304)
 - 2026-11-17 22:46 gate full: passed, 3249 passed in 1107.34 s, 23.1 min (4.7 min of it the idle-input wait) (run 20261117-224601866550-2008)
 - 2026-11-17 22:46 pass E5e: 04ac712, eeb4df2, 6bdefb3; full 3249 passed in 1107.34 s at 6bdefb3; reviewer: one round, FINDINGS: 0 blockers, 2 majors, 8 notes. Major 1 (a drag whose working copy an undo replaced was taken as the record's; an edit while a drag is held carried its motion) fixed test first in 6bdefb3; major 2 (a handle name the sketch lacks ended as internal.error) fixed test first in 6bdefb3; notes 5 to 8 taken in 6bdefb3, notes 1 to 4 answered (S98). Step 2a: 16 mutants, 8 survived, 4 killed by tests in eeb4df2, 4 change nothing (S97)
+- 2026-11-17 23:05 gate full: passed, 3249 passed in 1107.77 s, 18.5 min (run 20261117-230550272828-10564)
+- 2026-11-17 23:06 gate quick: passed, 13 passed in 14.35 s, 0.3 min (run 20261117-230654193510-42324)
+- 2026-11-18 03:54 gate quick: passed, 13 passed in 11.33 s, 0.3 min (run 20261118-035449639430-37852)
+- 2026-11-18 03:56 gate quick: passed, 13 passed in 11.2 s, 0.3 min (run 20261118-035628071188-34588)
+- 2026-11-18 03:56 start E5f: started in session PP17

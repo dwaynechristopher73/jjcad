@@ -4,29 +4,38 @@ adds the rest. Registered through the public API like any third-party add-on.
 Since Phase 2.5 item E3a each command has an ``execute``: ``session.execute("solid.box", {"length": 40, "width": 20,
 "height": 10})`` adds the feature as one undo step and answers with its name and its body. ``add_box`` and
 ``add_fillet`` stay as the commands' callbacks, the Phase 0 calls on a document and an undo stack
-(``registry.run_command("solid.box", document, undo, 40, 20, 10)``, API 1.0); the window, which gives a command only the
-session, reaches the ``execute`` through ``Session.invoke``.
+(``registry.run_command("solid.box", document, undo, 40, 20, 10)``, API 1.0); since item E5f each runs the command's own
+``execute`` on a session over that document and undo stack, so the step it pushes is the operation's (and, as before,
+writes no line in a record of commands). The window, which gives a command only the session, reaches the ``execute``
+through ``Session.invoke``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from jjcad.api import AddFeature, Document, ExecuteContext, Plugin, PluginContext, UndoStack, coded, linked_length, resolve
+from jjcad.api import AddFeature, Document, ExecuteContext, Plugin, PluginContext, Session, UndoStack, coded, linked_length, resolve
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
 from jjcad.plugins.solid.records import RECORDS
 
 
+def _phase0(document: Document, undo: UndoStack, run: Any, params: dict[str, Any]) -> Any:
+    """API 1.0's call on a document and an undo stack: the command's ``execute`` on a session over them (item E5f),
+    the feature it added answered; the record of commands' line the session would write is kept back and dropped, as
+    the call never had one."""
+    session = Session(document=document)
+    session.undo = undo
+    with session.journal.keeping_back():
+        value = run(ExecuteContext(session), params)
+    return next(feature for feature in document.features if feature.name == value["feature"])
+
+
 def add_box(document: Document, undo: UndoStack, length: float, width: float, height: float) -> BoxFeature:
-    feature = BoxFeature(document.next_feature_name("Box"), {"length": length, "width": width, "height": height})
-    undo.push(AddFeature(document, feature))
-    return feature
+    return _phase0(document, undo, box, {"length": length, "width": width, "height": height})
 
 
 def add_fillet(document: Document, undo: UndoStack, body: str, edges: list[str], radius: float) -> FilletFeature:
-    feature = FilletFeature(document.next_feature_name("Fillet"), {"body": body, "edges": list(edges), "radius": radius})
-    undo.push(AddFeature(document, feature))
-    return feature
+    return _phase0(document, undo, fillet, {"body": body, "edges": list(edges), "radius": radius})
 
 
 def _outside_a_sketch(ctx: ExecuteContext, label: str) -> None:

@@ -15,6 +15,10 @@ written keeps the dialog open with the reason, so another place can be chosen.
 Export SVG (item X8, a JJ CAD addition: Fusion has none [A10]) is File > Export SVG beside it, the same two steps: the
 sketch and Construction Geometry (unticked: the SPEC's X8 leaves construction out unless asked), then the save dialog;
 the file is ``core.sketch.svg_export``'s (S139).
+
+Each dialog is the collector (Phase 2.5 item E5f): its OK and the save dialog gather the values, and the typed
+``sketch.export_dxf`` or ``sketch.export_svg`` (``file_ops``, class ``external``) writes the file. The save dialog's own
+question about a file already there is the class's question, asked once (decision 307 (b)).
 """
 
 from __future__ import annotations
@@ -24,18 +28,18 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
+from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing
 from jjcad.core.errors import plain_words
 from jjcad.core.sketch.imported import UNIT_NAMES
 from jjcad.core.sketch.model import SketchError
-from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
+from jjcad.core.sketch.svg_export import SvgExportOptions, svg_text
 from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.file_ops import NO_SKETCH, sketch_to_write
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
 COMMAND = "sketch.export_dxf"
 NAME = "export_dxf"
-NO_SKETCH = "There is no sketch to export: draw or insert one first"
 
 
 def export_dxf(session) -> None:
@@ -49,17 +53,6 @@ def can_export(session):
 
 def r12_note(unit: str) -> str:
     return f"R12 carries no units: the numbers are in {UNIT_NAMES.get(unit, unit)}. Ellipses, splines and text curves become polylines within 0.1 mm."
-
-
-def sketch_to_write(session, name: str):
-    """The sketch ``name`` as it is solved: the open sketch's working copy when it is the one being edited."""
-    editor = session.active_sketch if session.mode == "sketch" else None
-    if editor is not None and editor.feature.name == name:
-        return editor.sketch
-    result = session.document.sketches.get(name)
-    if result is None:
-        raise SketchError(f"{name} could not be built, so it cannot be exported")
-    return result.sketch
 
 
 def preselected_sketch(session, names: list[str]) -> str | None:
@@ -204,13 +197,16 @@ class ExportDxfDialog(QWidget):
             return
         if not Path(path).suffix:  # a name typed with another extension is kept as typed, as the save dialog showed it
             path += ".dxf"
-        try:
-            save_dxf(doc, path)
-        except SketchError as exc:
-            self.message.setText(str(exc))  # the file could not be written: the dialog stays for another place
+        values = {"sketch": name, "path": path, "unit": options.unit, "version": options.version, "points": options.points,
+                  "projected": options.projected, "construction": options.construction}  # fmt: skip
+        try:  # the save dialog asked about a file already there: the class's question is not asked again
+            done = self.session.invoke(COMMAND, values, asked=True)
+        except Exception as exc:  # noqa: BLE001 - the file could not be written: the dialog stays for another place
+            self.message.setText(plain_words(exc))
             return
         self.close_quietly()
-        _status(self.session, f"Exported {name} to {Path(path).name}: {count} {'entity' if count == 1 else 'entities'} ({options.version}, {options.unit}).")
+        if done is not None:
+            _status(self.session, done["message"])
 
     def reject(self) -> None:
         self.close_quietly()
@@ -318,13 +314,14 @@ class ExportSvgDialog(QWidget):
             return
         if not Path(path).suffix:
             path += ".svg"
-        try:
-            save_svg(text, path)
-        except SketchError as exc:
-            self.message.setText(str(exc))  # the file could not be written: the dialog stays for another place
+        try:  # the save dialog asked about a file already there: the class's question is not asked again
+            done = self.session.invoke(SVG_COMMAND, {"sketch": name, "path": path, "construction": options.construction}, asked=True)
+        except Exception as exc:  # noqa: BLE001 - the file could not be written: the dialog stays for another place
+            self.message.setText(plain_words(exc))
             return
         self.close_quietly()
-        _status(self.session, f"Exported {name} to {Path(path).name}: {count} {'shape' if count == 1 else 'shapes'} (SVG, mm).")
+        if done is not None:
+            _status(self.session, done["message"])
 
     def reject(self) -> None:
         self.close_quietly()

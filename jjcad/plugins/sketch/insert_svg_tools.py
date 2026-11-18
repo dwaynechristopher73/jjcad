@@ -14,7 +14,8 @@ On OK the geometry arrives fixed with its ends joined (X3's ``place``) as one un
 ``isViewFit`` "defaults to true"); the count and what was skipped go to the status bar (decision 161). With no sketch
 active the picked plane gets a sketch that holds the preview and the manipulator while the dialog is open: OK keeps it
 with the geometry as one step and leaves it, as Insert DXF leaves its new sketches (S123); Cancel, Esc or the panel's
-close take it away again with no step left (``Session.withdraw``).
+close take it away again with no step left. That sketch is held back as Insert DXF's is (``Session.hold``, Phase 2.5
+item E5f), and OK ends in the typed ``sketch.insert_svg`` (``file_ops``) with what the dialog read.
 
 File > Open takes an ``.svg`` too (a JJ CAD addition, DX22): a new document with one sketch on XY, the file's page origin
 (its top left corner) on the sketch origin as the SVG reader gives it, as Open of a DXF keeps the DXF's origin (S137).
@@ -30,10 +31,11 @@ from typing import Any, NamedTuple
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.core.commands import AddFeature, AddFeatures, RemoveFeature
 from jjcad.core.document import Document
+from jjcad.core.errors import plain_words
 from jjcad.core.expressions import PLAIN, number_text
 from jjcad.core.sketch.dimension_display import value_text
+from jjcad.core.session import Held
 from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError, centred_map, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.svg import read_svg
@@ -41,7 +43,7 @@ from jjcad.core.sketch.transform import Similarity, transformed
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
-from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity
+from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, leave_held_sketch, plane_text
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
@@ -277,7 +279,9 @@ class InsertSvgDialog(QWidget):
         self.tool: InsertSvgTool | None = None
         self.view_fit = ViewFit(session)  # the view fitted to the drawing shown, put back on Cancel (F22)
         self.fitted_scale = 1.0  # the Scale in force when the view was last fitted or marked for a fit (F26)
-        self.created: AddFeature | None = None  # the sketch made on the picked plane, until OK keeps it
+        self.held: Held | None = None  # the sketch made on the picked plane, held back until OK keeps it (E5f)
+        self.path = ""  # the file read, as OK hands it to the typed command
+        self.inserted = ""  # the typed command's words for the status bar
         self.was_dirty = True
         self.current = Placement()
         self._done = False
@@ -374,9 +378,9 @@ class InsertSvgDialog(QWidget):
 
     def _show_target(self) -> None:
         editor = self._editor()
-        if self.created is not None or (editor is None and self.plane is not None):
+        if self.held is not None or (editor is None and self.plane is not None):
             self.target.setText(f"{self.plane['name']} plane" if self.plane and self.plane.get("kind") == "origin" else "Planar face")
-            self.target.setEnabled(self.created is None)
+            self.target.setEnabled(self.held is None)
             return
         if editor is not None:
             self.target.setText(editor.feature.name)
@@ -430,7 +434,7 @@ class InsertSvgDialog(QWidget):
         if box is None:
             self.message.setText(f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip())
             return
-        self.drawing, self.box = drawing, box
+        self.drawing, self.box, self.path = drawing, box, str(path)
         self.view_fit.file_chosen()  # the view is fitted to this file's drawing when it shows (F22)
         self.file.setText(Path(path).name)
         self.file.setToolTip(str(path))
@@ -520,13 +524,15 @@ class InsertSvgDialog(QWidget):
             if self.plane is None:
                 return
             self.view_fit.remember()  # the view before the sketch is entered: Cancel puts it back (F22)
-            document = self.session.document
-            feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
-            self.created = AddFeature(document, feature)
-            self.created.provisional = True  # not the design's until OK: Cancel gives the redo list back and a save leaves it out (F19)
-            self.was_dirty = self.session.dirty  # what the changed flag goes back to if the sketch is taken back
-            self.session.push(self.created)
-            editor = controller.enter(feature)
+            # the sketch made on the picked plane, held back: not the design's until OK (Cancel gives the redo list back,
+            # a save leaves it out: F19), its line in the record written only if a later step keeps it (E5f)
+            self.was_dirty = self.session.dirty
+            held = self.session.hold("sketch.create", {"plane": plane_text(self.plane)})
+            if held.step is None:
+                self.message.setText(held.result.error.message if held.result.error is not None else "The sketch could not be made")
+                return
+            self.held = held
+            editor = controller.editor
             self._show_target()
         tool = InsertSvgTool(self.session, editor, self)
         tool.ctl = controller
@@ -543,17 +549,13 @@ class InsertSvgDialog(QWidget):
             tool.editor.set_tool(None)  # stops the tool; the controller gives the canvas back to selection
 
     def _withdraw_sketch(self) -> None:
-        """The sketch made on the picked plane, left and taken away with no step left (Cancel)."""
-        created, self.created = self.created, None
-        if created is None:
-            return
-        controller = ctl.controller(self.session)
-        if controller.editor is not None and controller.editor.feature is created.feature:
-            controller.finish()
-        if not self.session.withdraw(created, self.was_dirty) and created.feature in self.session.document.features:
-            # a step came after it (a parameter added while the dialog was open, X7's review, finding 1): the sketch is
-            # removed as a step of its own, the later step kept
-            self.session.push(RemoveFeature(self.session.document, created.feature))
+        """The sketch made on the picked plane, left and taken away with no step left (Cancel); once a later step keeps
+        it (a parameter added while the dialog was open, X7's review, finding 1), left and deleted as typed steps of their
+        own, the later step kept (E5f)."""
+        held, self.held = self.held, None
+        if held is not None:
+            leave_held_sketch(self.session, held)
+
 
     def tool_ended(self) -> None:
         """Esc on the canvas, Finish Sketch or another tool ended the preview: the dialog cancels, after the editor is
@@ -562,7 +564,7 @@ class InsertSvgDialog(QWidget):
         QTimer.singleShot(0, self._tool_gone)
 
     def _tool_gone(self) -> None:
-        if self.created is None and self._editor() is None and self.session.preferences.get("auto_look_at_sketch"):
+        if self.held is None and self._editor() is None and self.session.preferences.get("auto_look_at_sketch"):
             # the user left their own sketch (Finish Sketch), which gave the view it was entered from back: not put back
             # over it (F22); with Auto look at sketch off nothing gave a view back, and the fitted view is put back
             self.view_fit.keep()
@@ -584,44 +586,44 @@ class InsertSvgDialog(QWidget):
         except (SketchError, ValueError) as exc:
             self.message.setText(str(exc))
             return
-        sim = self.placement()
-        drawing = self.drawing
-        if sim is None:
+        if self.placement() is None:
             return
-        created = self.created
-        if created is None or self.session.undo.last is not created:
-            # into the active sketch; or into the preview sketch when a step came after it (a parameter added while the
+        v = self.current
+        values = {"file": self.path, "x": v.dx, "y": v.dy, "angle": v.z_angle, "h_flip": v.h_flip, "v_flip": v.v_flip, "scale": v.scale}
+        held = self.held
+        if held is None or held.written:
+            # into the active sketch; or into the preview sketch when a later step kept it (a parameter added while the
             # dialog was open, X7's review, finding 1), which keeps it and adds the geometry as a step of its own
             tool.finishing = True
-            made = tool.editor.insert_drawing(drawing, sim, None, "Insert SVG")
-            if made is None:
+            if not self._insert(values):
                 tool.finishing = False
-                self.message.setText(tool.editor.message)
                 return
-            count = len(made)
-            if created is not None:
-                created.provisional = False  # kept: the design's own sketch from here on
-                self.created = None
+            if held is not None:
+                self.held = None
                 self._end_tool()
-                ctl.controller(self.session).finish()  # left, as Insert DXF leaves its new sketches (S123)
+                self.session.invoke("sketch.finish", {})  # left, as Insert DXF leaves its new sketches (S123)
         else:
-            sketch = Sketch.from_params(created.feature.params)  # the preview sketch's settings kept (note 9); no geometry
-            try:
-                made = place(sketch, drawing, sim, None)
-            except SketchError as exc:
-                self.message.setText(str(exc))
-                return
+            plane = plane_text(self.plane) if self.plane is not None else "XY"
             self._end_tool()
-            self._withdraw_sketch()
-            document = self.session.document
-            self.session.push(AddFeatures(document, [SketchFeature(created.feature.name, sketch.to_params())], "Insert SVG"))
-            count = len(made)
+            self._withdraw_sketch()  # the preview's sketch goes; the inserted sketch, under its name, is the one step
+            if not self._insert({**values, "plane": plane}):
+                return
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()
         canvas = self.session.view  # the dialog's own last step, not a command started: the design is fitted in the view
         if canvas is not None and getattr(canvas, "scene", None) is not None:
             canvas.fit()
-        _status(self.session, summary(drawing, count))
+        _status(self.session, self.inserted)
+
+    def _insert(self, values: dict) -> bool:
+        """OK's values handed to the typed ``sketch.insert_svg``; its words for the status bar kept, or its refusal on
+        the message line."""
+        try:
+            self.inserted = self.session.invoke(COMMAND, values)["message"]
+        except Exception as exc:  # noqa: BLE001 - a refusal is said on the message line, its code in the log
+            self.message.setText(plain_words(exc))
+            return False
+        return True
 
     def reject(self) -> None:
         if self._done:

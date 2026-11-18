@@ -12,8 +12,11 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
+from jjcad.api import overwrites
 from jjcad.plugins.sketch import constraint_ops as cops
 from jjcad.plugins.sketch import edit_ops as eops
+from jjcad.plugins.sketch import file_ops as fops
+from jjcad.plugins.sketch import spline_tools
 from jjcad.plugins.sketch import modify_ops as mops
 from jjcad.plugins.sketch.create_ops import OPERATIONS, RESULT, TEXT_PARAMS
 
@@ -48,7 +51,6 @@ _EDITS = (
     "offset.add_dimension",
     "spline.open_close",
     "spline.curvature_handle",
-    "spline.comb",
 )
 # A dialog's shell, opened by its tool: the dialog gathers the values, the tool's command does the work.
 _DIALOGS = (
@@ -122,13 +124,28 @@ RECORDS: dict[str, dict[str, Any]] = {
     "sketch.create": record("operation", "edit", "design", params=CREATE_PARAMS, result=NAMED, collects="view"),
     "sketch.edit": record("operation", "edit", "design", params=_object({"sketch": SKETCH}, ["sketch"]), result=NAMED, collects="selection"),
     "sketch.finish": record("operation", "edit", "design", "sketch", result=NAMED),
-    "sketch.insert_dxf": record("operation", "edit", "design"),  # reads a file, changes the design
-    "sketch.insert_svg": record("operation", "edit", "design"),
-    "sketch.export_dxf": record("operation", "external", "design"),
-    "sketch.export_svg": record("operation", "external", "design"),
-    "sketch.look_at": record("operation", "read", "sketch", "view"),
+    # item E5f (``file_ops``): each dialog collects the file and the values; Insert reads a file and changes the design,
+    # Export writes the file its path names (the class asks before one is written over, decision 307)
+    "sketch.insert_dxf": record("operation", "edit", "design", params=fops.INSERT_DXF_PARAMS, result=fops.INSERT_RESULT, collects="window"),
+    "sketch.insert_svg": record("operation", "edit", "design", params=fops.INSERT_SVG_PARAMS, result=fops.INSERT_RESULT, collects="window"),
+    "sketch.export_dxf": record("operation", "external", "design", params=fops.EXPORT_DXF_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
+    "sketch.export_svg": record("operation", "external", "design", params=fops.EXPORT_SVG_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
+    "sketch.look_at": record("operation", "read", "sketch", "view", result=NAMED),
+    # the comb is display state, saved nowhere: class read (item E5f, S99); the right-click entry collects the selection
+    "sketch.spline.comb": record("operation", "read", "sketch", params=spline_tools.COMB_PARAMS, result=spline_tools.COMB_RESULT, collects="selection"),
     # saved with the sketch (show_dimensions_outside), and marks the design changed; Undo never sees it (item E5a)
     "sketch.show_dimensions": record("operation", "edit", "design", params=SHOW_PARAMS, result=SHOW_RESULT),
     "parameters.change": record("ui", "edit", "design", "window"),  # the Parameters dialog: its rows do the edits
     "view.sketch_palette": record("ui", "read", "sketch", "window", idempotent=False),
 }
+
+from jjcad.plugins.sketch.examples import EXAMPLES  # noqa: E402 - the examples name these records' commands
+
+
+def _with_examples(records: dict[str, dict[str, Any]], examples: dict[str, dict[str, Any]]) -> None:
+    """Each record given its example of valid values and the start it needs (item E5f, ``CommandSpec.example``)."""
+    for command_id, given in examples.items():
+        records[command_id] = {**records[command_id], "example": given}
+
+
+_with_examples(RECORDS, EXAMPLES)

@@ -39,7 +39,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
 GENERAL_SITES = 380  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes)
-UNCODED_SITES = 98
+UNCODED_SITES = 97  # 97 since item E5f (the viewer's missing view coded needs.view)
 
 
 def trees() -> list[tuple[str, ast.Module]]:

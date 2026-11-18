@@ -253,7 +253,7 @@ def test_execute_checks_the_values_what_the_command_needs_and_answers_a_result_n
     assert (unknown.ok, unknown.error.code, unknown.error.message) == (False, "registry.unknown", "There is no command 'no.such.command'.")
     PluginContext(session.registry, "planted").register_command("planted.button", "Button", lambda session: None, kind="ui", permission="read")
     untyped = session.execute("planted.button", {"length": 1})
-    assert (untyped.error.code, untyped.error.message) == ("command.not_executable", "Button has no typed form yet: it runs from the window only.")
+    assert (untyped.error.code, untyped.error.message) == ("command.not_executable", "Button is one of the window's own controls: it runs from the window only, and has nothing to run without it.")
 
     planted(
         session,

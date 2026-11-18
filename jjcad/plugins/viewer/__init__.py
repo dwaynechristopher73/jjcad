@@ -13,13 +13,20 @@ show the frame rate), ``view.fps`` (toggle the frame-rate label),
 something is isolated) and ``view.grid_settings`` (Grid Settings, from the
 navigation bar's Grids and Snaps menu; chunk 6b item N20). Marking menu
 wedges (API 1.5): Fit at NE, Home at NW, Look At at SE, Isolate at SW.
+
+Since Phase 2.5 item E5f the view commands, Look At, Isolate, Benchmark and Clear selection are typed operations of
+class read: ``session.execute("view.top")`` turns the view, and with no 3D view it is refused with ``needs.view`` and
+its sentence, never an exception. A button, a key and the marking menu reach the same ``execute`` through
+``Session.invoke``; the callbacks stay for ``Session.run``'s old calls.
 """
 
 from __future__ import annotations
 
 from OCP.GeomAbs import GeomAbs_Plane
 
-from jjcad.api import Plugin, PluginContext, Session
+from typing import Any
+
+from jjcad.api import ExecuteContext, Plugin, PluginContext, Session, coded
 from jjcad.core.selection import kind_of_id
 from jjcad.kernel import topo
 from jjcad.plugins.viewer import grid_settings
@@ -45,8 +52,20 @@ STANDARD_VIEWS = [
 
 def _view(session: Session):
     if session.view is None or getattr(session.view, "scene", None) is None:
-        raise RuntimeError("No 3D view is available")
+        raise coded(RuntimeError("No 3D view is available"), "needs.view")
     return session.view
+
+
+def _typed(action):
+    """A view command's ``execute`` (item E5f): the action on the session, answering nothing; a value it gives back
+    goes in the answer under ``value``."""
+
+    def execute(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
+        value = action(ctx.session)
+        return {} if value is None else {"value": value}
+
+    execute.__name__ = f"execute_{getattr(action, '__name__', 'view')}"
+    return execute
 
 
 def fit(session: Session) -> None:
@@ -200,20 +219,21 @@ class ViewerPlugin(Plugin):
     version = "0.1.0"
 
     def activate(self, ctx: PluginContext) -> None:
-        ctx.register_command("view.fit", "Fit", fit, "View", icon="zoom-scan", tooltip="Fit the model in the view", shortcut="F6")
-        ctx.register_command("view.home", "Home", home, "View", icon="home", tooltip="Home view (isometric)")
+        ctx.register_command("view.fit", "Fit", fit, "View", icon="zoom-scan", tooltip="Fit the model in the view", shortcut="F6", execute=_typed(fit))
+        ctx.register_command("view.home", "Home", home, "View", icon="home", tooltip="Home view (isometric)", execute=_typed(home))
         # Navigation modes take the keys of Fusion's Inventor preset (F2 pan, F3 zoom, F4 orbit).
         ctx.register_command("view.orbit", "Orbit", _mode_command("orbit"), "View", icon="rotate-360", tooltip="Orbit with the left button (Shift + middle drag always orbits)", shortcut="F4")
         ctx.register_command("view.pan", "Pan", _mode_command("pan"), "View", icon="hand-move", tooltip="Pan with the left button (middle drag always pans)", shortcut="F2")
         ctx.register_command("view.zoom", "Zoom", _mode_command("zoom"), "View", icon="zoom-in", tooltip="Zoom with the left button (wheel always zooms)", shortcut="F3")
         for command_id, label, view_name, shortcut in STANDARD_VIEWS:
-            ctx.register_command(command_id, label, _view_command(view_name), "View", icon="cube", tooltip=f"{label} view", shortcut=shortcut)
+            ctx.register_command(command_id, label, _view_command(view_name), "View", icon="cube", tooltip=f"{label} view", shortcut=shortcut,
+                                 execute=_typed(_view_command(view_name)))
         # Esc clears the selection (and ends a tool): a selection action, never what the marking menu's Repeat
         # repeats, which is the last command the user ran (reference 12; session 4f fix 4: after a spline and
         # Esc the top wedge read "Repeat Clear selection"); nor a new command, so a message shown until the next
         # command stays (decision 85)
         ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode, then an open command's dialog, is cleared first)", shortcut="Esc", repeatable=False,
-                             within_command=True)
+                             within_command=True, execute=_typed(clear_selection))
         # Fusion's SELECT panel (decision 268): Select, and Window Selection, the one selection mode JJ CAD has (Freeform
         # and Paint selection, the Selection Tools, Selection Priority and the filters are backlog P10 and P11). Neither is
         # a new command to the status bar or the marking menu's Repeat: each ends the running tool as Esc does
@@ -221,13 +241,15 @@ class ViewerPlugin(Plugin):
                              tooltip="Selection is always on: click an object, Ctrl-click or Shift-click for more, drag a box for several. Clicked while a tool runs, ends that tool")
         ctx.register_command("select.window", "Window Selection", select, "Select", icon="select-window", repeatable=False, within_command=True,
                              tooltip="Drag a box on the canvas: left to right selects what lies whole inside it, right to left what it touches")
-        ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate")
+        ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate",
+                             execute=_typed(benchmark))
         ctx.register_command("view.fps", "Frame rate", toggle_fps, "View", icon="adjustments", tooltip="Show or hide the frame-rate readout", checked=fps_visible)
-        ctx.register_command("view.look_at", "Look At", look_at, "View", icon="eye", tooltip="Look straight at the selected flat face", enabled=look_at_enabled)
+        ctx.register_command("view.look_at", "Look At", look_at, "View", icon="eye", tooltip="Look straight at the selected flat face", enabled=look_at_enabled,
+                             execute=_typed(look_at))
         ctx.register_command(
             "view.isolate", "Isolate", isolate, "View", icon="eye-off",
             tooltip="Hide every body except the selected ones (again: show them all)",
-            enabled=isolate_enabled, dynamic_label=isolate_label, repeatable=False,
+            enabled=isolate_enabled, dynamic_label=isolate_label, repeatable=False, execute=_typed(isolate),
         )
         ctx.register_command(
             grid_settings.COMMAND, grid_settings.TITLE, grid_settings.grid_settings, "View", icon="grid-pattern",

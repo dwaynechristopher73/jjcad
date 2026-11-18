@@ -41,6 +41,7 @@ NEEDS = ("design", "sketch", "view", "window")
 COLLECTS = ("", "selection", "window", "view")
 RECORD_FIELDS = (
     "params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute", "at_risk", "confirm", "collects",
+    "example",
 )
 REGISTRY_SCHEMA_NAME = "jjcad.registry/1"
 
@@ -154,6 +155,11 @@ class CommandSpec:
     # command started with no values from a button, a key or the search runs its callback, the collector, which ends
     # in ``Session.invoke(id, values)``; "" when nothing collects, so it executes at once on its defaults.
     collects: str = ""
+    # An example of valid values and the start it needs (item E5f, API 1.31): ``{"start": [[command id, values], ...],
+    # "params": {...}}``, the start's steps typed commands run in order on a new design with no window; a path may hold
+    # ``{tmp}``, a folder of the caller's. Every built-in command carries one, which the every-command test runs: with
+    # no window it ends in a result or a refusal with a code, never an exception.
+    example: dict[str, Any] | None = None
 
     def flags(self) -> dict[str, bool]:
         """The three flags as a tool host reads them: each as stated, else from the class (a ``read`` command is

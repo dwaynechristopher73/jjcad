@@ -59,12 +59,10 @@ MARKS = ("mark_dirty", "_mark_dirty", "outside_undo")
 # dialog and right-click entry hands its picks to its command's operation, ``modify_ops``; ``SketchTool.commit`` went).
 # Item E5e (2026-11-17): 8, 2 and 0 in 3 files (a drag's release and a drag cut short hand their path to ``sketch.drag``,
 # the palette's Linetype and check boxes to ``sketch.linetype`` and ``sketch.option``, ``edit_ops``; a preference goes
-# through ``app.preferences.set``). Left for E5f: Insert DXF and SVG and the solid plugin's pushes.
-COUNTS: dict[str, tuple[int, int, int]] = {
-    "jjcad/plugins/sketch/insert_svg_tools.py": (3, 1, 0),
-    "jjcad/plugins/sketch/insert_tools.py": (3, 1, 0),
-    "jjcad/plugins/solid/__init__.py": (2, 0, 0),
-}
+# through ``app.preferences.set``). Item E5f (2026-11-18): none (Insert DXF and SVG hand their values to ``file_ops``'
+# operations and hold their preview's sketch back through ``Session.hold``; the solid plugin's API 1.0 callbacks run the
+# commands' own ``execute``): the list is empty and stays so, a new edit outside an operation failing here.
+COUNTS: dict[str, tuple[int, int, int]] = {}
 
 
 def editor_methods() -> tuple[set[str], set[str]]:
@@ -200,6 +198,7 @@ def test_the_edits_made_outside_execute_are_counted_and_the_count_may_only_fall(
     for file, row in found.items():
         print(f"  {file}: {row}")
     assert compare(found, COUNTS) == []
+    assert found == {} and COUNTS == {}, "item E5f: no edit of a design is made outside a command's execute"
 
 
 def test_a_planted_push_outside_an_operation_is_counted_and_fails_the_comparison(tmp_path):

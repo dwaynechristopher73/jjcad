@@ -4188,8 +4188,13 @@
    "chunk": "phase-2-5",
    "title": "Operations: Insert and Export, the view; every command with no window",
    "spec": "docs/specs/phase-2-5.md#e5f",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP17"
+   ],
+   "started": "2026-11-18",
+   "blocked_by": null
   },
   {
    "chunk": "phase-2-5",

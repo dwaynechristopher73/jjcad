@@ -168,3 +168,20 @@ RECORDS: dict[str, dict[str, Any]] = {
     "history.list": record("operation", "read", "design", params=_object(_POINTS), result=HISTORY_LIST_RESULT),
     "history.diff": record("operation", "read", "design", params=_object(_POINTS), result=HISTORY_DIFF_RESULT),
 }
+
+
+def _with_examples(records: dict[str, dict[str, Any]], examples: dict[str, dict[str, Any]]) -> None:
+    """Each record given its example of valid values and the start it needs (item E5f, ``CommandSpec.example``)."""
+    for command_id, given in examples.items():
+        records[command_id] = {**records[command_id], "example": given}
+
+
+BOX = [["solid.box", {}]]
+_with_examples(RECORDS, {
+    "query.summary": {"start": BOX, "params": {}},
+    "query.snapshot": {"start": BOX, "params": {}},
+    "query.measure": {"start": BOX, "params": {"handles": ["Body1"]}},
+    "query.diff": {"start": [], "params": {"before": {"schema": "jjcad.state/1"}, "after": {"schema": "jjcad.state/1"}}},
+    "history.list": {"start": BOX, "params": {}},
+    "history.diff": {"start": BOX, "params": {}},
+})  # fmt: skip

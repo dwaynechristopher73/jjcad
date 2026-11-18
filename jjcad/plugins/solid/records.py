@@ -64,3 +64,16 @@ RECORDS: dict[str, dict[str, Any]] = {
     "solid.box": record("operation", "edit", "design", params=BOX_PARAMS, result=_made("The ids of the bodies the feature made.")),
     "solid.fillet": record("operation", "edit", "design", params=FILLET_PARAMS, result=_made("The ids of the bodies the feature changed.")),
 }
+
+
+def _with_examples(records: dict[str, dict[str, Any]], examples: dict[str, dict[str, Any]]) -> None:
+    """Each record given its example of valid values and the start it needs (item E5f, ``CommandSpec.example``)."""
+    for command_id, given in examples.items():
+        records[command_id] = {**records[command_id], "example": given}
+
+
+BOX = [["solid.box", {}]]
+_with_examples(RECORDS, {
+    "solid.box": {"start": [], "params": {"length": 30, "width": 20, "height": 10}},
+    "solid.fillet": {"start": BOX, "params": {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": 1}},
+})  # fmt: skip

@@ -66,3 +66,20 @@ RECORDS: dict[str, dict[str, Any]] = {
     "feature.delete": record("operation", "edit", "design", params=DELETE_FEATURE_PARAMS, result=NAMED),
     "feature.suppress": record("operation", "edit", "design", params=SUPPRESS_PARAMS, result=SUPPRESS_RESULT, idempotent=True),
 }
+
+
+def _with_examples(records: dict[str, dict[str, Any]], examples: dict[str, dict[str, Any]]) -> None:
+    """Each record given its example of valid values and the start it needs (item E5f, ``CommandSpec.example``)."""
+    for command_id, given in examples.items():
+        records[command_id] = {**records[command_id], "example": given}
+
+
+BOX = [["solid.box", {}]]
+L40 = [["parameters.set", {"name": "L", "expression": "40 mm"}]]
+_with_examples(RECORDS, {
+    "parameters.set": {"start": [], "params": {"name": "L", "expression": "40 mm"}},
+    "parameters.rename": {"start": L40, "params": {"name": "L", "new_name": "W"}},
+    "parameters.delete": {"start": L40, "params": {"name": "L"}},
+    "feature.delete": {"start": BOX, "params": {"name": "Box1"}},
+    "feature.suppress": {"start": BOX, "params": {"name": "Box1", "suppressed": True}},
+})  # fmt: skip

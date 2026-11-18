@@ -35,17 +35,23 @@ preview, which is taken back, and not a read command, which changes nothing); a 
 (``Session.transaction``, ``Session.batch``); an undo and a redo; and, marked ``untyped``, an undo step pushed
 outside ``execute``, a step withdrawn, a change made with no undo step (``Session.mark_dirty``), a sketch entered or
 left and a save. What a command does inside its own ``execute`` is part of its line.
+
+A held command (``Session.hold``, item E5f: the sketch an Insert dialog shows its drawing in while it is open) is no
+line yet: its line, and what is done in its sketch before anything keeps it, are kept back (``keeping_back``). A step
+that keeps it (a step pushed after it, an edit command or a transaction kept) writes them first, before its own, in
+the order they were made; withdrawn before then, they go with it, unwritten, and so does an undo of it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import itertools
 import json
 import logging
 import re
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -119,6 +125,17 @@ class _Entry:
     steps: list[dict[str, Any]] = field(default_factory=list)  # a transaction's, in order
     step: Any = None  # the undo step it became
     closed: bool = False
+    permission: str = ""  # a command's class: an edit's line keeps a held command's step (item E5f)
+
+
+@dataclass(eq=False)
+class KeptBack:
+    """The lines of a held command (``Session.hold``, item E5f), not written yet: written, before the step's own,
+    once a step that keeps it comes after it, or dropped with it when it is withdrawn."""
+
+    step: Any  # the undo step the held command made
+    records: list[dict[str, Any]] = field(default_factory=list)
+    written: bool = False
 
 
 class Journal:
@@ -134,6 +151,8 @@ class Journal:
         self._header: dict[str, Any] = {}
         self._steps: weakref.WeakKeyDictionary[Any, tuple[int, dict[str, list[str]] | None]] = weakref.WeakKeyDictionary()
         self._open: list[_Entry] = []  # the commands and transactions running, outermost first
+        self._kept: list[KeptBack] = []  # held commands' lines not written yet (``Session.hold``, item E5f)
+        self._diverted: list[dict[str, Any]] | None = None  # where the lines go while one is kept back
 
     # -- the design ---------------------------------------------------------------
     def start(self, how: str, document: Any) -> None:
@@ -141,6 +160,7 @@ class Journal:
         self.design += 1
         self.path, self.seq = None, 0
         self._steps = weakref.WeakKeyDictionary()
+        self._kept = []
         self._header = {
             "seq": 0,
             "at": _now(),
@@ -171,6 +191,7 @@ class Journal:
         entry = _Entry(
             "muted" if preview else "command",
             {"source": source if isinstance(source, str) else str(source), "command": str(command_id), "version": version, "params": _held(params)},
+            permission=str(permission),
         )
         self._open.append(entry)
         return entry
@@ -196,6 +217,12 @@ class Journal:
         if self._open:  # inside a transaction: one of its steps
             self._open[0].steps.append(record)
             return
+        if ok and entry.permission == "edit" and self._kept and self._diverted is None:
+            if any(record["changed"].get(kind) for kind in ("added", "removed", "modified")):
+                self._write_kept()  # an edit after a held command keeps it: its line first
+            else:  # an edit that changed nothing (Finish Sketch on the held sketch): it goes with the held command
+                self._kept[-1].records.append({**record, "undo_depth": undo_depth})
+                return
         line = self._write({**record, "undo_depth": undo_depth})
         if ok and entry.step is not None:
             self._steps[entry.step] = (line["seq"], line["changed"])
@@ -224,6 +251,8 @@ class Journal:
             self._open[0].steps.extend(entry.steps)
             return
         sources = {child.get("source") for child in entry.steps if not child.get("untyped")}
+        if ok:
+            self._write_kept()
         line = self._write(
             {
                 "source": sources.pop() if len(sources) == 1 else None,
@@ -251,6 +280,7 @@ class Journal:
         if self._open:
             self._open[0].steps.append(record)
             return
+        self._write_kept()
         line = self._write(
             {"source": None, "command": None, "version": None, "params": {}, "ok": True, "changed": None, "undo_depth": undo_depth, "error": None, **record}
         )
@@ -282,8 +312,8 @@ class Journal:
     def undone(self, command: Any, undo_depth: int, redo: bool = False, source: str | None = None) -> None:
         """An undo (or, with ``redo``, a redo) ran: a line of its own, naming the step it took back or did again, and
         who asked when it ran through ``execute`` (``edit.undo``, ``edit.redo``; item E5a)."""
-        if self._muted() or self._inside_command() is not None:
-            return
+        if self._muted() or self._inside_command() is not None or self._unwritten(command) is not None:
+            return  # a held command's step undone or done again before its line was written: nothing to say of it
         seq, changed = self._steps.get(command, (None, None))
         record = {"source": source, "command": REDO if redo else UNDO, "version": 1, "params": {}, "ok": True}
         if self._open:
@@ -294,6 +324,10 @@ class Journal:
     def withdrawn(self, command: Any, undo_depth: int, undid: bool) -> None:
         """A step was withdrawn (``Session.withdraw``): undone and forgotten (``undid``), or dropped from the redo
         list, which changes nothing. No command does this yet, so the line is untyped."""
+        kept = self._unwritten(command)
+        if kept is not None:  # a held command taken back before anything kept it: its lines go with it, unwritten
+            self._kept.remove(kept)
+            return
         if self._muted() or self._inside_command() is not None:
             return
         seq, changed = self._steps.pop(command, (None, None))
@@ -316,8 +350,52 @@ class Journal:
             line["undoes"] = seq
         self._write(line)
 
+    # -- held commands (``Session.hold``, item E5f) -------------------------------------------
+    @contextlib.contextmanager
+    def keeping_back(self, kept: KeptBack | None = None) -> Iterator[list[dict[str, Any]]]:
+        """Inside, every line is kept back, not written: into ``kept``'s lines when given (what is done in a held
+        command's own sketch before anything kept it, so it goes with it), else into the list it yields. Nothing is
+        kept back for a ``kept`` whose lines are written already: what is done then is the record's own."""
+        if kept is not None and kept.written:
+            yield []
+            return
+        held, self._diverted = self._diverted, (kept.records if kept is not None else [])
+        try:
+            yield self._diverted
+        finally:
+            self._diverted = held
+
+    def keep_back(self, step: Any, records: list[dict[str, Any]]) -> KeptBack:
+        """A held command's lines, kept back until a step that keeps ``step`` comes after it (``_write_kept``)."""
+        kept = KeptBack(step, list(records))
+        self._kept.append(kept)
+        return kept
+
+    def _unwritten(self, step: Any) -> KeptBack | None:
+        return next((kept for kept in self._kept if kept.step is step), None)
+
+    def _write_kept(self) -> None:
+        """A step came after the held commands and keeps them: their lines are written now, before its own, each
+        step named by the line it was written in (an undo of it says which). Nothing is written while lines are kept
+        back: what is done in a held command's own sketch before it is kept goes with it, and keeps nothing."""
+        if self._diverted is not None or not self._kept:
+            return
+        kept, self._kept = self._kept, []
+        for held in kept:
+            line = None
+            for record in held.records:
+                line = self._write(record)
+            held.written = True
+            if held.step is not None:  # kept by a later step: the design's own from here on, so a save holds it (F19)
+                held.step.provisional = False
+            if line is not None and held.step is not None and line.get("command") is not None:
+                self._steps[held.step] = (line["seq"], line.get("changed"))
+
     # -- the file ---------------------------------------------------------------------
     def _write(self, record: dict[str, Any]) -> dict[str, Any]:
+        if self._diverted is not None:  # kept back (``keeping_back``): its number comes when it is written
+            self._diverted.append(record)
+            return {"seq": None, **record}
         self.seq += 1
         line = {"seq": self.seq, "at": _now(), **record}
         try:

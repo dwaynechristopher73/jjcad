@@ -32,7 +32,7 @@ INTERNAL_SENTENCE = "JJ CAD met a fault of its own and could not finish. The log
 # Every code with one line saying what it means, exported with the registry (``Registry.to_json``). A class's general
 # code comes first in its group; the finer ones under it are given at a raise site.
 CATALOGUE: dict[str, str] = {
-    "command.not_executable": "The command has no typed form yet: it runs from the window only.",
+    "command.not_executable": "The command is one of the window's own controls (a switch, a dialog's shell, a key inside a running tool): it runs from the window only.",
     "command.params.invalid": "The values given to a command do not fit its parameters; its sentence names each.",
     "command.record.invalid": "The command's own record is not whole, so it cannot be run the typed way; its sentence says what is wrong.",
     "command.refused": "A command run the typed way was refused; the error carries the refusal's own code when it has one.",
@@ -48,6 +48,8 @@ CATALOGUE: dict[str, str] = {
     "feature.refused": "A feature could not be built from its values.",
     "file.format": "A design file could not be read or written.",
     "file.no_path": "The design has no file yet, so Save needs Save As and a path.",
+    "export.nothing": "A sketch has nothing an export can write, or a curve in it cannot be drawn in the file; its sentence says which.",
+    "file.write": "A file could not be written where it was asked for (an exported drawing); its sentence says why.",
     "file.view_only": "The open model was opened for viewing only and cannot be saved as a design.",
     "handle.gone": "A handle names something the design no longer holds.",
     "handle.invalid": "A handle does not read: its kind is unknown or its id is malformed.",

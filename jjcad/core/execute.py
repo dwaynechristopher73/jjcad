@@ -185,8 +185,10 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
             return Result(command_id, False, error=refusal)
     if not isinstance(source, str) or not (source in SOURCES or (source.startswith("mcp:") and len(source) > 4)):
         return _refused(command_id, "command.params.invalid", f"{source!r} does not say who asks: user, script, assistant or mcp:<client>.")
-    if spec.execute is None:
-        return _refused(command_id, "command.not_executable", f"{spec.label} has no typed form yet: it runs from the window only.")
+    if spec.execute is None:  # since item E5f only the window's own controls: a switch, a dialog's shell, a key in a tool
+        return _refused(
+            command_id, "command.not_executable", f"{spec.label} is one of the window's own controls: it runs from the window only, and has nothing to run without it."
+        )
     unsound = spec.record_problems()
     if unsound:
         return _refused(command_id, "command.record.invalid", f"{spec.label} cannot be run: its record is not whole ({'; '.join(unsound)}).")

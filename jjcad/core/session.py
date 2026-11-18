@@ -19,6 +19,7 @@ Events (passed to subscribers as a string):
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import logging
 import os
@@ -161,6 +162,36 @@ class Transaction:
             session.journal.end_transaction(self._entry, False, self.error, None, None, session.undo.depth)
         session.dirty, session._changes, session._provisional, session.selection = held["dirty"], held["changes"], held["provisional"], held["selection"]
         return False
+
+
+class Held:
+    """A command run and held back by ``Session.hold`` (item E5f): ``result`` is its ``Result``, ``step`` the undo
+    step it made (None when it was refused), ``written`` whether a later step kept it, so its line is in the record
+    and it is the design's own."""
+
+    def __init__(self, session: Session, result: Result, step: Command | None, kept: Any, dirty: bool, counters: dict[str, Any]) -> None:
+        self.session, self.result, self.step = session, result, step
+        self._kept, self._dirty, self._counters = kept, dirty, counters
+
+    @property
+    def written(self) -> bool:
+        return self._kept is not None and self._kept.written
+
+    def quietly(self) -> Any:
+        """A ``with`` block whose lines are kept back with the held step's (leaving its sketch before it is withdrawn),
+        so they go with it; once it is written, or when nothing was held, what is done is the record's own."""
+        return self.session.journal.keeping_back(self._kept) if self._kept is not None else contextlib.nullcontext()
+
+    def withdraw(self) -> bool:
+        """Take the held step back with no line left (``Session.withdraw``): the changed mark as it was before it and
+        the name counters too, so the next feature takes the name it had. False, and nothing done, once it is written
+        (a later step keeps it: what takes it away is a command of its own) or when it was refused."""
+        if self.step is None or self.written:
+            return False
+        if not self.session.withdraw(self.step, self._dirty):
+            return False
+        self.session.document.restore_counters(self._counters)
+        return True
 
 
 class Session:
@@ -420,6 +451,24 @@ class Session:
         self.journal.withdrawn(command, self.undo.depth, undid)
         self._history_changed()
         return True
+
+    def hold(self, command_id: str, params: dict[str, Any] | None = None) -> Held:
+        """Run a command the typed way and hold its step back (item E5f): the preview a dialog holds open while it
+        shows, as Insert DXF and Insert SVG make the sketch their drawing shows in on a picked plane (the provisional
+        step of chunk 6b item F19 is this). The step is provisional (a save leaves its feature out) and its line in
+        the record of commands is kept back: written, before the step's own, once a step that keeps it comes after it,
+        or dropped with it when ``Held.withdraw`` takes it back. A refused command holds nothing (``Held.step`` None;
+        the error is ``Held.result``'s)."""
+        dirty, counters, last = self.dirty, self.document.counters(), self.undo.last
+        with self.journal.keeping_back() as lines:
+            result = self.execute(command_id, params)
+        step = self.undo.last if result.ok and self.undo.last is not last else None
+        kept = None
+        if step is not None:
+            step.provisional = True
+            self._provisional[step] = None
+            kept = self.journal.keep_back(step, lines)
+        return Held(self, result, step, kept, dirty, counters)
 
     def do_undo(self, source: str | None = None) -> Command | None:
         """Undo the last step; ``source`` is who asked, for its line in the record of commands (``edit.undo`` run

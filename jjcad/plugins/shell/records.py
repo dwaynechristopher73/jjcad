@@ -112,3 +112,25 @@ RECORDS: dict[str, dict[str, Any]] = {
     "view.show_browser": record("ui", "read", "window", idempotent=False),
     "view.show_command_panel": record("ui", "read", "window", idempotent=False),
 }
+
+
+def _with_examples(records: dict[str, dict[str, Any]], examples: dict[str, dict[str, Any]]) -> None:
+    """Each record given its example of valid values and the start it needs (item E5f, ``CommandSpec.example``)."""
+    for command_id, given in examples.items():
+        records[command_id] = {**records[command_id], "example": given}
+
+
+BOX = [["solid.box", {}]]
+SAVED = [*BOX, ["file.save_as", {"path": "{tmp}/example.jjcad"}]]
+_with_examples(RECORDS, {
+    **{command_id: {"start": [], "params": {}} for command_id, row in RECORDS.items() if row.get("kind") == "ui"},
+    "app.preferences.set": {"start": [], "params": {"grid_mode": "adaptive"}},
+    "document.units": {"start": [], "params": {"unit": "in"}},
+    "edit.delete": {"start": [["sketch.create", {"plane": "XY"}], ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}]], "params": {"items": ["L1"]}},
+    "edit.undo": {"start": BOX, "params": {}},
+    "edit.redo": {"start": [*BOX, ["edit.undo", {}]], "params": {}},
+    "file.new": {"start": [], "params": {}},
+    "file.open": {"start": SAVED, "params": {"path": "{tmp}/example.jjcad"}},
+    "file.save": {"start": SAVED, "params": {}},
+    "file.save_as": {"start": BOX, "params": {"path": "{tmp}/example.jjcad"}},
+})  # fmt: skip

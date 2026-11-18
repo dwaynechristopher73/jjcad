@@ -1,5 +1,5 @@
 {
- "api": "1.30.0",
+ "api": "1.31.0",
  "commands": [
   {
    "category": "Profile",
@@ -4706,7 +4706,56 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "construction": {
+      "default": true,
+      "description": "Write construction geometry, on its own layer named Construction.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "The DXF file to write, by its full path.",
+      "format": "path",
+      "type": "string"
+     },
+     "points": {
+      "default": true,
+      "description": "Write the sketch's points.",
+      "type": "boolean"
+     },
+     "projected": {
+      "default": true,
+      "description": "Write projected geometry (nothing in a sketch is projected before Phase 4).",
+      "type": "boolean"
+     },
+     "sketch": {
+      "description": "The sketch to export, by name (Sketch1).",
+      "type": "string"
+     },
+     "unit": {
+      "description": "The unit the numbers are written in; left out, the design's.",
+      "enum": [
+       "mm",
+       "cm",
+       "m",
+       "in",
+       "ft"
+      ],
+      "type": "string"
+     },
+     "version": {
+      "default": "R2010",
+      "description": "R2010 keeps ellipses, splines and the unit; R12 is read by older programs.",
+      "enum": [
+       "R2010",
+       "R12"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "path"
+    ],
     "type": "object"
    },
    "permission": "external",
@@ -4714,7 +4763,29 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entities": {
+      "description": "How many entities (DXF) or shapes (SVG) were written.",
+      "type": "integer"
+     },
+     "message": {
+      "description": "What was written, in words, as the status bar says it.",
+      "type": "string"
+     },
+     "path": {
+      "description": "The file written.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "path",
+     "entities",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4734,7 +4805,26 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "construction": {
+      "default": false,
+      "description": "Write construction geometry too, dashed, in its own layer named Construction.",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "The SVG file to write, by its full path.",
+      "format": "path",
+      "type": "string"
+     },
+     "sketch": {
+      "description": "The sketch to export, by name (Sketch1).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "path"
+    ],
     "type": "object"
    },
    "permission": "external",
@@ -4742,7 +4832,29 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entities": {
+      "description": "How many entities (DXF) or shapes (SVG) were written.",
+      "type": "integer"
+     },
+     "message": {
+      "description": "What was written, in words, as the status bar says it.",
+      "type": "string"
+     },
+     "path": {
+      "description": "The file written.",
+      "type": "string"
+     },
+     "sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sketch",
+     "path",
+     "entities",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4999,7 +5111,71 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "file": {
+      "description": "The file to read, by its full path.",
+      "format": "path",
+      "type": "string"
+     },
+     "layers": {
+      "description": "The layers to insert, by name; left out, every layer that holds geometry.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "mode": {
+      "default": "single",
+      "description": "single: the ticked layers in one sketch; per_layer: a sketch for each, named after it.",
+      "enum": [
+       "single",
+       "per_layer"
+      ],
+      "type": "string"
+     },
+     "plane": {
+      "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",
+      "type": "string"
+     },
+     "units": {
+      "description": "The unit the DXF's numbers are read in; left out, the file's own, else the design's.",
+      "enum": [
+       "mm",
+       "cm",
+       "m",
+       "in",
+       "ft",
+       "yd",
+       "mi",
+       "km",
+       "uin",
+       "mil",
+       "um",
+       "nm",
+       "angstrom",
+       "dm",
+       "dam",
+       "hm",
+       "us_ft"
+      ],
+      "type": "string"
+     },
+     "x": {
+      "default": 0.0,
+      "description": "How far the DXF origin moves along the sketch's X axis, in mm.",
+      "format": "length",
+      "type": "number"
+     },
+     "y": {
+      "default": 0.0,
+      "description": "How far the DXF origin moves along the sketch's Y axis, in mm: positive above the origin.",
+      "format": "length",
+      "type": "number"
+     }
+    },
+    "required": [
+     "file"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -5007,7 +5183,28 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entities": {
+      "description": "How many entities were inserted.",
+      "type": "integer"
+     },
+     "message": {
+      "description": "The count, what was skipped and what was changed to read the file, in words.",
+      "type": "string"
+     },
+     "sketches": {
+      "description": "The sketches the geometry went into, by name.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "sketches",
+     "entities",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -5027,7 +5224,53 @@
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "angle": {
+      "default": 0.0,
+      "description": "The turn about the geometry's centre, in degrees: positive clockwise.",
+      "format": "angle",
+      "type": "number"
+     },
+     "file": {
+      "description": "The file to read, by its full path.",
+      "format": "path",
+      "type": "string"
+     },
+     "h_flip": {
+      "default": false,
+      "description": "Mirror the geometry left to right about its centre.",
+      "type": "boolean"
+     },
+     "plane": {
+      "description": "The plane of the new sketch: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top). Left out, the geometry goes into the sketch being edited.",
+      "type": "string"
+     },
+     "scale": {
+      "default": 1.0,
+      "description": "How many times larger (more than 1) or smaller (less than 1); more than 0.",
+      "type": "number"
+     },
+     "v_flip": {
+      "default": false,
+      "description": "Mirror the geometry top to bottom about its centre.",
+      "type": "boolean"
+     },
+     "x": {
+      "default": 0.0,
+      "description": "How far the geometry's centre moves from the sketch origin, in mm: positive to the right.",
+      "format": "length",
+      "type": "number"
+     },
+     "y": {
+      "default": 0.0,
+      "description": "How far the geometry's centre moves from the sketch origin, in mm: positive below it.",
+      "format": "length",
+      "type": "number"
+     }
+    },
+    "required": [
+     "file"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -5035,7 +5278,28 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "entities": {
+      "description": "How many entities were inserted.",
+      "type": "integer"
+     },
+     "message": {
+      "description": "The count, what was skipped and what was changed to read the file, in words.",
+      "type": "string"
+     },
+     "sketches": {
+      "description": "The sketches the geometry went into, by name.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "sketches",
+     "entities",
+     "message"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -5278,7 +5542,15 @@
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "name": {
+      "description": "The sketch's name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -8178,25 +8450,51 @@
    "destructive": false,
    "hidden": true,
    "id": "sketch.spline.comb",
-   "idempotent": false,
+   "idempotent": true,
    "kind": "operation",
    "label": "Toggle Curvature Display",
    "needs": [
-    "design",
     "sketch"
    ],
    "owner": "sketch",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "shown": {
+      "description": "Shown or hidden; left out, the other of what it is.",
+      "type": "boolean"
+     },
+     "spline": {
+      "description": "The spline whose comb is shown or hidden, by id (S1).",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "spline"
+    ],
     "type": "object"
    },
-   "permission": "edit",
-   "read_only": false,
+   "permission": "read",
+   "read_only": true,
    "repeatable": false,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "shown": {
+      "type": "boolean"
+     },
+     "spline": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "spline",
+     "shown"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -9891,7 +10189,7 @@
  "errors": [
   {
    "code": "command.not_executable",
-   "meaning": "The command has no typed form yet: it runs from the window only."
+   "meaning": "The command is one of the window's own controls (a switch, a dialog's shell, a key inside a running tool): it runs from the window only."
   },
   {
    "code": "command.params.invalid",
@@ -9916,6 +10214,10 @@
   {
    "code": "export.curve.unwritable",
    "meaning": "A curve could not be written in the file's format."
+  },
+  {
+   "code": "export.nothing",
+   "meaning": "A sketch has nothing an export can write, or a curve in it cannot be drawn in the file; its sentence says which."
   },
   {
    "code": "expression.invalid",
@@ -9956,6 +10258,10 @@
   {
    "code": "file.view_only",
    "meaning": "The open model was opened for viewing only and cannot be saved as a design."
+  },
+  {
+   "code": "file.write",
+   "meaning": "A file could not be written where it was asked for (an exported drawing); its sentence says why."
   },
   {
    "code": "geometry.invalid",

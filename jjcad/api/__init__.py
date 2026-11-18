@@ -564,6 +564,23 @@ Version history:
            hold the drag in progress. A size typed in a tool's value box
            is never refused by the 2-pixel rule, only when degenerate
            (decision 337; ``SketchTool.too_small``'s ``typed``).
+    1.31.0 Phase 2.5 item E5f: ``sketch.insert_dxf`` (``file``, ``plane``,
+           ``mode``, ``units``, ``x``, ``y``, ``layers``), ``sketch
+           .insert_svg`` (``file``, ``plane``, ``x``, ``y``, ``angle``,
+           ``h_flip``, ``v_flip``, ``scale``), ``sketch.export_dxf`` and
+           ``sketch.export_svg`` (``sketch``, ``path`` and their options;
+           class external), the view commands, ``view.look_at``,
+           ``view.isolate``, ``view.benchmark``, ``select.clear``,
+           ``sketch.look_at`` and ``sketch.spline.comb`` (``spline``,
+           ``shown``; now class read: display state) are typed
+           operations: every operation has its ``execute``, and a command
+           of the window's own (kind ui) is refused with no window in
+           words. ``Session.hold(id, params)`` runs a command and holds its
+           step back (``Held``: ``withdraw``, ``written``, ``quietly``):
+           its line in the record of commands is written only once a
+           later step keeps it. ``CommandSpec.example`` (a record's
+           ``example``): valid values and the start they need, which the
+           every-command test runs with no window.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -647,7 +664,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.30.0"
+API_VERSION = "1.31.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

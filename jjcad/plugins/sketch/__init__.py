@@ -28,7 +28,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, edit_ops, export_tools, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, edit_ops, export_tools, file_ops, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -370,6 +370,12 @@ def look_at(session: Session) -> None:
     ctl.controller(session).look_at(session.active_sketch)
 
 
+def execute_look_at(ctx: ExecuteContext, params: dict) -> dict:
+    """The palette's Look At, typed (item E5f): it needs the sketch and the 3D view, and says so with neither."""
+    look_at(ctx.session)
+    return {"name": ctx.session.active_sketch.name}
+
+
 # -- the Dimension tool's right-click overrides (reference 10.1; before the placement click only, 14.12) --
 NO_DIMENSION_TOOL = "The Sketch Dimension tool is not placing a dimension"
 
@@ -689,7 +695,8 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("spline_insert", "sketch.spline.insert_fit_point", spline_tools.InsertFitPointTool)
         ctx.register_command("sketch.spline.open_close", "Close Spline", spline_tools.open_close_spline, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.open_close_label,
                              execute=modify_ops.execute_open_close)
-        ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False,
+                             execute=spline_tools.execute_comb)
         # Setup Curvature Display (chunk 6b item N17): opened by Toggle Curvature Display turning a comb on
         ctx.register_command(comb_dialog.COMMAND, comb_dialog.TITLE, comb_dialog.comb_setup, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(comb_dialog.COMMAND, comb_dialog.comb_dialog)
@@ -762,7 +769,8 @@ class SketchPlugin(Plugin):
             ctx.register_sketch_dimension(spec.type, spec)
         ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=_given(can_delete_coincident), repeatable=False,
                              execute=modify_ops.execute_delete_coincident)
-        ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False,
+                             execute=execute_look_at)
         ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False,
                              execute=modify_ops.execute_toggle_construction)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
@@ -873,7 +881,7 @@ class SketchPlugin(Plugin):
         # Insert DXF (chunk 6 item X4; [A1] to [A5]): the Sketch tab's Insert panel after Constraints, as Fusion's sketch
         # tab has it, and the Solid tab's Insert panel, where no sketch is active and a plane is picked; File > Open
         # takes a .dxf (a new document with a sketch on XY, DX1)
-        ctx.register_command(insert_tools.COMMAND, "Insert DXF", insert_tools.insert_dxf, "Insert", icon="file-import",
+        ctx.register_command(insert_tools.COMMAND, "Insert DXF", insert_tools.insert_dxf, "Insert", icon="file-import", execute=file_ops.execute_insert_dxf,
                              tooltip="Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry")
         ctx.register_command_dialog(insert_tools.COMMAND, insert_tools.insert_dxf_dialog)
         ctx.register_panel("sketch.insert", "Insert", tab="sketch", order=3)
@@ -882,7 +890,7 @@ class SketchPlugin(Plugin):
         ctx.register_file_opener(insert_tools.OPENER, "DXF", ("*.dxf",), insert_tools.open_dxf)
         # Insert SVG (chunk 6 item X7; [A6] [A7]): beside Insert DXF on both Insert panels, the file chosen first, the
         # manipulator on the canvas; File > Open takes an .svg (a new document with a sketch on XY, DX22)
-        ctx.register_command(insert_svg_tools.COMMAND, "Insert SVG", insert_svg_tools.insert_svg, "Insert", icon="vector",
+        ctx.register_command(insert_svg_tools.COMMAND, "Insert SVG", insert_svg_tools.insert_svg, "Insert", icon="vector", execute=file_ops.execute_insert_svg,
                              tooltip="Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry")
         ctx.register_command_dialog(insert_svg_tools.COMMAND, insert_svg_tools.insert_svg_dialog)
         ctx.add_to_panel("sketch.insert", insert_svg_tools.COMMAND, 1, on_row=False)
@@ -895,12 +903,12 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.select", "select.window", 1, on_row=False)
         # Export DXF (chunk 6 item X5; [A8] [A9]): the Browser's right-click on a sketch, Fusion's route, and File >
         # Export DXF on the app bar beside Save (a JJ CAD addition, the SPEC's section 5)
-        ctx.register_command(export_tools.COMMAND, "Export DXF", export_tools.export_dxf, "File", icon="file-export",
+        ctx.register_command(export_tools.COMMAND, "Export DXF", export_tools.export_dxf, "File", icon="file-export", execute=file_ops.execute_export_dxf,
                              tooltip="Export a sketch's curves as a DXF file", enabled=export_tools.can_export, repeatable=False)
         ctx.register_command_dialog(export_tools.COMMAND, export_tools.export_dxf_dialog)
         ctx.add_to_panel("app.file", export_tools.COMMAND, 3)
         # Export SVG (chunk 6 item X8, a JJ CAD addition: Fusion has none [A10]): File > Export SVG beside Export DXF
-        ctx.register_command(export_tools.SVG_COMMAND, "Export SVG", export_tools.export_svg, "File", icon="file-export",
+        ctx.register_command(export_tools.SVG_COMMAND, "Export SVG", export_tools.export_svg, "File", icon="file-export", execute=file_ops.execute_export_svg,
                              tooltip="Export a sketch's curves as an SVG file in millimetres, at its true size", enabled=export_tools.can_export, repeatable=False)
         ctx.register_command_dialog(export_tools.SVG_COMMAND, export_tools.export_svg_dialog)
         ctx.add_to_panel("app.file", export_tools.SVG_COMMAND, 4)
