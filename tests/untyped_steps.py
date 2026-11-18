@@ -8,13 +8,18 @@ edit made outside ``execute``, and raises ``UntypedStep`` naming it. The app its
 ``tests/unit/test_one_way_through.py`` is empty); what is left is the tests' own setups that build geometry on the
 sketch editor or push a step by hand. Those tests are listed in ``tests/ui/untyped_steps.txt``: there the edit is
 counted, not raised, and the list may only shrink: a listed test that makes no such edit any more fails, so it is taken
-off. ``JJCAD_UNTYPED_STEPS=update`` writes the list from a run instead (only ever removing, unless a run is meant to
-start it: ``=start``). No Qt here."""
+off. Each listed test carries its reason in one line beside its name (decision 346: its setup cannot go through typed
+commands without changing what the test checks, or it tests the untyped path itself), as ``<test id>  # <reason>``.
+``JJCAD_UNTYPED_STEPS=update`` writes the list from a run instead (only ever removing, the reasons kept, unless a run is
+meant to start it: ``=start``). Every run writes what each test made outside ``execute`` to
+``test-output/untyped_steps.json``. No Qt here."""
 
 from __future__ import annotations
 
 import contextlib
+import json
 import os
+import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -22,18 +27,41 @@ from typing import Any
 from jjcad.core.session import Session
 
 LIST = Path(__file__).resolve().parent / "ui" / "untyped_steps.txt"
+REPORT = Path(__file__).resolve().parents[1] / "test-output" / "untyped_steps.json"
+REASON = "  # "  # between a listed test's id and its reason
 seen: dict[str, list[str]] = {}  # this run's: test -> the edits it made outside execute
 ran: set[str] = set()  # this run's tests, so a part of the suite takes off the list only what it ran
+places: dict[str, list[str]] = {}  # this run's: test -> the test's own line that made each edit (the report's)
+
+
+def _test_line() -> str:
+    """The innermost line of a test file (or a test's conftest) in the stack: where the test made the edit."""
+    for frame in reversed(traceback.extract_stack()[:-3]):
+        path = frame.filename.replace("\\", "/")
+        if "/tests/" in path and not path.endswith("/tests/untyped_steps.py"):
+            return f"{path.split('/tests/', 1)[1]}:{frame.lineno}"
+    return "?"
 
 
 class UntypedStep(AssertionError):
     """A UI test made an edit of a design outside a command's ``execute`` and is not on the list."""
 
 
-def listed() -> set[str]:
+def entries() -> dict[str, str]:
+    """The listed tests, each with its reason ("" where the line has none)."""
     if not LIST.exists():
-        return set()
-    return {line.strip() for line in LIST.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
+        return {}
+    out: dict[str, str] = {}
+    for line in LIST.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        test, _, reason = line.partition(REASON)
+        out[test.strip()] = reason.strip()
+    return out
+
+
+def listed() -> set[str]:
+    return set(entries())
 
 
 def _mode() -> str:
@@ -53,6 +81,7 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
         if session.journal.within_operation():
             return
         made.append(what)
+        places.setdefault(test, []).append(_test_line())
         if not on_list and not recording:
             raise UntypedStep(
                 f"{test} made an edit outside a command's execute ({what}): run it through Session.execute (the tests' typed "
@@ -78,9 +107,17 @@ def watching(test: str, monkeypatch: Any, allowed: set[str] | None = None) -> It
 
 
 def summary() -> str:
-    """The run's line; with ``JJCAD_UNTYPED_STEPS=update`` the list loses the tests that made no such edit, with
-    ``=start`` it is written from this run alone."""
-    mode, before = _mode(), listed()
+    """The run's line, and what each test made outside ``execute`` written to ``test-output/untyped_steps.json``;
+    with ``JJCAD_UNTYPED_STEPS=update`` the list loses the tests that made no such edit (the others keep their
+    reasons), with ``=start`` it is written from this run alone."""
+    try:
+        REPORT.parent.mkdir(exist_ok=True)
+        report = {test: {"edits": made, "lines": sorted(set(places.get(test, [])))} for test, made in sorted(seen.items())}
+        REPORT.write_text(json.dumps(report, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+    mode, reasons = _mode(), entries()
+    before = set(reasons)
     if mode == "start":
         after = set(seen)
     elif mode == "update":
@@ -90,5 +127,6 @@ def summary() -> str:
     else:
         return ""
     head = [line for line in LIST.read_text(encoding="utf-8").splitlines() if line.startswith("#")] if LIST.exists() else []
-    LIST.write_text("\n".join([*head, *sorted(after)]) + "\n", encoding="utf-8", newline="\n")
+    rows = [test + (REASON + reasons[test] if reasons.get(test) else "") for test in sorted(after)]
+    LIST.write_text("\n".join([*head, *rows]) + "\n", encoding="utf-8", newline="\n")
     return f"untyped steps: {len(after)} UI test(s) listed (was {len(before)}); {len(seen)} made an edit outside execute this run"

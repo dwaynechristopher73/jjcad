@@ -41,6 +41,7 @@ from tests.ui.sketch.conftest import (
     pixel,
     settle,
     start_sketch_on_xy,
+    typed,
 )
 
 ZIGZAG = [(-50, -10), (-30, 8), (-10, -12), (10, 6)]
@@ -312,9 +313,8 @@ def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(w
 def test_dragging_a_fully_constrained_point_moves_nothing(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (-10, 5)], window=window)
+    typed(session, "sketch.constraint.fix", {"refs": ["L1"]})
     ed = editor(session)
-    ed.sketch.add_constraint("fix", ["L1"])
-    ed.commit("Fix")
     settle(qtbot, canvas)
     assert ed.report.dof == 0
     before = (ed.sketch.point("L1.start"), ed.sketch.point("L1.end"))  # where the clicks put them

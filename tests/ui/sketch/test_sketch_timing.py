@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.plugins.sketch.controller import controller
 from tests.ui.conftest import OUTPUT_DIR
-from tests.ui.sketch.conftest import editor, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import editor, settle, start_sketch_on_xy, typed, typed_dimension, typed_line
 from tests.ui.test_benchmark import is_software_renderer
 
 MAX_BUILD_HARDWARE_S = 0.015
@@ -33,9 +33,17 @@ EDGES = (50, 400)
 PASSES = 2  # each count timed twice, the better pass kept (KB B7, as the benchmark since run 185; run 411's runner ran slow)
 
 
-def _zigzag(sketch, n: int) -> None:
+def _zigzag(session, n: int, dimensioned: bool = False) -> None:
+    """The sketch's geometry taken away and ``n`` lines of a zigzag drawn in its place, each a typed step (each line's
+    length dimensioned at its measured value with ``dimensioned``); the time it takes is printed."""
+    t0 = time.perf_counter()
+    if editor(session).sketch.entities:
+        typed(session, "edit.delete", {"items": sorted(editor(session).sketch.entities)})
     for i in range(n):
-        sketch.add_line((-60 + i * 0.3, (i % 2) * 10.0 - 5), (-60 + (i + 1) * 0.3, ((i + 1) % 2) * 10.0 - 5))
+        line = typed_line(session, (-60 + i * 0.3, (i % 2) * 10.0 - 5), (-60 + (i + 1) * 0.3, ((i + 1) % 2) * 10.0 - 5))
+        if dimensioned:
+            typed_dimension(session, "distance", [f"{line}.start", f"{line}.end"])
+    print(f"{n} zigzag lines{' and their dimensions' if dimensioned else ''} drawn by typed steps in {time.perf_counter() - t0:.1f} s")
 
 
 def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(window, canvas, session, qtbot):
@@ -46,11 +54,8 @@ def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(
     software = is_software_renderer(canvas.renderer_info().get("renderer", ""))
     lines = []
     for n in EDGES:
-        ed.sketch = ed.sketch.copy()
-        for eid in list(ed.sketch.entities):
-            ed.sketch.remove_entity(eid)
-        _zigzag(ed.sketch, n)
-        ed.commit("Zigzag")
+        _zigzag(session, n)
+        ed = editor(session)
         assert len(ed.sketch.entities) == n
         passes = []
         for _ in range(PASSES):
@@ -99,13 +104,8 @@ def test_painting_dimensions_per_frame_stays_within_the_spike_limits(window, can
     software = is_software_renderer(canvas.renderer_info().get("renderer", ""))
     lines = []
     for n in DIMENSION_COUNTS:
-        ed.sketch = ed.sketch.copy()
-        for eid in list(ed.sketch.entities):
-            ed.sketch.remove_entity(eid)
-        _zigzag(ed.sketch, n)
-        for eid, entity in list(ed.sketch.entities.items()):
-            ed.sketch.add_dimension("distance", [f"{eid}.start", f"{eid}.end"], entity.length, dimension_id=session.document.allocate_dimension_id())
-        ed.commit("Dimensioned zigzag")
+        _zigzag(session, n, dimensioned=True)
+        ed = editor(session)
         assert len(ed.sketch.dimensions) == n
         passes = []
         for _ in range(PASSES):  # the same 15 frames twice, the better pass's medians judged (decision 168)

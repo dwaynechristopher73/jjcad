@@ -39,6 +39,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     toolbar_run,
+    typed_arc,
 )
 from tests.ui.sketch.test_sketch_chunk2_constraints import is_fix_green
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, listed
@@ -297,8 +298,11 @@ def test_press_drag_from_an_arcs_end_starts_the_spline_on_along_it_either_way_ro
     it) the spline leaves along the arc, as from its counter-clockwise twin's; before, it left back into the arc."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
     centre = (-25.0, -10.0)  # the quarter from (-25, -20) round to (-15, -10), drawn either way: on upwards from there
-    arc = ed.sketch.add_arc(centre, 10.0, 0.0, -math.pi / 2) if way == "clockwise" else ed.sketch.add_arc(centre, 10.0, -math.pi / 2, 0.0)
-    ed.commit("Test geometry")
+    if way == "clockwise":  # an arc stored turning right has no typed form (S89): built on the model
+        arc = ed.sketch.add_arc(centre, 10.0, 0.0, -math.pi / 2)
+        ed.commit("Test geometry")
+    else:
+        arc = ed.sketch.entities[typed_arc(session, centre, 10.0, -math.pi / 2, 0.0)]
     settle(qtbot, canvas, 3)
     start_spline(window, canvas, session, qtbot)
     drag(qtbot, canvas, at(canvas, session, -15, -10), at(canvas, session, -15, 0), steps=4)

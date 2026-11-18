@@ -34,6 +34,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     toolbar_run,
+    typed, typed_rectangle,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_parameters import line_sketch, panel, replace_cell
@@ -44,8 +45,6 @@ from tests.ui.sketch.test_sketch_chunk5_offset import offset_dialog, start_offse
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, READ_WAIT_MS, fillet_a_corner, message_area, rectangle_sketch, text_shown
 from tests.ui.test_command_search import open_search
-from tests.unit.sketch.conftest import rectangle
-from tests.unit.sketch.test_pattern import rect
 
 NOT_READ = "nothing is not a parameter or dimension name"
 HELD = "This line cannot move that way: its constraints hold it where it is"
@@ -72,9 +71,8 @@ def line_shown(window, qtbot, dialog, quiet: int, shown: bool) -> bool:
 
 def test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_holds_a_valid_value(window, canvas, session, qtbot):
     """Decisions 60 and 92: the box said its refusal for 6 s, and the bar kept it until Enter whatever was typed after it."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_rectangle(session, *RECT)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
@@ -473,7 +471,8 @@ def test_a_drag_on_a_lone_pattern_copy_leaves_it_where_it_is_and_points_to_the_s
     copy with none, and a rim drag lagged the pointer (radius 4.69 for a rim dragged to 8 mm). The seed still drags them all."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
     typed_circle(session, (-30.0, 0.0), 4.0)
-    assert ed.pattern("rectangular", ["C1"], rect(q1=2, q2=1, d1=15.0, d2=15.0)), ed.message
+    pattern = {"items": ["C1"], "distance_type": "spacing", "direction1": {"quantity": 2, "distance": 15.0}, "direction2": {"quantity": 1, "distance": 15.0}}
+    typed(session, "sketch.pattern.rectangular", pattern)  # rect(q1=2, q2=1, d1=15, d2=15)
     settle(qtbot, canvas, 3)
     copy = next(i for i in ed.sketch.entities if i != "C1")
 

@@ -10,7 +10,7 @@ import json
 from PySide6.QtCore import QPoint, Qt
 
 from jjcad.ui.handson_probe import HandsOnProbe
-from tests.ui.sketch.conftest import at, click, draw_lines, editor, grab_canvas, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, grab_canvas, key, move_to, settle, start_sketch_on_xy, typed_circle, typed_dimension, typed_line, typed_rectangle
 
 
 def test_probe_gives_no_rectangle_for_a_palette_box_its_dock_cuts(window, canvas, session, qtbot, tmp_path):
@@ -85,7 +85,7 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     assert data["sketch"]["selection"] == ["L2"] and data["sketch"]["selection_text"] == "1 Sketch Line selected" and data["sketch"]["profiles"] == 0
     # chunk 3: dimension text rectangles (screen coordinates)
     assert data["sketch"]["dimensions"] == {}
-    editor(session).add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 6.0))
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 6.0))
     settle(qtbot, canvas)
     rect = probe.snapshot()["sketch"]["dimensions"]["d1"]
     assert len(rect) == 4 and rect[2] > 10 and rect[3] > 10
@@ -146,16 +146,13 @@ def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes
     Move/Copy's manipulator, the sketch origin's cross and the pattern copies' check boxes."""
     from jjcad.plugins.sketch.move_tools import RING_PIXELS
     from tests.ui.sketch.test_sketch_chunk5_move import side_mids
-    from tests.unit.sketch.conftest import rectangle
-
     probe = HandsOnProbe(window, tmp_path / "rects.json")
     ed = start_sketch_on_xy(qtbot, canvas, session)
     rect = (-45.0, -12.0, 20.0, 15.0)
-    rectangle(ed.sketch, *rect)  # L1 to L4
-    ed.sketch.add_line((10.0, 10.0), (50.0, 10.0))  # L5
-    ed.sketch.add_line((30.0, 0.0), (30.0, 20.0))  # L6, crossing L5 at (30, 10)
-    ed.sketch.add_circle((-20.0, 30.0), 4.0)  # C1
-    ed.commit("Test geometry")
+    typed_rectangle(session, *rect)  # L1 to L4
+    typed_line(session, (10.0, 10.0), (50.0, 10.0))  # L5
+    typed_line(session, (30.0, 0.0), (30.0, 20.0))  # L6, crossing L5 at (30, 10)
+    typed_circle(session, (-20.0, 30.0), 4.0)  # C1
     settle(qtbot, canvas, 3)
     data = probe.snapshot()
     assert data["modify_dialog"] is None and data["sketch"]["grips"] == {} and data["sketch"]["highlights"] == [] and data["sketch"]["manipulator"] is None

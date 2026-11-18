@@ -33,6 +33,7 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    typed, typed_dimension,
 )
 from tests.ui.sketch.test_sketch_chunk4_command_line import ring_beyond
 from tests.ui.sketch.test_sketch_chunk4_inference import count_in, count_near, painter
@@ -176,11 +177,9 @@ def test_ctrl_held_through_the_release_joins_nothing(window, canvas, session, qt
 
 def test_a_drop_the_sketch_refuses_goes_back_and_the_status_bar_says_why(window, canvas, session, qtbot):
     a0, a1, b0, b1 = two_lines(qtbot, window, canvas, session)
-    ed = editor(session)
-    ed.sketch.add_constraint("fix", ["L1.start"])
-    ed.sketch.add_dimension("distance", ["L1.start", "L1.end"], math.dist(a0, a1))  # the end cannot leave its circle, of about 28 mm
-    ed.sketch.add_constraint("fix", ["L2"])  # and the target, 40 mm from L1's start, cannot come to it
-    assert ed.commit("Hold both").ok
+    typed(session, "sketch.constraint.fix", {"refs": ["L1.start"]})
+    typed_dimension(session, "distance", ["L1.start", "L1.end"])  # at its length: the end cannot leave its circle, of about 28 mm
+    typed(session, "sketch.constraint.fix", {"refs": ["L2"]})  # and the target, 40 mm from L1's start, cannot come to it
     settle(qtbot, canvas)
     history = session.undo.labels()[0]
     target = at(canvas, session, *b0)
@@ -218,9 +217,7 @@ def test_a_lines_end_dropped_on_its_own_start_is_refused_with_a_message(window, 
 
 def test_a_drop_on_a_fully_held_point_joins_and_the_held_line_stays_where_it_is_drawn(window, canvas, session, qtbot):
     a0, a1, b0, b1 = two_lines(qtbot, window, canvas, session)
-    ed = editor(session)
-    ed.sketch.add_constraint("fix", ["L2"])
-    assert ed.commit("Hold L2").ok
+    typed(session, "sketch.constraint.fix", {"refs": ["L2"]})
     settle(qtbot, canvas)
     target = at(canvas, session, *b0)
     drag_and_hold(qtbot, canvas, at(canvas, session, *a1), target + NEAR)

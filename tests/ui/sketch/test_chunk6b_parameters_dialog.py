@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QTreeWidget
 from pytestqt.exceptions import TimeoutError as QtTimeoutError
 
 from jjcad.plugins.sketch.parameters_panel import EXPR, VALUE
-from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy, toolbar_run, typed, typed_dimension
 from tests.ui.sketch.test_chunk6b_status_words import grab
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, open_cell, panel, replace_cell, toolbar_button
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
@@ -154,14 +154,11 @@ def test_a_driven_row_reads_the_design_as_it_now_stands_after_each_automatic_upd
     line that ``d3`` holds at 38.1): the two cells match, and did not before the edit."""
     ed = line_sketch(qtbot, window, canvas, session)  # L1, 40 mm, with d1 driving
     assert session.execute("parameters.set", {"name": "width", "expression": "2 in", "unit": "mm"}).ok
-    ed = editor(session)
-    assert ed.set_dimension_expression("d1", "width / 2")
-    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, -8.0), driven=True)  # d2, the same side
+    typed(session, "sketch.dimension.set", {"dimension": "d1", "value": "width / 2"})
+    typed_dimension(session, "distance", ["L1.start", "L1.end"], offset=(0.0, -8.0), driven=True)  # d2, the same side
     draw_lines(qtbot, canvas, session, [(-50, 15), (-20, 15)], window=window)
-    ed = editor(session)
-    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
-    assert ed.set_dimension_expression("d3", "38.1")
-    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 16.0), driven=True)  # d4: (38.1 mm) from the start
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 8.0), value="38.1")
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 16.0), driven=True)  # d4: (38.1 mm) from the start
     settle(qtbot, canvas)
     ed = editor(session)
     assert ed.sketch.dimensions["d2"].driven and ed.sketch.dimensions["d4"].driven and not ed.sketch.dimensions["d3"].driven

@@ -30,6 +30,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     toolbar_run,
+    typed_arc,
 )
 
 
@@ -86,9 +87,13 @@ def test_trim_highlights_and_removes_the_hovered_piece_of_an_arc_drawn_either_wa
     ed = start_sketch_on_xy(qtbot, canvas, session)
     centre, r = (0.0, -7.5), 20.0
     a0, a1 = math.radians(30), math.radians(150)
-    ed.sketch.add_arc(centre, r, a1, a0) if way == "clockwise" else ed.sketch.add_arc(centre, r, a0, a1)
-    ed.sketch.add_line((0, -17.5), (0, 22.5))  # crossing the arc's top at (0, 12.5)
-    ed.commit("Test geometry")  # built on the editor: an arc stored turning right has no typed form here (S89)
+    if way == "clockwise":  # built on the editor: an arc stored turning right has no typed form here (S89)
+        ed.sketch.add_arc(centre, r, a1, a0)
+        ed.sketch.add_line((0, -17.5), (0, 22.5))  # crossing the arc's top at (0, 12.5)
+        ed.commit("Test geometry")
+    else:
+        typed_arc(session, centre, r, a0, a1)
+        typed_line(session, (0, -17.5), (0, 22.5))  # crossing the arc's top at (0, 12.5)
     settle(qtbot, canvas, 3)
 
     def on_arc(degrees: float) -> tuple[float, float]:

@@ -153,6 +153,7 @@ class Journal:
         self._open: list[_Entry] = []  # the commands and transactions running, outermost first
         self._kept: list[KeptBack] = []  # held commands' lines not written yet (``Session.hold``, item E5f)
         self._diverted: list[dict[str, Any]] | None = None  # where the lines go while one is kept back
+        self._moving = 0  # an undo or a redo is telling its listeners (``moving``, item E5f)
 
     # -- the design ---------------------------------------------------------------
     def start(self, how: str, document: Any) -> None:
@@ -174,6 +175,17 @@ class Journal:
         }
 
     # -- what is running ----------------------------------------------------------
+    @contextlib.contextmanager
+    def moving(self) -> Iterator[None]:
+        """While an undo or a redo tells its listeners what moved (item E5f): a sketch left because the move took its
+        feature away is the move's own, which its line already names and which the session does with no window too
+        (``Session._leave_what_the_move_took``), so no note of it is written as made outside ``execute``."""
+        self._moving += 1
+        try:
+            yield
+        finally:
+            self._moving -= 1
+
     def _muted(self) -> bool:
         return any(entry.kind == "muted" for entry in self._open)
 
@@ -293,8 +305,9 @@ class Journal:
 
     def note(self, label: str, undo_depth: int, changed: dict[str, list[str]] | None = None) -> None:
         """Something was done outside ``execute`` that is no undo step (a sketch entered, a save, a change with no
-        undo step): a line marked untyped, with what it changed where that is known."""
-        if self._muted() or self._inside_command() is not None:
+        undo step): a line marked untyped, with what it changed where that is known. Nothing while an undo or a redo
+        tells its listeners (``moving``)."""
+        if self._muted() or self._inside_command() is not None or self._moving:
             return
         record: dict[str, Any] = {"untyped": True, "label": label}
         if self._open:

@@ -10,7 +10,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import MIDDLE, at, click, drag, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import MIDDLE, at, click, drag, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy, typed_point
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import text_pixels
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 
@@ -29,8 +29,7 @@ def cross_drawn(image, ratio, origin: QPoint, colour) -> bool:
 
 def test_the_origin_shows_a_cross_when_hovered_or_selected_and_a_dimension_is_placed_from_it(window, canvas, session, qtbot, caplog):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_point((20.0, 12.0))  # P1
-    ed.commit("Test geometry")
+    typed_point(session, (20.0, 12.0))  # P1
     origin = at(canvas, session, 0.0, 0.0)
     away = at(canvas, session, -30.0, 25.0)
     move_to(canvas, away)

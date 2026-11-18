@@ -10,7 +10,7 @@ import math
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QFormLayout
 
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed_line, typed_rectangle
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed_line, typed_rectangle, typed_arc, typed_circle
 from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
@@ -175,11 +175,10 @@ def test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round(wind
     curves were meshed as one compound at a deflection taken from the 6 m line, with BRepMesh's shortest segment a
     tenth of it (2.4 mm), so the circle drew as a diamond and the arc as its chord."""
     r, arc_centre = 0.25, (0.6, 0.0)
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((100.0, -3000.0), (100.0, 3000.0))  # the 6 m line, far outside the zoomed view
-    ed.sketch.add_circle((0.0, 0.0), r)
-    ed.sketch.add_arc(arc_centre, r, 0.0, math.pi / 2)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_line(session, (100.0, -3000.0), (100.0, 3000.0))  # the 6 m line, far outside the zoomed view
+    typed_circle(session, (0.0, 0.0), r)
+    typed_arc(session, arc_centre, r, 0.0, math.pi / 2)
     settle(qtbot, canvas, 3)
     ratio = canvas.devicePixelRatioF()
     middle, one_mm = at(canvas, session, 0.3, 0.0), at(canvas, session, 1.3, 0.0)

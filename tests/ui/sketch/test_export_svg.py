@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from jjcad.core.sketch.svg_export import MARGIN_MM
 from jjcad.plugins.sketch.export_tools import SVG_COMMAND
-from tests.ui.sketch.conftest import typed_line, LEFT, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import typed_line, LEFT, settle, start_sketch_on_xy, typed_point
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -96,9 +96,8 @@ def test_file_export_svg_writes_the_sketch_and_the_file_draws_as_its_outline(win
 
 
 def test_a_cancelled_save_writes_nothing_and_a_sketch_with_nothing_to_write_is_refused(window, canvas, session, qtbot, monkeypatch, tmp_path):
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_point((5.0, 5.0))
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_point(session, (5.0, 5.0))
     settle(qtbot, canvas)
     calls = answer_save(monkeypatch, None)
     dialog = open_export(window, canvas, qtbot)

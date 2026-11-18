@@ -34,6 +34,7 @@ from tests.ui.sketch.conftest import (
     pixel,
     settle,
     start_sketch_on_xy,
+    typed,
 )
 
 RECT = ((-55, -20), (-5, 20))  # on the empty left of the canvas (the sample body sits on the right)
@@ -214,14 +215,14 @@ def test_show_profile_off_removes_the_fill_and_the_pick(window, canvas, session,
     ed = editor(session)
     image, ratio = grab_canvas(window, canvas)
     assert median_inside(image, ratio, canvas, session, INSIDE) >= empty + 10
-    ed.set_option("show_profile", False)  # the palette's Show Profile box (item 9) calls this
+    typed(session, "sketch.option", {"option": "show_profile", "value": False})  # the palette's Show Profile box (item 9)
     settle(qtbot, canvas)
     assert ed.regions == [] and canvas.scene.sketch_fills("Sketch1") == [] and session.dirty
     image, ratio = grab_canvas(window, canvas)
     assert abs(median_inside(image, ratio, canvas, session, INSIDE) - empty) <= 3
     click(qtbot, canvas, at(canvas, session, -25, 5))
     assert editor(session).selection == []  # nothing to pick
-    ed.set_option("show_profile", True)
+    typed(session, "sketch.option", {"option": "show_profile", "value": True})
     settle(qtbot, canvas)
     assert len(ed.regions) == 1 and canvas.scene.sketch_fills("Sketch1") == ["plain"]
     image, ratio = grab_canvas(window, canvas)

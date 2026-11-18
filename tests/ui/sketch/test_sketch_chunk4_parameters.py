@@ -27,13 +27,12 @@ from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pi
 
 def two_dimensions(qtbot, window, canvas, session):
     """d1 = 40 on L1 and d2 = d1 / 2 on a second line; the table open from the Sketch tab."""
-    from tests.ui.sketch.conftest import draw_lines
+    from tests.ui.sketch.conftest import draw_lines, typed_dimension
 
     line_sketch(qtbot, window, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, 15), (-20, 15)], window=window)
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 8.0), value="d1 / 2")
     ed = editor(session)
-    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
-    assert ed.set_dimension_expression("d2", "d1 / 2")
     settle(qtbot, canvas)
     toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)

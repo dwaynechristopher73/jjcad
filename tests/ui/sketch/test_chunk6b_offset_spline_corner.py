@@ -11,8 +11,7 @@ import math
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from jjcad.core.sketch.curve_types import make_spline
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy, typed
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_offset import dialogs, offset_dialog
 from tests.unit.sketch.test_offset_spline_corner import cross_of_lines, end_tangent, right_of
@@ -27,10 +26,10 @@ def copy_drawn(rgb) -> bool:
 
 def test_offset_round_the_outside_of_a_line_and_spline_corner_previews_and_draws_a_sharp_corner(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-30, -10), (10, -10))  # east along the line, then the spline leaves to the north: below and to the right is the outside
-    spline = make_spline(ed.sketch, [(10, -10), (15, 5), (5, 20), (-10, 25)])
-    ed.sketch.add_constraint("coincident", ["L1.end", f"{spline.id}.p0"], badge=False)
-    ed.commit("Test line and spline")
+    # the spline first, then the line onto its start (a line drawn on into a spline would leave it along the line):
+    # east along the line, then the spline leaves to the north; below and to the right is the outside
+    spline = ed.sketch.entities[typed(session, "sketch.spline", {"points": [{"at": [x, y]} for x, y in [(10, -10), (15, 5), (5, 20), (-10, 25)]]})["added"][0]]
+    typed(session, "sketch.line", {"points": [{"at": [-30.0, -10.0]}, {"at": [10.0, -10.0], "joins": f"{spline.id}.p0"}]})  # L1, its end joined, no badge
     settle(qtbot, canvas, 3)
     start, tangent = end_tangent(ed.sketch.entities[spline.id], True)
     own_end = right_of(start, tangent, DISTANCE)  # where the spline's equidistant curve begins

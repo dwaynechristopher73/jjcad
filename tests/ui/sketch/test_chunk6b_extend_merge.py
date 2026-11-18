@@ -12,7 +12,7 @@ import math
 
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed_arc, typed_circle
 from tests.ui.sketch.test_document_units import screen_pixels
 from tests.ui.sketch.test_sketch_chunk5_trim import add_lines, blue_or_red, is_trim_red
 
@@ -53,9 +53,8 @@ def test_extend_previews_through_a_collinear_line_to_its_far_end_and_a_click_mak
 
 def test_extend_previews_an_arc_round_to_the_curve_at_its_own_start_and_a_click_makes_it_a_circle(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_arc((0.0, 2.5), 15.0, 0.0, math.pi / 2)  # A1: from (15, 2.5) round to (0, 17.5)
-    ed.sketch.add_circle((22.5, 2.5), 7.5)  # C1, touching A1's circle at A1's start and nowhere else
-    ed.commit("Test geometry")
+    typed_arc(session, (0.0, 2.5), 15.0, 0.0, math.pi / 2)  # A1: from (15, 2.5) round to (0, 17.5)
+    typed_circle(session, (22.5, 2.5), 7.5)  # C1, touching A1's circle at A1's start and nowhere else
     settle(qtbot, canvas, 3)
     start_extend(qtbot, window, ed)
     near_end = (15 * math.cos(1.4), 2.5 + 15 * math.sin(1.4))  # on the arc, near its end

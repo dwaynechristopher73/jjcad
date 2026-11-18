@@ -32,11 +32,11 @@ from tests.ui.sketch.conftest import (
     typed,
     typed_circle,
     typed_rectangle,
+    typed_dimension,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
-from tests.unit.sketch.cases._make_chunk5_move_cases import straight_slot
 from tests.unit.sketch.test_pattern import rect
 
 NONE = Qt.KeyboardModifier.NoModifier
@@ -135,8 +135,14 @@ def test_create_copy_of_a_rectangle_by_a_drag_of_the_x_arrow_by_real_input_leave
 
 def test_rotate_a_slot_30_degrees_by_a_drag_of_the_ring_by_real_input_turns_it_and_the_status_bar_names_the_dropped_horizontal(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ids = straight_slot(ed.sketch, (-20.0, -5.0), (20.0, -5.0), 5.0)  # L1 top, L2 bottom, A1 left cap, A2 right cap, L3 the construction centreline
-    ed.commit("Test geometry")
+    # the slot straight_slot builds, by the Slot's typed step (its sides, caps and construction centreline L3), then
+    # the centreline made Horizontal, its length and a cap's radius dimensioned
+    typed(session, "sketch.slot", {"points": [{"at": [-20.0, -5.0]}, {"at": [20.0, -5.0]}, {"at": [20.0, 0.0]}]})
+    ids = sorted(ed.sketch.entities)
+    centreline = next(eid for eid, e in ed.sketch.entities.items() if e.linetype == "construction")
+    typed(session, "sketch.constraint.horizontal_vertical", {"refs": [centreline]})
+    typed_dimension(session, "distance", [f"{centreline}.start", f"{centreline}.end"])
+    typed_dimension(session, "radius", [next(eid for eid, e in ed.sketch.entities.items() if e.type == "arc")])
     settle(qtbot, canvas, 3)
     drag(qtbot, canvas, at(canvas, session, -32.0, 5.0), at(canvas, session, 32.0, -15.0))  # a window box round the whole slot
     assert sorted(ed.selection) == sorted(ids), ed.selection

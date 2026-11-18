@@ -21,6 +21,7 @@ drawn with their badges and a spline's grey fit points.
 from __future__ import annotations
 
 import math
+import random
 import statistics
 import time
 
@@ -52,11 +53,12 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     toolbar_run,
+    typed, typed_arc,
+    typed_circle, typed_line,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
 from tests.ui.sketch.test_sketch_chunk2_palette import tick
 from tests.ui.test_benchmark import is_software_renderer
-from tests.unit.sketch.test_regions_curves import mixed_sketch
 
 # a cursor move of a create tool at 400 entities (the finders plus the tool's own work): spike D's
 # finder limits, two tiers, measured on this PC before they were written (STATUS, chunk 4 item 7)
@@ -349,12 +351,12 @@ def test_a_line_started_on_a_free_curves_end_shows_the_tangent_glyph_and_writes_
     ed = editor(session)
     sketch = ed.sketch
     if kind == "arc":
-        curve = sketch.add_arc((-20.0, -15.0), 15.0, -math.pi / 2, 0.0)
+        curve = sketch.entities[typed_arc(session, (-20.0, -15.0), 15.0, -math.pi / 2, 0.0)]
         first, last = "start", "end"
     else:
-        curve = make_spline(sketch, [(-45.0, -25.0), (-32.0, -12.0), (-18.0, -22.0), (-5.0, -15.0)])
+        fit = [(-45.0, -25.0), (-32.0, -12.0), (-18.0, -22.0), (-5.0, -15.0)]
+        curve = sketch.entities[typed(session, "sketch.spline", {"points": [{"at": [x, y]} for x, y in fit]})["added"][0]]
         first, last = "p0", "p3"
-    ed.commit("Free curve")
     settle(qtbot, canvas)
     dof = ed.report.dof
     entity = ed.sketch.entities[curve.id]
@@ -509,12 +511,41 @@ def test_the_snap_context_is_built_once_per_commit(window, canvas, session, qtbo
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+def typed_mix(session, count: int, seed: int = 4) -> None:
+    """Spike D's random mix (``tests.unit.sketch.test_regions_curves.mixed_sketch``: the same draws in the same order),
+    each piece a typed step; the axes the Ellipse command draws with each ellipse are deleted in one step at the end,
+    so the sketch holds the spike's pieces and nothing else (item E5f). The time it takes is printed."""
+    t0, rng, axes = time.perf_counter(), random.Random(seed), []
+    for _ in range(count):
+        x, y = rng.uniform(0, 400), rng.uniform(0, 300)
+        roll = rng.random()
+        if roll < 0.40:
+            a, length = rng.uniform(0, 2 * math.pi), rng.uniform(10, 60)
+            typed_line(session, (x, y), (x + length * math.cos(a), y + length * math.sin(a)))
+        elif roll < 0.60:
+            a0 = rng.uniform(0, 2 * math.pi)
+            radius = rng.uniform(5, 30)
+            typed_arc(session, (x, y), radius, a0, a0 + rng.uniform(0.5, 4.0))
+        elif roll < 0.75:
+            typed_circle(session, (x, y), rng.uniform(3, 25))
+        elif roll < 0.90:
+            a = rng.uniform(5, 30)
+            b, angle = a * rng.uniform(0.3, 0.9), rng.uniform(0, math.pi)
+            ends = [[x + a * math.cos(angle), y + a * math.sin(angle)], [x - b * math.sin(angle), y + b * math.cos(angle)]]
+            made = typed(session, "sketch.ellipse", {"points": [{"at": [x, y]}, {"at": ends[0]}, {"at": ends[1]}]})["added"]
+            axes += [eid for eid in made if editor(session).sketch.entities[eid].type != "ellipse"]
+        else:
+            fit = [(x + 12 * k, y + rng.uniform(-10, 10)) for k in range(5)]
+            typed(session, "sketch.spline", {"points": [{"at": [px, py]} for px, py in fit]})
+    if axes:
+        typed(session, "edit.delete", {"items": axes})
+    print(f"spike D's mix of {count} drawn by typed steps in {time.perf_counter() - t0:.1f} s")
+
+
 def test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
+    typed_mix(session, 400)  # spike D's mix over 400 x 300 mm from the origin; the moves below are in its corner
     ed = editor(session)
-    mixed = mixed_sketch(400)  # spike D's mix over 400 x 300 mm from the origin; the moves below are in its corner
-    ed.sketch.entities, ed.sketch.constraints, ed.sketch.next_ids = mixed.entities, mixed.constraints, mixed.next_ids
-    ed.commit("Mix")
     assert len(ed.sketch.entities) >= 400
     key(qtbot, window, Qt.Key.Key_L)
     handler = tool(session)

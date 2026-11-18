@@ -481,7 +481,7 @@ class Session:
                 # a provisional step undone: the file never held it, so its undo changes nothing the file holds (F19)
                 self._provisional[command] = self._changes
             self.journal.undone(command, self.undo.depth, source=source)
-            self._history_changed()
+            self._moved()
         return command
 
     def do_redo(self, source: str | None = None) -> Command | None:
@@ -489,8 +489,19 @@ class Session:
         if command is not None:
             self._mark_dirty()
             self.journal.undone(command, self.undo.depth, redo=True, source=source)
-            self._history_changed()
+            self._moved()
         return command
+
+    def _moved(self) -> None:
+        """An undo or a redo moved: its listeners told, and a sketch whose feature it took away left, as the window's
+        sketch controller leaves it, with no window too (item E5f: the move's line replays to the state the window
+        shows); both are the move's own, not steps made outside ``execute``."""
+        with self.journal.moving():
+            self._history_changed()
+            editor = self.active_sketch
+            if self.mode == "sketch" and editor is not None and getattr(editor, "feature", None) not in self.document.features:
+                editor.leave()
+                self.set_mode("")
 
     def outside_undo(self, put_back: Callable[[], None], *, design: bool = True) -> None:
         """A value was just changed with no undo step of its own (a sketch's saved option such as Show Dimensions, a

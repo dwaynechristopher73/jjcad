@@ -15,14 +15,13 @@ from PySide6.QtGui import QColor, QImage
 
 from tests.ui.golden import check_golden, deselect, tool
 
-from .conftest import settle, start_sketch_on_xy
+from .conftest import settle, start_sketch_on_xy, typed_circle, typed_line
 
 
 def test_new_view_then_promoted_then_a_changed_canvas_fails_with_before_after_and_diff(window, canvas, session, qtbot, tmp_path):
     screen, pending = tmp_path / "screen", tmp_path / "golden_pending"
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle((-20.0, -10.0), 8.0)
-    ed.commit("Harness geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_circle(session, (-20.0, -10.0), 8.0)
     settle(qtbot, canvas, 3)
     stale = pending / "harness_selftest"  # an earlier run's reading and images (T2's third review, decision 125)
     stale.mkdir(parents=True)
@@ -40,8 +39,7 @@ def test_new_view_then_promoted_then_a_changed_canvas_fails_with_before_after_an
     profile_path = screen / "harness_selftest.json"
     profile = json.loads(profile_path.read_text(encoding="utf-8"))
     profile_path.write_text(json.dumps(dict(profile, qt="6.0.0")), encoding="utf-8")  # as if Qt was updated since
-    ed.sketch.add_line((5.0, -20.0), (30.0, 15.0))  # one more entity on the canvas
-    ed.commit("Harness change")
+    typed_line(session, (5.0, -20.0), (30.0, 15.0))  # one more entity on the canvas
     settle(qtbot, canvas, 3)
     with pytest.raises(pytest.fail.Exception, match=r"golden harness_selftest differs: .*versions changed since its approval: qt 6\.0\.0 at approval"):
         check_golden(canvas, qtbot, "harness_selftest", screen=screen, pending=pending)

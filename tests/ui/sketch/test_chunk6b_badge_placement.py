@@ -11,7 +11,7 @@ import math
 from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, editor, grab_canvas, move_to, pixel, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, click, editor, grab_canvas, move_to, pixel, settle, start_sketch_on_xy, toolbar_run, typed, typed_line
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey
 
 MIRROR_LINE = ((-8.0, -22.0), (-8.0, -4.0))  # left of the y axis and above the navigation bar, on the 1024 x 728 screen too
@@ -26,9 +26,8 @@ def grey_in(image, ratio, x0: int, y0: int, x1: int, y1: int) -> int:
 def test_a_mirror_of_eight_lines_keeps_the_mirror_lines_badges_inside_its_length(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
     for a, b in LINES:
-        ed.sketch.add_line(a, b)
-    mirror_line = ed.sketch.add_line(*MIRROR_LINE, linetype="construction").id
-    ed.commit("Test geometry")
+        typed_line(session, a, b)
+    mirror_line = typed_line(session, *MIRROR_LINE, linetype="construction")
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.mirror")
     QApplication.instance().processEvents()
@@ -62,10 +61,9 @@ TOUCH = ((-20.0, -22.0), (-28.5, -7.278), (-11.5, -7.278))
 
 
 def test_a_three_tangent_circles_badges_sit_where_it_touches_each_line(window, canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, canvas, session)
+    start_sketch_on_xy(qtbot, canvas, session)
     for a, b in TRIANGLE:
-        ed.sketch.add_line(a, b)
-    ed.commit("Test geometry")
+        typed_line(session, a, b)
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.circle.3tangent", menu=True)
     settle(qtbot, canvas, 3)
@@ -102,9 +100,8 @@ def test_a_badge_at_the_canvas_foot_is_drawn_over_its_line_and_picked_there(wind
     (the picker reads the same boxes as the painter)."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
     x, y = canvas.plane_point_under_cursor(QPointF(70.0, canvas.height() - 6.0), ed.plane)  # near the canvas's lower left corner, clear of the navigation bar
-    line = ed.sketch.add_line((x - 8.0, y), (x + 8.0, y)).id
-    constraint = ed.sketch.add_constraint("horizontal", [line]).id
-    ed.commit("Test geometry")
+    line = typed_line(session, (x - 8.0, y), (x + 8.0, y))
+    (constraint,) = typed(session, "sketch.constraint.horizontal_vertical", {"refs": [line]})["added"]
     move_to(canvas, at(canvas, session, x, y + 20.0))
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)

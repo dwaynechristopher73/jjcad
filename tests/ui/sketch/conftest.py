@@ -344,6 +344,38 @@ def typed_circle(session, centre, radius: float) -> str:
     return typed(session, "sketch.circle", {"points": [{"at": [x, y]}, {"at": [x + float(radius), y]}]})["added"][0]
 
 
+def typed_arc(session, centre, radius: float, start: float, end: float, first: dict | None = None) -> str:
+    """The arc ``Sketch.add_arc(centre, radius, start, end)`` makes (angles in radians, counter-clockwise), by the
+    Center Point Arc's typed step: its id. ``first`` adds to its first end's place (a ``joins``)."""
+    cx, cy = float(centre[0]), float(centre[1])
+    begin = {"at": [cx + radius * math.cos(start), cy + radius * math.sin(start)], **(first or {})}
+    return typed(session, "sketch.arc.center", {"points": [{"at": [cx, cy]}, begin], "sweep": math.degrees(end - start)})["added"][0]
+
+
+def typed_point(session, at_) -> str:
+    """A sketch point at ``at_``, as ``Sketch.add_point`` makes it (a construction point, as the Point tool's): its id."""
+    return typed(session, "sketch.point", {"points": [{"at": [float(at_[0]), float(at_[1])]}]})["added"][0]
+
+
+def typed_dimension(session, kind: str, refs, offset=None, value=None, driven: bool = False, quadrant: int = 0) -> str:
+    """A dimension as ``SketchEditor.add_dimension`` makes it (its text ``offset`` from its anchor, as the editor's
+    ``text_offset``), then ``value`` set as its expression, as one typed ``sketch.dimension``: its id."""
+    from jjcad.core.sketch.dimension_display import anchor_for
+    from jjcad.core.sketch.dimensions import order_refs_for_extent
+    from jjcad.core.sketch.model import Dimension
+
+    params: dict = {"type": kind, "refs": [str(r) for r in refs], "driven": driven, "quadrant": quadrant}
+    if offset is not None:
+        sketch, ordered = editor(session).sketch, params["refs"]
+        if kind in ("distance_x", "distance_y"):
+            ordered = order_refs_for_extent(sketch, kind, ordered if len(ordered) == 2 else [f"{ordered[0]}.start", f"{ordered[0]}.end"])
+        anchor = anchor_for(kind)(sketch, Dimension("new", kind, ordered, 0.0, quadrant=quadrant))
+        params["text"] = [anchor[0] + float(offset[0]), anchor[1] + float(offset[1])]
+    if value is not None:
+        params["value"] = str(value)
+    return typed(session, "sketch.dimension", params)["dimension"]
+
+
 def typed_rectangle(session, x: float, y: float, w: float, h: float) -> list[str]:
     """The 2-Point Rectangle from (x, y) to (x + w, y + h): what ``tests.unit.sketch.conftest.rectangle`` builds on the
     editor (L1 bottom, L2 right, L3 top, L4 left, badge-less corner joints, H and V), the same ids, as one typed step."""

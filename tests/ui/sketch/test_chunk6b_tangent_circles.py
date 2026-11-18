@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from tests.ui.sketch.conftest import at, click, editor, full_status, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import at, click, editor, full_status, settle, start_sketch_on_xy, toolbar_run, typed_arc, typed_circle, typed_line
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, message_area, text_shown
 
@@ -23,10 +23,9 @@ CIRCLE = ((-20.0, 20.0), 8.0)
 def tangent_sketch(window, canvas, session, qtbot):
     """A line, an arc and a circle apart from each other; the lit pixels of the message area with no words."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    line = ed.sketch.add_line(*LINE)
-    arc = ed.sketch.add_arc(*ARC)
-    circle = ed.sketch.add_circle(*CIRCLE)
-    ed.commit("Test geometry")
+    line = ed.sketch.entities[typed_line(session, *LINE)]
+    arc = ed.sketch.entities[typed_arc(session, *ARC)]
+    circle = ed.sketch.entities[typed_circle(session, *CIRCLE)]
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     settle(qtbot, canvas, 3)

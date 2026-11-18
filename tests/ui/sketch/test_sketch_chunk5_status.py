@@ -19,12 +19,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.core.sketch.solve import SolveReport
-from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed_rectangle
+from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed_rectangle, typed, typed_line
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
 from tests.ui.sketch.test_sketch_chunk4_text import start_text
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, held_line, side_mids
-from tests.unit.sketch.conftest import rectangle
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 EMPTY = (-60.0, 40.0)  # a click on nothing: the canvas takes the keyboard
@@ -56,8 +55,7 @@ def text_shown(window, qtbot, empty: int, shown: bool, timeout_ms: int = 1000) -
 
 def test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_the_line_tool(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)  # L1 to L4 held by Horizontal and Vertical constraints
-    ed.commit("Test geometry")
+    typed_rectangle(session, *RECT)  # L1 to L4 held by Horizontal and Vertical constraints
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))  # the canvas holds the keyboard
     empty = lit(message_area(window))
@@ -106,8 +104,7 @@ def test_the_message_stays_when_enter_ends_the_tool_from_the_canvas_and_from_the
     hidden Accept command; run through ``Session.invoke``, it cleared the message as a new command does) and from the
     command line strip (which ends the tool directly and kept the message before the fix too)."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test geometry")
+    typed_rectangle(session, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
@@ -133,8 +130,7 @@ def test_a_tools_prompt_goes_when_the_tool_ends_with_nothing_on_the_status_bar_a
     """P38 (decision 184; decision 150's family (a); Confirm row U88): the Dimension tool's prompt stayed beside the
     Command panel's "No active command" after the tool ended."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Test geometry")
+    typed_rectangle(session, *RECT)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
@@ -162,9 +158,8 @@ def test_a_tools_refusal_goes_when_the_tool_ends(window, canvas, session, qtbot)
 
 def test_a_value_boxs_refusal_goes_when_the_box_takes_a_value(window, canvas, session, qtbot):
     """Decision 150's p2c3.step_10_three_eighths: "A distance must be greater than zero" stayed after the accepted value."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_rectangle(session, *RECT)
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
@@ -276,9 +271,8 @@ def test_a_note_on_a_constraint_added_stays_when_the_tool_ends(window, canvas, s
     """The whole-script run's p2c2 views: a Fix repeating what holds already is added, and its note is what the tool did,
     so it stays through the tool's end (decision 57), where a refused constraint's words go."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((-40.0, -10.0), (-10.0, -10.0))
-    ed.sketch.add_constraint("fix", ["L1"])
-    ed.commit("Test geometry")
+    typed_line(session, (-40.0, -10.0), (-10.0, -10.0))
+    typed(session, "sketch.constraint.fix", {"refs": ["L1"]})
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
@@ -303,8 +297,7 @@ def test_the_message_stays_when_esc_or_the_marking_menus_ok_or_cancel_ends_the_t
     cleared "Filleted ..."; ``select.clear``, ``sketch.ok_tool`` and ``sketch.cancel_tool`` now register with
     ``within_command=True`` (API 1.10). A fillet made, then the ending with nothing pending ends Fillet."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
-    ed.commit("Test geometry")
+    typed_rectangle(session, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))

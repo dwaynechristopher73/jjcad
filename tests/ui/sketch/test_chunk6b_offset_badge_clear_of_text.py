@@ -12,7 +12,7 @@ import math
 from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, key, move_to, pixel, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, key, move_to, pixel, settle, start_sketch_on_xy, typed_arc, typed_line
 from tests.ui.sketch.test_sketch_chunk2_palette import tick
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
@@ -31,10 +31,8 @@ def grey_pixels(image, ratio, box: QRectF) -> int:
 
 def test_the_offset_badge_of_a_line_and_an_arc_is_drawn_and_picked_clear_of_its_dimensions_text(window, canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    line = ed.sketch.add_line((-40, -10), (20, -10))  # east along the line, then a quarter arc up: two curves, only one line
-    arc = ed.sketch.add_arc((20, 5), 15, -math.pi / 2, 0.0)
-    ed.sketch.add_constraint("coincident", [f"{line.id}.end", f"{arc.id}.start"], badge=False)
-    ed.commit("Test line and arc")
+    line = ed.sketch.entities[typed_line(session, (-40, -10), (20, -10))]  # east along the line, then a quarter arc up: two curves, only one line
+    arc = ed.sketch.entities[typed_arc(session, (20, 5), 15, -math.pi / 2, 0.0, first={"joins": f"{line.id}.end"})]  # its start joined, no badge
     settle(qtbot, canvas, 3)
 
     key(qtbot, window, Qt.Key.Key_O)

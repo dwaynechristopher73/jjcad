@@ -17,8 +17,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import badge_rects
-from jjcad.core.sketch.pattern import default_params
-from tests.ui.sketch.conftest import typed_line, typed_circle, LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_line, typed_circle, LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run, typed
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key
 
@@ -139,9 +138,7 @@ def test_a_pattern_being_edited_that_ctrl_z_takes_away_closes_its_dialog_with_a_
     """The badge's double-click reopens a pattern's dialog to edit it (U38); Ctrl+Z then undoes the pattern itself."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
     typed_circle(session, CENTRE, RADIUS)
-    params = default_params("rectangular")
-    params["direction2"]["quantity"] = 1
-    assert ed.pattern("rectangular", ["C1"], params)  # the last commit: the pattern
+    typed(session, "sketch.pattern.rectangular", {"items": ["C1"], "direction2": {"quantity": 1}})  # the last step: the pattern, its defaults but one row
     settle(qtbot, canvas, 3)
     link = next(c for c in ed.sketch.constraints.values() if c.type == "pattern")
     rect = next(r for a, r in badge_rects(ed.sketch, painter(window)._project) if a.constraint_id == link.id)

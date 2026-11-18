@@ -12,14 +12,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from jjcad.api import state_dump
-from tests.ui.sketch.conftest import LEFT, at, click, key, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, click, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed_circle, typed_line, typed_rectangle
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk5_mirror import LINES, middle
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, side_mids
 from tests.ui.sketch.test_sketch_chunk5_offset import choose_direction
 from tests.ui.sketch.test_sketch_chunk5_pattern import RADIUS, SEED, retype, rim
 from tests.ui.sketch.test_sketch_chunk5_trim import add_lines
-from tests.unit.sketch.conftest import rectangle
 
 AWAY = (-58.0, 44.0)  # the pointer's rest, clear of every view's geometry
 
@@ -48,9 +47,8 @@ def test_trim_highlight(golden, golden_canvas, golden_window, session, qtbot):
 @pytest.mark.golden("fillet_result")
 def test_fillet_result(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)
-    ed.commit("Golden rectangle")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_rectangle(session, -30, -12.5, 60, 30)
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, golden_window, "sketch.fillet")
     QApplication.instance().processEvents()
@@ -69,8 +67,7 @@ def test_fillet_result(golden, golden_canvas, golden_window, session, qtbot):
 def test_offset_preview(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, -30, -12.5, 60, 30)
-    ed.commit("Golden rectangle")
+    typed_rectangle(session, -30, -12.5, 60, 30)
     settle(qtbot, canvas, 3)
     key(qtbot, golden_window, Qt.Key.Key_O)
     QApplication.instance().processEvents()
@@ -86,11 +83,10 @@ def test_offset_preview(golden, golden_canvas, golden_window, session, qtbot):
 @pytest.mark.golden("mirror_result")
 def test_mirror_result(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
-    ed = start_sketch_on_xy(qtbot, canvas, session)
+    start_sketch_on_xy(qtbot, canvas, session)
     for a, b in LINES:
-        ed.sketch.add_line(a, b)
-    ed.sketch.add_line((0.0, -22.5), (0.0, 22.5), linetype="construction")  # L4, the mirror line
-    ed.commit("Golden geometry")
+        typed_line(session, a, b)
+    typed_line(session, (0.0, -22.5), (0.0, 22.5), linetype="construction")  # L4, the mirror line
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, golden_window, "sketch.mirror")
     QApplication.instance().processEvents()
@@ -109,8 +105,7 @@ def test_mirror_result(golden, golden_canvas, golden_window, session, qtbot):
 def test_pattern_rectangular(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_circle(SEED, RADIUS)
-    ed.commit("Golden geometry")
+    typed_circle(session, SEED, RADIUS)
     settle(qtbot, canvas, 3)
     ed.set_selection(["C1"])
     toolbar_run(qtbot, golden_window, "sketch.pattern.rectangular")
@@ -128,10 +123,9 @@ def test_pattern_rectangular(golden, golden_canvas, golden_window, session, qtbo
 @pytest.mark.golden("pattern_circular")
 def test_pattern_circular(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
-    ed = start_sketch_on_xy(qtbot, canvas, session)
+    start_sketch_on_xy(qtbot, canvas, session)
     centre0 = (22.0, 0.0)
-    ed.sketch.add_circle(centre0, RADIUS)
-    ed.commit("Golden geometry")
+    typed_circle(session, centre0, RADIUS)
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, golden_window, "sketch.pattern.circular")
     QApplication.instance().processEvents()
@@ -152,8 +146,7 @@ def test_pattern_circular(golden, golden_canvas, golden_window, session, qtbot):
 def test_move_manipulator(golden, golden_canvas, golden_window, session, qtbot):
     canvas = golden_canvas
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    rectangle(ed.sketch, *RECT)
-    ed.commit("Golden geometry")
+    typed_rectangle(session, *RECT)
     settle(qtbot, canvas, 3)
     key(qtbot, golden_window, Qt.Key.Key_M)
     for m in side_mids(*RECT):

@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, VALUE
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import typed_line, full_status, CTRL, LEFT, NONE, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import typed_dimension, typed_line, full_status, CTRL, LEFT, NONE, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, open_box, place_dimension, toolbar_pixels, type_text
@@ -125,11 +125,9 @@ def line_sketch(qtbot, window, canvas, session):
     """A sketch with one 40 mm line and its length dimension d1 (driving, 40)."""
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
-    ed = editor(session)
-    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, 8.0))
-    assert ed.set_dimension_expression("d1", "40")
+    typed_dimension(session, "distance", ["L1.start", "L1.end"], offset=(0.0, 8.0), value="40")
     settle(qtbot, canvas)
-    return ed
+    return editor(session)
 
 
 def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_rename_delete_and_automatic_compute(window, canvas, session, qtbot):
@@ -221,8 +219,8 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     settle(qtbot, canvas)
     assert not window.dialog_visible("parameters")
     draw_lines(qtbot, canvas, session, [(-50, 15), (-20, 15)], window=window)
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 8.0), driven=True)
     ed = editor(session)
-    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0), driven=True)
     settle(qtbot, canvas)
     toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)

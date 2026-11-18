@@ -36,6 +36,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     status_label,
+    typed,
 )
 from tests.ui.sketch.conftest import pixel
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_centre, text_pixels
@@ -289,10 +290,8 @@ def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
 def test_over_constraining_dimension_is_created_driven_with_the_warning_and_toggle_driving_from_the_list(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
+    typed(session, "sketch.constraint.fix", {"refs": ["L1.start", "L1.end"]})  # both ends, one step
     ed = editor(session)
-    ed.sketch.add_constraint("fix", ["L1.start"])
-    ed.sketch.add_constraint("fix", ["L1.end"])
-    ed.commit("Fix")
     settle(qtbot, canvas)
     assert ed.report.dof == 0
     key(qtbot, window, Qt.Key.Key_D)
@@ -327,8 +326,7 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     assert ed.tool is None
     # remove one Fix, select the dimension's text and Toggle Driving from the context list
     fixes = [c.id for c in ed.sketch.constraints.values() if c.type == "fix"]
-    ed.sketch.remove_constraint(fixes[1])
-    ed.commit("UnFix")
+    typed(session, "edit.delete", {"items": [fixes[1]]})
     settle(qtbot, canvas)
     centre = text_centre(window, "d1")
     click(qtbot, canvas, centre)
@@ -351,10 +349,8 @@ def test_toggle_driving_refused_from_the_list_says_why_and_the_dimension_stays_d
     operation's way back puts the sketch's earlier words back, and the dimension stays driven with no undo step."""
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
+    typed(session, "sketch.constraint.fix", {"refs": ["L1.start", "L1.end"]})  # both ends, one step
     ed = editor(session)
-    ed.sketch.add_constraint("fix", ["L1.start"])
-    ed.sketch.add_constraint("fix", ["L1.end"])
-    ed.commit("Fix")
     settle(qtbot, canvas)
     key(qtbot, window, Qt.Key.Key_D)
     click(qtbot, canvas, at(canvas, session, -20, -10))

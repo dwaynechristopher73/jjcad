@@ -29,6 +29,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     status_label,
+    typed, typed_dimension,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_accent, is_hover
 
@@ -71,9 +72,8 @@ def test_dimension_text_lines_and_arrows_are_drawn_and_the_text_keeps_its_size_a
     ed = editor(session)
     before, ratio = grab_canvas(window, canvas)
     assert not painter(window).dimension_boxes
-    dimension = ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, 8.0))
-    assert dimension is not None and dimension.id == "d1"
-    assert ed.set_dimension_expression("d1", "40")  # the clicks landed on whole pixels, so the measured length is not quite 40
+    # its value typed: the clicks landed on whole pixels, so the measured length is not quite 40
+    assert typed_dimension(session, "distance", ["L1.start", "L1.end"], offset=(0.0, 8.0), value="40") == "d1"
     settle(qtbot, canvas)
     dimension = ed.sketch.dimensions["d1"]
     assert painter(window).text_for(dimension) == "40"
@@ -112,14 +112,14 @@ def test_dimension_text_lines_and_arrows_are_drawn_and_the_text_keeps_its_size_a
     ed.sketch.dimensions["d1"].driven = False
     ed.sketch.dimensions["d1"].expr = "d1 * 1"
     assert painter(window).text_for(ed.sketch.dimensions["d1"]) == "fx: 40"
-    ed.sketch.dimensions["d1"].expr = "40.0"
+    ed.sketch.dimensions["d1"].expr = "40"  # as the typed step left it
     # Show Dimensions off hides text and lines
-    ed.set_option("show_dimensions", False)
+    typed(session, "sketch.option", {"option": "show_dimensions", "value": False})
     settle(qtbot, canvas)
     image, ratio = grab_canvas(window, canvas)
     assert text_pixels(image, ratio, box) == 0 and not painter(window).dimension_boxes
     assert not has_colour_near(image, ratio, quarter, is_dimension_line, radius=2)
-    ed.set_option("show_dimensions", True)
+    typed(session, "sketch.option", {"option": "show_dimensions", "value": True})
     settle(qtbot, canvas)
     assert "d1" in painter(window).dimension_boxes
 
@@ -127,8 +127,8 @@ def test_dimension_text_lines_and_arrows_are_drawn_and_the_text_keeps_its_size_a
 def test_dimension_text_is_hoverable_selectable_deletable_and_its_drag_is_one_undo_step(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
+    typed_dimension(session, "distance", ["L1.start", "L1.end"], offset=(0.0, 8.0))
     ed = editor(session)
-    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, 8.0))
     settle(qtbot, canvas)
     dof = ed.report.dof
     centre = text_centre(window, "d1")
@@ -184,10 +184,9 @@ def test_del_on_a_dimension_another_names_gives_that_one_its_value_and_says_so(w
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
     draw_lines(qtbot, canvas, session, [(-50, 25), (-10, 25)], window=window)
+    typed_dimension(session, "distance", ["L1.start", "L1.end"], offset=(0.0, 8.0), value="40")
+    typed_dimension(session, "distance", ["L2.start", "L2.end"], offset=(0.0, 8.0), value="d1")
     ed = editor(session)
-    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, 8.0))
-    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
-    assert ed.set_dimension_expression("d1", "40") and ed.set_dimension_expression("d2", "d1")
     settle(qtbot, canvas)
     assert painter(window).text_for(editor(session).sketch.dimensions["d2"]) == "fx: 40"
     named = painter(window).dimension_boxes["d2"].width()

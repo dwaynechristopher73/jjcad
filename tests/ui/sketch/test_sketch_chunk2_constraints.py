@@ -36,6 +36,7 @@ from tests.ui.sketch.conftest import (
     start_sketch_on_xy,
     status_label,
     toolbar_run,
+    typed,
 )
 
 ZIGZAG = [(-50, -10), (-30, 8), (-10, -12), (10, 6)]
@@ -123,8 +124,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     ed = editor(session)
     fixes = [c.id for c in ed.sketch.constraints.values() if c.type == "fix"]
     assert len(fixes) == 2
-    ed.sketch.add_constraint("fix", ["L2.end"])
-    ed.commit("Fix")
+    typed(session, "sketch.constraint.fix", {"refs": ["L2.end"]})
     settle(qtbot, canvas)
     ed = editor(session)
     constraints_before = list(ed.sketch.constraints)

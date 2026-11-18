@@ -26,6 +26,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     toolbar_run,
+    typed_arc, typed_point,
 )
 from tests.ui.sketch.test_chunk6b_line_press_drag import assert_clean_solve, line_through, press_drag
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
@@ -36,9 +37,8 @@ CENTRE, RADIUS, A0, A1 = (-20.0, -10.0), 20.0, 0.3, 2.4  # an arc turning left, 
 
 def arc_sketch(qtbot, canvas, session, start: float = A0, end: float = A1):
     """An arc drawn into the sketch; its middle in sketch millimetres."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_arc(CENTRE, RADIUS, start, end)  # A1
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_arc(session, CENTRE, RADIUS, start, end)  # A1
     settle(qtbot, canvas, 3)
     middle = (start + end) / 2
     return (CENTRE[0] + RADIUS * math.cos(middle), CENTRE[1] + RADIUS * math.sin(middle))
@@ -84,9 +84,7 @@ def test_shift_over_an_arc_shows_the_midpoint_marker_at_its_middle_and_the_click
 
 def test_the_midpoint_tool_puts_a_point_at_an_arc_s_middle(window, canvas, session, qtbot):
     middle = arc_sketch(qtbot, canvas, session)
-    ed = editor(session)
-    ed.sketch.add_point((25.0, -20.0), "construction")  # P1, away from the arc
-    ed.commit("Test geometry")
+    typed_point(session, (25.0, -20.0))  # P1, away from the arc
     settle(qtbot, canvas, 3)
     toolbar_run(qtbot, window, "sketch.constraint.midpoint")
     settle(qtbot, canvas)

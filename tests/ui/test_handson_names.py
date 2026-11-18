@@ -31,7 +31,7 @@ def test_the_unsaved_changes_and_over_constrained_boxes_name_their_buttons(qtbot
         return QMessageBox.StandardButton.Cancel
 
     monkeypatch.setattr(QMessageBox, "exec", answer)
-    session.mark_dirty()  # the design changed, with its line in the record of commands (the flag set by hand parted the two: item E3b's replay parity)
+    assert session.execute("solid.box", {}).ok  # the design changed by a typed step, so closing it asks (item E5f)
     monkeypatch.setattr(controller, "DIALOG_ANSWER", None)
     assert confirm_close(session) is False
     assert controller.SketchController.confirm_driven(SimpleNamespace(session=SimpleNamespace(ui=None))) is False

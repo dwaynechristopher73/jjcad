@@ -5,21 +5,23 @@ is the point; each setup checked through the state dump (API 1.11) before its pi
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from PySide6.QtCore import Qt
 
 from jjcad.api import state_dump
 from jjcad.solver.backend import ORIGIN
-from tests.ui.sketch.conftest import at, click, key, move_to, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import at, click, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed, typed_arc, typed_circle, typed_dimension, typed_line, typed_rectangle
 from tests.ui.sketch.test_sketch_chunk4_spline import draw_spline
 from tests.unit.sketch.conftest import rectangle
 
 AWAY = (-58.0, 44.0)  # the pointer's rest, clear of every view's geometry
 
 
-def finish(ed, canvas, session, qtbot, label: str = "Golden geometry") -> dict:
-    """Commit the model's geometry, rest the pointer away from it, let it paint; the state dump's sketch."""
-    ed.commit(label)
+def finish(canvas, session, qtbot) -> dict:
+    """Rest the pointer away from the geometry (each piece made by a typed step, item E5f), let it paint; the state
+    dump's sketch."""
     move_to(canvas, at(canvas, session, *AWAY))
     settle(qtbot, canvas, 3)
     return state_dump(session)["sketch"]
@@ -43,16 +45,15 @@ def test_sketch_entered_xy(golden, golden_canvas, session, qtbot):
 
 @pytest.mark.golden("sketch_feedback_colours")
 def test_sketch_feedback_colours(golden, golden_canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    s = ed.sketch
-    free = s.add_line((-45.0, 20.0), (-15.0, 32.0))
-    rectangle(s, -40.0, -25.0, 25.0, 15.0)  # partly constrained: horizontal, vertical, joined
-    circle = s.add_circle((0.0, 0.0), 6.0)  # fully constrained: its centre on the origin, a diameter
-    s.add_constraint("coincident", [f"{circle.id}.center", ORIGIN])
-    s.add_dimension("diameter", [circle.id], 12.0, dimension_id=session.document.allocate_dimension_id())
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    start_sketch_on_xy(qtbot, golden_canvas, session)
+    free = typed_line(session, (-45.0, 20.0), (-15.0, 32.0))
+    typed_rectangle(session, -40.0, -25.0, 25.0, 15.0)  # partly constrained: horizontal, vertical, joined
+    circle = typed_circle(session, (0.0, 0.0), 6.0)  # fully constrained: its centre on the origin, a diameter
+    typed(session, "sketch.constraint.coincident", {"refs": [f"{circle}.center", ORIGIN]})
+    typed_dimension(session, "diameter", [circle])
+    sketch = finish(golden_canvas, session, qtbot)
     constrained = sketch["solve"]["constrained"]
-    assert constrained[circle.id] is True and constrained[free.id] is False, constrained
+    assert constrained[circle] is True and constrained[free] is False, constrained
     golden("sketch_feedback_colours")
 
 
@@ -60,8 +61,9 @@ def test_sketch_feedback_colours(golden, golden_canvas, session, qtbot):
 def test_sketch_constraint_badges(golden, golden_canvas, session, qtbot):
     ed = start_sketch_on_xy(qtbot, golden_canvas, session)
     lines = rectangle(ed.sketch, -40.0, -20.0, 40.0, 25.0)
-    ed.sketch.add_constraint("equal", [lines[1].id, lines[3].id])
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    ed.sketch.add_constraint("equal", [lines[1].id, lines[3].id])  # an Equal the command refuses as already holding: on the model
+    ed.commit("Golden geometry")
+    sketch = finish(golden_canvas, session, qtbot)
     types = sorted(c["type"] for c in sketch["constraints"].values())
     assert types.count("horizontal") == 2 and types.count("vertical") == 2 and "equal" in types, types
     golden("sketch_constraint_badges")
@@ -69,44 +71,41 @@ def test_sketch_constraint_badges(golden, golden_canvas, session, qtbot):
 
 @pytest.mark.golden("sketch_profiles")
 def test_sketch_profiles(golden, golden_canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    rectangle(ed.sketch, -45.0, -25.0, 40.0, 30.0)
-    ed.sketch.add_circle((-30.0, -10.0), 7.0)  # a hole in the rectangle's profile
-    ed.sketch.add_circle((5.0, -15.0), 10.0)  # touching the rectangle's right side at (-5, -15): a tangent contact
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    start_sketch_on_xy(qtbot, golden_canvas, session)
+    typed_rectangle(session, -45.0, -25.0, 40.0, 30.0)
+    typed_circle(session, (-30.0, -10.0), 7.0)  # a hole in the rectangle's profile
+    typed_circle(session, (5.0, -15.0), 10.0)  # touching the rectangle's right side at (-5, -15): a tangent contact
+    sketch = finish(golden_canvas, session, qtbot)
     assert sketch["profiles"] >= 3, sketch["profiles"]
     golden("sketch_profiles")
 
 
 @pytest.mark.golden("sketch_dimensions")
 def test_sketch_dimensions(golden, golden_canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    s = ed.sketch
-    new_id = session.document.allocate_dimension_id
-    base = s.add_line((-45.0, -25.0), (-15.0, -25.0))
-    s.add_dimension("distance_x", [f"{base.id}.start", f"{base.id}.end"], 30.0, dimension_id=new_id())  # linear
-    slant = s.add_line((-45.0, 0.0), (-25.0, 15.0))
-    s.add_dimension("distance", [f"{slant.id}.start", f"{slant.id}.end"], 25.0, dimension_id=new_id())  # aligned
-    leg = s.add_line((-10.0, -25.0), (5.0, -25.0))
-    arm = s.add_line((-10.0, -25.0), (0.0, -15.0))
-    s.add_dimension("angle", [leg.id, arm.id], 45.0, dimension_id=new_id())  # angular
-    circle = s.add_circle((-30.0, 30.0), 6.0)
-    s.add_dimension("diameter", [circle.id], 12.0, dimension_id=new_id())  # Ø
-    arc = s.add_arc((10.0, 30.0), 8.0, 0.0, 2.0)
-    s.add_dimension("radius", [arc.id], 8.0, dimension_id=new_id())  # R
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    start_sketch_on_xy(qtbot, golden_canvas, session)
+    base = typed_line(session, (-45.0, -25.0), (-15.0, -25.0))
+    typed_dimension(session, "distance_x", [f"{base}.start", f"{base}.end"])  # linear, 30
+    slant = typed_line(session, (-45.0, 0.0), (-25.0, 15.0))
+    typed_dimension(session, "distance", [f"{slant}.start", f"{slant}.end"])  # aligned, 25
+    leg = typed_line(session, (-10.0, -25.0), (5.0, -25.0))
+    arm = typed_line(session, (-10.0, -25.0), (0.0, -15.0))
+    typed_dimension(session, "angle", [leg, arm])  # angular, 45
+    circle = typed_circle(session, (-30.0, 30.0), 6.0)
+    typed_dimension(session, "diameter", [circle])  # Ø 12
+    arc = typed_arc(session, (10.0, 30.0), 8.0, 0.0, 2.0)
+    typed_dimension(session, "radius", [arc])  # R 8
+    sketch = finish(golden_canvas, session, qtbot)
     assert sorted(d["type"] for d in sketch["dimensions"].values()) == ["angle", "diameter", "distance", "distance_x", "radius"]
     golden("sketch_dimensions")
 
 
 @pytest.mark.golden("sketch_driven_dimension")
 def test_sketch_driven_dimension(golden, golden_canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    lines = rectangle(ed.sketch, -40.0, -20.0, 40.0, 25.0)
-    new_id = session.document.allocate_dimension_id
-    ed.sketch.add_dimension("distance", [f"{lines[0].id}.start", f"{lines[0].id}.end"], 40.0, dimension_id=new_id())
-    ed.sketch.add_dimension("distance", [f"{lines[2].id}.start", f"{lines[2].id}.end"], 40.0, driven=True, dimension_id=new_id())  # the answer's driven one
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    start_sketch_on_xy(qtbot, golden_canvas, session)
+    lines = typed_rectangle(session, -40.0, -20.0, 40.0, 25.0)
+    typed_dimension(session, "distance", [f"{lines[0]}.start", f"{lines[0]}.end"])  # 40
+    typed_dimension(session, "distance", [f"{lines[2]}.start", f"{lines[2]}.end"], driven=True)  # the answer's driven one
+    sketch = finish(golden_canvas, session, qtbot)
     assert sorted(d["driven"] for d in sketch["dimensions"].values()) == [False, True]
     golden("sketch_driven_dimension")
 
@@ -114,11 +113,15 @@ def test_sketch_driven_dimension(golden, golden_canvas, session, qtbot):
 @pytest.mark.golden("sketch_curves")
 def test_sketch_curves(golden, golden_canvas, golden_window, session, qtbot):
     ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    s = ed.sketch
     for i, (start, end) in enumerate(((0.0, 1.6), (0.5, 2.6), (3.2, 5.6))):  # three arcs
-        s.add_arc((-45.0 + 15.0 * i, 34.0), 5.0, start, end)
-    s.add_ellipse((25.0, -30.0), 12.0, 5.0, 0.3)
-    ed.commit("Golden geometry")
+        typed_arc(session, (-45.0 + 15.0 * i, 34.0), 5.0, start, end)
+    # the ellipse add_ellipse((25, -30), 12, 5, 0.3) makes: its centre, its major axis's end, its minor axis's end
+    axis, minor = (math.cos(0.3), math.sin(0.3)), (-math.sin(0.3), math.cos(0.3))
+    ends = [[25.0 + 12.0 * axis[0], -30.0 + 12.0 * axis[1]], [25.0 + 5.0 * minor[0], -30.0 + 5.0 * minor[1]]]
+    made = typed(session, "sketch.ellipse", {"points": [{"at": [25.0, -30.0]}, {"at": ends[0]}, {"at": ends[1]}]})["added"]
+    axes = [eid for eid in made if ed.sketch.entities[eid].type != "ellipse"]
+    if axes:  # its axes and their points, which the golden of the bare ellipse does not hold
+        typed(session, "edit.delete", {"items": axes})
     settle(qtbot, golden_canvas)
     canvas, window = golden_canvas, golden_window
     toolbar_run(qtbot, window, "sketch.polygon")  # a hexagon by the Polygon tool
@@ -135,7 +138,7 @@ def test_sketch_curves(golden, golden_canvas, golden_window, session, qtbot):
     draw_spline(window, canvas, session, qtbot, [(0.0, 5.0), (12.5, 20.0), (25.0, 7.5), (40.0, 22.5)])
     spline = next(e for e in ed.sketch.entities.values() if e.type == "spline")
     ed.toggle_comb(spline.id)  # Toggle Curvature Display
-    sketch = finish(ed, canvas, session, qtbot)
+    sketch = finish(canvas, session, qtbot)
     found = counts(sketch)
     assert found.get("arc", 0) >= 5 and found.get("ellipse") == 1 and found.get("spline") == 1 and found.get("line", 0) >= 8, found
     golden("sketch_curves")
@@ -143,8 +146,8 @@ def test_sketch_curves(golden, golden_canvas, golden_window, session, qtbot):
 
 @pytest.mark.golden("sketch_text")
 def test_sketch_text(golden, golden_canvas, session, qtbot):
-    ed = start_sketch_on_xy(qtbot, golden_canvas, session)
-    ed.sketch.add_text((-45.0, -10.0), (5.0, 2.0), "JJ CAD")
-    sketch = finish(ed, golden_canvas, session, qtbot)
+    start_sketch_on_xy(qtbot, golden_canvas, session)
+    typed(session, "sketch.text", {"points": [{"at": [-45.0, -10.0]}, {"at": [5.0, 2.0]}], "text": "JJ CAD", "height": "5"})
+    sketch = finish(golden_canvas, session, qtbot)
     assert counts(sketch) == {"text": 1}
     golden("sketch_text")

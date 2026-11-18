@@ -93,6 +93,7 @@ def test_determined_curve_goes_neutral_and_the_browser_shows_the_padlock(window,
     free_icon = icon_pixels(window, browser, browser.sketch_item("Sketch1"))
     assert free_icon  # the quarter-circle glyph is drawn
     # join the line's ends to two fixed points: the line is determined without being fixed itself
+    # on the model: the Point command refuses a point where one is already (the line's ends), item E5f
     p1 = ed.sketch.add_point((-40, -10))
     p2 = ed.sketch.add_point((-10, 5))
     ed.sketch.add_constraint("fix", [p1.id])

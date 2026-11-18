@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 
-from tests.ui.sketch.conftest import at, editor, grab_canvas, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, editor, grab_canvas, key, move_to, settle, start_sketch_on_xy, typed_line
 
 
 def drawn_centre(image, x: int, y: int, along_x: bool) -> float:
@@ -29,12 +29,11 @@ def test_trims_highlight_stands_on_the_piece_it_would_remove(window, canvas, ses
     """A level line crossed by an upright one, and an upright line crossed by a level one. Trim, the cursor on a piece:
     the highlight's stroke is centred where the line's own stroke is, up and down for the level line and left and right
     for the upright one, to within three quarters of a pixel (it stood a pixel and a half above the level line)."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
-    ed.sketch.add_line((10.0, 12.0), (50.0, 12.0))  # level
-    ed.sketch.add_line((30.0, 2.0), (30.0, 22.0))  # crosses it at (30, 12)
-    ed.sketch.add_line((-30.0, -20.0), (-30.0, 20.0))  # upright
-    ed.sketch.add_line((-40.0, 0.0), (-20.0, 0.0))  # crosses it at (-30, 0)
-    ed.commit("Test geometry")
+    start_sketch_on_xy(qtbot, canvas, session)
+    typed_line(session, (10.0, 12.0), (50.0, 12.0))  # level
+    typed_line(session, (30.0, 2.0), (30.0, 22.0))  # crosses it at (30, 12)
+    typed_line(session, (-30.0, -20.0), (-30.0, 20.0))  # upright
+    typed_line(session, (-40.0, 0.0), (-20.0, 0.0))  # crosses it at (-30, 0)
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_T)
     assert editor(session).tool_id == "trim"
