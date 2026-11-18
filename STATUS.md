@@ -326,7 +326,7 @@ Build session PP17 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E5f: Insert, Export, the view commands and the comb typed; examples; the counted list empty | `32f29e6` | the unit suite: 2594 passed and two fixed before the commit; the dialog UI tests 148 passed; quick: 2742 passed in 936.96 s | 933 (44282828371), attempt 1, green, 2622 passed in 541.43 s, ui skipped |
 | E5f: the guard on edits outside execute; a new design replayed from its start; S99 to S105 | `2277d9c` | the UI suite writing the lists: 773 passed, 2 failed (both fixed before the commit); quick: 2872 passed in 1055.09 s | 934 (44288463010), attempt 1, green, 2624 passed in 539.69 s, ui skipped |
 | E5f: the shared test setups typed; 589 compared, 85 listed | `c50b6de` | the changed UI files with the lists' update: 134 passed, 3 failed (put back before the commit); quick: 2867 passed in 1114.91 s | 935 (44292956516), attempt 1, green, 2624 passed in 579.66 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`); quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `f35716b` | full on its tree before the report's copy (`.gate/records`, tree `8596aa7`): 3399 passed in 1121.55 s; quick on the closing tree: 13 passed in 11.12 s (session PP18's setup) | 936 (44297826701), attempt 1, green, 3381 passed (headless 2624 in 370.06 s, ui 757: shard 1 254 in 722.23 s, shard 2 254 in 691.82 s, shard 3 249 in 691.53 s), read by session PP18 with `tools/run_count.py` |
 
 ## Next step
 

@@ -487,6 +487,8 @@ Added 2026-11-15 (session PP3's S27): where a hands-on script undoes and draws a
 
 **Depends on.** E5e.
 
+Amended 2026-11-18 (decision 346): the item passes with only reasoned tests left on `tests/ui/untyped_steps.txt`, each with its reason in one line.
+
 ### E20. Files that fail, and properties below the window (route F)
 
 **ITEM E20:** The DXF and SVG importers each have a fuzz test whose crashing files are kept and replayed; save and autosave leave the old file or the new one under every injected failure; a property holds over the typed create operations; the core's assertions are counted.
