@@ -129,7 +129,7 @@ What they do, with the evidence:
 
 #### Command search (`help.search`)
 
-- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:495`).
+- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:497`).
 - Reached from: key S.
 - Not repeated by Repeat Last.
 - Tooltip: Find and run a command by typing its name

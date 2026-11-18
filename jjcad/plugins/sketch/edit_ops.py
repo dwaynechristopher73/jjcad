@@ -112,8 +112,26 @@ def _point(given: Any, name: str) -> tuple[float, float]:
 
 def _known(sketch: Any, item: str) -> None:
     """``handle.gone`` for a name the sketch does not hold: an entity, a point of one, or a spline's handle end."""
-    owner = item.split("#", 1)[0] if "#" in item else item
-    if owner in sketch.entities or sketch.is_origin(item) or ("#" not in item and sketch.is_point_ref(item)):
+    from jjcad.core.sketch.curve_types import handle_of
+
+    if "#" in item:  # a handle end: the spline's own, as the window shows it (the review's major 2)
+        owner, name = item.split("#", 1)
+        spline = sketch.entities.get(owner)
+        fit = name[1:-1] if name.startswith("f") and len(name) > 2 else ""
+        if spline is not None and spline.type == "spline" and (not fit or (fit.isdigit() and int(fit) < len(spline.params))):
+            if handle_of(spline, name) is not None:
+                return
+        raise coded(
+            SketchError(f"There is no handle {item} to drag: a selected spline's handle ends are its own (S1#t0)"), "handle.gone", params=("item",), ids=(item,)
+        )
+    if item in sketch.dimensions or item in sketch.constraints:
+        raise coded(
+            SketchError(f"{item} cannot be dragged here: drag geometry or a point (a dimension's text moves by sketch.dimension.move)"),
+            "command.params.invalid",
+            params=("item",),
+            ids=(item,),
+        )
+    if item in sketch.entities or sketch.is_origin(item) or sketch.is_point_ref(item):
         return
     raise coded(SketchError(f"There is nothing called {item} in this sketch to drag"), "handle.gone", params=("item",), ids=(item,))
 
@@ -129,9 +147,10 @@ def execute_drag(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     scale = float(params["scale"]) if params.get("scale") is not None else None
     join = bool(params.get("join", True))
     live = editor.drag
-    # the window's drag in progress, its path the one given: its solves are made already, as a replay would make them
-    taken = live is not None and live.item == item and tuple(live.start) == start and list(editor.drag_path) == path
-    _working_copy_way_back(ctx.session, editor)
+    # the window's drag in progress, on the working copy as it stands and its path the one given: its solves are made
+    # already, as a replay would make them (a copy read again under it, an undo with the button held, is not: the review)
+    taken = live is not None and live.sketch is editor.sketch and live.item == item and tuple(live.start) == start and list(editor.drag_path) == path
+    _working_copy_way_back(ctx.session, editor, keep_drag=True)
     if not taken:
         if live is not None:
             editor.cancel_drag()

@@ -208,11 +208,15 @@ def place_of(sketch: Any, value: dict[str, Any], name: str) -> tuple[Point2, Sna
     return point, None
 
 
-def _working_copy_way_back(session: Session, editor: Any) -> None:
+def _working_copy_way_back(session: Session, editor: Any, keep_drag: bool = False) -> None:
     """The working copy is no undo step's: a transaction taken back (a preview, a failed batch) reads it again from the
     sketch's params, which the rollback has put back with the design's id counters, so the open sketch shows nothing
     the transaction made and numbers on from where the design stands; the sketch's message is put back with it (the
-    E5b review's notes)."""
+    E5b review's notes). A drag held while another edit starts (X or a right-click entry with the button down) is
+    dropped first, its motion with it: the edit is made on the design as its record holds it, which no drag's motion is
+    part of (item E5e's review, major 1); ``sketch.drag`` itself keeps it (``keep_drag``)."""
+    if not keep_drag:
+        editor.cancel_drag()
     message, words = editor.message, editor.tool_words
 
     def put_back() -> None:

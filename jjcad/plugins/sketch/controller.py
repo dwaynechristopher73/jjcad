@@ -380,6 +380,11 @@ class SketchSelect:
         drag = editor.drag
         if drag is None:
             return
+        if drag.sketch is not editor.sketch:
+            # the working copy was read again under the drag (Ctrl+Z with the button down): the release writes nothing,
+            # as F24 had it, and nothing is recorded, so the record replays to what the window shows (the E5e review)
+            editor.cancel_drag()
+            return
         params: dict = {
             "item": drag.item,
             "start": [float(drag.start[0]), float(drag.start[1])],

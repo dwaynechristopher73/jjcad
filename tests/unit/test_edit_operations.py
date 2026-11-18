@@ -61,6 +61,9 @@ def test_a_drag_in_progress_is_finished_as_its_path_run_with_no_window_makes_it(
     for place in places:
         editor.drag_to(place, 0.25, False)
     assert editor.drag_path == places and editor.drag_scale == 0.25 and editor.drag_ctrl is False
+    solves: list = []
+    real_drag_to = editor.drag_to
+    editor.drag_to = lambda *args, **kwargs: (solves.append(args), real_drag_to(*args, **kwargs))[1]
     params = {
         "item": f"{line}.end",
         "start": [10.0, 0.0],
@@ -69,12 +72,51 @@ def test_a_drag_in_progress_is_finished_as_its_path_run_with_no_window_makes_it(
         "join": not editor.drag_ctrl,
     }
     assert session.execute("sketch.drag", params).ok and editor.drag is None
+    assert solves == [], "the drag in progress was solved again (S93: its solves are made already)"
+    del editor.drag_to
     fresh = Session(session.registry)
     assert fresh.execute("sketch.create", {"plane": "XY"}).ok
     _line(fresh, (0, 0), (10, 0))
     assert fresh.execute("sketch.drag", params).ok
     assert fresh.active_sketch.sketch.to_params() == editor.sketch.to_params()
     assert _end(session, f"{line}.end") == pytest.approx((14.0, 6.5))
+
+
+def test_a_drag_whose_sketch_an_undo_replaced_is_replayed_on_the_sketch_as_it_stands(session):
+    """The review's major 1: an undo while the button is held reads the working copy again under the drag; a drag in
+    progress on the old copy is not the one the record gives, so ``sketch.drag`` replays the path on the sketch as it
+    stands and the record run with no window gives the same sketch."""
+    first, second = _line(session, (0, 0), (10, 0)), _line(session, (20, 0), (30, 0))
+    editor = session.active_sketch
+    editor.begin_drag(f"{first}.end", (10.0, 0.0))
+    editor.drag_to((12.0, 2.0), 0.25, False)
+    assert session.execute("edit.undo").ok and second not in editor.sketch.entities
+    editor.drag_to((15.0, 5.0), 0.25, False)
+    params = {"item": f"{first}.end", "start": [10.0, 0.0], "path": [list(p) for p in editor.drag_path], "scale": 0.25}
+    assert session.execute("sketch.drag", params).ok
+    fresh = Session(session.registry)  # the record: the two lines, the undo, the drag
+    assert fresh.execute("sketch.create", {"plane": "XY"}).ok
+    _line(fresh, (0, 0), (10, 0)), _line(fresh, (20, 0), (30, 0))
+    assert fresh.execute("edit.undo").ok and fresh.execute("sketch.drag", params).ok
+    assert fresh.active_sketch.sketch.to_params() == editor.sketch.to_params()
+    assert _end(session, f"{first}.end") == pytest.approx((15.0, 5.0))
+
+
+def test_an_edit_made_while_a_drag_is_held_drops_the_drag_s_motion_so_its_record_replays(session):
+    """The review's major 1, its other half: a key's edit (X, Delete) while the button is held edits the design as its
+    record has it; the drag's motion, which no record holds, goes."""
+    line, other = _line(session, (0, 0), (10, 0)), _line(session, (0, 20), (10, 20))
+    editor = session.active_sketch
+    for command, params in (("sketch.toggle_construction", {"items": [line]}), ("edit.delete", {"items": [other]})):
+        editor.begin_drag(f"{line}.end", (10.0, 0.0))
+        editor.drag_to((12.0, 2.0), 0.25, False)
+        assert session.execute(command, params).ok
+        assert editor.drag is None and _end(session, f"{line}.end") == pytest.approx((10.0, 0.0)), command
+    fresh = Session(session.registry)
+    assert fresh.execute("sketch.create", {"plane": "XY"}).ok
+    _line(fresh, (0, 0), (10, 0)), _line(fresh, (0, 20), (10, 20))
+    assert fresh.execute("sketch.toggle_construction", {"items": [line]}).ok and fresh.execute("edit.delete", {"items": [other]}).ok
+    assert fresh.active_sketch.sketch.to_params() == editor.sketch.to_params()
 
 
 def test_a_point_let_go_near_another_is_joined_at_the_zoom_given_and_not_with_join_false(session):
@@ -102,6 +144,40 @@ def test_a_drag_that_cannot_be_made_is_refused_with_its_code_and_leaves_the_sket
     result = session.execute("sketch.drag", params)
     assert not result.ok and result.error.code == code, result.error
     assert session.active_sketch.sketch.to_params() == before
+
+
+def test_a_handle_or_a_name_the_sketch_cannot_drag_is_refused_with_a_code_never_a_fault(session):
+    """The review's major 2: a handle name the spline does not have, or on what is not a spline, is ``handle.gone``,
+    and a dimension or a constraint is no geometry to drag; none ends as JJ CAD's own fault."""
+    _line(session, (0, 0), (10, 0))
+    spline = session.execute("sketch.spline", {"points": [{"at": [0.0, 20.0]}, {"at": [10.0, 26.0]}, {"at": [20.0, 21.0]}, {"at": [30.0, 28.0]}]})
+    assert spline.ok, spline.error
+    spline_id = next(e for e in spline.value["added"] if e.startswith("S"))
+    start = list(session.active_sketch.sketch.point(f"{spline_id}.p0"))
+    for item, code in (("L1#t0", "handle.gone"), (f"{spline_id}#k0", "handle.gone"), (f"{spline_id}#f9b", "handle.gone"), (f"{spline_id}#zz", "handle.gone")):
+        result = session.execute("sketch.drag", {"item": item, "start": start, "path": [[start[0] + 1.0, start[1] + 1.0]]})
+        assert not result.ok and result.error.code == code, (item, result.error)
+    dimension = session.execute("sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]})
+    assert dimension.ok, dimension.error
+    result = session.execute("sketch.drag", {"item": dimension.value["dimension"], "start": [5.0, 0.0], "path": [[5.0, 3.0]]})
+    assert not result.ok and result.error.code == "command.params.invalid" and "cannot be dragged" in result.error.message, result.error
+    moved = session.execute("sketch.drag", {"item": f"{spline_id}#t0", "start": start, "path": [[start[0] + 1.0, start[1] + 2.0]]})
+    assert moved.ok, moved.error
+
+
+def test_a_line_s_end_let_go_on_its_own_start_is_refused_as_a_solve_that_will_not_take_it(session):
+    line = _line(session, (0, 0), (10, 0))
+    before = session.active_sketch.sketch.to_params()
+    result = session.execute("sketch.drag", {"item": f"{line}.end", "start": [10.0, 0.0], "path": [[5.0, 0.0], [0.1, 0.0]], "scale": 0.5})
+    assert not result.ok and result.error.code == "sketch.edit.unsolved" and "joined" in result.error.message, result.error
+    assert session.active_sketch.sketch.to_params() == before
+
+
+def test_the_palette_keys_the_option_command_takes_are_the_palette_s_own():
+    from jjcad.plugins.sketch import PALETTE_OPTIONS
+    from jjcad.plugins.sketch.edit_ops import PALETTE_KEYS
+
+    assert PALETTE_KEYS == [key for key, _label, _tip in PALETTE_OPTIONS]
 
 
 def test_the_linetype_converts_the_entities_given_in_one_step_and_sets_new_geometry_s(session):

@@ -471,6 +471,8 @@ def execute_delete(ctx, params: dict) -> dict:
     for item in items:
         if not editor.is_selectable(item):
             raise coded(SketchError(f"There is nothing called {item} in this sketch"), "handle.gone", params=("items",), ids=(item,))
+    editor.cancel_drag()  # a drag held while Delete is pressed goes, its motion with it: no record holds it (item E5e's review)
+    sketch = editor.sketch
     message, words = editor.message, editor.tool_words
 
     def put_back() -> None:  # the working copy is no undo step's: a transaction taken back reads it again (item E5b)

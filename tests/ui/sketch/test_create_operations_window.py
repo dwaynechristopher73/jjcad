@@ -154,3 +154,36 @@ def test_a_drag_let_go_in_the_window_gives_the_state_its_record_gives_with_no_wi
         result = headless.execute(line["command"], line["params"])
         assert result.ok, result.error
     assert sketch_state(headless) == window_state
+
+
+def test_a_drag_whose_sketch_an_undo_replaced_writes_nothing_at_its_release_and_records_nothing(window, canvas, session, qtbot):
+    """The E5e review's major 1, the window's side: Ctrl+Z with the button down reads the working copy again under the
+    drag; the release writes nothing (F24) and records no drag, so the record replays to what the window shows."""
+    session.new_document()
+    start_sketch_on_xy(qtbot, canvas, session)
+    for y in (-100, 100):
+        key(qtbot, window, Qt.Key.Key_L)
+        click(qtbot, canvas, at(canvas, session, -300, y))
+        click(qtbot, canvas, at(canvas, session, 300, y))
+        key(qtbot, window, Qt.Key.Key_Escape)
+        settle(qtbot, canvas)
+    end = session.active_sketch.sketch.entities["L1"].end
+    undone: list[bool] = []
+
+    def undo_once(_point) -> None:
+        if not undone:
+            undone.append(True)
+            key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+
+    drag(qtbot, canvas, at(canvas, session, 300, -100), at(canvas, session, 200, 150), steps=6, mid=undo_once)
+    settle(qtbot, canvas)
+    sketch = session.active_sketch.sketch
+    assert list(sketch.entities) == ["L1"] and sketch.entities["L1"].end == pytest.approx(end), sketch.entities
+    lines = [line for line in session.journal.lines() if str(line.get("command", "")).startswith(("sketch.", "edit.")) and line.get("command") != "sketch.create"]
+    assert [line["command"] for line in lines] == ["sketch.line", "sketch.line", "edit.undo"], lines
+    headless = Session(session.registry)
+    assert headless.execute("sketch.create", {"plane": "XY"}).ok
+    for line in lines:
+        result = headless.execute(line["command"], line.get("params") or {})
+        assert result.ok, result.error
+    assert sketch_state(headless) == sketch_state(session)
