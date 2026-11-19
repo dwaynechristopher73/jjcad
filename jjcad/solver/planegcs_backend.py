@@ -69,7 +69,11 @@ from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S,
 
 CURVE_KINDS = ("line", "circle", "arc", "ellipse", "ellipse_arc", "spline", "bspline")
 MIRRORED_KINDS = ("ellipse", "ellipse_arc", "spline", "bspline", "text")  # Symmetry's forms for Mirror's copies (chunk 5 item 6)
-SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
+SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency, where no edge form exists
+# the pairs of curve kinds a tangent can hold as the curves grazing with no shared point (``_distance_tangent``)
+EDGE_TANGENT_KINDS = frozenset(
+    frozenset(pair) for pair in (("line", "arc"), ("line", "circle"), ("arc", "arc"), ("circle", "circle"), ("circle", "arc"), ("line", "ellipse"), ("line", "ellipse_arc"))
+)
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
 
@@ -969,10 +973,13 @@ class PlaneGCSBackend:
             else:
                 (x0, y0), (x1, y1) = s.get_point(cur_pid), s.get_point(nxt_pid)
                 leg_angle = math.atan2(y1 - y0, x1 - x0)
-                phi_leg = s.add_param(leg_angle)
-                self._internal_params.append(phi_leg)
                 turn = leg_angle - float(s.get_param(phi[which]))
                 turn = (turn + math.pi) % (2 * math.pi) - math.pi
+                # the leg's angle starts where its turn from the line puts it, never at its own atan2: the two can
+                # differ by a whole turn (a line along minus x reads pi, a leg a hair below it -pi), and the difference
+                # equation below then starts 2 pi out (the random-order run's seed 187655, session PP19)
+                phi_leg = s.add_param(float(s.get_param(phi[which])) + turn)
+                self._internal_params.append(phi_leg)
                 tags += [s.p2p_distance(cur_pid, nxt_pid, self._constant(abs(amount)), driving=driving),
                          s.p2p_angle(cur_pid, nxt_pid, phi_leg, driving=driving),
                          s.difference(phi[which], phi_leg, self._constant(turn), driving=driving)]
@@ -1392,10 +1399,10 @@ class PlaneGCSBackend:
         return [self._sketch.l2l_angle(l1, l2, self._value_param(cid, value, driving), driving=driving)]
 
     # -- tangency -------------------------------------------------------------
-    def _shared_point(self, a: str, b: str) -> str | None:
+    def _shared_point(self, a: str, b: str, touching: bool = True) -> str | None:
         """A point of curve ``a`` that is joined to a point of curve ``b`` by a
-        coincident constraint, or lies on top of one; None when the curves
-        share no point."""
+        coincident constraint, or (with ``touching``) lies on top of one; None
+        when the curves share no point."""
         groups = self._coincidence_groups()
         points_a, points_b = self._curve_points(a), self._curve_points(b)
         for point_ref, curve in self._points_on_curves:
@@ -1412,6 +1419,8 @@ class PlaneGCSBackend:
                     continue
                 if groups.get(pa) is not None and groups.get(pa) == groups.get(pb):
                     return pa
+        if not touching:
+            return None
         for pa in points_a:
             if pa.endswith(".center"):
                 continue
@@ -1450,7 +1459,11 @@ class PlaneGCSBackend:
         for cid, refs, driving in pending:
             a, b = refs
             (ka, sa), (kb, sb) = self._curve(a), self._curve(b)
-            shared = self._shared_point(a, b)
+            # at a joint, the tangent is at the joint; ends that only touch are no joint: nothing keeps them together,
+            # so the curves graze where their kinds have that form (a tangent held as an angle at a point that only
+            # touches let the solve part the curves, the line off the arc's circle, and the read-back, the ends apart
+            # by then, held them grazing, which that geometry did not meet: the random-order run's seed 187728)
+            shared = self._shared_point(a, b, touching=frozenset((ka, kb)) not in EDGE_TANGENT_KINDS)
             if shared is not None:
                 angle = self._sketch.calculate_angle_via_point(sa, sb, self._point_id(shared))
                 snapped = 0.0 if abs(angle) < math.pi / 2 else math.pi

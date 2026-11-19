@@ -512,6 +512,19 @@ class Sequence:
             raise StepFailed(f"seed {self.seed}: the reloaded sketch regenerates differently at {moved[:6]}")
 
 
+FOUND = (187655, 187728)  # seeds a deep random-order run found a fault with, each run whole here once its fault is fixed
+
+
+@pytest.mark.usefixtures("sketch_registry")
+@pytest.mark.parametrize("seed", FOUND)
+def test_the_seeds_the_deep_run_found_faults_with_run_clean(seed, tmp_path):
+    # session PP19, item E5f's deep step, the block 187613 to 187812: 187655's step 17, an Offset caught by the commit
+    # safety net (the read-back failed on a pattern leg's angle a whole turn from its line's); 187728's step 25, an
+    # Extend that left the working copy unsolved (a fillet's Tangent kept after its joint was deleted, held at ends
+    # that only touched)
+    Sequence(seed, tmp_path).run()
+
+
 @pytest.mark.usefixtures("sketch_registry")
 def test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same(tmp_path):
     # each seed run twice and timed each time, the faster kept (decision 168): the sum of the faster runs is judged,

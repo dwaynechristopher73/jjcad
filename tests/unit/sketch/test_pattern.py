@@ -11,6 +11,7 @@ the real window are ``tests/ui/sketch/test_sketch_chunk5_pattern.py``'s."""
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import time
@@ -246,6 +247,24 @@ def test_direction_2_is_perpendicular_to_a_picked_direction_1_line_and_a_negativ
     editor2, _s2 = make(circle_sketch())
     assert editor2.pattern("rectangular", ["C1"], rect(3, 1, -20.0, 0.0)), editor2.message
     assert centres(editor2.sketch, the_pattern(editor2.sketch)) == {(1, 0): (-10.0, 5.0), (2, 0): (-30.0, 5.0)}  # decision 31 (U62)
+
+
+@pytest.mark.parametrize("hair", [-5e-13, 5e-13])
+def test_a_rectangular_patterns_leg_angles_start_where_their_turn_puts_them_on_a_line_pointing_the_minus_x_way(hair):
+    # the random-order run's seed 187655 (session PP19, item E5f's deep step): a Direction 1 line along minus x reads
+    # pi; a copy a hair below it gives its leg -pi. The leg's angle started at its own atan2 while its fixed turn from
+    # the line was wrapped to (-pi, pi], so the two stood 2 pi apart at the load: a solved sketch read back from its
+    # params did not solve again and the commit safety net refused the next edit (an Offset)
+    editor, _session = make(circle_sketch())
+    editor.sketch.add_line((10.0, 0.0), (-10.0, 0.0))  # L1, along minus x: its angle is pi
+    assert editor.pattern("rectangular", ["C1"], rect(3, 2, 20.0, 8.0, line1="L1", sym1=True)), editor.message
+    sketch = Sketch.from_params(editor.sketch.to_params())
+    for _index, ids in members(the_pattern(sketch))[1]:
+        copy = sketch.entities[ids[0]]
+        sketch.entities[ids[0]] = dataclasses.replace(copy, center=(copy.center[0], copy.center[1] + hair))
+    backend = build_backend(sketch)
+    worst = backend.worst_residual()
+    assert worst < 1e-9, f"the pattern's equations at its load: the worst error is {worst} (2 pi is a leg's angle a whole turn from its line's)"
 
 
 def test_a_seed_point_on_the_centre_is_joined_to_its_copies_points_there_and_the_origin_is_accepted_as_the_centre():

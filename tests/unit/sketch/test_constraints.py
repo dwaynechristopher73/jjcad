@@ -399,3 +399,28 @@ def test_fix_items_fixes_a_whole_selection_in_one_commit_and_unfixes_it_again(sk
     assert editor.region_ids, "the sketch has a profile to offer"
     with pytest.raises(Exception, match="Select sketch geometry to fix"):
         editor.fix_items([editor.profile_item(0)])  # a real profile's name: Fix takes geometry, never a profile (E2's review)
+
+
+def test_a_tangent_between_ends_that_touch_unjoined_keeps_the_line_grazing_the_arc():
+    # the random-order run's seed 187728 (session PP19, item E5f's deep step): a fillet's joint deleted, its Tangent
+    # stayed. Ends that only touch were taken as one point and the Tangent held as an angle at it, which keeps no
+    # contact: the solve left the line off the arc's circle, and the read-back, the ends apart by then, held it as the
+    # curves grazing, which that geometry did not meet (the working copy then could not solve). A Tangent with no joint
+    # is the curves grazing (reference section 9, the Tangent row: "circle grazed by a slanted line")
+    for joined in (False, True):
+        sketch = Sketch()
+        sketch.add_arc((0.0, 0.0), 5.0, math.pi / 2, math.pi)  # A1, its start at (0, 5)
+        sketch.add_line((0.0, 5.0), (10.0, 5.0))  # L1, its start on the arc's start: touching
+        sketch.add_constraint("fix", ["A1"])
+        sketch.add_constraint("tangent", ["L1", "A1"])
+        if joined:  # joined, the Tangent is at the joint and the joint holds the line's end on the arc
+            sketch.add_constraint("coincident", ["L1.start", "A1.start"])
+        else:  # the touching end pulled 2 mm along the line: only the line's grazing the circle keeps it tangent
+            sketch.add_dimension("distance_x", ["A1.center", "L1.start"], 2.0)
+        report = solve_sketch(sketch)
+        assert report.status == "ok", report.message
+        (x0, y0), (x1, y1) = sketch.entities["L1"].start, sketch.entities["L1"].end
+        distance = abs((x1 - x0) * y0 - (y1 - y0) * x0) / math.hypot(x1 - x0, y1 - y0)  # the arc's centre to the line
+        assert distance == pytest.approx(5.0, abs=1e-6), f"{'joined' if joined else 'touching'}: the line stands {distance} mm from the arc's centre, not on its circle"
+        again = solve_sketch(Sketch.from_params(sketch.to_params()), write=False)  # and its params solve again
+        assert again.status == "ok", again.message
