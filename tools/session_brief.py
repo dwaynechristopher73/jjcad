@@ -201,6 +201,7 @@ ROADMAP = Path("ROADMAP.md")
 KB_INDEX = Path("docs") / "kb" / "INDEX.md"
 TRICKY = Path("docs") / "kb" / "07-tricky-code-solutions.md"
 READ_FIRST_OUT = Path(".gate") / "read-first.md"
+READ_FIRST_END = "END OF THE READ FIRST LIST"  # the list's last line: a Read that stops short of it was cut
 _HANDOFF_HEADING = re.compile(r"^## .* hand-off \(\d{4}-\d{2}-\d{2}\)\s*$")
 
 
@@ -278,8 +279,13 @@ def read_first_parts(repo: Path, item_ids: list[str] | None = None) -> list[str]
         if keep:
             kept.append(line)
     parts.append(f"## ROADMAP.md, {phase or 'the current phase'}: its tests and pass criteria (decision 151)\n\n" + ("\n".join(kept) or "(not found)") + "\n")
-    parts.append(f"## {KB_INDEX.as_posix()}, whole\n\n" + (repo / KB_INDEX).read_text(encoding="utf-8").strip() + "\n")
-    parts.append(f"## {TRICKY.as_posix()}, whole (its index: read before writing code)\n\n" + (repo / TRICKY).read_text(encoding="utf-8").strip() + "\n")
+    # the two KB files are named, not copied: each is read whole with a Read of its own, so neither this list nor they
+    # pass the Read tool's cap of 25,000 tokens (M-R4's round 2: the list with them was 56,516 characters, near the cap)
+    parts.append(
+        "## The KB, read beside this list\n\n"
+        f"Read `{KB_INDEX.as_posix()}` and `{TRICKY.as_posix()}` (the tricky-code index: read before writing code), each whole, one Read each.\n"
+    )
+    parts.append(READ_FIRST_END + "\n")
     return parts
 
 
@@ -291,15 +297,21 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if "--read-first" in args:
         repo = repo or Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO)
+        out = repo / READ_FIRST_OUT
+        out.unlink(missing_ok=True)  # an earlier run's list goes first: a failure here leaves none to be read as today's
         parts = read_first_parts(repo, [a for a in args if not a.startswith("--")])
         text = "\n".join(parts)
-        out = repo / READ_FIRST_OUT
         out.parent.mkdir(exist_ok=True)
         out.write_text(text, encoding="utf-8")
         # the list is kept, not printed: a command's output reaches a session cut at 30,000 characters, which would
         # cut the tricky-code index, printed last (M-R4's review, blocker 1); the session reads the file whole
-        sizes = [f"  {len(part):>6} {part.splitlines()[0].removeprefix('## ')}" for part in parts[1:]]
-        print(f"The Read first list, {len(text)} characters, is in {READ_FIRST_OUT.as_posix()}: read that file whole (one Read). Its parts:", *sizes, sep="\n")
+        sizes = [f"  {len(part):>6} {part.splitlines()[0].removeprefix('## ')}" for part in parts[1:-2]]
+        print(
+            f"The Read first list, {len(text)} characters, is in {READ_FIRST_OUT.as_posix()}: read it whole, to its last line "
+            f'"{READ_FIRST_END}"; then read {KB_INDEX.as_posix()} and {TRICKY.as_posix()}, each whole, one Read each. The list\'s parts:',
+            *sizes,
+            sep="\n",
+        )
         return 0
     as_hook = "--hook" in args
     try:

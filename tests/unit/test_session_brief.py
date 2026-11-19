@@ -217,8 +217,11 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_py
     assert "Could not read tools/stream.py where" not in context, context
 
 
-READ_FIRST_BUDGET = 75_000  # characters: item M-R4 (decisions 325, 340), the Read first list at a session's setup
-WHOLE = ("docs/decisions/queue.md", "docs/progress/handoff.md", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md")
+READ_CAP = 55_000  # characters: the Read tool returns only the head of a file past 25,000 tokens, about 60,000 characters
+# at the 2.36 characters a token measured on the list (M-R4's round 2); the list and each file it names stay under this
+READ_FIRST_BUDGET = 40_000  # characters: item M-R4 (decisions 325, 340), the list itself, the two KB files read beside it
+KB_FILES = ("docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md")
+WHOLE = ("docs/decisions/queue.md", "docs/progress/handoff.md", *KB_FILES)
 TRAP = "a trap line of the tricky-code index\n" * 1100  # about 40,000 characters: past the 30,000 a command's output may carry
 
 
@@ -226,7 +229,8 @@ def made_repo(tmp_path: Path) -> Path:
     """A repository holding only what the Read first list reads, each part with text inside it and text beside it."""
     files = {
         "STATUS.md": "# JJ CAD status\n\n## Build session X1 hand-off (2026-01-01)\n\nthe older section\n\n"
-        "## Build session X2 hand-off (2026-01-02)\n\nthe last section\n\n| a | b |\n|---|---|\n\n## Next step\n\nthe next step\n",
+        "## Build session X2 hand-off (2026-01-02)\n\nthe last section\n\n| a | b |\n|---|---|\n\n"
+        "## Moved at session X2's hand-off: old notes\n\nthe moved notes\n\n## Next step\n\nthe next step\n",
         "docs/progress/handoff.md": "".join(f"note line {n:02d}\n\n" for n in range(1, 15)),
         "docs/progress/items.json": json.dumps({"items": [
             {"id": "X1", "chunk": "phase-2-5", "spec": "docs/specs/phase-2-5.md#x1", "status": "in-progress"},
@@ -249,44 +253,54 @@ def made_repo(tmp_path: Path) -> Path:
 
 
 def test_the_read_first_list_holds_each_part_s_own_text_and_nothing_beside_it(tmp_path):
-    # item M-R4's review, major 2: the content, not the labels: the last hand-off section, the Next step, the hand-off
-    # note past the brief's first 12 lines, the item's SPEC section, the queue's open row, the phase's tests and pass
-    # criteria in both of ROADMAP's forms, the KB's index and the tricky-code index whole
+    # item M-R4's review, major 2: the content, not the labels: the last session's hand-off section (never a later
+    # "moved at ... hand-off" note: round 2's note), the Next step, the hand-off note past the brief's first 12 lines, the
+    # item's SPEC section, the queue's open row, the phase's tests and pass criteria in both of ROADMAP's forms; and the
+    # two KB files named to be read whole beside it (round 2's major), the list ending on its end line
     repo = made_repo(tmp_path)
     text = brief.read_first(repo, ["X1"])
-    assert "the last section" in text and "the older section" not in text and "the next step" in text
+    assert "the last section" in text and "the older section" not in text and "the moved notes" not in text and "the next step" in text
     assert "note line 13" in text and "note line 14" in text and "note line 12" not in text
     assert "the item's own text" in text and "another item's text" not in text
     assert "an open question" in text and "an answered question" not in text
     assert "a test of 2.5" in text and "a pass line of 2.5" in text and "a feature line" not in text and "a hands-on line" not in text
-    assert "the index's own text" in text and TRAP.strip() in text
+    assert all(name in text for name in KB_FILES) and "a trap line" not in text and "the index's own text" not in text
+    assert text.rstrip().splitlines()[-1] == brief.READ_FIRST_END, "the list does not end on its end line"
     later = brief.read_first(repo, ["Y1"])  # Phase 3's inline form, as ROADMAP writes it from Phase 6 on too
     assert "an inline test of 3" in later and "an inline pass line of 3" in later and "a session line" not in later
 
 
 def test_the_read_first_command_prints_a_short_line_and_keeps_the_list_whole_in_its_file(tmp_path, capsys):
     # item M-R4's review, blocker 1: a command's output reaches a session cut at 30,000 characters, so the list is kept
-    # in .gate/read-first.md, read whole with one Read, and the command prints only where it is and each part's size
+    # in .gate/read-first.md and the command prints where it is, each part's size and the two KB files to read whole;
+    # a file left from an earlier run goes first (round 2's note: a stale list is never read as today's)
     repo = made_repo(tmp_path)
+    (repo / ".gate").mkdir()
+    (repo / brief.READ_FIRST_OUT).write_text("a stale list\n", encoding="utf-8")
     assert brief.main(["--read-first", "X1"], repo=repo) == 0
     printed = capsys.readouterr().out
     kept = (repo / brief.READ_FIRST_OUT).read_text(encoding="utf-8")
     assert len(printed) < 2000 and "a trap line" not in printed, f"the command printed {len(printed)} characters"
-    assert str(brief.READ_FIRST_OUT.as_posix()) in printed and TRAP.strip() in kept
+    assert brief.READ_FIRST_OUT.as_posix() in printed and all(name in printed for name in KB_FILES), printed
+    assert "a stale list" not in kept and kept.rstrip().splitlines()[-1] == brief.READ_FIRST_END
 
 
-def test_the_read_first_list_enters_a_session_within_its_budget_every_part_there_and_the_tricky_code_index_whole():
+def test_the_read_first_list_and_each_file_it_names_are_read_whole_within_the_read_tool_s_cap():
     # item M-R4: CLAUDE.md's Read first list, its content unchanged, only how much of it enters: STATUS.md's Next step
     # and last hand-off section, the hand-off note past the brief's own first lines, the items' SPEC sections, the
-    # queue's open rows, ROADMAP.md's current phase's tests and pass criteria (decision 151), the KB's index and the
-    # tricky-code index whole (the item's guard: a known trap is never missed). On this repository's own files.
+    # queue's open rows, ROADMAP.md's current phase's tests and pass criteria (decision 151); the KB's index and the
+    # tricky-code index each read whole beside it (the item's guard: a known trap is never missed). The list and each
+    # of the two files under the Read tool's cap (round 2's major). On this repository's own files.
     text = brief.read_first(REPO, ["E5f", "M-R4"])
     for part in ("STATUS.md, Next step", "STATUS.md, the last hand-off", "docs/progress/handoff.md", "### E5f.", "### M-R4.", "docs/decisions/queue.md",
-                 "ROADMAP.md, Phase 2.5", "**Tests**", "**Pass criteria**", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md"):
+                 "ROADMAP.md, Phase 2.5", "**Tests**", "**Pass criteria**", *KB_FILES):
         assert part in text, f"the Read first text lacks {part!r}"
-    assert (REPO / "docs/kb/07-tricky-code-solutions.md").read_text(encoding="utf-8").strip() in text, "the tricky-code index is not whole"
+    for fallback in ("(no Next step section)", "(no hand-off section)", "(no section)", "(not found)"):
+        assert fallback not in text, f"the Read first text fell back: {fallback}"
     sections = brief._sections((REPO / "STATUS.md").read_text(encoding="utf-8"), "## ")
     phase = next(body for heading, body in brief._sections((REPO / "ROADMAP.md").read_text(encoding="utf-8"), "### ") if heading.startswith("### Phase 2.5:"))
     before = sum(len(body) for heading, body in sections[-2:]) + len(phase) + sum(len((REPO / p).read_text(encoding="utf-8")) for p in WHOLE)
-    print(f"\nread first: {len(text)} characters (the same parts read whole: about {before}); budget {READ_FIRST_BUDGET}")
+    sizes = {name: len((REPO / name).read_text(encoding="utf-8")) for name in KB_FILES}
+    print(f"\nread first: {len(text)} characters, budget {READ_FIRST_BUDGET}; the two KB files {sizes}, each under {READ_CAP}; the same parts read whole: about {before}")
     assert len(text) <= READ_FIRST_BUDGET, f"the Read first text is {len(text)} characters, over its budget of {READ_FIRST_BUDGET}"
+    assert all(size <= READ_CAP for size in sizes.values()), f"a KB file is past the Read tool's cap: {sizes}"
