@@ -1527,3 +1527,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 01:22 gate full: passed, 3429 passed in 1161.28 s, 19.4 min (run 20261119-012211981151-30800)
 - 2026-11-19 01:22 method M17 (session PP19, 46e9cc3): Before: a session read CLAUDE.md's Read first list file by file (STATUS.md's sections, the whole decision queue, the current phase's ROADMAP section, the hand-o
 - 2026-11-19 01:22 pass M-R4: ffaac39, dfdcbf0, 46e9cc3; full 3429 passed in 1161.28 s at 46e9cc3; reviewer: Round 1 (ffaac39): 1 blocker (the printed list cut at 30,000 characters, the tricky-code index with it) and 1 major (the test checked labels), both fixed test first in dfdcbf0; 11 notes decided. Round 2 on the blocker's fix (decision 323): 0 blockers, 1 major (the list near the Read tool's 25,000-token cap) fixed test first in 46e9cc3; 3 notes taken. Evidence: the list 23,914 tokens measured against about 41,500 read whole; the projected share about 3.5 percent with this session's setup commands, for the planner chat (S121, decision 325).
+- 2026-11-19 01:43 gate full: passed, 3429 passed in 1165.7 s, 19.5 min (run 20261119-014321543576-27028)
+- 2026-11-19 01:45 gate quick: passed, 13 passed in 14.55 s, 0.3 min (run 20261119-014523770047-44124)
+- 2026-11-19 03:37 gate quick: passed, 13 passed in 11.26 s, 0.3 min (run 20261119-033739921061-31240)
+- 2026-11-19 03:38 gate quick: passed, 13 passed in 11.29 s, 0.3 min (run 20261119-033833151204-25540)
+- 2026-11-19 03:38 start E20: started in session PP20

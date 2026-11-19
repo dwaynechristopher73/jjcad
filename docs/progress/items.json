@@ -4265,8 +4265,13 @@
    "chunk": "phase-2-5",
    "title": "Files that fail, and properties below the window",
    "spec": "docs/specs/phase-2-5.md#e20",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP20"
+   ],
+   "started": "2026-11-19",
+   "blocked_by": null
   },
   {
    "id": "E6b",

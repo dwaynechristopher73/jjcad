@@ -15,6 +15,12 @@ the cache being valid.
 Writing is deterministic: fixed ZIP timestamps and sorted JSON keys, so
 saving an unchanged document produces a byte-identical file.
 
+Writing is safe (item E20): ``save`` writes the whole archive to ``<name>.tmp``
+beside the design, flushes it to the disk and only then gives it the design's
+name in one step, so a write that fails or a process that stops at any step
+leaves the old file or the new one (``tests/unit/test_save_failures.py``); a
+failed save removes its temporary file.
+
 Schema changes bump ``SCHEMA_VERSION`` and add a ``migrate_vN_to_vN+1`` entry
 in ``MIGRATIONS`` (rule 6).
 """
@@ -312,14 +318,28 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
         "settings": document.settings(),
         "bodies": sorted(document.bodies),
     }
+    # Everything the file holds is made before anything is written, so a design that cannot be written out (a body
+    # OCCT will not serialize) touches no file. Then the safe replace (item E20): the archive goes whole into a
+    # temporary file beside the design, is flushed to the disk, and only then takes the design's name in one step, so
+    # a write that fails or a process that stops at any point leaves the old file or the new one, never a part of one.
+    entries = [("manifest.json", _dump_json(manifest)), ("history.json", _dump_json(document.serialize()))]
+    entries += [(f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape)) for body_id in sorted(document.bodies)]
+    entries.append(("thumbnail.png", thumbnail or placeholder_png()))
     tmp = path.with_name(path.name + ".tmp")
-    with zipfile.ZipFile(tmp, "w") as zf:
-        _write_entry(zf, "manifest.json", _dump_json(manifest))
-        _write_entry(zf, "history.json", _dump_json(document.serialize()))
-        for body_id in sorted(document.bodies):
-            _write_entry(zf, f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape))
-        _write_entry(zf, "thumbnail.png", thumbnail or placeholder_png())
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "wb") as handle:
+            with zipfile.ZipFile(handle, "w") as zf:
+                for name, data in entries:
+                    _write_entry(zf, name, data)
+            handle.flush()
+            os.fsync(handle.fileno())  # on the disk before it takes the name: a power cut after the replace finds it whole
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink()  # a failed save leaves nothing beside the design
+        except OSError:
+            pass
+        raise
     document.path = str(path)
     return path
 

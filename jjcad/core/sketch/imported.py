@@ -15,6 +15,7 @@ round trip within 0.000001 mm would feel on a large part).
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections import Counter
 from dataclasses import dataclass, field
@@ -85,6 +86,26 @@ class ImportFileError(SketchError):
     code = "import.file.invalid"
 
 
+DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"
+LARGEST = 1e15  # in the file's units: past this a double no longer tells one unit from the next, so no drawing is that far out
+
+
+def _a_drawing_number(value: object) -> bool:
+    if isinstance(value, bool):
+        return True
+    if isinstance(value, (int, float)):
+        return math.isfinite(value) and abs(value) <= LARGEST
+    if isinstance(value, (tuple, list)):
+        return all(_a_drawing_number(v) for v in value)
+    return True
+
+
+def drawable(entity: Entity) -> bool:
+    """Whether every number an entity read from a file holds is finite and no further out than ``LARGEST``: a
+    damaged file's 1e999 reads as infinity, and what is worked out from it as not-a-number (item E20's fuzz)."""
+    return all(_a_drawing_number(getattr(entity, f.name)) for f in dataclasses.fields(entity))
+
+
 @dataclass
 class ImportedDrawing:
     name: str  # the file's name, for messages
@@ -96,6 +117,11 @@ class ImportedDrawing:
     noun: tuple[str, str] = ("entity", "entities")  # what the file's items are called: a DXF's entities, an SVG's elements
 
     def add(self, entity: Entity, layer: str) -> None:
+        """Take one entity read from the file; one holding a number no drawing has (``drawable``) is skipped and
+        counted as damaged, so nothing that is not a finite number ever reaches the sketch (item E20)."""
+        if not drawable(entity):
+            self.skipped[DAMAGED] += 1
+            return
         self.entities.append(entity)
         self.layers.append(layer)
 

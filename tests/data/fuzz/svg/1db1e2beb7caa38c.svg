@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48">
+  <rect x="0" y="0" width="96" height="48" />
+  <rect x="8" y="1e999" width="40" height="32" rx="8" />
+  <circle cx="72" cy="24" r="24" />
+  <image x="0" y="0" width="10" height="10" href="photo.png" />
+  <path d="M 60 4 L 70 4 L 70 x 80" />
+</svg>

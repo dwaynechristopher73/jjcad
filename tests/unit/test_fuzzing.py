@@ -1,0 +1,59 @@
+"""Phase 2.5 item E20 (a): the importer fuzz tests' own parts (``tests/fuzzing.py``) do what the fuzz relies on: the
+same seed gives the same files, a reader that hangs or dies is a fault and not the end of the run, and a file that
+showed a fault is kept once under a name made from its bytes."""
+
+from __future__ import annotations
+
+import time
+
+from tests import fuzzing
+
+ANSWERS_THEN = "import sys\nfor line in sys.stdin:\n    {then}\n"
+
+
+def test_the_same_seed_gives_the_same_changed_files_and_another_seed_others():
+    first = list(fuzzing.changed_files("svg", 30, seed=5))
+    assert first == list(fuzzing.changed_files("svg", 30, seed=5))
+    assert first != list(fuzzing.changed_files("svg", 30, seed=6))
+    samples = {p.name: p.read_bytes() for p in fuzzing.seeds("svg")}
+    assert len(samples) >= 5 and sum(data != samples[name.split("-", 1)[1]] for name, data in first) >= 25, "the changed files are the samples unchanged"
+
+
+def test_a_reader_that_does_not_answer_in_time_is_a_hang_and_the_next_file_is_still_read(tmp_path):
+    reader = fuzzing.Reader(time_limit=1.5, serve=ANSWERS_THEN.format(then="import time; time.sleep(60)"))
+    try:
+        began = time.perf_counter()
+        answer = reader.read("svg", tmp_path / "any.svg")
+        assert answer["verdict"] == "hang" and fuzzing.a_fault(answer), answer
+        assert time.perf_counter() - began < 10, "the hung reader was not stopped at its time limit"
+        reader.serve = fuzzing.Reader.SERVE  # the real reader, started again after the hang
+        path = fuzzing.seeds("svg")[0]
+        assert reader.read("svg", path)["verdict"] in ("read", "refused")
+    finally:
+        reader.close()
+
+
+def test_a_reader_process_that_dies_is_a_crash():
+    reader = fuzzing.Reader(time_limit=20, serve=ANSWERS_THEN.format(then="import os; os._exit(3)"))
+    try:
+        answer = reader.read("dxf", fuzzing.seeds("dxf")[0])
+        assert answer["verdict"] == "crash" and "exit code 3" in answer["words"] and fuzzing.a_fault(answer), answer
+    finally:
+        reader.close()
+
+
+def test_a_fault_keeps_its_file_once_and_the_fuzz_names_it(tmp_path):
+    """A reader that calls every file a crash: the fuzz keeps the first file that showed it, under the bytes' name."""
+    reader = fuzzing.Reader(serve=ANSWERS_THEN.format(then='print(\'{"verdict": "crash", "words": "Boom: x", "where": "a.py:1 in f"}\', flush=True)'))
+    try:
+        work = tmp_path / "work"
+        work.mkdir()
+        faults = fuzzing.fuzz("svg", work, count=6, seed=3, reader=reader, keep_in=tmp_path / "kept")
+    finally:
+        reader.close()
+    files = sorted((tmp_path / "kept" / "svg").iterdir())
+    assert len(faults) == 1 and len(files) == 1, "six files with one fault are one kept file"
+    first = next(iter(fuzzing.changed_files("svg", 1, seed=3)))[1]
+    assert files[0].read_bytes() == first and files[0].name in faults[0] and "Boom" in faults[0]
+    assert fuzzing.keep("svg", first, tmp_path / "kept") == files[0] and len(list((tmp_path / "kept" / "svg").iterdir())) == 1
+    assert not fuzzing.a_fault({"verdict": "read"}) and not fuzzing.a_fault({"verdict": "refused"}) and fuzzing.a_fault({"verdict": "bad"})

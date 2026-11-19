@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2in" height="1in" viewBox="0 0 200 100">
+  <defs>
+    <symbol id="hole" viewBox="-1 -1 2 2">
+      <circle cx="0" cy="0" r="1" />
+    </symbol>
+    <g id="tab"><line x1="0" y1="0" x2="10" y2="0" /></g>
+    <g id="pair"><use xlink:href="#tab" /><use href="#tab" y="5" /></g>
+  </defs>
+  <use href="#hole" x="10" y="10" width="20" height="20" />
+  <use xlink:href="#hole" x="40" y="10" width="20" height="20" transform="rotate(90 40 20)" />
+  <use href="#pair" x="100" y="80" />
+  <g transform="translate(150,30) scale(1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111,1)"><circle cx="0" cy="0" r="10" /></g>
+  <svg x="120" y="50" width="40" height="40" viewBox="0 0 -0 10"><rect x="0" y="0" width="10" height="10" /></svg>
+  <foreignObject x="0" y="0" width="10" height="10"><p xmlns="http://www.w3.org/1999/xhtml">note</p></foreignObject>
+</svg>

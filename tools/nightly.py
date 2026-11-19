@@ -70,6 +70,7 @@ from desktop_lock import DesktopLock, DesktopLockTimeout  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 OUT = Path(".gate") / "nightly"
 PROPERTY_TEST = "tests/unit/sketch/test_sketch_properties.py"
+PROPERTY_TESTS = (PROPERTY_TEST, "tests/unit/sketch/test_create_properties.py")  # the editor's machine, then the create operations' property (item E20)
 RANDOM_TEST = "tests/unit/sketch/test_modify_random_order.py"
 DEFAULT_SEEDS = 200
 STEPS = ("property", "random", "mutation", "fuzz")
@@ -319,7 +320,7 @@ def run_night(
 ) -> list[Step]:
     steps = []
     if "property" in only:
-        steps.append(pytest_step("property", [PROPERTY_TEST], {"JJCAD_PROPERTY_PROFILE": "deep"}, repo, night, runner, lock, "property, the deep profile"))
+        steps.append(pytest_step("property", list(PROPERTY_TESTS), {"JJCAD_PROPERTY_PROFILE": "deep"}, repo, night, runner, lock, "property, the deep profile"))
     if "random" in only:
         block = night_seeds(day, seeds)
         env = {"JJCAD_RANDOM_ORDER_SEEDS": str(seeds), "JJCAD_RANDOM_ORDER_FIRST": str(block.start)}

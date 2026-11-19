@@ -12,6 +12,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 <!-- kb:generated start:scripts -->
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
+| `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
@@ -53,7 +54,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/make_prompt.py` | 387 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/model_out.py` | 130 | A model's usage out: the mark a session leaves when it finds its model's weekly allowance used up (Phase 2.5 item M-R2, decision 318). |
 | `tools/mutate_lines.py` | 290 | Mutation on an item's changed core lines (item M-R9, decisions 330 and 333): the tests shown able to fail. |
-| `tools/nightly.py` | 455 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
+| `tools/nightly.py` | 456 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/planner_check.py` | 623 | The planner's check on a schedule (Phase 2.5 item M-R6; decisions 267, 271, 295 and 311). |
 | `tools/routes.py` | 88 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
 | `tools/run_count.py` | 139 | The count of an Actions run split in jobs (chunk 6 item B3; Phase 2.5 item M-Q): each job's pytest summary line from the run's log, their sum and the run's artifacts. Since M-Q the ui job is three shards, so a closing run's line reads "N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)"; a run of before M-Q reads "N passed (headless A in X s, ui B in Y s)". |

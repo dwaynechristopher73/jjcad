@@ -28,6 +28,10 @@ leader's (the SPEC's X6):
   drawing's notes say so; an element with a length, transform or reference it cannot read is counted, the rest of the
   file read, and a ``use`` that refers to what holds it, directly or through other uses, draws nothing (the W3C's
   circular reference).
+- Damage (item E20's fuzz, ``tests/unit/test_svg_fuzz.py``): a file in an encoding Python does not know is refused as
+  one that is not XML; a shape holding a number no drawing has (infinity, not-a-number, or further out than
+  ``imported.LARGEST``) is skipped and counted as damaged; anything else a damaged file makes of the reader is the
+  same one-sentence refusal. ``read_svg`` gives a drawing or raises ``ImportFileError``, nothing else.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from jjcad.core.errors import coded
 from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line
 
@@ -626,10 +631,10 @@ def read_svg(path) -> ImportedDrawing:
         raise ImportFileError(f"{path.name} could not be read: {exc.strerror or exc}.") from None
     try:  # expat (2.7.1 here) stops an entity bomb itself and never fetches an external entity: a ParseError either way
         root = ET.fromstring(data)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError, ValueError) as exc:  # LookupError: an encoding Python does not know; ValueError: one it cannot use
         log.warning("%s: not XML: %s", path.name, exc)
-        raise ImportFileError(NOT_SVG.format(name=path.name)) from None
-    if _local(root.tag)[1] != "svg":
+        root = None
+    if root is None or _local(root.tag)[1] != "svg":
         raise ImportFileError(NOT_SVG.format(name=path.name))
     try:
         width, height = length_mm(root.get("width")), length_mm(root.get("height"))
@@ -648,8 +653,12 @@ def read_svg(path) -> ImportedDrawing:
     else:  # no viewBox: user units are pixels, the viewport the root's size in them
         whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
     reader = _Reader(path.name, root, whole)
-    for child in root:
-        reader.walk(child, top, "0")
+    try:
+        for child in root:
+            reader.walk(child, top, "0")
+    except Exception as exc:  # noqa: BLE001 - whatever a damaged file makes of the reader is the file's fault, said as a refusal (item E20)
+        log.warning("%s: the SVG reader failed: %s: %s", path.name, type(exc).__name__, exc, exc_info=True)
+        raise coded(ImportFileError(NOT_SVG.format(name=path.name)), "import.file.invalid", detail=f"{type(exc).__name__}: {exc}") from None
     if reader.broken:
         n = reader.broken
         reader.drawing.notes.append(f"{n} path{'s' if n > 1 else ''} in {path.name} had damaged data: the part before the damage was read.")

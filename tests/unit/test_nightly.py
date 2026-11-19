@@ -142,7 +142,8 @@ def test_a_quiet_night_reaches_the_log_once_and_asks_nothing(tmp_path):
     steps = a_night(tmp_path, runner)
     assert [(s.name, s.status) for s in steps] == [("property", "passed"), ("random", "passed"), ("mutation", "passed"), ("fuzz", "not run")]
     (property_args, property_env), (random_args, random_env) = runner.calls
-    assert property_args[0] == nightly.PROPERTY_TEST and property_env == {"JJCAD_PROPERTY_PROFILE": "deep"}
+    assert tuple(property_args[:2]) == nightly.PROPERTY_TESTS and property_env == {"JJCAD_PROPERTY_PROFILE": "deep"}
+    assert nightly.PROPERTY_TESTS == (nightly.PROPERTY_TEST, "tests/unit/sketch/test_create_properties.py") and all((nightly.REPO / t).is_file() for t in nightly.PROPERTY_TESTS)
     block = nightly.night_seeds(DAY, 200)
     assert random_args[0] == nightly.RANDOM_TEST and random_env == {"JJCAD_RANDOM_ORDER_SEEDS": "200", "JJCAD_RANDOM_ORDER_FIRST": str(block.start)}
     assert all(any("/.gate/nightly/tmp" in a for a in args if a.startswith("--basetemp=")) for args, _env in runner.calls)

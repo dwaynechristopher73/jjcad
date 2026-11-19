@@ -26,6 +26,11 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   normal geometry (decision 167, a JJ CAD addition: Fusion documents no layer mapping).
 - A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
   sentence; a file only recover mode reads is noted.
+- Damage past what recover mode mends (item E20's fuzz, ``tests/unit/test_dxf_fuzz.py``): an entity ezdxf cannot make
+  sense of (a damaged name, layer or vertex) is skipped whole and counted as damaged, and so is one holding a number
+  no drawing has (infinity, not-a-number, or further out than ``imported.LARGEST``); anything else a damaged file
+  makes of the reader is the same one-sentence refusal. ``read_dxf`` gives a drawing or raises ``ImportFileError``,
+  nothing else.
 
 Parsing is pure Python in this process: architecture rule 10's worker is for OCCT's reader and checker, which a DXF
 never reaches (the SPEC's X3).
@@ -38,9 +43,10 @@ import logging
 import math
 from pathlib import Path
 
+from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import UNIT_MM, ImportedDrawing, ImportFileError
+from jjcad.core.sketch.imported import DAMAGED, UNIT_MM, ImportedDrawing, ImportFileError
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 
 log = logging.getLogger(__name__)
@@ -127,6 +133,20 @@ class _Reader:
         self.drawing.skipped[kind] += 1
 
     # -- the walk ------------------------------------------------------------------------------------------------
+    def whole(self, entity) -> None:
+        """One of the model space's entities, read whole or not at all: where ezdxf cannot make sense of it (a name,
+        a layer or a vertex damaged past what its recover mode mends) it is skipped and counted as damaged, with
+        nothing of it kept (a polyline is never left as some of its sides; item E20's fuzz)."""
+        drawing = self.drawing
+        mark, skipped = len(drawing.entities), drawing.skipped.copy()
+        try:
+            self.walk(entity)
+        except Exception as exc:  # noqa: BLE001 - ezdxf raises its own errors, AttributeError and more on damaged data
+            log.warning("a damaged entity skipped: %s: %s", type(exc).__name__, exc)
+            del drawing.entities[mark:], drawing.layers[mark:]
+            drawing.skipped = skipped
+            drawing.skipped[DAMAGED] += 1
+
     def walk(self, entity, block_layer: str | None = None) -> None:
         kind = entity.dxftype()
         layer = entity.dxf.get("layer", "0")
@@ -314,11 +334,14 @@ def _open(path: Path):
         log.info("%s: the strict DXF reader failed (%s: %s); trying recover mode", path.name, type(strict).__name__, strict)
     try:
         doc, auditor = recover.readfile(path)
+        errors, found = len(auditor.errors) if auditor.has_errors else 0, len(doc.modelspace())
     except Exception as exc:  # noqa: BLE001
         log.warning("%s: not readable as DXF: %s: %s", path.name, type(exc).__name__, exc)
-        raise ImportFileError(f"{path.name} could not be read: it is not a DXF file, or it is damaged.") from None
-    if auditor.has_errors or not len(doc.modelspace()):  # an error left, or nothing found: damaged, not an empty drawing
-        log.warning("%s: recover mode left %d errors and found %d entities", path.name, len(auditor.errors), len(doc.modelspace()))
+        doc, errors, found = None, 0, 0
+    if doc is not None and (errors or not found):  # an error left, or nothing found: damaged, not an empty drawing
+        log.warning("%s: recover mode left %d errors and found %d entities", path.name, errors, found)
+        doc = None
+    if doc is None:
         raise ImportFileError(f"{path.name} could not be read: it is not a DXF file, or it is damaged.")
     return doc, True
 
@@ -330,10 +353,17 @@ def read_dxf(path) -> ImportedDrawing:
         raise ImportFileError(f"{path} does not exist.")
     doc, repaired = _open(path)
     reader = _Reader(path.name)
-    code = int(doc.header.get("$INSUNITS", 0) or 0)
-    reader.drawing.unit = INSUNITS.get(code)
-    for entity in doc.modelspace():
-        reader.walk(entity)
+    try:
+        code = int(doc.header.get("$INSUNITS", 0) or 0)
+        reader.drawing.unit = INSUNITS.get(code)
+        for entity in doc.modelspace():
+            reader.whole(entity)
+    except ImportFileError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - whatever a damaged file makes of ezdxf outside one entity is the file's fault (item E20)
+        log.warning("%s: the DXF reader failed: %s: %s", path.name, type(exc).__name__, exc, exc_info=True)
+        words = f"{path.name} could not be read: it is not a DXF file, or it is damaged."
+        raise coded(ImportFileError(words), "import.file.invalid", detail=f"{type(exc).__name__}: {exc}") from None
     drawing = reader.drawing
     drawing.entities = [
         dataclasses.replace(e, linetype="construction") if layer.casefold() == CONSTRUCTION_LAYER.casefold() else e for e, layer in zip(drawing.entities, drawing.layers)
