@@ -27,8 +27,9 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 - A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
   sentence; a file only recover mode reads is noted.
 - Damage past what recover mode mends (item E20's fuzz, ``tests/unit/test_dxf_fuzz.py``): an entity ezdxf cannot make
-  sense of (a damaged name, layer or vertex) is skipped whole and counted as damaged, and so is one holding a number
-  no drawing has (infinity, not-a-number, or further out than ``imported.LARGEST``); anything else a damaged file
+  sense of (a damaged name, layer or vertex) is skipped whole and counted as damaged; a piece holding a number no
+  drawing has (infinity, not-a-number, or further out than ``imported.LARGEST``) is skipped and counted the same way,
+  piece by piece (a polyline with one such vertex keeps its other sides); anything else a damaged file
   makes of the reader is the same one-sentence refusal. ``read_dxf`` gives a drawing or raises ``ImportFileError``,
   nothing else.
 
@@ -138,12 +139,12 @@ class _Reader:
         a layer or a vertex damaged past what its recover mode mends) it is skipped and counted as damaged, with
         nothing of it kept (a polyline is never left as some of its sides; item E20's fuzz)."""
         drawing = self.drawing
-        mark, skipped = len(drawing.entities), drawing.skipped.copy()
+        mark, skipped, approximated = len(drawing.entities), drawing.skipped.copy(), len(self.approximated)
         try:
             self.walk(entity)
         except Exception as exc:  # noqa: BLE001 - ezdxf raises its own errors, AttributeError and more on damaged data
-            log.warning("a damaged entity skipped: %s: %s", type(exc).__name__, exc)
-            del drawing.entities[mark:], drawing.layers[mark:]
+            log.warning("a damaged entity skipped: %s: %s", type(exc).__name__, exc, exc_info=True)  # the traceback: a fault of the reader's own shows here too
+            del drawing.entities[mark:], drawing.layers[mark:], self.approximated[approximated:]
             drawing.skipped = skipped
             drawing.skipped[DAMAGED] += 1
 

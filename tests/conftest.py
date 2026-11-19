@@ -21,9 +21,18 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# JJ CAD's own data folder (its record of commands, logs, crash reports, preferences and layout) is never the user's
+# while tests run: set here, before any test module is imported, for the whole run and every process it starts. Each
+# test still gets a folder of its own (``_isolated_app_data``); this one is what is left when that is taken away (a
+# ``monkeypatch.undo()``, a fixture of wider scope, code run while tests are collected), so nothing falls back to
+# ``%LOCALAPPDATA%\\JJCAD`` (invariant 7; item E20's review found 77 records written there by one test).
+RUN_APP_DATA = Path(tempfile.gettempdir()) / "jjcad-pytest-appdata" / str(os.getpid())
+os.environ["JJCAD_DATA_DIR"] = str(RUN_APP_DATA)
 
 if sys.platform == "win32":
     DEFAULT_PLATFORM = "windows"

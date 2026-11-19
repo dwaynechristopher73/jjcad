@@ -186,7 +186,7 @@ def resolve(sketch, params: dict) -> dict:
 
     out = {**params, "points": [place(p) for p in params["points"]]}
     if "lines" in out:
-        out["lines"] = [entity(p, lines or ids) for p in out["lines"]]
+        out["lines"] = [entity(p, lines or ids) if isinstance(p, int) else p for p in out["lines"]]
     for key in ("curve", "tangent_to"):
         if isinstance(out.get(key), int):
             out[key] = entity(out[key])
@@ -238,12 +238,13 @@ def check_one(session: Session, command: str, drawn: dict) -> bool:
     design = copy.deepcopy(session.document.serialize())
     working = copy.deepcopy(editor.sketch.to_params())
     committed = copy.deepcopy(editor.feature.params)
-    depth, ids = session.undo.depth, set(editor.sketch.entities)
+    depth, ids, dirty = session.undo.depth, set(editor.sketch.entities), session.dirty
     result = session.execute(command, copy.deepcopy(params))  # it answers: an exception here fails the property
     sketch = editor.sketch
     if not result.ok:
         assert result.error is not None and result.error.code and result.error.message, f"a refusal with no code or no sentence: {asked}"
         assert session.undo.depth == depth, f"a refused operation left an undo step: {asked} ({result.error.code})"
+        assert session.dirty == dirty, f"a refused operation marked the design changed: {asked} ({result.error.code})"
         assert session.document.serialize() == design, f"a refused operation changed the design: {asked} ({result.error.code}: {result.error.message})"
         assert sketch.to_params() == working, f"a refused operation changed the open sketch: {asked} ({result.error.code}: {result.error.message})"
         return False
@@ -281,8 +282,8 @@ def test_a_create_operation_gives_a_valid_entity_or_changes_nothing(registry, op
 
 
 def test_the_property_meets_accepted_and_refused_inputs_of_every_operation(registry):
-    """The property is not empty: on plain inputs each operation is accepted at least once, and each is refused on a
-    place that names nothing (a strategy that only ever drew refusals would pass the property and prove nothing)."""
+    """The property is not empty: on a plain input every operation is accepted, and each is refused on a place that
+    names nothing (a strategy that only ever drew refusals would pass the property and prove nothing)."""
     places = [{"at": [0.0, 0.0]}, {"at": [30.0, 6.0]}, {"at": [22.0, 14.0]}, {"at": [10.0, 25.0]}]
     accepted = set()
     for command, count in PLACES.items():
@@ -295,6 +296,21 @@ def test_the_property_meets_accepted_and_refused_inputs_of_every_operation(regis
         if count > 1:  # every place the same place: nothing can be made of them
             assert not check_one(session, command, {"points": [places[2]] * count, **extra}), f"{command} made something of {count} places that are one place"
     assert accepted == set(PLACES), f"not accepted on plain places: {sorted(set(PLACES) - accepted)}"
-    assert set(PLACES) | {"sketch.arc.tangent", "sketch.circle.2tangent", "sketch.circle.3tangent", "sketch.text"} == set(COMMANDS), (
-        "an operation was added: give it its plain places here"
-    )
+    # the four that need more than places: each on a triangle of three lines (L1 along the bottom, L2 up the right, L3 back)
+    needing = {
+        "sketch.arc.tangent": {"points": [{"joins": "L1.end"}, {"at": [50.0, 12.0]}]},
+        "sketch.circle.2tangent": {"points": [{"at": [12.0, 5.0]}], "lines": ["L1", "L3"]},
+        "sketch.circle.3tangent": {"points": [{"at": [20.0, 0.0]}, {"at": [30.0, 15.0]}, {"at": [10.0, 15.0]}], "lines": ["L1", "L2", "L3"]},
+        "sketch.text": {"points": [{"at": [0.0, -30.0]}, {"at": [40.0, -10.0]}], "text": "JJ", "height": "5"},
+    }
+    for command, params in needing.items():
+        session = Session(registry)
+        assert session.execute("sketch.create", {"plane": "XY"}).ok
+        for a, b in (((0.0, 0.0), (40.0, 0.0)), ((40.0, 0.0), (20.0, 30.0)), ((20.0, 30.0), (0.0, 0.0))):
+            assert check_one(session, "sketch.line", {"points": [{"at": list(a)}, {"at": list(b)}]})
+        assert check_one(session, command, params), f"{command} was refused on a plain input"
+        gone = (
+            {**params, "points": [{"joins": "L99.end"}, *params["points"][1:]]} if command != "sketch.circle.2tangent" else {**params, "lines": ["L1", "L99"]}
+        )
+        assert not check_one(session, command, gone), f"{command} took a name that is not there"
+    assert set(PLACES) | set(needing) == set(COMMANDS), "an operation was added: give it its plain input here"

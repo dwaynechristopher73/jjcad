@@ -186,7 +186,7 @@ class Reader:
 
     def _start(self) -> None:
         self._process = subprocess.Popen(
-            [sys.executable, "-c", self.serve],
+            [sys.executable, "-X", "utf8", "-c", self.serve],  # utf8: a path with any letter reaches the reader as it is
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -269,12 +269,14 @@ def fuzz(kind: str, folder: Path, count: int = COUNT, seed: int | None = None, r
     faults: list[str] = []
     seen: set[tuple[str, str, str]] = set()
     verdicts: dict[str, int] = {}
+    missing = 0
     try:
         for name, data in changed_files(kind, count, seed):
             path = folder / ("changed" + EXTENSION[kind])
             path.write_bytes(data)
             answer = reader.read(kind, path)
             verdicts[answer["verdict"]] = verdicts.get(answer["verdict"], 0) + 1
+            missing += "does not exist" in str(answer.get("words", ""))
             if a_fault(answer) and _signature(answer) not in seen:
                 seen.add(_signature(answer))
                 saved = keep(kind, data, keep_in)
@@ -285,6 +287,9 @@ def fuzz(kind: str, folder: Path, count: int = COUNT, seed: int | None = None, r
     print(
         f"\n{kind} fuzz ({PROFILE}): {count} changed files from seed {seed}: {verdicts}; the slowest read {reader.slowest:.2f} s (limit {reader.time_limit:g} s)"
     )
+    if count >= 20 and not faults and (not verdicts.get("read") or not verdicts.get("refused") or missing):
+        # a fuzz whose files never reached the importer (none read, none refused, or a file "does not exist") proves nothing
+        faults.append(f"the fuzz did not exercise the importer: {verdicts}; {missing} file(s) answered as not there")
     return faults
 
 

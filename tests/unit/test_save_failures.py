@@ -2,7 +2,8 @@
 file on disk the old one or the new one, never a broken one, and it opens.
 
 The steps of a save (``fileformat.save``): the temporary file beside the design is opened; each entry of the archive
-is written to it (the manifest, the history, each body, the thumbnail); it is flushed to the disk; it replaces the
+is written to it (the manifest, the history, each body, the thumbnail); the archive is closed (its directory of
+entries written); it is flushed to the disk; it replaces the
 design file. ``arm`` makes one step fail (an ``OSError``, as a full disk or a lost drive gives) or stop the process
 there (``os._exit``, as a crash or the power does), before the step or just after it. The failures run in this
 process through ``Session.save``; the stops in a process of their own, which writes only under the test's temporary
@@ -17,6 +18,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -27,7 +29,7 @@ from jjcad.core.session import Session
 
 REPO = Path(__file__).resolve().parents[2]
 ENTRIES = 4  # the sample design's archive: manifest.json, history.json, bodies/Body1.brep, thumbnail.png
-STEPS = ["open", *(f"entry {k} {when}" for k in range(ENTRIES) for when in ("before", "after")), "sync", "replace"]
+STEPS = ["open", *(f"entry {k} {when}" for k in range(ENTRIES) for when in ("before", "after")), "close", "sync", "replace"]
 STOPS = [*STEPS, "done"]  # a process can also stop once the new file is in place
 WRITERS = [fileformat.save]  # every function that writes a design file: E13 adds the recovery copy's
 
@@ -63,6 +65,17 @@ def arm(step: str, act, patch) -> None:
                 act()
 
         patch(fileformat, "_write_entry", write_entry)
+    elif step == "close":  # the archive's own end, its directory of entries, is written when it closes
+        real_close, met = zipfile.ZipFile.close, [False]
+
+        def close(zf):
+            if zf.mode == "w" and not met[0]:
+                met[0] = True
+                zf.fp = None  # the archive is left without its end, and its later clean-up has nothing to close
+                act()
+            real_close(zf)
+
+        patch(zipfile.ZipFile, "close", close)
     elif step == "sync":
         patch(os, "fsync", lambda fd: act())
     elif step in ("replace", "done"):
@@ -108,10 +121,10 @@ def test_a_save_that_fails_at_any_step_leaves_the_old_file_whole(registry, tmp_p
     session = Session(registry)
     session.set_document(the_new(registry))
     session.dirty = True
-    arm(step, fail, lambda owner, name, value: monkeypatch.setattr(owner, name, value, raising=False))
-    with pytest.raises(OSError, match="No space left"):
-        session.save(target)
-    monkeypatch.undo()
+    with monkeypatch.context() as fault:  # its own patcher: undoing the shared one would also take the test's app data folder away
+        arm(step, fail, lambda owner, name, value: fault.setattr(owner, name, value, raising=False))
+        with pytest.raises(OSError, match="No space left"):
+            session.save(target)
     assert target.read_bytes() == old, f"a save that failed at '{step}' changed the design file on disk"
     assert fileformat.load(target).serialize() == the_old(registry).serialize(), (
         f"the file left by a save that failed at '{step}' does not open as the old design"
@@ -121,6 +134,9 @@ def test_a_save_that_fails_at_any_step_leaves_the_old_file_whole(registry, tmp_p
     # and the next save, the fault gone, writes the new design
     session.save(target)
     assert fileformat.load(target).serialize() == the_new(registry).serialize() and not session.dirty and beside(target) == ["plate.jjcad"]
+    # the save's line in the record of commands is in the test's own app data folder, never the user's (invariant 7)
+    assert session.journal.path is not None and Path(os.environ["JJCAD_DATA_DIR"]) in session.journal.path.parents, session.journal.path
+    assert tmp_path.parent in session.journal.path.parents, f"the record of commands was written outside the tests' temporary folder: {session.journal.path}"
 
 
 def stopped_save(target: str, step: str) -> None:

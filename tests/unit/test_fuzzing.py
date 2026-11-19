@@ -66,4 +66,13 @@ def test_a_fault_keeps_its_file_once_and_the_fuzz_names_it(tmp_path):
     first = next(iter(fuzzing.changed_files("svg", 1, seed=3)))[1]
     assert files[0].read_bytes() == first and files[0].name in faults[0] and "Boom" in faults[0]
     assert fuzzing.keep("svg", first, tmp_path / "kept") == files[0] and len(list((tmp_path / "kept" / "svg").iterdir())) == 1
+    # a reader that says every file is not there: the fuzz says it exercised nothing
+    absent = fuzzing.Reader(
+        serve=ANSWERS_THEN.format(then='print(\'{"verdict": "refused", "code": "import.file.invalid", "words": "x does not exist."}\', flush=True)')
+    )
+    try:
+        (said,) = fuzzing.fuzz("svg", work, count=20, seed=3, reader=absent, keep_in=tmp_path / "kept")
+    finally:
+        absent.close()
+    assert "did not exercise the importer" in said and "20 file(s) answered as not there" in said
     assert not fuzzing.a_fault({"verdict": "read"}) and not fuzzing.a_fault({"verdict": "refused"}) and fuzzing.a_fault({"verdict": "bad"})

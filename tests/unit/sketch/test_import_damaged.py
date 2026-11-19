@@ -49,10 +49,12 @@ def test_an_entity_ezdxf_cannot_make_sense_of_is_skipped_whole(monkeypatch):
     reader = dxf._Reader("plate.dxf")
     reader.drawing.add(Line("", start=(0.0, 0.0), end=(1.0, 0.0)), "0")
     reader.skip("text")
+    reader.approximated.append(1e-7)
 
     def walk(self, entity, block_layer=None):
         self.drawing.add(Line("", start=(0.0, 0.0), end=(5.0, 0.0)), "0")
         self.skip("small")
+        self.approximated.append(2e-7)  # a rational spline inside the damaged entity (a block's)
         self.drawing.add(Line("", start=(5.0, 0.0), end=(5.0, 5.0)), "0")
         raise AttributeError("'NoneType' object has no attribute 'x'")  # ezdxf's own, on the kept file 0f4546167a8f5bc1.dxf
 
@@ -61,6 +63,7 @@ def test_an_entity_ezdxf_cannot_make_sense_of_is_skipped_whole(monkeypatch):
     drawing: ImportedDrawing = reader.drawing
     assert len(drawing.entities) == 1 and len(drawing.layers) == 1, "the damaged entity's first sides were kept"
     assert dict(drawing.skipped) == {"text": 1, "damaged": 1}
+    assert reader.approximated == [1e-7], "a spline of the dropped entity is still counted as approximated"
     reader.whole(object())  # and a second one is counted too
     assert len(drawing.entities) == 1 and dict(drawing.skipped) == {"text": 1, "damaged": 2}
 
