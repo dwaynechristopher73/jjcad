@@ -363,7 +363,7 @@ Build session PP19 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | M-R4: the Read first list at setup's size | `ffaac39` | quick: 59 passed in 44.11 s; full: 3427 passed in 1161.04 s | 954 (44462023266), attempt 1, green, 2646 passed in 538.77 s, ui skipped |
 | M-R4: the review's round 1 | `dfdcbf0` | quick: 61 passed in 45.68 s; full: 3429 passed in 1163.38 s | 955 (44465927766), attempt 1, green, 2648 passed in 574.54 s, ui skipped |
 | M-R4: the review's round 2 | `46e9cc3` | quick: 61 passed in 45.48 s; full: 3429 passed in 1161.28 s (M-R4's pass) | 956 (44469305166), attempt 1, green, 2648 passed in 570.53 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `b4d9804` | full on its tree before the report's copy (`.gate/records`, tree `d254727`): 3429 passed in 1165.7 s; quick on the closing tree: 13 passed in 11.26 s (session PP20's setup) | 957 (44474532011), attempt 1, green, 3411 passed (headless 2648 in 591.84 s, ui 763: shard 1 256 in 523.18 s, shard 2 256 in 667.02 s, shard 3 251 in 577.45 s), read by session PP20 with `tools/run_count.py` |
 
 ## Next step
 

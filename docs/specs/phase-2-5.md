@@ -670,6 +670,12 @@ Amended 2026-11-17 (decision 342): no create operation's size passes its check a
 
 **Depends on.** E2, E5a, E11.
 
+### E22. A sketch that can be solved is solved (route F)
+
+**ITEM E22:** A sketch whose constraints can all be met is solved, not refused, when a solve starts at a singular point, and no edit the editor accepts leaves a sketch its own read-back refuses; the two tangent cases of S118 are its first tests.
+
+**E22. A sketch that can be solved is solved.** Added 2026-11-19 (decision 351). Outcome: (a) after a solve that fails, the backend tries again by a path the builder chooses and shows sound (another start, or PlaneGCS's other algorithms, which the backend does not use today), and takes a result only when every equation is met within the solver's tolerance, so a wrong answer is never shown as solved; S118 (a)'s case, a Tangent at ends that only touch with a dimension pulling the touching end straight out along the radius, then solves with the line grazing the arc; what a failed solve costs is measured before and after at 50 and 400 entities, the faster of two, the figures printed. (b) No edit the editor accepts leaves a sketch that its own read-back from the saved parameters refuses: S118 (b)'s case, a spline's end that only touches a line or an arc with its Tangent kept after a Delete Coincident, either holds the Tangent or refuses the edit with a coded reason and its fix. Before (b) is built, what Fusion does with that Tangent, and with (a)'s case, is read in Autodesk's own words; a point no source settles is a Confirm row and stops for the planner chat (decision 101). Failing test first: (a)'s case, seen refused today; (b)'s case, seen leaving a sketch the read-back refuses today. Guard that still holds: the commit's safety net and the read-back stay as they are; the deep random and property steps pass whole after the change (decision 333); no tolerance is loosened to make a case pass.
+
 ### E14. The sketch's two costs (route B)
 
 **ITEM E14:** A 10 x 10 pattern of a rectangle solves and diagnoses within its tier's budget with its copies coloured truly, and a large free outline's diagnosis is bounded: above a measured size it is deferred with a plain message and run on demand.
@@ -688,6 +694,8 @@ Amended 2026-11-17 (decision 342): no create operation's size passes its check a
 **Depends on.** E6a.
 
 Amended 2026-11-18 (decision 349): a third cost: one typed step's cost at 50, 100, 200 and 400 entities, with and without the window, its growth explained root cause first and bounded where the command mechanism is the cause; the solve's own share reported to the planner chat with options.
+
+Amended 2026-11-19 (decision 350): a fourth cost: a parameter change's cost at 50, 100, 200 and 400 entities, and a cheaper check than the full diagnosis only where it is shown sound (the full diagnosis's count on every case of the deep property step and of its own test); else the figure stands and is reported.
 
 ### E15. Import hardening (route F)
 

@@ -4349,6 +4349,14 @@
    "route": "F"
   },
   {
+   "id": "E22",
+   "chunk": "phase-2-5",
+   "title": "A sketch that can be solved is solved",
+   "spec": "docs/specs/phase-2-5.md#e22",
+   "status": "todo",
+   "route": "F"
+  },
+  {
    "id": "E14",
    "chunk": "phase-2-5",
    "title": "The sketch's two costs",
