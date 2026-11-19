@@ -1535,3 +1535,16 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 04:19 gate quick: passed, 2217 passed in 1001.66 s, 16.9 min (run 20261119-041948715184-31036)
 - 2026-11-19 04:37 gate quick: passed, 2218 passed in 1003.47 s, 16.9 min (run 20261119-043752771526-42640)
 - 2026-11-19 04:38 method M18 (session PP20, 2128603): Before: the deep property step (tools/nightly.py --only property, decision 333) ran one file, the editor's state machine (tests/unit/sketch/test_sketch_properti
+- 2026-11-19 04:38 gate quick: passed, 13 passed in 12.98 s, 0.3 min (run 20261119-043838305364-35904)
+- 2026-11-19 04:58 gate full: passed, 3493 passed in 1176.28 s, 19.6 min (run 20261119-045833219970-10224)
+- 2026-11-19 05:13 gate quick: passed, 55 passed in 37.8 s, 0.8 min (run 20261119-051310973667-39724)
+- 2026-11-19 05:33 gate full: passed, 3496 passed in 1189.21 s, 19.9 min (run 20261119-053319729328-28036)
+- 2026-11-19 06:11 gate full for quick: passed, 3500 passed in 1180.96 s, 19.8 min (run 20261119-061135584596-14620)
+- 2026-11-19 06:45 gate full for quick: failed, 3503 passed in 1180.91 s, 1 failed, 3503 passed in 1180.91s (0:19:40), 19.8 min (run 20261119-064527771982-41544)
+- 2026-11-19 07:06 gate full for quick: passed, 3504 passed in 1179.83 s, 19.8 min (run 20261119-070625189370-37772)
+- 2026-11-19 08:02 gate full: passed, 3504 passed in 1183.94 s, 19.8 min (run 20261119-080202758579-38224)
+- 2026-11-19 05:11 nightly 2026-11-19 (night 20261119-050651): property, the deep profile: 4 passed in 229.54s (0:03:49) (passed, 230.7 s); importer fuzz, 2 test file(s): 22 passed in 31.85s (passed, 32.3 s); 0 defect(s)
+- 2026-11-19 06:19 nightly 2026-11-19 (night 20261119-061443): random order, seeds 187813 to 188012: 1 failed, 2 passed in 243.88s (0:04:03) (failed, 245.0 s); importer fuzz, 2 test file(s): 22 passed in 33.59s (passed, 34.0 s); 1 defect(s) (Q21 in the queue)
+- 2026-11-19 07:40 nightly 2026-11-19 (night 20261119-072206): property, the deep profile: 4 passed in 156.91s (0:02:36) (passed, 158.1 s); random order, seeds 187813 to 188012: 3 passed in 970.39s (0:16:10) (passed, 971.5 s); 0 defect(s)
+- 2026-11-19 08:02 pass E20: 2128603, fbd0b65, 58a6ae4, d8376fa, e54e719, cb65218, 98dc813; full 3504 passed in 1183.94 s at cb65218; reviewer: Three rounds. Round 1 on ddee900..d8376fa: 1 blocker (a test wrote to the user's JJ CAD data folder) and 1 major (four create operations with no accepted case), both fixed in e54e719, its notes taken or answered (S130). Round 2 on the blocker's fix: 1 blocker (build scripts outside pytest still wrote there) and 1 major (S129's account), both fixed in cb65218 (S131), with the random-order deep step's Fillet fault (S132). Round 3 on that fix: PASS, its notes taken in 98dc813 or answered (S133).
+- 2026-11-19 08:02 answer Q21: decision No question for Dwayne: the session that ran the step fixed it in the item (decision 333). Session PP20 found the root cause and fixed it test first in cb65218 (S132: Fillet between a small arc and the line tangent at its end is refused in words); the seed block passed afterwards (night 20261119-072206, random order, seeds 187813 to 188012: 3 passed in 970.39 s)., answered 2026-11-19 08:02

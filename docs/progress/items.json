@@ -4265,13 +4265,33 @@
    "chunk": "phase-2-5",
    "title": "Files that fail, and properties below the window",
    "spec": "docs/specs/phase-2-5.md#e20",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP20"
    ],
    "started": "2026-11-19",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "2128603",
+    "fbd0b65",
+    "58a6ae4",
+    "d8376fa",
+    "e54e719",
+    "cb65218",
+    "98dc813"
+   ],
+   "gate": {
+    "tree": "237879f1f164e381f2e637a63447ed3407269646",
+    "full": {
+     "count": 3504,
+     "seconds": 1183.94,
+     "head": "cb65218",
+     "date": "2026-11-19T08:02:02"
+    }
+   },
+   "reviewer": "Three rounds. Round 1 on ddee900..d8376fa: 1 blocker (a test wrote to the user's JJ CAD data folder) and 1 major (four create operations with no accepted case), both fixed in e54e719, its notes taken or answered (S130). Round 2 on the blocker's fix: 1 blocker (build scripts outside pytest still wrote there) and 1 major (S129's account), both fixed in cb65218 (S131), with the random-order deep step's Fillet fault (S132). Round 3 on that fix: PASS, its notes taken in 98dc813 or answered (S133).",
+   "passed": "2026-11-19"
   },
   {
    "id": "E6b",
