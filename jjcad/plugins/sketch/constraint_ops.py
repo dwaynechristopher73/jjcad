@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
-from jjcad.core.errors import INTERNAL, KERNEL, error_of
+from jjcad.core.errors import INTERNAL, KERNEL, Fix, error_of, fixes_of
 from jjcad.core.sketch.constraints import kind_of
 from jjcad.core.sketch.dimension_display import anchor_for
 from jjcad.core.sketch.dimensions import order_refs_for_extent
@@ -156,7 +156,8 @@ def _refused(editor: SketchEditor, label: str) -> Exception:
     words = editor.message or f"{label} cannot be added"
     if words == editor.REDUNDANT_MESSAGE:
         return coded(SketchError(words), "sketch.constraint.redundant", params=("refs",))
-    return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",))
+    # the item it conflicts with, and the fix the editor found for it (item E6b)
+    return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",), ids=getattr(words, "error_ids", ()), fixes=fixes_of(words))
 
 
 def _check_refs(sketch: Any, refs: list[str], name: str = "refs") -> None:
@@ -271,7 +272,8 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
         raise coded(exc, "command.params.invalid", params=("refs",)) from None
     if dimension is None:
         if asked:
-            raise coded(SketchError(OVER_CONSTRAINED), "sketch.dimension.over_constrained", params=("refs",))
+            driven_one = Fix("sketch.dimension", {**{k: v for k, v in params.items() if k != "value"}, "driven": True}, "create it driven")
+            raise coded(SketchError(OVER_CONSTRAINED), "sketch.dimension.over_constrained", params=("refs",), fixes=(driven_one,))
         raise coded(SketchError(editor.message or "The dimension could not be added"), "sketch.edit.unsolved")
     words = editor.message  # a dimension made driven says so
     if params.get("value") is not None:  # the value typed, as the value box's Enter sets it; one made driven refuses it

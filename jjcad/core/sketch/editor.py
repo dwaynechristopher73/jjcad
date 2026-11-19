@@ -41,7 +41,8 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
-from jjcad.core.errors import carry
+from jjcad.core import errors as error_codes
+from jjcad.core.errors import Fix, carry, coded, worded
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
 from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words, sketch_type_name
@@ -626,7 +627,7 @@ class SketchEditor:
             message = change(self.sketch)
         except SketchError as exc:
             self.revert()
-            self._refused(str(exc))
+            self._refused(worded(exc))  # its words, with its code and its fixes (item E6b)
             return False
         report = self.commit(label)
         if report.status in ("failed", "degenerate"):
@@ -661,12 +662,27 @@ class SketchEditor:
                 removed += modify.apply_trim(sketch, plan).removed
                 trimmed.append(f"deleted {noun}: nothing crosses it" if plan.whole else f"trimmed {noun}")
             if not trimmed:
-                raise SketchError(refusals[0] if refusals else "Nothing to trim there")
+                raise coded(SketchError(refusals[0] if refusals else "Nothing to trim there"), "sketch.pick.invalid")
             words = self._removed_words(before, removed)
             text = trimmed[0][0].upper() + trimmed[0][1:] if len(trimmed) == 1 else f"Trimmed {len(trimmed)} curves"
             return f"{text}; removed {words}" if words else text
 
         return self._modify("Trim", change)
+
+    def extend_to_corner(self, entity_id: str, other_id: str) -> bool:
+        """Extend with ``to`` (item E6b, the fix for a Fillet whose lines do not meet): both lines go on to where they
+        cross and are joined there; one undo step."""
+        from jjcad.core.sketch import modify
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = modify.extend_to_corner(sketch, entity_id, other_id)
+            what = describe_entities(before, result.pieces, [entity_id, other_id])
+            words = self._removed_words(before, result.removed)
+            text = f"Extended {what} to the corner"
+            return f"{text}; removed {words}" if words else text
+
+        return self._modify("Extend", change)
 
     def extend(self, entity_id: str, role: str) -> bool:
         """Extend (reference 6.3): the end ``role`` goes on to the nearest crossing with another curve as drawn or a
@@ -682,7 +698,7 @@ class SketchEditor:
             entity = sketch.entities[entity_id]
             plan = modify.plan_extend(sketch, CrossingCache(sketch), entity_id, entity.points().get(role, (0.0, 0.0)))
             if plan.refusal:
-                raise SketchError(plan.refusal)
+                raise coded(SketchError(plan.refusal), "sketch.pick.invalid")
             result = modify.apply_extend(sketch, plan)
             what = describe_entities(before, [entity_id], [entity_id])
             if result.joined:  # merged with the collinear line, or the arc of the same circle, it reached (N28)
@@ -859,7 +875,7 @@ class SketchEditor:
         try:
             return refusal(self.sketch, kind, entity_ids, dict(params, kind=kind))
         except SketchError as exc:
-            return str(exc)
+            return worded(exc)
 
     def pattern_preview(self, kind: str, entity_ids: Sequence[str], params: dict[str, Any]) -> list:
         """The copies a pattern would make, as free-standing entities for the preview; [] when it cannot be made."""
@@ -920,7 +936,7 @@ class SketchEditor:
         try:
             return refusal(self.sketch, entity_ids, point_ref, factor)
         except SketchError as exc:
-            return str(exc)
+            return worded(exc)
 
     def scale_preview(self, entity_ids: Sequence[str], point_ref: str | None, factor: float) -> list:
         """The scaled images, as free-standing entities for the preview; [] when the scale cannot be made."""
@@ -972,7 +988,7 @@ class SketchEditor:
         try:
             return refusal(self.sketch, entity_ids, spec)
         except SketchError as exc:
-            return str(exc)
+            return worded(exc)
 
     def move_preview(self, entity_ids: Sequence[str], spec: Any) -> list:
         """The moved images, as free-standing entities for the preview; [] when the move cannot be made."""
@@ -1070,12 +1086,15 @@ class SketchEditor:
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
             others = [c for c in report.conflicting if c != constraint.id]
+            conflict = "sketch.constraint.conflict"
             if others:
-                self.message = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
+                words = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
+                self.message = error_codes.said(words, conflict, ids=others, fixes=self._conflict_fixes(others))
             elif report.degenerate:
-                self.message = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
+                words = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
+                self.message = error_codes.said(words, conflict, ids=report.degenerate)
             else:
-                self.message = f"{label} cannot be added: the sketch cannot be solved with it"
+                self.message = error_codes.said(f"{label} cannot be added: the sketch cannot be solved with it", conflict)
             self.notify("sketch")
             self.notify("message")
             return False
@@ -1084,7 +1103,7 @@ class SketchEditor:
         if report.dof >= before.dof or constraint.id in report.redundant:
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            self.message = self.REDUNDANT_MESSAGE
+            self.message = error_codes.said(self.REDUNDANT_MESSAGE, "sketch.constraint.redundant")
             self.notify("sketch")
             self.notify("message")
             return False
@@ -1092,6 +1111,19 @@ class SketchEditor:
         self.message = ""
         self.commit(f"Add {label}")
         return True
+
+    def _conflict_fixes(self, others: Sequence[str]) -> tuple[Fix, ...]:
+        """What would mend a conflict with one named item (item E6b): a dimension made driven, or the constraint
+        deleted; none when the conflict names several."""
+        if len(others) != 1:
+            return ()
+        other = others[0]
+        dimension = self.sketch.dimensions.get(other)
+        if dimension is not None:
+            return (Fix("sketch.toggle_driven", {"dimension": other}, f"make {dimension.parameter_name or other} driven"),)
+        if other in self.sketch.constraints:
+            return (Fix("edit.delete", {"items": [other]}, "delete the constraint it conflicts with"),)
+        return ()
 
     def fix_on(self, item: str) -> str | None:
         """The ID of the Fix constraint holding ``item`` (an entity or a point reference), or None."""

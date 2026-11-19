@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from jjcad.core.errors import carry, said
 from jjcad.core.sketch.model import Entity, Line, Sketch, SketchError
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, mirror_about, transformed
 
@@ -42,11 +43,11 @@ def mirror_line_refusal(sketch: Sketch, line_id: str) -> str:
     """Why ``line_id`` cannot be the mirror line ("" when it can)."""
     entity = sketch.entities.get(line_id)
     if entity is None:
-        return "Pick a line to mirror about"
+        return said("Pick a line to mirror about", "sketch.pick.invalid")
     if not isinstance(entity, Line):
-        return LINE_MESSAGE
+        return said(LINE_MESSAGE, "sketch.pick.invalid")
     if entity.length < 1e-9:
-        return "The mirror line has no length"
+        return said("The mirror line has no length", "sketch.mirror.invalid")
     return ""
 
 
@@ -58,7 +59,7 @@ def objects_of(sketch: Sketch, ids, line_id: str | None = None) -> list[str]:
 def _similarity(sketch: Sketch, line_id: str) -> Similarity:
     refusal = mirror_line_refusal(sketch, line_id)
     if refusal:
-        raise SketchError(refusal)
+        raise carry(SketchError(refusal), refusal)
     line = sketch.entities[line_id]
     return mirror_about(line.start, line.end)
 

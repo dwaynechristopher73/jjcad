@@ -68,6 +68,7 @@ import math
 from collections.abc import Callable
 from typing import NamedTuple
 
+from jjcad.core.errors import Fix, carry, coded, said, worded
 from jjcad.core.sketch import geometry2d as g2
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Constraint, Ellipse, EllipseArc, Entity, Line, Sketch, SketchError, Spline
 
@@ -95,9 +96,9 @@ def _ends(entity: Entity) -> tuple[str, str]:
 def _check(sketch: Sketch, entity_id: str) -> Entity:
     entity = sketch.entities.get(entity_id)
     if entity is None:
-        raise SketchError(f"{entity_id} is not in the sketch")
+        raise coded(SketchError(f"{entity_id} is not in the sketch"), "handle.gone", ids=(entity_id,))
     if not g2.is_trimmable(entity):
-        raise SketchError(f"{entity_id} is not a curve that can be cut")
+        raise coded(SketchError(f"{entity_id} is not a curve that can be cut"), "sketch.pick.invalid")
     return entity
 
 
@@ -213,9 +214,9 @@ def split_entity(sketch: Sketch, entity_id: str, points: list[tuple[float, float
     us = _places(entity, points)
     period = g2.periodic(entity)
     if period is None and not us:
-        raise SketchError(f"{entity_id} has no point between its ends to be split at")
+        raise coded(SketchError(f"{entity_id} has no point between its ends to be split at"), "sketch.pick.invalid")
     if period is not None and len(us) < 2:
-        raise SketchError(f"A closed {g2._noun(entity)} is split at two points or more")
+        raise coded(SketchError(f"A closed {g2._noun(entity)} is split at two points or more"), "sketch.pick.invalid")
     lo, hi = g2.drawn_range(entity)
     bounds = [lo, *us, hi] if period is None else [*us, us[0] + period]
     same_type = isinstance(entity, (Line, Arc, EllipseArc, BSpline)) or (isinstance(entity, Spline) and not entity.closed)
@@ -378,12 +379,12 @@ def extend_refusal(sketch: Sketch, entity_id: str, role: str) -> str:
     noun = g2._noun(entity)
     ref = f"{entity_id}.{role}"
     if any(c.type == "fix" and c.refs in ([entity_id], [ref]) for c in sketch.constraints.values()):
-        return f"The {noun} is fixed, so it cannot be extended"
+        return said(f"The {noun} is fixed, so it cannot be extended", "sketch.fixed")
     joins = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs and not is_point_on_curve(sketch, c)]
     if any(_curve_end(sketch, r) for c in joins for r in c.refs if r != ref):
-        return f"That end of the {noun} meets the end of another curve; Extend moves a free end"
+        return said(f"That end of the {noun} meets the end of another curve; Extend moves a free end", "sketch.end.joined")
     if joins:
-        return f"That end of the {noun} is joined to other geometry; Extend moves a free end"
+        return said(f"That end of the {noun} is joined to other geometry; Extend moves a free end", "sketch.end.joined")
     return ""
 
 
@@ -393,13 +394,13 @@ def _free_the_end(sketch: Sketch, entity_id: str, role: str) -> tuple[Entity, li
     taken off. Returns the curve, the dimensions removed and the holds taken off."""
     entity = _check(sketch, entity_id)
     if not isinstance(entity, (Line, Arc, EllipseArc)):
-        raise SketchError(f"Only a line, an arc or an elliptical arc can be extended, not a {g2._noun(entity)}")
+        raise coded(SketchError(f"Only a line, an arc or an elliptical arc can be extended, not a {g2._noun(entity)}"), "sketch.pick.invalid")
     if role not in ("start", "end"):
         raise SketchError(f"{entity_id} has no end called {role!r}")
     ref = f"{entity_id}.{role}"
     refusal = extend_refusal(sketch, entity_id, role)
     if refusal:
-        raise SketchError(refusal)
+        raise carry(SketchError(refusal), refusal)
     held = [c.id for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]  # point-on-curve only, past the refusal
     removed = [did for did, d in sketch.dimensions.items()
                if sorted(d.refs) == sorted([f"{entity_id}.start", f"{entity_id}.end"]) or (d.type == "sweep" and d.refs == [entity_id])]
@@ -423,6 +424,48 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
     return ModifyResult([entity_id], removed, tuple(held))
 
 
+def extend_to_corner(sketch: Sketch, id1: str, id2: str) -> ModifyResult:
+    """Two lines that stop short of where they cross go on to that corner and are joined there (Extend with ``to``,
+    item E6b: the fix offered when Fillet refuses two lines that do not meet). A line that reaches the corner already
+    stays as it is; each end that moves is checked and freed as Extend checks and frees it (a fixed line, a joined end,
+    its own length dimension). ``kept`` lists the lines moved."""
+    if id1 == id2:
+        raise coded(SketchError("Pick two different lines to extend to their corner"), "sketch.pick.invalid")
+    lines = [sketch.entities.get(i) for i in (id1, id2)]
+    if not all(isinstance(line, Line) for line in lines):
+        raise coded(SketchError("Extend to a corner takes two lines"), "sketch.pick.invalid")
+    a, c = lines[0].start, lines[0].end  # type: ignore[union-attr]
+    b, d = lines[1].start, lines[1].end  # type: ignore[union-attr]
+    (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
+    cross = ux * vy - uy * vx
+    if abs(cross) <= 1e-12 * max(1.0, math.hypot(ux, uy) * math.hypot(vx, vy)):
+        raise coded(SketchError("The lines are parallel, so they have no corner to extend to"), "sketch.pick.invalid")
+    t = ((b[0] - a[0]) * vy - (b[1] - a[1]) * vx) / cross
+    corner = (a[0] + t * ux, a[1] + t * uy)
+    moved: list[tuple[str, str]] = []
+    removed: list[str] = []
+    for line in lines:
+        start, end = line.start, line.end  # type: ignore[union-attr]
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        u = ((corner[0] - start[0]) * dx + (corner[1] - start[1]) * dy) / (dx * dx + dy * dy)
+        reach = g2.END_TOLERANCE / math.hypot(dx, dy)
+        if -reach <= u <= 1.0 + reach:
+            continue  # the corner lies on the line as drawn
+        role = "end" if u > 1.0 else "start"
+        entity, gone, _held = _free_the_end(sketch, line.id, role)  # type: ignore[union-attr]
+        g2.extended_to(entity, role, corner)
+        moved.append((entity.id, role))
+        removed += gone
+    if not moved:
+        raise coded(SketchError("The lines already meet"), "sketch.pick.invalid")
+    if len(moved) == 2:
+        sketch.add_constraint("coincident", [f"{moved[0][0]}.{moved[0][1]}", f"{moved[1][0]}.{moved[1][1]}"], badge=False)
+    else:
+        eid, role = moved[0]
+        _join(sketch, f"{eid}.{role}", _curve_through(sketch, corner, {eid}))
+    return ModifyResult([eid for eid, _role in moved], removed)
+
+
 MERGE_TYPES = ("horizontal", "vertical", "parallel", "perpendicular", "collinear", "concentric")  # held by the carrier both curves share
 CIRCLE_TYPES = ("coincident", "tangent", "concentric", "equal")  # what an arc's constraint on the whole curve means on a circle too
 
@@ -442,7 +485,7 @@ def merge_refusal(sketch: Sketch, entity_id: str, other_id: str) -> str:
     not deleted by an Extend (decisions 11 and 14's rule for a fixed curve)."""
     if _is_fixed(sketch, other_id):
         noun = g2._noun(sketch.entities[other_id])
-        return f"The {noun} it would join is fixed, so the two cannot be made one {noun}"
+        return said(f"The {noun} it would join is fixed, so the two cannot be made one {noun}", "sketch.fixed")
     return ""
 
 
@@ -458,15 +501,15 @@ def merge_extend(sketch: Sketch, entity_id: str, role: str, other_id: str) -> Mo
     entity = _check(sketch, entity_id)
     other = _check(sketch, other_id)
     if type(other) is not type(entity) or not isinstance(entity, (Line, Arc)):
-        raise SketchError(f"A {g2._noun(entity)} cannot be merged with a {g2._noun(other)}")
+        raise coded(SketchError(f"A {g2._noun(entity)} cannot be merged with a {g2._noun(other)}"), "sketch.pick.invalid")
     refusal = merge_refusal(sketch, entity_id, other_id)
     if refusal:
-        raise SketchError(refusal)
+        raise carry(SketchError(refusal), refusal)
     if role not in ("start", "end"):
         raise SketchError(f"{entity_id} has no end called {role!r}")
     ahead = g2.join_ahead(sketch, entity, role)
     if ahead is None or ahead[1].other != other_id:
-        raise SketchError(f"The {g2._noun(other)} does not lie ahead of that end of the {g2._noun(entity)}, on its line or circle, so the two cannot be made one")
+        raise coded(SketchError(f"The {g2._noun(other)} does not lie ahead of that end of the {g2._noun(entity)}, on its line or circle, so the two cannot be made one"), "sketch.pick.invalid")
     far_xy = ahead[1].point  # its far end by its place along the extension, never by the straight-line distance (N28's review)
     far_role, near_role = sorted(("start", "end"), key=lambda r: math.dist(other.points()[r], far_xy))
     entity, removed, held = _free_the_end(sketch, entity_id, role)
@@ -548,7 +591,7 @@ def close_arc(sketch: Sketch, entity_id: str, role: str) -> ModifyResult:
     takes its place (chunk 6b item N28; the Fusion API's words). ``_to_circle`` says what the circle keeps."""
     entity, removed, held = _free_the_end(sketch, entity_id, role)
     if not isinstance(entity, Arc):
-        raise SketchError(f"Only an arc becomes a circle, not a {g2._noun(entity)}")
+        raise coded(SketchError(f"Only an arc becomes a circle, not a {g2._noun(entity)}"), "sketch.pick.invalid")
     circle_id, gone = _to_circle(sketch, entity)
     return ModifyResult([circle_id], removed + gone, tuple(held), "", True)
 
@@ -602,7 +645,7 @@ def apply_extend(sketch: Sketch, plan: "ExtendPlan") -> ModifyResult:
     """Carry out a plan made on this sketch (``plan_extend``): the end moved to the crossing and joined there, the
     curve merged with the one it joins, or the arc made a circle (chunk 6b item N28)."""
     if plan.refusal or plan.target is None:
-        raise SketchError(plan.refusal or "Nothing to extend to")
+        raise coded(SketchError(plan.refusal or "Nothing to extend to"), "sketch.pick.invalid")
     if plan.target.kind == "merge":
         return merge_extend(sketch, plan.entity_id, plan.role, plan.target.other)
     if plan.target.kind == "close":
@@ -651,7 +694,7 @@ def plan_trim(sketch: Sketch, cache: g2.CrossingCache, entity_id: str, point: tu
 def apply_trim(sketch: Sketch, plan: TrimPlan) -> ModifyResult:
     """Carry out a plan made on this sketch (``plan_trim``)."""
     if plan.refusal:
-        raise SketchError(plan.refusal)
+        raise coded(SketchError(plan.refusal), "sketch.pick.invalid")
     if plan.whole:
         return trim_entity(sketch, plan.entity_id, None, None)
     return trim_entity(sketch, plan.entity_id, plan.below, plan.above)
@@ -690,7 +733,7 @@ def plan_extend(sketch: Sketch, cache: g2.CrossingCache, entity_id: str, point: 
 def extension_piece(entity: Entity, plan: ExtendPlan) -> Entity:
     """The curve Extend would add (the preview's highlight): from the end to the target along the curve as extended."""
     if plan.target is None:
-        raise SketchError(plan.refusal or "Nothing to extend to")
+        raise coded(SketchError(plan.refusal or "Nothing to extend to"), "sketch.pick.invalid")
     if isinstance(entity, Line):
         return Line("?", entity.linetype, start=entity.points()[plan.role], end=plan.target.point)
     _lo, sweep = g2.drawn_range(entity)
@@ -782,12 +825,12 @@ def fillet_pick_refusal(sketch: Sketch, item: str) -> str:
     if item not in sketch.entities:
         owner = sketch.entities.get(sketch.entity_of(item))
         if owner is not None and g2.is_trimmable(owner) and item.partition(".")[2] in _ends(owner):
-            return VERTEX_REFUSAL
-        return "Pick two curves to round the corner between them"
+            return said(VERTEX_REFUSAL, "sketch.pick.invalid")
+        return said("Pick two curves to round the corner between them", "sketch.pick.invalid")
     if not g2.is_trimmable(sketch.entities[item]):
-        return f"A {g2._noun(sketch.entities[item])} cannot be filleted; pick two curves"
+        return said(f"A {g2._noun(sketch.entities[item])} cannot be filleted; pick two curves", "sketch.pick.invalid")
     if any(c.type == "fix" and c.refs == [item] for c in sketch.constraints.values()):  # decision 14, U51
-        return f"The {g2._noun(sketch.entities[item])} is fixed, so it cannot be filleted"
+        return said(f"The {g2._noun(sketch.entities[item])} is fixed, so it cannot be filleted", "sketch.fixed")
     return ""
 
 
@@ -796,9 +839,9 @@ def _fillet_curves(sketch: Sketch, id1: str, id2: str) -> tuple[Entity, Entity]:
     for item in (id1, id2):
         refusal = fillet_pick_refusal(sketch, item)
         if refusal:
-            raise SketchError(refusal)
+            raise carry(SketchError(refusal), refusal)
     if id1 == id2:
-        raise SketchError("Pick two different curves to round the corner between them")
+        raise coded(SketchError("Pick two different curves to round the corner between them"), "sketch.pick.invalid")
     return sketch.entities[id1], sketch.entities[id2]
 
 
@@ -823,18 +866,21 @@ def _cut_role(entity: Entity, touch: tuple[float, float], leaving: tuple[float, 
     if g2.periodic(entity) is not None:
         return ""
     if not fits and not isinstance(entity, Line):
-        raise SketchError(f"The fillet does not fit on the {noun}; try a smaller radius")
+        raise coded(SketchError(f"The fillet does not fit on the {noun}; try a smaller radius"), "sketch.fillet.no_fit")
     if not isinstance(entity, (Line, Arc, EllipseArc, Spline, BSpline)):
-        raise SketchError(f"A {noun} cannot be filleted")
+        raise coded(SketchError(f"A {noun} cannot be filleted"), "sketch.pick.invalid")
     u = g2.parameter_on(entity, touch)
     ahead, behind = g2.point_at(entity, u + 1e-6), g2.point_at(entity, u - 1e-6)
     role = "end" if (ahead[0] - behind[0]) * leaving[0] + (ahead[1] - behind[1]) * leaving[1] > 0 else "start"
     if fits:
         return role
     if ("end" if u > 1.0 else "start") != role:
-        raise SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end")
+        raise coded(SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end"), "sketch.fillet.no_fit")
     if isinstance(other, Line):
-        raise SketchError(f"The lines do not meet: the fillet would touch {name()} beyond its near end, and Fillet does not lengthen a line")
+        near = "end" if u > 1.0 else "start"  # the end the fillet would touch beyond, the one Extend takes to the corner
+        corner = Fix("sketch.extend", {"curve": entity.id, "end": near, "to": other.id}, "extend both lines to their corner")
+        words = f"The lines do not meet: the fillet would touch {name()} beyond its near end, and Fillet does not lengthen a line"
+        raise coded(SketchError(words), "sketch.fillet.apart", ids=(entity.id, other.id), fixes=(corner,))
     return role
 
 
@@ -867,7 +913,7 @@ def plan_fillet(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: str, 
         found = g2.fillet(e1, pick1, e2, pick2, radius)
         _cut_roles(sketch, found, e1, e2)
     except SketchError as exc:
-        return FilletPlan(None, radius, str(exc))
+        return FilletPlan(None, radius, worded(exc))  # its words with its code and its fix (item E6b)
     start, end, _swapped = _arc_through(found.center, found.touch1, found.touch2)
     linetype = e1.linetype if e1.linetype == e2.linetype else "normal"
     return FilletPlan(Arc("?", linetype, center=found.center, radius=radius, start_angle=start, end_angle=end), radius, "")

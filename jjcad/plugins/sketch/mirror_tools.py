@@ -18,6 +18,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from jjcad.core.errors import said
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.mirror import LINE_MESSAGE, MIRRORABLE, mirror_line_refusal, objects_of
@@ -201,8 +202,8 @@ class MirrorTool(SketchTool):
 
     def refusal(self) -> str:
         if not self.objects:
-            return "Select the objects to mirror"
-        return "Pick the mirror line: a straight line, normal or construction" if self.line_id is None else ""
+            return said("Select the objects to mirror", "sketch.pick.invalid")
+        return said("Pick the mirror line: a straight line, normal or construction", "sketch.pick.invalid") if self.line_id is None else ""
 
     def make(self) -> bool:
         """OK: the mirror through the editor (one undo step); the tool then ends. False with a message when the

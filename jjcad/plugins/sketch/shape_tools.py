@@ -50,7 +50,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import Line, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
-from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, SketchTool, need_places, place_param
+from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, LINE_LIMIT, SketchTool, need_places, place_param
 from jjcad.solver.backend import DEGENERATE_LENGTH
 
 Point2 = tuple[float, float]
@@ -482,7 +482,7 @@ class CenterRectangleTool(SketchTool):
         self.load_given_boxes(self.boxes)
         cx, cy = center
         dx, dy = corner[0] - cx, corner[1] - cy
-        if 2 * abs(dx) < DEGENERATE_LENGTH or 2 * abs(dy) < DEGENERATE_LENGTH or self.too_small(center, corner, typed=self.typed_size("width", "height")):  # its sides (decisions 337, 338)
+        if 2 * abs(dx) < LINE_LIMIT or 2 * abs(dy) < LINE_LIMIT or self.too_small(center, corner, typed=self.typed_size("width", "height")):  # its sides (decisions 337, 338, 342)
             self.say(f"{self.label}: the corner must lie away from the centre in both directions")
             return False
         (x0, y0), (x1, y1) = (cx - dx, cy - dy), (cx + dx, cy + dy)

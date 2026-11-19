@@ -1554,3 +1554,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 12:27 gate quick: passed, 13 passed in 12.46 s, 0.3 min (run 20261119-122743324996-26668)
 - 2026-11-19 12:35 gate quick: passed, 265 passed in 115.68 s, 2.1 min (run 20261119-123500129538-37116)
 - 2026-11-19 12:35 method M19 (session PP21, eac8a2d): Before: a process a build session started with no data folder of its own (above all `python -m jjcad`, CLAUDE.md's Run the app row) wrote JJ CAD's records, layo
+- 2026-11-19 16:38 gate quick: passed, 364 passed in 146.17 s, 2.6 min (run 20261119-163830813323-14884)
+- 2026-11-19 17:45 start E6b: started in session PP21

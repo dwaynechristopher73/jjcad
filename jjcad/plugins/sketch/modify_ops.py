@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
+from jjcad.core.errors import carry, code_of
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch.create_ops import _working_copy_way_back
 from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, GIVEN_SCALE
@@ -73,6 +74,10 @@ EXTEND_PARAMS = _object(
     {
         "curve": {**ENTITY, "description": "The line or arc to lengthen."},
         "end": {"type": "string", "enum": ["start", "end"], "description": "The end that goes on: the one nearest the click."},
+        "to": {
+            **ENTITY,
+            "description": "Another line: both lines go on to where they cross and are joined there (the fix Fillet offers for two lines that do not meet); without it, the end goes on to the next curve.",
+        },
     },
     ["curve", "end"],
 )
@@ -278,7 +283,11 @@ def _length(editor: Any, given: Any, name: str) -> tuple[float, str]:
 
 
 def _refused(editor: Any, words: str = "") -> Exception:
-    return coded(SketchError(words or editor.message or "The sketch refused the edit"), "sketch.refused")
+    """The editor's refusal as the command's: its own code and fixes when the refusal carries them (item E6b)."""
+    text = words or editor.message or "The sketch refused the edit"
+    if code_of(text) is not None:
+        return carry(SketchError(text), text)
+    return coded(SketchError(text), "sketch.refused")
 
 
 def _answer(editor: Any, before: list[str], done: bool) -> dict[str, Any]:
@@ -318,6 +327,10 @@ def execute_extend(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any
     if params["end"] not in editor.sketch.entities[curve].points():
         raise _empty("end", f"{curve} has no {params['end']} to extend")
     before = _ids(editor.sketch)
+    if params.get("to") is not None:  # to the corner with another line (item E6b)
+        other = _entity(editor.sketch, params["to"], "to")
+        _working_copy_way_back(ctx.session, editor)
+        return _answer(editor, before, editor.extend_to_corner(curve, other))
     _working_copy_way_back(ctx.session, editor)
     return _answer(editor, before, editor.extend(curve, str(params["end"])))
 

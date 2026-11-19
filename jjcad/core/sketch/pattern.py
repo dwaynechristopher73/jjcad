@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple
 
+from jjcad.core.errors import carry, said
 from jjcad.core.sketch.model import Constraint, Entity, Line, Sketch, SketchError
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, rotation_about, transformed, translation
 
@@ -182,49 +183,49 @@ def refusal(sketch: Sketch, kind: str, ids, params: dict[str, Any]) -> str:
     objects = objects_of(sketch, ids, params)
     unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects and i not in extras_of(params)]
     if unknown:
-        return f"A {sketch.entities[unknown[0]].type} cannot be patterned"
+        return said(f"A {sketch.entities[unknown[0]].type} cannot be patterned", "sketch.pick.invalid")
     if not objects:
-        return "Select the objects to pattern"
+        return said("Select the objects to pattern", "sketch.pick.invalid")
     if kind == "rectangular":
         d1, d2 = params["direction1"], params["direction2"]
         if int(d1["quantity"]) < 1 or int(d2["quantity"]) < 1:
-            return "Quantity must be 1 or more"
+            return said("Quantity must be 1 or more", "sketch.pattern.invalid")
         if int(d1["quantity"]) < 2 and int(d2["quantity"]) < 2:
-            return "A pattern needs a Quantity of 2 or more in at least one direction"
+            return said("A pattern needs a Quantity of 2 or more in at least one direction", "sketch.pattern.invalid")
         for name, d in (("Direction 1", d1), ("Direction 2", d2)):
             if int(d["quantity"]) >= 2 and abs(float(d["distance"])) < 1e-9:
-                return f"{name}'s Distance must not be zero: its copies would lie on the original"
+                return said(f"{name}'s Distance must not be zero: its copies would lie on the original", "sketch.pattern.invalid")
             if d.get("line") and d["line"] not in sketch.entities:
-                return f"{name}'s line is not in the sketch"
+                return said(f"{name}'s line is not in the sketch", "sketch.pick.invalid")
             if d.get("line") and d["line"] in objects:
-                return f"{name}'s line cannot be among the objects"
+                return said(f"{name}'s line cannot be among the objects", "sketch.pick.invalid")
         try:
             direction_vectors(sketch, params)
         except SketchError as exc:
-            return str(exc)
+            return said(str(exc), "sketch.pattern.invalid")
     elif kind == "circular":
         if not params.get("center"):
-            return "Pick the centre point of the pattern"
+            return said("Pick the centre point of the pattern", "sketch.pick.invalid")
         if not sketch.is_point_ref(params["center"]):
-            return "The centre must be a point: an end, a centre, a sketch point or the sketch origin"
+            return said("The centre must be a point: an end, a centre, a sketch point or the sketch origin", "sketch.pick.invalid")
         if int(params["quantity"]) < 2:
-            return "A circular pattern needs a Quantity of 2 or more"
+            return said("A circular pattern needs a Quantity of 2 or more", "sketch.pattern.invalid")
         if params.get("spacing") != "full" and abs(float(params.get("angle", 0.0))) < 1e-9:
-            return "The Total Angle must not be zero: the copies would lie on the original"
+            return said("The Total Angle must not be zero: the copies would lie on the original", "sketch.pattern.invalid")
     else:
-        return f"There is no pattern called {kind}"
+        return said(f"There is no pattern called {kind}", "sketch.pattern.invalid")
     asked = instance_count(dict(params, kind=kind)) - len(params.get("suppressed", []))
     copies = asked if asked > MAX_COPIED_POINTS else len(active_indices(dict(params, kind=kind)))  # past the cap whatever a copy adds: no list
     if copies == 0:
-        return "Every copy is unticked: a pattern needs at least one copy"
+        return said("Every copy is unticked: a pattern needs at least one copy", "sketch.pattern.invalid")
     points = copied_points(sketch, objects)
     if copies * points > MAX_COPIED_POINTS:
         from jjcad.core.sketch.describe import describe_entities
 
         allowed = max(1, MAX_COPIED_POINTS // max(1, points))
         what = describe_entities(sketch, objects, objects) if len(objects) == 1 else f"these {len(objects)} objects"  # the picked geometry (decision 77(d))
-        return (f"A pattern of {copies} copies of {what} would add {copies * points} copied points; "
-                f"JJ CAD allows about {MAX_COPIED_POINTS}, so at most {allowed} cop{'ies' if allowed != 1 else 'y'} of {what}")
+        return (said(f"A pattern of {copies} copies of {what} would add {copies * points} copied points; "
+                f"JJ CAD allows about {MAX_COPIED_POINTS}, so at most {allowed} cop{'ies' if allowed != 1 else 'y'} of {what}", "sketch.pattern.invalid"))
     return ""
 
 
@@ -279,7 +280,7 @@ def drag_refusal(sketch: Sketch, item: str) -> str:
     if owner not in pattern_copies(sketch):
         return ""
     noun = describe_entities(sketch, [owner], [owner])
-    return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: drag the seed to change every copy"
+    return said(f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: drag the seed to change every copy", "sketch.pattern.copy")
 
 
 def seed_of(constraint: Constraint, copy_id: str) -> str | None:
@@ -348,7 +349,7 @@ def pattern_entities(sketch: Sketch, kind: str, ids, params: dict[str, Any]) -> 
     params = dict(params, kind=kind)
     why = refusal(sketch, kind, ids, params)
     if why:
-        raise SketchError(why)
+        raise carry(SketchError(why), why)
     objects = objects_of(sketch, ids, params)
     joints = _seed_joints(sketch, objects)
     centred = _on_centre(sketch, objects, params)
@@ -375,7 +376,7 @@ def edit_pattern(sketch: Sketch, constraint_id: str, params: dict[str, Any]) -> 
     params = {**params, "kind": constraint.params["kind"], "seeds": len(seeds)}
     why = refusal(sketch, params["kind"], seeds, params)
     if why:
-        raise SketchError(why)
+        raise carry(SketchError(why), why)
     joints = _seed_joints(sketch, seeds)
     centred = _on_centre(sketch, seeds, params)
     wanted = active_indices(params)

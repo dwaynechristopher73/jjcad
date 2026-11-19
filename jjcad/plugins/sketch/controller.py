@@ -25,22 +25,23 @@ from OCP.GeomAbs import GeomAbs_Plane
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QWidget
 
+from jjcad.core.errors import Fix, fixes_of, worded_error
 from jjcad.core.selection import kind_of_id
-from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch import grid
 from jjcad.core.sketch.badges import pick_badge
 from jjcad.core.sketch.dimension_display import pick_dimension
-from jjcad.core.sketch import grid
+from jjcad.core.sketch.display import point_groups, style_groups
+from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.grid import GRID_MIN_PIXELS, GRID_SPACING, GRID_STEPS  # noqa: F401 - the tests read them here
 from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, grid_pixels_per_mm, pick, pixels_per_mm
 from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
-from jjcad.core.sketch.display import point_groups, style_groups
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.dimension_box import DimensionValueBox
-from jjcad.plugins.sketch.tool_boxes import ToolValueBoxHost
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.text_tools import EDIT_DIALOG
+from jjcad.plugins.sketch.tool_boxes import ToolValueBoxHost
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 
 log = logging.getLogger(__name__)
@@ -81,6 +82,21 @@ def _status(session, text: str, ms: int | None = None) -> None:
         until_command(text)
     else:
         bar().showMessage(text, ms or 0)
+    fixes, offer = fixes_of(text), getattr(bar(), "offer", None)
+    if fixes and callable(offer):  # a refusal with its fix: the fix offered beside the sentence (item E6b)
+        fix = fixes[0]
+        offer(f"Fix: {fix.label}", lambda: run_fix(session, fix))
+
+
+def run_fix(session, fix: Fix) -> None:
+    """An offered fix clicked: its command run on its values, one execute and one undo step; a refusal of the fix
+    itself is said in the status bar as any refusal is."""
+    from jjcad.core.execute import CommandRefused
+
+    try:
+        session.invoke(fix.command, dict(fix.params))
+    except CommandRefused as exc:
+        _status(session, worded_error(exc.error))
 
 
 class PlanePick:
@@ -306,7 +322,7 @@ class SketchSelect:
                 try:  # one undo step for the whole drag, the typed edit (item E5c); the drag acts inside what runs
                     self.session.invoke("sketch.dimension.move", {"dimension": self.hit, "offset": [float(offset[0]), float(offset[1])]})
                 except CommandRefused as exc:
-                    _status(self.session, exc.error.message)
+                    _status(self.session, worded_error(exc.error))
             self._text_start = None
             return True
         if math.dist(start, event.xy) > CLICK_SLOP:
@@ -401,9 +417,9 @@ class SketchSelect:
         except CommandRefused as exc:
             if exc.error.code in (INTERNAL, KERNEL):
                 raise  # a fault: the window's own box
-            editor.message = exc.error.message
+            editor.message = worded_error(exc.error)
             editor.notify("message")
-            _status(self.session, exc.error.message)
+            _status(self.session, worded_error(exc.error))
             return
         if isinstance(result, dict) and result.get("moved") and result.get("message"):
             _status(self.session, result["message"])

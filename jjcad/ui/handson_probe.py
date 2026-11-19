@@ -126,6 +126,9 @@ class HandsOnProbe(QObject):
         data["status_buttons"] = {
             key: _rect(button) for key, button in getattr(window, "_status_buttons", {}).items()
         }
+        offer = getattr(status, "_offer", None)  # a refusal's offered fix beside its sentence (Phase 2.5 item E6b)
+        data["status_offer"] = _rect(offer) if offer is not None and offer.isVisible() else None
+        data["status_offer_text"] = offer.text() if offer is not None and offer.isVisible() else ""
         # The message area: from the status bar's left edge to the first permanent widget.
         if data["status_bar"] is not None:
             lefts = [r[0] for r in list(data["status_labels"].values()) + list(data["status_buttons"].values()) if r]

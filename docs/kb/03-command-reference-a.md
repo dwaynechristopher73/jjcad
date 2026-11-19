@@ -278,7 +278,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Grid Settings (`view.grid_settings`)
 
-- Category View; owner `viewer`; callback `grid_settings` (`jjcad/plugins/viewer/grid_settings.py:27`).
+- Category View; owner `viewer`; callback `grid_settings` (`jjcad/plugins/viewer/grid_settings.py:28`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: Adaptive or Fixed grid spacing, Fixed's major spacing and subdivisions
@@ -401,9 +401,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:802`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1161`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1309`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:806`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1165`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1313`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`) | Diameter (mm, diameter) |
@@ -425,28 +425,28 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `spline` | Fit Point Spline | `sketch.spline` | yes | `SplineTool` (`jjcad/plugins/sketch/spline_tools.py:35`) | none |
 | `spline_insert` | Insert Fit Point | `sketch.spline.insert_fit_point` | yes | `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:235`) | none |
 | `point` | Point | `sketch.point` | yes | `PointTool` (`jjcad/plugins/sketch/shape_tools.py:902`) | none |
-| `text` | Text | `sketch.text` | yes | `TextTool` (`jjcad/plugins/sketch/text_tools.py:74`) | none |
+| `text` | Text | `sketch.text` | yes | `TextTool` (`jjcad/plugins/sketch/text_tools.py:75`) | none |
 | `dimension` | Sketch Dimension | `sketch.dimension` | yes | `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`) | none |
-| `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.coincident` | Coincident | `sketch.constraint.coincident` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.tangent` | Tangent | `sketch.constraint.tangent` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.equal` | Equal | `sketch.constraint.equal` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.parallel` | Parallel | `sketch.constraint.parallel` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.perpendicular` | Perpendicular | `sketch.constraint.perpendicular` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.fix` | Fix/UnFix | `sketch.constraint.fix` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.midpoint` | Midpoint | `sketch.constraint.midpoint` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.concentric` | Concentric | `sketch.constraint.concentric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:138`) | none |
-| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:154`) | none |
+| `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.coincident` | Coincident | `sketch.constraint.coincident` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.tangent` | Tangent | `sketch.constraint.tangent` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.equal` | Equal | `sketch.constraint.equal` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.parallel` | Parallel | `sketch.constraint.parallel` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.perpendicular` | Perpendicular | `sketch.constraint.perpendicular` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.fix` | Fix/UnFix | `sketch.constraint.fix` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.midpoint` | Midpoint | `sketch.constraint.midpoint` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.concentric` | Concentric | `sketch.constraint.concentric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |
+| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:155`) | none |
 | `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:390`) | none |
 | `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:397`) | none |
 | `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:94`) | Radius (mm, radius) |
 | `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:253`) | none |
 | `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:344`) | none |
 | `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:392`) | none |
-| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:39`) | none |
+| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:40`) | none |
 | `scale` | Scale | `sketch.scale` | yes | `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`) | none |
 | `move` | Move/Copy | `sketch.move` | yes | `MoveTool` (`jjcad/plugins/sketch/move_tools.py:67`) | none |
 <!-- kb:generated end:sketch-tools -->

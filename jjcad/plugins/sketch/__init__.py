@@ -11,32 +11,44 @@ Registered through the public API like any add-on (rule 2).
 from __future__ import annotations
 
 from jjcad.api import AddFeature, ExecuteContext, Plugin, PluginContext, Session, coded
+from jjcad.core.errors import worded_error
 from jjcad.core.sketch.constraints import BUILTIN_SPECS, ConstraintSpec, kind_of
 from jjcad.core.sketch.dimension_display import BUILTIN_DIMENSION_SPECS
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import BUILTIN as BUILTIN_ENTITIES
+from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import ORIGIN_PLANES, plane_from_params
 from jjcad.core.sketch.snaps import BUILTIN_FINDERS
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.plugins.sketch import (
+    comb_dialog,
+    constraint_ops,
+    create_ops,
+    edit_ops,
+    export_tools,
+    file_ops,
+    insert_svg_tools,
+    insert_tools,
+    mirror_tools,
+    modify_ops,
+    move_tools,
+    offset_tools,
+    pattern_tools,
+    scale_tools,
+    spline_tools,
+    text_tools,
+)
 from jjcad.plugins.sketch import controller as ctl
+from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
 from jjcad.plugins.sketch.dimension_tool import DimensionTool, active_dimension_tool
+from jjcad.plugins.sketch.ellipse_tools import EllipseTool
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.modify_tools import BreakTool, ExtendTool, FilletTool, TrimTool
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
-from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
-from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import comb_dialog, constraint_ops, create_ops, edit_ops, export_tools, file_ops, insert_svg_tools, insert_tools, mirror_tools, modify_ops, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
-from jjcad.plugins.sketch.slot_tools import (
-    CenterPointArcSlotTool,
-    CenterPointSlotTool,
-    CenterToCenterSlotTool,
-    OverallSlotTool,
-    ThreePointArcSlotTool,
-)
+from jjcad.plugins.sketch.records import RECORDS
 from jjcad.plugins.sketch.shape_tools import (
     CenterRectangleTool,
     PointTool,
@@ -46,8 +58,14 @@ from jjcad.plugins.sketch.shape_tools import (
     TwoPointCircleTool,
     TwoTangentCircleTool,
 )
+from jjcad.plugins.sketch.slot_tools import (
+    CenterPointArcSlotTool,
+    CenterPointSlotTool,
+    CenterToCenterSlotTool,
+    OverallSlotTool,
+    ThreePointArcSlotTool,
+)
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool, say_refusal
-from jjcad.plugins.sketch.records import RECORDS
 from jjcad.solver.backend import create_backend
 
 NOT_IN_SKETCH = "Create or edit a sketch first"
@@ -468,7 +486,7 @@ def toggle_driven(session: Session) -> None:
     try:  # the collector (item E5c): the selected dimension, handed to the typed operation
         session.invoke("sketch.toggle_driven", {"dimension": dimension_id})
     except CommandRefused as exc:  # its words stay until the next command (decision 60), as the sketch's own did
-        editor.message = exc.error.message
+        editor.message = worded_error(exc.error)
         editor.notify("message")
 
 

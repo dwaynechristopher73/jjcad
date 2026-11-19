@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from jjcad.core.errors import worded_error
 from jjcad.core.sketch.badges import tool_pictogram
 from jjcad.core.sketch.constraints import ConstraintSpec, kind_of
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
@@ -57,7 +58,7 @@ class ConstraintTool(SketchTool):
         try:
             result = self.session.invoke(self.spec_command, {"refs": list(picks)})
         except CommandRefused as exc:
-            self.say(exc.error.message)
+            self.say(worded_error(exc.error))
             return
         message = result.get("message", "") if isinstance(result, dict) else ""
         if message:

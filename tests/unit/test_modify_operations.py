@@ -115,7 +115,7 @@ def test_extend_takes_the_end_to_the_next_curve(session):
     a, b = line(session, (0, 0), (10, 0)), line(session, (20, -10), (20, 10))
     value = run(session, "sketch.extend", {"curve": a, "end": "end"})
     assert sketch_of(session).entities[a].end == pytest.approx((20.0, 0.0)) and "Extended" in value["message"]
-    refused(session, "sketch.extend", {"curve": b, "end": "end"}, "sketch.refused")  # nothing past its end to reach
+    refused(session, "sketch.extend", {"curve": b, "end": "end"}, "sketch.pick.invalid")  # nothing past its end to reach
     assert refused(session, "sketch.extend", {"curve": "L9", "end": "end"}, "handle.gone").ids == ("L9",)
 
 
@@ -144,7 +144,7 @@ def test_fillet_rounds_the_corner_with_a_radius_dimension_and_reads_a_typed_expr
     typed = [dim for dim in sketch_of(session).dimensions.values() if dim.type == "radius" and dim.expr.replace(" ", "") == "2+1"]
     assert len(typed) == 1 and typed[0].value == pytest.approx(3.0)
     e, f = line(session, (80, 0), (85, 0)), line(session, (85, 0), (85, 5))
-    refused(session, "sketch.fillet", {"first": {"curve": e, "at": [84, 0]}, "second": {"curve": f, "at": [85, 1]}, "radius": 50.0}, "sketch.refused")
+    refused(session, "sketch.fillet", {"first": {"curve": e, "at": [84, 0]}, "second": {"curve": f, "at": [85, 1]}, "radius": 50.0}, "sketch.fillet.no_fit")
     refused(session, "sketch.fillet", {"first": {"curve": e, "at": [84, 0]}, "second": {"curve": f, "at": [85, 1]}, "radius": "nope +"}, "expression.invalid")
 
 
@@ -200,7 +200,7 @@ def test_a_rectangular_pattern_is_made_and_then_changed_through_its_badge(sessio
     assert len([i for i in value["added"] if i in sketch.entities]) == 2 and "Made 2 copies" in value["message"]
     run(session, "sketch.pattern.rectangular", {"pattern": pattern.id, "direction1": {"quantity": 4, "distance": 30.0}})
     assert len([e for e in sketch_of(session).entities.values() if e.type == "circle"]) == 4
-    refused(session, "sketch.pattern.rectangular", {"items": [seed], "direction1": {"quantity": 1}, "direction2": {"quantity": 1}}, "sketch.refused")
+    refused(session, "sketch.pattern.rectangular", {"items": [seed], "direction1": {"quantity": 1}, "direction2": {"quantity": 1}}, "sketch.pattern.invalid")
 
 
 def test_a_circular_pattern_copies_round_its_centre(session):
@@ -209,7 +209,7 @@ def test_a_circular_pattern_copies_round_its_centre(session):
     sketch = sketch_of(session)
     centres = sorted((round(e.center[0], 6), round(e.center[1], 6)) for e in sketch.entities.values() if e.type == "circle")
     assert centres == [(-20.0, 0.0), (0.0, -20.0), (0.0, 20.0), (20.0, 0.0)] and "Made 3 copies" in value["message"]
-    refused(session, "sketch.pattern.circular", {"items": [seed], "quantity": 4}, "sketch.refused")  # no centre picked
+    refused(session, "sketch.pattern.circular", {"items": [seed], "quantity": 4}, "sketch.pick.invalid")  # no centre picked
 
 
 def test_scale_rewrites_the_entities_about_the_point(session):
@@ -227,7 +227,7 @@ def test_move_translates_and_a_copy_rotates(session):
     sketch = sketch_of(session)
     (copy,) = [i for i in value["added"] if i in sketch.entities]
     assert sketch.entities[copy].end == pytest.approx((5.0, 13.0)) and sketch.entities[a].end == pytest.approx((15.0, 3.0))
-    refused(session, "sketch.move", {"items": [a], "type": "point_to_point", "from": f"{a}.start"}, "sketch.refused")  # no target point
+    refused(session, "sketch.move", {"items": [a], "type": "point_to_point", "from": f"{a}.start"}, "sketch.pick.invalid")  # no target point
 
 
 def test_the_construction_toggle_flips_the_items_or_with_none_the_new_linetype(session):

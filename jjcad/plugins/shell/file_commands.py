@@ -16,7 +16,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overwrites, plain_words
-from jjcad.core.errors import INTERNAL, KERNEL
+from jjcad.core.errors import INTERNAL, KERNEL, worded_error
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImportJob
 from jjcad.kernel.step import is_step_path
@@ -444,7 +444,7 @@ def delete(session: Session) -> None:
     except CommandRefused as exc:
         if exc.error.code in (INTERNAL, KERNEL):
             raise
-        editor.message = exc.error.message
+        editor.message = worded_error(exc.error)
         editor.notify("message")
 
 

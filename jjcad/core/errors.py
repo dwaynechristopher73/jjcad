@@ -78,6 +78,16 @@ CATALOGUE: dict[str, str] = {
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
+    "sketch.end.joined": "The end picked is joined to other geometry and the tool moves a free end only; nothing changed.",
+    "sketch.fillet.apart": "The two lines picked do not meet and Fillet does not lengthen a line; the fix extends both to their corner.",
+    "sketch.fillet.no_fit": "No fillet of that radius fits on the curves picked; a smaller radius may.",
+    "sketch.fixed": "The geometry picked is held by a Fix, so the edit would move what is fixed; nothing changed.",
+    "sketch.mirror.invalid": "A Mirror's objects or line cannot be mirrored; its sentence says which.",
+    "sketch.move.invalid": "A Move/Copy's objects or values cannot move them; its sentence says which.",
+    "sketch.pattern.copy": "The geometry picked is a pattern copy, driven by its seed: the edit is made on the seed.",
+    "sketch.pattern.invalid": "A pattern's objects or values cannot make it; its sentence says which.",
+    "sketch.pick.invalid": "A pick is missing or is not what the tool takes (a point where a curve is needed, the same curve twice); its sentence says what to pick.",
+    "sketch.scale.invalid": "A Scale's objects, point or factor cannot scale them; its sentence says which.",
     "sketch.constraint.conflict": "A constraint was not added: with it the sketch would conflict, collapse a curve to nothing or not solve; nothing changed.",
     "sketch.constraint.redundant": "A constraint was not added: the existing constraints and dimensions already hold it; nothing changed.",
     "sketch.dimension.driven": "A driven dimension shows the measured value and takes none; Toggle Driving makes it driving.",
@@ -89,6 +99,7 @@ CATALOGUE: dict[str, str] = {
     "transaction.not_allowed": "The command writes a file or does what Undo cannot bring back, so it cannot run inside a transaction or as a preview.",
     "ui.layout.invalid": "A saved window layout is malformed or of another version.",
     "viewer.scene": "The 3D view could not be created, or its picture could not be made.",
+    "viewer.grid.invalid": "A grid spacing typed in the grid settings is not a length within the allowed range.",
 }
 
 E = TypeVar("E", bound=BaseException)
@@ -159,11 +170,15 @@ class CommandError:
         )
 
 
+def _known(code: str) -> None:
+    if code not in CATALOGUE:
+        raise ValueError(f"{code!r} is not a code of the error catalogue")
+
+
 def coded(exc: E, code: str, *, params: Any = (), ids: Any = (), fixes: Any = (), detail: str = "") -> E:
     """``exc`` given a finer code than its class's, with what is at fault: ``raise coded(KeyError("..."),
     "feature.body.missing", ids=[body_id])``. The exception is returned, so its type and its sentence stay."""
-    if code not in CATALOGUE:
-        raise ValueError(f"{code!r} is not a code of the error catalogue")
+    _known(code)
     exc.code = code  # type: ignore[attr-defined]
     exc.error_params = tuple(params)  # type: ignore[attr-defined]
     exc.error_ids = tuple(ids)  # type: ignore[attr-defined]
@@ -244,6 +259,31 @@ def worded(exc: BaseException) -> Worded:
         text.error_fixes = tuple(getattr(exc, "error_fixes", ()))  # type: ignore[attr-defined]
         text.detail = str(getattr(exc, "detail", "") or "")  # type: ignore[attr-defined]
     return text
+
+
+def said(words: str, code: str, *, params: Any = (), ids: Any = (), fixes: Any = ()) -> Worded:
+    """A refusal kept as its sentence with its code, what is at fault and the commands that would fix it (item E6b):
+    what a refusal function returns. It is the sentence wherever text is wanted; ``carry`` gives its code to the
+    exception raised from it."""
+    _known(code)
+    text = Worded(words)
+    text.code = code  # type: ignore[attr-defined]
+    text.error_params = tuple(params)  # type: ignore[attr-defined]
+    text.error_ids = tuple(ids)  # type: ignore[attr-defined]
+    text.error_fixes = tuple(fixes)  # type: ignore[attr-defined]
+    text.detail = ""  # type: ignore[attr-defined]
+    return text
+
+
+def worded_error(error: CommandError) -> Worded:
+    """An error object as its sentence that keeps its code and its fixes (the window's status bar offers the first
+    fix beside the sentence, item E6b)."""
+    return said(error.message, error.code, params=error.params, ids=error.ids, fixes=error.fixes)
+
+
+def fixes_of(text: object) -> tuple[Fix, ...]:
+    """The fixes a refusal kept as text (``said``, ``worded``) carries; none for plain text."""
+    return tuple(getattr(text, "error_fixes", ()) or ())
 
 
 def plain_words(exc: BaseException) -> str:

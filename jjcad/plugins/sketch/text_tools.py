@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jjcad.core.errors import worded_error
 from jjcad.core.expressions import number_text
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.model import TEXT_DEFAULTS, SketchError
@@ -303,7 +304,7 @@ class TextDialog(QWidget):
             try:  # the typed operation (item E5d): the dialog collects, its OK runs Edit Text with what it read
                 self.session.invoke(EDIT_DIALOG, {"entity": self.text_id, "text": self.string.toPlainText(), "height": self.height_field.text(), "settings": settings})
             except CommandRefused as exc:  # said in the dialog and the status bar, and gone with the dialog (U88)
-                editor.message = editor.tool_words = exc.error.message
+                editor.message = editor.tool_words = worded_error(exc.error)
                 editor.notify("message")
                 self.message.setText(exc.error.message)
                 return

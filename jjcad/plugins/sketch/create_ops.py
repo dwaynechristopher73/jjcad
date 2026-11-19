@@ -36,6 +36,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jjcad.api import ExecuteContext, Session, coded
+from jjcad.core.errors import carry, code_of
 from jjcad.core.sketch.model import TEXT_DEFAULTS, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.plugins.sketch.tools import ANCHOR, GIVEN_SCALE
@@ -258,7 +259,10 @@ def operation(command_id: str) -> Callable[[ExecuteContext, dict[str, Any]], dic
             raise
         if not built:
             editor.revert()
-            raise coded(SketchError(tool.refusal or f"{tool.label}: those places make no {label.lower()}"), "command.params.invalid", params=("points",))
+            words = tool.refusal or f"{tool.label}: those places make no {label.lower()}"
+            if code_of(words) is not None:  # the tool's own code (a size under the model's limit, decision 342)
+                raise carry(SketchError(words), words)
+            raise coded(SketchError(words), "command.params.invalid", params=("points",))
         report = editor.commit(built if isinstance(built, str) else label)
         if report.status in ("failed", "degenerate"):
             raise coded(SketchError(report.message), "sketch.edit.unsolved")

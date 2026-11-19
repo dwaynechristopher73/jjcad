@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox, QVBoxLayout, QWidget
 
 from jjcad.api import Session
+from jjcad.core.errors import said
 from jjcad.core.sketch import grid
 from jjcad.core.units import format_length, parse_length
 
@@ -35,9 +36,9 @@ def major_refusal(text: str, unit) -> tuple[float | None, str]:
     try:
         value = parse_length(text, unit)
     except ValueError:
-        return None, f"Major Grid Spacing must be a length, such as {format_length(10.0, unit)}"
+        return None, said(f"Major Grid Spacing must be a length, such as {format_length(10.0, unit)}", "viewer.grid.invalid")
     if not low <= value <= high:
-        return None, f"Major Grid Spacing must be between {format_length(low, unit)} and {format_length(high, unit)}"
+        return None, said(f"Major Grid Spacing must be between {format_length(low, unit)} and {format_length(high, unit)}", "viewer.grid.invalid")
     return value, ""
 
 

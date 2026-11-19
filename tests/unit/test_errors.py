@@ -38,7 +38,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
-GENERAL_SITES = 380  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes)
+GENERAL_SITES = 363  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes); 363 since item E6b (the modify tools' refusals and the editor's trim and extend given their own codes)
 UNCODED_SITES = 97  # 97 since item E5f (the viewer's missing view coded needs.view)
 
 
@@ -102,11 +102,12 @@ def raise_sites() -> dict[str, list[str]]:
 
 
 def codes_given() -> set[str]:
-    """Every code a ``coded(...)`` call names as a literal, anywhere in the package."""
+    """Every code a ``coded(...)`` call, or a refusal function's ``said(...)`` (item E6b), names as a literal, anywhere
+    in the package."""
     given = set()
     for _file, tree in trees():
         for node in ast.walk(tree):
-            if called(node) == "coded" and len(node.args) > 1 and isinstance(node.args[1], ast.Constant):  # type: ignore[attr-defined]
+            if called(node) in ("coded", "said") and len(node.args) > 1 and isinstance(node.args[1], ast.Constant):  # type: ignore[attr-defined]
                 given.add(node.args[1].value)  # type: ignore[attr-defined]
     return given
 

@@ -59,18 +59,21 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from jjcad.core.errors import coded, plain_words, worded_error
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.hittest import pixels_per_mm
-from jjcad.core.errors import coded, plain_words
 from jjcad.core.sketch.model import Arc, Line, SketchError
+from jjcad.core.sketch.profiles import JOIN_TOLERANCE
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.snaps import finders as snap_finders
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
 from jjcad.solver.backend import DEGENERATE_LENGTH
+
+LINE_LIMIT = max(DEGENERATE_LENGTH, JOIN_TOLERANCE)  # decision 342: a line's least length, each limit read from its one constant
 
 CLICK_SLOP = 3.0
 SNAP_PIXELS = POINT_PIXELS  # the press-drag tangent arc starts within this of the chain's end
@@ -102,7 +105,7 @@ def say_refusal(session: Any, command_id: str, params: dict[str, Any]) -> dict[s
     except CommandRefused as exc:
         if exc.error.code in (INTERNAL, KERNEL) or editor is None:
             raise  # a fault: the window's own box
-        editor.message = exc.error.message
+        editor.message = worded_error(exc.error)
         editor.notify("message")
         return None
     return result if isinstance(result, dict) else {}
@@ -384,17 +387,18 @@ class SketchTool:
     def is_click(self, event) -> bool:
         return self.press_pos is not None and math.dist(self.press_pos, event.xy) <= CLICK_SLOP
 
-    def too_small(self, a, b, typed: bool = False) -> bool:
+    def too_small(self, a, b, typed: bool = False, limit: float = DEGENERATE_LENGTH) -> bool:
         """Whether ``a`` and ``b`` are too close to make anything of. The 2-pixel rule is the guard against a stray click
         and reads only places the pointer gave: a size the person typed (``typed``, ``typed_size``) is refused only when
         it is degenerate, under the model's own limit (decision 337; S70's typed Diameter of 20 was 1.95 pixels at 5.128
-        mm a pixel, and the circle was refused)."""
+        mm a pixel, and the circle was refused). ``limit`` is that limit: the solver's for a radius, ``LINE_LIMIT`` for
+        the length of a line, which the rebuild refuses under the profile graph's too (decision 342)."""
         if typed:  # the window hands a typed size on: the operation refuses a degenerate one, with its words
-            return self.given is not None and math.dist(a, b) < DEGENERATE_LENGTH
+            return self.given is not None and math.dist(a, b) < limit
         if self.given is not None:  # an operation (item E5b): the window's 2-pixel rule at the zoom it passed
             if "scale" not in self.given:  # no zoom given: only places that coincide are refused (decision 327), closer
-                return math.dist(a, b) < DEGENERATE_LENGTH  # than the model's own limit, the solver's (decision 338)
-            return math.dist(a, b) < max(MIN_SIZE_PIXELS * self.mm_per_pixel(), DEGENERATE_LENGTH)  # never under the limit
+                return math.dist(a, b) < limit  # than the model's own limit (decisions 338 and 342)
+            return math.dist(a, b) < max(MIN_SIZE_PIXELS * self.mm_per_pixel(), limit)  # never under the limit
         return math.dist(self.project(*a), self.project(*b)) < MIN_SIZE_PIXELS
 
     def changed(self) -> None:
@@ -429,7 +433,7 @@ class SketchTool:
             result = self.session.invoke(command or self.command_id, params)
         except CommandRefused as exc:
             self.refused_code = exc.error.code
-            self.say(exc.error.message)
+            self.say(worded_error(exc.error))
             return None
         return result if isinstance(result, dict) else {}
 
@@ -485,7 +489,7 @@ class SketchTool:
             result = self.session.invoke(command or self.command_id, params)
         except CommandRefused as exc:
             self.refused_code = exc.error.code
-            self.say(exc.error.message)
+            self.say(worded_error(exc.error))
             return None
         message = result.get("message", "") if isinstance(result, dict) else ""
         if message:
@@ -1065,7 +1069,7 @@ class LineTool(SketchTool):
         self.start, self.start_ref = start, self.point_ref_of(start_snap)
         self.start_snap = start_snap if self.start_ref is None else None
         self.load_given_boxes(self.line_boxes)
-        if self.too_small(start, end, typed=self.typed_size("length")):
+        if self.too_small(start, end, typed=self.typed_size("length"), limit=LINE_LIMIT):
             self.say("Line: its two ends are too close together")
             return False
         sketch = self.editor.sketch
@@ -1264,7 +1268,7 @@ class RectangleTool(SketchTool):
         self.corner_snap = corner_snap if self.corner_ref is None else None
         self.load_given_boxes(self.boxes)
         (x0, y0), (x1, y1) = corner, point
-        if abs(x1 - x0) < DEGENERATE_LENGTH or abs(y1 - y0) < DEGENERATE_LENGTH or self.too_small(corner, point, typed=self.typed_size("width", "height")):  # decisions 337, 338
+        if abs(x1 - x0) < LINE_LIMIT or abs(y1 - y0) < LINE_LIMIT or self.too_small(corner, point, typed=self.typed_size("width", "height")):  # decisions 337, 338, 342
             self.say(f"{self.label}: the opposite corner must lie away from the first in both directions")
             return False
         sketch = self.editor.sketch

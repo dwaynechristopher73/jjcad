@@ -36,6 +36,7 @@ widgets, not popup windows.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +107,8 @@ DOCK_TITLE_HEIGHT = 22
 DOCK_BODY_MIN_HEIGHT = 40  # a side dock's least height under its title bar; its region scrolls below that
 QWIDGETSIZE_MAX = (1 << 24) - 1  # Qt's QWIDGETSIZE_MAX (PySide6 does not export it): no maximum
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
+OFFER_LEFT = 2  # where QStatusBar paints its message from (rect().adjusted(2, ...)); the offered fix stands after it
+OFFER_GAP = 8  # between the sentence and its offered fix (item E6b)
 
 
 class StatusBar(QStatusBar):
@@ -117,22 +120,84 @@ class StatusBar(QStatusBar):
     one"). A message that fits is shown whole and the tooltip is cleared."""
 
     def message_room(self) -> int:
-        """Pixels available for the message: up to the leftmost permanent widget, less the margins."""
+        """Pixels available for the message: up to the leftmost permanent widget, less the margins, and less the
+        offered fix's button when there is one (it stands right after the sentence)."""
         left = self.width()
         for child in self.findChildren(QWidget):
             name = child.objectName()
             if child.isVisible() and child.parentWidget() is self and (name.startswith("status:") or name.startswith("status_button:")):
                 left = min(left, child.mapTo(self, QPoint(0, 0)).x())
+        offer = getattr(self, "_offer", None)
+        if offer is not None and getattr(self, "_offer_run", None) is not None:
+            left -= offer.sizeHint().width() + OFFER_GAP
         return max(0, left - 2 * STATUS_LABEL_MARGIN)
 
     def shortened(self, text: str) -> str:
         return shorten(self.fontMetrics(), text, self.message_room())
 
     def showMessage(self, text: str, timeout: int = 0) -> None:  # noqa: N802 - Qt override
+        if not getattr(self, "_keeping_offer", False):
+            self._drop_offer()  # a new message: the last one's fix goes with it
         self._full, self._timeout = text, timeout
         shown = self.shortened(text) if text and self.isVisible() else text  # before the bar is on screen its width is not real
         self.setToolTip(text if shown != text else "")
         super().showMessage(shown, timeout)
+        self._place_offer()
+
+    def offer(self, label: str, run: Callable[[], None]) -> None:
+        """A refusal's fix offered beside its sentence (Phase 2.5 item E6b): a small button, ``label`` on it, right after
+        the message; a click runs ``run`` (the fix, one undo step) and the button goes. Any new message, or the message
+        cleared, takes it away. The sentence is fitted again to leave the button its room."""
+        if self._offer_button() is None:
+            return
+        button = self._offer
+        button.setText(label)
+        button.adjustSize()
+        self._offer_run = run
+        self._keeping_offer = True
+        try:
+            self.showMessage(getattr(self, "_full", ""), getattr(self, "_timeout", 0))
+        finally:
+            self._keeping_offer = False
+
+    def offered(self) -> str:
+        """The offered fix's label, or "" (the state dump and the tests read it)."""
+        return self._offer.text() if getattr(self, "_offer_run", None) is not None and getattr(self, "_offer", None) is not None else ""
+
+    def _offer_button(self) -> QToolButton | None:
+        if getattr(self, "_offer", None) is None:
+            self._offer = QToolButton(self)
+            self._offer.setObjectName("status_offer")  # not "status:", which marks a permanent widget's room
+            self._offer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self._offer.clicked.connect(lambda _checked=False: self._take_offer())
+            self._offer.hide()
+            self._offer_run: Callable[[], None] | None = None
+            self.messageChanged.connect(lambda text: self._drop_offer() if not text else None)
+        return self._offer
+
+    def _drop_offer(self) -> None:
+        if getattr(self, "_offer", None) is not None and self._offer_run is not None:
+            self._offer_run = None
+            self._offer.hide()
+
+    def _take_offer(self) -> None:
+        run = getattr(self, "_offer_run", None)
+        self._drop_offer()
+        if run is not None:
+            run()
+
+    def _place_offer(self) -> None:
+        """The button right after the sentence as the bar paints it, centred on the bar's height."""
+        if getattr(self, "_offer", None) is None or self._offer_run is None:
+            return
+        shown = self.currentMessage()
+        if not shown:
+            self._drop_offer()
+            return
+        x = OFFER_LEFT + self.fontMetrics().horizontalAdvance(shown) + OFFER_GAP
+        self._offer.move(x, max(0, (self.height() - self._offer.height()) // 2))
+        self._offer.show()
+        self._offer.raise_()
 
     def show_until_next_command(self, text: str) -> None:
         """A message no timer clears (decision 57, Dwayne's finding F5: Rotate's 37 words were gone in 4 s): it stays
@@ -174,7 +239,11 @@ class StatusBar(QStatusBar):
         if full and self.currentMessage() and (self.currentMessage() == full or full.startswith(self.currentMessage().rstrip(ELLIPSIS).rstrip())):
             if only_if_changed and self.shortened(full) == self.currentMessage():
                 return
-            self.showMessage(full, getattr(self, "_timeout", 0))
+            self._keeping_offer = True  # the same message fitted again: its offered fix stays
+            try:
+                self.showMessage(full, getattr(self, "_timeout", 0))
+            finally:
+                self._keeping_offer = False
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)

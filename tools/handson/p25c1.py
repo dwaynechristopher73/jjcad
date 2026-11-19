@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 import traceback
@@ -48,6 +49,13 @@ STEPS = [
         "and refused with its code in the status bar, is written by item E12, which brings the add-on.",
     ),
     (
+        4,
+        "E6b: in a new design a sketch on XY, two lines that do not meet (0, -20) to (20, -20) and (30, -15) to (30, 10); Fillet, click each line. "
+        'The status bar says why, unchanged ("The lines do not meet: the fillet would touch ... and Fillet does not lengthen a line"), with the fix '
+        'beside it as a small button, "Fix: extend both lines to their corner". A click on it brings both lines to their corner (30, -20), joined, '
+        "as one undo step; Esc, then Ctrl+Z takes both back.",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -58,6 +66,7 @@ STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
     1: "E3b: the bracket drawn and dimensioned; the record of commands line by line",
     3: "E4: New with unsaved changes asks first; Cancel keeps the design",
+    4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -381,7 +390,85 @@ def step_15(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 15: step_15}
+def bright_in(shot, origin, rect) -> int:
+    """Light pixels (text on the dark status bar) inside a screen rectangle of a window shot."""
+    x0, y0, w, h = rect
+    return sum(
+        min(shot.getpixel((x - origin[0], y - origin[1]))[:3]) >= 150
+        for x in range(x0, x0 + w)
+        for y in range(y0, y0 + h)
+        if 0 <= x - origin[0] < shot.width and 0 <= y - origin[1] < shot.height
+    )
+
+
+def step_4(run: Run) -> None:
+    r = run.begin("4", "Ctrl+N; sketch on XY; L twice; Fillet: each line; the offer; Esc; Ctrl+Z", STEP_TEXT[4])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (15.0, -5.0), 70.0):
+        return
+    draw_line(run, [(0.0, -20.0), (20.0, -20.0)])
+    draw_line(run, [(30.0, -15.0), (30.0, 10.0)])
+    if not p2c5.click_button(run, r, "sketch.fillet", "fillet"):
+        return
+    run.click_mm(15.0, -20.0)  # the first line
+    run.click_mm(30.0, 0.0)  # the second: they do not meet
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_04_offer",
+        "Fillet refused: the status bar reads 'The lines do not meet: the fillet would touch the second line beyond its near end, and Fillet does not "
+        "lengthen a line' (cut to fit, its whole text the tooltip), and right after it a small button 'Fix: extend both lines to their corner'; the two "
+        "lines as drawn, apart.",
+        settle=0.6,
+    )
+    data = run.app.read()
+    offer, label = data.get("status_offer"), data.get("status_offer_text", "")
+    lit = bright_in(shot, origin, offer) if offer else 0
+    r.check(offer is not None and lit >= 40, f"a button is drawn beside the sentence ({lit} light pixels in its box {offer})")
+    r.check(label == "Fix: extend both lines to their corner", f"the button offers the fix ('{label}')")
+    lines = run.entities()
+    first, second = lines_named(lines, (0.0, -20.0), (20.0, -20.0)), lines_named(lines, (30.0, -15.0), (30.0, 10.0))
+    r.check(first is not None and second is not None, f"the refusal changed nothing: both lines as drawn ({first}, {second})")
+    if offer is None:
+        return
+    depth = len((run.app.state().get("undo") or {}).get("labels") or [])
+    pyautogui.click(offer[0] + offer[2] // 2, offer[1] + offer[3] // 2)
+    time.sleep(0.8)
+    run.park()
+    run.view(r, "step_04_fixed", "The click: both lines go on to their corner at (30, -20) and meet there; the button is gone; the status bar 'Extended ... to the corner'.", settle=0.6)
+    lines = run.entities()
+    undo = (run.app.state().get("undo") or {}).get("labels") or []
+    corner = [eid for eid, info in lines.items() if info.get("type") == "line" and any(math.dist(p, (30.0, -20.0)) < 1e-6 for p in info["points"].values())]
+    r.check(len(corner) == 2, f"both lines end at their corner (30, -20) ({corner})")
+    r.check(len(undo) == depth + 1 and run.app.read().get("status_offer") is None, f"the fix is one undo step ({undo[depth:]}) and its button is gone")
+    press("esc")
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.8)
+    run.park()
+    run.view(r, "step_04_undone", "Esc, then Ctrl+Z: one Undo takes both lines back to where they were drawn, apart.", settle=0.6, mask_status_message=True)
+    lines = run.entities()
+    r.check(
+        lines_named(lines, (0.0, -20.0), (20.0, -20.0)) is not None and lines_named(lines, (30.0, -15.0), (30.0, 10.0)) is not None,
+        "one Ctrl+Z takes both lines back",
+    )
+    r.note(
+        "Item E6b: a refusal carries its own code and, where a command mends its cause, that command as its fix (jjcad/core/errors.py, Fix); the "
+        "status bar offers the first fix right after the sentence (jjcad/ui/main_window.py, StatusBar.offer) and a click runs it through the typed "
+        "command, one undo step. tests/ui/sketch/test_refusal_offer.py holds this on rendered pixels; tests/unit/sketch/test_refusal_fixes.py holds "
+        "the codes and the fixes of a conflict and an over-constraining dimension."
+    )
+
+
+def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
+    """The line whose ends are ``a`` and ``b`` (either way round), or None."""
+    for eid, info in lines.items():
+        if info.get("type") == "line":
+            s, e = info["points"]["start"], info["points"]["end"]
+            if (math.dist(s, a) <= tol and math.dist(e, b) <= tol) or (math.dist(s, b) <= tol and math.dist(e, a) <= tol):
+                return eid
+    return None
+
+
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

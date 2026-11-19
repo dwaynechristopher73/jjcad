@@ -45,6 +45,7 @@ import copy
 import math
 from typing import Any, Callable, NamedTuple
 
+from jjcad.core.errors import carry, said
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, links_off_their_side, seat_dragged, settle
@@ -132,40 +133,40 @@ def refusal(sketch: Sketch, ids, spec: MoveSpec) -> str:
     objects = objects_of(sketch, ids)
     unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects]
     if unknown:
-        return f"A {sketch.entities[unknown[0]].type} cannot be moved"
+        return said(f"A {sketch.entities[unknown[0]].type} cannot be moved", "sketch.pick.invalid")
     if not objects:
-        return "Select the objects to move"
+        return said("Select the objects to move", "sketch.pick.invalid")
     copies = pattern_copies(sketch)
     lone = [i for i in objects if i in copies and seed_of(sketch.constraints[copies[i]], i) not in objects]
     if lone and not spec.copy:  # decision 89 (U77): the pattern drives its copies from the seed; Create Copy makes a free copy
         noun = describe_entities(sketch, lone[:1], objects)
-        return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: move the seed to move every copy"
+        return said(f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: move the seed to move every copy", "sketch.pattern.copy")
     kind = spec.move_type
     if kind not in MOVE_TYPES:
-        return f"There is no move type called {kind!r}"
+        return said(f"There is no move type called {kind!r}", "sketch.move.invalid")
     if kind in ("free", "rotate") and spec.pivot_ref and not sketch.is_point_ref(spec.pivot_ref):
-        return _point_words("The pivot")
+        return said(_point_words("The pivot"), "sketch.pick.invalid")
     if kind in ("point_to_point", "point_to_position"):
         if not spec.from_ref:
-            return "Pick the point to move"
+            return said("Pick the point to move", "sketch.pick.invalid")
         if not sketch.is_point_ref(spec.from_ref):
-            return _point_words("The point to move")
+            return said(_point_words("The point to move"), "sketch.pick.invalid")
         if kind == "point_to_point":
             if not spec.to_ref:
-                return "Pick the point to move it onto"
+                return said("Pick the point to move it onto", "sketch.pick.invalid")
             if not sketch.is_point_ref(spec.to_ref):
-                return _point_words("The point to move onto")
+                return said(_point_words("The point to move onto"), "sketch.pick.invalid")
         elif spec.position is None:
-            return "Type the X and Y position to move the point to"
+            return said("Type the X and Y position to move the point to", "sketch.move.invalid")
     sim = similarity(sketch, objects, spec)
     if abs(sim.shift[0]) < TINY and abs(sim.shift[1]) < TINY and abs(sim.turn) < TINY:
         if kind == "rotate":
-            return "Nothing to rotate: type an angle or drag the ring"
+            return said("Nothing to rotate: type an angle or drag the ring", "sketch.move.invalid")
         if kind == "point_to_point":
-            return "The two points are at the same place; nothing to move"
+            return said("The two points are at the same place; nothing to move", "sketch.move.invalid")
         if kind == "point_to_position":
-            return "The point is already at that position; nothing to move"
-        return "Nothing to move: type a distance or an angle, or drag the manipulator"
+            return said("The point is already at that position; nothing to move", "sketch.move.invalid")
+        return said("Nothing to move: type a distance or an angle, or drag the manipulator", "sketch.move.invalid")
     return ""
 
 
@@ -259,7 +260,7 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
     """Move (or copy) the entities ``ids`` as ``spec`` says, in place, then settle the rest (6.7, 14.14)."""
     why = refusal(sketch, ids, spec)
     if why:
-        raise SketchError(why)
+        raise carry(SketchError(why), why)
     objects = objects_of(sketch, ids)
     sim = similarity(sketch, objects, spec)
     if spec.copy:

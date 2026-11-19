@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
+from jjcad.core.errors import said
 from jjcad.core.expressions import number_text
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.relocate import follow_offsets, settle
@@ -90,26 +91,26 @@ def refusal(sketch: Sketch, ids, point_ref: str | None, factor: float) -> str:
     objects = objects_of(sketch, ids)
     unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects]
     if unknown:
-        return f"A {sketch.entities[unknown[0]].type} cannot be scaled"
+        return said(f"A {sketch.entities[unknown[0]].type} cannot be scaled", "sketch.pick.invalid")
     if not objects:
-        return "Select the entities to scale"
+        return said("Select the entities to scale", "sketch.pick.invalid")
     copies = pattern_copies(sketch)
     lone = [i for i in objects if i in copies and seed_of(sketch.constraints[copies[i]], i) not in objects]
     if lone:  # decision 79 (U77): the pattern drives its copies from the seed
         noun = describe_entities(sketch, lone[:1], objects)
-        return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: scale the seed to change every copy"
+        return said(f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: scale the seed to change every copy", "sketch.pattern.copy")
     if not point_ref:
-        return "Pick the point to scale about"
+        return said("Pick the point to scale about", "sketch.pick.invalid")
     if not sketch.is_point_ref(point_ref):
-        return "The point must be a point: an end, a centre, a sketch point or the sketch origin"
+        return said("The point must be a point: an end, a centre, a sketch point or the sketch origin", "sketch.pick.invalid")
     if not float(factor) > 0:
-        return "The scale factor must be more than zero"
+        return said("The scale factor must be more than zero", "sketch.scale.invalid")
     inside = set(objects)
     for dimension in sketch.dimensions.values():
         if dimension.driven or dimension.type not in LENGTH_TYPES or not _among(sketch, dimension.refs, inside, point_ref):
             continue
         if dimension.expr and plain_number(dimension.expr) is None:
-            return f"{dimension.parameter_name} is driven by the expression {dimension.expr!r}; make it a number or delete it before scaling"
+            return said(f"{dimension.parameter_name} is driven by the expression {dimension.expr!r}; make it a number or delete it before scaling", "sketch.scale.invalid")
     return ""
 
 

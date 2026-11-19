@@ -4891,6 +4891,14 @@
        "end"
       ],
       "type": "string"
+     },
+     "to": {
+      "description": "Another line: both lines go on to where they cross and are joined there (the fix Fillet offers for two lines that do not meet); without it, the end goes on to the next curve.",
+      "format": "handle",
+      "kinds": [
+       "entity"
+      ],
+      "type": "string"
      }
     },
     "required": [
@@ -10452,8 +10460,48 @@
    "meaning": "An edit was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed."
   },
   {
+   "code": "sketch.end.joined",
+   "meaning": "The end picked is joined to other geometry and the tool moves a free end only; nothing changed."
+  },
+  {
+   "code": "sketch.fillet.apart",
+   "meaning": "The two lines picked do not meet and Fillet does not lengthen a line; the fix extends both to their corner."
+  },
+  {
+   "code": "sketch.fillet.no_fit",
+   "meaning": "No fillet of that radius fits on the curves picked; a smaller radius may."
+  },
+  {
+   "code": "sketch.fixed",
+   "meaning": "The geometry picked is held by a Fix, so the edit would move what is fixed; nothing changed."
+  },
+  {
+   "code": "sketch.mirror.invalid",
+   "meaning": "A Mirror's objects or line cannot be mirrored; its sentence says which."
+  },
+  {
+   "code": "sketch.move.invalid",
+   "meaning": "A Move/Copy's objects or values cannot move them; its sentence says which."
+  },
+  {
+   "code": "sketch.pattern.copy",
+   "meaning": "The geometry picked is a pattern copy, driven by its seed: the edit is made on the seed."
+  },
+  {
+   "code": "sketch.pattern.invalid",
+   "meaning": "A pattern's objects or values cannot make it; its sentence says which."
+  },
+  {
+   "code": "sketch.pick.invalid",
+   "meaning": "A pick is missing or is not what the tool takes (a point where a curve is needed, the same curve twice); its sentence says what to pick."
+  },
+  {
    "code": "sketch.refused",
    "meaning": "The sketch refused an edit; its sentence says why."
+  },
+  {
+   "code": "sketch.scale.invalid",
+   "meaning": "A Scale's objects, point or factor cannot scale them; its sentence says which."
   },
   {
    "code": "sketch.solver.failed",
@@ -10474,6 +10522,10 @@
   {
    "code": "ui.layout.invalid",
    "meaning": "A saved window layout is malformed or of another version."
+  },
+  {
+   "code": "viewer.grid.invalid",
+   "meaning": "A grid spacing typed in the grid settings is not a length within the allowed range."
   },
   {
    "code": "viewer.scene",

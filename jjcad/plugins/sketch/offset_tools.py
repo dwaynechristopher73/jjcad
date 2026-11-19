@@ -20,6 +20,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from jjcad.core.errors import said
 from jjcad.core.expressions import number_text
 from jjcad.core.sketch import offset as off
 from jjcad.core.sketch.dimension_display import value_text
@@ -161,7 +162,7 @@ class OffsetTool(SketchTool):
         self._update_preview()
 
     def refusal(self) -> str:
-        return "Click a curve to offset; its chain is selected whole" if self.chain_id is None else ""
+        return said("Click a curve to offset; its chain is selected whole", "sketch.pick.invalid") if self.chain_id is None else ""
 
     def make(self, text: str) -> bool:
         """OK: the offset through the editor (one undo step); the tool then ends. False with the editor's message
