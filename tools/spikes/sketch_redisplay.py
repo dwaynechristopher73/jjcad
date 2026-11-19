@@ -20,6 +20,12 @@ import os
 import statistics
 import subprocess
 import sys
+from pathlib import Path as _Path
+
+# A build process is not Dwayne's JJ CAD: whatever it makes of JJ CAD's own data (a Session's record of commands,
+# logs, crash reports) goes to the build's folder, never to %LOCALAPPDATA%\JJCAD (invariant 7; item E20, S129: a
+# census run as a script filled his folder with 200 records and pushed every older one out).
+os.environ.setdefault("JJCAD_DATA_DIR", str(_Path(__file__).resolve().parents[2] / ".gate" / "appdata" / "scripts"))
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

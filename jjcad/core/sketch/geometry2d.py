@@ -56,6 +56,7 @@ from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, E
 
 TAU = 2 * math.pi
 EXTENT = 1e4  # mm: a line continued both ways is cut here for OCCT (spike G)
+FILLET_TOUCH = 1e-6  # mm: a fillet's circle touches each curve within this of its radius, or it is no fillet
 END_TOLERANCE = 1e-6  # mm: a crossing this close to an end is at the end (the region split's NODE_TOLERANCE; spike G)
 INTERSECTION_TOLERANCE = 1e-7  # mm, OCCT's curve-curve intersection (as regions.py)
 PARALLEL_SIN = 1e-12  # two lines whose directions' sine is below this are parallel (spike H)
@@ -686,6 +687,33 @@ def _side(curve, xy) -> int:
     return 0 if cross == 0 else (1 if cross > 0 else -1)
 
 
+def _fillet_touches(c1, c2, c, radius: float):
+    """A fillet's centre refined from the offsets' crossing ``c``, and where its circle touches each curve: ``(centre,
+    touch1, touch2)``, or None when the circle found does not touch both curves at its radius, which is no fillet.
+    The offsets also cross where a circle of this radius would enclose a smaller arc and touch its far side; there the
+    nearest point is not the contact, the two normals lie along one line and the step goes anywhere (the random-order
+    deep step's seed 187868, item E20: a TypeError before, the tool's refusal now)."""
+    for _ in range(8):  # Newton on |c - foot1| = r and |c - foot2| = r (spike H: one pass reaches 2e-12 mm)
+        f1, f2 = _foot(c1, c), _foot(c2, c)
+        if f1 is None or f2 is None:  # the step left for where a curve has no nearest point: judged below
+            break
+        (p1, d1), (p2, d2) = f1, f2
+        g = (d1 - radius, d2 - radius)
+        n1 = ((c[0] - p1[0]) / max(d1, 1e-300), (c[1] - p1[1]) / max(d1, 1e-300))
+        n2 = ((c[0] - p2[0]) / max(d2, 1e-300), (c[1] - p2[1]) / max(d2, 1e-300))
+        det = n1[0] * n2[1] - n1[1] * n2[0]
+        if abs(det) < 1e-15:
+            break
+        dx, dy = (g[0] * n2[1] - g[1] * n1[1]) / det, (n1[0] * g[1] - n2[0] * g[0]) / det
+        c = (c[0] - dx, c[1] - dy)
+        if math.hypot(dx, dy) < 1e-15:
+            break
+    f1, f2 = _foot(c1, c), _foot(c2, c)
+    if f1 is None or f2 is None or abs(f1[1] - radius) > FILLET_TOUCH or abs(f2[1] - radius) > FILLET_TOUCH:
+        return None
+    return c, f1[0], f2[0]
+
+
 def fillet(e1: Entity, pick1: tuple[float, float], e2: Entity, pick2: tuple[float, float], radius: float) -> Fillet:
     """The arc of ``radius`` tangent to both curves near the picks (spike H's method, the module note). Refused in plain
     English before anything changes: two parallel lines, a line through a full circle, a radius that fits nowhere."""
@@ -729,22 +757,10 @@ def fillet(e1: Entity, pick1: tuple[float, float], e2: Entity, pick2: tuple[floa
         sc = math.dist(f1[0], pick1) + math.dist(f2[0], pick2)
         if sc < score:
             best, score = c, sc
-    if best is None:
+    touch = _fillet_touches(c1, c2, best, radius) if best is not None else None
+    if touch is None:
         raise SketchError(f"No fillet of radius {radius:g} mm fits between these curves")
-    c = best
-    for _ in range(8):  # Newton on |c - foot1| = r and |c - foot2| = r (spike H: one pass reaches 2e-12 mm)
-        (p1, d1), (p2, d2) = _foot(c1, c), _foot(c2, c)
-        g = (d1 - radius, d2 - radius)
-        n1 = ((c[0] - p1[0]) / max(d1, 1e-300), (c[1] - p1[1]) / max(d1, 1e-300))
-        n2 = ((c[0] - p2[0]) / max(d2, 1e-300), (c[1] - p2[1]) / max(d2, 1e-300))
-        det = n1[0] * n2[1] - n1[1] * n2[0]
-        if abs(det) < 1e-15:
-            break
-        dx, dy = (g[0] * n2[1] - g[1] * n1[1]) / det, (n1[0] * g[1] - n2[0] * g[0]) / det
-        c = (c[0] - dx, c[1] - dy)
-        if math.hypot(dx, dy) < 1e-15:
-            break
-    t1, t2 = _foot(c1, c)[0], _foot(c2, c)[0]
+    c, t1, t2 = touch
     return Fillet(c, radius, t1, t2, on_drawn(e1, parameter_on(e1, t1)), on_drawn(e2, parameter_on(e2, t2)))
 
 

@@ -1,17 +1,30 @@
-"""Item E20's review, the blocker: while tests run, JJ CAD's own data folder is never the user's, even when a test
-takes its own folder away (``tests/conftest.py`` sets one for the whole run before any test module is imported)."""
+"""Item E20's review, the two blockers: while the build runs, JJ CAD's own data folder is never the user's. Each test
+has a folder of its own; a test that takes it away falls back to the build's (``tests/conftest.py`` sets it for the
+whole run before any test module is imported); and a build script that makes a session outside pytest (the hands-on
+scripts, the spikes) gets the build's folder from its package or its own first lines."""
 
 from __future__ import annotations
 
 import os
-import tempfile
+import subprocess
+import sys
 from pathlib import Path
 
 from jjcad.core import logging_setup
 
+REPO = Path(__file__).resolve().parents[2]
+BUILDS = REPO / ".gate" / "appdata"
+AT_IMPORT = os.environ.get("JJCAD_DATA_DIR")  # read while this module is imported: no fixture has run yet
+
 
 def the_users() -> Path:
     return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / logging_setup.APP_NAME
+
+
+def test_the_run_has_the_builds_folder_before_any_test_module_is_imported():
+    assert AT_IMPORT and Path(AT_IMPORT) == BUILDS / "pytest", (
+        f"at import the app data folder was {AT_IMPORT!r}: code run while tests are collected would use the user's"
+    )
 
 
 def test_each_test_has_an_app_data_folder_of_its_own_under_the_tests_temporary_folder(tmp_path):
@@ -23,5 +36,38 @@ def test_with_the_tests_own_folder_taken_away_the_app_data_is_still_not_the_user
     monkeypatch.undo()  # what a test must not do, and one did: the autouse folder goes with everything else it set
     left = os.environ.get("JJCAD_DATA_DIR")
     assert left, "with a test's own app data folder gone, JJ CAD's data folder falls back to the user's (%LOCALAPPDATA%\\JJCAD)"
-    folder = Path(left)
-    assert folder != the_users() and the_users() not in folder.parents and Path(tempfile.gettempdir()) in folder.parents, folder
+    assert Path(left) == BUILDS / "pytest" and the_users() not in Path(left).parents and Path(left) != the_users()
+
+
+def where(program: str) -> str:
+    """What JJCAD_DATA_DIR is in a new process that had none, after ``program`` ran."""
+    env = {key: value for key, value in os.environ.items() if key != "JJCAD_DATA_DIR"}
+    done = subprocess.run(
+        [sys.executable, "-c", program + "; import os; print(os.environ.get('JJCAD_DATA_DIR', 'NONE'))"],
+        cwd=str(REPO),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-1500:]
+    return done.stdout.strip().splitlines()[-1]
+
+
+def test_a_script_that_imports_the_tests_or_the_hands_on_package_gets_the_builds_folder():
+    assert Path(where("import tests")) == BUILDS / "scripts"  # tools/spikes/sketch_random_order.py imports its Sequence from the tests
+    assert Path(where("import sys; sys.path.insert(0, 'tools'); import handson")) == BUILDS / "handson"  # as tools/handson_check.py imports the scripts
+    assert where("import jjcad") == "NONE", "the app itself is given no folder: python -m jjcad is Dwayne's JJ CAD"
+
+
+def test_every_build_script_that_makes_a_session_takes_the_builds_folder():
+    """A script under ``tools`` that makes a ``Session`` is in the hands-on package, imports the tests, or sets the
+    folder in its own first lines; a new one that does none of these fails here."""
+    bare = []
+    for path in sorted((REPO / "tools").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "Session(" not in text or "handson" in path.relative_to(REPO).parts:
+            continue
+        if 'os.environ.setdefault("JJCAD_DATA_DIR"' not in text and "from tests." not in text:
+            bare.append(path.relative_to(REPO).as_posix())
+    assert not bare, f"these build scripts make a Session and would write its record of commands to the user's folder: {bare}"

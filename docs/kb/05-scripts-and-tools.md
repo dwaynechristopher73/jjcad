@@ -21,7 +21,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/gate_reach.py` | 398 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
-| `tools/handson/__init__.py` | 1 | Automated hands-on checks: the driver and one module of steps per chunk. |
+| `tools/handson/__init__.py` | 12 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 672 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |
 | `tools/handson/diag_c2.py` | 90 | Diagnosis with real OS input for Dwayne's chunk 2 findings 2 and 4: a drag then Ctrl+Z (the undo stack's labels before and after, from the probe), and a right-click near the canvas's right edge with the palette open (is the E wedge drawn?). Screenshots go to handson_out/diag_c2/. |
 | `tools/handson/driver.py` | 1510 | Driver for the automated hands-on checks: launching the real app with the rectangle probe on, OS-level input through pyautogui, Windows OCR, pixel helpers, the step results and the report. One module of steps per chunk (``chunk5.py`` for Phase 1, ``p2c1.py`` for Phase 2 chunk 1, ...) uses these; ``tools/handson_check.py`` is the launcher. |
@@ -73,7 +73,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/offscreen_route.py` | 89 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
 | `tools/spikes/redraw_fault/repro_m4.py` | 42 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
-| `tools/spikes/sketch_dimension_paint.py` | 192 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
+| `tools/spikes/sketch_dimension_paint.py` | 198 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |
 | `tools/spikes/sketch_drag.py` | 266 | Chunk 2 spike (docs/PHASE2-PLAN.md, chunk 2 scope): how should direct drag drive PlaneGCS so that the dragged point stays under the cursor? |
 | `tools/spikes/sketch_fillet.py` | 379 | Chunk 5 spike H: the sketch Fillet's geometry and what the solver makes of it, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) H). |
@@ -84,9 +84,9 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/sketch_offset.py` | 723 | Chunk 5 spike F: the sketch Offset's geometry, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) F). |
 | `tools/spikes/sketch_parameters.py` | 236 | Chunk 3 spike: the ROADMAP's 50 ms pass criterion on the two hands-on sketches, and the cost of a parameter change at size. |
 | `tools/spikes/sketch_pattern_mirror.py` | 401 | Chunk 5 spike J: the pattern and mirror composites in PlaneGCS, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) J). |
-| `tools/spikes/sketch_point_marker.py` | 266 | Chunk 6b item F14 spike: is a sketch point's marker drawn whole at every sub-pixel place? |
+| `tools/spikes/sketch_point_marker.py` | 272 | Chunk 6b item F14 spike: is a sketch point's marker drawn whole at every sub-pixel place? |
 | `tools/spikes/sketch_random_order.py` | 90 | Chunk 5, decision 48: the census and the step-by-step replay of the random-order test of the modify tools, whose pytest test moved into the suite as ``tests/unit/sketch/test_modify_random_order.py`` (session 7c, item 5) once faults 3 and 4 were fixed; ``Sequence`` is imported from there. |
-| `tools/spikes/sketch_redisplay.py` | 220 | Chunk 1 spike (docs/PHASE2-PLAN.md 2.3): what does it cost to rebuild and redisplay a sketch's OCCT presentation on every frame, and how exact is the pick ray meeting the sketch plane at 100, 125 and 150 percent display scale? |
+| `tools/spikes/sketch_redisplay.py` | 226 | Chunk 1 spike (docs/PHASE2-PLAN.md 2.3): what does it cost to rebuild and redisplay a sketch's OCCT presentation on every frame, and how exact is the pick ray meeting the sketch plane at 100, 125 and 150 percent display scale? |
 | `tools/spikes/sketch_shapes.py` | 550 | Chunk 4 spike C: the constraint sets of the new shapes, measured in PlaneGCS before any solver case or test expectation is written. |
 | `tools/spikes/sketch_snaps.py` | 346 | Chunk 4 spike D: snap and intersection finding at 50 and 400 entities. |
 | `tools/spikes/sketch_spline.py` | 273 | Chunk 4 spike B: fit-point spline solving in PlaneGCS. |

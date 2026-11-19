@@ -19,7 +19,7 @@ import pytest
 from jjcad.core.sketch import geometry2d as g2
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.model import Sketch
+from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.solve import solve_sketch
 
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
@@ -190,6 +190,29 @@ def test_the_fillet_is_tangent_to_both_curves_at_the_radius_and_refused_on_paral
         g2.fillet(a, (90, 0), s.add_line((0, 10), (100, 10)), (90, 10), 3.0)
     with pytest.raises(Exception, match="The line crosses the circle: trim it first"):
         g2.fillet(a, (40, 0), s.add_circle((50, 5), 20), (50, 25), 3.0)
+
+
+def test_a_fillet_whose_only_circle_would_enclose_the_arc_is_refused_in_words():
+    """The random-order deep step's seed 187868 (item E20): a 1 mm arc and the line that leaves its end tangent to it,
+    filleted at 8 mm. The one circle of that radius tangent to both encloses the arc's own circle and touches it on its
+    far side, where no fillet is; the refinement took the arc's nearest point for the contact, its two normals lay
+    along one line, and its step left for y = -2e8, where a projection found nothing: a TypeError, not a refusal."""
+    s = Sketch()
+    arc = s.add_arc((-54.0, 19.0), 1.0, math.pi / 2, math.pi)  # ends at (-55, 19), going down
+    line = s.add_line((-55.0, 19.0), (-55.0, 5.0))  # leaves that end straight down: tangent to the arc
+    with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
+        g2.fillet(arc, (-54.8, 19.2), line, (-55.0, 16.2), 8.0)
+    # the same corner with a 1000 mm arc in the line's place: a circle has a nearest point everywhere, so the step that
+    # left went on, and what came back was a "fillet" centred 3.7e13 mm away, touching neither curve at its radius
+    wide = s.add_arc((-1055.0, 19.0), 1000.0, -0.001, 0.0)  # ends at (-55, 19), tangent to the small arc there
+    with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
+        g2.fillet(arc, (-54.8, 19.2), wide, (-55.0, 16.2), 8.0)
+    # a radius under the arc's own still fits, inside the corner the two make where the line is carried on upwards
+    small = s.add_arc((-54.0, 19.0), 6.0, math.pi / 2, math.pi)  # a 6 mm arc ending at (-60, 19)
+    side = s.add_line((-57.0, 30.0), (-57.0, 10.0))  # a line crossing it
+    f = g2.fillet(small, (-58.0, 23.5), side, (-57.0, 26.0), 1.0)
+    assert math.dist(f.center, small.center) in (pytest.approx(5.0, abs=1e-9), pytest.approx(7.0, abs=1e-9))
+    assert math.dist(f.touch1, f.center) == pytest.approx(1.0, abs=1e-9) and math.dist(f.touch2, f.center) == pytest.approx(1.0, abs=1e-9)
 
 
 def random_sketch(n: int, seed: int = 5) -> Sketch:

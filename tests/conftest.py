@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -30,8 +29,9 @@ import pytest
 # while tests run: set here, before any test module is imported, for the whole run and every process it starts. Each
 # test still gets a folder of its own (``_isolated_app_data``); this one is what is left when that is taken away (a
 # ``monkeypatch.undo()``, a fixture of wider scope, code run while tests are collected), so nothing falls back to
-# ``%LOCALAPPDATA%\\JJCAD`` (invariant 7; item E20's review found 77 records written there by one test).
-RUN_APP_DATA = Path(tempfile.gettempdir()) / "jjcad-pytest-appdata" / str(os.getpid())
+# ``%LOCALAPPDATA%\\JJCAD`` (invariant 7; item E20's review found 78 records written there by one test). The folder is
+# the build's own, git-ignored; a record found in it after a run names a test that lost its own folder.
+RUN_APP_DATA = Path(__file__).resolve().parents[1] / ".gate" / "appdata" / "pytest"
 os.environ["JJCAD_DATA_DIR"] = str(RUN_APP_DATA)
 
 if sys.platform == "win32":
