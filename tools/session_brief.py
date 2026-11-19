@@ -195,12 +195,106 @@ def brief(repo: Path, now: datetime | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ---------------------------------------------------------------------------- the Read first list (item M-R4)
+STATUS = Path("STATUS.md")
+ROADMAP = Path("ROADMAP.md")
+KB_INDEX = Path("docs") / "kb" / "INDEX.md"
+TRICKY = Path("docs") / "kb" / "07-tricky-code-solutions.md"
+READ_FIRST_OUT = Path(".gate") / "read-first.md"
+
+
+def _sections(text: str, level: str) -> list[tuple[str, str]]:
+    """The text's sections at a heading level ("## ", "### "): each heading line with the section's text, the heading first."""
+    out: list[tuple[str, str]] = []
+    for line in text.splitlines():
+        if line.startswith(level):
+            out.append((line, line + "\n"))
+        elif out and not (line.startswith("#") and len(line) - len(line.lstrip("#")) < len(level.strip())):
+            out[-1] = (out[-1][0], out[-1][1] + line + "\n")
+        elif out and line.startswith("#"):
+            out.append(("", ""))  # a higher heading ends the section
+    return [(heading, body.rstrip() + "\n") for heading, body in out if heading]
+
+
+def _phase_of(chunk: str) -> str:
+    """ROADMAP's phase heading for a chunk ("phase-2-5" -> "Phase 2.5", "phase-3-chunk-1" -> "Phase 3")."""
+    m = re.match(r"phase-(\d+)(?:-(\d+)(?!\d)(?!-chunk))?", chunk)
+    if not m:
+        return ""
+    return f"Phase {m.group(1)}" + (f".{m.group(2)}" if m.group(2) and not chunk.startswith(f"phase-{m.group(1)}-chunk") else "")
+
+
+def read_first(repo: Path, item_ids: list[str] | None = None) -> str:
+    """CLAUDE.md's Read first list as a session reads it at setup, its content unchanged and only as much of it as the
+    session needs (item M-R4, decisions 325 and 340): STATUS.md's Next step and last hand-off section; the hand-off
+    note past the lines the brief already carries; the SPEC section of each item; the decision queue's open rows;
+    ROADMAP.md's current phase, its tests and pass criteria (decision 151); the KB's index and the tricky-code index,
+    both whole (a known trap is never missed). The items default to the one in progress and the next to do."""
+    data = json.loads((repo / ITEMS).read_text(encoding="utf-8"))
+    by_id = {item["id"]: item for item in data.get("items", [])}
+    if not item_ids:
+        doing = [i["id"] for i in data.get("items", []) if i.get("status") == "in-progress"]
+        todo = [i["id"] for i in data.get("items", []) if i.get("status") == "todo"]
+        item_ids = doing + todo[:1]
+    parts = [f"# The Read first list (tools/session_brief.py --read-first {' '.join(item_ids)}; CLAUDE.md, decision 140; item M-R4)\n"]
+    status = (repo / STATUS).read_text(encoding="utf-8")
+    sections = _sections(status, "## ")
+    nexts = [body for heading, body in sections if heading.strip() == "## Next step"]
+    handoffs = [body for heading, body in sections if "hand-off" in heading.lower()]
+    parts.append("## STATUS.md, Next step\n\n" + (nexts[-1] if nexts else "(no Next step section)\n"))
+    parts.append("## STATUS.md, the last hand-off section\n\n" + (handoffs[-1] if handoffs else "(no hand-off section)\n"))
+    note = [line.rstrip() for line in (repo / HANDOFF).read_text(encoding="utf-8").splitlines() if line.strip()] if (repo / HANDOFF).is_file() else []
+    rest = note[HANDOFF_LINES:]
+    parts.append(f"## {HANDOFF.as_posix()}, past its first {HANDOFF_LINES} lines (the session brief carries those)\n\n" + "\n".join(rest) + "\n")
+    for item_id in item_ids:
+        item = by_id.get(item_id)
+        if item is None:
+            parts.append(f"## The SPEC of {item_id}\n\n(no such item in {ITEMS.as_posix()})\n")
+            continue
+        spec = repo / str(item.get("spec", "")).split("#")[0]
+        found = [body for heading, body in _sections(spec.read_text(encoding="utf-8"), "### ") if heading.startswith(f"### {item_id}.")] if spec.is_file() else []
+        parts.append(f"## {spec.relative_to(repo).as_posix() if spec.is_file() else spec}, item {item_id}\n\n" + (found[0] if found else "(no section)\n"))
+    queue = (repo / QUEUE).read_text(encoding="utf-8").splitlines() if (repo / QUEUE).is_file() else []
+    open_rows = []
+    for line in queue:
+        if _QUEUE_ROW.match(line):
+            cells = [p.strip() for p in line.strip().strip("|").split(" | ")] + [""] * 7
+            if not cells[5]:
+                open_rows.append(line)
+    parts.append(f"## {QUEUE.as_posix()}, its open rows\n\n" + ("\n".join(open_rows) if open_rows else "None: every row is answered.") + "\n")
+    phase = _phase_of(str((by_id.get(item_ids[0]) or {}).get("chunk", ""))) if item_ids else ""
+    roadmap = (repo / ROADMAP).read_text(encoding="utf-8")
+    body = next((b for heading, b in _sections(roadmap, "### ") if phase and heading.startswith(f"### {phase}:")), "")
+    kept, keep = [], False
+    for line in body.splitlines():
+        if line.startswith("**"):
+            keep = line.startswith(("**Tests**", "**Pass criteria**"))
+        if keep:
+            kept.append(line)
+    parts.append(f"## ROADMAP.md, {phase or 'the current phase'}: its tests and pass criteria (decision 151)\n\n" + ("\n".join(kept) or "(not found)") + "\n")
+    parts.append(f"## {KB_INDEX.as_posix()}, whole\n\n" + (repo / KB_INDEX).read_text(encoding="utf-8").strip() + "\n")
+    parts.append(f"## {TRICKY.as_posix()}, whole (its index: read before writing code)\n\n" + (repo / TRICKY).read_text(encoding="utf-8").strip() + "\n")
+    return "\n".join(parts)
+
+
 def hook_output(text: str) -> str:
     return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}})
 
 
 def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if "--read-first" in args:
+        repo = repo or Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO)
+        text = read_first(repo, [a for a in args if not a.startswith("--")])
+        out = repo / READ_FIRST_OUT
+        out.parent.mkdir(exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
+            pass
+        print(text, end="")
+        return 0
     as_hook = "--hook" in args
     try:
         sys.stdout.reconfigure(errors="replace")  # a cp1252 pipe never raises on a non-ASCII subject or note

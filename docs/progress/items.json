@@ -4188,25 +4188,54 @@
    "chunk": "phase-2-5",
    "title": "Operations: Insert and Export, the view; every command with no window",
    "spec": "docs/specs/phase-2-5.md#e5f",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP17",
     "PP19"
    ],
    "started": "2026-11-18",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "32f29e6",
+    "2277d9c",
+    "c50b6de",
+    "11825b8",
+    "3a1b27b",
+    "e356589",
+    "7bd6877",
+    "50be81c",
+    "020adf5",
+    "2b9bab2",
+    "beacb84",
+    "d0ebcb9",
+    "b507357",
+    "60e6713"
+   ],
+   "gate": {
+    "tree": "6a65651723382634bf590767f663eaf265333fcd",
+    "full": {
+     "count": 3426,
+     "seconds": 1161.19,
+     "head": "18f8e4d",
+     "date": "2026-11-18T23:53:55"
+    }
+   },
+   "reviewer": "Round 1 (PP18): 1 blocker and 3 majors; the blocker and majors 2 and 3 fixed test first in 7bd6877 (S110), major 4 (the SPEC's 'compares every UI test') answered by decision 347 and built in 2b9bab2 (S109, S113). Round 2 on the blocker's fix (PP18): 1 major, fixed in 50be81c (S111). Round on beacb84, the deep random-order step's two fixes (PP19): 0 blockers, 1 major fixed test first in d0ebcb9 (S116), 7 notes decided. The deep steps (decision 333): random order 2 faults and property 1 fault, older than Phase 2.5, fixed test first (S115, S117); mutation on d0ebcb9's core lines 3 of 3 killed; the property and random steps then passed (night 20261118-214652).",
+   "explore": "p2c6 whole by real input: 20 of 20 steps PASS, 60 views PASS against their goldens, 0 FAIL, 0 NEW-VIEW. --all: 8 of 8 chunks in 63.3 min, 709 views PASS, 0 FAIL, 0 NEW-VIEW, no stop; p25c1 step 1's checks brought to the typed record with a replay with no window (60e6713, S120), rerun whole: 3 of 3 steps, 9 views PASS.",
+   "passed": "2026-11-18"
   },
   {
    "chunk": "phase-2-5",
    "id": "M-R4",
    "spec": "docs/specs/phase-2-5.md#m-r4",
-   "status": "todo",
+   "status": "in-progress",
    "title": "A lighter start",
    "route": "B",
    "sessions": [
     "PP12",
-    "PP13"
+    "PP13",
+    "PP19"
    ],
    "started": "2026-11-16",
    "blocked_by": null,

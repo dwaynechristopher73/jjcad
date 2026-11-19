@@ -214,3 +214,25 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_py
     # not "main checkout ..." (run 456); that wording is tested on the temporary repository above
     assert "Branch " in context and "WHERE YOU RUN (tools/stream.py where): " in context and "Items (docs/progress/items.json):" in context
     assert "Could not read tools/stream.py where" not in context, context
+
+
+READ_FIRST_BUDGET = 75_000  # characters: item M-R4 (decisions 325, 340), the Read first list at a session's setup
+WHOLE = ("docs/decisions/queue.md", "docs/progress/handoff.md", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md")
+
+
+def test_the_read_first_list_enters_a_session_within_its_budget_every_part_there_and_the_tricky_code_index_whole():
+    # item M-R4: CLAUDE.md's Read first list, its content unchanged, only how much of it enters: STATUS.md's Next step
+    # and last hand-off section, the hand-off note past the brief's own first lines, the items' SPEC sections, the
+    # queue's open rows, ROADMAP.md's current phase's tests and pass criteria (decision 151), the KB's index and the
+    # tricky-code index whole (the item's guard: a known trap is never missed). On this repository's own files.
+    text = brief.read_first(REPO, ["E5f", "M-R4"])
+    for part in ("STATUS.md, Next step", "STATUS.md, the last hand-off", "docs/progress/handoff.md", "### E5f.", "### M-R4.", "docs/decisions/queue.md",
+                 "ROADMAP.md, Phase 2.5", "**Tests**", "**Pass criteria**", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md"):
+        assert part in text, f"the Read first text lacks {part!r}"
+    assert (REPO / "docs/kb/07-tricky-code-solutions.md").read_text(encoding="utf-8").strip() in text, "the tricky-code index is not whole"
+    status = (REPO / "STATUS.md").read_text(encoding="utf-8")
+    roadmap = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
+    phase = roadmap[roadmap.index("### Phase 2.5"):roadmap.index("### Phase 3:")]
+    before = len(status[status.rindex("hand-off (2026") - 40:]) + len(phase) + sum(len((REPO / p).read_text(encoding="utf-8")) for p in WHOLE)
+    print(f"\nread first: {len(text)} characters (the same parts read whole: about {before}); budget {READ_FIRST_BUDGET}")
+    assert len(text) <= READ_FIRST_BUDGET, f"the Read first text is {len(text)} characters, over its budget of {READ_FIRST_BUDGET}"

@@ -57,7 +57,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/planner_check.py` | 623 | The planner's check on a schedule (Phase 2.5 item M-R6; decisions 267, 271, 295 and 311). |
 | `tools/routes.py` | 88 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
 | `tools/run_count.py` | 139 | The count of an Actions run split in jobs (chunk 6 item B3; Phase 2.5 item M-Q): each job's pytest summary line from the run's log, their sum and the run's artifacts. Since M-Q the ui job is three shards, so a closing run's line reads "N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)"; a run of before M-Q reads "N passed (headless A in X s, ui B in Y s)". |
-| `tools/session_brief.py` | 221 | The session brief (chunk 6 item M-E): the state a session otherwise reads from STATUS.md, as plain statements. |
+| `tools/session_brief.py` | 315 | The session brief (chunk 6 item M-E): the state a session otherwise reads from STATUS.md, as plain statements. |
 | `tools/session_mark.py` | 159 | A build session's mark that it is at work in the folder (chunk 6b item M-L, decision 269). |
 | `tools/session_start.py` | 461 | The scheduled task's start check (chunk 6b item M-K, decision 266): may a build session start itself here, now? |
 | `tools/spikes/canvas_grab/burn.py` | 20 | CPU load for the diagnosis: one spinning process per core but one, for the given seconds. |
