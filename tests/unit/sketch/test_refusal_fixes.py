@@ -178,3 +178,11 @@ def test_a_line_shorter_than_the_profile_graphs_join_is_refused_in_its_own_words
     refused = session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [5e-7, 0.0]}]})
     assert refused.error.code == "command.params.invalid" and refused.error.message == "Line: its two ends are too close together", refused.error
     assert fixes_of(refused.error.message) == ()
+
+
+def test_a_straight_slot_whose_sides_would_be_shorter_than_the_join_is_refused_as_its_places(session):
+    """Decision 342, the other create operations: a straight slot's two sides are as long as its centres are apart, so
+    centres 5e-7 mm apart are refused as the places given, never as an edit the sketch could not solve."""
+    run(session, "sketch.create", {"plane": "XY"})
+    refused = session.execute("sketch.slot", {"points": [{"at": [0.0, 0.0]}, {"at": [5e-7, 0.0]}, {"at": [5e-7, 3.0]}]})
+    assert not refused.ok and refused.error.code == "command.params.invalid", refused.error

@@ -831,7 +831,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu; command line alias `SLOT`.
 - Tooltip: Draw a slot from its two arc centres, then its width
-- Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:217`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:218`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Center to Center Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**
@@ -841,7 +841,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its two end centres and a point on its arc, then its width
-- Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:353`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
+- Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:354`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
 - Feature Options group `slot`.
 - Fusion equivalent: 3-Point Arc Slot (§5.7; one badge on the path arc, plan departure 21)
 - Label: **FUSION-REFERENCE §5.7**
@@ -851,7 +851,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its centre and one arc centre, then its width
-- Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:252`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:253`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Center Point Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**
@@ -861,7 +861,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a curved slot from its arc centre and two end centres, then its width
-- Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:409`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
+- Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:410`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
 - Feature Options group `slot`.
 - Fusion equivalent: Center Point Arc Slot (§5.7; plan departure 21)
 - Label: **FUSION-REFERENCE §5.7**
@@ -871,7 +871,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Slot submenu.
 - Tooltip: Draw a slot from its two outer ends, then its width
-- Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:225`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
+- Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:226`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
 - Feature Options group `slot`.
 - Fusion equivalent: Overall Slot (§5.7)
 - Label: **FUSION-REFERENCE §5.7**

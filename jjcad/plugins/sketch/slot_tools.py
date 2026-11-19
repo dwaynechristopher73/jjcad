@@ -39,7 +39,7 @@ import math
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.arc_tools import FULL_TURN_MARGIN, TWO_PI, arc_through
 from jjcad.plugins.sketch.staged import StagedTool, length_angle_point, unit
-from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, X_AXIS, polar_degrees
+from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, LINE_LIMIT, X_AXIS, polar_degrees
 from jjcad.solver.backend import DEGENERATE_LENGTH
 
 Point2 = tuple[float, float]
@@ -174,7 +174,8 @@ class _StraightSlotTool(_SlotTool):
         if found is None:
             return False
         (c1, c2), r, (top, bottom, cap1, cap2) = found
-        if self.too_small(c1, c2, typed=self.stage_typed(1)) or self.too_small(top[0], bottom[1], typed=self.typed_size("width")) or r < DEGENERATE_LENGTH:  # the end arcs' radius (decision 338)
+        # its two sides are as long as the centres are apart, a line's least length (decision 342); the end arcs' radius (decision 338)
+        if self.too_small(c1, c2, typed=self.stage_typed(1), limit=LINE_LIMIT) or self.too_small(top[0], bottom[1], typed=self.typed_size("width")) or r < DEGENERATE_LENGTH:
             return False
         sketch = self.editor.sketch
         linetype = self.new_linetype
