@@ -37,7 +37,8 @@ STEPS = [
         "E3b: in a new design a sketch on XY, the bracket drawn (six lines closed into an L) and dimensioned (its width and its height), then Ctrl+Z and "
         "Ctrl+Y. The record of commands, a file in JJ CAD's own folder, holds one line for each step in the order of the clicks: the sketch added and "
         "entered, each line, each dimension, the undo and the redo, each naming the step it took back or did again; rebuilt from the record, the undo "
-        "list is the one the app holds. A sketch tool's line is marked untyped until items E5b and E5c, which add the replay with no window.",
+        "list is the one the app holds. Since items E5b to E5f every step is a typed command named on its line, and the record replayed on a new "
+        "design with no window gives the state the window shows.",
     ),
     (
         3,
@@ -90,9 +91,9 @@ def record_of(run: Run) -> tuple[Path | None, list[dict]]:
 
 
 def undo_lists(steps: list[dict]) -> tuple[list, list]:
-    """The undo and redo lists as the record tells them, oldest first: a step that raised the undo depth by its label
-    (None for a command run through execute, whose line holds its id and not its undo label), an undo and a redo
-    moving the last one across; a line that left the depth as it was (a sketch entered, a save) is no undo step."""
+    """The undo and redo lists as the record tells them, oldest first: a step that raised the undo depth by its command
+    (a line made outside execute by its undo label), an undo and a redo moving the last one across; a line that left
+    the depth as it was (a save) is no undo step."""
     done: list = []
     redo: list = []
     for line in steps:
@@ -103,9 +104,49 @@ def undo_lists(steps: list[dict]) -> tuple[list, list]:
         elif line.get("command") == "edit.redo" and redo:
             done.append(redo.pop())
         elif line.get("undo_depth", 0) > len(done):
-            done.append(line.get("label") if line.get("untyped") else None)
+            done.append(line.get("label") if line.get("untyped") else line.get("command"))
             redo.clear()
     return done, redo
+
+
+WINDOW_ONLY = ("app", "selection")  # a state dump's parts that are the window's or the build's, not the design's
+
+
+def replayed_with_no_window(steps: list[dict]) -> dict:
+    """The record's steps replayed on a new design in a session with no window, in this script's own process (the
+    built-in plugins loaded as the headless tests load them, ``jjcad.core.journal.replay``), and its state dump."""
+    from jjcad.core import journal
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import registry
+    from jjcad.core.session import Session
+    from jjcad.core.state import state_dump
+
+    if not registry.has_command("sketch.create"):
+        manager = PluginManager(registry)
+        for name in ("solid", "sketch", "query", "design"):
+            manager.load(f"jjcad.plugins.{name}", "builtin")
+    replica = Session(registry)
+    journal.replay(replica, steps)
+    return state_dump(replica)
+
+
+def design_part(state: dict) -> dict:
+    """A state dump without what is the window's: the selections, the sketch's message and its running tool (as the
+    replay check of the UI tests reads it, ``tests/replay_parity.py``)."""
+    out = {key: value for key, value in state.items() if key not in WINDOW_ONLY}
+    if isinstance(out.get("sketch"), dict):
+        out["sketch"] = {key: value for key, value in out["sketch"].items() if key not in ("selection", "message", "tool")}
+    return out
+
+
+def differences(a: dict, b: dict, path: str = "") -> list[str]:
+    """The places where two state dumps differ, by path (the first ten)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for key in sorted(set(a) | set(b), key=str):
+            out += differences(a.get(key), b.get(key), f"{path}/{key}") if key in a and key in b else [f"{path}/{key}"]
+        return out[:10]
+    return [] if a == b else [path or "/"]
 
 
 def step_1(run: Run) -> None:
@@ -159,15 +200,19 @@ def step_1(run: Run) -> None:
         f"the record is {path.name} in JJ CAD's own folder and its first line says how the design began ({header.get('journal')}, {header.get('design')})",
     )
     r.check([line.get("seq") for line in steps] == list(range(1, len(steps) + 1)), f"its steps are numbered from 1 with none missing ({len(steps)} lines)")
-    labels = [line.get("label") for line in steps if line.get("untyped")]
-    r.check(labels[:2] == ["Add Sketch1", "Edit Sketch1"], f"the click on the XY square is its first two lines: the sketch added, then entered ({labels[:2]})")
+    commands = [line.get("command") for line in steps if line.get("command") != "file.new"]  # Ctrl+N's own line made the design
+    first = next((line for line in steps if line.get("command") == "sketch.create"), {})
+    r.check(
+        commands[:1] == ["sketch.create"] and "XY" in json.dumps(first.get("params") or {}),
+        f"the click on the XY square is its first line: the sketch made on XY and entered ({commands[:1]}, {first.get('params')})",
+    )
     told, told_redo = undo_lists(steps)
     r.check(
-        told == after.get("labels") and told_redo == (after.get("redo_labels") or []),
-        f"read line by line, the record gives the undo list the app holds: each click that drew or dimensioned is one line with its undo label ({told})",
+        len(told) == len(after.get("labels") or []) and len(told_redo) == len(after.get("redo_labels") or []),
+        f"read line by line, the record gives the undo list the app holds: each click that drew or dimensioned is one line naming its command ({told})",
     )
-    drawn = [label for label in told if label and "line" in label.lower()]
-    r.check(len(drawn) == 6, f"six of them are the bracket's six lines, one for each click that ended a line ({drawn})")
+    drawn = [command for command in told if command == "sketch.line"]
+    r.check(len(drawn) == 6, f"six of them are the bracket's six lines, one for each click that ended a line ({len(drawn)} sketch.line)")
     last_two = steps[-2:]
     target = max((line["seq"] for line in steps[:-2] if line.get("undo_depth") == before.get("depth")), default=None)
     r.check(
@@ -175,18 +220,26 @@ def step_1(run: Run) -> None:
         f"Ctrl+Z and Ctrl+Y are the last two lines and name the step they took back and did again (step {target}: "
         f"{[(line.get('command'), line.get('undoes', line.get('redoes'))) for line in last_two]})",
     )
-    untyped = [line for line in steps if line.get("untyped")]
+    untyped = [line.get("label") for line in steps if line.get("untyped")]
     r.check(
-        len(untyped) == len(steps) - 2 and all(line.get("source") is None and line.get("command") is None for line in untyped),
-        f"every line of a sketch tool is marked untyped and names no command ({len(untyped)} of {len(steps)} lines; the two others are the undo and the redo)",
+        not untyped and all(line.get("command") for line in steps),
+        f"every line names its command and none was made outside execute ({len(steps)} lines; untyped: {untyped})",
     )
-    design = (run.app.state().get("document") or {}).get("path")
+    window = run.app.state()
+    try:
+        replayed = replayed_with_no_window(lines)
+    except Exception as exc:  # noqa: BLE001 - a replay that raises is the finding, said in the check
+        r.check(False, f"the record replayed on a new design with no window gives the state the window shows (the replay raised {type(exc).__name__}: {exc})")
+    else:
+        places = differences(design_part(replayed), design_part(window))
+        r.check(not places, f"the record replayed on a new design with no window gives the state the window shows (they differ at: {places or 'nothing'})")
+    design = (window.get("document") or {}).get("path")
     r.check(design is None and path.parent == run.app.data_dir / "journal", f"the design has no file and the record is not beside one ({path.parent})")
     r.note(
-        "Item E3b: every committed step is one JSON line of the design's record (jjcad/core/journal.py). The sketch's tools still run outside execute, so "
-        "each of their lines is marked untyped with its undo label: the record says what it cannot replay. Items E5b and E5c move the create tools, the "
-        "constraints and the dimensions onto execute; from then this step also replays the record with no window and compares the two state dumps. "
-        "tests/unit/test_journal.py holds the record's lines, history.list, history.diff and the replay for the commands that are typed today."
+        "Item E3b: every committed step is one JSON line of the design's record (jjcad/core/journal.py). Since items E5b to E5f each of the sketch's "
+        "tools, constraints and dimensions runs through execute, so every line names its typed command, and the record, replayed on a new design in a "
+        "session with no window in the script's own process, gives the state dump the window shows (its selections, the sketch's message and running "
+        "tool left out, as tests/replay_parity.py reads it). tests/unit/test_journal.py holds the record's lines, history.list, history.diff and the replay."
     )
 
 
