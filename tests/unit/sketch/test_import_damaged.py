@@ -8,7 +8,9 @@ import pytest
 
 from jjcad.core.sketch import dxf
 from jjcad.core.sketch.dxf import read_dxf
-from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError
+from jjcad.core.errors import error_of
+from jjcad.core.sketch import svg
+from jjcad.core.sketch.imported import LARGEST, ImportedDrawing, ImportFileError, drawable
 from jjcad.core.sketch.model import Line
 from jjcad.core.sketch.svg import read_svg
 
@@ -59,6 +61,8 @@ def test_an_entity_ezdxf_cannot_make_sense_of_is_skipped_whole(monkeypatch):
     drawing: ImportedDrawing = reader.drawing
     assert len(drawing.entities) == 1 and len(drawing.layers) == 1, "the damaged entity's first sides were kept"
     assert dict(drawing.skipped) == {"text": 1, "damaged": 1}
+    reader.whole(object())  # and a second one is counted too
+    assert len(drawing.entities) == 1 and dict(drawing.skipped) == {"text": 1, "damaged": 2}
 
 
 def test_an_svg_in_an_encoding_python_does_not_know_is_refused_in_the_importers_words(tmp_path):
@@ -67,3 +71,36 @@ def test_an_svg_in_an_encoding_python_does_not_know_is_refused_in_the_importers_
     with pytest.raises(ImportFileError) as refused:
         read_svg(path)
     assert str(refused.value) == "odd.svg could not be read: it is not an SVG file, or it is damaged."
+
+
+def test_a_number_is_a_drawings_up_to_the_limit_and_not_past_it():
+    assert LARGEST == 1e15
+    assert drawable(Line("", start=(0.0, 0.0), end=(LARGEST, -LARGEST))), "a coordinate at the limit itself is a drawing's"
+    assert not drawable(Line("", start=(0.0, 0.0), end=(LARGEST * 1.5, 0.0)))
+    assert not drawable(Line("", start=(0.0, float("nan")), end=(1.0, 0.0))) and not drawable(Line("", start=(float("-inf"), 0.0), end=(1.0, 0.0)))
+
+
+def test_whatever_else_a_damaged_dxf_makes_of_the_reader_is_the_importers_refusal(tmp_path, monkeypatch):
+    def whole(self, entity):
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(dxf._Reader, "whole", whole)
+    with pytest.raises(ImportFileError) as refused:
+        read_dxf(a_dxf(tmp_path, a_line(0, 0, 10, 0)))
+    assert str(refused.value) == "plate.dxf could not be read: it is not a DXF file, or it is damaged."
+    error = error_of(refused.value)
+    assert error.code == "import.file.invalid" and error.detail == "RecursionError: maximum recursion depth exceeded"
+
+
+def test_whatever_else_a_damaged_svg_makes_of_the_reader_is_the_importers_refusal(tmp_path, monkeypatch):
+    def walk(self, el, m, layer, depth=0):
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(svg._Reader, "walk", walk)
+    path = tmp_path / "flag.svg"
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="0" x2="10" y2="0"/></svg>', encoding="utf-8")
+    with pytest.raises(ImportFileError) as refused:
+        read_svg(path)
+    assert str(refused.value) == "flag.svg could not be read: it is not an SVG file, or it is damaged."
+    error = error_of(refused.value)
+    assert error.code == "import.file.invalid" and error.detail == "RecursionError: maximum recursion depth exceeded"
