@@ -113,21 +113,12 @@ WINDOW_ONLY = ("app", "selection")  # a state dump's parts that are the window's
 
 
 def replayed_with_no_window(steps: list[dict]) -> dict:
-    """The record's steps replayed on a new design in a session with no window, in this script's own process (the
-    built-in plugins loaded as the headless tests load them, ``jjcad.core.journal.replay``), and its state dump."""
-    from jjcad.core import journal
-    from jjcad.core.plugins import PluginManager
-    from jjcad.core.registry import registry
-    from jjcad.core.session import Session
-    from jjcad.core.state import state_dump
+    """The record's steps replayed on a new design in a session with no window, and its state dump: in a process of
+    its own (``handson.no_window``), never this script's, where the OCR's ``winrt`` has loaded an older MSVCP140 that
+    JJ CAD's core crashes in (S134)."""
+    from handson.no_window import replay
 
-    if not registry.has_command("sketch.create"):
-        manager = PluginManager(registry)
-        for name in ("solid", "sketch", "query", "design"):
-            manager.load(f"jjcad.plugins.{name}", "builtin")
-    replica = Session(registry)
-    journal.replay(replica, steps)
-    return state_dump(replica)
+    return replay(steps)
 
 
 def design_part(state: dict) -> dict:
