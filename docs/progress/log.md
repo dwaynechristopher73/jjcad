@@ -1532,3 +1532,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 03:37 gate quick: passed, 13 passed in 11.26 s, 0.3 min (run 20261119-033739921061-31240)
 - 2026-11-19 03:38 gate quick: passed, 13 passed in 11.29 s, 0.3 min (run 20261119-033833151204-25540)
 - 2026-11-19 03:38 start E20: started in session PP20
+- 2026-11-19 04:19 gate quick: passed, 2217 passed in 1001.66 s, 16.9 min (run 20261119-041948715184-31036)
+- 2026-11-19 04:37 gate quick: passed, 2218 passed in 1003.47 s, 16.9 min (run 20261119-043752771526-42640)
+- 2026-11-19 04:38 method M18 (session PP20, 2128603): Before: the deep property step (tools/nightly.py --only property, decision 333) ran one file, the editor's state machine (tests/unit/sketch/test_sketch_properti
