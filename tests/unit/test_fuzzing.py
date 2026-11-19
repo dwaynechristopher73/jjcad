@@ -4,6 +4,7 @@ showed a fault is kept once under a name made from its bytes."""
 
 from __future__ import annotations
 
+import hashlib
 import time
 
 from tests import fuzzing
@@ -31,6 +32,15 @@ def test_a_reader_that_does_not_answer_in_time_is_a_hang_and_the_next_file_is_st
         assert reader.read("svg", path)["verdict"] in ("read", "refused")
     finally:
         reader.close()
+
+
+def test_every_kept_file_is_the_bytes_that_showed_its_fault():
+    """A kept file is named by its bytes: a checkout that changed a line end in one (git's autocrlf) is no longer the
+    file that broke the importer (``tests/data/fuzz/.gitattributes`` keeps git from it)."""
+    files = fuzzing.kept("dxf") + fuzzing.kept("svg")
+    assert len(files) >= 20
+    changed = [p.name for p in files if hashlib.sha256(p.read_bytes()).hexdigest()[:16] != p.stem]
+    assert not changed, f"these kept files are not the bytes they were kept as: {changed}"
 
 
 def test_a_reader_process_that_dies_is_a_crash():
