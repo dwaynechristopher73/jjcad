@@ -202,11 +202,16 @@ def test_a_fillet_whose_only_circle_would_enclose_the_arc_is_refused_in_words():
     line = s.add_line((-55.0, 19.0), (-55.0, 5.0))  # leaves that end straight down: tangent to the arc
     with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
         g2.fillet(arc, (-54.8, 19.2), line, (-55.0, 16.2), 8.0)
+    with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
+        g2.fillet(line, (-55.0, 16.2), arc, (-54.8, 19.2), 8.0)  # and picked in the other order
     # the same corner with a 1000 mm arc in the line's place: a circle has a nearest point everywhere, so the step that
     # left went on, and what came back was a "fillet" centred 3.7e13 mm away, touching neither curve at its radius
     wide = s.add_arc((-1055.0, 19.0), 1000.0, -0.001, 0.0)  # ends at (-55, 19), tangent to the small arc there
     with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
         g2.fillet(arc, (-54.8, 19.2), wide, (-55.0, 16.2), 8.0)
+    with pytest.raises(SketchError, match="No fillet of radius 8 mm fits between these curves"):
+        g2.fillet(wide, (-55.0, 16.2), arc, (-54.8, 19.2), 8.0)
+    assert g2.FILLET_TOUCH == 1e-6  # a millionth of a millimetre, the sketch's own tolerance for a joint
     # a radius under the arc's own still fits, inside the corner the two make where the line is carried on upwards
     small = s.add_arc((-54.0, 19.0), 6.0, math.pi / 2, math.pi)  # a 6 mm arc ending at (-60, 19)
     side = s.add_line((-57.0, 30.0), (-57.0, 10.0))  # a line crossing it
