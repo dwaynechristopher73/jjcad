@@ -1,5 +1,6 @@
 {
   "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}},
+  "env": {"JJCAD_DATA_DIR": "C:\\Users\\dwayn\\Documents\\jjcad\\.gate\\appdata"},
   "hooks": {
     "SessionStart": [
       {

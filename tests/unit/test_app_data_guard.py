@@ -5,7 +5,9 @@ scripts, the spikes) gets the build's folder from its package or its own first l
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +60,26 @@ def test_a_script_that_imports_the_tests_or_the_hands_on_package_gets_the_builds
     assert Path(where("import tests")) == BUILDS / "scripts"  # tools/spikes/sketch_random_order.py imports its Sequence from the tests
     assert Path(where("import sys; sys.path.insert(0, 'tools'); import handson")) == BUILDS / "handson"  # as tools/handson_check.py imports the scripts
     assert where("import jjcad") == "NONE", "the app itself is given no folder: python -m jjcad is Dwayne's JJ CAD"
+
+
+def dwaynes_checkout() -> Path:
+    """The checkout CLAUDE.md's "Dwayne's machine" names: the main checkout a build session runs in."""
+    found = re.search(r"Repo at `([^`]+)`", (REPO / "CLAUDE.md").read_text(encoding="utf-8"))
+    assert found, "CLAUDE.md names no repository folder under Dwayne's machine"
+    return Path(found.group(1))
+
+
+def test_a_build_sessions_own_processes_get_the_builds_folder():
+    """Decision 361: Claude Code starts every process of a session (its shells, its hooks, its background tasks) with
+    ``.claude/settings.json``'s ``env``, as session PP21 read live, so ``python -m jjcad`` started by a build session
+    writes to the build's folder; Dwayne's own launches, outside a session, are unchanged (``import jjcad`` sets
+    nothing, above). The folder is absolute, so a launch from another working folder never makes a ``.gate`` there;
+    the session brief says at each start which folder the session's processes have (``tools/session_brief.py``)."""
+    env = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8")).get("env", {})
+    value = env.get("JJCAD_DATA_DIR")
+    assert value, "the session settings give a build session's processes no JJ CAD data folder: `python -m jjcad` started by a session writes to Dwayne's own"
+    assert Path(value).is_absolute() and Path(value) == dwaynes_checkout() / ".gate" / "appdata", value
+    assert the_users() not in Path(value).parents and Path(value) != the_users(), value
 
 
 def test_every_build_script_that_makes_a_session_takes_the_builds_folder():

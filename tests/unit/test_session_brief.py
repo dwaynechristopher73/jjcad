@@ -166,6 +166,18 @@ def test_a_part_it_cannot_read_is_one_line_and_the_rest_is_still_there(repo):
     assert text.count("Could not read ") >= 4 and f"Could not read the branch and HEAD: no folder {repo.parent / 'nowhere'}" in text
 
 
+def test_the_brief_says_which_jj_cad_data_folder_the_session_s_processes_get(repo):
+    """Decision 361: the hook is started as the session's shells are, so its environment is theirs, and the brief
+    says whether a ``python -m jjcad`` started in this session writes to the build's folder or to Dwayne's own."""
+    build = r"C:\Users\dwayn\Documents\jjcad\.gate\appdata"
+    assert brief.data_folder(repo, {"JJCAD_DATA_DIR": build}) == [f"JJ CAD's data folder for this session's processes: {build}, the build's (decision 361)."]
+    unset = brief.data_folder(repo, {})
+    assert len(unset) == 1 and "not set" in unset[0] and "Dwayne's own" in unset[0], unset
+    other = brief.data_folder(repo, {"JJCAD_DATA_DIR": "appdata"})
+    assert len(other) == 1 and "not a checkout's `.gate/appdata`" in other[0], other
+    assert "JJ CAD's data folder for this session's processes: " in brief.brief(repo)
+
+
 def test_the_hook_form_prints_the_brief_as_session_start_context_and_exits_0_on_any_error(repo, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO('{"session_id": "s", "hook_event_name": "SessionStart"}'))
     assert brief.main(["--hook"], repo) == 0

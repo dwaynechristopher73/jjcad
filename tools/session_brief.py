@@ -20,7 +20,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -74,6 +74,21 @@ def where(repo: Path) -> list[str]:
 
     ok, line = stream.where(repo)
     return [f"WHERE YOU RUN (tools/stream.py where): {line}" + ("" if ok else " (exit 1)")]
+
+
+def data_folder(repo: Path, environ: Mapping[str, str] | None = None) -> list[str]:
+    """Decision 361: the JJ CAD data folder this session's processes get. Claude Code starts the hook as it starts the
+    session's shells, with ``.claude/settings.json``'s ``env``, so the hook's ``JJCAD_DATA_DIR`` is theirs."""
+    value = (os.environ if environ is None else environ).get("JJCAD_DATA_DIR")
+    if not value:
+        return [
+            "JJ CAD's data folder for this session's processes: not set, so `python -m jjcad` started here writes to "
+            "Dwayne's own %LOCALAPPDATA%\\JJCAD (decision 361: `.claude/settings.json`'s env names the build's `.gate/appdata`)."
+        ]
+    folder = Path(value)
+    if not folder.is_absolute() or folder.parts[-2:] != (".gate", "appdata"):
+        return [f"JJ CAD's data folder for this session's processes: {value}, which is not a checkout's `.gate/appdata` (decision 361)."]
+    return [f"JJ CAD's data folder for this session's processes: {value}, the build's (decision 361)."]
 
 
 def gate_record(repo: Path) -> list[str]:
@@ -173,6 +188,7 @@ PARTS: tuple[tuple[str, Callable[[Path], list[str]]], ...] = (
     ("the branch and HEAD", head),
     ("the upstream", upstream),
     ("tools/stream.py where", where),
+    ("the data folder", data_folder),
     ("the gate record", gate_record),
     ("the items", item_list),
     ("the decision queue", open_queue),
