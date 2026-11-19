@@ -1,6 +1,7 @@
 """The session brief, ``tools/session_brief.py`` (chunk 6 item M-E), headless, on a temporary git repository: the
 statements it makes, the parts it cannot read, the hook form that never blocks, and its registration as a SessionStart
-hook in exec form."""
+hook in exec form; and its Read first list (item M-R4): each part's text on a made repository, the command's short
+line with the list kept whole in its file, and the list's size on this repository's own files."""
 
 from __future__ import annotations
 
@@ -218,6 +219,60 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_py
 
 READ_FIRST_BUDGET = 75_000  # characters: item M-R4 (decisions 325, 340), the Read first list at a session's setup
 WHOLE = ("docs/decisions/queue.md", "docs/progress/handoff.md", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md")
+TRAP = "a trap line of the tricky-code index\n" * 1100  # about 40,000 characters: past the 30,000 a command's output may carry
+
+
+def made_repo(tmp_path: Path) -> Path:
+    """A repository holding only what the Read first list reads, each part with text inside it and text beside it."""
+    files = {
+        "STATUS.md": "# JJ CAD status\n\n## Build session X1 hand-off (2026-01-01)\n\nthe older section\n\n"
+        "## Build session X2 hand-off (2026-01-02)\n\nthe last section\n\n| a | b |\n|---|---|\n\n## Next step\n\nthe next step\n",
+        "docs/progress/handoff.md": "".join(f"note line {n:02d}\n\n" for n in range(1, 15)),
+        "docs/progress/items.json": json.dumps({"items": [
+            {"id": "X1", "chunk": "phase-2-5", "spec": "docs/specs/phase-2-5.md#x1", "status": "in-progress"},
+            {"id": "Y1", "chunk": "phase-3-chunk-1", "spec": "docs/specs/phase-3-chunk-1.md#y1", "status": "todo"},
+        ]}),
+        "docs/specs/phase-2-5.md": "# SPEC\n\n### X1. The item (route B)\n\nthe item's own text\n\n### X2. Another\n\nanother item's text\n",
+        "docs/specs/phase-3-chunk-1.md": "### Y1. A later item\n\nthe later item's text\n",
+        "docs/decisions/queue.md": "| ID | Asked | Item | Question | Options | Answered |\n|---|---|---|---|---|---|\n"
+        "| Q1 | 2026-01-01 10:00 | X1 | an open question | (1) yes |  |\n| Q2 | 2026-01-01 10:00 | X1 | an answered question | (1) yes | 2026-01-02: yes |\n",
+        "ROADMAP.md": "### Phase 2.5: Engine\n\n**Features**\n\na feature line\n\n**Tests**\n\n- a test of 2.5\n\n**Pass criteria**\n\n- a pass line of 2.5\n\n"
+        "**Hands-on script steps**\n\na hands-on line\n\n### Phase 3: Leather\n\n**Tests:** an inline test of 3\n**Pass criteria:** an inline pass line of 3\n**Sessions:** a session line\n",
+        "docs/kb/INDEX.md": "# The KB's index\n\nthe index's own text\n",
+        "docs/kb/07-tricky-code-solutions.md": "# Tricky code\n\n" + TRAP,
+    }
+    for name, text in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_the_read_first_list_holds_each_part_s_own_text_and_nothing_beside_it(tmp_path):
+    # item M-R4's review, major 2: the content, not the labels: the last hand-off section, the Next step, the hand-off
+    # note past the brief's first 12 lines, the item's SPEC section, the queue's open row, the phase's tests and pass
+    # criteria in both of ROADMAP's forms, the KB's index and the tricky-code index whole
+    repo = made_repo(tmp_path)
+    text = brief.read_first(repo, ["X1"])
+    assert "the last section" in text and "the older section" not in text and "the next step" in text
+    assert "note line 13" in text and "note line 14" in text and "note line 12" not in text
+    assert "the item's own text" in text and "another item's text" not in text
+    assert "an open question" in text and "an answered question" not in text
+    assert "a test of 2.5" in text and "a pass line of 2.5" in text and "a feature line" not in text and "a hands-on line" not in text
+    assert "the index's own text" in text and TRAP.strip() in text
+    later = brief.read_first(repo, ["Y1"])  # Phase 3's inline form, as ROADMAP writes it from Phase 6 on too
+    assert "an inline test of 3" in later and "an inline pass line of 3" in later and "a session line" not in later
+
+
+def test_the_read_first_command_prints_a_short_line_and_keeps_the_list_whole_in_its_file(tmp_path, capsys):
+    # item M-R4's review, blocker 1: a command's output reaches a session cut at 30,000 characters, so the list is kept
+    # in .gate/read-first.md, read whole with one Read, and the command prints only where it is and each part's size
+    repo = made_repo(tmp_path)
+    assert brief.main(["--read-first", "X1"], repo=repo) == 0
+    printed = capsys.readouterr().out
+    kept = (repo / brief.READ_FIRST_OUT).read_text(encoding="utf-8")
+    assert len(printed) < 2000 and "a trap line" not in printed, f"the command printed {len(printed)} characters"
+    assert str(brief.READ_FIRST_OUT.as_posix()) in printed and TRAP.strip() in kept
 
 
 def test_the_read_first_list_enters_a_session_within_its_budget_every_part_there_and_the_tricky_code_index_whole():
@@ -230,9 +285,8 @@ def test_the_read_first_list_enters_a_session_within_its_budget_every_part_there
                  "ROADMAP.md, Phase 2.5", "**Tests**", "**Pass criteria**", "docs/kb/INDEX.md", "docs/kb/07-tricky-code-solutions.md"):
         assert part in text, f"the Read first text lacks {part!r}"
     assert (REPO / "docs/kb/07-tricky-code-solutions.md").read_text(encoding="utf-8").strip() in text, "the tricky-code index is not whole"
-    status = (REPO / "STATUS.md").read_text(encoding="utf-8")
-    roadmap = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
-    phase = roadmap[roadmap.index("### Phase 2.5"):roadmap.index("### Phase 3:")]
-    before = len(status[status.rindex("hand-off (2026") - 40:]) + len(phase) + sum(len((REPO / p).read_text(encoding="utf-8")) for p in WHOLE)
+    sections = brief._sections((REPO / "STATUS.md").read_text(encoding="utf-8"), "## ")
+    phase = next(body for heading, body in brief._sections((REPO / "ROADMAP.md").read_text(encoding="utf-8"), "### ") if heading.startswith("### Phase 2.5:"))
+    before = sum(len(body) for heading, body in sections[-2:]) + len(phase) + sum(len((REPO / p).read_text(encoding="utf-8")) for p in WHOLE)
     print(f"\nread first: {len(text)} characters (the same parts read whole: about {before}); budget {READ_FIRST_BUDGET}")
     assert len(text) <= READ_FIRST_BUDGET, f"the Read first text is {len(text)} characters, over its budget of {READ_FIRST_BUDGET}"

@@ -201,6 +201,7 @@ ROADMAP = Path("ROADMAP.md")
 KB_INDEX = Path("docs") / "kb" / "INDEX.md"
 TRICKY = Path("docs") / "kb" / "07-tricky-code-solutions.md"
 READ_FIRST_OUT = Path(".gate") / "read-first.md"
+_HANDOFF_HEADING = re.compile(r"^## .* hand-off \(\d{4}-\d{2}-\d{2}\)\s*$")
 
 
 def _sections(text: str, level: str) -> list[tuple[str, str]]:
@@ -230,6 +231,11 @@ def read_first(repo: Path, item_ids: list[str] | None = None) -> str:
     note past the lines the brief already carries; the SPEC section of each item; the decision queue's open rows;
     ROADMAP.md's current phase, its tests and pass criteria (decision 151); the KB's index and the tricky-code index,
     both whole (a known trap is never missed). The items default to the one in progress and the next to do."""
+    return "\n".join(read_first_parts(repo, item_ids))
+
+
+def read_first_parts(repo: Path, item_ids: list[str] | None = None) -> list[str]:
+    """``read_first``'s parts, its heading line first, then one part for each file or section it reads."""
     data = json.loads((repo / ITEMS).read_text(encoding="utf-8"))
     by_id = {item["id"]: item for item in data.get("items", [])}
     if not item_ids:
@@ -240,7 +246,7 @@ def read_first(repo: Path, item_ids: list[str] | None = None) -> str:
     status = (repo / STATUS).read_text(encoding="utf-8")
     sections = _sections(status, "## ")
     nexts = [body for heading, body in sections if heading.strip() == "## Next step"]
-    handoffs = [body for heading, body in sections if "hand-off" in heading.lower()]
+    handoffs = [body for heading, body in sections if _HANDOFF_HEADING.match(heading)]  # a session's own, never a "moved at ... hand-off" note
     parts.append("## STATUS.md, Next step\n\n" + (nexts[-1] if nexts else "(no Next step section)\n"))
     parts.append("## STATUS.md, the last hand-off section\n\n" + (handoffs[-1] if handoffs else "(no hand-off section)\n"))
     note = [line.rstrip() for line in (repo / HANDOFF).read_text(encoding="utf-8").splitlines() if line.strip()] if (repo / HANDOFF).is_file() else []
@@ -268,13 +274,13 @@ def read_first(repo: Path, item_ids: list[str] | None = None) -> str:
     kept, keep = [], False
     for line in body.splitlines():
         if line.startswith("**"):
-            keep = line.startswith(("**Tests**", "**Pass criteria**"))
+            keep = line.startswith(("**Tests", "**Pass criteria"))  # "**Tests**" on its own line, or "**Tests:** ..." inline
         if keep:
             kept.append(line)
     parts.append(f"## ROADMAP.md, {phase or 'the current phase'}: its tests and pass criteria (decision 151)\n\n" + ("\n".join(kept) or "(not found)") + "\n")
     parts.append(f"## {KB_INDEX.as_posix()}, whole\n\n" + (repo / KB_INDEX).read_text(encoding="utf-8").strip() + "\n")
     parts.append(f"## {TRICKY.as_posix()}, whole (its index: read before writing code)\n\n" + (repo / TRICKY).read_text(encoding="utf-8").strip() + "\n")
-    return "\n".join(parts)
+    return parts
 
 
 def hook_output(text: str) -> str:
@@ -285,15 +291,15 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if "--read-first" in args:
         repo = repo or Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO)
-        text = read_first(repo, [a for a in args if not a.startswith("--")])
+        parts = read_first_parts(repo, [a for a in args if not a.startswith("--")])
+        text = "\n".join(parts)
         out = repo / READ_FIRST_OUT
         out.parent.mkdir(exist_ok=True)
         out.write_text(text, encoding="utf-8")
-        try:
-            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
-            pass
-        print(text, end="")
+        # the list is kept, not printed: a command's output reaches a session cut at 30,000 characters, which would
+        # cut the tricky-code index, printed last (M-R4's review, blocker 1); the session reads the file whole
+        sizes = [f"  {len(part):>6} {part.splitlines()[0].removeprefix('## ')}" for part in parts[1:]]
+        print(f"The Read first list, {len(text)} characters, is in {READ_FIRST_OUT.as_posix()}: read that file whole (one Read). Its parts:", *sizes, sep="\n")
         return 0
     as_hook = "--hook" in args
     try:
