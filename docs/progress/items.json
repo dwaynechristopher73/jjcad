@@ -4229,7 +4229,7 @@
    "chunk": "phase-2-5",
    "id": "M-R4",
    "spec": "docs/specs/phase-2-5.md#m-r4",
-   "status": "in-progress",
+   "status": "passed",
    "title": "A lighter start",
    "route": "B",
    "sessions": [
@@ -4242,7 +4242,23 @@
    "questions": [
     "Q17",
     "Q18"
-   ]
+   ],
+   "commits": [
+    "ffaac39",
+    "dfdcbf0",
+    "46e9cc3"
+   ],
+   "gate": {
+    "tree": "fbee5f1ded626b8228740f8f4153d8b1d4a415ff",
+    "full": {
+     "count": 3429,
+     "seconds": 1161.28,
+     "head": "46e9cc3",
+     "date": "2026-11-19T01:22:11"
+    }
+   },
+   "reviewer": "Round 1 (ffaac39): 1 blocker (the printed list cut at 30,000 characters, the tricky-code index with it) and 1 major (the test checked labels), both fixed test first in dfdcbf0; 11 notes decided. Round 2 on the blocker's fix (decision 323): 0 blockers, 1 major (the list near the Read tool's 25,000-token cap) fixed test first in 46e9cc3; 3 notes taken. Evidence: the list 23,914 tokens measured against about 41,500 read whole; the projected share about 3.5 percent with this session's setup commands, for the planner chat (S121, decision 325).",
+   "passed": "2026-11-19"
   },
   {
    "id": "E20",
