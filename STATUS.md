@@ -379,7 +379,7 @@ Build session PP20 (Fable 5.2: `claude-fable-5-2`, at effort medium, both read f
 | E20: the review's round 1 (no test writes to the user's data folder; every create operation accepted once) | `e54e719` | the whole suite, as the shared setup changed: 3500 passed in 1180.96 s | 963 (44512667226), attempt 1, green, 2719 passed in 672.89 s, ui skipped |
 | E20: the review's round 2 (no build script writes there; the Fillet that raised TypeError) | `cb65218` | the whole suite: 1 failed, 3503 passed in 1180.91 s (the count of general-code raise sites, 381 for 380: the Fillet fix's second raise of one sentence, folded into one before the commit); then 3504 passed in 1179.83 s | 964 (44520866480), attempt 1, green, 2723 passed in 609.52 s, ui skipped |
 | E20: the review's round 3, its notes; S133 | `98dc813` | full: 3504 passed in 1183.94 s (E20's pass) | 965 (44529496745), attempt 1, green, 2723 passed in 607.82 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `8d21b39`): 3504 passed in 1182.47 s; quick on the closing tree | `3fd9c43`: 966 (44535044605), attempt 1, green, 3486 passed (headless 2723 in 606.97 s; ui 763 in 3 shards: 256 in 744.02 s, 256 in 688.47 s, 251 in 662.96 s); read by session PP21's setup with `python tools/run_count.py 44535044605` |
 
 ## Next step
 

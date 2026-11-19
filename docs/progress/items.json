@@ -4310,6 +4310,22 @@
    "route": "B"
   },
   {
+   "id": "E23",
+   "chunk": "phase-2-5",
+   "title": "Every command meets hostile values",
+   "spec": "docs/specs/phase-2-5.md#e23",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R11",
+   "chunk": "phase-2-5",
+   "title": "The counts that only rise",
+   "spec": "docs/specs/phase-2-5.md#m-r11",
+   "status": "todo",
+   "route": "B"
+  },
+  {
    "id": "E8",
    "chunk": "phase-2-5",
    "title": "The MCP add-on over stdio",
@@ -4354,6 +4370,22 @@
    "chunk": "phase-2-5",
    "title": "The add-on manifest",
    "spec": "docs/specs/phase-2-5.md#e12",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "E24",
+   "chunk": "phase-2-5",
+   "title": "Nothing in the design is left out of the save",
+   "spec": "docs/specs/phase-2-5.md#e24",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "E25",
+   "chunk": "phase-2-5",
+   "title": "The model checks itself",
+   "spec": "docs/specs/phase-2-5.md#e25",
    "status": "todo",
    "route": "B"
   },
