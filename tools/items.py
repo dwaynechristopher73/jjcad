@@ -304,7 +304,16 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
         raise ItemsError(f"session {session} has started {len(started)} items ({', '.join(started)}): a sixth waits for the next session (decision 54)")
     reopened = item["status"] == "passed"
     if item["status"] == "in-progress":
-        raise ItemsError(f"{item_id} is already in progress")
+        # a session that continues an item an earlier one started: its name is recorded, so tools/make_prompt.py names
+        # the session after it (M16: PP18 continued E5f with nothing written, and its prompt named the next one PP18)
+        item.setdefault("sessions", [])
+        if session in item["sessions"]:
+            return [f"{item_id} is in progress in session {session} already"]
+        item["sessions"].append(session)
+        check_unlocked(repo)
+        save(repo, data)
+        record(repo, [f"- {now()} start {item_id}: continued in session {session}"])
+        return [f"{item_id} continued in session {session} ({len(set(started) | {item_id})} of {MAX_ITEMS_A_SESSION} items this session)"]
     item["status"] = "in-progress"
     item.setdefault("sessions", [])
     if session not in item["sessions"]:

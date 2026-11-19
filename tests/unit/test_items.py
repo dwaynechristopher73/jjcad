@@ -84,6 +84,25 @@ def test_start_refuses_a_sixth_item_in_one_session_but_not_a_fix_or_the_next_ses
     assert "in session C" in items.cmd_start(repo, "I6", "C")[0]
 
 
+def test_start_on_an_item_in_progress_records_the_session_that_continues_it(tmp_path):
+    # M16 (session PP19, the planner chat's note): a session that only continued an item left no name in items.json, so
+    # tools/make_prompt.py named the next session after the last one that started an item (PP18's prompt named PP18)
+    repo = make_repo(tmp_path)
+    items.cmd_start(repo, "I1", "PP17")
+    out = items.cmd_start(repo, "I1", "PP18")
+    assert "I1 continued in session PP18" in out[0], out
+    item = status_of(repo, "I1")
+    assert item["status"] == "in-progress" and item["sessions"] == ["PP17", "PP18"]
+    assert "start I1: continued in session PP18" in (repo / items.LOG).read_text(encoding="utf-8")
+    items.cmd_start(repo, "I1", "PP18")  # the same session again: its name once
+    assert status_of(repo, "I1")["sessions"] == ["PP17", "PP18"]
+    spec = importlib.util.spec_from_file_location("make_prompt_for_items", ROOT / "tools" / "make_prompt.py")
+    make_prompt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make_prompt)
+    data = json.loads((repo / items.ITEMS).read_text(encoding="utf-8"))
+    assert make_prompt.next_session(data["items"]) == "PP19"
+
+
 def test_start_refuses_a_second_item_in_progress(tmp_path):
     repo = make_repo(tmp_path)
     items.cmd_start(repo, "I1", "B")
