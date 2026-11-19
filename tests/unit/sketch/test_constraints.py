@@ -406,7 +406,8 @@ def test_a_tangent_between_ends_that_touch_unjoined_keeps_the_line_grazing_the_a
     # stayed. Ends that only touch were taken as one point and the Tangent held as an angle at it, which keeps no
     # contact: the solve left the line off the arc's circle, and the read-back, the ends apart by then, held it as the
     # curves grazing, which that geometry did not meet (the working copy then could not solve). A Tangent with no joint
-    # is the curves grazing (reference section 9, the Tangent row: "circle grazed by a slanted line")
+    # is held as the curves grazing, the distance form a tangent between curves that share no point has had since
+    # chunk 1 (solver case 24)
     for joined in (False, True):
         sketch = Sketch()
         sketch.add_arc((0.0, 0.0), 5.0, math.pi / 2, math.pi)  # A1, its start at (0, 5)
@@ -424,3 +425,24 @@ def test_a_tangent_between_ends_that_touch_unjoined_keeps_the_line_grazing_the_a
         assert distance == pytest.approx(5.0, abs=1e-6), f"{'joined' if joined else 'touching'}: the line stands {distance} mm from the arc's centre, not on its circle"
         again = solve_sketch(Sketch.from_params(sketch.to_params()), write=False)  # and its params solve again
         assert again.status == "ok", again.message
+
+
+@pytest.mark.parametrize(
+    ("shape", "center", "radius", "sweep"),
+    [("a dome, one circle", (0.0, 0.0), 10.0, (0.0, math.pi / 2)), ("back to back", (5.0, 10.0), 5.0, (math.pi / 2, math.pi))],
+)
+def test_a_tangent_between_an_arc_and_its_mirror_image_at_an_end_held_on_the_mirror_line_is_at_that_point(shape, center, radius, sweep):
+    # the review of the touching-ends fix (session PP19, item E5f, major 1): an arc's end held on the mirror line and its
+    # image meet through the Symmetry alone, no coincident; they are one point, so the Tangent is at it, as before the
+    # fix, not the curves grazing (for a dome the two circles are one, where grazing is degenerate)
+    sketch = Sketch()
+    sketch.add_line((0.0, -20.0), (0.0, 30.0), linetype="construction")  # L1, the mirror line
+    sketch.add_arc(center, radius, *sweep)  # A1, its end at (0, 10)
+    sketch.add_constraint("coincident", ["A1.end", "L1"])  # held on the mirror line
+    editor, _session = make(sketch)
+    assert editor.mirror(["A1"], "L1"), editor.message
+    before = editor.report.dof
+    assert editor.add_constraint(spec_by_type("tangent"), ["A1", "A2"]), f"{shape}: {editor.message}"
+    assert editor.report.status == "ok" and editor.report.redundant == [] and editor.report.dof == before - 1, (shape, editor.report)
+    again = solve_sketch(Sketch.from_params(editor.sketch.to_params()), write=False)
+    assert again.status == "ok", again.message

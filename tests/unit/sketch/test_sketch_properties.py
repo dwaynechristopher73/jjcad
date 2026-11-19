@@ -322,3 +322,26 @@ class SketchEditorMachine(RuleBasedStateMachine):
 def test_the_sketch_editor_keeps_its_invariants_through_random_edits(tmp_path):
     SketchEditorMachine.folder = tmp_path
     run_state_machine_as_test(SketchEditorMachine, settings=settings.get_profile(PROFILE))
+
+
+FOUND = [  # the deep property run's falsifying sequence (session PP19, item E5f's step 2a, night 20261118-203501)
+    ("save_and_reload", {}), ("draw_arc", {"center": (0.0, 0.0), "radius": 5.0, "start": 0.0, "sweep": 1.0}),
+    ("undo", {}), ("redo", {}), ("save_and_reload", {}), ("break_", {"index": 0}), ("undo", {}), ("save_and_reload", {}),
+    ("redo", {}), ("save_and_reload", {}), ("undo", {}), ("redo", {}),
+    ("offset", {"distance": 1.0, "index": 0, "mode": "one", "side": 1}), ("save_and_reload", {}),
+    ("draw_circle", {"center": (0.0, 5.0), "radius": 3.0}), ("extend", {"index": 0, "role": "start"}), ("save_and_reload", {}),
+    ("set_value", {"index": 0, "value": "5"}),
+]
+
+
+@pytest.mark.usefixtures("sketch_registry")
+def test_the_sequence_the_deep_run_found_keeps_the_invariants(tmp_path):
+    # its last step, a dimension set to 5 after an Extend, takes the sketch from 8 freedoms to 7: the regeneration's
+    # value-only path carried the last full solve's 8 over, which a fresh solve of the same params does not read
+    SketchEditorMachine.folder = tmp_path
+    machine = SketchEditorMachine()
+    for name, kwargs in FOUND:
+        getattr(machine, name)(**kwargs)
+        machine.every_reference_names_something()
+        machine.the_solve_report_is_consistent()
+    machine.teardown()

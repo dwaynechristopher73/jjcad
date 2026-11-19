@@ -254,7 +254,9 @@ def test_a_rectangular_patterns_leg_angles_start_where_their_turn_puts_them_on_a
     # the random-order run's seed 187655 (session PP19, item E5f's deep step): a Direction 1 line along minus x reads
     # pi; a copy a hair below it gives its leg -pi. The leg's angle started at its own atan2 while its fixed turn from
     # the line was wrapped to (-pi, pi], so the two stood 2 pi apart at the load: a solved sketch read back from its
-    # params did not solve again and the commit safety net refused the next edit (an Offset)
+    # params did not solve again and the commit safety net refused the next edit (an Offset). Every Direction 2 leg of
+    # a pattern on a minus-x line stood a whole turn out the same way (its leg -pi/2, its turn wrapped to pi/2), so both
+    # hairs fail without the fix (the review's note)
     editor, _session = make(circle_sketch())
     editor.sketch.add_line((10.0, 0.0), (-10.0, 0.0))  # L1, along minus x: its angle is pi
     assert editor.pattern("rectangular", ["C1"], rect(3, 2, 20.0, 8.0, line1="L1", sym1=True)), editor.message

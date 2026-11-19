@@ -268,9 +268,13 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
         return word_report(report, sketch)
     if previous is not None and previous.status == "ok":
-        backend = build_backend(sketch)  # one backend for the whole sketch: no diagnosis runs on this path
+        backend = build_backend(sketch)  # one backend for the whole sketch: no probe runs on this path
         quick = backend.solve(probe=False, diagnose=False)
-        if quick.status == "ok":
+        # a value can take the geometry where equations meet or part (a dimension set to 5 after an Extend took a
+        # sketch from 8 freedoms to 7: the deep property run of session PP19), so the freedoms are read again at the
+        # solution, and the last report's carry over only while they and the redundancy are as they were
+        at = backend.diagnose() if quick.status == "ok" else None
+        if at is not None and at.dof == previous.dof and not at.conflicting and set(at.redundant) == set(previous.redundant):
             report = SolveReport(
                 "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
                 dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,

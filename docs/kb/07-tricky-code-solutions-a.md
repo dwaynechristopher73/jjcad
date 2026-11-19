@@ -69,7 +69,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
             self._record(cid, tags)
 ```
 
-`_shared_point` (`planegcs_backend.py`, the position fallback at lines 1415-1424) finds the point through the coincidence groups first, then by position: two endpoints within `SHARED_POINT_TOLERANCE` (1e-6 mm, line 72) count as one point; centres never do. The module docstring states the rule (`planegcs_backend.py:1-14`).
+`_shared_point` (`planegcs_backend.py`) finds the point through an endpoint constrained onto the other curve, the coincidence groups, and a Symmetry's point and image with the point held on the mirror line (N23's `_held_on_axis`); only then, and only for two kinds with no distance form (a spline's end: `EDGE_TANGENT_KINDS` names the others), by position: two endpoints within `SHARED_POINT_TOLERANCE` (1e-6 mm) count as one point; centres never do. Ends that only touch, joined by nothing, take the distance form since session PP19: an angle held at a point nothing keeps together let the solve part the curves, and the read-back held them grazing, which that geometry did not meet (the random-order run's seed 187728, item E5f). The module docstring states the rule (`planegcs_backend.py:1-20`).
 
 **Proof.** `tests/unit/sketch/test_solver_cases.py:472` (`test_tangent_formulation_follows_the_shared_point`) and `:460` (`test_tangent_to_a_curve_the_line_ends_on_uses_the_angle_form`); solver case 57 in `tests/unit/sketch/cases/`. The hands-on steps: `p2c1` step 4 (the press-drag tangent arc) and `p2c4` step 2 (a line started on an arc's end), `handson_out/p2c4/REPORT.md`, 2026-10-22 (local, not in git).
 

@@ -5,13 +5,19 @@ here:
 
 1. **Tangency at a shared point uses the angle-via-point form.** When the
    two curves of a tangent constraint share a point (a coincident
-   constraint joins an endpoint of each, or two endpoints already lie on
-   top of each other), the perpendicular-distance tangent has a degenerate
-   gradient exactly at the solution: PlaneGCS reports it redundant and the
-   degrees of freedom come out wrong. FreeCAD uses ``angle_via_point``
-   there, with the angle read from the current geometry
+   constraint joins an endpoint of each, an endpoint lies on the other
+   curve by constraint, or a Symmetry holds an endpoint and its image with
+   the endpoint on the mirror line), the perpendicular-distance tangent
+   has a degenerate gradient exactly at the solution: PlaneGCS reports it
+   redundant and the degrees of freedom come out wrong. FreeCAD uses
+   ``angle_via_point`` there, with the angle read from the current geometry
    (``calculate_angle_via_point``) and snapped to 0 or pi. Without a shared
-   point the plain distance form is right.
+   point the plain distance form is right, and two endpoints that only lie
+   on top of each other, joined by nothing, share no point: nothing keeps
+   them together, so an angle held there let the solve part the curves
+   (session PP19, the random-order run's seed 187728). Only for two kinds
+   with no distance form (a spline's end) do touching endpoints still count
+   as one point (``_shared_point``'s ``touching``).
 2. **Values derived from the geometry are computed, never assumed**, and
    the solved result is checked for degeneracy (zero-length lines,
    zero-radius circles, zero-sweep arcs) before anything is written back.
@@ -70,7 +76,8 @@ from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S,
 CURVE_KINDS = ("line", "circle", "arc", "ellipse", "ellipse_arc", "spline", "bspline")
 MIRRORED_KINDS = ("ellipse", "ellipse_arc", "spline", "bspline", "text")  # Symmetry's forms for Mirror's copies (chunk 5 item 6)
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency, where no edge form exists
-# the pairs of curve kinds a tangent can hold as the curves grazing with no shared point (``_distance_tangent``)
+# the pairs of curve kinds a tangent can hold as the curves grazing with no shared point: exactly the pairs
+# ``_distance_tangent`` has a branch for (a pair added there is added here)
 EDGE_TANGENT_KINDS = frozenset(
     frozenset(pair) for pair in (("line", "arc"), ("line", "circle"), ("arc", "arc"), ("circle", "circle"), ("circle", "arc"), ("line", "ellipse"), ("line", "ellipse_arc"))
 )
@@ -1401,8 +1408,9 @@ class PlaneGCSBackend:
     # -- tangency -------------------------------------------------------------
     def _shared_point(self, a: str, b: str, touching: bool = True) -> str | None:
         """A point of curve ``a`` that is joined to a point of curve ``b`` by a
-        coincident constraint, or (with ``touching``) lies on top of one; None
-        when the curves share no point."""
+        coincident constraint or by a Symmetry with the point held on its
+        mirror line, or (with ``touching``) lies on top of one; None when the
+        curves share no point."""
         groups = self._coincidence_groups()
         points_a, points_b = self._curve_points(a), self._curve_points(b)
         for point_ref, curve in self._points_on_curves:
@@ -1418,6 +1426,12 @@ class PlaneGCSBackend:
                 if pb.endswith(".center"):
                     continue
                 if groups.get(pa) is not None and groups.get(pa) == groups.get(pb):
+                    return pa
+        # a point and its image under a Symmetry, the point held on the mirror line: one point with no coincident
+        # (an arc's end on the line and its mirrored copy's, a dome's top: N23's apex rule, ``_held_on_axis``)
+        for p, q, axis in self._mirror_pairs:
+            for pa, pb in ((p, q), (q, p)):
+                if pa in points_a and pb in points_b and not pa.endswith(".center") and self._held_on_axis(pa, pb, axis):
                     return pa
         if not touching:
             return None
