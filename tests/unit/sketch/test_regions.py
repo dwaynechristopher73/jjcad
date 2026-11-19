@@ -11,6 +11,7 @@ this file's denser ``random_sketch`` (4214 regions at 400 entities) took
 from __future__ import annotations
 
 import math
+import os
 import random
 import time
 
@@ -20,9 +21,13 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.regions import Region, entity_ids_in_regions, pick_region, regions
 from tests.unit.sketch.conftest import rectangle
 
-# Limits: ten times the measured figures (2.4 ms at 50 entities, 118 ms at 400 with the hash grid).
-LIMIT_50_S = 0.025
-LIMIT_400_S = 1.2
+# Limits: ten times the measured figures (2.4 ms at 50 entities, 118 ms at 400 with the hash grid), on this PC. The
+# hosted runner takes about seven times as long (run 949: 1204.6 ms at 400, the best of 3, the slowest 1498.6 ms, against
+# 169.4 ms here; its headless job 596 s against run 945's 461 s), so it has its own tier, three times the local limits,
+# keyed on GITHUB_ACTIONS or CI as the timing rule asks (.claude/rules/ui-and-tests.md, "Timing"; KB B33)
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+LIMIT_50_S = 0.075 if RUNNER else 0.025
+LIMIT_400_S = 3.6 if RUNNER else 1.2
 
 
 def areas(found: list[Region]) -> list[float]:
@@ -302,7 +307,7 @@ def test_region_split_timing(count, limit):
         found = regions(sketch)
         times.append(time.perf_counter() - start)
     best = min(times)
-    line = f"{count} entities: {best * 1000:.1f} ms, the best of 3 (the slowest {max(times) * 1000:.1f} ms), limit {limit * 1000:.0f} ms"
+    line = f"{count} entities: {best * 1000:.1f} ms, the best of 3 (the slowest {max(times) * 1000:.1f} ms), limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'local'} tier"
     print(line)
     assert found, "the random sketch has closed regions"
     assert best < limit, line
