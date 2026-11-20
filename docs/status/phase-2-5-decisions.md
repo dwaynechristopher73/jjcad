@@ -2,7 +2,32 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 366 stand.
+Decisions 1 to 367 stand.
+
+#### Decision 367 (2026-11-20): the MCP server's own question to the user is not E8's; a backlog row for Phase 3
+
+The text below is copied verbatim from the planner chat's file for session PP24 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP24 (written 2026-11-20 17:00 ET, the folder free and no session started; replaces PP23's)"): its opening paragraphs, the decision, the edits it lists and its notes. Session PP24's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-18 18:27 ET (Mr. Adams). It numbers decision 367, above 366. Session PP24's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 367 stand.") and makes the edits listed under "Edits"; its message names decision 367. No invariant changes.
+
+**This session:** route B under decision 318, as your prompt's header says: Opus 5.5 at effort xhigh. E8 first (in progress: the blocker's fix `912eca0` reviewed on its own under decision 323, then `p25c1` step 6 written and run by real input, the full and small-screen gates, the mutation step under decision 363, `items.py pass`), then the items in `items.json`'s order. Your prompt was generated in the planner's clone from the same hand-off commit as the committed `docs/research/next-session-prompt.md`; where the two differ (the DECISIONS line), the pasted one is right: do not spend setup finding out why.
+
+## Decisions
+
+367. (the planner chat under decisions 295 and 198, 2026-11-20; answers session PP23's point for the planner chat) The server asking the user a question through the protocol's own request (MCP's elicitation; the audit's b.7 (3)) is not part of item E8: E8's add-on never asks, it refuses a destructive or machine command unless it was started with the option that allows it, as its SPEC says. The question becomes a parity backlog row (the next free P number) placed with the MCP server's bundling in Phase 3 (decision 198): a destructive or machine command asked of a server started without the option is put to the user through the protocol's question where the client supports it, and refused as today where it does not. Reason: no item's SPEC holds it, the official SDK's support for it is read at that item (decision 188's pin), and a refusal loses nothing meanwhile; an answer by a guess at the protocol is not built. Option not taken: built inside E8 now.
+
+## Edits (the first docs commit; additions only unless a line says so)
+
+- `docs/status/phase-2-5-decisions.md`: decision 367 verbatim, "Decisions 1 to 367 stand."
+- `docs/research/fusion-parity-backlog.md`: one row with the next free P number: "The MCP server asks the user through the protocol's own question before a destructive or machine command (decision 367; the audit's b.7 (3)): refused today unless the server was started with the option; Phase 3, with the server's bundling (decision 198)."
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP23** (16:58 ET): `verify_report.py` 52 claims, 0 FAIL, its new line "the counts lowered since 08f4f84: none"; the report staged from the PC is the committed one but for line ends; `phase-2-5` @ `7e6bbdb`, level with origin, the PC's tree clean; runs 986 to 991, 993 and 994 green at attempt 1, run 992 (44804185437) red as the report says ("1 failed, 254 passed" in ui shard 1: the replay check compared `sketch/solve/probe_complete`), its fix `5f93ca2` its own commit naming the run; logs read for 992 and 994 (run 994 (44812577120): headless 2943, shards 255, 253, 257; 0 "fatal exception"). Decisions 365 and 366 word for word (by script). In `tests/` (22 files, 795 lines added, 15 removed) no test or skip removed; the changed assertions are the count of built-in plugins, 6 to 7, with their "Test changed:" line (the MCP add-on is the seventh). `tests/rising_counts.txt`: unit 2907, golden 17, regen 9, ui 782, 18 test goldens, 712 hands-on goldens, no lowering. No golden changed; `kept.json` empty. M22 has its five parts and touches no invariant. The `mcp` install group: 29 packages pinned exactly (decisions 188 and 303). Not opened: `jjcad/plugins/mcp`'s code, `tools/gate_counts.py`, the reviewer's reports, `docs/kb/licences.md`'s 29 rows.
+- **The session's model:** `get_session` read `claude-fable-5-2` at xhigh at PP23's start and the work ran on Opus 5.5 at xhigh; one parking message ran on Fable 5.2 first. Read yours and name it as read; another model than the header's: tell Dwayne before the first item.
+- **For E8's pass:** the hosted workflow now installs `.[dev,mcp]`; `p25c1` step 6's view is the server's screenshot against the window's view of the same design (the SPEC's table); decision 362's reading is done (S146: no version raised).
+- **The prompt's install line lags:** its SETUP says `.[dev,handson]`; CLAUDE.md's Install row says `.[dev,handson,mcp]` since E8, and that row is right. Install with `mcp`, and correct the prompt template's line test first, with an M-entry, so your own hand-off's prompt carries it.
+- **For Dwayne, not the session:** the desktop task `jjcad-nightly` is still switched on; decision 333 retired it.
 
 #### Decisions 365 and 366 (2026-11-20): no place or size in a sketch past 1e8 mm from its origin; M-R4 closed at its measured share
 

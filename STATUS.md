@@ -428,7 +428,7 @@ Build session PP23 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as the transcr
 | E8: the review's round 1 (S147) | `912eca0` | full: 3725 passed in 1272.73 s | 991 (44798852225), attempt 1, green, 2942 passed in 573.71 s, ui skipped |
 | Hand-off, first closing commit | `08f4f84` | full on its tree before the commit: 3725 passed in 1276.65 s | 992 (44804185437), attempt 1, red: 3706 passed (headless 2942 in 709.45 s, ui 764: shard 1 254 in 739.23 s, shard 2 253 in 754.2 s, shard 3 257 in 710.04 s); 1 failed (the replay check's `probe_complete`) |
 | Fix run 992: the replay check leaves out the probe's time | `5f93ca2` | quick: 68 passed in 39.47 s | 993 (44806922687), attempt 1, green, 3708 passed (headless 2943 in 737.32 s, ui 765: shard 1 255 in 579.47 s, shard 2 253 in 587.82 s, shard 3 257 in 575.88 s) |
-| Hand-off, second closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, second closing commit | `7e6bbdb` | full on its tree before the commit: 3726 passed in 1276.69 s | 994 (44812577120), attempt 1, green, 3708 passed (headless 2943 in 761.25 s, ui 765: shard 1 255 in 545.21 s, shard 2 253 in 733.16 s, shard 3 257 in 736.66 s); read by session PP24 |
 
 ## Next step
 
