@@ -8,6 +8,7 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 - The session's requests ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh, route B under decision 318 (`get_session` read the stored `claude-fable-5-2` at xhigh). No summary of the context.
 - M-R11 passed (`759d143`, `3b360f2`, `52f2c57`, M22, S144, S145): `tests/rising_counts.txt` and `tools/gate_counts.py`; every gate level but a docs-only quick stops before its tests on a fallen count; FLOOR 752.
 - E8 in progress (`c1d0ba7`, `912eca0`, S146, S147): `jjcad/plugins/mcp`, fifteen tools over stdio, the `mcp` install group; round 1 (1 blocker, 5 majors) fixed test first in `912eca0`.
+- Run 992 red (the replay check compared `sketch/solve/probe_complete`, the probe's time budget); its fix `5f93ca2` leaves it out.
 
 ## Items left
 

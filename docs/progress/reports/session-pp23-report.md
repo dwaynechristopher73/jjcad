@@ -48,4 +48,9 @@ Context: 15 percent after setup and the Read first list (`get_usage` once, decis
 - For the next session: `test_mcp_screenshot.py`'s test compared and not on `tests/ui/replay_parity.txt` (FLOOR 752 to 753).
 - For Dwayne: the scheduled task `jjcad-nightly` is switched on though decision 333 retired it; session marks in `.gate/sessions` and the tag `pin/pillow-12.3.0` are yours.
 
-No red run this session.
+Red runs: one red run: 992 (44804185437), the closing commit `08f4f84`'s, 3706 passed and 1 failed: the replay check of `test_overall_and_center_point_slots_take_typed_values` differed only at `sketch/solve/probe_complete` (whether the constrained probe finished inside its time budget: the runner's speed, not the design; `gh run view 44804185437 --log-failed`); its fix `5f93ca2` leaves that field out of the comparison, test first, and a second closing commit follows it.
+
+| Commit | Local gate | Actions run |
+|---|---|---|
+| `08f4f84` (first closing commit) | full: 3725 passed in 1276.65 s | 992 (44804185437), attempt 1, red: 3706 passed (headless 2942 in 709.45 s, ui 764: shard 1 254 in 739.23 s, shard 2 253 in 754.2 s, shard 3 257 in 710.04 s); 1 failed |
+| `5f93ca2` (fix run 992) | quick: 68 passed in 39.47 s | 993 (44806922687), attempt 1, green, 3708 passed (headless 2943 in 737.32 s, ui 765: shard 1 255 in 579.47 s, shard 2 253 in 587.82 s, shard 3 257 in 575.88 s) |
