@@ -130,7 +130,9 @@ def listed() -> set[str]:
 
 
 def strip(dump: dict[str, Any], mark_cleared: bool = False, files: bool = False) -> dict[str, Any]:
-    """A state dump without what is the window's: the selections, the sketch's message and its running tool. With
+    """A state dump without what is the window's: the selections, the sketch's message and its running tool; and
+    without whether the sketch's constrained probe finished inside its time budget (``probe_complete``), which says how
+    fast the machine was, not what the design is (run 992: the slower runner hit the budget in one of the two). With
     ``mark_cleared``, the design's changed mark too: the test cleared the window's mark by hand to close its window
     without the unsaved-changes box (``discard_changes`` says so on the session), which no command does and a replay
     cannot follow (item E5a, its review's note 5: only for that test, so an operation that forgets to mark the design
@@ -140,6 +142,8 @@ def strip(dump: dict[str, Any], mark_cleared: bool = False, files: bool = False)
     out = {key: value for key, value in dump.items() if key != "selection"}
     if isinstance(out.get("sketch"), dict):
         out["sketch"] = {key: value for key, value in out["sketch"].items() if key not in ("selection", "message", "tool")}
+        if isinstance(out["sketch"].get("solve"), dict):  # whether the probe finished in its time budget: the machine's speed (run 992)
+            out["sketch"]["solve"] = {key: value for key, value in out["sketch"]["solve"].items() if key != "probe_complete"}
     left_out = ({"modified"} if mark_cleared or files else set()) | ({"path"} if files else set())
     if left_out and isinstance(out.get("document"), dict):
         out["document"] = {key: value for key, value in out["document"].items() if key not in left_out}

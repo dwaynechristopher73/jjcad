@@ -178,6 +178,16 @@ def test_a_test_compared_until_now_fails_when_it_no_longer_can_be(session):
         replay_parity.end(session, mark, "tests/ui/test_x.py::test_was_typed", known={"tests/ui/test_x.py::test_was_typed"})
 
 
+def test_whether_the_sketch_s_probe_finished_in_its_time_is_left_out_of_the_comparison():
+    # run 992: the window's solve and the replay's differed only at sketch/solve/probe_complete, which says whether the
+    # constrained probe finished inside its time budget (a slower runner, not a different design)
+    window = {"sketch": {"solve": {"status": "ok", "dof": 4, "probe_complete": True}, "message": "", "tool": None}}
+    replay = {"sketch": {"solve": {"status": "ok", "dof": 4, "probe_complete": False}, "message": "", "tool": None}}
+    assert replay_parity.strip(window) == replay_parity.strip(replay)
+    other = {"sketch": {"solve": {"status": "ok", "dof": 3, "probe_complete": True}, "message": "", "tool": None}}
+    assert replay_parity.strip(window) != replay_parity.strip(other), "a solve that differs in the design still differs"
+
+
 def test_the_list_of_compared_tests_names_real_tests_and_never_shrinks():
     names = [line.strip() for line in replay_parity.LIST.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
     assert names == sorted(set(names)), "the list is sorted, each test once"
