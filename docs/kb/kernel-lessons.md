@@ -7,3 +7,4 @@ Back to [INDEX.md](INDEX.md). Created by chunk 6b item M-I (decision 245) with n
 
 | Date read | Problem | Link | Ladder part (or "none") | JJ CAD's status |
 |---|---|---|---|---|
+| 2026-11-20 | A face asked of an ellipse whose half-axes differ by more than a double holds can hang `BRepBuilderAPI_MakeFace` (session PP22's walk: an Ellipse with a needle's half-axes hung at 1e40 mm and not at 1e50; the planner chat's note to session PP23) | `docs/status/phase-2-5-decisions.md`, S142 and decision 365 | none | Today refused before the kernel by E23's needle rule (S142); decision 365's limit (1e8 mm, item E25) refuses both sizes before the kernel is asked |

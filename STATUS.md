@@ -412,7 +412,7 @@ Build session PP22 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E23: the walk of every command; seven faults fixed; S142 | `69737f6` | full: 3688 passed in 1217.52 s | 982 (44731510576), attempt 1, green, 2906 passed in 550.87 s, ui skipped |
 | E23: the review's round 1; S143 (E23's pass) | `24e5ef0` | full: 3699 passed in 1210.26 s | 983 (44742326573), attempt 1, green, 2917 passed in 658.39 s, ui skipped |
 | E23: a test for Scale's guard, the final mutation run's survivors (E23's pass) | `c3fbc44` | full: 3700 passed in 1208.74 s | 984 (44748121026), attempt 1, green, 2918 passed in 539.57 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `84f110a`): 3700 passed in 1211.75 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `fbf302b` | full on its tree before the report's copy (`.gate/records`, tree `84f110a`): 3700 passed in 1211.75 s; quick on the closing tree | 985 (44754890833), attempt 1, green, 3682 passed (headless 2918 in 400.06 s, ui 764: shard 1 257 in 524.56 s, shard 2 257 in 582.85 s, shard 3 250 in 746.16 s) |
 
 ## Next step
 
