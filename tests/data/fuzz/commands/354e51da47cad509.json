@@ -1,0 +1,27 @@
+{
+ "command": "sketch.ellipse",
+ "ask": "points.2.at.1 = the number 1e+99",
+ "params": {
+  "points": [
+   {
+    "at": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "at": [
+     10.0,
+     0.0
+    ]
+   },
+   {
+    "at": [
+     0.0,
+     1e+99
+    ]
+   }
+  ]
+ },
+ "found": "no answer within 30 s"
+}

@@ -29,7 +29,7 @@ from typing import Any
 
 from jjcad.api import AddFeatures, ExecuteContext, coded
 from jjcad.core.document import Document
-from jjcad.core.errors import plain_words
+from jjcad.core.errors import KERNEL, code_of, plain_words
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
@@ -38,7 +38,7 @@ from jjcad.core.sketch.profiles import plane_from_params
 from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
 from jjcad.core.sketch.transform import Similarity
-from jjcad.core.values import length_mm
+from jjcad.core.values import angle_deg, length_mm
 from jjcad.plugins.sketch.feature import SketchFeature
 
 SINGLE, PER_LAYER = "single", "per_layer"
@@ -260,6 +260,9 @@ def _refused(editor: Any, label: str) -> Exception:
     return coded(SketchError(editor.message or f"The sketch refused {label}"), "sketch.refused")
 
 
+TOO_FAR = "{}: the geometry kernel could not build the drawing at that size or place; give a smaller scale or a nearer place"
+
+
 def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
     """``options`` are a new sketch's: given with no plane (the geometry going into the open sketch), refused in words
     rather than passed over (E5f's review, round 2, a note)."""
@@ -296,7 +299,12 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
         features = sketch_features(document, drawing, sim, layers, plane, per_layer, options=params.get("options"))
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("layers",)) from None
-    session.push(AddFeatures(document, features, "Insert DXF"))
+    try:
+        session.push(AddFeatures(document, features, "Insert DXF"))
+    except Exception as exc:  # a rebuild the kernel fails, the drawing placed far beyond any size it makes (item E23)
+        if code_of(exc) != KERNEL:
+            raise
+        raise coded(SketchError(TOO_FAR.format("Insert DXF")), "command.params.invalid", params=("x", "y")) from exc
     count = sum(len(f.params.get("entities", [])) for f in features)
     return {"sketches": [f.name for f in features], "entities": count, "message": summary(drawing, count, read_in)}
 
@@ -315,7 +323,8 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     if not scale > 0:
         raise coded(SketchError("The scale must be more than zero"), "command.params.invalid", params=("scale",))
     x, y = length_mm(document, params.get("x", 0.0), "x"), length_mm(document, params.get("y", 0.0), "y")
-    sim = centred_map(box, x, y, math.radians(float(params.get("angle", 0.0))), bool(params.get("h_flip")), bool(params.get("v_flip")), scale)
+    angle = angle_deg(document, params.get("angle", 0.0), "angle")  # a number or an expression, as its schema says (item E23)
+    sim = centred_map(box, x, y, math.radians(angle), bool(params.get("h_flip")), bool(params.get("v_flip")), scale)
     if params.get("plane") is None:
         editor = _open_sketch(session, "Insert SVG")
         made = editor.insert_drawing(drawing, sim, None, "Insert SVG")
@@ -329,7 +338,12 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("file",)) from None
     feature = SketchFeature(document.next_feature_name("Sketch"), sketch.to_params())
-    session.push(AddFeatures(document, [feature], "Insert SVG"))
+    try:
+        session.push(AddFeatures(document, [feature], "Insert SVG"))
+    except Exception as exc:  # a rebuild the kernel fails, the drawing scaled or placed far beyond any size it makes (item E23)
+        if code_of(exc) != KERNEL:
+            raise
+        raise coded(SketchError(TOO_FAR.format("Insert SVG")), "command.params.invalid", params=("scale", "x", "y")) from exc
     return {"sketches": [feature.name], "entities": len(made), "message": summary(drawing, len(made), units_note=False)}
 
 

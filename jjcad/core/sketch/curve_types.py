@@ -587,7 +587,7 @@ def join_piece_ends(sketch, entity_ids: list[str]) -> None:
     linear time; the earliest first end within ``JOIN_MM`` wins, as before."""
     from jjcad.core.sketch.entity_types import entity_spec
 
-    cells: dict[tuple[int, int], list[tuple[int, tuple[float, float], str]]] = {}
+    cells: dict[tuple[float, float], list[tuple[int, tuple[float, float], str]]] = {}
     count = 0
     for entity_id in entity_ids:
         entity = sketch.entities[entity_id]
@@ -595,7 +595,9 @@ def join_piece_ends(sketch, entity_ids: list[str]) -> None:
         for role in spec.end_roles_of(entity) if spec.is_curve else ():
             ref = f"{entity_id}.{role}"
             point = sketch.point(ref)
-            cx, cy = math.floor(point[0] / JOIN_MM), math.floor(point[1] / JOIN_MM)
+            # a cell by float floor division, which never raises: an import placed 1e308 mm out has finite points whose
+            # cell index overflows an int (item E23); there every point falls in one cell and the distance decides
+            cx, cy = point[0] // JOIN_MM, point[1] // JOIN_MM
             near = [hit for i in (-1, 0, 1) for j in (-1, 0, 1) for hit in cells.get((cx + i, cy + j), ()) if math.dist(hit[1], point) <= JOIN_MM]
             if near:
                 sketch.add_constraint("coincident", [min(near)[2], ref], badge=False)

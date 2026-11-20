@@ -1,0 +1,10 @@
+{
+ "command": "solid.box",
+ "ask": "length = the number 5e-324",
+ "params": {
+  "length": 5e-324,
+  "width": 20,
+  "height": 10
+ },
+ "found": "it ended in internal.kernel, not a refusal: Standard_DomainError: "
+}

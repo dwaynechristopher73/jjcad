@@ -1,0 +1,10 @@
+{
+ "command": "sketch.insert_svg",
+ "ask": "angle = the expression 'abc'",
+ "params": {
+  "file": "{tmp}/example.svg",
+  "plane": "YZ",
+  "angle": "abc"
+ },
+ "found": "it ended in internal.error, not a refusal: ValueError: could not convert string to float: 'abc'"
+}

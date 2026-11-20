@@ -292,6 +292,22 @@ def test_a_line_shorter_than_the_profile_graphs_join_is_refused_in_its_own_words
     assert fixes_of(refused.error.message) == ()
 
 
+@pytest.mark.parametrize(
+    ("command", "points", "values"),
+    [
+        ("sketch.line", [(0.0, 0.0), (10.0, 0.0)], {"length": "0.0000005"}),
+        ("sketch.ellipse", [(0.0, 0.0), (10.0, 0.0), (0.0, 5.0)], {"major": "0.0000005"}),
+    ],
+)
+def test_a_typed_size_under_the_lines_least_length_is_refused_as_given_never_in_the_rebuild(session, command, points, values):
+    """Decision 342 for a script's typed size (S139 note 1, S140 note 2; item E23): places 10 mm apart with a typed
+    Length or Major of 5e-7 mm, which drives the line after its places, are refused as the values given
+    (``command.params.invalid``), never as a rebuild the sketch could not make (``sketch.edit.unsolved``)."""
+    run(session, "sketch.create", {"plane": "XY"})
+    refused = session.execute(command, {"points": [{"at": list(p)} for p in points], "values": values})
+    assert not refused.ok and refused.error.code == "command.params.invalid", refused.error
+
+
 def test_a_straight_slot_whose_sides_would_be_shorter_than_the_join_is_refused_as_its_places(session):
     """Decision 342, the other create operations: a straight slot's two sides are as long as its centres are apart, so
     centres 5e-7 mm apart are refused as the places given, never as an edit the sketch could not solve."""

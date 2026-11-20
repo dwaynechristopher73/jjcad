@@ -1,0 +1,10 @@
+{
+ "command": "sketch.insert_svg",
+ "ask": "y = the number 1e+308",
+ "params": {
+  "file": "{tmp}/example.svg",
+  "plane": "YZ",
+  "y": 1e+308
+ },
+ "found": "it ended in internal.error, not a refusal: OverflowError: cannot convert float infinity to integer"
+}

@@ -1,0 +1,8 @@
+{
+ "command": "file.open",
+ "ask": "path = a NUL in the name",
+ "params": {
+  "path": "{tmp}/a\u0000b.jjcad"
+ },
+ "found": "it ended in internal.error, not a refusal: ValueError: embedded null character"
+}

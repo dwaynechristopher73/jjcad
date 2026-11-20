@@ -1,0 +1,10 @@
+{
+ "command": "sketch.insert_svg",
+ "ask": "angle = the expression '1e400'",
+ "params": {
+  "file": "{tmp}/example.svg",
+  "plane": "YZ",
+  "angle": "1e400"
+ },
+ "found": "it ended in internal.error, not a refusal: ValueError: math domain error"
+}

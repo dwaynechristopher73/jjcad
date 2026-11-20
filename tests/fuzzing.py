@@ -183,6 +183,8 @@ class Reader:
         self._process: subprocess.Popen | None = None
         self._answers: queue.Queue = queue.Queue()
         self.slowest = 0.0
+        self.cwd: str = str(REPO)  # the process's folder and environment (item E23's walk gives its own)
+        self.env: dict[str, str] | None = None
 
     def _start(self) -> None:
         self._process = subprocess.Popen(
@@ -190,7 +192,8 @@ class Reader:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            cwd=str(REPO),
+            cwd=self.cwd,
+            env=self.env,
             text=True,
             encoding="utf-8",
         )
@@ -205,12 +208,16 @@ class Reader:
         answers.put(None)  # the process ended
 
     def read(self, kind: str, path: Path) -> dict:
+        return self.send(f"{kind}\t{path}")
+
+    def send(self, line: str) -> dict:
+        """One line to the process and its one answer line, read as JSON; a hang or a dead process said as such."""
         if self._process is None or self._process.poll() is not None:
             self._start()
         assert self._process is not None and self._process.stdin is not None
         began = time.perf_counter()
         try:
-            self._process.stdin.write(f"{kind}\t{path}\n")
+            self._process.stdin.write(f"{line}\n")
             self._process.stdin.flush()
             line = self._answers.get(timeout=self.time_limit)
         except queue.Empty:

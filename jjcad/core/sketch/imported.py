@@ -20,6 +20,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
+from jjcad.core.errors import coded
 from jjcad.core.sketch.curve_types import join_piece_ends
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Entity, Line, Point, SketchError
@@ -264,6 +265,8 @@ def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] |
             continue
         image = transformed(entity, sim, sketch.new_id(entity.type))
         spec_of(image)  # a type the sketch cannot hold is refused before this entity is added
+        if not all(math.isfinite(c) for point in image.points().values() for c in point):  # item E23: a scale or a place far out
+            raise coded(SketchError(f"{drawing.name} placed there would lie beyond the numbers a sketch can hold; give a smaller scale or a nearer place"), "command.params.invalid")
         sketch._add(image)
         sketch.add_constraint("fix", [image.id])
         made.append(image.id)

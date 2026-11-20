@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeShape
 from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+from OCP.Precision import Precision
 from OCP.StdFail import StdFail_NotDone
 from OCP.TopoDS import TopoDS, TopoDS_Shape
 
@@ -51,6 +52,12 @@ def make_box(length: float, width: float, height: float) -> OpResult:
     for name, value in (("length", length), ("width", width), ("height", height)):
         if value <= 0:
             raise coded(ValueError(f"Box {name} must be positive, got {value}"), "feature.refused", params=[name])
+        # item E23: OCCT's own limits for a box (BRepPrimAPI_MakeBox refuses a side within its confusion, and a size
+        # it takes as infinite), said in words before it raises its own
+        if value <= Precision.Confusion_s():
+            raise coded(ValueError(f"Box {name} must be more than {Precision.Confusion_s():g} mm, the smallest length the geometry kernel tells apart; got {value:g}"), "feature.refused", params=[name])
+        if not value < Precision.Infinite_s():
+            raise coded(ValueError(f"Box {name} must be less than {Precision.Infinite_s():g} mm, which the geometry kernel takes as infinite; got {value:g}"), "feature.refused", params=[name])
     maker = BRepPrimAPI_MakeBox(length, width, height)
     maker.Build()
     shape = validate(maker.Shape(), "box")

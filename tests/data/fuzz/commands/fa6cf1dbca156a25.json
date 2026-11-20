@@ -1,0 +1,10 @@
+{
+ "command": "sketch.insert_svg",
+ "ask": "scale = the number 1e+50",
+ "params": {
+  "file": "{tmp}/example.svg",
+  "plane": "YZ",
+  "scale": 1e+50
+ },
+ "found": "it ended in internal.kernel, not a refusal: StdFail_NotDone: BRep_API: command not done"
+}

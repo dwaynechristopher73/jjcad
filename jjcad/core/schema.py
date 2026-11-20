@@ -133,7 +133,8 @@ def validate(value: Any, schema: dict[str, Any], where: str = "") -> list[str]:
             else [f"{name} must be a point (two numbers), not {value!r}"]
         )
     elif fmt in ("handle", "path"):
-        return [] if isinstance(value, str) and value.strip() else [f"{name} must be a {fmt}, not {value!r}"]
+        # a NUL names no file and no entity, and the file system refuses it (item E23)
+        return [] if isinstance(value, str) and value.strip() and "\x00" not in value else [f"{name} must be a {fmt}, not {value!r}"]
     elif fmt == "schema":
         return check_schema(value, where or "the schema")
     elif fmt == "data":

@@ -1,0 +1,27 @@
+{
+ "command": "sketch.spline",
+ "ask": "points.0.at.0 = the number 1e+50",
+ "params": {
+  "points": [
+   {
+    "at": [
+     1e+50,
+     0.0
+    ]
+   },
+   {
+    "at": [
+     10.0,
+     5.0
+    ]
+   },
+   {
+    "at": [
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "found": "it ended in internal.kernel, not a refusal: Standard_OutOfRange: BSplCLib::Interpolate"
+}

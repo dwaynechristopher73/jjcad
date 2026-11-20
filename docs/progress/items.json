@@ -4331,6 +4331,39 @@
    "chunk": "phase-2-5",
    "title": "The replay check past files",
    "spec": "docs/specs/phase-2-5.md#e21",
+   "status": "passed",
+   "route": "B",
+   "sessions": [
+    "PP22"
+   ],
+   "started": "2026-11-20",
+   "blocked_by": null,
+   "commits": [
+    "f840071"
+   ],
+   "gate": {
+    "tree": "d2976399a16c1e7a3b34d9c31f37c6a30741a2c9",
+    "full": {
+     "count": 3538,
+     "seconds": 1207.15,
+     "head": "f840071",
+     "date": "2026-11-20T05:33:52"
+    },
+    "screen": {
+     "count": 782,
+     "seconds": 792.67,
+     "head": "f840071",
+     "date": "2026-11-20T05:47:50"
+    }
+   },
+   "reviewer": "No round: a test-only change (decision 138): tests/replay_parity.py, its unit tests, the replay list and one UI test's setup typed; no product line changed. Full gate 3538 passed in 1207.15 s; screen 782 passed in 792.67 s; random order 3 passed in 853.53 s (seeds 188013 to 188212); no mutation or property step (no core line, no model change).",
+   "passed": "2026-11-20"
+  },
+  {
+   "id": "E23",
+   "chunk": "phase-2-5",
+   "title": "Every command meets hostile values",
+   "spec": "docs/specs/phase-2-5.md#e23",
    "status": "in-progress",
    "route": "B",
    "sessions": [
@@ -4338,14 +4371,6 @@
    ],
    "started": "2026-11-20",
    "blocked_by": null
-  },
-  {
-   "id": "E23",
-   "chunk": "phase-2-5",
-   "title": "Every command meets hostile values",
-   "spec": "docs/specs/phase-2-5.md#e23",
-   "status": "todo",
-   "route": "B"
   },
   {
    "id": "M-R11",

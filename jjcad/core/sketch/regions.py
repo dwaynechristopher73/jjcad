@@ -531,10 +531,11 @@ class _Nodes:
 
     def __init__(self) -> None:
         self.points: list[tuple[float, float]] = []
-        self._cells: dict[tuple[int, int], list[int]] = {}
+        self._cells: dict[tuple[float, float], list[int]] = {}
 
     def get(self, point: tuple[float, float]) -> int:
-        cx, cy = int(math.floor(point[0] / NODE_TOLERANCE)), int(math.floor(point[1] / NODE_TOLERANCE))
+        # float floor division, which never raises: a point 1e308 mm out has a cell index past any int (item E23)
+        cx, cy = point[0] // NODE_TOLERANCE, point[1] // NODE_TOLERANCE
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for i in self._cells.get((cx + dx, cy + dy), ()):

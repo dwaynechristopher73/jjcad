@@ -15,6 +15,8 @@ import functools
 import math
 from dataclasses import dataclass
 
+from jjcad.core.errors import is_kernel_failure
+
 SAMPLES_PER_SPAN = 12
 
 
@@ -102,9 +104,15 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False, start_t
                 vecs.SetValue(i, gp_Vec2d(float(t[0]), float(t[1])))
                 flags.SetValue(i, True)
         interp.Load(vecs, flags, True)
-    interp.Perform()
-    if not interp.IsDone():
-        raise ValueError("OCCT could not interpolate the fit points")
+    try:
+        interp.Perform()
+        done = interp.IsDone()
+    except Exception as exc:  # item E23: fit points far beyond any size the kernel fits a curve through (1e50 mm)
+        if not is_kernel_failure(exc):
+            raise
+        done = False
+    if not done:
+        raise ValueError("The spline cannot be fitted through these points")
     curve = interp.Curve()
     return Interpolation(
         params=chord_parameters(list(points), closed),

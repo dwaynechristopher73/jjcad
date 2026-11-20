@@ -1576,3 +1576,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 04:50 gate quick: passed, 145 passed in 67.29 s, 1.3 min (run 20261120-045057246786-26300)
 - 2026-11-20 04:51 method M21 (session PP22, 7f52c88): Before: the hands-on driver started the app with a plain subprocess.Popen, so a script that died (S134: the --all run's script, 0xC0000005 in winrt's MSVCP140) 
 - 2026-11-20 04:51 start E21: started in session PP22
+- 2026-11-20 05:08 gate quick: passed, 148 passed in 69.18 s, 1.4 min (run 20261120-050844821213-31616)
+- 2026-11-20 05:13 gate quick: passed, 180 passed in 76.7 s, 1.5 min (run 20261120-051311619113-44444)
+- 2026-11-20 05:33 gate full: passed, 3538 passed in 1207.15 s, 20.2 min (run 20261120-053352855148-15700)
+- 2026-11-20 05:47 gate screen: passed, 782 passed in 792.67 s, 13.3 min (run 20261120-054750381340-31044)
+- 2026-11-20 06:02 nightly 2026-11-20 (night 20261120-054758): random order, seeds 188013 to 188212: 3 passed in 853.53s (0:14:13) (passed, 854.7 s); 0 defect(s)
+- 2026-11-20 06:04 pass E21: f840071; full 3538 passed in 1207.15 s at f840071; reviewer: No round: a test-only change (decision 138): tests/replay_parity.py, its unit tests, the replay list and one UI test's setup typed; no product line changed. Full gate 3538 passed in 1207.15 s; screen 782 passed in 792.67 s; random order 3 passed in 853.53 s (seeds 188013 to 188212); no mutation or property step (no core line, no model change).
+- 2026-11-20 06:04 start E23: started in session PP22

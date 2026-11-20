@@ -124,7 +124,12 @@ class EllipseTool(StagedTool):
         a, b, theta, phi = found
         c = self.points[0]
         # its two half-axes are construction lines: each the Line's least length (decision 342; the review's round 2)
-        if self.too_small(c, self.points[1], typed=self.stage_typed(1), limit=LINE_LIMIT) or self.too_small(c, (c[0] + b, c[1]), typed=self.typed_size("minor"), limit=LINE_LIMIT):
+        major = self.value("major")  # a typed Major (stage 1's) drives its half-axis after the places (S140 (2), decision 342)
+        if (
+            self.too_small(c, self.points[1], typed=self.stage_typed(1), limit=LINE_LIMIT)
+            or self.too_small(c, (c[0] + b, c[1]), typed=self.typed_size("minor"), limit=LINE_LIMIT)
+            or (self.given is not None and major is not None and major < LINE_LIMIT)
+        ):
             return False
         major, minor, angle, first_is_major = ellipse_model(a, b, theta)
         sketch = self.editor.sketch

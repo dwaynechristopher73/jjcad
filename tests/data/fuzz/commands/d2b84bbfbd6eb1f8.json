@@ -1,0 +1,10 @@
+{
+ "command": "solid.box",
+ "ask": "length = the number 1e+101",
+ "params": {
+  "length": 1e+101,
+  "width": 20,
+  "height": 10
+ },
+ "found": "it ended in internal.kernel, not a refusal: Standard_DomainError: BRep_Builder::Infinite parameter"
+}

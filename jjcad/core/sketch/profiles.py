@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -417,11 +418,24 @@ class _PieceEdges:
         return maker.Wire()
 
 
+def _needle(entity: Any) -> bool:
+    """An ellipse (or an arc of one) whose shorter half-axis is under the floating-point spacing at its longer one's
+    size: a line to the kernel, whose face maker was seen never to return on one 10 mm by 1e40 mm (item E23)."""
+    if entity is None or entity.type not in ("ellipse", "ellipse_arc"):
+        return False
+    small, big = sorted((abs(float(entity.minor)), abs(float(entity.major))))
+    return small <= big * sys.float_info.epsilon
+
+
 def _region_faces(result: SketchResult, found: list[Region]) -> None:
     """One face per region, holes included; a region whose face OCCT rejects
     is left out with a log line rather than refusing the whole sketch."""
     pieces = _PieceEdges(result, found)
     for region, key in zip(found, profile_keys(found)):
+        needle = next((eid for eid in region.entity_ids if _needle(result.sketch.entities.get(eid))), None)
+        if needle is not None:  # item E23: OCCT's face maker never returns on it, so it is not asked
+            log.warning("%s: the profile made of %s is left out: %s is an ellipse too thin for the geometry kernel to fill", result.name, ", ".join(region.entity_ids), needle)
+            continue
         try:
             face_maker = BRepBuilderAPI_MakeFace(result.plane.gp_plane(), pieces.wire(region.boundary), True)
             for hole in region.holes:

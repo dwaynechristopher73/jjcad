@@ -1069,7 +1069,8 @@ class LineTool(SketchTool):
         self.start, self.start_ref = start, self.point_ref_of(start_snap)
         self.start_snap = start_snap if self.start_ref is None else None
         self.load_given_boxes(self.line_boxes)
-        if self.too_small(start, end, typed=self.typed_size("length"), limit=LINE_LIMIT):
+        length = self.constrained("length")  # a typed Length drives the line after its places (S139 (1), decision 342)
+        if self.too_small(start, end, typed=self.typed_size("length"), limit=LINE_LIMIT) or (length is not None and length < LINE_LIMIT):
             self.say("Line: its two ends are too close together")
             return False
         sketch = self.editor.sketch
