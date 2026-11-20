@@ -608,7 +608,11 @@ class App:
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
         pause_for_dwayne(f"the {tag} app's launch")  # its window takes the front: the run's start wait comes first (decision 215)
         # Its life tied to the script's (decision 364): a script that dies takes the app and its processes with it.
-        self.proc = tied.launch([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
+        try:
+            self.proc = tied.launch([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
+        except BaseException:
+            shutil.rmtree(self.data_dir, ignore_errors=True)  # a refused launch leaves no data folder behind
+            raise
         self.rects: dict = {}
         self.guarded_pid = 0  # the app's window process once start_input has switched the input guard on
 

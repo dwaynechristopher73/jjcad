@@ -164,8 +164,12 @@ def launch(command: list[str], cwd: str | None = None, env: dict | None = None) 
     except BaseException as exc:
         kernel32.CloseHandle(job)  # ends the process if it joined the job
         proc.kill()
-        proc.wait(timeout=10)
-        raise RuntimeError(f"The app could not be started with its life tied to the script's, so it was ended: {exc}") from exc
+        said = "so it was ended"
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:  # the sentence still goes up, saying what is left
+            said = f"and its process {proc.pid} did not end within 10 s: end it in Task Manager"
+        raise RuntimeError(f"The app could not be started with its life tied to the script's, {said}: {exc}") from exc
     _JOBS[proc.pid] = job
     return proc
 

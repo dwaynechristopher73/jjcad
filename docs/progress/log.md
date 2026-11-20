@@ -1572,3 +1572,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 04:40 gate quick: passed, 13 passed in 11.64 s, 0.3 min (run 20261120-044003793595-36516)
 - 2026-11-20 04:41 gate quick: passed, 13 passed in 11.54 s, 0.3 min (run 20261120-044159482006-26068)
 - 2026-11-20 04:42 method M20 (session PP22, ab1ea52): Before: the item routine's mutation step (.claude/skills/item-done/SKILL.md, step 2a) ran within the step's time budget and put the figure in the report over ab
+- 2026-11-20 04:48 gate quick: failed, 144 passed in 68.93 s, 1 failed, 144 passed in 68.93s (0:01:08), 1.3 min (run 20261120-044843594770-44068)
+- 2026-11-20 04:50 gate quick: passed, 145 passed in 67.29 s, 1.3 min (run 20261120-045057246786-26300)
+- 2026-11-20 04:51 method M21 (session PP22, 7f52c88): Before: the hands-on driver started the app with a plain subprocess.Popen, so a script that died (S134: the --all run's script, 0xC0000005 in winrt's MSVCP140) 
+- 2026-11-20 04:51 start E21: started in session PP22
