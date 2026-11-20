@@ -12,8 +12,9 @@ started with destructive commands allowed).
 What the add-on adds on top, from its start options:
 
 * **The folders.** A value a command's schema marks as a file (``"format": "path"``) must lie inside one of the folders
-  named at the start, links and ``..`` resolved first; any other is refused with ``permission.path_outside``, on every
-  tool that runs a command (``execute`` and ``batch`` too), before anything runs.
+  named at the start, strictly below it, links and ``..`` resolved first; any other (outside, a start folder itself, a
+  stream inside a file) is refused with ``permission.path_outside`` in its own words, on every tool that runs a command
+  (``execute`` and ``batch`` too, every step of a batch before the first runs), before anything runs.
 * **Read only** (decision 301). Only the read tools are listed, and only the commands of class ``read``; any other tool
   or command asked for by name is refused with ``permission.read_only``.
 * **What is listed.** ``machine`` commands are never listed (decision 198), nor commands that run only from the window
@@ -21,7 +22,8 @@ What the add-on adds on top, from its start options:
 
 Each tool states the four hints MCP defines, read from the classes and flags of the commands it can reach (an unset
 hint reads as the unsafe value); a tool that can reach a ``destructive`` command also carries the host's always-ask mark
-(``ALWAYS_ASK``). Raw scripting is not offered (decision 198; parity backlog P76).
+(``ALWAYS_ASK``), and so do ``save`` and ``export`` on a start that allows destructive commands, where they may write
+over a file that is there (decision 307 (b)). Raw scripting is not offered (decision 198; parity backlog P76).
 """
 
 from __future__ import annotations
@@ -69,22 +71,34 @@ def _object(properties: dict[str, Any] | None = None, required: tuple[str, ...] 
     return {"type": "object", "properties": properties or {}, "required": list(required), "additionalProperties": False}
 
 
-def inside(path: str, folders: tuple[str, ...]) -> bool:
-    """Whether ``path`` lies inside one of ``folders``, strictly below it, each resolved first (links, junctions, ``..``;
-    a relative path from the server's own folder), compared as Windows compares names. A file value never names the
-    folder itself: Save As given the folder's own name writes ``<folder>.jjcad`` beside it (the E8 review's blocker)."""
+def where(path: str, folders: tuple[str, ...]) -> str:
+    """Where a file value lies: ``"inside"`` one of ``folders``, strictly below it, each resolved first (links,
+    junctions, ``..``, a trailing dot or space Windows trims; a relative path from the server's own folder), compared as
+    Windows compares names; ``"folder"`` when it is a folder itself (Save As given the folder's own name writes
+    ``<folder>.jjcad`` beside it: the E8 review's blocker); ``"stream"`` when it names a stream inside a file (a ``:``
+    past the drive, which ``realpath`` keeps as text and NTFS opens as a stream of whatever the path leads to: the
+    round 2 review's note 2); ``"outside"`` otherwise."""
+    if ":" in os.path.splitdrive(path)[1]:
+        return "stream"
     try:
         target = os.path.normcase(os.path.realpath(path))
     except (OSError, ValueError):
-        return False
+        return "outside"
     for folder in folders:
         try:
             root = os.path.normcase(os.path.realpath(folder))
-            if target != root and os.path.commonpath([root, target]) == root:
-                return True
+            if target == root:
+                return "folder"
+            if os.path.commonpath([root, target]) == root:
+                return "inside"
         except (OSError, ValueError):  # another drive, or a name Windows cannot take
             continue
-    return False
+    return "outside"
+
+
+def inside(path: str, folders: tuple[str, ...]) -> bool:
+    """Whether ``path`` lies inside one of ``folders``, strictly below it (``where``)."""
+    return where(path, folders) == "inside"
 
 
 class Host:
@@ -145,15 +159,15 @@ class Host:
             else:
                 continue
             for path in paths:
-                if isinstance(path, str) and not inside(path, self.options.folders):
-                    folders = "; ".join(self.options.folders) or "none was named"
-                    raise coded(
-                        PermissionError(
-                            f"{spec.label}: {path} is outside the folders this server may read and write ({folders}). The person who starts the server names them."
-                        ),
-                        "permission.path_outside",
-                        params=(name,),
-                    )
+                place = where(path, self.options.folders) if isinstance(path, str) else "inside"
+                if place == "inside":
+                    continue
+                folders = "; ".join(self.options.folders) or "none was named"
+                words = {
+                    "folder": f"{spec.label}: {path} is a start folder itself: name a file inside it.",
+                    "stream": f"{spec.label}: {path} names a stream inside a file (a ':' after the drive); JJ CAD reads and writes whole files only.",
+                }.get(place, f"{spec.label}: {path} is outside the folders this server may read and write ({folders}). The person who starts the server names them.")
+                raise coded(PermissionError(words), "permission.path_outside", params=(name,))
 
     def execute_typed(self, command_id: Any, params: Any, preview: bool = False) -> tuple[dict[str, Any], CommandError | None]:
         spec = self.spec(command_id)

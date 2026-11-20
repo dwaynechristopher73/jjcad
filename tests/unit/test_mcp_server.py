@@ -202,6 +202,43 @@ def test_the_folder_itself_a_link_out_of_it_and_a_batch_s_file_are_refused_and_n
     assert after == before, "a refused batch changed the design"
 
 
+def test_the_folder_with_a_trailing_dot_or_space_a_stream_and_a_batch_s_second_step_are_refused_in_their_own_words(place):
+    # the E8 review's round 2, notes 2, 4, 5 and 7 (S148): Windows trims a trailing dot or space, so `work.` and `work `
+    # are the folder itself; a stream (a ':' past the drive) is never a file JJ CAD writes; every step of a batch is
+    # judged, the second as the first (a batch writes no file: Export is refused inside a transaction)
+    work = place / "work"
+    shape = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="5"/></svg>'
+    svg, inner = place / "outside.svg", work / "inside.svg"
+    svg.write_text(shape, encoding="utf-8")
+    inner.write_text(shape, encoding="utf-8")
+
+    async def script(session):
+        await session.call_tool("execute", {"command": "solid.box"})
+        answers = {
+            "the folder and a dot": await session.call_tool("save", {"path": str(work) + "."}),
+            "the folder and a space": await session.call_tool("save", {"path": str(work) + " "}),
+            "a stream of a file inside": await session.call_tool("save", {"path": str(work / "part.jjcad") + ":hidden"}),
+        }
+        await session.call_tool("execute", {"command": "sketch.create", "params": {"plane": "XY"}})
+        before = data(await session.call_tool("inspect_design", {"detail": "snapshot"}))
+        steps = [{"command": "sketch.insert_svg", "params": {"file": str(inner)}}, {"command": "sketch.insert_svg", "params": {"file": str(svg)}}]
+        answers["a batch's second step"] = await session.call_tool("batch", {"steps": steps})
+        after = data(await session.call_tool("inspect_design", {"detail": "snapshot"}))
+        return answers, before, after
+
+    answers, before, after = talk(server(place), script)
+    for what, answer in answers.items():
+        assert code(answer) == tools.PATH_OUTSIDE, f"{what}: {data(answer)}"
+    for what in ("the folder and a dot", "the folder and a space"):
+        words = data(answers[what])["error"]["message"]
+        assert "is a start folder itself: name a file inside it" in words, f"{what}: {words}"
+    words = data(answers["a stream of a file inside"])["error"]["message"]
+    assert "names a stream inside a file" in words, words
+    assert not (place / "work..jjcad").exists() and not (place / "work .jjcad").exists(), "a design was written beside the folder"
+    assert sorted(path.name for path in work.iterdir()) == ["inside.svg"], "a refused call wrote into the folder"
+    assert after == before, "a refused batch changed the design"
+
+
 def test_a_tool_s_arguments_outside_its_schema_are_refused_before_anything_runs(place):
     # the E8 review's major 4: the SDK applies no schema, so JJ CAD's own validator checks every call
     async def script(session):
