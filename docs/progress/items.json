@@ -4364,13 +4364,29 @@
    "chunk": "phase-2-5",
    "title": "Every command meets hostile values",
    "spec": "docs/specs/phase-2-5.md#e23",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP22"
    ],
    "started": "2026-11-20",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "69737f6",
+    "24e5ef0",
+    "c3fbc44"
+   ],
+   "gate": {
+    "tree": "5be3b295257f4b68e3e7b27381a6da8f5fc5fb8d",
+    "full": {
+     "count": 3700,
+     "seconds": 1208.74,
+     "head": "c3fbc44",
+     "date": "2026-11-20T09:12:26"
+    }
+   },
+   "reviewer": "Round 1 on 69737f6: FINDINGS, 1 blocker (Box's infinite bound at 1e100, fixed test first in 24e5ef0), 4 majors (the walk's nested values, the inserts' catch narrowed, the grids' keys, the needle test), each fixed test first in 24e5ef0; 17 notes, three taken, the rest answered (S143). Round 2 on the blocker's fix alone: PASS, its note answered. Mutation: all 25 mutants of the 60 changed core lines run, 22 killed, two more killed by c3fbc44's test, one equivalent. Property 4 passed, random order 3 passed, fuzz 167 passed (the deep command walk among them). Full gate 3700 passed in 1208.74 s.",
+   "passed": "2026-11-20"
   },
   {
    "id": "M-R11",
