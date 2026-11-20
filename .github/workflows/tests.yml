@@ -47,7 +47,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: pip install -e .[dev]
+      - run: pip install -e .[dev,mcp]
 
       # A crashing process leaves a full dump in test-output/dumps (uploaded
       # below), as in the ui job.
@@ -129,7 +129,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: pip install -e .[dev]
+      - run: pip install -e .[dev,mcp]
 
       - name: Cache Mesa archive
         id: mesa-cache

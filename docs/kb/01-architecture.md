@@ -31,7 +31,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | Module | Lines | What it is (first docstring line) |
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
-| `jjcad/__main__.py` | 57 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
+| `jjcad/__main__.py` | 66 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
 | `jjcad/api/__init__.py` | 1082 | JJ CAD public plugin API, version 1.22.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 190 | Qt-facing half of the public plugin API (import only from UI plugins). |
@@ -41,7 +41,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 723 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 418 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 307 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/errors.py` | 309 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 242 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 386 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
@@ -111,6 +111,11 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/__init__.py` | 1 | jjcad.plugins |
 | `jjcad/plugins/design/__init__.py` | 141 | Built-in design plugin (Phase 2.5): the operations on a design itself that need no window. Item E3a registered the first, ``parameters.set``; item E5a adds the parameters' other operations and a feature's removal and suppression. |
 | `jjcad/plugins/design/records.py` | 85 | The typed records of the design plugin's commands (Phase 2.5 items E3a and E5a; API 1.22): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. |
+| `jjcad/plugins/mcp/__init__.py` | 19 | The bundled MCP add-on (Phase 2.5 item E8): JJ CAD served over MCP's stdio transport, on a design with no window. |
+| `jjcad/plugins/mcp/__main__.py` | 8 | ``python -m jjcad.plugins.mcp``: the MCP add-on's server (``server.py``). |
+| `jjcad/plugins/mcp/screenshot.py` | 74 | The ``screenshot`` tool's picture: the design drawn off screen through the viewer's own scene (Phase 2.5 item E8). |
+| `jjcad/plugins/mcp/server.py` | 139 | The MCP add-on's server: JJ CAD over MCP's stdio transport on a design with no window (Phase 2.5 item E8). |
+| `jjcad/plugins/mcp/tools.py` | 510 | The MCP add-on's fifteen tools, with no MCP library in them (Phase 2.5 item E8; the SDK's glue is ``server.py``). |
 | `jjcad/plugins/query/__init__.py` | 106 | Built-in query plugin (Phase 2.5 items E7 and E3b): six commands of class ``read`` that answer with data and need no window. A script, a test and the MCP add-on (item E8) run them through ``Session.execute``: |
 | `jjcad/plugins/query/records.py` | 187 | The typed records of the query plugin's commands (Phase 2.5 items E7 and E3b; API 1.21 and 1.23): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All six are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
 | `jjcad/plugins/shell/__init__.py` | 181 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
@@ -198,7 +203,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-167 modules, 54249 lines.
+172 modules, 55010 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -450,6 +455,35 @@ All Qt work and all solving run on the main thread. The exceptions:
 | comtypes | comtypes==1.4.17 | extra `handson` |
 | pywin32 | pywin32==312 | extra `handson` |
 | six | six==1.17.0 | extra `handson` |
+| mcp | mcp==2.3.0 | extra `mcp` |
+| mcp-types | mcp-types==2.3.0 | extra `mcp` |
+| annotated-types | annotated-types==0.8.0 | extra `mcp` |
+| anyio | anyio==4.16.0 | extra `mcp` |
+| attrs | attrs==26.1.0 | extra `mcp` |
+| cffi | cffi==2.1.1 | extra `mcp` |
+| click | click==8.5.0 | extra `mcp` |
+| cryptography | cryptography==50.0.2 | extra `mcp` |
+| h11 | h11==0.16.0 | extra `mcp` |
+| httpcore2 | httpcore2==2.16.2 | extra `mcp` |
+| httpx2 | httpx2==2.16.2 | extra `mcp` |
+| idna | idna==3.20 | extra `mcp` |
+| jsonschema | jsonschema==4.26.0 | extra `mcp` |
+| jsonschema-specifications | jsonschema-specifications==2025.9.1 | extra `mcp` |
+| opentelemetry-api | opentelemetry-api==1.45.2 | extra `mcp` |
+| pycparser | pycparser==3.12 | extra `mcp` |
+| pydantic | pydantic==2.14.4 | extra `mcp` |
+| pydantic-core | pydantic-core==2.50.5 | extra `mcp` |
+| PyJWT | PyJWT==2.15.1 | extra `mcp` |
+| python-multipart | python-multipart==0.0.34 | extra `mcp` |
+| pywin32 | pywin32==312 | extra `mcp` |
+| referencing | referencing==0.37.0 | extra `mcp` |
+| rpds-py | rpds-py==2026.9.1 | extra `mcp` |
+| sse-starlette | sse-starlette==3.7.0 | extra `mcp` |
+| starlette | starlette==1.10.0 | extra `mcp` |
+| truststore | truststore==0.10.5 | extra `mcp` |
+| typing-extensions | typing-extensions==4.16.0 | extra `mcp` |
+| typing-inspection | typing-inspection==0.4.5 | extra `mcp` |
+| uvicorn | uvicorn==0.54.0 | extra `mcp` |
 | setuptools | setuptools>=68 | `build-system.requires` |
 
 The versions installed on a machine are read with `python tools/kb_gen.py --versions`; they are not written here, so this block reads the same everywhere.

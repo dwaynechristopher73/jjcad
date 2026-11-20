@@ -92,6 +92,42 @@ handson = [
     "pywin32==312",
     "six==1.17.0",
 ]
+# The MCP add-on's own process (Phase 2.5 item E8, decision 303): the official MCP SDK, mcp 2.3.0 and mcp-types 2.3.0
+# (MIT), with its whole tree pinned exactly, each licence recorded at its version in docs/kb/licences.md (decision 236's
+# step 2). Only jjcad/plugins/mcp's server imports them, in a process of its own (python -m jjcad.plugins.mcp); JJ CAD's
+# core and public API import none of them and keep their own validator (decision 188's rule). click, typing-extensions
+# and pywin32 are pinned at the versions the dev and handson groups pin, so the groups install together.
+mcp = [
+    "mcp==2.3.0",
+    "mcp-types==2.3.0",
+    "annotated-types==0.8.0",
+    "anyio==4.16.0",
+    "attrs==26.1.0",
+    "cffi==2.1.1",
+    "click==8.5.0",
+    "cryptography==50.0.2",
+    "h11==0.16.0",
+    "httpcore2==2.16.2",
+    "httpx2==2.16.2",
+    "idna==3.20",
+    "jsonschema==4.26.0",
+    "jsonschema-specifications==2025.9.1",
+    "opentelemetry-api==1.45.2",
+    "pycparser==3.12",
+    "pydantic==2.14.4",
+    "pydantic-core==2.50.5",
+    "PyJWT==2.15.1",
+    "python-multipart==0.0.34",
+    "pywin32==312",
+    "referencing==0.37.0",
+    "rpds-py==2026.9.1",
+    "sse-starlette==3.7.0",
+    "starlette==1.10.0",
+    "truststore==0.10.5",
+    "typing-extensions==4.16.0",
+    "typing-inspection==0.4.5",
+    "uvicorn==0.54.0",
+]
 
 [project.entry-points."jjcad.plugins"]
 # Third-party add-ons register here: name = "package.module"

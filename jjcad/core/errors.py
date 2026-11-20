@@ -73,6 +73,8 @@ CATALOGUE: dict[str, str] = {
     "permission.declined": "The person at the window was asked before a command ran that Undo cannot bring back, and said no.",
     "permission.machine_refused": "The command moves a machine: it runs only when the person at the window of a program that moves machines starts it.",
     "permission.needs_person": "The command does what Undo cannot bring back, nobody is at the window to ask, and the path was not started with destructive commands allowed.",
+    "permission.path_outside": "A file named in a command's values lies outside the folders the MCP server was started with (item E8).",
+    "permission.read_only": "The MCP server was started read-only: a tool or a command that changes the design or writes a file is refused (decision 301).",
     "plugin.load":"A plugin could not be loaded, or is not loaded.",
     "plugin.command.unclassed": "A plugin left a command without a permission class, so the plugin was not loaded.",
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",

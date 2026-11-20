@@ -10424,6 +10424,14 @@
    "meaning": "The command does what Undo cannot bring back, nobody is at the window to ask, and the path was not started with destructive commands allowed."
   },
   {
+   "code": "permission.path_outside",
+   "meaning": "A file named in a command's values lies outside the folders the MCP server was started with (item E8)."
+  },
+  {
+   "code": "permission.read_only",
+   "meaning": "The MCP server was started read-only: a tool or a command that changes the design or writes a file is refused (decision 301)."
+  },
+  {
    "code": "plugin.command.unclassed",
    "meaning": "A plugin left a command without a permission class, so the plugin was not loaded."
   },

@@ -1,0 +1,248 @@
+"""The bundled MCP add-on (Phase 2.5 item E8): the server started as a subprocess (``python -m jjcad.plugins.mcp``) and
+driven through the official SDK's own stdio client, as an MCP host drives it; one test reads the server's raw output.
+
+Each server gets a JJ CAD data folder of its own (``JJCAD_DATA_DIR``), so its record of commands, its log and any
+add-on it loads stay inside the test's folder; the folders it may read and write are named at its start."""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+import anyio
+import pytest
+from mcp import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp_types.version import LATEST_HANDSHAKE_VERSION
+
+from jjcad.core.schema import check_schema
+from jjcad.plugins.mcp import tools
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = (
+    "list_commands",
+    "describe_command",
+    "execute",
+    "batch",
+    "inspect_design",
+    "measure",
+    "body_topology",
+    "set_parameter",
+    "screenshot",
+    "export",
+    "new_design",
+    "open",
+    "save",
+    "crash_reports",
+    "running",
+)
+READ_TOOLS = ("list_commands", "describe_command", "inspect_design", "measure", "body_topology", "screenshot", "crash_reports", "running")
+LINE = {"points": [{"at": [0, 0]}, {"at": [30, 10]}]}
+# An add-on with a machine command, as a third party's would register one (item E4's planted.jog).
+MACHINE_ADDON = """from jjcad.api import Plugin
+
+
+class MachineStub(Plugin):
+    name = "machine_stub"
+    version = "0.1.0"
+
+    def activate(self, ctx):
+        ctx.register_command("stub.jog", "Jog Spindle", lambda session: None, kind="operation", permission="machine",
+                             execute=lambda ctx, params: {"moved": True})
+"""
+
+
+@pytest.fixture
+def place(tmp_path):
+    """The test's own JJ CAD data folder, with the machine add-on in its plugins folder, and the work folder the server
+    may use."""
+    data, work = tmp_path / "data", tmp_path / "work"
+    (data / "plugins" / "machine_stub").mkdir(parents=True)
+    (data / "plugins" / "machine_stub" / "__init__.py").write_text(MACHINE_ADDON, encoding="utf-8")
+    work.mkdir()
+    return tmp_path
+
+
+def server(place: Path, *options: str) -> StdioServerParameters:
+    env = dict(os.environ, JJCAD_DATA_DIR=str(place / "data"))
+    return StdioServerParameters(command=sys.executable, args=["-m", "jjcad.plugins.mcp", "--folder", str(place / "work"), *options], env=env, cwd=str(ROOT))
+
+
+def talk(params: StdioServerParameters, script) -> Any:
+    """Start the server, run ``script(session)`` against it through the SDK's client, and give back what it returned."""
+
+    async def main():
+        with open(os.devnull, "w") as quiet:  # the server's log goes to its standard error: not the test's output
+            async with stdio_client(params, errlog=quiet) as (read, write), ClientSession(read, write) as session:
+                await session.initialize()
+                return await script(session)
+
+    return anyio.run(main)
+
+
+def data(result) -> dict:
+    """A tool's answer as data: its structured content."""
+    return result.structured_content
+
+
+def code(result) -> str:
+    assert result.is_error, f"the call was not refused: {data(result)}"
+    return data(result)["error"]["code"]
+
+
+def test_the_server_lists_its_fifteen_tools_with_their_four_hints_and_runs_new_design_a_line_and_inspect_design(place):
+    async def script(session):
+        listed = (await session.list_tools()).tools
+        new = await session.call_tool("new_design", {})
+        sketch = await session.call_tool("execute", {"command": "sketch.create", "params": {"plane": "XY"}})
+        line = await session.call_tool("execute", {"command": "sketch.line", "params": LINE})
+        design = await session.call_tool("inspect_design", {})
+        return listed, new, sketch, line, design
+
+    listed, new, sketch, line, design = talk(server(place), script)
+    assert tuple(tool.name for tool in listed) == TOOLS
+    for tool in listed:
+        hints = tool.annotations
+        assert None not in (hints.read_only_hint, hints.destructive_hint, hints.idempotent_hint, hints.open_world_hint), f"{tool.name} leaves a hint unset"
+        assert check_schema(tool.input_schema) == [], f"{tool.name}'s schema is outside the subset JJ CAD checks"
+    by_name = {tool.name: tool for tool in listed}
+    for name in READ_TOOLS:
+        assert by_name[name].annotations.read_only_hint and not by_name[name].annotations.destructive_hint, f"{name} is a read tool"
+    for name in ("execute", "batch", "new_design", "open"):  # each can run a destructive command: the host asks every time
+        assert by_name[name].annotations.destructive_hint and (by_name[name].meta or {}).get(tools.ALWAYS_ASK) is True, name
+    assert by_name["save"].annotations.open_world_hint and not (by_name["save"].meta or {}).get(tools.ALWAYS_ASK)
+    assert not new.is_error and not sketch.is_error, (data(new), data(sketch))
+    assert not line.is_error and data(line)["changed"]["added"] == ["Sketch1/L1"], data(line)
+    summary = data(design)
+    assert summary["sketches"][0]["name"] == "Sketch1" and summary["sketches"][0]["entities"] == 1, summary
+
+
+def test_a_batch_with_a_failing_member_leaves_the_design_as_it_was(place):
+    async def script(session):
+        await session.call_tool("execute", {"command": "sketch.create", "params": {"plane": "XY"}})
+        before = await session.call_tool("inspect_design", {"detail": "snapshot"})
+        steps = [{"command": "sketch.line", "params": LINE}, {"command": "sketch.line", "params": {"points": [{"at": [0, 0]}]}}]
+        failed = await session.call_tool("batch", {"label": "Two lines", "steps": steps})
+        after = await session.call_tool("inspect_design", {"detail": "snapshot"})
+        return before, failed, after
+
+    before, failed, after = talk(server(place), script)
+    assert code(failed) == "command.params.invalid", data(failed)
+    assert data(failed)["value"][0]["ok"] is True, "the batch's first member did not run"
+    assert data(after) == data(before), "a failed batch left the design changed"
+
+
+def test_a_path_outside_the_folders_a_machine_command_and_a_destructive_command_are_refused_with_their_codes(place):
+    outside = str(place / "elsewhere" / "part.jjcad")
+    linked = str(place / "work" / ".." / "part.jjcad")  # inside by its letters, outside once resolved
+
+    async def script(session):
+        answers = {
+            "open": await session.call_tool("open", {"path": outside}),
+            "save": await session.call_tool("save", {"path": linked}),
+            "execute": await session.call_tool("execute", {"command": "file.save_as", "params": {"path": outside}}),
+        }
+        commands = data(await session.call_tool("list_commands", {}))["commands"]
+        jog = await session.call_tool("execute", {"command": "stub.jog"})
+        await session.call_tool("execute", {"command": "solid.box"})  # the design now has unsaved changes
+        new = await session.call_tool("new_design", {})
+        return answers, commands, jog, new
+
+    answers, commands, jog, new = talk(server(place), script)
+    for name, answer in answers.items():
+        assert code(answer) == tools.PATH_OUTSIDE, f"{name}: {data(answer)}"
+    assert not (place / "part.jjcad").exists(), "a design was written outside the folders"
+    ids = {command["id"] for command in commands}
+    assert "solid.box" in ids and "stub.jog" not in ids, "a machine command is listed"
+    assert code(jog) == "permission.machine_refused", data(jog)
+    assert code(new) == "permission.needs_person", data(new)
+
+    async def allowed(session):
+        await session.call_tool("execute", {"command": "solid.box"})
+        return await session.call_tool("new_design", {})
+
+    assert not talk(server(place, "--allow-destructive"), allowed).is_error, "the start option did not allow New"
+
+
+def test_started_read_only_the_server_lists_only_the_read_tools_and_refuses_an_edit_called_by_name(place):
+    async def script(session):
+        listed = (await session.list_tools()).tools
+        commands = data(await session.call_tool("list_commands", {}))["commands"]
+        by_tool = await session.call_tool("set_parameter", {"name": "L", "expression": "40 mm"})
+        by_execute = await session.call_tool("execute", {"command": "solid.box"})
+        summary = await session.call_tool("inspect_design", {})
+        return listed, commands, by_tool, by_execute, summary
+
+    listed, commands, by_tool, by_execute, summary = talk(server(place, "--read-only"), script)
+    assert tuple(tool.name for tool in listed) == READ_TOOLS
+    assert {command["permission"] for command in commands} == {"read"}, "an edit command is listed on a read-only start"
+    assert code(by_tool) == tools.READ_ONLY and code(by_execute) == tools.READ_ONLY
+    assert data(summary)["features"] == [], "the read-only server changed the design"
+
+
+def test_a_log_call_made_during_a_tool_leaves_stdout_holding_only_mcp_messages_and_the_server_ends_when_stdin_closes(place):
+    env = dict(os.environ, JJCAD_DATA_DIR=str(place / "data"))
+    messages = [
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": LATEST_HANDSHAKE_VERSION, "capabilities": {}, "clientInfo": {"name": "raw", "version": "1"}},
+        },
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        # every tool call is logged, and a refused command writes its own lines too
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "execute", "arguments": {"command": "sketch.line", "params": LINE}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "running", "arguments": {}}},
+    ]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "jjcad.plugins.mcp", "--folder", str(place / "work")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=ROOT,
+    )
+    lines: queue.Queue = queue.Queue()
+    errors: list[str] = []
+    threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout], daemon=True).start()
+    threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True).start()
+    seen: list[str] = []
+    try:
+        for message in messages:  # each request answered before the next is sent
+            proc.stdin.write(json.dumps(message) + "\n")
+            proc.stdin.flush()
+            while "id" in message and message["id"] not in {json.loads(line).get("id") for line in seen if line.strip().startswith("{")}:
+                seen.append(lines.get(timeout=60))
+        proc.stdin.close()  # the server ends when its input closes
+        code = proc.wait(timeout=60)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    seen += list(lines.queue)
+    for line in (line for line in seen if line.strip()):
+        assert json.loads(line).get("jsonrpc") == "2.0", f"stdout holds a line that is not an MCP message: {line!r}"
+    assert "MCP tool execute from mcp:raw" in "".join(errors), "the tool's log line is not on standard error"
+    assert code == 0, f"the server did not end cleanly when its input closed: {code}"
+
+
+def test_every_tool_s_hints_come_from_the_classes_of_what_it_can_run():
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    host = tools.Host(Session(registry), tools.Options())
+    by_name = {tool.name: tool for tool in host.tools()}
+    assert host.hints(by_name["set_parameter"])[0] == {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
+    assert host.hints(by_name["export"])[0]["openWorldHint"] is True and host.hints(by_name["export"])[1] is False
+    assert host.hints(by_name["new_design"]) == ({"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}, True)
+    assert all(host.hints(by_name[name])[0]["readOnlyHint"] for name in READ_TOOLS)

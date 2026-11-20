@@ -4,6 +4,10 @@
 command's typed record; Phase 2.5 item E1a) to ``file``, or to standard
 output, and exits: no window is made and no event loop runs.
 
+``--mcp [--folder <folder> ...] [--allow-destructive] [--read-only]`` serves
+JJ CAD over MCP's stdio transport on a design with no window (the bundled MCP
+add-on, Phase 2.5 item E8; ``python -m jjcad.plugins.mcp`` is the same).
+
 ``--step-worker <file> <out_dir>`` runs the STEP import worker instead of
 the app (see ``jjcad.kernel.step_worker``). It is dispatched here, before
 any Qt import, so the same entry point serves a frozen executable, where
@@ -14,6 +18,7 @@ import sys
 
 STEP_WORKER_FLAG = "--step-worker"
 EXPORT_REGISTRY_FLAG = "--export-registry"
+MCP_FLAG = "--mcp"  # the MCP add-on's server (Phase 2.5 item E8), with its own options after the flag
 
 
 def export_registry(args: list[str]) -> int:
@@ -45,6 +50,10 @@ def main(argv: list[str] | None = None) -> int:
         return worker_main(argv[argv.index(STEP_WORKER_FLAG) + 1 :])
     if EXPORT_REGISTRY_FLAG in argv:
         return export_registry(argv[argv.index(EXPORT_REGISTRY_FLAG) + 1 :])
+    if MCP_FLAG in argv:  # before any Qt import, as the worker is: the server has no window
+        from jjcad.plugins.mcp.server import main as serve
+
+        return serve(argv[argv.index(MCP_FLAG) + 1 :])
     from jjcad.core import logging_setup
 
     logging_setup.setup_logging()

@@ -44,7 +44,7 @@ def _sly(ctx, values):
 def registry():
     registry = Registry()
     manager = PluginManager(registry)
-    assert len(manager.discover_builtin()) == 6
+    assert len(manager.discover_builtin()) == 7  # the MCP add-on the seventh (item E8)
     yield registry
     manager.unload_all()
 

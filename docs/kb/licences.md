@@ -65,6 +65,39 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | pony | 0.7.20 | Apache-2.0 | not read (a dev or test tool, never shipped) |  |
 | toml | 0.10.2 | MIT | not read (a dev or test tool, never shipped) |  |
 
+### The MCP add-on's group (`mcp`, Phase 2.5 item E8, decision 303)
+
+Used only by the MCP add-on's own process (`python -m jjcad.plugins.mcp`). Read on 2026-11-20 from each installed distribution: PyPI's field (`License-Expression`, else `License`) and the licence file the wheel ships at that version, its first words. click 8.5.0, typing-extensions 4.16.0 and pywin32 312 are the versions the dev and handson groups pin, recorded above. Every licence is permissive; none stops the item (decision 303).
+
+| Package | Version | PyPI's field at the version | The LICENSE file at the version | Note |
+|---|---|---|---|---|
+| mcp | 2.3.0 | MIT | `LICENSE`: MIT, Copyright (c) 2024 Anthropic, PBC | the official MCP SDK |
+| mcp-types | 2.3.0 | MIT | `LICENSE`: MIT, Copyright (c) 2024 Anthropic, PBC | the SDK's types |
+| annotated-types | 0.8.0 | MIT | `LICENSE`: MIT |  |
+| anyio | 4.16.0 | MIT | `LICENSE`: MIT, Copyright (c) 2018 Alex Grönholm |  |
+| attrs | 26.1.0 | MIT | `LICENSE`: MIT |  |
+| cffi | 2.1.1 | MIT-0 | `LICENSE`: MIT-0 for the whole but files that state otherwise |  |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | `LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD`: either licence |  |
+| h11 | 0.16.0 | MIT | `LICENSE.txt`: MIT |  |
+| httpcore2 | 2.16.2 | BSD-3-Clause | `LICENSE.md`: BSD-3-Clause (Pydantic Services Inc., Encode OSS) |  |
+| httpx2 | 2.16.2 | BSD-3-Clause | `LICENSE.md`: BSD-3-Clause (Pydantic Services Inc., Encode OSS) |  |
+| idna | 3.20 | BSD-3-Clause | `LICENSE.md`: BSD 3-Clause |  |
+| jsonschema | 4.26.0 | MIT | `COPYING`: MIT, Copyright (c) 2013 Julian Berman | excluded from the core by decision 188; allowed here by decision 303 |
+| jsonschema-specifications | 2025.9.1 | MIT | `COPYING`: MIT |  |
+| opentelemetry-api | 1.45.2 | Apache-2.0 | `LICENSE`: Apache License 2.0 |  |
+| pycparser | 3.12 | BSD-3-Clause | `LICENSE`: BSD-3-Clause, Eli Bendersky |  |
+| pydantic | 2.14.4 | MIT | `LICENSE`: MIT |  |
+| pydantic-core | 2.50.5 | MIT | `LICENSE`: MIT |  |
+| PyJWT | 2.15.1 | MIT | `LICENSE`: MIT |  |
+| python-multipart | 0.0.34 | Apache-2.0 | `LICENSE.txt`: Apache License 2.0 |  |
+| referencing | 0.37.0 | MIT | `COPYING`: MIT |  |
+| rpds-py | 2026.9.1 | MIT | `LICENSE`: MIT |  |
+| sse-starlette | 3.7.0 | BSD-3-Clause | `LICENSE`: BSD-3-Clause |  |
+| starlette | 1.10.0 | BSD-3-Clause | `LICENSE.md`: BSD-3-Clause, Encode OSS |  |
+| truststore | 0.10.5 | MIT | `LICENSE`: MIT |  |
+| typing-inspection | 0.4.5 | MIT | `LICENSE`: MIT |  |
+| uvicorn | 0.54.0 | BSD-3-Clause | `LICENSE.md`: BSD-3-Clause, Encode OSS |  |
+
 ## Not pinned yet
 
 - smlibpy: `MIT AND Apache-2.0 AND OFL-1.1` on PyPI (decision 241), recorded here at its exact version when Phase 4 item 2 pins it; usd-brep's six-part field only if usd-brep is ever pinned.

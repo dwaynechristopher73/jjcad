@@ -1602,3 +1602,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 10:36 gate quick: passed, 574 passed in 281.96 s, 5.1 min (run 20261120-103644311135-13308)
 - 2026-11-20 10:57 gate full: passed, 3708 passed in 1224.45 s, 20.6 min (run 20261120-105751530582-40476)
 - 2026-11-20 10:59 method M22 (session PP23, 759d143): Before: the gate's levels counted only what passed; nothing held the number of tests each suite collects or of goldens, so a test or a golden taken out went uns
+- 2026-11-20 11:20 gate quick: passed, 546 passed in 223.62 s, 4.1 min (run 20261120-112004044921-29940)
+- 2026-11-20 11:41 gate full: passed, 3712 passed in 1238.83 s, 20.9 min (run 20261120-114127301535-29240)
+- 2026-11-20 12:01 gate quick: passed, 197 passed in 130.72 s, 2.6 min (run 20261120-120104528164-33896)
+- 2026-11-20 12:22 gate full: passed, 3715 passed in 1248.03 s, 21.0 min (run 20261120-122223995393-31512)
+- 2026-11-20 12:22 pass M-R11: 759d143, 3b360f2, 52f2c57; full 3715 passed in 1248.03 s at 52f2c57; reviewer: round 1: 1 blocker (a lowering read against the pushed base alone, so a fall inside a pass's rise was misjudged), fixed in 3b360f2 test first, 10 notes (S144); round 2 on the fix: 0 blockers, 3 majors (the report check failing a lowering then a smaller rise; an unpushed lowering then a rise refused; two paths untested), each fixed in 52f2c57 test first, 6 notes (S145)
+- 2026-11-20 12:22 start E8: started in session PP23

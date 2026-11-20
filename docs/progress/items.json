@@ -4393,6 +4393,35 @@
    "chunk": "phase-2-5",
    "title": "The counts that only rise",
    "spec": "docs/specs/phase-2-5.md#m-r11",
+   "status": "passed",
+   "route": "B",
+   "sessions": [
+    "PP23"
+   ],
+   "started": "2026-11-20",
+   "blocked_by": null,
+   "commits": [
+    "759d143",
+    "3b360f2",
+    "52f2c57"
+   ],
+   "gate": {
+    "tree": "b3fc92436251d7e4c4d5ae21dd5db42bfcdca211",
+    "full": {
+     "count": 3715,
+     "seconds": 1248.03,
+     "head": "52f2c57",
+     "date": "2026-11-20T12:22:23"
+    }
+   },
+   "reviewer": "round 1: 1 blocker (a lowering read against the pushed base alone, so a fall inside a pass's rise was misjudged), fixed in 3b360f2 test first, 10 notes (S144); round 2 on the fix: 0 blockers, 3 majors (the report check failing a lowering then a smaller rise; an unpushed lowering then a rise refused; two paths untested), each fixed in 52f2c57 test first, 6 notes (S145)",
+   "passed": "2026-11-20"
+  },
+  {
+   "id": "E8",
+   "chunk": "phase-2-5",
+   "title": "The MCP add-on over stdio",
+   "spec": "docs/specs/phase-2-5.md#e8",
    "status": "in-progress",
    "route": "B",
    "sessions": [
@@ -4400,14 +4429,6 @@
    ],
    "started": "2026-11-20",
    "blocked_by": null
-  },
-  {
-   "id": "E8",
-   "chunk": "phase-2-5",
-   "title": "The MCP add-on over stdio",
-   "spec": "docs/specs/phase-2-5.md#e8",
-   "status": "todo",
-   "route": "B"
   },
   {
    "id": "E17",

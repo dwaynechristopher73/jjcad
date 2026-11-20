@@ -16,7 +16,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 
 | Task | Command |
 |---|---|
-| Install | `.venv\Scripts\python.exe -m pip install -e ".[dev,handson]"` (never a bare `pip`) |
+| Install | `.venv\Scripts\python.exe -m pip install -e ".[dev,handson,mcp]"` (never a bare `pip`; `mcp` is the MCP add-on's group, decision 303) |
 | Run all tests | `pytest` (temporary files in `.pytest_tmp/`, screenshots in `test-output/`) |
 | Fast headless tests only | `pytest tests/unit tests/golden tests/regen` |
 | The local gate (before a commit; at an item's end and the hand-off; the UI at the runner's screen) | `python tools/gate.py quick`, `python tools/gate.py full`, `python tools/gate.py screen` |

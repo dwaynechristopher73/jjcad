@@ -32,7 +32,7 @@ def module_of(name: str, activate) -> types.ModuleType:
 def test_a_command_with_no_class_cannot_be_registered_and_every_registered_one_carries_one_of_the_five():
     registry = Registry()
     manager = PluginManager(registry)
-    assert len(manager.discover_builtin()) == 6, "every built-in plugin loaded: none was refused for a command with no class"
+    assert len(manager.discover_builtin()) == 7, "every built-in plugin loaded: none was refused for a command with no class"  # the MCP add-on the seventh (E8)
     assert len(registry.commands()) >= 126 and all(spec.permission in PERMISSIONS for spec in registry.commands())
 
     def no_class(ctx: PluginContext) -> None:

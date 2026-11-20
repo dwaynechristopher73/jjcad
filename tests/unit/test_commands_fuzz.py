@@ -21,7 +21,7 @@ from tests import fuzzing, hostile
 
 def _registry() -> Registry:
     registry = Registry()
-    assert len(PluginManager(registry).discover_builtin()) == 6
+    assert len(PluginManager(registry).discover_builtin()) == 7  # the MCP add-on the seventh (item E8)
     return registry
 
 

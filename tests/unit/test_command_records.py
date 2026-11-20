@@ -30,7 +30,7 @@ def registry():
     """The six built-in plugins on a registry of their own, as a launch loads them (no user plugin)."""
     registry = Registry()
     manager = PluginManager(registry)
-    assert sorted(p.plugin.name for p in manager.discover_builtin()) == ["design", "query", "shell", "sketch", "solid", "viewer"]
+    assert sorted(p.plugin.name for p in manager.discover_builtin()) == ["design", "mcp", "query", "shell", "sketch", "solid", "viewer"]  # mcp: item E8
     yield registry
     manager.unload_all()
 
