@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import random
 import sys
@@ -45,7 +46,7 @@ TIME_LIMIT = 30.0  # seconds one ask may take, its start included
 
 HUGE_TEXT = "W" * 4000
 STRINGS = ("", " ", "\x00", "é中‮", HUGE_TEXT, "Nothing99", "Nothing99.end", "L999.start", "1e400", "-5", "0", "abc", "1/0", "nan", "(")
-NUMBERS = (0, -0.0, -1, -1e-9, 5e-324, 1e-12, 1e9, 1e15, 1e50, 1e99, 1e101, 1e308, -1e308, float("inf"), float("-inf"), float("nan"))
+NUMBERS = (0, -0.0, -1, -1e-9, 5e-324, 1e-12, 1e9, 1e15, 1e50, 1e99, 1e100, 1.5e100, 1e101, 1e308, -1e308, float("inf"), float("-inf"), float("nan"))
 INTEGERS = (0, -1, 2**31, 2**63, 10**30, -(10**30))
 WRONG = {
     "string": (5, None, [], {}, True),
@@ -91,7 +92,11 @@ def _kind(value: Any, schema: dict[str, Any] | None) -> str:
 
 
 def _is_path(key: str, schema: dict[str, Any] | None) -> bool:
-    return (isinstance(schema, dict) and schema.get("format") == "path") or key in ("path", "file")
+    """A file's path by its schema's format (``sketch.drag``'s ``path`` is a list of places); by its name only where
+    no schema says."""
+    if isinstance(schema, dict):
+        return schema.get("format") == "path"
+    return key in ("path", "file")
 
 
 def _paths(example: Any) -> list[tuple[str, str]]:
@@ -141,26 +146,38 @@ def hostile(value: Any, schema: dict[str, Any] | None, key: str) -> list[tuple[s
     return out
 
 
+MISSING = object()  # a place the example leaves out
+
+
 def _places(value: Any, schema: dict[str, Any] | None, where: tuple = ()):
-    """Every place of an example's values, the deepest first beneath each: (its path, its value, its schema)."""
+    """Every place of an example's values, the deepest first beneath each: (its path, its value, its schema); and,
+    in every object met, each optional value the example leaves out (``MISSING``), an object's own values inside an
+    object made for them (the review's major 2)."""
     if isinstance(value, dict):
         props = schema.get("properties", {}) if isinstance(schema, dict) else {}
+        props = props if isinstance(props, dict) else {}
         for key in value:
-            child = props.get(key) if isinstance(props, dict) else None
+            child = props.get(key)
             yield from _places(value[key], child, (*where, key))
             yield (*where, key), value[key], child
+        for key, child in sorted(props.items()):
+            if key not in value:
+                yield (*where, key), MISSING, child
+                if isinstance(child, dict) and child.get("type") == "object" and child.get("properties"):
+                    yield from _places({}, child, (*where, key))
     elif isinstance(value, list):
         items = schema.get("items") if isinstance(schema, dict) else None
         for i, item in enumerate(value):
             yield from _places(item, items, (*where, i))
-            if not isinstance(item, (dict, list)):
-                yield (*where, i), item, items
+            yield (*where, i), item, items
 
 
 def _put(params: Any, where: tuple, value: Any) -> Any:
     out = copy.deepcopy(params)
     target = out
     for step in where[:-1]:
+        if isinstance(target, dict) and step not in target:
+            target[step] = {}  # an object the example leaves out, made to hold one value
         target = target[step]
     target[where[-1]] = value
     return out
@@ -182,10 +199,7 @@ def variants(spec: Any) -> list[tuple[str, Any]]:
     out += [(f"without {key}", {k: v for k, v in params.items() if k != key}) for key in schema.get("required", []) if key in params]
     for where, value, child in _places(params, schema):
         name = ".".join(str(step) for step in where)
-        out += [(f"{name} = {words}", _put(params, where, bad)) for words, bad in hostile(value, child, str(where[-1]))]
-    for key, child in sorted((schema.get("properties") or {}).items()):  # an optional value the example leaves out
-        if key not in params:
-            out += [(f"{key} = {words}", {**params, key: bad}) for words, bad in hostile(None, child, key)]
+        out += [(f"{name} = {words}", _put(params, where, bad)) for words, bad in hostile(None if value is MISSING else value, child, str(where[-1]))]
     return out
 
 
@@ -198,6 +212,18 @@ def sample(asks: list[tuple[str, Any]], command_id: str, profile: str = fuzzing.
 
 
 # -- one ask, judged -------------------------------------------------------------------------------------------------
+
+
+def _numbers(value: Any):
+    """Every number in a design's saved form, booleans aside."""
+    if isinstance(value, float):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _numbers(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _numbers(item)
 
 
 def _plain(value: Any) -> str:
@@ -247,8 +273,9 @@ def judge(registry: Any, command_id: str, params: Any, tmp: str) -> dict[str, An
         result = session.execute(command_id, params, source="script")
     except BaseException as exc:  # noqa: BLE001 - execute must answer: anything raised is the walk's finding
         return {"verdict": "fault", "words": f"execute raised {type(exc).__name__}: {str(exc)[:300]}"}
-    if result.ok:
-        return {"verdict": "done"}
+    if result.ok:  # done: and no number the design holds is other than finite (E20's "bad", the review's note)
+        bad = next((n for n in _numbers(session.document.serialize()) if not math.isfinite(n)), None)
+        return {"verdict": "done"} if bad is None else {"verdict": "fault", "words": f"it was done and the design holds the number {bad!r}"}
     error = result.error
     code = getattr(error, "code", "")
     if code in (INTERNAL, KERNEL) or code not in CATALOGUE or not getattr(error, "message", ""):

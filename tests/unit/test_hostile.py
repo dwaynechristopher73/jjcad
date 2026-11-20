@@ -8,7 +8,10 @@ import json
 from pathlib import Path
 
 from jjcad.api import PluginContext
+import pytest
+
 from jjcad.core.errors import coded
+from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import Registry
 from tests import hostile
 
@@ -37,6 +40,15 @@ def _sly(ctx, values):
     return {}
 
 
+@pytest.fixture(scope="module")
+def registry():
+    registry = Registry()
+    manager = PluginManager(registry)
+    assert len(manager.discover_builtin()) == 6
+    yield registry
+    manager.unload_all()
+
+
 def planted() -> Registry:
     registry = Registry()
     ctx = PluginContext(registry, "planted")
@@ -63,6 +75,17 @@ def test_the_walk_finds_a_command_that_raises_on_a_value_of_the_wrong_type(tmp_p
 def test_the_walk_finds_a_command_that_changes_the_design_before_it_refuses(tmp_path):
     faults = _walk(planted(), "planted.sly", tmp_path)
     assert any(f.startswith("n = the number -1: it was refused (command.params.invalid) and changed the state dump") for f in faults), faults
+
+
+def test_the_walk_reaches_the_optional_values_nested_in_a_command(registry):
+    """The review's major 2: an optional value inside an object, or one the example leaves out of an object held in a
+    list, gets its hostile values too: a joint naming nothing, a typed size that does not read, a place empty or with a
+    key it does not have."""
+    asks = dict(hostile.variants(registry.command("sketch.line")))
+    assert asks["points.0.joins = text 'Nothing99'"]["points"][0]["joins"] == "Nothing99"
+    assert asks["values.length = text 'abc'"]["values"] == {"length": "abc"}
+    assert asks["points.1 = an empty object"]["points"][1] == {}
+    assert asks["points.1 = a key it does not have"]["points"][1]["mistyped"] == 1
 
 
 def test_the_walk_names_no_path_outside_its_folder(tmp_path):

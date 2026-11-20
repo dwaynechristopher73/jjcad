@@ -525,6 +525,13 @@ def _cut_pairs(curves: list[_Curve]) -> list[tuple[tuple[float, float], str, str
 # -- the planar graph ---------------------------------------------------------------------------
 
 
+def cell(x: float, size: float) -> float:
+    """A grid cell's index along one axis: ``floor(x / size)`` as an int key always gave it, so a tie between two
+    nodes goes as before; a quotient past any int (a point 1e308 mm out, item E23) is its own key, never a raise."""
+    q = x / size
+    return math.floor(q) if math.isfinite(q) else q
+
+
 class _Nodes:
     """Points clustered within ``NODE_TOLERANCE``, found through a hash grid
     of cells that size (a linear search took 11 s of a 400-entity split)."""
@@ -534,8 +541,7 @@ class _Nodes:
         self._cells: dict[tuple[float, float], list[int]] = {}
 
     def get(self, point: tuple[float, float]) -> int:
-        # float floor division, which never raises: a point 1e308 mm out has a cell index past any int (item E23)
-        cx, cy = point[0] // NODE_TOLERANCE, point[1] // NODE_TOLERANCE
+        cx, cy = cell(point[0], NODE_TOLERANCE), cell(point[1], NODE_TOLERANCE)
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for i in self._cells.get((cx + dx, cy + dy), ()):

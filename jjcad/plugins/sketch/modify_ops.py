@@ -20,6 +20,7 @@ an expression as typed in the design's unit where the tool's field takes one (Fi
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
@@ -354,9 +355,12 @@ def execute_fillet(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any
 
     first, second = _pick(editor.sketch, params["first"], "first", fillet_pick_refusal), _pick(editor.sketch, params["second"], "second", fillet_pick_refusal)
     radius, expr = _length(editor, params["radius"], "radius")
+    gap = DIMENSION_GAP_PIXELS * float(params["scale"])
+    if not math.isfinite(gap):  # item E23: a zoom past what a float holds would put the radius's text at infinity
+        raise coded(SketchError("Fillet: the zoom given (scale) is too large to place the radius's text"), "command.params.invalid", params=("scale",))
     before = _ids(editor.sketch)
     _working_copy_way_back(ctx.session, editor)
-    return _answer(editor, before, editor.fillet(first, second, radius, expr, text_gap=DIMENSION_GAP_PIXELS * float(params["scale"])))
+    return _answer(editor, before, editor.fillet(first, second, radius, expr, text_gap=gap))
 
 
 def execute_offset(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:

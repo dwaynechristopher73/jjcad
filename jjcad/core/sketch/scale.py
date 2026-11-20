@@ -25,6 +25,7 @@ follows U39 (Dwayne's answer of 2026-10-24, correction C):
 
 from __future__ import annotations
 
+import math
 import re
 from typing import NamedTuple
 
@@ -81,6 +82,18 @@ def _among(sketch: Sketch, refs, inside: set[str], point_ref: str) -> bool:
     return all(_inside(sketch, r, inside, point_ref) for r in refs)
 
 
+def _numbers(value):
+    """Every number in an entity's saved form, booleans aside."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _numbers(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _numbers(item)
+
+
 def refusal(sketch: Sketch, ids, point_ref: str | None, factor: float) -> str:
     """Why the scale cannot be made ("" when it can): nothing selected, an entity that cannot be scaled, a pattern
     copy without its seed (U77), no point, a factor of zero or less, an expression-driven length dimension among the
@@ -105,6 +118,11 @@ def refusal(sketch: Sketch, ids, point_ref: str | None, factor: float) -> str:
         return said("The point must be a point: an end, a centre, a sketch point or the sketch origin", "sketch.pick.invalid")
     if not float(factor) > 0:
         return said("The scale factor must be more than zero", "sketch.scale.invalid")
+    # item E23: a factor that takes a number of the selection (or the point) past what a float holds, with room for
+    # the differences the solve takes, would write infinity into the design
+    reach = max([abs(n) for i in objects for n in _numbers(sketch.entities[i].to_dict())] + [abs(c) for c in sketch.point(point_ref)] + [1.0])
+    if not math.isfinite(reach * float(factor) * 4):
+        return said("The scale factor takes the geometry beyond the numbers a sketch can hold", "sketch.scale.invalid")
     inside = set(objects)
     for dimension in sketch.dimensions.values():
         if dimension.driven or dimension.type not in LENGTH_TYPES or not _among(sketch, dimension.refs, inside, point_ref):

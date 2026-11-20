@@ -260,7 +260,18 @@ def _refused(editor: Any, label: str) -> Exception:
     return coded(SketchError(editor.message or f"The sketch refused {label}"), "sketch.refused")
 
 
-TOO_FAR = "{}: the geometry kernel could not build the drawing at that size or place; give a smaller scale or a nearer place"
+TOO_FAR = "{}: the geometry kernel could not build the drawing at that size or place; give {}"
+FAR_MM = 1e15  # item E23: the walk found every command sound with places and sizes up to 1e15 mm, the kernel failing from 1e50
+
+
+def _far(drawing: ImportedDrawing, sim: Any) -> bool:
+    """Whether the drawing, placed, reaches past ``FAR_MM`` from the origin: only then is a kernel failure of its
+    rebuild the insert's refusal (the review's major 3); a kernel fault nearer in stays a fault, to be found."""
+    box = drawing_box(drawing)
+    if box is None:
+        return False
+    corners = [sim.point((x, y)) for x in (box[0], box[2]) for y in (box[1], box[3])]
+    return any(not abs(c) < FAR_MM for corner in corners for c in corner)
 
 
 def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
@@ -302,9 +313,9 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     try:
         session.push(AddFeatures(document, features, "Insert DXF"))
     except Exception as exc:  # a rebuild the kernel fails, the drawing placed far beyond any size it makes (item E23)
-        if code_of(exc) != KERNEL:
+        if code_of(exc) != KERNEL or not _far(drawing, sim):
             raise
-        raise coded(SketchError(TOO_FAR.format("Insert DXF")), "command.params.invalid", params=("x", "y")) from exc
+        raise coded(SketchError(TOO_FAR.format("Insert DXF", "a nearer place")), "command.params.invalid", params=("x", "y")) from exc
     count = sum(len(f.params.get("entities", [])) for f in features)
     return {"sketches": [f.name for f in features], "entities": count, "message": summary(drawing, count, read_in)}
 
@@ -341,9 +352,9 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     try:
         session.push(AddFeatures(document, [feature], "Insert SVG"))
     except Exception as exc:  # a rebuild the kernel fails, the drawing scaled or placed far beyond any size it makes (item E23)
-        if code_of(exc) != KERNEL:
+        if code_of(exc) != KERNEL or not _far(drawing, sim):
             raise
-        raise coded(SketchError(TOO_FAR.format("Insert SVG")), "command.params.invalid", params=("scale", "x", "y")) from exc
+        raise coded(SketchError(TOO_FAR.format("Insert SVG", "a smaller scale or a nearer place")), "command.params.invalid", params=("scale", "x", "y")) from exc
     return {"sketches": [feature.name], "entities": len(made), "message": summary(drawing, len(made), units_note=False)}
 
 

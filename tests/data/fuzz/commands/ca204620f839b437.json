@@ -1,0 +1,23 @@
+{
+ "command": "sketch.fillet",
+ "ask": "scale = the number 1e+308",
+ "params": {
+  "first": {
+   "curve": "L1",
+   "at": [
+    18.0,
+    0.0
+   ]
+  },
+  "second": {
+   "curve": "L2",
+   "at": [
+    20.0,
+    2.0
+   ]
+  },
+  "radius": 2,
+  "scale": 1e+308
+ },
+ "found": "it was done and the design holds the number inf"
+}

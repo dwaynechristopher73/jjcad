@@ -1,0 +1,12 @@
+{
+ "command": "sketch.scale",
+ "ask": "factor = the number 1e+308",
+ "params": {
+  "items": [
+   "L1"
+  ],
+  "point": "L1.start",
+  "factor": 1e+308
+ },
+ "found": "it was done and the design holds the number inf"
+}
