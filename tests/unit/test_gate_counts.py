@@ -186,6 +186,72 @@ def test_lower_writes_the_measured_figure_and_its_line_and_rise_only_raises(repo
     assert "\nunit 5\n" in text and "\nui 2\n" in text, "rise lowered a figure"
 
 
+FOUR = THREE + "\n\ndef test_four():\n    assert True\n"
+ONE = "def test_one():\n    assert True\n"
+
+
+def test_a_fall_inside_the_rise_a_pass_wrote_needs_its_line_and_lower_writes_one_the_gate_takes(repo, capsys):
+    # the review's blocker (round 1): items.py pass writes the full gate's risen counts into the working tree, and the next
+    # change's check starts from them and from that full gate's count, not from the pushed base's file alone
+    edit(repo, "tests/unit/test_sizes.py", FOUR)
+    commit(repo, "a fourth test")
+    assert traced(gate.full, repo, FakeRunner()) == 0, capsys.readouterr().out
+    counts = gate.read_record(repo, gate.tree_id(repo))["levels"]["full"]["counts"]
+    edit(repo, "tests/unit/test_sizes.py", THREE)  # before the pass: the file still says 3, the full gate counted 4
+    runner = FakeRunner()
+    assert quick(repo, runner) == 1
+    assert "counts: unit fell to 3 under 4, the count a full gate measured on the base's tree or since" in capsys.readouterr().out
+    edit(repo, "tests/unit/test_sizes.py", FOUR)
+    items = load("items")
+    assert items.raise_counts(repo, counts) == ["the counts that only rise, written in tests/rising_counts.txt: unit 3 to 4"]
+    risen = (repo / COUNTS).read_text(encoding="utf-8")
+    edit(repo, "tests/unit/test_sizes.py", TWO)  # two of the four taken out after the pass
+    assert quick(repo, runner) == 1
+    out = capsys.readouterr().out
+    assert "counts: unit fell to 2 under its figure 4" in out and "by hand" not in out, out
+    edit(repo, COUNTS, risen.replace("unit 4", "unit 2"))  # lowered by hand with no line
+    assert quick(repo, runner) == 1
+    assert "the figure for unit was lowered from 4 to 2 with no line saying why" in capsys.readouterr().out
+    edit(repo, COUNTS, risen)
+    line = gate_counts.lower(repo, "unit", "test_three and test_four were cases of test_two", gate_counts.measure(repo), "HEAD")
+    assert line == "lowered unit from 4 to 2: test_three and test_four were cases of test_two"
+    assert quick(repo, runner) == 0, capsys.readouterr().out
+    assert runner.calls, "the level that passed ran no tests"
+
+
+def test_two_lowerings_before_a_push_chain_from_the_base_and_lower_writes_the_second_from_the_first(repo, capsys):
+    start = git(repo, "rev-parse", "HEAD")
+    edit(repo, "tests/unit/test_sizes.py", TWO)
+    assert gate_counts.lower(repo, "unit", "test_three is one of test_two's cases", gate_counts.measure(repo), start) == (
+        "lowered unit from 3 to 2: test_three is one of test_two's cases"
+    )
+    commit(repo, "the first lowering, not pushed")
+    edit(repo, "tests/unit/test_sizes.py", ONE)
+    second = gate_counts.lower(repo, "unit", "test_two is one of test_one's cases", gate_counts.measure(repo), start)
+    assert second == "lowered unit from 2 to 1: test_two is one of test_one's cases"
+    runner = FakeRunner()
+    assert gate.quick(repo, base=start, runner=runner, select=lambda repo, changed: [], wait=lambda repo: 0.0, desktop=lambda purpose: nullcontext()) == 0, (
+        capsys.readouterr().out
+    )
+
+
+def test_a_collection_that_fails_fails_the_level_before_its_tests(repo, capsys):
+    edit(repo, "tests/unit/test_broken.py", "import a_module_that_is_not_there\n\n\ndef test_x():\n    assert True\n")
+    runner = FakeRunner()
+    assert quick(repo, runner) == 1
+    assert "so the counts could not be measured" in capsys.readouterr().out
+    assert runner.calls == [], "the tests ran though the counts could not be measured"
+
+
+def test_a_byte_order_mark_and_mixed_line_ends_are_read_and_kept_as_written(repo):
+    text = "﻿# the counts\r\nunit 3\r\ngolden 0\nregen 0\r\nui 2\ntest_goldens 1\r\nhandson_goldens 2\r\n"
+    (repo / COUNTS).write_bytes(text.encode("utf-8"))
+    ok, lines = gate_counts.check(repo, "HEAD", MEASURED)
+    assert ok, lines
+    assert gate_counts.rise(repo, {**MEASURED, "unit": 4, "ui": 5}) == ["unit 3 to 4", "ui 2 to 5"]
+    assert (repo / COUNTS).read_bytes() == text.replace("unit 3", "unit 4").replace("ui 2", "ui 5").encode("utf-8")
+
+
 def test_the_committed_file_holds_every_figure_and_reads_clean():
     figures = gate_counts.parse((REPO / COUNTS).read_text(encoding="utf-8"))
     assert not figures.problems, figures.problems

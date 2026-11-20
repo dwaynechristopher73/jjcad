@@ -382,7 +382,7 @@ def lowering_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row
             rows.append(Row(f"a lowering line of {COUNTS_FILE} kept", False, f"taken out since {base[:7]}: {line}"))
     for name, was in old_figures.items():
         now = figures.get(name)
-        if now is not None and now < was and not any((m := _COUNT_LOWERED.match(line)) and m.group("name") == name for line in added):
+        if now is not None and now < was and not any((m := _COUNT_LOWERED.match(line)) and m.group("name") == name and int(m.group("new")) == now for line in added):
             rows.append(Row(f"the figure for {name} lowered since {base[:7]}", False, f"{was} to {now} with no lowering line saying why"))
     return rows or [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, "none")]
 

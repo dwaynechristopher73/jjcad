@@ -1599,3 +1599,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 10:18 gate quick: passed, 13 passed in 11.39 s, 0.3 min (run 20261120-101800375565-42676)
 - 2026-11-20 10:19 gate quick: passed, 13 passed in 11.39 s, 0.3 min (run 20261120-101934794730-12828)
 - 2026-11-20 10:19 start M-R11: started in session PP23
+- 2026-11-20 10:36 gate quick: passed, 574 passed in 281.96 s, 5.1 min (run 20261120-103644311135-13308)
+- 2026-11-20 10:57 gate full: passed, 3708 passed in 1224.45 s, 20.6 min (run 20261120-105751530582-40476)
+- 2026-11-20 10:59 method M22 (session PP23, 759d143): Before: the gate's levels counted only what passed; nothing held the number of tests each suite collects or of goldens, so a test or a golden taken out went uns

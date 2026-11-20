@@ -393,8 +393,11 @@ def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explor
         item["fixed"] = now()[:10]
     check_unlocked(repo)
     counts = gate.pop("counts", None)
+    try:  # before the pass is saved: a counts file that cannot be written leaves the item in progress (the M-R11 review's note)
+        rose = raise_counts(repo, counts)
+    except OSError as exc:
+        raise ItemsError(f"tests/rising_counts.txt could not be written ({exc}): {item_id} is still in progress") from exc
     save(repo, data)
-    rose = raise_counts(repo, counts)
     full = gate["full"]
     record(repo, [f"- {now()} pass {item_id}: {'fix ' if fix else ''}{', '.join(short)}; full {full['count']} passed in {full['seconds']} s at {full['head']}; reviewer: {cell(reviewer)}"])
     return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", *rose]

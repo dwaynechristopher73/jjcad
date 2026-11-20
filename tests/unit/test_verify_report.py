@@ -237,6 +237,8 @@ def test_every_lowering_of_the_counts_since_the_sessions_base_is_listed_and_a_fa
         ("a lowering line of tests/rising_counts.txt kept", f"taken out since {BASE[:7]}: {old_line}"),
         (f"the figure for unit lowered since {BASE[:7]}", "3 to 1 with no lowering line saying why"),
     ], verify_report.table(silent)
+    elsewhere = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: f"unit 1\nui 2\n\n{old_line}\n{new_line}\n"}))
+    assert [r.claim for r in failed(elsewhere)] == [f"the figure for unit lowered since {BASE[:7]}"], verify_report.table(elsewhere)  # its line ends at 2, not 1
     none = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: at_base}))
     assert [(r.claim, r.ok, r.detail) for r in none if "lower" in r.claim] == [(f"the counts lowered since {BASE[:7]} (item M-R11)", True, "none")]
 
