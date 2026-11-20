@@ -547,6 +547,8 @@ Amended 2026-11-17 (decision 342): no create operation's size passes its check a
 
 **Depends on.** E4, E5f, E7.
 
+Amended 2026-11-20 (decision 362): each command's version is shown as the registry holds it; the commands items E5b to E5f changed are read once against decision 362's rule, and one that replays an older record differently is raised, with its migration.
+
 ### E17. The help records and the two-stage tooltip (route B)
 
 **ITEM E17:** Every command carries a help record; hovering a control shows a card in two stages (the one-liner and shortcut, then when to use it with a picture and a Learn-more link); one Preferences switch turns tooltips off.

@@ -397,7 +397,7 @@ Build session PP21 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, both read from
 | E6b: the review's round 2 (the Ellipse); S139 | `408c065` | quick: 760 passed in 365.65 s | 974 (44662134645), attempt 1, **red**, 1 failed, 2748 passed in 642.22 s: `tests/unit/test_fuzzing.py::test_a_reader_that_does_not_answer_in_time_is_a_hang_and_the_next_file_is_still_read`, the real reader's first read, its start included, over the test's 1.5 s on the runner (`gh run view 44662134645 --log-failed`); fixed by `a76ddd9` |
 | The red run's fix (the fuzz harness's hang test) | `a76ddd9` | quick: 50 passed in 40.0 s | 975 (44670579844), attempt 1, green, 3513 passed (headless 2749 in 528.21 s, ui 764: shard 1 257 in 500.81 s, shard 2 257 in 558.45 s, shard 3 250 in 709.35 s) |
 | E6b: the framed offer; four views promoted; S140 (E6b's pass) | `42c2c72` | full: 3532 passed in 1193.55 s | 976 (44672852480), attempt 1, green, 2750 passed in 625.0 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `9900181`): 3532 passed in 1194.72 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `d2f02d1` | full on its tree before the report's copy (`.gate/records`, tree `9900181`): 3532 passed in 1194.72 s; quick on the closing tree | 977 (44676809729), attempt 1, green, 3514 passed (headless 2750 in 434.48 s, ui 764: shard 1 257 in 653.98 s, shard 2 257 in 669.9 s, shard 3 250 in 678.71 s), read by session PP22 with `python tools/run_count.py 44676809729` |
 
 ## Next step
 
