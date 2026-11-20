@@ -4298,13 +4298,33 @@
    "chunk": "phase-2-5",
    "title": "Every refusal coded, its fix offered",
    "spec": "docs/specs/phase-2-5.md#e6b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP21"
    ],
    "started": "2026-11-19",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "10d9177",
+    "bfbb83e",
+    "3bdb065",
+    "145b8f5",
+    "408c065",
+    "42c2c72"
+   ],
+   "gate": {
+    "tree": "25c6e363c88b22488709039b616aa2f388592052",
+    "full": {
+     "count": 3532,
+     "seconds": 1193.55,
+     "head": "a76ddd9",
+     "date": "2026-11-19T23:12:07"
+    }
+   },
+   "reviewer": "Three rounds. Round 1 on d8061c5..3bdb065: 1 blocker (decision 342's other create operations: the 3-Point Rectangle and the polygons) and 6 majors (a dragged copy's code, Extend to a corner's holds, joins and untested branches, a wrong tolerance answer, p2c6 step 15's view and check), fixed test first in 145b8f5; major 7 (each refusal function's sentence held by a test) answered in S138, for E23; notes taken or answered (S138). Round 2 on the blocker's fix: 1 blocker (the Ellipse's half-axes), fixed test first in 408c065 (S139). Round 3 on that fix: PASS, note 3 taken in 42c2c72 (S140).",
+   "explore": "p25c1 step 4 by real input, PASS: the refused Fillet's sentence with the framed offer 'Fix: extend both lines to their corner' beside it (339 light pixels), the click one undo step (Extend (Sketch1)) bringing both lines to their corner, one Ctrl+Z taking both back; p2c6 run whole, every check passing, its step 15 view changed by the offer on purpose; four views read at full size and zoomed, promoted (S140). --all before the review: 709 views, p2c6 step 15 the one changed view.",
+   "passed": "2026-11-19"
   },
   {
    "id": "E21",

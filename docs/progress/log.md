@@ -1556,3 +1556,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 12:35 method M19 (session PP21, eac8a2d): Before: a process a build session started with no data folder of its own (above all `python -m jjcad`, CLAUDE.md's Run the app row) wrote JJ CAD's records, layo
 - 2026-11-19 16:38 gate quick: passed, 364 passed in 146.17 s, 2.6 min (run 20261119-163830813323-14884)
 - 2026-11-19 17:45 start E6b: started in session PP21
+- 2026-11-19 18:19 gate full: failed, 3509 passed in 1194.42 s, 8 failed, 3509 passed in 1194.42s (0:19:54), 19.9 min (run 20261119-181902315267-25888)
+- 2026-11-19 18:40 gate full: passed, 3517 passed in 1191.56 s, 19.9 min (run 20261119-184012656759-44300)
+- 2026-11-19 18:59 gate quick: passed, 2941 passed in 1039.8 s, 17.6 min (run 20261119-185939937937-27084)
+- 2026-11-19 19:43 gate quick: passed, 2943 passed in 1038.39 s, 17.5 min (run 20261119-194315939991-42636)
+- 2026-11-19 21:08 gate full: passed, 3529 passed in 1190.39 s, 22.4 min (2.5 min of it the idle-input wait) (run 20261119-210812201226-43232)
+- 2026-11-19 21:37 gate quick: passed, 760 passed in 365.65 s, 9.6 min (3.3 min of it the idle-input wait) (run 20261119-213716326796-44160)
+- 2026-11-19 22:49 gate full: passed, 3532 passed in 1195.7 s, 23.9 min (3.9 min of it the idle-input wait) (run 20261119-224900402572-31720)
+- 2026-11-19 22:51 gate quick: passed, 50 passed in 40.0 s, 0.9 min (run 20261119-225146966842-37324)
+- 2026-11-19 23:12 gate full: passed, 3532 passed in 1193.55 s, 19.9 min (run 20261119-231207484610-11032)
+- 2026-11-19 19:23 nightly 2026-11-19 (night 20261119-192038): property, the deep profile: 4 passed in 168.22s (0:02:48) (passed, 169.4 s); 0 defect(s)
+- 2026-11-19 23:12 pass E6b: 10d9177, bfbb83e, 3bdb065, 145b8f5, 408c065, 42c2c72; full 3532 passed in 1193.55 s at a76ddd9; reviewer: Three rounds. Round 1 on d8061c5..3bdb065: 1 blocker (decision 342's other create operations: the 3-Point Rectangle and the polygons) and 6 majors (a dragged copy's code, Extend to a corner's holds, joins and untested branches, a wrong tolerance answer, p2c6 step 15's view and check), fixed test first in 145b8f5; major 7 (each refusal function's sentence held by a test) answered in S138, for E23; notes taken or answered (S138). Round 2 on the blocker's fix: 1 blocker (the Ellipse's half-axes), fixed test first in 408c065 (S139). Round 3 on that fix: PASS, note 3 taken in 42c2c72 (S140).

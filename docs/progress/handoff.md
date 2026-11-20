@@ -1,39 +1,34 @@
-# Hand-off note: build session PP20 (Phase 2.5: E20 passed), 2026-11-19
+# Hand-off note: build session PP21 (Phase 2.5: E6b passed), 2026-11-19
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-5`; decisions 1 to 352 and S1 to S133 of `docs/status/phase-2-5-decisions.md` in force; M1 to M18. Decisions 350 to 352 recorded at step 0 (`ddee900`), item E22 added.
-- The session read Fable 5.2 (`claude-fable-5-2`) at effort medium at its start, route F under decision 318. No summary of the context.
-- E20 passed: importer fuzz with 20 kept files and the importers' faults it found fixed (S123); the save's safe replace under injected failure (S124); a property over the create operations (S125); the core's assertions counted (S127). Three review rounds (S130, S131, S133).
-- The review's blocker: the build wrote into Dwayne's own JJ CAD data folder (a test of this item, and build scripts before it); closed in three layers (S129). The random-order deep step's Fillet fault fixed (S132). M18: the deep property step runs both property files.
+- Branch `phase-2-5`; decisions 1 to 361 and S1 to S140 of `docs/status/phase-2-5-decisions.md` in force; M1 to M19. Decisions 353 to 361 recorded at step 0 (`6a83834`), items E23, M-R11, E24, E25 added.
+- The session read Opus 5.5 (`claude-opus-5-5`) at effort xhigh at its start, route B under decision 318. No summary of the context.
+- Decision 361 built (`eac8a2d`, M19): every process a build session starts has `JJCAD_DATA_DIR` = the build's `.gate/appdata` (`.claude/settings.json`'s env); the brief says so at each start.
+- S134: the `--all` run died at p25c1 step 1 (winrt's MSVCP140 and the core in one process; the replay with no window now runs in a child, `d8061c5`); `--all` then 709 views PASS. E6b passed: every refusal function coded, three fixes, the status bar's framed offer, decision 342 for every create operation (three review rounds, S135 to S140).
 
 ## Items left
 
-- 14 items, in `docs/progress/items.json`'s order: E6b, E21, E8, E17, E9, E10 (B); E11 (F); E12 (B); E13, E19, E22 (F); E14 (B); E15 (F); E16 (B) in the close-out.
+- 17 items, in `docs/progress/items.json`'s order: E21, E23, M-R11, E8, E17, E9, E10 (B); E11 (F); E12, E24, E25 (B); E13, E19, E22 (F); E14 (B); E15 (F); E16 (B) in the close-out.
 
 ## Open points for Dwayne
 
-- For Dwayne: S129, all 200 records in `%LOCALAPPDATA%\JJCAD\journal` are the build's; delete or leave them.
-- For Dwayne: S129, should a build session's own `python -m jjcad` have a data folder of its own.
-- For the planner chat: S127, three options for the core's own checks (`docs/research/core-assertions.md`).
-- For the planner chat: S133 (6), whether Fusion makes a fillet that wraps a small arc; JJ CAD refuses it.
-- For Dwayne: the scheduled task jjcad-nightly is switched on (ran 2026-11-17 02:32) though decision 333 retired it.
-- For the planner chat: decision 352's figures: the first request 99,045 tokens (9.9 percent); `get_usage` after setup and the Read first list 128,127 (12.8 percent), 29,082 between them; setup's end was not read apart (one reading, decision 340).
-- For E13's builder: add the recovery copy's writer to `WRITERS` in `tests/unit/test_save_failures.py` (S122).
-- For E15's builder: `imported.LARGEST` as the bound for a re-read centre (S123); S110 note 4, Insert SVG's second OK asking for a plane after a refused file (S126).
-- For E6b's builder: "could not be read: math domain error." for an SVG root turned by 1e999 (S130 (4)); decision 342 (a Line under `JOIN_TOLERANCE`, test first); S88 notes 2 and 4; S76 (2), S77 (1), S75 (2), S65, S58 note 8; E5d's notes; E5e's S98 note 2.
-- For E21's builder: six tests compared and not on `tests/ui/replay_parity.txt` (S113); a run with `JJCAD_REPLAY_PARITY=update` adds them, FLOOR with them.
-- For E8's builder: S110 note 2, S111 notes 4 and 5, and PP17's: Undo's `Result.changed` is empty, a typed STEP open waits on the caller's thread (S58), `permission.py` trusts `_asked_for` alone (S60), `CommandSpec.example` is not in the registry's export (S102).
-- For E12's builder: `p25c1` step 3's other half (S53 (i)).
-- For the close-out: the KB's hand-written pages for E20 (a damaged entity's skip in the import sections, the safe save, `tools/assert_count.py`, the fuzz in 09); the KB's bare `nightly.py` lines (S80 (3)); the `file:line` citations into the files E3b to E20 changed; the deep steps by event before the merge; a hands-on `--all` run reviewed first, since `tools/handson/__init__.py` now sets the script's data folder (S129) and no real-input run has used it.
-- For Dwayne: session marks in `.gate/sessions` and the tag `pin/pillow-12.3.0` (this PC only, S103 of chunk 6b) are yours. Open by timing, unchanged: S66, S68, S153 of chunk 6b.
+- For the planner chat: S136, whether a command's version is raised when it gains an optional value (sketch.extend's `to` kept version 1).
+- For the planner chat: decision 341, E6b's mutation step ran 1225.7 s with 22 mutants not run.
+- For the planner chat: decision 352's figures: the first request and the reading after the Read first list are in the report's first lines.
+- For E23's builder: a script's typed length under `LINE_LIMIT` (a Line's Length, an Ellipse's Major) still reaches the rebuild (S139 (1), S140 (2)); the refusal functions' sentences, each held by no test (S138, major 7).
+- For E6b's carried notes, not built: "could not be read: math domain error." for an SVG root turned by 1e999 (S130 (4)); S88 note 4 (`add_constraint` answers True when the safety net refuses); S75 (2), S76 (2), S77 (1): the wrong cause named in three refusals.
+- For E21's builder: six tests compared and not on `tests/ui/replay_parity.txt` (S113).
+- For E8's builder: S110 note 2, S111 notes 4 and 5, Undo's `Result.changed` empty, a typed STEP open on the caller's thread (S58), `permission.py` trusts `_asked_for` alone (S60), `CommandSpec.example` not in the registry's export (S102).
+- For the planner chat: S134, a hands-on script that dies leaves its app open (the driver does not tie the app's life to its own; a start-and-close change, reviewed first).
+- For Dwayne: the scheduled task jjcad-nightly is switched on though decision 333 retired it; session marks in `.gate/sessions` and the tag `pin/pillow-12.3.0` are yours.
 
 ## Minors decided
 
-- E20's round 1 (S130): notes 1, 3, 5, 7, 8 taken; 2, 4, 6, 9 answered. Round 2 (S131): notes 1, 2 taken; 3, 4 answered. Round 3 (S133): notes 2, 4, 7 taken; 1 put to Dwayne; 3, 5, 6, 8 answered.
+- E6b round 1 (S138): notes 2, 3, 4, 13 taken; 1, 5 to 12 answered. Round 2 (S139): 3 notes answered. Round 3 (S140): note 3 taken; 1, 2 answered. The view reading's note (the offer read as plain text): taken, framed.
 
 ## Method changes
 
-- M18 (`2128603`): the deep property step runs the editor's property file and the create operations' in one call.
+- M19 (`eac8a2d`): a build session's processes keep JJ CAD's data in `.gate/appdata` (`.claude/settings.json`'s env), the brief's line showing it.
