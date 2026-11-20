@@ -139,7 +139,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/dimension_box.py` | 204 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 399 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/edit_ops.py` | 204 | A drag let go, the palette's Linetype and its check boxes as typed operations (Phase 2.5 item E5e; API 1.30). |
-| `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
+| `jjcad/plugins/sketch/ellipse_tools.py` | 168 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/examples.py` | 128 | An example of valid values, with the start it needs, for every command of the sketch plugin (Phase 2.5 item E5f; ``CommandSpec.example``, API 1.31): what the every-command test runs with no window, and what a tool host can show as a first call. Each start is typed commands run in order on a new design; ``{tmp}`` is a folder of the caller's. |
 | `jjcad/plugins/sketch/export_tools.py` | 348 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
 | `jjcad/plugins/sketch/feature.py` | 103 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
@@ -198,7 +198,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-167 modules, 54146 lines.
+167 modules, 54147 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

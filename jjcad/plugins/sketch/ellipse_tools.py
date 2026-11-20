@@ -24,7 +24,7 @@ import math
 
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.staged import StagedTool, length_angle_point, unit
-from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, X_AXIS, polar_degrees
+from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, LINE_LIMIT, X_AXIS, polar_degrees
 
 Point2 = tuple[float, float]
 
@@ -123,7 +123,8 @@ class EllipseTool(StagedTool):
             return False
         a, b, theta, phi = found
         c = self.points[0]
-        if self.too_small(c, (c[0] + b, c[1]), typed=self.typed_size("minor")):
+        # its two half-axes are construction lines: each the Line's least length (decision 342; the review's round 2)
+        if self.too_small(c, self.points[1], typed=self.stage_typed(1), limit=LINE_LIMIT) or self.too_small(c, (c[0] + b, c[1]), typed=self.typed_size("minor"), limit=LINE_LIMIT):
             return False
         major, minor, angle, first_is_major = ellipse_model(a, b, theta)
         sketch = self.editor.sketch

@@ -220,6 +220,8 @@ def test_a_dragged_pattern_copy_is_refused_with_its_own_code(session):
         ("sketch.rectangle.3point", [(0.0, 0.0), (5e-7, 0.0), (0.0, 3.0)], {}),
         ("sketch.polygon.inscribed", [(0.0, 0.0), (5e-7, 0.0)], {"sides": 6}),
         ("sketch.polygon.edge", [(0.0, 0.0), (5e-7, 0.0), (0.0, 1.0)], {"sides": 6}),
+        ("sketch.ellipse", [(0.0, 0.0), (10.0, 0.0), (0.0, 5e-7)], {}),  # the review's round 2: its half-axes are lines too
+        ("sketch.ellipse", [(0.0, 0.0), (5e-7, 0.0), (0.0, 10.0)], {}),
     ],
 )
 def test_the_other_create_operations_refuse_a_side_shorter_than_the_join_as_their_places(session, command, points, extra):

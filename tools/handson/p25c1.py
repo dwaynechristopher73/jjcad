@@ -401,6 +401,11 @@ def bright_in(shot, origin, rect) -> int:
     )
 
 
+def mm_lines(run: Run) -> dict:
+    """The open sketch's entities from the state dump, their points in sketch millimetres (the probe's are screen pixels)."""
+    return (run.app.state().get("sketch") or {}).get("entities") or {}
+
+
 def step_4(run: Run) -> None:
     r = run.begin("4", "Ctrl+N; sketch on XY; L twice; Fillet: each line; the offer; Esc; Ctrl+Z", STEP_TEXT[4])
     if not new_document(run, r) or not sketch_on_xy(run, r, (15.0, -5.0), 70.0):
@@ -425,7 +430,7 @@ def step_4(run: Run) -> None:
     lit = bright_in(shot, origin, offer) if offer else 0
     r.check(offer is not None and lit >= 40, f"a button is drawn beside the sentence ({lit} light pixels in its box {offer})")
     r.check(label == "Fix: extend both lines to their corner", f"the button offers the fix ('{label}')")
-    lines = run.entities()  # the clicks land on pixel places: the lines as drawn, within half a millimetre
+    lines = mm_lines(run)  # the clicks land on pixel places: the lines as drawn, within half a millimetre
     first, second = lines_named(lines, (0.0, -20.0), (20.0, -20.0), 0.5), lines_named(lines, (30.0, -15.0), (30.0, 10.0), 0.5)
     r.check(first is not None and second is not None and len(lines) == 2, f"the refusal changed nothing: both lines as drawn ({first}, {second})")
     if offer is None or first is None or second is None:
@@ -437,7 +442,7 @@ def step_4(run: Run) -> None:
     time.sleep(0.8)
     run.park()
     run.view(r, "step_04_fixed", "The click: both lines go on to their corner at (30, -20) and meet there; the button is gone; the status bar 'Extended ... to the corner'.", settle=0.6)
-    lines = run.entities()
+    lines = mm_lines(run)
     undo = (run.app.state().get("undo") or {}).get("labels") or []
     at_corner = [eid for eid in (first, second) if any(math.dist(p, corner) < 1e-6 for p in lines[eid]["points"].values())]
     r.check(len(at_corner) == 2, f"both lines end at their corner ({corner[0]:.3f}, {corner[1]:.3f}) ({at_corner})")
@@ -447,7 +452,7 @@ def step_4(run: Run) -> None:
     time.sleep(0.8)
     run.park()
     run.view(r, "step_04_undone", "Esc, then Ctrl+Z: one Undo takes both lines back to where they were drawn, apart.", settle=0.6, mask_status_message=True)
-    lines = run.entities()
+    lines = mm_lines(run)
     back = all(eid in lines and all(math.dist(lines[eid]["points"][k], drawn[eid][k]) < 1e-9 for k in ("start", "end")) for eid in drawn)
     r.check(back, "one Ctrl+Z takes both lines back to where they were drawn")
     r.note(
