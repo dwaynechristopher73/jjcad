@@ -114,8 +114,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/mcp/__init__.py` | 19 | The bundled MCP add-on (Phase 2.5 item E8): JJ CAD served over MCP's stdio transport, on a design with no window. |
 | `jjcad/plugins/mcp/__main__.py` | 8 | ``python -m jjcad.plugins.mcp``: the MCP add-on's server (``server.py``). |
 | `jjcad/plugins/mcp/screenshot.py` | 74 | The ``screenshot`` tool's picture: the design drawn off screen through the viewer's own scene (Phase 2.5 item E8). |
-| `jjcad/plugins/mcp/server.py` | 139 | The MCP add-on's server: JJ CAD over MCP's stdio transport on a design with no window (Phase 2.5 item E8). |
-| `jjcad/plugins/mcp/tools.py` | 510 | The MCP add-on's fifteen tools, with no MCP library in them (Phase 2.5 item E8; the SDK's glue is ``server.py``). |
+| `jjcad/plugins/mcp/server.py` | 141 | The MCP add-on's server: JJ CAD over MCP's stdio transport on a design with no window (Phase 2.5 item E8). |
+| `jjcad/plugins/mcp/tools.py` | 514 | The MCP add-on's fifteen tools, with no MCP library in them (Phase 2.5 item E8; the SDK's glue is ``server.py``). |
 | `jjcad/plugins/query/__init__.py` | 106 | Built-in query plugin (Phase 2.5 items E7 and E3b): six commands of class ``read`` that answer with data and need no window. A script, a test and the MCP add-on (item E8) run them through ``Session.execute``: |
 | `jjcad/plugins/query/records.py` | 187 | The typed records of the query plugin's commands (Phase 2.5 items E7 and E3b; API 1.21 and 1.23): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All six are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
 | `jjcad/plugins/shell/__init__.py` | 181 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
@@ -203,7 +203,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-172 modules, 55010 lines.
+172 modules, 55016 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

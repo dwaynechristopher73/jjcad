@@ -70,8 +70,9 @@ def _object(properties: dict[str, Any] | None = None, required: tuple[str, ...] 
 
 
 def inside(path: str, folders: tuple[str, ...]) -> bool:
-    """Whether ``path`` lies inside one of ``folders``, each resolved first (links, junctions, ``..``; a relative path
-    from the server's own folder), compared as Windows compares names."""
+    """Whether ``path`` lies inside one of ``folders``, strictly below it, each resolved first (links, junctions, ``..``;
+    a relative path from the server's own folder), compared as Windows compares names. A file value never names the
+    folder itself: Save As given the folder's own name writes ``<folder>.jjcad`` beside it (the E8 review's blocker)."""
     try:
         target = os.path.normcase(os.path.realpath(path))
     except (OSError, ValueError):
@@ -79,7 +80,7 @@ def inside(path: str, folders: tuple[str, ...]) -> bool:
     for folder in folders:
         try:
             root = os.path.normcase(os.path.realpath(folder))
-            if os.path.commonpath([root, target]) == root:
+            if target != root and os.path.commonpath([root, target]) == root:
                 return True
         except (OSError, ValueError):  # another drive, or a name Windows cannot take
             continue
@@ -178,6 +179,9 @@ class Host:
         if not reach:  # it reads what the session holds, and nothing else
             return {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}, False
         destructive = any(r.get("permission") == "destructive" for r in reach)
+        if self.options.allow_destructive:  # an external command whose write over a file that is there runs here (decision 307 (b))
+            registry = self.session.registry
+            destructive = destructive or any(registry.command(r["id"]).at_risk is not None for r in reach if registry.has_command(r["id"]))
         hints = {
             "readOnlyHint": all(r.get("permission") == "read" and r.get("read_only", False) for r in reach),
             "destructiveHint": destructive or any(r.get("destructive", True) for r in reach),

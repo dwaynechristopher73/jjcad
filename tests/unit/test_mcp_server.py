@@ -53,6 +53,7 @@ class MachineStub(Plugin):
     version = "0.1.0"
 
     def activate(self, ctx):
+        print("a person's add-on that prints as it loads")  # never onto the server's wire (the E8 review's major 6)
         ctx.register_command("stub.jog", "Jog Spindle", lambda session: None, kind="operation", permission="machine",
                              execute=lambda ctx, params: {"moved": True})
 """
@@ -168,6 +169,71 @@ def test_a_path_outside_the_folders_a_machine_command_and_a_destructive_command_
         return await session.call_tool("new_design", {})
 
     assert not talk(server(place, "--allow-destructive"), allowed).is_error, "the start option did not allow New"
+
+
+def test_the_folder_itself_a_link_out_of_it_and_a_batch_s_file_are_refused_and_nothing_is_written_outside(place):
+    # the E8 review's round 1: blocker 1 (Save As on the folder's own name wrote <folder>.jjcad beside it), majors 2 and 3
+    import _winapi
+
+    work = place / "work"
+    (place / "elsewhere").mkdir()
+    _winapi.CreateJunction(str(place / "elsewhere"), str(work / "out"))  # a link inside the folder to a folder outside it
+    svg = place / "elsewhere" / "shape.svg"
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="5"/></svg>', encoding="utf-8")
+
+    async def script(session):
+        await session.call_tool("execute", {"command": "solid.box"})
+        answers = {
+            "the folder": await session.call_tool("save", {"path": str(work)}),
+            "the folder and a dot": await session.call_tool("execute", {"command": "file.save_as", "params": {"path": str(work) + "\\."}}),
+            "through the link": await session.call_tool("save", {"path": str(work / "out" / "part.jjcad")}),
+            "a file through the link": await session.call_tool("open", {"path": str(work / "out" / "part.jjcad")}),
+        }
+        await session.call_tool("execute", {"command": "sketch.create", "params": {"plane": "XY"}})
+        before = data(await session.call_tool("inspect_design", {"detail": "snapshot"}))
+        answers["a batch's file"] = await session.call_tool("batch", {"steps": [{"command": "sketch.insert_svg", "params": {"file": str(svg)}}]})
+        after = data(await session.call_tool("inspect_design", {"detail": "snapshot"}))
+        return answers, before, after
+
+    answers, before, after = talk(server(place), script)
+    for what, answer in answers.items():
+        assert code(answer) == tools.PATH_OUTSIDE, f"{what}: {data(answer)}"
+    assert not (place / "work.jjcad").exists() and not (place / "elsewhere" / "part.jjcad").exists(), "a design was written outside the folder"
+    assert after == before, "a refused batch changed the design"
+
+
+def test_a_tool_s_arguments_outside_its_schema_are_refused_before_anything_runs(place):
+    # the E8 review's major 4: the SDK applies no schema, so JJ CAD's own validator checks every call
+    async def script(session):
+        return {
+            "too wide": await session.call_tool("screenshot", {"width": 5000}),
+            "a key it does not take": await session.call_tool("running", {"verbose": True}),
+            "no steps": await session.call_tool("batch", {"label": "Nothing"}),
+            "summary": await session.call_tool("inspect_design", {}),
+        }
+
+    answers = talk(server(place), script)
+    for what in ("too wide", "a key it does not take", "no steps"):
+        assert code(answers[what]) == "command.params.invalid", f"{what}: {data(answers[what])}"
+    assert data(answers["summary"])["features"] == [], "a refused call changed the design"
+
+
+def test_on_a_start_that_allows_destructive_commands_a_tool_that_can_write_over_a_file_is_marked_destructive():
+    # the E8 review's major 5: save and export write over a file that is there when the start allows it (decision 307 (b))
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    for allowed in (False, True):
+        host = tools.Host(Session(registry, allow_destructive=allowed), tools.Options(allow_destructive=allowed))
+        by_name = {tool.name: tool for tool in host.tools()}
+        for name in ("save", "export"):
+            hints, always_ask = host.hints(by_name[name])
+            assert (hints["destructiveHint"], always_ask) == (allowed, allowed), (
+                f"{name} on a start that {'allows' if allowed else 'refuses'} destructive commands"
+            )
 
 
 def test_started_read_only_the_server_lists_only_the_read_tools_and_refuses_an_edit_called_by_name(place):

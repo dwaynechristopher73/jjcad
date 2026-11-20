@@ -72,7 +72,9 @@ def sdk_result(name: str, data: Any, error: Any) -> types.CallToolResult:
     with ``isError`` and its error object."""
     if error is not None:
         body = {"error": error.to_dict(), **(data if isinstance(data, dict) else {})}
-        return types.CallToolResult(content=[types.TextContent(text=f"{error.message}\n{json.dumps(body)}")], structured_content=body, is_error=True)
+        return types.CallToolResult(
+            content=[types.TextContent(text=f"{error.message}\n{json.dumps(body, default=str)}")], structured_content=body, is_error=True
+        )
     if name == "screenshot":
         picture = base64.b64encode(data["png"]).decode("ascii")
         about = {key: value for key, value in data.items() if key != "png"}
