@@ -252,6 +252,29 @@ def test_started_read_only_the_server_lists_only_the_read_tools_and_refuses_an_e
     assert data(summary)["features"] == [], "the read-only server changed the design"
 
 
+def test_a_client_on_the_2026_07_28_form_is_served_and_named_from_its_own_requests(place):
+    """The SPEC's protocol is the specification of 2026-07-28 (S147's note): the SDK's own client in its default mode asks
+    ``server/discover`` and speaks that form, with no initialize; the server runs its commands and names it
+    ``mcp:<its name>`` from its requests, as it does after the older handshake."""
+    from mcp.client.client import Client
+    from mcp_types import Implementation
+
+    async def main():
+        with open(os.devnull, "w") as quiet:
+            transport = stdio_client(server(place), errlog=quiet)
+            async with Client(transport, client_info=Implementation(name="modern-client", version="1")) as client:
+                version = client.session.protocol_version
+                await client.call_tool("new_design", {})
+                sketch = await client.call_tool("execute", {"command": "sketch.create", "params": {"plane": "XY"}})
+                running = await client.call_tool("running", {})
+                return version, sketch, running
+
+    version, sketch, running = anyio.run(main)
+    assert version == "2026-07-28", f"the client fell back to the {version} handshake"
+    assert not sketch.is_error, data(sketch)
+    assert data(running)["server"]["client"] == "mcp:modern-client", data(running)
+
+
 def test_a_log_call_made_during_a_tool_leaves_stdout_holding_only_mcp_messages_and_the_server_ends_when_stdin_closes(place):
     env = dict(os.environ, JJCAD_DATA_DIR=str(place / "data"))
     messages = [

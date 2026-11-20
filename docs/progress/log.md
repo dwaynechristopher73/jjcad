@@ -1608,3 +1608,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 12:22 gate full: passed, 3715 passed in 1248.03 s, 21.0 min (run 20261120-122223995393-31512)
 - 2026-11-20 12:22 pass M-R11: 759d143, 3b360f2, 52f2c57; full 3715 passed in 1248.03 s at 52f2c57; reviewer: round 1: 1 blocker (a lowering read against the pushed base alone, so a fall inside a pass's rise was misjudged), fixed in 3b360f2 test first, 10 notes (S144); round 2 on the fix: 0 blockers, 3 majors (the report check failing a lowering then a smaller rise; an unpushed lowering then a rise refused; two paths untested), each fixed in 52f2c57 test first, 6 notes (S145)
 - 2026-11-20 12:22 start E8: started in session PP23
+- 2026-11-20 12:36 gate full for quick: failed, the counts that only rise, 0.3 min (run 20261120-123618362414-44736)
+- 2026-11-20 12:58 gate full for quick: failed, 3721 passed in 1268.61 s, 1 failed, 3721 passed in 1268.61s (0:21:08), 21.5 min (run 20261120-125850011640-14500)
+- 2026-11-20 13:21 gate full for quick: passed, 3722 passed in 1274.28 s, 21.6 min (run 20261120-132115895834-25804)
+- 2026-11-20 14:05 gate full for quick: passed, 3725 passed in 1272.73 s, 21.6 min (run 20261120-140506334438-40408)
+- 2026-11-20 14:39 gate full: passed, 3725 passed in 1276.65 s, 21.5 min (run 20261120-143917320812-33020)
+- 2026-11-20 14:57 gate quick: passed, 68 passed in 39.47 s, 1.1 min (run 20261120-145710646627-26276)
+- 2026-11-20 15:34 gate full: passed, 3726 passed in 1276.69 s, 21.5 min (run 20261120-153409067555-6932)
+- 2026-11-20 17:02 gate quick: passed, 13 passed in 11.82 s, 0.3 min (run 20261120-170213787177-44200)
+- 2026-11-20 17:03 gate quick: passed, 13 passed in 11.69 s, 0.3 min (run 20261120-170318930893-21836)
+- 2026-11-20 17:08 gate quick: passed, 106 passed in 58.57 s, 3.9 min (2.6 min of it the idle-input wait) (run 20261120-170851259622-30336)
+- 2026-11-20 17:09 method M23 (session PP24, 1b932c7): Before: docs/prompt-template.md's SETUP installed .[dev,handson] and tools/stream.py made a side stream's venv with .[dev,handson], while CLAUDE.md's Install ro
+- 2026-11-20 17:09 start E8: continued in session PP24

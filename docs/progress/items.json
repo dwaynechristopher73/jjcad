@@ -4425,7 +4425,8 @@
    "status": "in-progress",
    "route": "B",
    "sessions": [
-    "PP23"
+    "PP23",
+    "PP24"
    ],
    "started": "2026-11-20",
    "blocked_by": null

@@ -25,7 +25,7 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, unguard_input
+from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import draw_line, press, typed
 from handson.p2c6 import GateRun, canvas_count, clear_steps, dimension_at, earlier_run, merged, new_document, sketch_on_xy
@@ -56,6 +56,15 @@ STEPS = [
         "as one undo step; Esc, then Ctrl+Z takes both back.",
     ),
     (
+        6,
+        "E8: the MCP server started as a client would start it (python -m jjcad --mcp with one start folder) and driven by the official SDK's own "
+        "client over stdio, in the 2026-07-28 form: fifteen tools listed, each with its four hints set; new_design, a sketch on XY with one line "
+        "(execute sketch.line), the sketch finished, a box; inspect_design names Sketch1 with one line and Box1; the server's screenshot, drawn off "
+        "screen in its own process at the canvas's size; the design saved into the start folder. Then in the window, by real input, Ctrl+N and "
+        "Ctrl+O on that file: the window's view of the same design, framed as the server framed it, the box's top face and the line where the "
+        "picture has them.",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -67,6 +76,7 @@ STEP_TITLES = {
     1: "E3b: the bracket drawn and dimensioned; the record of commands line by line",
     3: "E4: New with unsaved changes asks first; Cancel keeps the design",
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
+    6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -463,6 +473,164 @@ def step_4(run: Run) -> None:
     )
 
 
+MCP_TOOLS = (
+    "list_commands", "describe_command", "execute", "batch", "inspect_design", "measure", "body_topology", "set_parameter",
+    "screenshot", "export", "new_design", "open", "save", "crash_reports", "running",
+)  # the SPEC's fifteen, in the order the server lists them
+MCP_READ_TOOLS = ("list_commands", "describe_command", "inspect_design", "measure", "body_topology", "screenshot", "crash_reports", "running")
+MCP_ASKING_TOOLS = ("execute", "batch", "new_design", "open")  # each can run a destructive command: the host asks every time
+
+
+def near(a, b, tolerance: int = 12) -> bool:
+    """Two colours within ``tolerance`` per channel (the same scene, styles and lights: tests/ui/test_mcp_screenshot.py's)."""
+    return all(abs(p - q) <= tolerance for p, q in zip(a[:3], b[:3]))
+
+
+def bbox_of(image, predicate, pad: int = 0) -> tuple[int, int, int, int] | None:
+    """The box (x0, y0, x1, y1, ends excluded) round every pixel of ``image`` that ``predicate`` takes, ``pad`` wider."""
+    xs, ys = [], []
+    for y in range(image.height):
+        for x in range(image.width):
+            if predicate(image.getpixel((x, y))):
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return None
+    return (max(0, min(xs) - pad), max(0, min(ys) - pad), min(image.width, max(xs) + 1 + pad), min(image.height, max(ys) + 1 + pad))
+
+
+def agreement(a, b, box, predicate) -> tuple[float, int, int]:
+    """Inside ``box``: the share of pixels where ``predicate`` gives the same answer in both images, and its count in each."""
+    x0, y0, x1, y1 = box
+    same = in_a = in_b = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            pa, pb = predicate(a.getpixel((x, y))), predicate(b.getpixel((x, y)))
+            same += pa == pb
+            in_a += pa
+            in_b += pb
+    return same / max(1, (x1 - x0) * (y1 - y0)), in_a, in_b
+
+
+def step_6(run: Run) -> None:
+    import shutil
+
+    from PIL import Image
+
+    from handson import mcp_client
+    from handson.p2c1 import is_sketch_blue
+
+    r = run.begin(
+        "6",
+        "python -m jjcad --mcp --folder <the step's folder>, through the SDK's client: list the tools; new_design; execute sketch.create XY, "
+        "sketch.line, sketch.finish, solid.box; inspect_design; screenshot at the canvas's size; save into the folder; running. Then Ctrl+N; "
+        "Ctrl+O, the saved file, Enter",
+        STEP_TEXT[6],
+    )
+    if not new_document(run, r):
+        return
+    cx, cy, cw, ch = run.canvas()
+    folder, data = run.app.data_dir / "mcp_work", run.app.data_dir / "mcp_data"
+    for place in (folder, data):
+        shutil.rmtree(place, ignore_errors=True)
+        place.mkdir(parents=True)
+    name = run.view_pending(
+        r,
+        "step_06_server_picture",
+        "The server's own picture (its screenshot tool, drawn off screen in the server's process at the canvas's size): the design framed to fit on "
+        "the window's dark background: the box shaded grey-blue on the right, the line on the left in the sketch's blue with a small circle at each "
+        "end; no ViewCube and no navigation bar (they are the window's widgets, not the scene's).",
+    )
+    picture_path = run.out_dir / f"{name}.png"
+    try:
+        answer = mcp_client.run_child(folder, data, run.app.data_dir / "mcp_answer.json", picture_path, cw, ch)
+    except RuntimeError as exc:
+        r.check(False, f"the server was driven to its end ({exc})")
+        return
+    tools = answer["tools"]
+    r.check(answer["protocol"] == "2026-07-28", f"the SDK's client and the server speak the 2026-07-28 form ('{answer['protocol']}')")
+    r.check(tuple(t["name"] for t in tools) == MCP_TOOLS, f"the server lists the fifteen tools in order ({[t['name'] for t in tools]})")
+    unset = [t["name"] for t in tools if None in t["hints"].values()]
+    r.check(not unset, f"every tool sets its four hints (unset on {unset})")
+    hints = {t["name"]: t for t in tools}
+    wrong_read = [n for n in MCP_READ_TOOLS if n in hints and not (hints[n]["hints"]["readOnlyHint"] and not hints[n]["hints"]["destructiveHint"])]
+    wrong_ask = [n for n in MCP_ASKING_TOOLS if n in hints and not (hints[n]["hints"]["destructiveHint"] and hints[n]["always_ask"])]
+    r.check(not wrong_read and not wrong_ask, f"the read tools are read-only ({wrong_read or 'all'}); the four that can run a destructive command carry destructiveHint and the always-ask mark ({wrong_ask or 'all'})")
+    answers = answer["answers"]
+    refused = [(a["tool"], (a["data"] or {}).get("error")) for a in answers if a["is_error"]]
+    r.check(not refused, f"every call answered, none refused ({refused})")
+    line = next((a["data"] for a in answers if a["arguments"].get("command") == "sketch.line"), {}) or {}
+    r.check((line.get("changed") or {}).get("added") == ["Sketch1/L1"], f"execute sketch.line added Sketch1/L1 ({line.get('changed')})")
+    summary = next((a["data"] for a in answers if a["tool"] == "inspect_design"), {}) or {}
+    features = [f.get("name") for f in summary.get("features") or []]
+    sketches = [(s.get("name"), s.get("entities")) for s in summary.get("sketches") or []]
+    r.check(features == ["Sketch1", "Box1"] and sketches == [("Sketch1", 1)], f"inspect_design names Sketch1 with one line and Box1 (features {features}, sketches {sketches})")
+    client = ((next((a["data"] for a in answers if a["tool"] == "running"), {}) or {}).get("server") or {}).get("client")
+    r.check(client == f"mcp:{mcp_client.CLIENT_NAME}", f"the server names its client from the request ('{client}')")
+    gl_lines = [text.strip() for text in answer.get("stderr") or [] if "GL error" in text]
+    r.note(f"The server's standard error held {len(answer.get('stderr') or [])} lines; OCCT's GL lines as the picture's context starts: {gl_lines or 'none'} (S146 (7)).")
+    saved = folder / mcp_client.DESIGN_FILE
+    if not picture_path.is_file() or not saved.is_file():
+        r.check(False, f"the server's picture ({picture_path.is_file()}) and the saved design ({saved.is_file()}) are on disk")
+        return
+    picture = Image.open(picture_path).convert("RGB")
+    run.compare_view(name, picture, (0, 0), fields=False)
+    r.screenshots.append(str(picture_path.relative_to(REPO)))
+    run.pending_golden(r, name)
+    r.check(picture.size == (cw, ch), f"the picture is the canvas's size ({picture.size}, the canvas {cw} x {ch})")
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Open", timeout=5.0) is None:
+        run.fail(r, "no_open", "the Open dialog did not appear")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(saved), interval=0.01)
+    pyautogui.press("enter")
+    run.app.wait_bodies(1, timeout=30.0)
+    time.sleep(1.0)
+    run.app.activate()
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_06_window",
+        "The same design opened in the window: the canvas shows the box on the right and the line on the left as the server's picture has them, "
+        "framed alike; the title reads step_06_mcp.jjcad; the Browser and the timeline hold Sketch1 and Box1.",
+        settle=0.6,
+        mask_status_message=True,
+    )
+    r.check(design_of(run) == (["Sketch1", "Box1"], False), f"the window opened the server's design, unchanged ({design_of(run)})")
+    _pid, title = foreground_owner()
+    r.check(title.startswith(mcp_client.DESIGN_FILE), f"the window's title names the file ('{title}')")
+    view = run.canvas_crop(shot, origin).convert("RGB")
+    if view.size != picture.size:
+        r.check(False, f"the window's canvas ({view.size}) and the picture ({picture.size}) are the same size")
+        return
+    left = (6, ch // 2)  # the canvas's left edge, half way down: background in both
+    r.check(near(view.getpixel(left), picture.getpixel(left)), f"the picture's background is the window's ({picture.getpixel(left)}, the window {view.getpixel(left)})")
+    body = (run.app.read().get("projected") or {}).get("Body1") or {}
+    top = body.get("top_centre")
+    if top is None:
+        r.check(False, "the probe gives no place for Body1's top face")
+        return
+    at = (top[0] - cx, top[1] - cy)
+    seen, drawn = view.getpixel(at), picture.getpixel(at)
+    r.check(is_model(seen) and near(seen, drawn), f"the box's top face is at the same place in both, the same colour (the window {seen}, the picture {drawn} at {at})")
+    model_box = bbox_of(picture, is_model, pad=8)
+    line_box = bbox_of(picture, is_sketch_blue, pad=8)
+    if model_box is None or line_box is None:
+        r.check(False, f"the picture shows the box ({model_box}) and the line ({line_box})")
+        return
+    share, in_picture, in_window = agreement(picture, view, model_box, is_model)
+    r.check(share >= 0.95, f"the box is framed alike: {share:.3f} of the pixels round it agree on being the box (picture {in_picture}, window {in_window}, in {model_box})")
+    _share, blue_picture, blue_window = agreement(picture, view, line_box, is_sketch_blue)
+    r.check(blue_picture > 40 and abs(blue_window - blue_picture) <= 0.35 * blue_picture, f"the line is drawn where the picture has it ({blue_window} sketch-blue pixels in the window, {blue_picture} in the picture, in {line_box})")
+    r.note(
+        "Item E8: the bundled MCP add-on (jjcad/plugins/mcp) serves a design with no window over stdio; the screenshot draws through the viewer's "
+        "own Scene into a framebuffer object on a hidden native window's context (jjcad/plugins/mcp/screenshot.py). tests/unit/test_mcp_server.py "
+        "holds the tools, the hints, the batch, the folders, the read-only start and standard output; tests/ui/test_mcp_screenshot.py the picture "
+        "against the window's view. The step's client runs in a process of its own (tools/handson/mcp_client.py), as the replay does (S134)."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -480,7 +648,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:
