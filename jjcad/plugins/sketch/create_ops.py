@@ -260,7 +260,7 @@ def operation(command_id: str) -> Callable[[ExecuteContext, dict[str, Any]], dic
         if not built:
             editor.revert()
             words = tool.refusal or f"{tool.label}: those places make no {label.lower()}"
-            if code_of(words) is not None:  # the tool's own code (a size under the model's limit, decision 342)
+            if code_of(words) is not None:  # a refusal the tool kept with its own code (said, item E6b)
                 raise carry(SketchError(words), words)
             raise coded(SketchError(words), "command.params.invalid", params=("points",))
         report = editor.commit(built if isinstance(built, str) else label)

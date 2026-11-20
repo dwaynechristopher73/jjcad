@@ -240,7 +240,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle from the two ends of a diameter
-- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:651`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -250,7 +250,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
-- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:822`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:823`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Tangent Circle (§5.3); lines only, as Fusion's (decision 211; an arc or a circle refused, chunk 6b item N18)
 - Label: **FUSION-REFERENCE §5.3 (lines only: decision 211)**
@@ -260,7 +260,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle through three points
-- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:685`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:686`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -270,7 +270,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
-- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:873`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:874`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Tangent Circle (§5.3); JJ CAD takes the circle nearest the picks (plan departure 14)
 - Label: **FUSION-REFERENCE §5.3**
@@ -736,7 +736,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
-- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:902`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:903`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Point (§5.10; Esc exits U16)
 - Label: **FUSION-REFERENCE §5.10**
 
@@ -745,7 +745,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu; command line alias `POL`.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches the middle of a side
-- Sketch tool `polygon.circumscribed`: handler `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:170`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
+- Sketch tool `polygon.circumscribed`: handler `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:171`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
 - Feature Options group `polygon`.
 - Fusion equivalent: Circumscribed Polygon (§5.5; one composite constraint U14; plan departures 7 and 20)
 - Label: **FUSION-REFERENCE §5.5**
@@ -755,7 +755,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu.
 - Tooltip: Draw a regular polygon from one side's two ends, then the side it goes
-- Sketch tool `polygon.edge`: handler `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:181`), repeats until Esc or Enter; value boxes: stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension).
+- Sketch tool `polygon.edge`: handler `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:182`), repeats until Esc or Enter; value boxes: stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension).
 - Feature Options group `polygon`.
 - Fusion equivalent: Edge Polygon (§5.5)
 - Label: **FUSION-REFERENCE §5.5**
@@ -765,7 +765,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Polygon submenu.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches a corner
-- Sketch tool `polygon.inscribed`: handler `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:175`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
+- Sketch tool `polygon.inscribed`: handler `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:176`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
 - Feature Options group `polygon`.
 - Fusion equivalent: Inscribed Polygon (§5.5)
 - Label: **FUSION-REFERENCE §5.5**
@@ -795,7 +795,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:304`).
 - Reached from: Sketch > Create: the panel's drop-down, Rectangle submenu.
 - Tooltip: Draw a rectangle from its centre and a corner, with construction diagonals and a centre point
-- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:378`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: Center Rectangle (§5.2; no symmetric constraint U13)
 - Label: **FUSION-REFERENCE §5.2**

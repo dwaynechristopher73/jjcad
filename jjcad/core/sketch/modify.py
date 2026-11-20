@@ -428,7 +428,9 @@ def extend_to_corner(sketch: Sketch, id1: str, id2: str) -> ModifyResult:
     """Two lines that stop short of where they cross go on to that corner and are joined there (Extend with ``to``,
     item E6b: the fix offered when Fillet refuses two lines that do not meet). A line that reaches the corner already
     stays as it is; each end that moves is checked and freed as Extend checks and frees it (a fixed line, a joined end,
-    its own length dimension). ``kept`` lists the lines moved."""
+    its own length dimension). ``pieces`` lists the lines moved, ``removed`` their dimensions removed and ``replaced``
+    the holds taken off their moved ends (decision 11). The moved end is joined to the other line: end to end where the
+    corner is that line's own end, else on it."""
     if id1 == id2:
         raise coded(SketchError("Pick two different lines to extend to their corner"), "sketch.pick.invalid")
     lines = [sketch.entities.get(i) for i in (id1, id2)]
@@ -444,6 +446,7 @@ def extend_to_corner(sketch: Sketch, id1: str, id2: str) -> ModifyResult:
     corner = (a[0] + t * ux, a[1] + t * uy)
     moved: list[tuple[str, str]] = []
     removed: list[str] = []
+    held: list[str] = []
     for line in lines:
         start, end = line.start, line.end  # type: ignore[union-attr]
         dx, dy = end[0] - start[0], end[1] - start[1]
@@ -452,18 +455,24 @@ def extend_to_corner(sketch: Sketch, id1: str, id2: str) -> ModifyResult:
         if -reach <= u <= 1.0 + reach:
             continue  # the corner lies on the line as drawn
         role = "end" if u > 1.0 else "start"
-        entity, gone, _held = _free_the_end(sketch, line.id, role)  # type: ignore[union-attr]
+        entity, gone, taken = _free_the_end(sketch, line.id, role)  # type: ignore[union-attr]
         g2.extended_to(entity, role, corner)
         moved.append((entity.id, role))
         removed += gone
+        held += taken
     if not moved:
         raise coded(SketchError("The lines already meet"), "sketch.pick.invalid")
     if len(moved) == 2:
         sketch.add_constraint("coincident", [f"{moved[0][0]}.{moved[0][1]}", f"{moved[1][0]}.{moved[1][1]}"], badge=False)
     else:
         eid, role = moved[0]
-        _join(sketch, f"{eid}.{role}", _curve_through(sketch, corner, {eid}))
-    return ModifyResult([eid for eid, _role in moved], removed)
+        stayed = next(line for line in lines if line.id != eid)  # type: ignore[union-attr]
+        at_end = next((r for r in ("start", "end") if math.dist(getattr(stayed, r), corner) <= g2.END_TOLERANCE), None)
+        if at_end is not None:  # the corner is the other line's own end: the two ends joined, as when both move
+            sketch.add_constraint("coincident", [f"{eid}.{role}", f"{stayed.id}.{at_end}"], badge=False)  # type: ignore[union-attr]
+        else:
+            _join(sketch, f"{eid}.{role}", stayed.id)  # type: ignore[union-attr]
+    return ModifyResult([eid for eid, _role in moved], removed, tuple(held))
 
 
 MERGE_TYPES = ("horizontal", "vertical", "parallel", "perpendicular", "collinear", "concentric")  # held by the carrier both curves share

@@ -93,9 +93,13 @@ def run_fix(session, fix: Fix) -> None:
     itself is said in the status bar as any refusal is."""
     from jjcad.core.execute import CommandRefused
 
+    from jjcad.core.errors import INTERNAL, KERNEL
+
     try:
         session.invoke(fix.command, dict(fix.params))
     except CommandRefused as exc:
+        if exc.error.code in (INTERNAL, KERNEL):
+            raise  # a fault, not a refusal: the window's own box, as say_refusal sends one
         _status(session, worded_error(exc.error))
 
 

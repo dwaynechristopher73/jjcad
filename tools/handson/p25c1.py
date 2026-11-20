@@ -425,11 +425,13 @@ def step_4(run: Run) -> None:
     lit = bright_in(shot, origin, offer) if offer else 0
     r.check(offer is not None and lit >= 40, f"a button is drawn beside the sentence ({lit} light pixels in its box {offer})")
     r.check(label == "Fix: extend both lines to their corner", f"the button offers the fix ('{label}')")
-    lines = run.entities()
-    first, second = lines_named(lines, (0.0, -20.0), (20.0, -20.0)), lines_named(lines, (30.0, -15.0), (30.0, 10.0))
-    r.check(first is not None and second is not None, f"the refusal changed nothing: both lines as drawn ({first}, {second})")
-    if offer is None:
+    lines = run.entities()  # the clicks land on pixel places: the lines as drawn, within half a millimetre
+    first, second = lines_named(lines, (0.0, -20.0), (20.0, -20.0), 0.5), lines_named(lines, (30.0, -15.0), (30.0, 10.0), 0.5)
+    r.check(first is not None and second is not None and len(lines) == 2, f"the refusal changed nothing: both lines as drawn ({first}, {second})")
+    if offer is None or first is None or second is None:
         return
+    drawn = {eid: dict(lines[eid]["points"]) for eid in (first, second)}
+    corner = crossing(drawn[first]["start"], drawn[first]["end"], drawn[second]["start"], drawn[second]["end"])
     depth = len((run.app.state().get("undo") or {}).get("labels") or [])
     pyautogui.click(offer[0] + offer[2] // 2, offer[1] + offer[3] // 2)
     time.sleep(0.8)
@@ -437,8 +439,8 @@ def step_4(run: Run) -> None:
     run.view(r, "step_04_fixed", "The click: both lines go on to their corner at (30, -20) and meet there; the button is gone; the status bar 'Extended ... to the corner'.", settle=0.6)
     lines = run.entities()
     undo = (run.app.state().get("undo") or {}).get("labels") or []
-    corner = [eid for eid, info in lines.items() if info.get("type") == "line" and any(math.dist(p, (30.0, -20.0)) < 1e-6 for p in info["points"].values())]
-    r.check(len(corner) == 2, f"both lines end at their corner (30, -20) ({corner})")
+    at_corner = [eid for eid in (first, second) if any(math.dist(p, corner) < 1e-6 for p in lines[eid]["points"].values())]
+    r.check(len(at_corner) == 2, f"both lines end at their corner ({corner[0]:.3f}, {corner[1]:.3f}) ({at_corner})")
     r.check(len(undo) == depth + 1 and run.app.read().get("status_offer") is None, f"the fix is one undo step ({undo[depth:]}) and its button is gone")
     press("esc")
     pyautogui.hotkey("ctrl", "z")
@@ -446,16 +448,21 @@ def step_4(run: Run) -> None:
     run.park()
     run.view(r, "step_04_undone", "Esc, then Ctrl+Z: one Undo takes both lines back to where they were drawn, apart.", settle=0.6, mask_status_message=True)
     lines = run.entities()
-    r.check(
-        lines_named(lines, (0.0, -20.0), (20.0, -20.0)) is not None and lines_named(lines, (30.0, -15.0), (30.0, 10.0)) is not None,
-        "one Ctrl+Z takes both lines back",
-    )
+    back = all(eid in lines and all(math.dist(lines[eid]["points"][k], drawn[eid][k]) < 1e-9 for k in ("start", "end")) for eid in drawn)
+    r.check(back, "one Ctrl+Z takes both lines back to where they were drawn")
     r.note(
         "Item E6b: a refusal carries its own code and, where a command mends its cause, that command as its fix (jjcad/core/errors.py, Fix); the "
         "status bar offers the first fix right after the sentence (jjcad/ui/main_window.py, StatusBar.offer) and a click runs it through the typed "
         "command, one undo step. tests/ui/sketch/test_refusal_offer.py holds this on rendered pixels; tests/unit/sketch/test_refusal_fixes.py holds "
         "the codes and the fixes of a conflict and an over-constraining dimension."
     )
+
+
+def crossing(a, c, b, d) -> tuple[float, float]:
+    """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
+    (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
+    t = ((b[0] - a[0]) * vy - (b[1] - a[1]) * vx) / (ux * vy - uy * vx)
+    return (a[0] + t * ux, a[1] + t * uy)
 
 
 def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:

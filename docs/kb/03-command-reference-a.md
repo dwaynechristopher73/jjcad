@@ -405,17 +405,17 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1165`) | Width (mm, distance), Height (mm, distance) |
 | `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1313`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
-| `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:377`) | Width (mm, distance), Height (mm, distance) |
-| `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:650`) | Diameter (mm, diameter) |
-| `circle.3point` | 3-Point Circle | `sketch.circle.3point` | yes | `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:685`) | none |
-| `circle.2tangent` | 2-Tangent Circle | `sketch.circle.2tangent` | yes | `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:822`) | Radius (mm, radius) |
-| `circle.3tangent` | 3-Tangent Circle | `sketch.circle.3tangent` | yes | `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:873`) | none |
+| `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:378`) | Width (mm, distance), Height (mm, distance) |
+| `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:651`) | Diameter (mm, diameter) |
+| `circle.3point` | 3-Point Circle | `sketch.circle.3point` | yes | `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:686`) | none |
+| `circle.2tangent` | 2-Tangent Circle | `sketch.circle.2tangent` | yes | `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:823`) | Radius (mm, radius) |
+| `circle.3tangent` | 3-Tangent Circle | `sketch.circle.3tangent` | yes | `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:874`) | none |
 | `arc.3point` | 3-Point Arc | `sketch.arc` | yes | `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:67`) | Chord length (mm, distance) |
 | `arc.center` | Center Point Arc | `sketch.arc.center` | yes | `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:240`) | Angle (deg, sweep) |
 | `arc.tangent` | Tangent Arc | `sketch.arc.tangent` | yes | `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:424`) | Radius (mm, radius) |
-| `polygon.circumscribed` | Circumscribed Polygon | `sketch.polygon` | yes | `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:170`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
-| `polygon.inscribed` | Inscribed Polygon | `sketch.polygon.inscribed` | yes | `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:175`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
-| `polygon.edge` | Edge Polygon | `sketch.polygon.edge` | yes | `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:181`) | stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension) |
+| `polygon.circumscribed` | Circumscribed Polygon | `sketch.polygon` | yes | `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:171`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
+| `polygon.inscribed` | Inscribed Polygon | `sketch.polygon.inscribed` | yes | `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:176`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
+| `polygon.edge` | Edge Polygon | `sketch.polygon.edge` | yes | `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:182`) | stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension) |
 | `slot.center_to_center` | Center to Center Slot | `sketch.slot` | yes | `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:218`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Distance (mm, distance) and Angle, stage 2 Width |
 | `slot.overall` | Overall Slot | `sketch.slot.overall` | yes | `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:226`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width |
 | `slot.center_point` | Center Point Slot | `sketch.slot.center_point` | yes | `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:253`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:125`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width |
@@ -424,7 +424,7 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `ellipse` | Ellipse | `sketch.ellipse` | yes | `EllipseTool` (`jjcad/plugins/sketch/ellipse_tools.py:62`) | stage 1: Major (mm, distance), Angle (deg, angle); stage 2: Minor (mm, distance) |
 | `spline` | Fit Point Spline | `sketch.spline` | yes | `SplineTool` (`jjcad/plugins/sketch/spline_tools.py:35`) | none |
 | `spline_insert` | Insert Fit Point | `sketch.spline.insert_fit_point` | yes | `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:235`) | none |
-| `point` | Point | `sketch.point` | yes | `PointTool` (`jjcad/plugins/sketch/shape_tools.py:902`) | none |
+| `point` | Point | `sketch.point` | yes | `PointTool` (`jjcad/plugins/sketch/shape_tools.py:903`) | none |
 | `text` | Text | `sketch.text` | yes | `TextTool` (`jjcad/plugins/sketch/text_tools.py:75`) | none |
 | `dimension` | Sketch Dimension | `sketch.dimension` | yes | `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`) | none |
 | `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`) | none |

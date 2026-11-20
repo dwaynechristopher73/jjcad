@@ -321,7 +321,8 @@ class ThreePointRectangleTool(SketchTool):
         self.first_dimension = (first, str(self.given["values"]["distance1"]).strip()) if first is not None and self.given is not None else None
         self.load_given_boxes(self.second_boxes)
         h = self._height(raw)
-        if self.too_small(p0, p1, typed=self.first_dimension is not None) or abs(h) < 1e-9 or self.too_small(self.corners(h)[1], self.corners(h)[2], typed=self.typed_size("distance2")):
+        sides = (p0, p1), (self.corners(h)[1], self.corners(h)[2])  # its sides are lines: the Line's least length (decision 342)
+        if self.too_small(*sides[0], typed=self.first_dimension is not None, limit=LINE_LIMIT) or abs(h) < LINE_LIMIT or self.too_small(*sides[1], typed=self.typed_size("distance2"), limit=LINE_LIMIT):
             self.say(f"{self.label}: give two corners apart and a height off the first side")
             return False
         q = self.corners(h)

@@ -1827,7 +1827,8 @@ def step_15(run: GateRun) -> None:
         settle=0.6,
     )
     status_reads(run, r, "The lines do not meet", "refused: the lines do not meet", 0.85)
-    said = run.status_text(shot, origin)
+    # the whole sentence: since item E6b its fix stands beside it, so the bar may show it cut (its tooltip whole)
+    said = run.app.read().get("status_full") or run.status_text(shot, origin)
     r.check(
         "does not lengthen a line" in said and len(run.entities()) == count,
         f"refused, nothing made ('{said[:160]}'; {count} curves before, {len(run.entities())} now)",

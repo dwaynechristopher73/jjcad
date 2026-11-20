@@ -678,7 +678,8 @@ class SketchEditor:
             before = Sketch.from_params(sketch.to_params())
             result = modify.extend_to_corner(sketch, entity_id, other_id)
             what = describe_entities(before, result.pieces, [entity_id, other_id])
-            words = self._removed_words(before, result.removed)
+            # the dimensions removed and the holds taken off the moved ends, each named (decision 11, departure 41)
+            words = self._removed_words(before, [*result.replaced, *result.removed], every=True, picked=[entity_id, other_id])
             text = f"Extended {what} to the corner"
             return f"{text}; removed {words}" if words else text
 
@@ -1620,7 +1621,7 @@ class SketchEditor:
             raise SketchError("Finish the running tool before dragging geometry")
         why = self.drag_refusal(item)
         if why:
-            raise SketchError(why)
+            raise carry(SketchError(why), why)  # a pattern copy's own code (item E6b)
         self._drag_raised = False
         self.drag_path, self.drag_scale, self.drag_ctrl = [], None, False
         if "#" in item and item.split("#", 1)[0] in self.sketch.entities:

@@ -30,7 +30,7 @@ import math
 
 from jjcad.core.sketch.value_boxes import COUNT, ValueField
 from jjcad.plugins.sketch.staged import StagedTool, length_angle_point, unit
-from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, X_AXIS, polar_degrees
+from jjcad.plugins.sketch.tools import ANCHOR, DIMENSION_GAP_PIXELS, LINE_LIMIT, X_AXIS, polar_degrees
 
 Point2 = tuple[float, float]
 DEFAULT_SIDES = 6
@@ -150,7 +150,8 @@ class _CentredPolygonTool(_PolygonTool):
 
     def build(self) -> bool:
         found = self.vertices(self.points[1])
-        if found is None or self.too_small(found[1][0], found[1][1], typed=self.typed_size("radius") or self.typed_size("length")):
+        # its first side, a line: the Line's least length (decision 342)
+        if found is None or self.too_small(found[1][0], found[1][1], typed=self.typed_size("radius") or self.typed_size("length"), limit=LINE_LIMIT):
             return False
         centre, verts = found
         lines, point_id = self._make(centre, verts)
@@ -222,7 +223,7 @@ class EdgePolygonTool(_PolygonTool):
 
     def build(self) -> bool:
         found = edge_polygon(self.points[0], self.points[1], self.side_count(), self.points[2])
-        if found is None:
+        if found is None or self.too_small(found[1][0], found[1][1], typed=self.typed_size("length"), limit=LINE_LIMIT):  # decision 342
             return False
         centre, verts = found
         lines, _point_id = self._make(centre, verts)

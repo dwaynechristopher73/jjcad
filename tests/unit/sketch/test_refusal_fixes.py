@@ -157,6 +157,79 @@ def test_extend_to_a_corner_takes_slanted_lines_there_says_what_it_did_and_remov
     assert state_dump(session)["undo"]["labels"][-1] == "Extend (Sketch1)"
 
 
+@pytest.mark.parametrize("order", ["the line that holds the corner first", "the other line first"])
+def test_extend_to_a_corner_at_one_lines_own_end_moves_only_the_other_and_joins_the_two_ends(session, order):
+    """The review's major 4: the corner at the end of the first line, which stays; the other line's start goes there and
+    the two ends are joined end to end, whichever line is named first."""
+    run(session, "sketch.create", {"plane": "XY"})
+    a, b = line(session, (0.0, 0.0), (40.0, 0.0)), line(session, (40.0, 5.0), (40.0, 20.0))
+    given = {"curve": a, "end": "end", "to": b} if order.startswith("the line") else {"curve": b, "end": "start", "to": a}
+    run(session, "sketch.extend", given)
+    sketch = session.active_sketch.sketch
+    assert sketch.entities[a].end == pytest.approx((40.0, 0.0)) and sketch.entities[a].start == pytest.approx((0.0, 0.0))
+    assert sketch.entities[b].start == pytest.approx((40.0, 0.0)) and sketch.entities[b].end == pytest.approx((40.0, 20.0))
+    joins = [sorted(c.refs) for c in sketch.constraints.values() if c.type == "coincident"]
+    assert joins == [sorted([f"{a}.end", f"{b}.start"])], joins
+
+
+def test_extend_to_a_corner_refuses_one_line_twice_and_a_curve_that_is_not_a_line(session):
+    run(session, "sketch.create", {"plane": "XY"})
+    a = line(session, (0.0, 0.0), (10.0, 0.0))
+    circle = run(session, "sketch.circle", {"points": [{"at": [30.0, 10.0]}, {"at": [35.0, 10.0]}]})["added"][0]
+    same = session.execute("sketch.extend", {"curve": a, "end": "end", "to": a})
+    assert (same.error.code, same.error.message) == ("sketch.pick.invalid", "Pick two different lines to extend to their corner"), same.error
+    other = session.execute("sketch.extend", {"curve": a, "end": "end", "to": circle})
+    assert (other.error.code, other.error.message) == ("sketch.pick.invalid", "Extend to a corner takes two lines"), other.error
+
+
+def test_extend_to_a_corner_a_hundredth_beyond_a_long_line_takes_both_on_and_joins_them(session):
+    """The review's major 5: a corner 0.005 mm past a 100 mm line's end is not on the line; both lines go on to it."""
+    run(session, "sketch.create", {"plane": "XY"})
+    a, b = line(session, (0.0, 0.0), (100.0, 0.0)), line(session, (100.005, 5.0), (100.005, 50.0))
+    run(session, "sketch.extend", {"curve": a, "end": "end", "to": b})
+    sketch = session.active_sketch.sketch
+    assert sketch.entities[a].end == pytest.approx((100.005, 0.0), abs=1e-9) and sketch.entities[b].start == pytest.approx((100.005, 0.0), abs=1e-9)
+    assert [sorted(c.refs) for c in sketch.constraints.values() if c.type == "coincident"] == [sorted([f"{a}.end", f"{b}.start"])]
+
+
+def test_extend_to_a_corner_names_the_hold_it_takes_off_a_moved_end(session):
+    """The review's major 3: an end held on a circle loses that hold when it goes on to the corner, and the words say
+    so, as Extend's own do (decision 11)."""
+    run(session, "sketch.create", {"plane": "XY"})
+    a, b = line(session, (0.0, -20.0), (20.0, -20.0)), line(session, (30.0, -15.0), (30.0, 10.0))
+    circle = run(session, "sketch.circle", {"points": [{"at": [20.0, -30.0]}, {"at": [30.0, -30.0]}]})["added"][0]
+    hold = run(session, "sketch.constraint.coincident", {"refs": [f"{a}.end", circle]})["added"][0]
+    done = run(session, "sketch.extend", {"curve": a, "end": "end", "to": b})
+    assert hold not in session.active_sketch.sketch.constraints
+    assert done["message"].startswith("Extended the first line and the second line to the corner; removed "), done["message"]
+
+
+def test_a_dragged_pattern_copy_is_refused_with_its_own_code(session):
+    """The review's major 2: ``pattern.drag_refusal``'s code reaches the command's error."""
+    run(session, "sketch.create", {"plane": "XY"})
+    run(session, "sketch.circle", {"points": [{"at": [0.0, 0.0]}, {"at": [5.0, 0.0]}]})
+    made = run(session, "sketch.pattern.rectangular", {"items": ["C1"], "direction1": {"quantity": 2, "distance": 20}})
+    copy = next(i for i in made["added"] if i in session.active_sketch.sketch.entities and i != "C1")
+    refused = session.execute("sketch.drag", {"item": copy, "start": [20.0, 0.0], "path": [[25.0, 5.0]]})
+    assert refused.error.code == "sketch.pattern.copy", refused.error
+
+
+@pytest.mark.parametrize(
+    ("command", "points", "extra"),
+    [
+        ("sketch.rectangle.3point", [(0.0, 0.0), (5e-7, 0.0), (0.0, 3.0)], {}),
+        ("sketch.polygon.inscribed", [(0.0, 0.0), (5e-7, 0.0)], {"sides": 6}),
+        ("sketch.polygon.edge", [(0.0, 0.0), (5e-7, 0.0), (0.0, 1.0)], {"sides": 6}),
+    ],
+)
+def test_the_other_create_operations_refuse_a_side_shorter_than_the_join_as_their_places(session, command, points, extra):
+    """The review's blocker, decision 342's "the other create operations": a side under the profile graph's join is
+    refused as the places given, never as an edit the sketch could not solve."""
+    run(session, "sketch.create", {"plane": "XY"})
+    refused = session.execute(command, {"points": [{"at": list(p)} for p in points], **extra})
+    assert not refused.ok and refused.error.code == "command.params.invalid", refused.error
+
+
 def test_a_refusal_kept_as_text_keeps_its_code_and_fix_and_an_unknown_code_is_refused():
     fix = Fix("sketch.extend", {"curve": "L1", "end": "end", "to": "L2"}, "extend both lines to their corner")
     words = said("The lines do not meet", "sketch.fillet.apart", ids=["L1"], fixes=[fix])

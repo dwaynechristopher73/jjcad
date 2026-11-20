@@ -25,6 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
+from jjcad.core.errors import code_of
 from jjcad.core.sketch.model import LINETYPES, SketchError
 from jjcad.plugins.sketch.create_ops import _working_copy_way_back
 
@@ -158,6 +159,8 @@ def execute_drag(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
         try:
             editor.begin_drag(item, start)
         except SketchError as exc:
+            if code_of(exc) is not None and code_of(exc) != "sketch.refused":  # its own code (a pattern copy's, item E6b)
+                raise
             raise coded(exc, "sketch.refused", params=("item",), ids=(item,)) from None
         last = len(path) - 1
         for i, place in enumerate(path):
