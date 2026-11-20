@@ -28,8 +28,12 @@ def test_a_reader_that_does_not_answer_in_time_is_a_hang_and_the_next_file_is_st
         assert answer["verdict"] == "hang" and fuzzing.a_fault(answer), answer
         assert time.perf_counter() - began < 10, "the hung reader was not stopped at its time limit"
         reader.serve = fuzzing.Reader.SERVE  # the real reader, started again after the hang
+        # its first read includes its own start (Python and the importers), which took longer than the hang's 1.5 s on
+        # run 974's runner: the real reader reads under the harness's own limit
+        reader.time_limit = fuzzing.TIME_LIMIT
         path = fuzzing.seeds("svg")[0]
-        assert reader.read("svg", path)["verdict"] in ("read", "refused")
+        answer = reader.read("svg", path)
+        assert answer["verdict"] in ("read", "refused"), answer
     finally:
         reader.close()
 
