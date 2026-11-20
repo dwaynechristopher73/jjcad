@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -623,3 +624,16 @@ def test_a_digest_run_on_head_is_never_read_as_heads_run(tmp_path):
 
     text, _notes = make_prompt.build(repo, ask)
     assert "run 441 (41204625027)" in text and "run 442" not in text, text[:600]
+
+
+def test_the_prompt_template_and_a_side_streams_venv_install_the_groups_claude_md_names():
+    """M23 (the planner chat's note for session PP24): CLAUDE.md's Install row names the install groups (`mcp` since E8,
+    decision 303); the prompt template's SETUP and `tools/stream.py`'s new worktree install the same groups, so neither
+    a session nor a side stream starts without the MCP add-on's group."""
+    groups = re.compile(r'"\.\[([a-z,]+)\]"')
+    row = next(line for line in (REPO / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("| Install |"))
+    wanted = groups.findall(row)
+    assert len(wanted) == 1, row
+    for path in ("docs/prompt-template.md", "tools/stream.py"):
+        found = groups.findall((REPO / path).read_text(encoding="utf-8"))
+        assert found and set(found) == set(wanted), f"{path} installs {found}, CLAUDE.md's Install row {wanted}"

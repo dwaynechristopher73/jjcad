@@ -159,7 +159,7 @@ def make_venv(folder: Path) -> None:
     base = getattr(sys, "_base_executable", sys.executable)
     for args in (
         [base, "-m", "venv", str(folder / ".venv")],
-        [str(folder / ".venv" / "Scripts" / "python.exe"), "-m", "pip", "install", "-e", ".[dev,handson]"],
+        [str(folder / ".venv" / "Scripts" / "python.exe"), "-m", "pip", "install", "-e", ".[dev,handson,mcp]"],
     ):
         proc = subprocess.run(args, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if proc.returncode:
@@ -196,7 +196,7 @@ def new(start: Path, name: str, venv: Callable[[Path], None] | None = make_venv)
     lines = [made, f"its TMP and TEMP: {tmp} (in {settings.relative_to(folder).as_posix()}, git-ignored)"]
     if venv is not None:
         venv(folder)
-        lines.append(f'its own .venv: {folder / ".venv"} (pip install -e ".[dev,handson]")')
+        lines.append(f'its own .venv: {folder / ".venv"} (pip install -e ".[dev,handson,mcp]")')
     lines.append(f"open the stream's Claude Code session on {folder}; it edits only {', '.join(stream.owned)}")
     return lines
 
