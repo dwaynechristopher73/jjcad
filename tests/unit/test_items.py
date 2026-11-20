@@ -51,10 +51,12 @@ def fake_git(commits=("1111111aaaa", "2222222bbbb", "3333333cccc"), runs=None):
     return runner
 
 
-def full_record(repo: Path, count=100, seconds=12.5) -> None:
+def full_record(repo: Path, count=100, seconds=12.5, counts=None) -> None:
     path = repo / ".gate" / "records" / f"{TREE}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     entry = {"level": "full", "head": HEAD, "tree": TREE, "count": count, "seconds": seconds, "date": "2026-10-29T12:00:00"}
+    if counts is not None:
+        entry["counts"] = counts  # what the full level measured (tools/gate_counts.py, item M-R11)
     path.write_text(json.dumps({"tree": TREE, "levels": {"full": entry}}), encoding="utf-8")
 
 
@@ -123,6 +125,20 @@ def test_pass_records_the_commits_the_full_gate_and_the_reviewer_and_logs_it(tmp
     assert "start I1: started in session B" in log
     assert "pass I1: 1111111, 2222222; full 1576 passed in 423.44 s" in log and "reviewer: no findings" in log
     assert out == ["I1 passed: 1111111, 2222222; full 1576 passed in 423.44 s"]
+
+
+def test_pass_writes_the_full_gates_counts_into_the_rising_counts_where_they_rose_and_never_lowers_one(tmp_path):
+    # item M-R11: a rise is written by the tool at the item's pass, never by hand
+    repo = make_repo(tmp_path)
+    full_record(repo, 30, 9.5, counts={"unit": 12, "golden": 3, "regen": 2, "ui": 7, "test_goldens": 4, "handson_goldens": 5})
+    counts = repo / "tests" / "rising_counts.txt"
+    counts.parent.mkdir(parents=True)
+    counts.write_bytes(b"# the counts\r\nunit 10\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n")
+    items.cmd_start(repo, "I1", "B")
+    out = items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    assert out[1:] == ["the counts that only rise, written in tests/rising_counts.txt: unit 10 to 12"], out
+    assert counts.read_bytes() == b"# the counts\r\nunit 12\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n"
+    assert "counts" not in status_of(repo, "I1")["gate"], "the counts were copied into items.json"
 
 
 def test_pass_refuses_an_item_with_no_full_gate_record_of_heads_tree(tmp_path):

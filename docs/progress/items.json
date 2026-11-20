@@ -4393,8 +4393,13 @@
    "chunk": "phase-2-5",
    "title": "The counts that only rise",
    "spec": "docs/specs/phase-2-5.md#m-r11",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP23"
+   ],
+   "started": "2026-11-20",
+   "blocked_by": null
   },
   {
    "id": "E8",

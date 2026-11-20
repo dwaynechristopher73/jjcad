@@ -1593,3 +1593,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 08:02 nightly 2026-11-20 (night 20261120-074208): property, the deep profile: 4 passed in 224.37s (0:03:44) (passed, 225.6 s); random order, seeds 188013 to 188212: 3 passed in 867.33s (0:14:27) (passed, 868.6 s); importer fuzz, 3 test file(s): 167 passed in 134.41s (0:02:14) (passed, 135.2 s); 0 defect(s)
 - 2026-11-20 08:50 nightly 2026-11-20 (night 20261120-084423): property, the deep profile: 4 passed in 220.91s (0:03:40) (passed, 222.1 s); importer fuzz, 3 test file(s): 167 passed in 118.32s (0:01:58) (passed, 119.0 s); 0 defect(s)
 - 2026-11-20 09:12 pass E23: 69737f6, 24e5ef0, c3fbc44; full 3700 passed in 1208.74 s at c3fbc44; reviewer: Round 1 on 69737f6: FINDINGS, 1 blocker (Box's infinite bound at 1e100, fixed test first in 24e5ef0), 4 majors (the walk's nested values, the inserts' catch narrowed, the grids' keys, the needle test), each fixed test first in 24e5ef0; 17 notes, three taken, the rest answered (S143). Round 2 on the blocker's fix alone: PASS, its note answered. Mutation: all 25 mutants of the 60 changed core lines run, 22 killed, two more killed by c3fbc44's test, one equivalent. Property 4 passed, random order 3 passed, fuzz 167 passed (the deep command walk among them). Full gate 3700 passed in 1208.74 s.
+- 2026-11-20 09:33 gate full: passed, 3700 passed in 1211.75 s, 20.2 min (run 20261120-093341881499-17288)
+- 2026-11-20 09:34 gate quick: passed, 13 passed in 15.14 s, 0.3 min (run 20261120-093439443958-30032)
+- 2026-11-20 09:35 gate quick: passed, 13 passed in 11.59 s, 0.3 min (run 20261120-093500651462-20600)
+- 2026-11-20 10:18 gate quick: passed, 13 passed in 11.39 s, 0.3 min (run 20261120-101800375565-42676)
+- 2026-11-20 10:19 gate quick: passed, 13 passed in 11.39 s, 0.3 min (run 20261120-101934794730-12828)
+- 2026-11-20 10:19 start M-R11: started in session PP23

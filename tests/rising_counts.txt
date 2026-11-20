@@ -1,0 +1,23 @@
+# The counts that only rise (Phase 2.5 item M-R11, decision 355; tools/gate_counts.py reads this file).
+#
+# One figure a line: the tests each suite collects (unit, golden, regen, ui: every test pytest collects under
+# tests/<suite>/, counted before any deselection), the test goldens (tests/golden/screen/*.png) and the hands-on
+# goldens (tools/handson/goldens.json's entries). Every gate level but a docs-only quick measures them and fails when
+# one falls under its figure.
+#
+# A figure is raised only by tools/items.py pass, from the full gate's measured counts, never by hand: a figure above
+# the measured count fails the level. A commit may lower a figure only with a line below saying why, read against this
+# file at the change's base (python tools/gate_counts.py lower <figure> --why "..." writes both); a lowering line is
+# never taken out, and tools/verify_report.py lists each one made since the session's base for the planner chat.
+#
+# The first figures are session PP22's hand-off's (fbf302b): its full gate's 3700 tests (headless 2918, ui 782, of
+# which the hosted run 985 deselects 18), 18 test goldens and 712 hands-on goldens.
+
+unit 2892
+golden 17
+regen 9
+ui 782
+test_goldens 18
+handson_goldens 712
+
+# Lowerings, oldest first: "lowered <figure> from <old> to <new>: <why>"

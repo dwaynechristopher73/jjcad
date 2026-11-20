@@ -16,7 +16,8 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
-| `tools/gate.py` | 575 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 614 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate_counts.py` | 288 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/gate_reach.py` | 398 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172). |
@@ -49,7 +50,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
-| `tools/items.py` | 626 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
+| `tools/items.py` | 644 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1177 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/line_hits.py` | 115 | A pytest plugin: which lines of the named source files each test runs (item M-R9, decision 330). |
 | `tools/lint_prompt.py` | 314 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
@@ -101,7 +102,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/ui_durations.py` | 106 | The timings file of the hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289). |
 | `tools/upstream_digest.py` | 413 | The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I. |
 | `tools/usage_report.py` | 311 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |
-| `tools/verify_report.py` | 523 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
+| `tools/verify_report.py` | 572 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tests/data/make_box_v1.py` | 32 | Writes ``box_v1.jjcad``: the Phase 0 sample part (a box with one filleted edge driven by the parameters L, W, H and R) saved by the schema version 1 code, before chunk 3 bumped the schema to 2 for expressions and parameters. The migration test opens it and regenerates the same box. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 1 (``python tests/data/make_box_v1.py``); it refuses to run at any other. |
 | `tests/data/make_dxf_fixtures.py` | 257 | Write the DXF test files (Phase 2 chunk 6 item X3): group codes written out by hand, as an AutoCAD-style file holds them, never through ezdxf, so the reader is tested on files its own library did not write. |
 | `tests/data/make_ids_v10.py` | 60 | Writes ``ids_v10.jjcad``: a design saved by the schema version 10 code, before the ids of Phase 2.5 item E2. It holds Box1 suppressed, Box2 and Box4 (Box3 was deleted before the save), Fillet1 on Box2's body, which that code called ``Body1`` because it numbered the bodies again at every regeneration, and Sketch1 with the lines L1 and L3 (L2 was deleted) and the dimension d1. Schema 11 saves each feature's body ids, the design's counters and each sketch's high-water marks; the migration test opens this file through ``migrate_v10_to_v11`` and checks that every id reads as it did and that no deleted name or id comes back. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 10 (``python tests/data/make_ids_v10.py``); it refuses to run at any other. |

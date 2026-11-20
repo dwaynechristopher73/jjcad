@@ -38,6 +38,9 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - the M-entries: every M-entry the session's commits added to a decisions file (``docs/status/*-decisions.md``) is
   named in the report's "Method changes" section and has its five parts (``Before:``, ``After:``, ``Evidence:``,
   ``Risk:`` with the guard, and a commit sha);
+- the counts that only rise (Phase 2.5 item M-R11, decision 355): every lowering line the session's commits added to
+  ``tests/rising_counts.txt`` is listed, with the commit that added it, for the planner chat; a figure lower at HEAD
+  than at the session's base with no such line naming it, or a lowering line taken out, is a FAIL;
 - the usage line (Phase 2.5 item M-R5): among the report's first twelve lines that are not empty there is the
   line ``python tools/usage_report.py --session <name>`` prints, the session's requests, peak context, cached
   re-reads and output by model and effort with its source. The line's being there is checked, not its figures:
@@ -339,6 +342,51 @@ def method_rows(text: str, base: str, ask: Callable[[list[str]], str | None]) ->
     return rows
 
 
+# The counts that only rise (item M-R11): tools/gate_counts.py's file and its two kinds of line, read here without
+# importing that tool, as the usage line's pattern below is (this module is the commit guard's).
+COUNTS_FILE = "tests/rising_counts.txt"
+_COUNT_FIGURE = re.compile(r"^(?P<name>[a-z_]+) (?P<value>\d+)$")
+_COUNT_LOWERED = re.compile(r"^lowered (?P<name>[a-z_]+) from (?P<old>\d+) to (?P<new>\d+): (?P<why>\S.*)$")
+
+
+def read_counts(text: str) -> tuple[dict[str, int], list[str]]:
+    """The figures and the lowering lines of a ``tests/rising_counts.txt``."""
+    figures: dict[str, int] = {}
+    lowered: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if _COUNT_LOWERED.match(line):
+            lowered.append(line)
+        elif (m := _COUNT_FIGURE.match(line)) and m.group("name") not in figures:
+            figures[m.group("name")] = int(m.group("value"))
+    return figures, lowered
+
+
+def lowering_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
+    """Item M-R11: every lowering of the counts since the session's base, listed with its commit for the planner chat;
+    a figure that fell with no lowering line naming it, or a lowering line taken out, fails."""
+    before, after = ask(["git", "show", f"{base}:{COUNTS_FILE}"]), ask(["git", "show", f"HEAD:{COUNTS_FILE}"])
+    if after is None:
+        if before is None:
+            return [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, f"no {COUNTS_FILE} at the base or at HEAD")]
+        return [Row(f"{COUNTS_FILE} at HEAD", False, f"the base {base[:7]} holds it and HEAD does not: the counts that only rise were taken out")]
+    old_figures, old_lowered = read_counts(before or "")
+    figures, lowered = read_counts(after)
+    added = [line for line in lowered if line not in old_lowered]
+    rows: list[Row] = []
+    for line in added:
+        commits = (ask(["git", "log", "--format=%h", "-S", line, f"{base}..HEAD", "--", COUNTS_FILE]) or "").split()
+        rows.append(Row(f"a count lowered since {base[:7]}, listed for the planner chat", True, f"{line} ({'commit `' + commits[-1] + '`' if commits else 'its commit not found'})"))
+    for line in old_lowered:
+        if line not in lowered:
+            rows.append(Row(f"a lowering line of {COUNTS_FILE} kept", False, f"taken out since {base[:7]}: {line}"))
+    for name, was in old_figures.items():
+        now = figures.get(name)
+        if now is not None and now < was and not any((m := _COUNT_LOWERED.match(line)) and m.group("name") == name for line in added):
+            rows.append(Row(f"the figure for {name} lowered since {base[:7]}", False, f"{was} to {now} with no lowering line saying why"))
+    return rows or [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, "none")]
+
+
 USAGE_WITHIN = 12  # the usage line is among this many of a report's first lines that are not empty
 # The line tools/usage_report.py prints for one session (item M-R5). The pattern is kept here, so that this module,
 # which the commit guard imports, does not run another tool's code to have it.
@@ -493,6 +541,7 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
     if session:
         rows += guard_rows(session, ask)
         rows += method_rows(text, session, ask)
+        rows += lowering_rows(session, ask)
     else:
         rows.append(Row("the session's commits", False, "no --base and no earlier hand-off commit found: the invariants guard and the M-entries were not checked"))
     return rows

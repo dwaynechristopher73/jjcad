@@ -220,6 +220,27 @@ def test_every_m_entry_the_session_added_is_named_under_method_changes_with_its_
     assert next(r.detail for r in without if r.claim == "M2 named under Method changes") == "no Method changes section in the report"
 
 
+def test_every_lowering_of_the_counts_since_the_sessions_base_is_listed_and_a_fall_with_no_line_fails():
+    # item M-R11: verify_report.py lists each lowering since the session's base for the planner chat
+    old_line = "lowered ui from 3 to 2: an older test folded into its neighbour"
+    new_line = "lowered unit from 3 to 2: test_three is one of test_two's cases now"
+    at_base = f"unit 3\nui 2\n\n{old_line}\n"
+    at_head = f"unit 2\nui 2\n\n{old_line}\n{new_line}\n"
+    show = ("git", "show", f"{BASE}:tests/rising_counts.txt"), ("git", "show", "HEAD:tests/rising_counts.txt")
+    found = ("git", "log", "--format=%h", "-S", new_line, f"{BASE}..HEAD", "--", "tests/rising_counts.txt")
+    rows = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: at_head, found: "abc1234\n"}))
+    assert [r for r in rows if "lower" in r.claim] == [
+        verify_report.Row(f"a count lowered since {BASE[:7]}, listed for the planner chat", True, f"{new_line} (commit `abc1234`)")
+    ], verify_report.table(rows)
+    silent = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: "unit 1\nui 2\n\n"}))
+    assert [(r.claim, r.detail) for r in failed(silent)] == [
+        ("a lowering line of tests/rising_counts.txt kept", f"taken out since {BASE[:7]}: {old_line}"),
+        (f"the figure for unit lowered since {BASE[:7]}", "3 to 1 with no lowering line saying why"),
+    ], verify_report.table(silent)
+    none = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: at_base}))
+    assert [(r.claim, r.ok, r.detail) for r in none if "lower" in r.claim] == [(f"the counts lowered since {BASE[:7]} (item M-R11)", True, "none")]
+
+
 def test_the_sessions_base_is_the_last_session_hand_off_subject_before_head_and_no_base_is_a_failed_row():
     """A subject that only mentions a hand-off (a step 0 filling the last hand-off's row) is skipped, and so is HEAD
     when HEAD is itself the hand-off commit; the body is never read."""

@@ -6,7 +6,9 @@
                                                                 (decision 54) and a second item in progress at once
     python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT]
                                                                 passed, with its commits, the `gate.py full` record of
-                                                                HEAD's tree (and the `screen` record, if any) and the verdicts
+                                                                HEAD's tree (and the `screen` record, if any) and the verdicts;
+                                                                the full record's counts written into
+                                                                tests/rising_counts.txt where they rose (item M-R11)
     python tools/items.py block ID --question TEXT --option TEXT [--option TEXT ...]
                                                                 blocked on a new queue entry, the first option the
                                                                 recommendation; refuses a fourth blocked item
@@ -344,7 +346,21 @@ def gate_entry(repo: Path, runner: Runner) -> dict:
         if level in levels:
             entry = levels[level]
             out[level] = {"count": entry["count"], "seconds": entry["seconds"], "head": entry["head"][:7], "date": entry["date"]}
+    if isinstance(levels["full"].get("counts"), dict):
+        out["counts"] = levels["full"]["counts"]  # what the full level measured (tools/gate_counts.py, item M-R11)
     return out
+
+
+def raise_counts(repo: Path, measured: dict | None) -> list[str]:
+    """Item M-R11: each figure of ``tests/rising_counts.txt`` the full gate's measured counts rose past, written up to
+    them (never down; the file rides with the next commit)."""
+    if not measured:
+        return []
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gate_counts
+
+    rose = gate_counts.rise(repo, measured)
+    return [f"the counts that only rise, written in {gate_counts.COUNTS_FILE}: " + ", ".join(rose)] if rose else []
 
 
 def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explore: str | None, runner: Runner = run) -> list[str]:
@@ -376,10 +392,12 @@ def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explor
     if fix:
         item["fixed"] = now()[:10]
     check_unlocked(repo)
+    counts = gate.pop("counts", None)
     save(repo, data)
+    rose = raise_counts(repo, counts)
     full = gate["full"]
     record(repo, [f"- {now()} pass {item_id}: {'fix ' if fix else ''}{', '.join(short)}; full {full['count']} passed in {full['seconds']} s at {full['head']}; reviewer: {cell(reviewer)}"])
-    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s"]
+    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", *rose]
 
 
 def cmd_block(repo: Path, item_id: str, question: str, options: list[str]) -> list[str]:

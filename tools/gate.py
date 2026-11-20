@@ -32,6 +32,11 @@ minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its ne
 Every pytest run of full, screen and a code change's quick prints pytest's report of its 20 slowest phases and keeps each
 test's set-up, call and teardown seconds in ``.gate/durations/`` (``tools/gate_durations.py``, item M-R8, decision 326):
 where the time goes. A docs-only quick's one KB test keeps none.
+
+Full, screen and a code change's quick first measure the counts that only rise (``tools/gate_counts.py``, item M-R11,
+decision 355): the tests each suite collects and the goldens, against ``tests/rising_counts.txt``. A count under its
+figure, or a figure lowered with no line saying why, fails the level before its tests run; the full level's record keeps
+the counts it measured, which ``tools/items.py pass`` writes into the file where they rose.
 """
 
 from __future__ import annotations
@@ -357,9 +362,35 @@ def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: 
         stream.write(json.dumps(entry) + "\n")
 
 
-def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str], waited: float = 0.0) -> int:
+def count_check(repo: Path, base: str) -> tuple[bool, list[str], dict | None]:
+    """The counts that only rise (item M-R11): (passed, the lines to print, the counts measured or None). A tree with no
+    ``tests/rising_counts.txt`` whose base has none either (a made repository) is not measured."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gate_counts
+
+    if not (repo / gate_counts.COUNTS_FILE).is_file() and gate_counts.base_text(repo, base) is None:
+        return True, [f"counts: no {gate_counts.COUNTS_FILE} here or at the base: nothing compared"], None
+    try:
+        measured = gate_counts.measure(repo)
+    except gate_counts.CountError as exc:
+        return False, [f"counts: {exc}"], None
+    ok, lines = gate_counts.check(repo, base, measured)
+    return ok, lines, measured
+
+
+def counts_failed(repo: Path, level: str, notes: list[str], waited: float = 0.0) -> int:
+    """A level stopped by its count check, before its tests ran: no record, the run logged."""
+    for note in notes:
+        print(note)
+    print(f"{level}: FAILED (the counts that only rise, tools/gate_counts.py): the tests were not run; no record written.")
+    log_run(repo, level, False, 0, 0.0, "the counts that only rise", waited)
+    return 1
+
+
+def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str], waited: float = 0.0,
+           extra: dict | None = None) -> int:
     """Print the level's result and write its record when it passed on an unchanged tree; log the run either way, with
-    the seconds it spent on the idle-input wait."""
+    the seconds it spent on the idle-input wait. ``extra`` goes into the record's entry (the full level's counts)."""
     count, seconds = counted(outcomes)
     for note in notes:
         print(note)
@@ -373,7 +404,8 @@ def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome]
         print(f"{level}: FAILED ({failed}): no record written.")
         log_run(repo, level, False, count, seconds, failed, waited)
         return 1
-    entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(), "date": datetime.now().isoformat(timespec="seconds")}
+    entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(),
+             "date": datetime.now().isoformat(timespec="seconds"), **(extra or {})}
     path = write_record(repo, tree, level, entry)
     log_run(repo, level, True, count, seconds, waited=waited)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
@@ -430,6 +462,10 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     tree = tree_id(repo)
     outcomes: list[Outcome] = []
     notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}", *(cut_notes or [])]
+    counts_ok, count_lines, _measured = count_check(repo, base)
+    notes += count_lines
+    if not counts_ok:
+        return counts_failed(repo, "quick", notes)
     changed_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file()]
     smoke = smoke_tests(repo)
     files = sorted(set(reached) | set(changed_tests))
@@ -500,6 +536,9 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
     base = base_of(repo)
     tree = tree_id(repo)
     with desktop(f"gate.py {level}"), run_lock(repo, level):
+        counts_ok, count_lines, measured = count_check(repo, base)
+        if not counts_ok:
+            return counts_failed(repo, level, count_lines)
         env, log = traced_env(repo, extra_env)
         waited = wait(repo)
         before = pointer()
@@ -511,12 +550,12 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         plugins += keep_durations(repo, level, env, kept_note)
         outcome = runner(repo, [*args, *plugins, REPORT], env)
         after = pointer()
-        notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
+        notes = [f"{level}: {outcome.summary}", *count_lines, *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
                  f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}"),
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited)
+        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None)
 
 
 def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
