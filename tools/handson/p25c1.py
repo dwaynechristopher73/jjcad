@@ -499,17 +499,25 @@ def bbox_of(image, predicate, pad: int = 0) -> tuple[int, int, int, int] | None:
     return (max(0, min(xs) - pad), max(0, min(ys) - pad), min(image.width, max(xs) + 1 + pad), min(image.height, max(ys) + 1 + pad))
 
 
-def agreement(a, b, box, predicate) -> tuple[float, int, int]:
-    """Inside ``box``: the share of pixels where ``predicate`` gives the same answer in both images, and its count in each."""
+CUBE_CORNER = (160, 150)  # the canvas's top right corner the ViewCube and its axes take, left out of both views
+BAR_STRIP = 60  # the canvas's foot, where the navigation bar's light icons read as the model's grey-blue
+
+
+def clear_of_cube(image):
+    """``image`` (a canvas's size) with its top right corner and its foot painted black: the window's ViewCube and
+    navigation bar are the window's, not the scene's, and their faces and icons read as the model's grey-blue."""
+    out = image.copy()
+    out.paste((0, 0, 0), (image.width - CUBE_CORNER[0], 0, image.width, CUBE_CORNER[1]))
+    out.paste((0, 0, 0), (0, image.height - BAR_STRIP, image.width, image.height))
+    return out
+
+
+def framed(box, zoom: float, reserve: float, width: int, height: int) -> tuple[float, float, float, float]:
+    """``box`` (x0, y0, x1, y1) of a view fitted with no reserve, where the window's fit puts it: zoomed by ``zoom``
+    about the canvas's centre and panned up half the ``reserve`` (``Scene._keep_clear``)."""
+    cx, cy = width / 2, height / 2
     x0, y0, x1, y1 = box
-    same = in_a = in_b = 0
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            pa, pb = predicate(a.getpixel((x, y))), predicate(b.getpixel((x, y)))
-            same += pa == pb
-            in_a += pa
-            in_b += pb
-    return same / max(1, (x1 - x0) * (y1 - y0)), in_a, in_b
+    return (cx + zoom * (x0 - cx), cy + zoom * (y0 - cy) - reserve / 2, cx + zoom * (x1 - cx), cy + zoom * (y1 - cy) - reserve / 2)
 
 
 def step_6(run: Run) -> None:
@@ -593,7 +601,8 @@ def step_6(run: Run) -> None:
         r,
         "step_06_window",
         "The same design opened in the window: the canvas shows the box on the right and the line on the left as the server's picture has them, "
-        "framed alike; the title reads step_06_mcp.jjcad; the Browser and the timeline hold Sketch1 and Box1.",
+        "a little smaller and higher (the window's Fit keeps the navigation bar's strip clear; the picture has no bar); the ViewCube at the top "
+        "right; the title reads step_06_mcp.jjcad; the Browser holds Body1 and Sketch1.",
         settle=0.6,
         mask_status_message=True,
     )
@@ -614,15 +623,26 @@ def step_6(run: Run) -> None:
     at = (top[0] - cx, top[1] - cy)
     seen, drawn = view.getpixel(at), picture.getpixel(at)
     r.check(is_model(seen) and near(seen, drawn), f"the box's top face is at the same place in both, the same colour (the window {seen}, the picture {drawn} at {at})")
-    model_box = bbox_of(picture, is_model, pad=8)
-    line_box = bbox_of(picture, is_sketch_blue, pad=8)
-    if model_box is None or line_box is None:
-        r.check(False, f"the picture shows the box ({model_box}) and the line ({line_box})")
+    # The window's Fit keeps the navigation bar's strip clear (Scene._keep_clear: zoomed by (h - r) / h about the
+    # canvas's centre, then panned up r / 2); the picture has no bar, so it is fitted with none. The box gives the
+    # zoom; the same transform must then put the line where the window draws it, and r must be the bar's strip.
+    picture_box, window_box = bbox_of(clear_of_cube(picture), is_model), bbox_of(clear_of_cube(view), is_model)
+    picture_line, window_line = bbox_of(clear_of_cube(picture), is_sketch_blue), bbox_of(clear_of_cube(view), is_sketch_blue)
+    if None in (picture_box, window_box, picture_line, window_line):
+        r.check(False, f"both views show the box ({picture_box}, {window_box}) and the line ({picture_line}, {window_line})")
         return
-    share, in_picture, in_window = agreement(picture, view, model_box, is_model)
-    r.check(share >= 0.95, f"the box is framed alike: {share:.3f} of the pixels round it agree on being the box (picture {in_picture}, window {in_window}, in {model_box})")
-    _share, blue_picture, blue_window = agreement(picture, view, line_box, is_sketch_blue)
-    r.check(blue_picture > 40 and abs(blue_window - blue_picture) <= 0.35 * blue_picture, f"the line is drawn where the picture has it ({blue_window} sketch-blue pixels in the window, {blue_picture} in the picture, in {line_box})")
+    zoom = (window_box[2] - window_box[0]) / (picture_box[2] - picture_box[0])
+    reserve = ch * (1 - zoom)
+    navbar = run.app.read().get("navbar")  # the bar's own rectangle; the window keeps its height and a margin each side clear
+    strip = navbar[3] + 2 * (cy + ch - navbar[1] - navbar[3]) if navbar else None
+    r.check(
+        strip is not None and abs(reserve - strip) <= 3,
+        f"the window's framing is the picture's kept clear of the navigation bar: zoom {zoom:.3f}, a strip of {reserve:.1f} px (the bar's height and its margins: {strip})",
+    )
+    moved = [round(v) for v in framed(picture_box, zoom, reserve, cw, ch)]
+    r.check(all(abs(a - b) <= 4 for a, b in zip(moved, window_box)), f"the box is where that framing puts it (the picture's {picture_box} moved to {moved}; the window's {window_box})")
+    moved = [round(v) for v in framed(picture_line, zoom, reserve, cw, ch)]
+    r.check(all(abs(a - b) <= 4 for a, b in zip(moved, window_line)), f"the line is where that framing puts it (the picture's {picture_line} moved to {moved}; the window's {window_line})")
     r.note(
         "Item E8: the bundled MCP add-on (jjcad/plugins/mcp) serves a design with no window over stdio; the screenshot draws through the viewer's "
         "own Scene into a framebuffer object on a hidden native window's context (jjcad/plugins/mcp/screenshot.py). tests/unit/test_mcp_server.py "
