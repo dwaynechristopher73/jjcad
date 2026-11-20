@@ -98,7 +98,7 @@ def test_show_dimensions_refused_from_the_browsers_menu_says_why_on_the_status_b
     menu = browser.context_menu
     qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
     assert menu.actions()[1].text() == "Show Dimensions"
-    del session.document.features[:]  # the sketch goes while its menu is open: the command has nothing to act on
+    assert session.execute("feature.delete", {"name": "Sketch1"}).ok  # the sketch goes while its menu is open: the command has nothing to act on
     quiet = grab(window, window.statusBar())
     qtbot.mouseClick(menu, LEFT, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(menu.actions()[1]).center())
     settle(qtbot, canvas, 2)

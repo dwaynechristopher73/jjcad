@@ -18,7 +18,7 @@ from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOOR = 673  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared), 489 at item E5f's first part (Insert and Export typed, add_box typed, a new design replayed from its start), 589 with the shared setups typed, 676 with the tests' own setups typed and a sketch an undo takes away left by the undo itself (item E5f's end, S106 and S107), 673 with the three spike-scale timing tests' setups put back after run 943 (S112)
+FLOOR = 745  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared), 489 at item E5f's first part (Insert and Export typed, add_box typed, a new design replayed from its start), 589 with the shared setups typed, 676 with the tests' own setups typed and a sketch an undo takes away left by the undo itself (item E5f's end, S106 and S107), 673 with the three spike-scale timing tests' setups put back after run 943 (S112), 745 at item E21 (a save or an export passed over, a design opened, imported or handed in set up as it began)
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ def test_a_record_that_holds_a_step_made_outside_execute_is_counted_not_compared
 
 def test_each_group_a_replay_cannot_compare_has_its_reason_and_a_count_that_may_only_fall(session):
     # decision 347: the UI tests a replay cannot compare are counted by group, each with its reason; a count may only fall
-    assert set(replay_parity.GROUPS) == {"no session", "file", "start", "untyped", "save"}
+    assert set(replay_parity.GROUPS) == {"no session", "file", "start", "untyped"}
     for why, (most, reason) in replay_parity.GROUPS.items():
         assert most >= 0 and reason.endswith(".") and len(reason.split()) >= 4, why
     most = replay_parity.GROUPS["no session"][0]
@@ -96,21 +96,71 @@ def test_each_group_a_replay_cannot_compare_has_its_reason_and_a_count_that_may_
     replay_parity.summary()  # the run's report holds each group with its count, its recorded count and its reason
     groups = json.loads(replay_parity.REPORT.read_text(encoding="utf-8"))["groups"]
     assert groups["no session"] == {"count": most + 1, "at most": most, "reason": "it has no session."}, groups
-    assert groups["save"]["count"] == 0 and groups["save"]["at most"] == replay_parity.GROUPS["save"][0], groups
+    assert groups["file"]["count"] == 0 and groups["file"]["at most"] == replay_parity.GROUPS["file"][0], groups
 
 
-def test_a_test_that_calls_save_directly_is_counted_in_its_own_group(session, tmp_path):
-    # decision 347's groups: a save made outside execute (Session.save called directly) apart from the untyped list's tests
+def test_a_command_that_writes_a_file_and_changes_no_design_is_passed_over_and_the_rest_compared(session, tmp_path):
+    # item E21: an export between two edits and a save made outside execute (Session.save called directly) are passed
+    # over; the design's path and its changed mark, which the save set and a replay that writes no file cannot, are left out
     mark = replay_parity.begin(session)
-    assert session.execute("solid.box", {"length": 5}).ok
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
+    assert session.execute("sketch.export_dxf", {"sketch": "Sketch1", "path": str(tmp_path / "between.dxf")}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 10.0]}, {"at": [20.0, 15.0]}]}).ok
     session.save(tmp_path / "saved.jjcad")
-    assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_saves", known=set()) == "save"
+    assert (tmp_path / "between.dxf").is_file() and session.document.path and not session.dirty
+    assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_exports_and_saves", known=set()) == "compared"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["between.dxf", "saved.jjcad"], "the replay wrote a file"
     both = Session(session.registry)  # a save and a step pushed by hand: the step made outside execute decides the group
     mark = replay_parity.begin(both)
     both.push(AddFeature(both.document, BoxFeature("Box1", {"length": 5, "width": 5, "height": 5})))
     both.save(tmp_path / "both.jjcad")
     assert replay_parity.end(both, mark, "tests/ui/test_x.py::test_both", known=set()) == "untyped"
-    assert replay_parity.not_compared == {"tests/ui/test_x.py::test_saves": "save", "tests/ui/test_x.py::test_both": "untyped"}
+    assert replay_parity.not_compared == {"tests/ui/test_x.py::test_both": "untyped"}
+    # the path and the mark are left out only where the record writes a file: elsewhere a forgotten mark still fails
+    forgot = Session(session.registry)
+    mark = replay_parity.begin(forgot)
+    assert forgot.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    forgot.dirty = False
+    with pytest.raises(replay_parity.ParityError, match=r"they differ at: \['document/modified'\]"):
+        replay_parity.end(forgot, mark, "tests/ui/test_x.py::test_forgot", known=set())
+
+
+def test_a_design_opened_from_a_file_is_set_up_again_by_opening_that_file(session, tmp_path):
+    # item E21: a design opened from a file before the test, and one opened during it, each start from their file
+    assert session.execute("solid.box", {"length": 12}).ok
+    path = session.save(tmp_path / "opened.jjcad")
+    opened = Session(session.registry)
+    opened.open(path)
+    mark = replay_parity.begin(opened)
+    assert opened.execute("solid.box", {"length": 5}).ok
+    assert replay_parity.end(opened, mark, "tests/ui/test_x.py::test_opened_before", known=set()) == "compared"
+    during = Session(session.registry)
+    mark = replay_parity.begin(during)
+    assert during.execute("parameters.set", {"name": "L", "expression": "4"}).ok  # on the design the test began with
+    during.open(path)
+    assert during.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    assert replay_parity.end(during, mark, "tests/ui/test_x.py::test_opened_during", known=set()) == "compared"
+    assert replay_parity.not_compared == {}, replay_parity.not_compared
+
+
+def test_a_design_handed_in_during_the_test_starts_from_its_form_as_it_was_handed_in(session):
+    # item E21: a design given to the session during the test (set_document) is set up again as it began, so a change
+    # made to it afterwards with no line in the record still fails the test
+    handed = Session(session.registry)
+    mark = replay_parity.begin(handed)
+    document = Document()
+    document.parameters["W"] = {"expr": "7", "value": 7.0, "unit": "mm", "comment": ""}
+    handed.set_document(document)
+    assert handed.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    assert replay_parity.end(handed, mark, "tests/ui/test_x.py::test_handed_in", known=set()) == "compared"
+    by_hand = Session(session.registry)
+    mark = replay_parity.begin(by_hand)
+    by_hand.set_document(Document())
+    assert by_hand.execute("parameters.set", {"name": "R", "expression": "3"}).ok
+    by_hand.document.parameters["L"] = {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}  # by hand: no step, no line
+    with pytest.raises(replay_parity.ParityError, match=r"Only the window has: \['document/parameters/L'\]"):
+        replay_parity.end(by_hand, mark, "tests/ui/test_x.py::test_handed_in_by_hand", known=set())
 
 
 def test_a_design_changed_with_no_line_in_the_record_fails_the_test_and_names_the_place(session):
