@@ -310,7 +310,8 @@ def test_the_app_s_launch_comes_after_the_idle_input_wait(scripts, monkeypatch):
     """The real ``App``: its window takes the front, so a run that has not waited yet waits before the launch, and a run
     under way waits there while ``.gate/dwayne-here`` is there; with nobody at the PC a later launch is not held."""
     driver, apps = scripts.driver, []
-    monkeypatch.setattr(driver.subprocess, "Popen", lambda *args, **kwargs: scripts.events.append(("launch",)) or types.SimpleNamespace(pid=1))
+    # the launch's own seam: the app starts through tied.launch, its life tied to the script's (decision 364)
+    monkeypatch.setattr(driver.tied, "launch", lambda *args, **kwargs: scripts.events.append(("launch",)) or types.SimpleNamespace(pid=1))
     try:
         apps.append(driver.App(["--sample"], "sample"))
         assert scripts.events == [("wait",), ("launch",)], scripts.events

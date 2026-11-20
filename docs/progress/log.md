@@ -1567,3 +1567,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-19 23:12 gate full: passed, 3532 passed in 1193.55 s, 19.9 min (run 20261119-231207484610-11032)
 - 2026-11-19 19:23 nightly 2026-11-19 (night 20261119-192038): property, the deep profile: 4 passed in 168.22s (0:02:48) (passed, 169.4 s); 0 defect(s)
 - 2026-11-19 23:12 pass E6b: 10d9177, bfbb83e, 3bdb065, 145b8f5, 408c065, 42c2c72; full 3532 passed in 1193.55 s at a76ddd9; reviewer: Three rounds. Round 1 on d8061c5..3bdb065: 1 blocker (decision 342's other create operations: the 3-Point Rectangle and the polygons) and 6 majors (a dragged copy's code, Extend to a corner's holds, joins and untested branches, a wrong tolerance answer, p2c6 step 15's view and check), fixed test first in 145b8f5; major 7 (each refusal function's sentence held by a test) answered in S138, for E23; notes taken or answered (S138). Round 2 on the blocker's fix: 1 blocker (the Ellipse's half-axes), fixed test first in 408c065 (S139). Round 3 on that fix: PASS, note 3 taken in 42c2c72 (S140).
+- 2026-11-19 23:45 gate full: passed, 3532 passed in 1194.72 s, 20.0 min (run 20261119-234518107419-42720)
+- 2026-11-19 23:47 gate quick: passed, 13 passed in 14.73 s, 0.3 min (run 20261119-234755205901-18536)
+- 2026-11-20 04:40 gate quick: passed, 13 passed in 11.64 s, 0.3 min (run 20261120-044003793595-36516)
+- 2026-11-20 04:41 gate quick: passed, 13 passed in 11.54 s, 0.3 min (run 20261120-044159482006-26068)
+- 2026-11-20 04:42 method M20 (session PP22, ab1ea52): Before: the item routine's mutation step (.claude/skills/item-done/SKILL.md, step 2a) ran within the step's time budget and put the figure in the report over ab

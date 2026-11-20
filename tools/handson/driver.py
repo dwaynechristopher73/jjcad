@@ -39,7 +39,7 @@ import pyautogui
 from PIL import Image, ImageChops
 
 import idle_input  # tools/idle_input.py: tools/ is on the path, as for the handson package
-from handson import report, state_file
+from handson import report, state_file, tied
 
 REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
 OUT_ROOT = REPO / "handson_out"
@@ -607,7 +607,8 @@ class App:
             (self.data_dir / "preferences.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
         pause_for_dwayne(f"the {tag} app's launch")  # its window takes the front: the run's start wait comes first (decision 215)
-        self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
+        # Its life tied to the script's (decision 364): a script that dies takes the app and its processes with it.
+        self.proc = tied.launch([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         self.rects: dict = {}
         self.guarded_pid = 0  # the app's window process once start_input has switched the input guard on
 
@@ -775,6 +776,7 @@ class App:
                 self.proc.wait(timeout=10)
             except Exception:  # noqa: BLE001
                 self.end()
+        tied.release(self.proc)  # the app is closed: any process of it still running ends with its job (decision 364)
         shutil.rmtree(self.data_dir, ignore_errors=True)
 
     def end(self) -> None:
