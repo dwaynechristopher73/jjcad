@@ -112,6 +112,19 @@ def test_the_region_splits_node_grid_keeps_its_cells_so_a_tie_goes_as_before():
     assert nodes.get((1e308, 0.0)) == 2  # a point far out has a cell too
 
 
+def test_a_scale_factor_that_takes_the_geometry_past_a_float_is_refused_in_words(registry):
+    """Item E23's round 1: a factor that would write infinity into the design is refused before the scale. The line
+    lies 1e90 mm out and the point is its own start, so the selection's own numbers decide (the point's alone do not:
+    the mutation step's survivor at the number reader)."""
+    session = Session(registry)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [1e90, 0.0]}, {"at": [2e90, 0.0]}]}).ok
+    assert session.execute("sketch.point", {"points": [{"at": [0.0, 0.0]}]}).ok
+    refused = session.execute("sketch.scale", {"items": ["L1"], "point": "P1", "factor": 1e250})
+    assert not refused.ok and refused.error.code == "sketch.scale.invalid", refused.error
+    assert refused.error.message == "The scale factor takes the geometry beyond the numbers a sketch can hold"
+
+
 @pytest.mark.parametrize("fmt", ["path", "handle"])
 def test_a_nul_in_a_path_or_a_handle_is_refused_by_the_validator(fmt):
     field = {"type": "string", "format": fmt, "kinds": ["line"]} if fmt == "handle" else {"type": "string", "format": fmt}
