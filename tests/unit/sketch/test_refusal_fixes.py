@@ -9,11 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from jjcad.core.errors import CATALOGUE, code_of, fixes_of
+from jjcad.core.errors import CATALOGUE, Fix, carry, code_of, error_of, fixes_of, said, worded_error
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.core.sketch import Sketch, mirror, modify, move, scale
+from jjcad.core.sketch.model import SketchError
+from jjcad.core.state import state_dump
 from jjcad.core.units import Unit
 from jjcad.plugins.viewer.grid_settings import major_refusal
 
@@ -135,7 +137,34 @@ def test_extend_to_a_corner_refuses_parallel_lines_and_lines_that_meet(session):
     run(session, "sketch.create", {"plane": "XY"})
     a, b = line(session, (0.0, 0.0), (10.0, 0.0)), line(session, (0.0, 5.0), (10.0, 5.0))
     refused = session.execute("sketch.extend", {"curve": a, "end": "end", "to": b})
-    assert refused.error.code == "sketch.pick.invalid" and "parallel" in refused.error.message, refused.error
+    assert refused.error.code == "sketch.pick.invalid" and refused.error.message == "The lines are parallel, so they have no corner to extend to", refused.error
+    c, d = line(session, (40.0, 0.0), (50.0, 0.0)), line(session, (40.0, 0.0), (40.0, 10.0))  # they start at their corner
+    refused = session.execute("sketch.extend", {"curve": c, "end": "start", "to": d})
+    assert refused.error.code == "sketch.pick.invalid" and refused.error.message == "The lines already meet", refused.error
+
+
+def test_extend_to_a_corner_takes_slanted_lines_there_says_what_it_did_and_removes_their_lengths(session):
+    """The corner of a slanted line and a vertical one that both stop short of it: each goes on to it (the vertical
+    one by its end), their length dimensions go, and the words name both lines and both dimensions; one undo step."""
+    run(session, "sketch.create", {"plane": "XY"})
+    a, b = line(session, (0.0, 0.0), (10.0, 5.0)), line(session, (30.0, -10.0), (30.0, -5.0))
+    for ref in (a, b):
+        run(session, "sketch.dimension", {"type": "distance", "refs": [f"{ref}.start", f"{ref}.end"]})
+    done = run(session, "sketch.extend", {"curve": a, "end": "end", "to": b})
+    assert done["message"] == "Extended the first line and the second line to the corner; removed d1 (11.18 mm) and d2 (5 mm)", done["message"]
+    lines = session.active_sketch.sketch.entities
+    assert lines[a].end == pytest.approx((30.0, 15.0)) and lines[b].end == pytest.approx((30.0, 15.0)) and lines[b].start == pytest.approx((30.0, -10.0))
+    assert state_dump(session)["undo"]["labels"][-1] == "Extend (Sketch1)"
+
+
+def test_a_refusal_kept_as_text_keeps_its_code_and_fix_and_an_unknown_code_is_refused():
+    fix = Fix("sketch.extend", {"curve": "L1", "end": "end", "to": "L2"}, "extend both lines to their corner")
+    words = said("The lines do not meet", "sketch.fillet.apart", ids=["L1"], fixes=[fix])
+    error = error_of(carry(SketchError(words), words))
+    assert (error.code, error.message, error.ids, error.fixes, error.detail) == ("sketch.fillet.apart", "The lines do not meet", ("L1",), (fix,), "")
+    assert worded_error(error) == "The lines do not meet" and fixes_of(worded_error(error)) == (fix,)
+    with pytest.raises(ValueError, match=r"^'sketch\.nothing' is not a code of the error catalogue$"):
+        said("words", "sketch.nothing")
 
 
 def test_a_conflicting_constraint_offers_to_delete_the_one_it_conflicts_with(session):
