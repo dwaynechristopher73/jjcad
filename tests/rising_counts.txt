@@ -6,9 +6,12 @@
 # one falls under its figure.
 #
 # A figure is raised only by tools/items.py pass, from the full gate's measured counts, never by hand: a figure above
-# the measured count fails the level. A commit may lower a figure only with a line below saying why, read against this
-# file at the change's base (python tools/gate_counts.py lower <figure> --why "..." writes both); a lowering line is
-# never taken out, and tools/verify_report.py lists each one made since the session's base for the planner chat.
+# the measured count fails the level. A commit may lower a figure only with a line below saying why. The change is read
+# in order from its base (the branch's last pushed commit): each commit since, then the working tree, against the one
+# before, each starting from the figure before it raised to the count a full gate kept for that tree, so a count under
+# a full gate's count needs its line even where the figure never moved (python tools/gate_counts.py lower <figure>
+# --why "..." writes the figure and the line); a lowering line is never taken out, and tools/verify_report.py lists each
+# one made since the session's base for the planner chat.
 #
 # The first figures are session PP22's hand-off's (fbf302b): its full gate's 3700 tests (headless 2918, ui 782, of
 # which the hosted run 985 deselects 18), 18 test goldens and 712 hands-on goldens.

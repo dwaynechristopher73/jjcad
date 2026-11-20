@@ -235,6 +235,39 @@ def test_two_lowerings_before_a_push_chain_from_the_base_and_lower_writes_the_se
     )
 
 
+def quick_from(repo: Path, base: str, runner: FakeRunner) -> int:
+    return gate.quick(repo, base=base, runner=runner, select=lambda repo, changed: [], wait=lambda repo: 0.0, desktop=lambda purpose: nullcontext())
+
+
+def test_a_lowering_in_an_unpushed_commit_then_a_pass_s_rise_passes_and_taking_its_line_out_fails(repo, capsys):
+    # the review's round 2, major 2: the change is read in order (the base, each commit since, the working tree), so a
+    # lowering made in a commit not yet pushed stays explained after a later rise
+    start = git(repo, "rev-parse", "HEAD")
+    edit(repo, "tests/unit/test_sizes.py", TWO)
+    first = gate_counts.lower(repo, "unit", "test_three is one of test_two's cases", gate_counts.measure(repo), start)
+    commit(repo, "the lowering, not pushed")
+    edit(repo, "tests/unit/test_sizes.py", FOUR)
+    commit(repo, "two tests added")
+    assert traced(gate.full, repo, FakeRunner()) == 0, capsys.readouterr().out
+    counts = gate.read_record(repo, gate.tree_id(repo))["levels"]["full"]["counts"]
+    assert load("items").raise_counts(repo, counts) == ["the counts that only rise, written in tests/rising_counts.txt: unit 2 to 4"]
+    runner = FakeRunner()
+    assert quick_from(repo, start, runner) == 0, capsys.readouterr().out
+    edit(repo, COUNTS, (repo / COUNTS).read_text(encoding="utf-8").replace(first + "\n", ""))
+    assert quick_from(repo, start, runner) == 1
+    assert f"a lowering line was taken out of tests/rising_counts.txt: {first}" in capsys.readouterr().out
+
+
+def test_a_collection_that_runs_past_its_time_fails_the_level_with_a_sentence(repo, capsys, monkeypatch):
+    # the review's round 2, major 3: the timeout taken in round 1, tested
+    monkeypatch.setattr(gate_counts, "COLLECT_TIMEOUT", 0.01)
+    edit(repo, "tests/unit/test_sizes.py", THREE + "# a comment\n")
+    runner = FakeRunner()
+    assert quick(repo, runner) == 1
+    assert "the collection of tests/ ran past 0.01 s, so the counts could not be measured" in capsys.readouterr().out
+    assert runner.calls == [], "the tests ran though the counts could not be measured"
+
+
 def test_a_collection_that_fails_fails_the_level_before_its_tests(repo, capsys):
     edit(repo, "tests/unit/test_broken.py", "import a_module_that_is_not_there\n\n\ndef test_x():\n    assert True\n")
     runner = FakeRunner()
@@ -250,6 +283,14 @@ def test_a_byte_order_mark_and_mixed_line_ends_are_read_and_kept_as_written(repo
     assert ok, lines
     assert gate_counts.rise(repo, {**MEASURED, "unit": 4, "ui": 5}) == ["unit 3 to 4", "ui 2 to 5"]
     assert (repo / COUNTS).read_bytes() == text.replace("unit 3", "unit 4").replace("ui 2", "ui 5").encode("utf-8")
+    (repo / COUNTS).write_bytes(text.encode("utf-8"))
+    line = gate_counts.lower(repo, "ui", "two ui tests folded into one", {**MEASURED, "ui": 1}, "HEAD")
+    assert (repo / COUNTS).read_bytes() == (text.replace("ui 2", "ui 1") + line + "\r\n").encode("utf-8"), "lower lost the mark or the line end"
+    commit(repo, "the lowering")
+    gate.write_record(repo, git(repo, "rev-parse", "HEAD^{tree}"), "full", {"counts": {**MEASURED, "ui": 2}})  # a full gate counted 2 again
+    assert gate_counts.rise(repo, {"ui": 2}) == ["ui 1 to 2"]
+    with pytest.raises(gate_counts.CountError, match="in the file already"):  # the same words for the same numbers again
+        gate_counts.lower(repo, "ui", "two ui tests folded into one", {**MEASURED, "ui": 1}, "HEAD")
 
 
 def test_the_committed_file_holds_every_figure_and_reads_clean():

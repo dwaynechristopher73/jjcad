@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -139,6 +140,24 @@ def test_pass_writes_the_full_gates_counts_into_the_rising_counts_where_they_ros
     assert out[1:] == ["the counts that only rise, written in tests/rising_counts.txt: unit 10 to 12"], out
     assert counts.read_bytes() == b"# the counts\r\nunit 12\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n"
     assert "counts" not in status_of(repo, "I1")["gate"], "the counts were copied into items.json"
+
+
+def test_a_counts_file_that_cannot_be_written_leaves_the_item_in_progress(tmp_path):
+    # the M-R11 review's round 2, major 3: the rise is written before the pass is saved
+    repo = make_repo(tmp_path)
+    full_record(repo, 30, 9.5, counts={"unit": 12})
+    counts = repo / "tests" / "rising_counts.txt"
+    counts.parent.mkdir(parents=True)
+    counts.write_text("unit 10\n", encoding="utf-8")
+    items.cmd_start(repo, "I1", "B")
+    os.chmod(counts, stat.S_IREAD)
+    try:
+        with pytest.raises(items.ItemsError, match="could not be written"):
+            items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    finally:
+        os.chmod(counts, stat.S_IREAD | stat.S_IWRITE)
+    assert status_of(repo, "I1")["status"] == "in-progress"
+    assert counts.read_text(encoding="utf-8") == "unit 10\n"
 
 
 def test_pass_refuses_an_item_with_no_full_gate_record_of_heads_tree(tmp_path):

@@ -220,26 +220,39 @@ def test_every_m_entry_the_session_added_is_named_under_method_changes_with_its_
     assert next(r.detail for r in without if r.claim == "M2 named under Method changes") == "no Method changes section in the report"
 
 
-def test_every_lowering_of_the_counts_since_the_sessions_base_is_listed_and_a_fall_with_no_line_fails():
-    # item M-R11: verify_report.py lists each lowering since the session's base for the planner chat
+def test_every_lowering_of_the_counts_since_the_sessions_base_is_listed_with_its_commit_and_a_fall_with_no_line_fails():
+    # item M-R11: verify_report.py lists each lowering since the session's base for the planner chat; each commit is read
+    # against its parent, in order (the review's round 2, major 1: a lowering and a smaller rise after it is no fall)
     old_line = "lowered ui from 3 to 2: an older test folded into its neighbour"
     new_line = "lowered unit from 3 to 2: test_three is one of test_two's cases now"
     at_base = f"unit 3\nui 2\n\n{old_line}\n"
     at_head = f"unit 2\nui 2\n\n{old_line}\n{new_line}\n"
-    show = ("git", "show", f"{BASE}:tests/rising_counts.txt"), ("git", "show", "HEAD:tests/rising_counts.txt")
-    found = ("git", "log", "--format=%h", "-S", new_line, f"{BASE}..HEAD", "--", "tests/rising_counts.txt")
-    rows = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: at_head, found: "abc1234\n"}))
+
+    def show(rev, text):
+        return {("git", "show", f"{rev}:tests/rising_counts.txt"): text}
+
+    rows = verify_report.verify(GOOD, runner=Recorded({**show(f"{ITEM}^", at_base), **show(ITEM, at_head)}))
     assert [r for r in rows if "lower" in r.claim] == [
-        verify_report.Row(f"a count lowered since {BASE[:7]}, listed for the planner chat", True, f"{new_line} (commit `abc1234`)")
+        verify_report.Row(f"a count lowered since {BASE[:7]}, listed for the planner chat", True, f"{new_line} (commit `{ITEM[:7]}`)")
     ], verify_report.table(rows)
-    silent = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: "unit 1\nui 2\n\n"}))
+    silent = verify_report.verify(GOOD, runner=Recorded({**show(f"{ITEM}^", at_base), **show(ITEM, "unit 1\nui 2\n\n")}))
     assert [(r.claim, r.detail) for r in failed(silent)] == [
-        ("a lowering line of tests/rising_counts.txt kept", f"taken out since {BASE[:7]}: {old_line}"),
-        (f"the figure for unit lowered since {BASE[:7]}", "3 to 1 with no lowering line saying why"),
+        ("a lowering line of tests/rising_counts.txt kept", f"taken out in commit {ITEM[:7]}: {old_line}"),
+        (f"the figure for unit lowered in commit {ITEM[:7]}", "3 to 1 with no lowering line ending there"),
     ], verify_report.table(silent)
-    elsewhere = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: f"unit 1\nui 2\n\n{old_line}\n{new_line}\n"}))
-    assert [r.claim for r in failed(elsewhere)] == [f"the figure for unit lowered since {BASE[:7]}"], verify_report.table(elsewhere)  # its line ends at 2, not 1
-    none = verify_report.verify(GOOD, runner=Recorded({show[0]: at_base, show[1]: at_base}))
+    elsewhere = verify_report.verify(GOOD, runner=Recorded({**show(f"{ITEM}^", at_base), **show(ITEM, f"unit 1\nui 2\n\n{old_line}\n{new_line}\n")}))
+    assert [r.claim for r in failed(elsewhere)] == [f"the figure for unit lowered in commit {ITEM[:7]}"], verify_report.table(elsewhere)  # its line ends at 2, not 1
+    lowered = "lowered unit from 2900 to 2895: five tests folded into a parametrized one"
+    first, second = f"unit 2900\nui 2\n\n{old_line}\n", f"unit 2895\nui 2\n\n{old_line}\n{lowered}\n"
+    two = {
+        ("git", "rev-list", "--reverse", f"{BASE}..HEAD"): f"{ITEM}\n{SHA}\n",
+        **show(f"{ITEM}^", first), **show(ITEM, second), **show(f"{SHA}^", second), **show(SHA, second.replace("unit 2895", "unit 2898")),
+    }
+    rise = verify_report.verify(GOOD, runner=Recorded(two))
+    assert [(r.claim, r.ok, r.detail) for r in rise if "lower" in r.claim or "count" in r.claim] == [
+        (f"a count lowered since {BASE[:7]}, listed for the planner chat", True, f"{lowered} (commit `{ITEM[:7]}`)")
+    ], verify_report.table(rise)
+    none = verify_report.verify(GOOD, runner=Recorded({**show(f"{ITEM}^", at_base), **show(ITEM, at_base)}))
     assert [(r.claim, r.ok, r.detail) for r in none if "lower" in r.claim] == [(f"the counts lowered since {BASE[:7]} (item M-R11)", True, "none")]
 
 

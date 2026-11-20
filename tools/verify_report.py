@@ -353,7 +353,7 @@ def read_counts(text: str) -> tuple[dict[str, int], list[str]]:
     """The figures and the lowering lines of a ``tests/rising_counts.txt``."""
     figures: dict[str, int] = {}
     lowered: list[str] = []
-    for raw in text.splitlines():
+    for raw in text.removeprefix("﻿").splitlines():
         line = raw.strip()
         if _COUNT_LOWERED.match(line):
             lowered.append(line)
@@ -363,27 +363,26 @@ def read_counts(text: str) -> tuple[dict[str, int], list[str]]:
 
 
 def lowering_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
-    """Item M-R11: every lowering of the counts since the session's base, listed with its commit for the planner chat;
-    a figure that fell with no lowering line naming it, or a lowering line taken out, fails."""
-    before, after = ask(["git", "show", f"{base}:{COUNTS_FILE}"]), ask(["git", "show", f"HEAD:{COUNTS_FILE}"])
-    if after is None:
-        if before is None:
-            return [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, f"no {COUNTS_FILE} at the base or at HEAD")]
-        return [Row(f"{COUNTS_FILE} at HEAD", False, f"the base {base[:7]} holds it and HEAD does not: the counts that only rise were taken out")]
-    old_figures, old_lowered = read_counts(before or "")
-    figures, lowered = read_counts(after)
-    added = [line for line in lowered if line not in old_lowered]
+    """Item M-R11: every lowering of the counts since the session's base, listed with its commit for the planner chat.
+    Each commit is read against its parent, in order: a figure it lowers must be met by a lowering line it adds that
+    ends at its new figure, and a lowering line it takes out, or the file, fails (a lowering and a smaller rise after it
+    is no fall: the review's round 2)."""
     rows: list[Row] = []
-    for line in added:
-        commits = (ask(["git", "log", "--format=%h", "-S", line, f"{base}..HEAD", "--", COUNTS_FILE]) or "").split()
-        rows.append(Row(f"a count lowered since {base[:7]}, listed for the planner chat", True, f"{line} ({'commit `' + commits[-1] + '`' if commits else 'its commit not found'})"))
-    for line in old_lowered:
-        if line not in lowered:
-            rows.append(Row(f"a lowering line of {COUNTS_FILE} kept", False, f"taken out since {base[:7]}: {line}"))
-    for name, was in old_figures.items():
-        now = figures.get(name)
-        if now is not None and now < was and not any((m := _COUNT_LOWERED.match(line)) and m.group("name") == name and int(m.group("new")) == now for line in added):
-            rows.append(Row(f"the figure for {name} lowered since {base[:7]}", False, f"{was} to {now} with no lowering line saying why"))
+    for sha in (ask(["git", "rev-list", "--reverse", f"{base}..HEAD"]) or "").split():
+        before, after = ask(["git", "show", f"{sha}^:{COUNTS_FILE}"]), ask(["git", "show", f"{sha}:{COUNTS_FILE}"])
+        if after is None:
+            if before is not None:
+                rows.append(Row(f"{COUNTS_FILE} kept", False, f"taken out in commit {sha[:7]}"))
+            continue
+        old_figures, old_lowered = read_counts(before or "")
+        figures, lowered = read_counts(after)
+        added = [line for line in lowered if line not in old_lowered]
+        rows += [Row(f"a count lowered since {base[:7]}, listed for the planner chat", True, f"{line} (commit `{sha[:7]}`)") for line in added]
+        rows += [Row(f"a lowering line of {COUNTS_FILE} kept", False, f"taken out in commit {sha[:7]}: {line}") for line in old_lowered if line not in lowered]
+        for name, was in old_figures.items():
+            now = figures.get(name)
+            if now is not None and now < was and not any((m := _COUNT_LOWERED.match(line)) and m.group("name") == name and int(m.group("new")) == now for line in added):
+                rows.append(Row(f"the figure for {name} lowered in commit {sha[:7]}", False, f"{was} to {now} with no lowering line ending there"))
     return rows or [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, "none")]
 
 

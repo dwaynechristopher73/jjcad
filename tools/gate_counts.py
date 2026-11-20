@@ -7,12 +7,12 @@ hands-on goldens (``tools/handson/goldens.json``'s entries). Below the figures, 
 oldest first: ``lowered <figure> from <old> to <new>: <why>``.
 
 Every ``gate.py`` level but a docs-only quick (whose change holds no test or golden) measures the counts and fails when
-one falls under its figure. A figure goes down only in a commit that lowers it with its line saying why. A lowering is
-read from where the change starts (``start_of``): the highest figure the file held at the base (the branch's last pushed
-commit) or in a commit since, raised to any count a full gate kept for those trees (``.gate/records``, the very count a
-pass writes as its rise, so a fall inside a rise not yet committed is caught); a chain of lowering lines added since the
-base must run from there to the figure, and a count under it with no such chain fails even where the file was never
-raised. A lowering line once made is never taken out. A figure goes up only at an item's pass
+one falls under its figure. A figure goes down only in a commit that lowers it with its line saying why. The change is
+read in order from its base, the branch's last pushed commit (``steps_of``, ``judge_step``): each commit since, then the
+working tree, against the state before it, starting from that state's figure raised to the count a full gate kept for
+its tree (``.gate/records``, the very count a pass writes as its rise, so a fall inside a rise not yet committed is
+caught); a chain of the lowering lines that step adds must run from there to the figure, and a count under it with no
+such chain fails even where the figure never moved. A lowering line once made is never taken out. A figure goes up only at an item's pass
 (``tools/items.py pass`` writes the full gate's measured counts where they rose), never by hand: a figure above the count
 the gate measures fails the level. ``tools/verify_report.py`` lists every lowering since the session's base for the
 planner chat. The floors that were there first (the replay check's ``FLOOR`` and groups, the untyped list,
@@ -142,7 +142,7 @@ def parse(text: str) -> Figures:
     values: dict[str, int] = {}
     lowered: list[str] = []
     problems: list[str] = []
-    for number, raw in enumerate(text.splitlines(), 1):
+    for number, raw in enumerate(text.removeprefix("﻿").splitlines(), 1):  # a byte order mark is no part of line 1
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -179,18 +179,15 @@ def read_text(path: Path) -> str:
     return path.read_bytes().decode("utf-8-sig")
 
 
-class Start(NamedTuple):
-    """Where a change starts, figure by figure: the highest figure the file held at the base or in a commit since
-    (``files``), the highest count a full gate recorded for the base's tree or a tree since (``counts``, what
-    ``tools/items.py pass`` writes as its rise), and the base file's lowering lines."""
+class Step(NamedTuple):
+    """One state of a change: the base, a commit since it, or the working tree (``rev`` empty). ``figures`` is the
+    file it holds (None: a commit that took the file out); ``counts`` what a full gate kept for its tree in
+    ``.gate/records`` (the very count ``tools/items.py pass`` writes as its rise), or for the working tree what was just
+    measured."""
 
-    files: dict[str, int]
+    rev: str
+    figures: Figures | None
     counts: dict[str, int]
-    lowered: list[str]
-
-    def top(self, name: str, figure: int) -> int:
-        """The figure a lowering is read from: the higher of the two, or the file's own figure where neither has one."""
-        return max(self.files.get(name, figure), self.counts.get(name, figure if name not in self.files else 0))
 
 
 def recorded_counts(repo: Path, tree: str) -> dict[str, int]:
@@ -202,23 +199,18 @@ def recorded_counts(repo: Path, tree: str) -> dict[str, int]:
     return {name: int(value) for name, value in counts.items() if name in FIGURES and isinstance(value, int)} if isinstance(counts, dict) else {}
 
 
-def start_of(repo: Path, base: str | None) -> Start | None:
-    """The change's start (``Start``) read from the base, each commit since it and their trees' full records; None
-    when the base holds no file."""
+def steps_of(repo: Path, base: str | None) -> list[Step] | None:
+    """The base and each commit since it, in order (``git rev-list --reverse base..HEAD``), each with its file and
+    its tree's full-gate counts; None when the base holds no file."""
     before = base_text(repo, base)
     if before is None:
         return None
-    files = dict(parse(before).values)
-    counts: dict[str, int] = {}
-    revisions = [base, *((_git(repo, "rev-list", "--reverse", f"{base}..HEAD") or "").split())]
-    for revision in revisions:
-        if revision != base:
-            for name, value in parse(_git(repo, "show", f"{revision}:{COUNTS_FILE}") or "").values.items():
-                files[name] = max(files.get(name, value), value)
-        tree = (_git(repo, "rev-parse", f"{revision}^{{tree}}") or "").strip()
-        for name, value in (recorded_counts(repo, tree) if tree else {}).items():
-            counts[name] = max(counts.get(name, value), value)
-    return Start(files, counts, parse(before).lowered)
+    steps = []
+    for rev in [str(base), *(_git(repo, "rev-list", "--reverse", f"{base}..HEAD") or "").split()]:
+        text = before if rev == base else _git(repo, "show", f"{rev}:{COUNTS_FILE}")
+        tree = (_git(repo, "rev-parse", f"{rev}^{{tree}}") or "").strip()
+        steps.append(Step(rev, parse(text) if text is not None else None, recorded_counts(repo, tree) if tree else {}))
+    return steps
 
 
 def chain(top: int, lines: list[str], name: str) -> tuple[int, list[str]]:
@@ -232,57 +224,84 @@ def chain(top: int, lines: list[str], name: str) -> tuple[int, list[str]]:
     return reached, used
 
 
+def start_figure(prev: Step, name: str, figure: int) -> int:
+    """Where a step's lowering of ``name`` is read from: the previous state's figure, raised to the count a full gate
+    kept for its tree (a pass's rise)."""
+    was = prev.figures.values.get(name, figure) if prev.figures is not None else figure
+    return max(was, prev.counts.get(name, was))
+
+
+def judge_step(prev: Step, figures: Figures, counts: dict[str, int], where: str, working: bool) -> list[str]:
+    """One step of the change, from ``prev`` to ``figures``: every lowering line ``prev`` held is still there, and a
+    figure under the previous one, or a count under the step's starting figure, is met by a chain of the lines this
+    step adds, from that starting figure to the figure; a line the step adds that meets no fall is refused."""
+    before = prev.figures if prev.figures is not None else Figures({}, [], [])
+    at = f" ({where})" if where else ""
+    out = [f"counts: a lowering line was taken out of {COUNTS_FILE}{at}: {line}" for line in before.lowered if line not in figures.lowered]
+    added = [line for line in figures.lowered if line not in before.lowered]
+    explained: set[str] = set()
+    for name in FIGURES:
+        figure, was, count = figures.values.get(name), before.values.get(name), counts.get(name)
+        if figure is None or was is None or (working and count is not None and count < figure):
+            continue  # a count under the working figure is the "fell" line's
+        start = start_figure(prev, name, figure)
+        if figure >= was and (count is None or count >= start):
+            continue
+        reached, used = chain(start, added, name)
+        if reached == figure:
+            explained.update(used)
+        elif figure < was:
+            out.append(
+                f"counts: the figure for {name} was lowered from {reached} to {figure} with no line saying why{at}: add "
+                f'"lowered {name} from {reached} to {figure}: <why, in at least {MIN_WHY_WORDS} words>" ({LOWER_HINT.format(name=name)})'
+            )
+        else:
+            out.append(
+                f"counts: {name} fell to {count} under {start}, the count a full gate measured on the base's tree or since{at}: a "
+                f"commit may lower it only with a line saying why ({LOWER_HINT.format(name=name)})"
+            )
+    return out + [f"counts: a new lowering line names no fall of its figure in this change{at}: {line}" for line in added if line not in explained]
+
+
 def check(repo: Path, base: str | None, measured: dict[str, int]) -> tuple[bool, list[str]]:
-    """The measured counts against the file, and the file against where the change starts (``start_of``): (passed,
-    the lines to print). A count under its figure fails; so does a figure or a count under the change's starting figure
-    that no chain of lowering lines added since the base explains, a figure raised past both that figure and the
-    count, a lowering line taken out, and the file removed."""
+    """The measured counts against the file, and the change read in order from its base (``steps_of``): each commit
+    since the base against the one before it, then the working tree against the last (``judge_step``). (passed, the
+    lines to print). A count under its figure fails, and so does a figure or a count under a step's starting figure
+    that no chain of that step's lowering lines explains, a figure raised past both that figure and the count, a
+    lowering line taken out, and the file removed."""
     path = repo / COUNTS_FILE
-    start = start_of(repo, base)
+    steps = steps_of(repo, base)
     if not path.is_file():
-        if start is None:
+        if steps is None:
             return True, [f"counts: no {COUNTS_FILE} here or at the base: nothing compared"]
         return False, [f"counts: {COUNTS_FILE} is gone though the base holds it: the counts that only rise are not given up (item M-R11)"]
     now = parse(read_text(path))
     lines = [f"counts: {COUNTS_FILE} cannot be read at {p}" for p in now.problems]
     lines += [f"counts: {COUNTS_FILE} has no figure for {name}" for name in FIGURES if name not in now.values]
-    added = now.lowered if start is None else [line for line in now.lowered if line not in start.lowered]
-    if start is not None:
-        lines += [f"counts: a lowering line was taken out of {COUNTS_FILE}: {line}" for line in start.lowered if line not in now.lowered]
-    explained: set[str] = set()
+    last = steps[-1] if steps else None
     for name in FIGURES:
         figure, count = now.values.get(name), measured.get(name)
-        if figure is None or count is None:
+        if figure is None or count is None or count >= figure:
             continue
-        top = start.top(name, figure) if start is not None else figure
-        if count < figure:
-            if start is not None and figure > top:
-                lines.append(
-                    f"counts: the figure for {name} was raised from {start.files.get(name, top)} to {figure} by hand, past the {count} measured: "
-                    "a figure is raised only by tools/items.py pass, from the full gate's count"
-                )
-            else:
-                lines.append(
-                    f"counts: {name} fell to {count} under its figure {figure}: a commit may lower the figure only with a line saying "
-                    f"why ({LOWER_HINT.format(name=name)})"
-                )
-            continue
-        if start is None or (count >= top and figure >= start.files.get(name, figure)):
-            continue
-        reached, used = chain(top, added, name)
-        if reached == figure:
-            explained.update(used)
-        elif figure < start.files.get(name, figure):
+        if last is not None and last.figures is not None and figure > start_figure(last, name, figure) and name in last.figures.values:
             lines.append(
-                f"counts: the figure for {name} was lowered from {reached} to {figure} with no line saying why: add "
-                f'"lowered {name} from {reached} to {figure}: <why, in at least {MIN_WHY_WORDS} words>" ({LOWER_HINT.format(name=name)})'
+                f"counts: the figure for {name} was raised from {last.figures.values[name]} to {figure} by hand, past the {count} measured: "
+                "a figure is raised only by tools/items.py pass, from the full gate's count"
             )
         else:
             lines.append(
-                f"counts: {name} fell to {count} under {top}, the count a full gate measured on the base's tree or since: a commit may "
-                f"lower it only with a line saying why ({LOWER_HINT.format(name=name)})"
+                f"counts: {name} fell to {count} under its figure {figure}: a commit may lower the figure only with a line saying "
+                f"why ({LOWER_HINT.format(name=name)})"
             )
-    lines += [f"counts: a new lowering line names no fall of its figure in this change: {line}" for line in added if line not in explained]
+    if steps is not None:
+        prev = steps[0]
+        for step in steps[1:]:
+            if step.figures is None:
+                lines.append(f"counts: {COUNTS_FILE} was taken out in commit {step.rev[:7]}: the counts that only rise are not given up")
+                continue
+            lines += judge_step(prev, step.figures, step.counts, f"in commit {step.rev[:7]}", working=False)
+            prev = step
+        lines += judge_step(prev, now, measured, "", working=True)
     ok = not lines
     shown = ", ".join(f"{name} {measured.get(name, '?')}/{now.values.get(name, '?')}" for name in FIGURES)
     rose = [name for name in FIGURES if name in now.values and measured.get(name, 0) > now.values[name]]
@@ -327,8 +346,8 @@ def rise(repo: Path, measured: dict[str, int]) -> list[str]:
 
 def lower(repo: Path, name: str, why: str, measured: dict[str, int], base: str | None = None) -> str:
     """The figure set to the measured count with its line, for a commit that removes tests or goldens on purpose. The
-    line runs from where the change's lowering lines reach (``start_of`` and ``chain``: the starting figure, the full
-    gate's count or a pass's rise included), so the gate takes it."""
+    line runs from where this change's lowering lines reach, starting from the last commit's figure raised to its full
+    gate's count (``judge_step``'s reading), so the gate takes it."""
     if name not in FIGURES:
         raise CountError(f"{name} is not one of the figures ({', '.join(FIGURES)})")
     if len(why.split()) < MIN_WHY_WORDS:
@@ -338,14 +357,22 @@ def lower(repo: Path, name: str, why: str, measured: dict[str, int], base: str |
     figure, count = figures.values.get(name), measured[name]
     if figure is None:
         raise CountError(f"{COUNTS_FILE} has no figure for {name}")
-    start = start_of(repo, base)
-    top = start.top(name, figure) if start is not None else figure
-    added = figures.lowered if start is None else [line for line in figures.lowered if line not in start.lowered]
-    reached, _used = chain(top, added, name)
+    steps = steps_of(repo, base)
+    last = steps[-1] if steps else None
+    if last is not None and last.figures is not None:
+        added = [line for line in figures.lowered if line not in last.figures.lowered]
+        reached, _used = chain(start_figure(last, name, figure), added, name)
+    else:
+        reached = figure
     if count >= reached:
         raise CountError(f"{name} did not fall: {count} measured, and the change starts from {reached}")
     line = f"lowered {name} from {reached} to {count}: {' '.join(why.split())}"
-    out = _rewrite(path, lambda body: f"{name} {count}" if (m := _FIGURE.match(body.strip().lstrip("\ufeff"))) and m.group("name") == name else body)
+    if line in figures.lowered:
+        raise CountError(f'the line "{line}" is in the file already: give this lowering a reason of its own')
+    out = _rewrite(
+        path,
+        lambda body: body.replace(m.group(0), f"{name} {count}") if (m := _FIGURE.match(body.strip().lstrip("\ufeff"))) and m.group("name") == name else body,
+    )
     ending = "\r\n" if any(item.endswith("\r\n") for item in out) else "\n"
     tail = "" if not out or out[-1].endswith(("\n", "\r")) else ending
     path.write_bytes(("".join(out) + tail + line + ending).encode("utf-8"))
