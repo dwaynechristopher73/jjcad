@@ -184,7 +184,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/handson_probe.py` | 705 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 193 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1492 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1499 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
@@ -198,7 +198,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-167 modules, 54147 lines.
+167 modules, 54154 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

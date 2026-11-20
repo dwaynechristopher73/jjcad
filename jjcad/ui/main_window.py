@@ -67,6 +67,7 @@ from jjcad.core.session import Session
 from jjcad.ui import layout_store
 from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
 from jjcad.ui.elided_label import ELLIPSIS, shorten
+from jjcad.ui.theme import ACCENT, TEXT
 from jjcad.ui.icons import icon
 from jjcad.ui.marking_menu import MarkingMenu
 from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
@@ -169,6 +170,11 @@ class StatusBar(QStatusBar):
             self._offer = QToolButton(self)
             self._offer.setObjectName("status_offer")  # not "status:", which marks a permanent widget's room
             self._offer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            # drawn as a button, framed in the accent blue (a bare tool button read as plain text after the sentence)
+            self._offer.setStyleSheet(
+                f"QToolButton#status_offer {{ color: {TEXT}; background: transparent; border: 1px solid {ACCENT}; border-radius: 3px; padding: 1px 8px; }}"
+                f" QToolButton#status_offer:hover {{ background: {ACCENT}; color: #ffffff; }}"
+            )
             self._offer.clicked.connect(lambda _checked=False: self._take_offer())
             self._offer.hide()
             self._offer_run: Callable[[], None] | None = None
@@ -195,6 +201,7 @@ class StatusBar(QStatusBar):
             self._drop_offer()
             return
         x = OFFER_LEFT + self.fontMetrics().horizontalAdvance(shown) + OFFER_GAP
+        self._offer.setFixedHeight(max(1, min(self._offer.sizeHint().height(), self.height() - 4)))  # its frame whole inside the bar
         self._offer.move(x, max(0, (self.height() - self._offer.height()) // 2))
         self._offer.show()
         self._offer.raise_()

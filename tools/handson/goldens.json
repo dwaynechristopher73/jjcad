@@ -94,6 +94,63 @@
   "sha256": "41833ef7f8cc9ea88a1203288f0c4ee659f40d4af44f86660a339232bbcc6e8d",
   "state_sha256": "2925875f2ee5c0c17577c802b074f3fc3c8330e49a5af1ffe57da638be5b1a2d"
  },
+ "p25c1.step_04_fixed": {
+  "approved": "2026-11-19",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "2feee59c8de0d3d350ae173f71d7042c7731a5d77f7a2ef40dfdb7a30d89b7ca",
+  "state_sha256": "96b2ea1b433221707e6ff35e7e6ea4ab58710ae2bdb02cb972b9961f731b9a2d"
+ },
+ "p25c1.step_04_offer": {
+  "approved": "2026-11-19",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "90263fac674a7fd37613107c8137b8d8a72dc6238b101e914b58cf9020cceb04",
+  "state_sha256": "f47679b17b4ed135803fb6d7572c1299bbd26fdf62ae60f01305abd7e0679c8d"
+ },
+ "p25c1.step_04_undone": {
+  "approved": "2026-11-19",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "d20995c78201a6ce073cf786234fb7a1d7965364ac3ab7701c8de4450728837e",
+  "state_sha256": "ab96d2a64628617594e72828b54c9bb0da75cb3e9675f9218cccfc41c43a1c95"
+ },
  "p25c1.step_15_box": {
   "approved": "2026-11-15",
   "capture": "region/1",
@@ -10203,7 +10260,7 @@
   "state_sha256": "c013d765824d3f8016fce298624f484f02e3272a39754a81b368cb5262370ae2"
  },
  "p2c6.step_15_not_meeting": {
-  "approved": "2026-11-13",
+  "approved": "2026-11-19",
   "capture": "region/1",
   "profile": {
    "device_pixel_ratio": 1.0,
@@ -10218,7 +10275,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "4d9ed8f65601c14ea20e7527edaf7db016632a85ee4122596d43183f8a68c580",
+  "sha256": "c66c098fd03c6dca63efb7315c720dd6ff9310e1b99f9445dafd8b27a426586f",
   "state_sha256": "83ac99659f3fd8ee9b5515d4f129932ac7ab32aee155c533e4059e3b53b3b593"
  },
  "p2c6.step_16_broken": {

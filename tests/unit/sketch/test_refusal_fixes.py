@@ -232,6 +232,14 @@ def test_the_other_create_operations_refuse_a_side_shorter_than_the_join_as_thei
     assert not refused.ok and refused.error.code == "command.params.invalid", refused.error
 
 
+def test_an_ellipse_whose_half_axis_is_just_over_the_join_is_made(session):
+    """The other side of decision 342's limit for the Ellipse (the review's round 3, note 3): a half-axis of 2e-6 mm,
+    over the profile graph's 1e-6, is made."""
+    run(session, "sketch.create", {"plane": "XY"})
+    made = run(session, "sketch.ellipse", {"points": [{"at": [0.0, 0.0]}, {"at": [10.0, 0.0]}, {"at": [0.0, 2e-6]}]})
+    assert any(i.startswith("E") for i in made["added"]), made
+
+
 def test_a_refusal_kept_as_text_keeps_its_code_and_fix_and_an_unknown_code_is_refused():
     fix = Fix("sketch.extend", {"curve": "L1", "end": "end", "to": "L2"}, "extend both lines to their corner")
     words = said("The lines do not meet", "sketch.fillet.apart", ids=["L1"], fixes=[fix])
