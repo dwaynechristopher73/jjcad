@@ -88,12 +88,48 @@ def test_a_key_a_when_to_use_names_is_the_command_s_own_shortcut(registry):
     assert len(named) >= 7, named  # the six sides and Home at the least
 
 
-def test_a_hand_edited_tooltip_delay_outside_its_range_or_not_a_number_is_not_used(tmp_path):
-    """S150's note: a delay of 1e7 seconds overflowed the card's timer and NaN raised; such a value is not read."""
+def test_a_help_record_s_unknown_field_a_when_to_use_not_text_and_its_synonyms_kept_as_a_tuple():
+    """The mutation step's survivors on E17's lines (registry.py:257, 264, 749)."""
+    whole = {"one_liner": "Plants a seed.", "when_to_use": "Use it in spring. It grows by summer."}
+    assert planted({"planted.command": {"help": {**whole, "colour": "green"}}}).help_problems() == [
+        "planted.command: its help record has 'colour', which is not one of one_liner, when_to_use, media, fusion_equivalent, synonyms"
+    ]
+    assert planted({"planted.command": {"help": {**whole, "when_to_use": 5}}}).help_problems() == ["planted.command: its when-to-use has 0 sentences, not two or three"]
+    given = planted({"planted.command": {"help": {**whole, "synonyms": ["sow", "seed"]}}})
+    assert given.command("planted.command").help["synonyms"] == ("sow", "seed"), "a record's synonyms given as a list are kept as a tuple"
+
+
+def test_the_export_check_refuses_a_help_record_that_is_not_a_table_lacks_a_field_or_has_one_too_many(registry):
+    """The mutation step's survivors on the export schema's help record (registry.py:101, 112, 113)."""
+    export = registry_json(registry)
+    assert Registry.check_export(export) == []
+
+    def broken(change) -> list[str]:
+        copy = json.loads(json.dumps(export))
+        change(next(command for command in copy["commands"] if command["id"] == "sketch.line"))
+        return Registry.check_export(copy)
+
+    not_a_table = broken(lambda command: command.update(help="Draws lines."))
+    lacking = broken(lambda command: command["help"].pop("kb_link"))
+    extra = broken(lambda command: command["help"].update(colour="green"))
+    print(f"\nthe export check: {not_a_table}; {lacking}; {extra}")
+    assert not_a_table and lacking and extra, (not_a_table, lacking, extra)
+    assert "help" in not_a_table[0] and "kb_link" in lacking[0] and "colour" in extra[0], (not_a_table, lacking, extra)
+
+
+def test_a_hand_edited_tooltip_delay_outside_its_range_or_not_a_number_is_not_used(tmp_path, caplog):
+    """S150's note: a delay of 1e7 seconds overflowed the card's timer and NaN raised; such a value is not read, said in
+    the log, and the keys after it are still read (the mutation step's survivors on preferences.py:114, 115)."""
     path = tmp_path / "preferences.json"
     path.write_text(json.dumps({"schema_version": SCHEMA_VERSION, "tooltip_delay_s": 1e7, "second_level_tooltip_delay_s": math.nan}), encoding="utf-8")
     preferences = Preferences(path)
     assert preferences.get("tooltip_delay_s") == 0.5 and preferences.get("second_level_tooltip_delay_s") == 1.5, preferences.to_dict()
+    said = [record.getMessage() for record in caplog.records]
+    assert "Preference tooltip_delay_s is 10000000.0, outside 0 to 10; default kept" in said, said
+    saved = {"schema_version": SCHEMA_VERSION, "tooltip_delay_s": 1e7, "show_second_level_tooltips": False, "second_level_tooltip_delay_s": 3.0}
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    preferences = Preferences(path)
+    assert preferences.get("show_second_level_tooltips") is False and preferences.get("second_level_tooltip_delay_s") == 3.0, "a key after a refused one is read"
     path.write_text(json.dumps({"schema_version": SCHEMA_VERSION, "tooltip_delay_s": 10.0, "second_level_tooltip_delay_s": 0.0}), encoding="utf-8")
     preferences = Preferences(path)
     assert preferences.get("tooltip_delay_s") == 10.0 and preferences.get("second_level_tooltip_delay_s") == 0.0, "a delay at an end of its range is used"
