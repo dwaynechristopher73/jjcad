@@ -295,8 +295,8 @@ def _click_in_over_constrained(qtbot, button_text: str, seen: list, shots: list 
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     def answer(box) -> None:
-        if shots is not None:
-            shots.append((box.frameGeometry(), _screen(box.frameGeometry())))
+        if shots is not None:  # the frame's place, the title bar's height and the screen's pixels
+            shots.append((box.frameGeometry(), box.geometry().top() - box.frameGeometry().top(), _screen(box.frameGeometry())))
         seen.append((box.windowTitle(), box.text(), [b.text() for b in box.buttons()]))
         target = next(b for b in box.buttons() if b.text() == button_text)
         qtbot.mouseClick(target, Qt.MouseButton.LeftButton)
@@ -358,10 +358,13 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     assert d1.driven is True and d1.value == pytest.approx(40, abs=0.5)
     # Dwayne's finding 1: the warning is a modal dialog (reference 9.3), not a status-bar message he missed three times;
     # item E9: its title and question are Fusion's, on the screen's pixels against a box drawn with Fusion's words
-    place, drawn = shots[0]
-    differs = _changed(drawn, _fusion_box_on_screen(window, qtbot, place))
-    print(f"\nthe over-constraint question: {differs:.4f} of its pixels differ from Fusion's words drawn at {place.getRect()}")
-    assert differs < 0.01, f"the question on the screen is not Fusion's words: {differs:.4f} of the box differs"
+    place, bar, drawn = shots[0]
+    fusion = _fusion_box_on_screen(window, qtbot, place)
+    title = _changed(drawn.copy(0, 0, drawn.width(), bar), fusion.copy(0, 0, fusion.width(), bar))  # Windows draws the title
+    body = _changed(drawn.copy(0, bar, drawn.width(), drawn.height() - bar), fusion.copy(0, bar, fusion.width(), fusion.height() - bar))
+    print(f"\nthe over-constraint question at {place.getRect()}: {title:.4f} of its title bar ({bar} px) and {body:.4f} of its body differ from Fusion's words")
+    assert title < 0.005, f"the title on the screen is not Fusion's: {title:.4f} of the title bar differs"
+    assert body < 0.01, f"the question on the screen is not Fusion's words: {body:.4f} of the box differs"
     assert seen == [(OVER_CONSTRAINED_TITLE, OVER_CONSTRAINED_TEXT, ["Create driven", "Cancel"])], seen
     assert "over-constrain" not in full_status(window)
     assert painter(window).text_for(d1).startswith("(") and painter(window).text_for(d1).endswith(")")

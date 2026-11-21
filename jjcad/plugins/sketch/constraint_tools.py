@@ -15,8 +15,9 @@ with it (``repeats_with_first``).
 Refusals come from ``SketchEditor.add_constraint``: a conflicting or
 collapsing constraint is refused with a message naming the constraints
 involved; one that is already satisfied is refused with "Already
-satisfied by the existing constraints, so nothing was added" (approved
-wording, chunk 2).
+satisfied by the existing constraints (<the ones that already set it>),
+so nothing was added" (the approved wording, chunk 2, with the names
+since Phase 2.5 item E9).
 """
 
 from __future__ import annotations

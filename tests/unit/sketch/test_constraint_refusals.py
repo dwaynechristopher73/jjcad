@@ -5,9 +5,13 @@ tests/ui/sketch/test_sketch_chunk3_dimension_tool.py)."""
 
 from __future__ import annotations
 
+import os
+import time
+
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.solve import SolveReport
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_constraints import make, two_slanted_lines, zigzag_and_circle
 
@@ -17,7 +21,16 @@ FAR = (
     "the fourth line's end to the first line's start and the Vertical constraint on the fourth line), so nothing was added"
 )
 BY_DIMENSIONS = "Already satisfied by the existing constraints (d1 (40 mm) and d2 (40 mm)), so nothing was added"
-BY_SOLVER = "Already satisfied by the existing constraints (the Horizontal constraint on the second line), so nothing was added"  # one of the pair
+OFFSET = {  # the source, then the copy, set through the Offset link
+    True: "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added",
+    False: "Already satisfied by the existing constraints (the Horizontal constraint on the other line and the Offset constraint between the other line "
+    "and its offset copy), so nothing was added",
+}
+ON_CI = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+DRIVEN_BY_FIX = (
+    "{id} would over-constrain the sketch: that measure is already set by the Fix constraints on this line's two ends, so it was created driven "
+    "(shown in parentheses). Delete or change one of them, then Toggle Driving."
+)
 
 
 def attempt(editor, session, type_name: str, refs: list[str]) -> tuple[bool, int, int, int, bool]:
@@ -75,7 +88,9 @@ def test_perpendicular_on_a_free_rectangle_s_two_horizontal_sides_is_refused_in_
     editor.subscribe(told.append)
     refused_as_it_was(attempt(editor, session, "perpendicular", [bottom.id, top.id]), editor.message)
     assert "message" in told, f"the refusal's words were not told to the editor's listeners ({told})"
-    assert editor.message.startswith("Perpendicular cannot be added: "), editor.message
+    assert editor.message == "Perpendicular cannot be added: with the existing constraints it would collapse the first line and the second line to nothing", (
+        editor.message
+    )
 
 
 def test_the_names_reach_past_the_neighbours_name_dimensions_and_fall_back_to_the_solver_past_the_budget(monkeypatch):
@@ -94,8 +109,109 @@ def test_the_names_reach_past_the_neighbours_name_dimensions_and_fall_back_to_th
     editor, session = make(sketch)
     refused_as_it_was(attempt(editor, session, "equal", ["L1", "L2"]), editor.message)
     assert editor.message == BY_DIMENSIONS, editor.message
-    monkeypatch.setattr(SketchEditor, "NAMING_BUDGET_S", -1.0)  # spent before the first neighbour
+    monkeypatch.setattr(SketchEditor, "NAMING_BUDGET_S", -1.0)  # spent before the first candidate
     sketch, (bottom, _right, top, _left) = free_rectangle()
     editor, session = make(sketch)
     refused_as_it_was(attempt(editor, session, "parallel", [bottom.id, top.id]), editor.message)
-    assert editor.message == BY_SOLVER, editor.message
+    assert editor.message == SketchEditor.REDUNDANT_MESSAGE, editor.message  # past the budget, the approved words alone
+
+
+def test_an_over_constraining_dimension_leaves_the_degrees_of_freedom_and_names_what_sets_its_measure():
+    """The item's third case (its item line): a dimension whose measure the sketch already sets is made driven on the
+    headless path, the degrees of freedom as they were, and its words name what sets the measure."""
+    editor, session = make(zigzag_and_circle())
+    editor.add_constraint(spec_by_type("fix"), ["L1.start"])
+    editor.add_constraint(spec_by_type("fix"), ["L1.end"])
+    dof = editor.report.dof
+    dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    print(
+        f"\nthe dimension: {dimension.id if dimension else None}, driven {dimension.driven if dimension else None}, dof {dof} then {editor.report.dof}; {editor.message!r}"
+    )
+    assert dimension is not None and dimension.driven and editor.report.dof == dof
+    assert editor.message == DRIVEN_BY_FIX.format(id=dimension.id), editor.message
+    assert list(editor.over_constrained_by) == [c.id for c in editor.sketch.constraints.values() if c.type == "fix"], editor.over_constrained_by
+
+
+def test_a_redundant_constraint_on_an_offset_line_is_refused_in_words_naming_what_sets_it():
+    """Round 1's blocker: an offset link's dimension names the link, so a filter that dropped the link alone built a
+    sketch that does not load ("d1 refers to K2, which is not in the sketch") and the refusal showed that."""
+    sketch = Sketch()
+    sketch.add_line((0, 0), (40, 0))
+    editor, session = make(sketch)
+    assert editor.add_constraint(spec_by_type("horizontal_vertical"), ["L1"]), editor.message
+    assert editor.offset("L1", 10.0, 1), editor.message
+    copy = next(eid for eid in editor.sketch.entities if eid != "L1")
+    for line in ("L1", copy):
+        refused_as_it_was(attempt(editor, session, "horizontal_vertical", [line]), editor.message)
+        assert getattr(editor.message, "code", "") == "sketch.constraint.redundant", (editor.message, getattr(editor.message, "code", ""))
+        assert editor.message == OFFSET[line == "L1"], editor.message
+
+
+def timed(make_sketch, type_name: str, refs: list[str]) -> tuple[float, str]:
+    """The refusal's time, the faster of two on fresh editors (decision 168), and its words."""
+    seconds = []
+    for _ in range(2):
+        editor, session = make(make_sketch())
+        start = time.perf_counter()
+        refused_as_it_was(attempt(editor, session, type_name, refs), editor.message)
+        seconds.append(time.perf_counter() - start)
+    print(f"\nthe refusal took {min(seconds):.3f} s (the slower {max(seconds):.3f} s)")
+    return min(seconds), editor.message
+
+
+def test_the_names_come_from_the_new_constraint_s_piece_on_a_sketch_of_many_pieces():
+    """Round 1's major 2: every constraint of the sketch was a candidate at two whole-sketch solves each, so on a
+    rectangle beside 120 dimensioned holes the budget ran out and one Horizontal of the pair was named."""
+
+    def holes() -> Sketch:
+        sketch, _sides = free_rectangle()
+        for i in range(120):
+            circle = sketch.add_circle((60 + 12 * (i % 12), 12 * (i // 12)), 4)
+            sketch.add_dimension("diameter", [circle.id], 8.0)
+        return sketch
+
+    seconds, words = timed(holes, "parallel", ["L1", "L3"])
+    assert (
+        words == "Already satisfied by the existing constraints (the Horizontal constraints on the first line and on the second line), so nothing was added"
+    ), words
+    assert seconds < (2.0 if ON_CI else 0.5), f"the refusal took {seconds:.3f} s"
+    # the far case beside the holes: the left side's Vertical lies past every neighbour, and past the holes' 120
+    # diameters too, which only the new constraint's piece leaves out
+    seconds, words = timed(holes, "horizontal_vertical", ["L1.start", "L3.end"])
+    assert words == FAR, words
+    assert seconds < (2.0 if ON_CI else 0.5), f"the refusal took {seconds:.3f} s"
+
+
+def test_a_redundant_refusal_on_a_long_chain_is_bounded_by_its_budget():
+    """Round 1's major 3: Equal from the first of 150 lines to the last, set by the 149 Equals of the chain between
+    them; the filter cannot try every one within its budget, so the refusal says the approved words alone, in about
+    the budget's time."""
+
+    def chain() -> Sketch:
+        sketch = Sketch()
+        for i in range(150):
+            sketch.add_line((0, 3 * i), (20 + (i % 7), 3 * i))
+        for i in range(1, 150):
+            sketch.add_constraint("equal", [f"L{i}", f"L{i + 1}"])
+        return sketch
+
+    seconds, words = timed(chain, "equal", ["L1", "L150"])
+    assert words == SketchEditor.REDUNDANT_MESSAGE, words
+    assert seconds < (3.0 if ON_CI else 1.0), f"the refusal took {seconds:.3f} s, past its budget"
+
+
+def test_a_constraint_the_sketch_cannot_be_solved_with_is_refused_in_words(monkeypatch):
+    """Round 1's major 4: a solve that fails with neither a conflict nor a collapse named (PlaneGCS not converging)."""
+    import jjcad.core.sketch.editor as editor_module
+
+    real, calls = editor_module.solve_sketch, []
+
+    def first_fails(sketch, *args, **kwargs):
+        calls.append(1)
+        return SolveReport("failed", 0) if len(calls) == 1 else real(sketch, *args, **kwargs)
+
+    editor, session = make(zigzag_and_circle())
+    monkeypatch.setattr(editor_module, "solve_sketch", first_fails)
+    refused_as_it_was(attempt(editor, session, "horizontal_vertical", ["L1"]), editor.message)
+    assert editor.message == "Horizontal cannot be added: the sketch cannot be solved with it", editor.message
+    assert getattr(editor.message, "code", "") == "sketch.constraint.conflict"

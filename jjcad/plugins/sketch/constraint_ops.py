@@ -154,8 +154,11 @@ OVER_CONSTRAINED = (
 def _refused(editor: SketchEditor, label: str) -> Exception:
     """A constraint the editor refused, coded by what it said."""
     words = editor.message or f"{label} cannot be added"
-    if getattr(words, "code", "") == "sketch.constraint.redundant":  # by its code: since item E9 the words name the constraints
-        return coded(SketchError(words), "sketch.constraint.redundant", params=("refs",), ids=getattr(words, "error_ids", ()))
+    code = getattr(words, "code", "")  # by its code: since item E9 the words name the constraints
+    if code == "sketch.constraint.redundant":
+        return coded(SketchError(words), code, params=("refs",), ids=getattr(words, "error_ids", ()))
+    if code == "sketch.edit.unsolved":  # a commit's own refusal keeps its code (item E9)
+        return coded(SketchError(words), "sketch.edit.unsolved", params=("refs",))
     # the item it conflicts with, and the fix the editor found for it (item E6b)
     return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",), ids=getattr(words, "error_ids", ()), fixes=fixes_of(words))
 
@@ -273,7 +276,9 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
     if dimension is None:
         if asked:
             driven_one = Fix("sketch.dimension", {**{k: v for k, v in params.items() if k != "value"}, "driven": True}, "create it driven")
-            raise coded(SketchError(OVER_CONSTRAINED), "sketch.dimension.over_constrained", params=("refs",), fixes=(driven_one,))
+            by = tuple(editor.over_constrained_by)  # item E9: what already sets the measure, named
+            words = OVER_CONSTRAINED.replace("the other constraints and dimensions", editor.words_for(by, refs)) if by else OVER_CONSTRAINED
+            raise coded(SketchError(words), "sketch.dimension.over_constrained", params=("refs",), ids=by, fixes=(driven_one,))
         raise coded(SketchError(editor.message or "The dimension could not be added"), "sketch.edit.unsolved")
     words = editor.message  # a dimension made driven says so
     if params.get("value") is not None:  # the value typed, as the value box's Enter sets it; one made driven refuses it

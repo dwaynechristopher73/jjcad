@@ -167,5 +167,6 @@ def test_a_placed_dimension_says_the_first_prompt_but_never_over_the_editors_war
         assert tool.picks == []
         if expected is not None:
             assert editor.message == expected and editor.tool_words == expected
-    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id="d2") and editor.tool_words == PROMPT_SECOND  # what the editor said is not the tool's
+    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id="d2", by="d1 (40 mm)"), editor.message  # item E9 names what sets it
+    assert editor.tool_words == PROMPT_SECOND  # what the editor said is not the tool's
 

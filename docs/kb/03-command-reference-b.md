@@ -281,7 +281,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Join two points, or put a point on a curve
-- Sketch tool `constraint.coincident`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.coincident`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Coincident (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -291,7 +291,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put two lines in one line
-- Sketch tool `constraint.collinear`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.collinear`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Collinear (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -301,7 +301,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give two circles or arcs one centre
-- Sketch tool `constraint.concentric`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.concentric`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Concentric (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -311,7 +311,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end
-- Sketch tool `constraint.curvature`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.curvature`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Curvature, G2 (§9.2): spline to line and spline to arc only, spline to spline is backlog P2 (plan departure 19)
 - Label: **FUSION-REFERENCE §9.2 (spline to spline: PLANNED, backlog P2)**
 
@@ -321,7 +321,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give the second entity the first one's length or radius
-- Sketch tool `constraint.equal`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.equal`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Equal, the first pick's size (§9.2, §14.11)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -331,7 +331,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Pin a point or a curve where it is; the same tool on fixed geometry unpins it
-- Sketch tool `constraint.fix`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.fix`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Fix / UnFix (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -341,7 +341,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a line, or two points, horizontal or vertical, whichever is nearer
-- Sketch tool `constraint.horizontal_vertical`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.horizontal_vertical`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Horizontal/Vertical, one tool, the nearer axis (§9.2, §14.10)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -351,7 +351,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put a point at the middle of a line or an arc
-- Sketch tool `constraint.midpoint`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.midpoint`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Midpoint (§9.2): a point and a line or an arc (arcs since chunk 6b item N19, backlog P5)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -361,7 +361,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines parallel
-- Sketch tool `constraint.parallel`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.parallel`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Parallel (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -371,7 +371,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines perpendicular
-- Sketch tool `constraint.perpendicular`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.perpendicular`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Perpendicular (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -381,7 +381,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Mirror two entities about a line or a point: pick both, then the axis
-- Sketch tool `constraint.symmetric`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.symmetric`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Symmetric (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 
@@ -391,7 +391,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: Sketch > Constraints: an icon on the row and the panel's drop-down; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a curve tangent to a line or another curve
-- Sketch tool `constraint.tangent`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:139`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `constraint.tangent`: handler `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:140`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Tangent (§9.2)
 - Label: **FUSION-REFERENCE §9.2**
 

@@ -12,6 +12,13 @@ from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import Registry
 from jjcad.core.session import Session
 
+# the typed refusal naming what sets the measure (item E9): a width equal to the line's length is a double root at the
+# solution, so the length alone sets it by the degrees of freedom there (KB A3)
+OVER_CONSTRAINED_BY = (
+    "The dimension would over-constrain the sketch: that measure is already set by d1 (40 mm), so it was not made. Make it driven, or delete or change "
+    "one of them first."
+)
+
 
 @pytest.fixture(scope="module")
 def registry():
@@ -129,7 +136,8 @@ def test_a_constraint_refused_carries_its_code_and_changes_nothing(session):
     run(session, "sketch.constraint.horizontal_vertical", {"refs": [a]})
     run(session, "sketch.constraint.parallel", {"refs": [a, b]})
     error = refused(session, "sketch.constraint.horizontal_vertical", {"refs": [b]}, "sketch.constraint.redundant")
-    assert error.message.startswith("Already satisfied by the existing constraints (") and error.ids, (error.message, error.ids)  # item E9 names them
+    print(f"\nthe typed redundant refusal: {error.message!r}, ids {error.ids}")
+    assert error.message.startswith("Already satisfied by the existing constraints (") and list(error.ids) == ["K1", "K2"], (error.message, error.ids)  # item E9
     error = refused(session, "sketch.constraint.perpendicular", {"refs": [a, b]}, "sketch.constraint.conflict")
     assert error.message.startswith("Perpendicular cannot be added")  # here it would collapse a line (the editor's words)
     assert "does not apply" in refused(session, "sketch.constraint.parallel", {"refs": [a, f"{b}.end"]}, "command.params.invalid").message
@@ -209,6 +217,8 @@ def test_a_dimension_that_would_over_constrain_is_made_driven_or_refused(session
     counter = session.document.dimension_counter
     error = refused(session, "sketch.dimension", {"type": "distance_x", "refs": [a], "over_constrained": "refuse"}, "sketch.dimension.over_constrained")
     assert "over-constrain" in error.message and session.document.dimension_counter == counter, "its d-number was never kept"
+    print(f"\nthe typed refusal: {error.message!r}, ids {error.ids}")
+    assert error.message == OVER_CONSTRAINED_BY and list(error.ids) == ["d1"], (error.message, error.ids)  # item E9 names what sets it
     made = run(session, "sketch.dimension", {"type": "distance_x", "refs": [a]})
     assert made["driven"] is True and made["dimension"] == f"d{counter + 1}" and "over-constrain" in made["message"]
     # a value given with one that comes out driven is refused, not dropped (the E5c review's note 1): nothing is made

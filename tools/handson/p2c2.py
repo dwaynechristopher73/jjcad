@@ -70,7 +70,7 @@ CONFIRM = [
     ("U24", 4, "constraint tools stay active for the next pair; Ctrl+click on a badge does not remove the constraint"),
     ("U25", 4, "cursor glyphs: JJ CAD draws the pictograms on the badges only and changes no cursor; confirm whether Fusion's cursor carries them"),
     ("U26", 5, "over-constraint message texts are plain-English equivalents, naming the constraints involved"),
-    ("Redundancy wording", 5, "\"Already satisfied by the existing constraints, so nothing was added\" is JJ CAD's wording (approved 2026-10-17)"),
+    ("Redundancy wording", 5, "\"Already satisfied by the existing constraints (...), so nothing was added\" is JJ CAD's wording (approved 2026-10-17), the constraints that already set it named since Phase 2.5 item E9"),
     ("U7", 7, "construction geometry is dashed in the normal colour; the profile fill is white at 8 percent (not light blue)"),
     ("U6", 9, "palette defaults: grid on, snap off, every Show option on"),
     ("U8", 10, "Fusion shows no red for conflicting geometry; JJ CAD's red appears on an unsolvable load only, with the message naming the culprits"),

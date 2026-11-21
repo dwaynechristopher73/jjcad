@@ -1066,13 +1066,15 @@ class SketchEditor:
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
     # item E9: the approved words with the constraints that already set it named (better than Fusion, decision 290)
     REDUNDANT_NAMED = "Already satisfied by the existing constraints ({names}), so nothing was added"
-    NAMING_BUDGET_S = 0.3  # the time the neighbours' check may take on a large sketch before the names found are said
+    NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; past it none is named (S156)
 
     def add_constraint(self, spec: ConstraintSpec, refs: list[str]) -> bool:
         """Write one geometric constraint from a tool's picks and solve. A
         conflicting or collapsing result is refused with a message naming
         the constraints involved (9.3); one that is already satisfied is
-        refused with ``REDUNDANT_MESSAGE``; otherwise the change is one
+        refused with ``REDUNDANT_NAMED``, naming what already sets it (item
+        E9; ``REDUNDANT_MESSAGE`` where none is found); one the commit refuses
+        answers False too, in its own words; otherwise the change is one
         undoable commit. Fix on already fixed geometry removes the Fix
         (UnFix, 9.2). Returns True when a constraint was added or removed."""
         sketch = self.sketch
@@ -1114,6 +1116,8 @@ class SketchEditor:
             # the commit put the sketch back, so the refusal is said in the constraint's own words
             if committed.conflicting or committed.degenerate:
                 self.message = self._cannot_add(label, committed, constraint.id, refs)
+            else:  # the commit's own sentence (a result that would not solve again, a rebuild that raised), coded as it
+                self.message = error_codes.said(self.message, "sketch.edit.unsolved")
             self.notify("message")
             return False
         return True
@@ -1132,35 +1136,79 @@ class SketchEditor:
         return error_codes.said(f"{label} cannot be added: the sketch cannot be solved with it", conflict)
 
     def _already_setting(self, with_new: Sketch, new_id: str) -> list[str]:
-        """The existing constraints and dimensions that already set what ``new_id`` would (item E9; better than Fusion,
-        decision 290, b.9): one smallest set of the constraints and dimensions that keeps it redundant, found by dropping
-        each, the new one's neighbours (what shares an entity with it) first and the newest first, while the new one
-        stays redundant without it (a deletion filter; judged by the degrees of freedom, KB A3). Where two sets each set
-        it (a line's Horizontal and the Fix on both its ends) the older is named; one further off is named with the
-        neighbours it acts through (a Vertical through two corners: the left side's Vertical and the corners'
-        Coincidents). Where the filter passes ``NAMING_BUDGET_S`` (a large sketch) the solver's own redundant set names
-        them, read from a solve with the new one first, since PlaneGCS names the last member of a dependent group (the
-        spike of session PP25: Horizontal twice named K3 last, K2 first)."""
-        params = with_new.to_params()
+        """The existing constraints and dimensions that already set what ``new_id`` (a constraint or a dimension) would
+        (item E9; better than Fusion, decision 290, b.9): a minimal set that keeps it redundant, found by a deletion
+        filter judged by the degrees of freedom (KB A3). Only the new one's piece of the sketch is read (pieces share no
+        equation, decision 104). Each candidate, the new one's neighbours (what shares an entity with it) first and the
+        newest first, is dropped while the new one stays redundant without it, with whatever names it (an offset
+        link's dimension goes with its link: round 1's blocker); one that cannot be dropped and leave a sketch that
+        loads stays in, unnamed. Each time the set found so far may be whole (the neighbours tried, or a candidate
+        kept), it is tried alone; once it alone keeps the new one redundant it is the answer. Where two sets each set
+        it (a line's Horizontal and the Fix on both its ends) the older is named. Past ``NAMING_BUDGET_S``, or where the
+        new one takes a degree of freedom away though the solver called it redundant, none is named and the approved
+        words stand alone (S156)."""
+        start = time.perf_counter()
+        params = self._piece_params(with_new, new_id)
         rows, dimensions = params["constraints"], params.get("dimensions", [])
         order = [row["id"] for row in [*rows, *dimensions]]
-        front = {**params, "constraints": [r for r in rows if r["id"] == new_id] + [r for r in rows if r["id"] != new_id]}
-        by_solver = [c for c in solve_sketch(Sketch.from_params(front), write=False, probe=False).redundant if c in order and c != new_id]
-        touched = {ref.split(".")[0] for ref in with_new.constraints[new_id].refs}
+        if not self._redundant_without(params, new_id, set()):
+            return []
+        touched = {ref.split(".")[0] for ref in next(r for r in [*rows, *dimensions] if r["id"] == new_id).get("refs", [])}
         newest = [row for row in reversed([*rows, *dimensions]) if row["id"] != new_id]
         near = [row["id"] for row in newest if touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
         candidates = near + [row["id"] for row in newest if row["id"] not in near]  # the neighbours first, then the rest
         dropped: set[str] = set()
         kept: list[str] = []
-        start = time.perf_counter()
-        for candidate in candidates:
+        for index, candidate in enumerate(candidates):
+            if time.perf_counter() - start > self.NAMING_BUDGET_S:  # read before every pair of solves
+                return []
+            gone = dropped | self._with_dependents(params, candidate)
+            try:
+                if self._redundant_without(params, new_id, gone):
+                    dropped = gone
+                    if index + 1 != len(near):
+                        continue
+                else:
+                    kept.append(candidate)
+            except SketchError:
+                continue
+            rest = set(candidates[index + 1 :]) - dropped
             if time.perf_counter() - start > self.NAMING_BUDGET_S:
-                return sorted(by_solver, key=order.index)
-            if self._redundant_without(params, new_id, dropped | {candidate}):
-                dropped.add(candidate)
-            else:
-                kept.append(candidate)
-        return sorted(kept or by_solver, key=order.index)
+                return []
+            try:
+                if kept and self._redundant_without(params, new_id, set().union(*(self._with_dependents(params, c) for c in rest))):
+                    return sorted(kept, key=order.index)
+            except SketchError:
+                pass
+        return sorted(kept, key=order.index)
+
+    @staticmethod
+    def _piece_params(sketch: Sketch, item_id: str) -> dict[str, Any]:
+        """``sketch``'s params cut to the piece that holds the constraint or dimension ``item_id``."""
+        from jjcad.core.sketch.solve import _split
+
+        params = sketch.to_params()
+        for piece in _split(sketch):
+            items = {c.id for c in piece.constraints} | {d.id for d in piece.dimensions}
+            if item_id in items:
+                entities = set(piece.entities)
+                return {
+                    **params,
+                    "entities": [e for e in params["entities"] if e["id"] in entities],
+                    "constraints": [r for r in params["constraints"] if r["id"] in items],
+                    "dimensions": [d for d in params.get("dimensions", []) if d["id"] in items],
+                }
+        return params
+
+    @staticmethod
+    def _with_dependents(params: dict[str, Any], item_id: str) -> set[str]:
+        """``item_id`` and every constraint or dimension that names it (an offset link's dimension names its link)."""
+        found, grown = {item_id}, True
+        while grown:
+            named = {row["id"] for row in [*params["constraints"], *params.get("dimensions", [])] if found & set(row.get("refs", []))}
+            grown = not named <= found
+            found |= named
+        return found
 
     @staticmethod
     def _redundant_without(params: dict[str, Any], new_id: str, gone: set[str]) -> bool:
@@ -1170,7 +1218,11 @@ class SketchEditor:
             "constraints": [r for r in params["constraints"] if r["id"] not in gone],
             "dimensions": [d for d in params.get("dimensions", []) if d["id"] not in gone],
         }
-        alone = {**without, "constraints": [r for r in without["constraints"] if r["id"] != new_id]}
+        alone = {
+            **without,
+            "constraints": [r for r in without["constraints"] if r["id"] != new_id],
+            "dimensions": [d for d in without["dimensions"] if d["id"] != new_id],
+        }
         return solve_sketch(Sketch.from_params(without), write=False, probe=False).dof >= solve_sketch(Sketch.from_params(alone), write=False, probe=False).dof
 
     def _conflict_fixes(self, others: Sequence[str]) -> tuple[Fix, ...]:
@@ -1280,9 +1332,12 @@ class SketchEditor:
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
     # -- dimensions (reference 10.1 to 10.4, chunk 3 item 4) ----------------------------------
     DRIVEN_MESSAGE = (
-        "{id} would over-constrain the sketch: that measure is already set by the other constraints and "
-        "dimensions, so it was created driven (shown in parentheses). Delete or change one of them, then Toggle Driving."
+        "{id} would over-constrain the sketch: that measure is already set by {by}, so it was created driven "
+        "(shown in parentheses). Delete or change one of them, then Toggle Driving."
     )
+    SET_BY_OTHERS = "the other constraints and dimensions"  # where none is named (item E9)
+    # what set the last over-constraining dimension's measure (item E9): the typed path's refusal names them
+    over_constrained_by: tuple[str, ...] = ()
     # decision 18 (U55): a dimension on a pattern copy is driven, always; the pattern drives the copy from its seed
     PATTERN_DRIVEN_MESSAGE = (
         "{id} measures a pattern copy, which the pattern drives from its seed, so it was created driven (shown in "
@@ -1335,6 +1390,8 @@ class SketchEditor:
         warning = ""
         on_copy = self.on_pattern_copy(refs)  # decision 18 (U55): the pattern drives a copy, so a dimension on one is driven, always
         if not driven and (on_copy or dimension.id in report.redundant or report.dof >= before.dof):
+            # item E9: what already sets the measure, named in the headless words and the typed refusal
+            self.over_constrained_by = () if on_copy else tuple(self._already_setting(sketch, dimension.id))
             if confirm_driven is not None:
                 if not confirm_driven():
                     self.sketch = Sketch.from_params(snapshot)  # Cancel: nothing created, nothing pushed
@@ -1343,7 +1400,8 @@ class SketchEditor:
                     self.notify("sketch")
                     return None
             else:
-                warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id)
+                by = self.words_for(self.over_constrained_by, refs) if self.over_constrained_by else self.SET_BY_OTHERS
+                warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id, by=by)
             dimension.driven = True
             report = solve_sketch(sketch)
         self.report = self._word(report, refs)
