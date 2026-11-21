@@ -81,10 +81,10 @@ STEPS = [
     ),
     (
         13,
-        "E10: Ctrl+O on tests/data/flip_recipes.jjcad (tests/data/make_flip_recipes.py writes it), double-click Sketch1 in the Browser: a triangle "
+        "E10: Ctrl+O on tests/data/flip_recipes.jjcad (tests/data/make_flip_recipes.py writes it), double-click Sketch1 in the Browser, F6: a triangle "
         "on a fixed base 30 long from (0, 60), its apex above the base, d1 14.88 and d2 43. Double-click d1's text, type 72.70, Enter: the apex far "
         "to the left, still above the base. d1 again, 14.88, Enter: the triangle back where it started, above its base (before E10 it came back "
-        "mirrored below it, with no message). Finish Sketch, double-click Sketch2: a line 40 long from the fixed point (-60, 0) tangent to the "
+        "mirrored below it, with no message). Finish Sketch, double-click Sketch2, F6: a line 40 long from the fixed point (-60, 0) tangent to the "
         "circle of radius 40 on the origin, its upper side. Double-click d3's text (the radius), type 2, Enter: the circle 2 in radius and the line "
         "still on the same side of its centre (before E10 the line passed under it), or the status bar's refusal 'd3 cannot be 2: the new value "
         "would flip the sketch over', the sketch unchanged.",
@@ -925,7 +925,7 @@ def left_of(start: tuple[float, float], end: tuple[float, float], point: tuple[f
 
 
 def open_from_browser(run: Run, r: Result, name: str) -> bool:
-    """A double-click on the sketch's row in the Browser, as the user opens a finished sketch."""
+    """A double-click on the sketch's row in the Browser, as the user opens a finished sketch, then F6 (Fit)."""
     row = (run.app.read().get("browser_sketches") or {}).get(name)
     if not row:
         run.fail(r, f"no_{name.lower()}", f"no {name} row in the Browser")
@@ -935,6 +935,8 @@ def open_from_browser(run: Run, r: Result, name: str) -> bool:
     if run.wait_sketch(True) is None:
         run.fail(r, f"{name.lower()}_not_opened", f"a double-click on {name} did not open it")
         return False
+    time.sleep(0.8)
+    press("f6")  # Fit: the sketch's look-at frames the origin, and the triangle stands above it (the first run's view)
     time.sleep(0.8)
     return True
 
@@ -985,7 +987,7 @@ def step_13(run: Run) -> None:
     r.check(left_of(*base, start) > 0, f"the apex {start} is above the base {base}")
     apex = start
     for value, name, expected in (
-        ("72.70", "step_13_triangle_far", "d1 72.70: the apex far to the left of the base, still above it; d1 reads 72.70."),
+        ("72.70", "step_13_triangle_far", "d1 72.70: the apex far to the left of the base, still above it; d1 reads 72.7 (the app writes no trailing nought)."),
         ("14.88", "step_13_triangle_back", "d1 14.88 again: the triangle as it started, the apex above the base's right end (before E10 it came back mirrored below the base)."),
     ):
         if not value_typed(run, r, "d1", value):
@@ -1010,8 +1012,9 @@ def step_13(run: Run) -> None:
     shot, origin = run.view(
         r,
         "step_13_tangent_radius_2",
-        "d3 2: a circle 2 in radius on the origin and the line from (-60, 0) tangent to it above, on the same side of its centre as before; "
-        "or the status bar's refusal and the sketch as it was.",
+        "d3 2: a circle 2 in radius on the origin (R2) and the line from (-60, 0), still 40 long, whose extension touches it above its centre, "
+        "on the same side as before (the Tangent holds the line's extension, so the line stops short of the circle); or the status bar's "
+        "refusal and the sketch as it was.",
         settle=0.6,
     )
     words = run.status_text(shot, origin)
