@@ -44,6 +44,11 @@ def test_a_command_without_a_help_record_fails_the_gate_and_every_built_in_comma
         "planted.command: its when-to-use has 1 sentence, not two or three",
         "planted.command: its synonyms are not a list of short words: ('a phrase far too long to be a word',)",
     ]
+    assert planted({"planted.command": {"help": "Plants a seed."}}).help_problems() == [
+        "planted.command: its help record is not a table of one_liner, when_to_use, media, fusion_equivalent, synonyms"
+    ]  # the mutation step's survivors on E17's lines (registry.py:256, 260, 272)
+    blank = {"planted.command": {"help": {"one_liner": " ", "when_to_use": "Use it in spring. It grows by summer.", "media": 3}}}
+    assert planted(blank).help_problems() == ["planted.command: its help record has no one-liner", "planted.command: its help record's media is not text"]
     whole = help_table({"planted.command": ("Plants a seed.", "Use it in spring. It grows by summer.", "", ("sow",))})
     assert planted(whole).help_problems() == []
 
