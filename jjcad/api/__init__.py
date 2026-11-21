@@ -590,6 +590,15 @@ Version history:
            what a held command made goes with it, and an undo or a redo of
            a held step made before a later step keeps it is kept back with
            it and written with it, in order.
+    1.33.0 Phase 2.5 item E17 (decision 238): a command's help record.
+           A ``describe_commands`` row may carry ``help``: ``one_liner``
+           (one sentence), ``when_to_use`` (two or three), ``media``,
+           ``fusion_equivalent`` and ``synonyms``; ``help_table`` builds the
+           rows from a compact table. ``CommandSpec.help_record()`` adds the
+           shortcut and the Learn-more link (``HELP_PAGE``); the registry's
+           export holds it as ``help``. ``Registry.help_problems()`` is its
+           own check: a command with none still runs, and the window's card
+           shows its label alone.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -631,6 +640,7 @@ from jjcad.core.journal import JOURNAL_SCHEMA, Journal, JournalError, Replayed, 
 from jjcad.core.journal import read as read_journal
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
+    HELP_PAGE,
     KINDS,
     MARKING_MENU_DIRECTIONS,
     MARKING_MENU_LIST,
@@ -673,7 +683,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.32.0"
+API_VERSION = "1.33.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -690,6 +700,17 @@ def command_record(kind: str, permission: str, *needs: str, **more: Any) -> dict
     is ``{"kind": "operation", "permission": "edit", "needs": ("design", "sketch")}``; any other field of the record
     (``params``, ``result``, ``version``, a flag) goes in by keyword."""
     return {"kind": kind, "permission": permission, "needs": needs, **more}
+
+
+def help_table(table: dict[str, tuple[Any, ...]]) -> dict[str, dict[str, Any]]:
+    """``describe_commands`` rows of help records (API 1.33, decision 238) from a compact table: ``{command id:
+    (one_liner, when_to_use, fusion_equivalent, synonyms[, media])}``, ``fusion_equivalent`` empty for a JJ CAD
+    addition, ``synonyms`` a tuple of short words."""
+    rows: dict[str, dict[str, Any]] = {}
+    for command_id, (one_liner, when_to_use, fusion_equivalent, synonyms, *media) in table.items():
+        help_row = {"one_liner": one_liner, "when_to_use": when_to_use, "fusion_equivalent": fusion_equivalent, "synonyms": tuple(synonyms)}
+        rows[command_id] = {"help": {**help_row, "media": media[0] if media else ""}}
+    return rows
 
 
 def state_dump(session: Session, model: bool = False) -> dict[str, Any]:
@@ -714,6 +735,8 @@ __all__ = [
     "read_journal",
     "registry_json",
     "command_record",
+    "help_table",
+    "HELP_PAGE",
     "REGISTRY_SCHEMA",
     "PERMISSIONS",
     "KINDS",

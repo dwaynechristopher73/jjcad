@@ -17,6 +17,7 @@ from typing import Any
 
 from jjcad.api import STATE_SCHEMA, ExecuteContext, Plugin, PluginContext, Session, coded, net_changed, state_diff, state_dump
 from jjcad.core import query
+from jjcad.plugins.query.help import HELP
 from jjcad.plugins.query.records import RECORDS
 
 
@@ -104,3 +105,4 @@ class QueryPlugin(Plugin):
         for command_id, execute in EXECUTES.items():
             ctx.register_command(command_id, LABELS[command_id], _typed(command_id), category="Inspect", hidden=True, repeatable=False, execute=execute)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)

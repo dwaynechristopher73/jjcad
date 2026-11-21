@@ -16,11 +16,11 @@
 # The first figures are session PP22's hand-off's (fbf302b): its full gate's 3700 tests (headless 2918, ui 782, of
 # which the hosted run 985 deselects 18), 18 test goldens and 712 hands-on goldens.
 
-unit 2907
+unit 2920
 golden 17
 regen 9
-ui 782
+ui 783
 test_goldens 18
-handson_goldens 712
+handson_goldens 714
 
 # Lowerings, oldest first: "lowered <figure> from <old> to <new>: <why>"

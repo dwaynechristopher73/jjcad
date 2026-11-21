@@ -35,6 +35,7 @@ Last verified: `phase-2-chunk-6b @ a6bc382`, 2026-11-14 (chunk 6b's close-out, s
 | [08-fusion-parity.md](08-fusion-parity.md) | every built command against its Fusion equivalent, with the label; links to the reference, the departures and the backlog | pass 1 |
 | [09-testing-and-verification.md](09-testing-and-verification.md) | the test suite, the Windows Actions run, the 1024x728 rule, fail-first stubs, the hands-on scripts, reading a REPORT.md | pass 3 |
 | [10-glossary.md](10-glossary.md) | plain-words definitions of every CAD and JJ CAD term used in the KB | pass 3 |
+| [11-command-help.md](11-command-help.md) | the Learn-more page: one entry per command, written by the generator from its help record (one-liner, key, when to use it, Fusion's command, other names); a tooltip's Learn more link opens it (Phase 2.5 item E17) | generated, E17 |
 | [licences.md](licences.md) | every pinned library's licence at its exact version, PyPI's field beside the project's own LICENSE file (decision 236, chunk 6b item M-I) | pass 1 |
 | [kernel-lessons.md](kernel-lessons.md) | the kernel lessons kept from the weekly upstream digest's reference projects (decision 245; no rows yet) | pass 1 |
 | [UPDATE.md](UPDATE.md) | the routine at every chunk close-out that keeps the KB accurate: regenerate, update the hand-written sections, re-check the `file:line` citations with `kb_gen --refs`, bump "Last verified", run the checks | pass 4 |

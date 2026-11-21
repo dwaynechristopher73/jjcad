@@ -1620,3 +1620,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 17:08 gate quick: passed, 106 passed in 58.57 s, 3.9 min (2.6 min of it the idle-input wait) (run 20261120-170851259622-30336)
 - 2026-11-20 17:09 method M23 (session PP24, 1b932c7): Before: docs/prompt-template.md's SETUP installed .[dev,handson] and tools/stream.py made a side stream's venv with .[dev,handson], while CLAUDE.md's Install ro
 - 2026-11-20 17:09 start E8: continued in session PP24
+- 2026-11-20 17:19 gate quick: passed, 223 passed in 101.22 s, 2.1 min (run 20261120-171947692333-24584)
+- 2026-11-20 17:26 gate quick: passed, 224 passed in 102.51 s, 2.1 min (run 20261120-172606084717-26900)
+- 2026-11-20 17:48 gate full: passed, 3729 passed in 1271.45 s, 21.4 min (run 20261120-174806112050-26964)
+- 2026-11-20 18:09 gate screen: passed, 783 passed in 795.18 s, 13.5 min (run 20261120-180949872237-27144)
+- 2026-11-20 18:45 gate full: passed, 3729 passed in 1272.54 s, 25.7 min (4.3 min of it the idle-input wait) (run 20261120-184514414693-44660)
+- 2026-11-20 18:45 pass E8: c1d0ba7, 912eca0, 138b93c, 9d49873, 35f86cc; full 3729 passed in 1272.54 s at 9d49873; reviewer: Round 1 on c1d0ba7 (PP23): FINDINGS, 1 blocker (Save As on a start folder's own name wrote beside it), 5 majors, each fixed test first in 912eca0 (S147). Round 2 on 912eca0 alone (decision 323, PP24): PASS, no findings, 7 notes: 2, 4, 5, 6 and 7 taken test first in 9d49873 (a stream refused, the folder itself refused in its own words, work. and work tested, the docstring, a batch's second step judged), 1 and 3 answered (S148). Mutation on E8's two core lines (errors.py): 2 killed, 0 survived, 7.7 min. Screen gate: 783 passed in 795.18 s.
+- 2026-11-20 18:45 start E17: started in session PP24

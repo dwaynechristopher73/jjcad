@@ -1,9 +1,21 @@
 {
- "api": "1.32.0",
+ "api": "1.33.0",
  "commands": [
   {
    "category": "Profile",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Preferences",
+    "kb_link": "docs/kb/11-command-help.md#cmd-app-preferences",
+    "media": "",
+    "one_liner": "Opens Preferences: the settings JJ CAD keeps between starts.",
+    "shortcut": "",
+    "synonyms": [
+     "settings",
+     "options"
+    ],
+    "when_to_use": "Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in and the tooltips. Apply keeps the dialog open; OK keeps the settings and closes it."
+   },
    "hidden": false,
    "id": "app.preferences",
    "idempotent": false,
@@ -32,6 +44,18 @@
   {
    "category": "Profile",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Preferences",
+    "kb_link": "docs/kb/11-command-help.md#cmd-app-preferences-set",
+    "media": "",
+    "one_liner": "Sets one or more of JJ CAD's preferences by name.",
+    "shortcut": "",
+    "synonyms": [
+     "settings",
+     "options"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to change a preference without the dialog. Each value is checked and kept for the next start."
+   },
    "hidden": true,
    "id": "app.preferences.set",
    "idempotent": false,
@@ -117,6 +141,18 @@
   {
    "category": "Profile",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Profile menu",
+    "kb_link": "docs/kb/11-command-help.md#cmd-app-profile-menu",
+    "media": "",
+    "one_liner": "Opens the profile menu, which holds Preferences.",
+    "shortcut": "",
+    "synonyms": [
+     "account",
+     "user"
+    ],
+    "when_to_use": "Use it to reach Preferences. JJ CAD has no account, so the menu holds no account entries."
+   },
    "hidden": true,
    "id": "app.profile_menu",
    "idempotent": false,
@@ -145,6 +181,19 @@
   {
    "category": "Document",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Change Active Units",
+    "kb_link": "docs/kb/11-command-help.md#cmd-document-units",
+    "media": "",
+    "one_liner": "Changes the unit every length in this design is shown and typed in.",
+    "shortcut": "",
+    "synonyms": [
+     "units",
+     "inches",
+     "millimetres"
+    ],
+    "when_to_use": "Use it when a design is drawn in inches but shown in millimetres, or the other way round. Lengths are stored in millimetres, so nothing moves; only the numbers shown change."
+   },
    "hidden": false,
    "id": "document.units",
    "idempotent": false,
@@ -205,6 +254,18 @@
   {
    "category": "Edit",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Delete",
+    "kb_link": "docs/kb/11-command-help.md#cmd-edit-delete",
+    "media": "",
+    "one_liner": "Deletes the selection.",
+    "shortcut": "Del",
+    "synonyms": [
+     "remove",
+     "erase"
+    ],
+    "when_to_use": "Use it to remove sketch geometry, constraints or dimensions you have selected. Undo brings them back."
+   },
    "hidden": false,
    "id": "edit.delete",
    "idempotent": false,
@@ -270,6 +331,17 @@
   {
    "category": "Edit",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Redo",
+    "kb_link": "docs/kb/11-command-help.md#cmd-edit-redo",
+    "media": "",
+    "one_liner": "Does again the step Undo last took back.",
+    "shortcut": "Ctrl+Y",
+    "synonyms": [
+     "redo"
+    ],
+    "when_to_use": "Use it when you undid one step too many. Any new change clears what Redo could bring back."
+   },
    "hidden": false,
    "id": "edit.redo",
    "idempotent": false,
@@ -306,6 +378,18 @@
   {
    "category": "Edit",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Repeat",
+    "kb_link": "docs/kb/11-command-help.md#cmd-edit-repeat",
+    "media": "",
+    "one_liner": "Runs the last command again.",
+    "shortcut": "",
+    "synonyms": [
+     "again",
+     "repeat last"
+    ],
+    "when_to_use": "Use it to repeat a tool you have just used without finding it in the toolbar again. Undo, Redo and Repeat Last itself are never repeated."
+   },
    "hidden": false,
    "id": "edit.repeat",
    "idempotent": false,
@@ -334,6 +418,18 @@
   {
    "category": "Edit",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Undo",
+    "kb_link": "docs/kb/11-command-help.md#cmd-edit-undo",
+    "media": "",
+    "one_liner": "Takes back the last step.",
+    "shortcut": "Ctrl+Z",
+    "synonyms": [
+     "back",
+     "revert"
+    ],
+    "when_to_use": "Use it to step back after a change you did not mean. Each command is one step, however many entities it changed."
+   },
    "hidden": false,
    "id": "edit.undo",
    "idempotent": false,
@@ -370,6 +466,18 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Delete",
+    "kb_link": "docs/kb/11-command-help.md#cmd-feature-delete",
+    "media": "",
+    "one_liner": "Deletes a feature from the timeline and rebuilds the design without it.",
+    "shortcut": "",
+    "synonyms": [
+     "remove feature",
+     "erase"
+    ],
+    "when_to_use": "Use it when a step of the design is no longer wanted. Undo brings it back."
+   },
    "hidden": true,
    "id": "feature.delete",
    "idempotent": false,
@@ -413,6 +521,18 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Suppress Features",
+    "kb_link": "docs/kb/11-command-help.md#cmd-feature-suppress",
+    "media": "",
+    "one_liner": "Suppresses a feature, or brings a suppressed one back, without deleting it.",
+    "shortcut": "",
+    "synonyms": [
+     "unsuppress",
+     "disable feature"
+    ],
+    "when_to_use": "Use it to see the design without a step while keeping the step to bring back later. A suppressed feature stays in the timeline."
+   },
    "hidden": true,
    "id": "feature.suppress",
    "idempotent": true,
@@ -465,6 +585,18 @@
   {
    "category": "File",
    "destructive": true,
+   "help": {
+    "fusion_equivalent": "New Design",
+    "kb_link": "docs/kb/11-command-help.md#cmd-file-new",
+    "media": "",
+    "one_liner": "Starts a new, empty design.",
+    "shortcut": "Ctrl+N",
+    "synonyms": [
+     "new file",
+     "create"
+    ],
+    "when_to_use": "Use it to begin a new part. With unsaved changes in the open design, JJ CAD asks first whether to save them."
+   },
    "hidden": false,
    "id": "file.new",
    "idempotent": false,
@@ -499,6 +631,18 @@
   {
    "category": "File",
    "destructive": true,
+   "help": {
+    "fusion_equivalent": "Open",
+    "kb_link": "docs/kb/11-command-help.md#cmd-file-open",
+    "media": "",
+    "one_liner": "Opens a design, a STEP model, or a DXF or SVG drawing as a sketch.",
+    "shortcut": "Ctrl+O",
+    "synonyms": [
+     "load",
+     "import"
+    ],
+    "when_to_use": "Use it to go on with a saved design or to bring in a model from another program. With unsaved changes in the open design, JJ CAD asks first whether to save them."
+   },
    "hidden": false,
    "id": "file.open",
    "idempotent": false,
@@ -556,6 +700,18 @@
   {
    "category": "File",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Save",
+    "kb_link": "docs/kb/11-command-help.md#cmd-file-save",
+    "media": "",
+    "one_liner": "Saves the design to its file, or asks for a file the first time.",
+    "shortcut": "Ctrl+S",
+    "synonyms": [
+     "store",
+     "write"
+    ],
+    "when_to_use": "Use it often while you work. Ctrl+S saves from anywhere in the window."
+   },
    "hidden": false,
    "id": "file.save",
    "idempotent": true,
@@ -592,6 +748,18 @@
   {
    "category": "File",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Save As",
+    "kb_link": "docs/kb/11-command-help.md#cmd-file-save-as",
+    "media": "",
+    "one_liner": "Saves the design to a new file, which it then works on.",
+    "shortcut": "Ctrl+Shift+S",
+    "synonyms": [
+     "save copy",
+     "rename file"
+    ],
+    "when_to_use": "Use it to keep a copy under another name or in another folder. The design goes on in the new file."
+   },
    "hidden": false,
    "id": "file.save_as",
    "idempotent": false,
@@ -637,6 +805,18 @@
   {
    "category": "Help",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Toolbox search (S)",
+    "kb_link": "docs/kb/11-command-help.md#cmd-help-search",
+    "media": "",
+    "one_liner": "Opens the command search: type part of a command's name and press Enter to run it.",
+    "shortcut": "S",
+    "synonyms": [
+     "find command",
+     "search"
+    ],
+    "when_to_use": "Use it when you know what you want but not where its button is. A command that does not apply right now is listed grey."
+   },
    "hidden": false,
    "id": "help.search",
    "idempotent": false,
@@ -665,6 +845,18 @@
   {
    "category": "Help",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Keyboard Shortcuts",
+    "kb_link": "docs/kb/11-command-help.md#cmd-help-shortcuts",
+    "media": "",
+    "one_liner": "Lists every keyboard shortcut.",
+    "shortcut": "Ctrl+/",
+    "synonyms": [
+     "keys",
+     "hotkeys"
+    ],
+    "when_to_use": "Use it to learn the keys for the tools you use most. The list shows each key beside its command."
+   },
    "hidden": false,
    "id": "help.shortcuts",
    "idempotent": true,
@@ -693,6 +885,18 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-history-diff",
+    "media": "",
+    "one_liner": "Lists what changed in the design between two steps of its record of commands.",
+    "shortcut": "",
+    "synonyms": [
+     "changes",
+     "difference"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to see what a run of commands did. It names the entities added, removed and changed."
+   },
    "hidden": true,
    "id": "history.diff",
    "idempotent": true,
@@ -782,6 +986,19 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-history-list",
+    "media": "",
+    "one_liner": "Lists the design's record of commands, each step with its values and what it changed.",
+    "shortcut": "",
+    "synonyms": [
+     "journal",
+     "history",
+     "log"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to read back what was done. Each line names its command, its values and the step it made."
+   },
    "hidden": true,
    "id": "history.list",
    "idempotent": true,
@@ -859,6 +1076,19 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Change Parameters",
+    "kb_link": "docs/kb/11-command-help.md#cmd-parameters-change",
+    "media": "",
+    "one_liner": "Opens the parameters table: add, rename and edit user and model parameters.",
+    "shortcut": "",
+    "synonyms": [
+     "parameters",
+     "variables",
+     "expressions"
+    ],
+    "when_to_use": "Use it to drive several sizes from one named value. A dimension's value box takes a parameter's name or an expression of it."
+   },
    "hidden": false,
    "id": "parameters.change",
    "idempotent": false,
@@ -888,6 +1118,17 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Change Parameters",
+    "kb_link": "docs/kb/11-command-help.md#cmd-parameters-delete",
+    "media": "",
+    "one_liner": "Deletes a user parameter that nothing in the design refers to.",
+    "shortcut": "",
+    "synonyms": [
+     "remove parameter"
+    ],
+    "when_to_use": "Use it to tidy the parameters table. A parameter that something in the design still uses is refused."
+   },
    "hidden": true,
    "id": "parameters.delete",
    "idempotent": false,
@@ -931,6 +1172,17 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Change Parameters",
+    "kb_link": "docs/kb/11-command-help.md#cmd-parameters-rename",
+    "media": "",
+    "one_liner": "Renames a parameter and every expression that refers to it.",
+    "shortcut": "",
+    "synonyms": [
+     "parameter name"
+    ],
+    "when_to_use": "Use it when a parameter's name no longer says what it holds. Every expression that names it is rewritten to the new name in the same step."
+   },
    "hidden": true,
    "id": "parameters.rename",
    "idempotent": false,
@@ -996,6 +1248,18 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Change Parameters",
+    "kb_link": "docs/kb/11-command-help.md#cmd-parameters-set",
+    "media": "",
+    "one_liner": "Gives a parameter a new expression and rebuilds the design from it.",
+    "shortcut": "",
+    "synonyms": [
+     "parameter value",
+     "expression"
+    ],
+    "when_to_use": "Use it to change a size held as a parameter. Every dimension and parameter that refers to it follows."
+   },
    "hidden": true,
    "id": "parameters.set",
    "idempotent": false,
@@ -1072,6 +1336,18 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-query-diff",
+    "media": "",
+    "one_liner": "Compares two snapshots of the design and lists the keys that differ.",
+    "shortcut": "",
+    "synonyms": [
+     "compare",
+     "difference"
+    ],
+    "when_to_use": "Use it after a command to check exactly what it changed. Take a snapshot before and after, then compare the two."
+   },
    "hidden": true,
    "id": "query.diff",
    "idempotent": true,
@@ -1140,6 +1416,19 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Measure",
+    "kb_link": "docs/kb/11-command-help.md#cmd-query-measure",
+    "media": "",
+    "one_liner": "Measures a body or a face: its volume, area and centre, in millimetres.",
+    "shortcut": "",
+    "synonyms": [
+     "volume",
+     "area",
+     "inspect"
+    ],
+    "when_to_use": "Use it to check a part's size or mass properties. The values are the kernel's own, exact to the model."
+   },
    "hidden": true,
    "id": "query.measure",
    "idempotent": true,
@@ -1290,6 +1579,18 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-query-snapshot",
+    "media": "",
+    "one_liner": "Takes a snapshot of the whole design's state as data.",
+    "shortcut": "",
+    "synonyms": [
+     "state",
+     "dump"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to read the design in one call. Two snapshots compared show what changed between them."
+   },
    "hidden": true,
    "id": "query.snapshot",
    "idempotent": true,
@@ -1325,6 +1626,18 @@
   {
    "category": "Inspect",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-query-summary",
+    "media": "",
+    "one_liner": "Summarises the design: its features, bodies, sketches and units.",
+    "shortcut": "",
+    "synonyms": [
+     "inspect design",
+     "overview"
+    ],
+    "when_to_use": "Use it first from a script or an AI assistant to see what the design holds. It is short; take a snapshot for every detail."
+   },
    "hidden": true,
    "id": "query.summary",
    "idempotent": true,
@@ -1488,6 +1801,19 @@
   {
    "category": "Select",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-select-clear",
+    "media": "",
+    "one_liner": "Clears the selection.",
+    "shortcut": "Esc",
+    "synonyms": [
+     "deselect",
+     "escape",
+     "select none"
+    ],
+    "when_to_use": "Use it to start a new selection from nothing. A navigation mode, and then an open command's dialog, are cleared first."
+   },
    "hidden": false,
    "id": "select.clear",
    "idempotent": true,
@@ -1514,6 +1840,18 @@
   {
    "category": "Select",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Select",
+    "kb_link": "docs/kb/11-command-help.md#cmd-select-select",
+    "media": "",
+    "one_liner": "Selection is always on: click an object, and Ctrl-click or Shift-click for more.",
+    "shortcut": "",
+    "synonyms": [
+     "pick",
+     "choose"
+    ],
+    "when_to_use": "Use it to end a running tool and go back to picking. Drag a box on the canvas to select several objects at once."
+   },
    "hidden": false,
    "id": "select.select",
    "idempotent": true,
@@ -1542,6 +1880,19 @@
   {
    "category": "Select",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Window Selection",
+    "kb_link": "docs/kb/11-command-help.md#cmd-select-window",
+    "media": "",
+    "one_liner": "Drag a box: left to right selects what lies whole inside it, right to left what it touches.",
+    "shortcut": "",
+    "synonyms": [
+     "box select",
+     "crossing",
+     "rubber band"
+    ],
+    "when_to_use": "Use it to select many objects in one go. The direction of the drag decides whether touching the box is enough."
+   },
    "hidden": false,
    "id": "select.window",
    "idempotent": true,
@@ -1570,6 +1921,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-accept",
+    "media": "",
+    "one_liner": "Takes the value typed in the open box, or ends the chain in progress.",
+    "shortcut": "Return",
+    "synonyms": [
+     "enter",
+     "return",
+     "confirm"
+    ],
+    "when_to_use": "Press Enter in a value box to keep what you typed. With no box open, Enter ends a running tool's chain."
+   },
    "hidden": true,
    "id": "sketch.accept",
    "idempotent": false,
@@ -1599,6 +1963,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "3-Point Arc",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-arc",
+    "media": "",
+    "one_liner": "Draws an arc from its two ends and a point on it.",
+    "shortcut": "",
+    "synonyms": [
+     "arc",
+     "curve"
+    ],
+    "when_to_use": "Use it when you know where an arc starts and ends. The third click sets how far it bulges."
+   },
    "hidden": false,
    "id": "sketch.arc",
    "idempotent": false,
@@ -1736,6 +2112,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center Point Arc",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-arc-center",
+    "media": "",
+    "one_liner": "Draws an arc from its centre and first end; the sweep follows the cursor.",
+    "shortcut": "",
+    "synonyms": [
+     "arc",
+     "radius"
+    ],
+    "when_to_use": "Use it when you know an arc's centre and radius. Move the cursor either way round to set the sweep, then click."
+   },
    "hidden": false,
    "id": "sketch.arc.center",
    "idempotent": false,
@@ -1877,6 +2265,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Tangent Arc",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-arc-tangent",
+    "media": "",
+    "one_liner": "Draws an arc that leaves the end of a line or an arc along it.",
+    "shortcut": "",
+    "synonyms": [
+     "arc",
+     "smooth turn"
+    ],
+    "when_to_use": "Use it for a smooth turn at the end of a curve. Click the end to leave from, then where the arc ends."
+   },
    "hidden": false,
    "id": "sketch.arc.tangent",
    "idempotent": false,
@@ -2027,6 +2427,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Break",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-break",
+    "media": "",
+    "one_liner": "Splits a curve where other curves cross it.",
+    "shortcut": "",
+    "synonyms": [
+     "split",
+     "divide"
+    ],
+    "when_to_use": "Use it when one piece of a curve needs its own constraint or linetype. Shift-click to add more curves to break."
+   },
    "hidden": false,
    "id": "sketch.break",
    "idempotent": false,
@@ -2099,6 +2511,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-cancel-tool",
+    "media": "",
+    "one_liner": "Stops the running tool and drops the entity in progress.",
+    "shortcut": "",
+    "synonyms": [
+     "escape",
+     "stop tool"
+    ],
+    "when_to_use": "Use it to back out of a tool without drawing what you started. What the tool already finished stays."
+   },
    "hidden": false,
    "id": "sketch.cancel_tool",
    "idempotent": false,
@@ -2128,6 +2552,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center Diameter Circle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-circle",
+    "media": "",
+    "one_liner": "Draws a circle from its centre and a point on it.",
+    "shortcut": "C",
+    "synonyms": [
+     "circle",
+     "hole",
+     "round"
+    ],
+    "when_to_use": "Use it for holes and round bosses. Type the diameter in its box or click a point on the circle."
+   },
    "hidden": false,
    "id": "sketch.circle",
    "idempotent": false,
@@ -2265,6 +2702,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "2-Point Circle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-circle-2point",
+    "media": "",
+    "one_liner": "Draws a circle from the two ends of a diameter.",
+    "shortcut": "",
+    "synonyms": [
+     "circle",
+     "diameter"
+    ],
+    "when_to_use": "Use it when you know two points straight across a circle. The circle's centre is midway between them."
+   },
    "hidden": false,
    "id": "sketch.circle.2point",
    "idempotent": false,
@@ -2402,6 +2851,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "2-Tangent Circle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-circle-2tangent",
+    "media": "",
+    "one_liner": "Draws a circle touching two lines: pick both, then a point or a radius.",
+    "shortcut": "",
+    "synonyms": [
+     "circle",
+     "tangent"
+    ],
+    "when_to_use": "Use it to round between two lines with a whole circle. The circle is tangent to both lines."
+   },
    "hidden": false,
    "id": "sketch.circle.2tangent",
    "idempotent": false,
@@ -2550,6 +3011,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "3-Point Circle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-circle-3point",
+    "media": "",
+    "one_liner": "Draws a circle through three points.",
+    "shortcut": "",
+    "synonyms": [
+     "circle",
+     "circumcircle"
+    ],
+    "when_to_use": "Use it when a circle must pass through three known places. The three points may lie on other geometry."
+   },
    "hidden": false,
    "id": "sketch.circle.3point",
    "idempotent": false,
@@ -2675,6 +3148,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "3-Tangent Circle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-circle-3tangent",
+    "media": "",
+    "one_liner": "Draws the circle touching three lines, the one nearest the picks.",
+    "shortcut": "",
+    "synonyms": [
+     "circle",
+     "incircle",
+     "tangent"
+    ],
+    "when_to_use": "Use it to fit a circle inside a triangle of lines. Pick the three lines near where the circle should touch them."
+   },
    "hidden": false,
    "id": "sketch.circle.3tangent",
    "idempotent": false,
@@ -2811,6 +3297,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Coincident",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-coincident",
+    "media": "",
+    "one_liner": "Joins two points, or puts a point on a curve.",
+    "shortcut": "",
+    "synonyms": [
+     "join",
+     "connect"
+    ],
+    "when_to_use": "Use it to close a gap or to keep a point on a line or a circle. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.coincident",
    "idempotent": false,
@@ -2884,6 +3382,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Collinear",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-collinear",
+    "media": "",
+    "one_liner": "Puts two lines on one line.",
+    "shortcut": "",
+    "synonyms": [
+     "in line",
+     "aligned"
+    ],
+    "when_to_use": "Use it when two separate lines must line up end to end. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.collinear",
    "idempotent": false,
@@ -2957,6 +3467,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Concentric",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-concentric",
+    "media": "",
+    "one_liner": "Gives two circles or arcs one centre.",
+    "shortcut": "",
+    "synonyms": [
+     "same centre"
+    ],
+    "when_to_use": "Use it for rings, counterbores and arcs about one centre. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.concentric",
    "idempotent": false,
@@ -3030,6 +3551,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Curvature",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-curvature",
+    "media": "",
+    "one_liner": "Makes a spline's end continue a line or an arc smoothly, matching its curvature.",
+    "shortcut": "",
+    "synonyms": [
+     "g2",
+     "smooth join"
+    ],
+    "when_to_use": "Use it where a spline meets another curve end to end and the join must not show. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.curvature",
    "idempotent": false,
@@ -3103,6 +3636,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Equal",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-equal",
+    "media": "",
+    "one_liner": "Gives the second entity the first one's length or radius.",
+    "shortcut": "",
+    "synonyms": [
+     "same size"
+    ],
+    "when_to_use": "Use it to keep sides or holes the same size with one dimension. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.equal",
    "idempotent": false,
@@ -3176,6 +3720,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Fix/UnFix",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-fix",
+    "media": "",
+    "one_liner": "Pins a point or a curve where it is; on fixed geometry it unpins it.",
+    "shortcut": "",
+    "synonyms": [
+     "lock",
+     "anchor",
+     "unfix"
+    ],
+    "when_to_use": "Use it to hold geometry still while the rest of the sketch solves round it. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.fix",
    "idempotent": false,
@@ -3249,6 +3806,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Horizontal/Vertical",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-horizontal-vertical",
+    "media": "",
+    "one_liner": "Makes a line, or two points, horizontal or vertical, whichever is nearer.",
+    "shortcut": "",
+    "synonyms": [
+     "horizontal",
+     "vertical",
+     "level"
+    ],
+    "when_to_use": "Use it to square up lines that were drawn nearly level or upright. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.horizontal_vertical",
    "idempotent": false,
@@ -3322,6 +3892,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Midpoint",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-midpoint",
+    "media": "",
+    "one_liner": "Puts a point at the middle of a line or an arc.",
+    "shortcut": "",
+    "synonyms": [
+     "middle",
+     "centre"
+    ],
+    "when_to_use": "Use it to centre a point or an end on a line. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.midpoint",
    "idempotent": false,
@@ -3395,6 +3977,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Parallel",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-parallel",
+    "media": "",
+    "one_liner": "Makes two lines parallel.",
+    "shortcut": "",
+    "synonyms": [
+     "parallel lines"
+    ],
+    "when_to_use": "Use it to keep two edges running the same way. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.parallel",
    "idempotent": false,
@@ -3468,6 +4061,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Perpendicular",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-perpendicular",
+    "media": "",
+    "one_liner": "Makes two lines meet at a right angle.",
+    "shortcut": "",
+    "synonyms": [
+     "right angle",
+     "square",
+     "normal"
+    ],
+    "when_to_use": "Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.perpendicular",
    "idempotent": false,
@@ -3541,6 +4147,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Symmetry",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-symmetric",
+    "media": "",
+    "one_liner": "Mirrors two entities about a line or a point: pick both, then the axis.",
+    "shortcut": "",
+    "synonyms": [
+     "symmetric",
+     "mirror constraint"
+    ],
+    "when_to_use": "Use it to keep two sides of a part alike about a centreline. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.symmetric",
    "idempotent": false,
@@ -3614,6 +4232,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Tangent",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraint-tangent",
+    "media": "",
+    "one_liner": "Makes a curve tangent to a line or another curve.",
+    "shortcut": "",
+    "synonyms": [
+     "smooth",
+     "touch"
+    ],
+    "when_to_use": "Use it for smooth joins between arcs and lines. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+   },
    "hidden": false,
    "id": "sketch.constraint.tangent",
    "idempotent": false,
@@ -3687,6 +4317,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-constraints-apply",
+    "media": "",
+    "one_liner": "Applies a set of constraints as one undo step, reporting each one refused.",
+    "shortcut": "",
+    "synonyms": [
+     "auto constrain",
+     "batch constraints"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to constrain a sketch in one go. A constraint the sketch refuses is named with its reason, and the rest still apply."
+   },
    "hidden": true,
    "id": "sketch.constraints.apply",
    "idempotent": false,
@@ -3844,6 +4486,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Create Sketch",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-create",
+    "media": "",
+    "one_liner": "Starts a sketch on an origin plane or a flat face of a body.",
+    "shortcut": "",
+    "synonyms": [
+     "new sketch",
+     "2d",
+     "drawing"
+    ],
+    "when_to_use": "Use it to begin any 2D drawing. Click Create Sketch, then the plane or the face you want to draw on."
+   },
    "hidden": false,
    "id": "sketch.create",
    "idempotent": false,
@@ -3888,6 +4543,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Delete Coincident",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-delete-coincident",
+    "media": "",
+    "one_liner": "Takes a joint between two curves apart.",
+    "shortcut": "",
+    "synonyms": [
+     "unjoin",
+     "break joint"
+    ],
+    "when_to_use": "Use it when two curves that meet should move apart. Click the joint; both ends stay where they are, no longer tied."
+   },
    "hidden": false,
    "id": "sketch.delete_coincident",
    "idempotent": false,
@@ -3958,6 +4625,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension",
+    "media": "",
+    "one_liner": "Dimensions a line, two points, two lines, a circle or an arc; where the cursor rests picks the type.",
+    "shortcut": "D",
+    "synonyms": [
+     "size",
+     "measure",
+     "dimension"
+    ],
+    "when_to_use": "Use it to give geometry an exact size, which then drives it. Click the geometry, move to where the text goes, click, and type the value."
+   },
    "hidden": false,
    "id": "sketch.dimension",
    "idempotent": false,
@@ -4072,6 +4752,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-center-tangent",
+    "media": "",
+    "one_liner": "Measures to a circle's or an arc's centre, or to its tangent edge.",
+    "shortcut": "",
+    "synonyms": [
+     "tangent dimension",
+     "centre"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu while dimensioning to a circle or an arc. It sets which place on the curve the dimension measures to."
+   },
    "hidden": true,
    "id": "sketch.dimension.center_tangent",
    "idempotent": false,
@@ -4101,6 +4793,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-diametral",
+    "media": "",
+    "one_liner": "Dimensions a point's distance to a centreline as a diameter.",
+    "shortcut": "",
+    "synonyms": [
+     "diameter",
+     "centreline",
+     "lathe"
+    ],
+    "when_to_use": "Use it for a turned part drawn as a half section about its axis. The value shown is twice the distance to the centreline."
+   },
    "hidden": true,
    "id": "sketch.dimension.diametral",
    "idempotent": false,
@@ -4130,6 +4835,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Driven Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-driven",
+    "media": "",
+    "one_liner": "Places the dimension as driven: it shows the size and does not drive it.",
+    "shortcut": "",
+    "synonyms": [
+     "reference dimension",
+     "driven"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu when the size only needs reading. A driven dimension is shown in parentheses."
+   },
    "hidden": true,
    "id": "sketch.dimension.driven",
    "idempotent": false,
@@ -4159,6 +4876,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-lock-aligned",
+    "media": "",
+    "one_liner": "Makes the dimension being placed measure aligned, whatever side the cursor is on.",
+    "shortcut": "",
+    "synonyms": [
+     "dimension direction",
+     "aligned"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu while placing a distance between two points. It holds until the dimension is placed."
+   },
    "hidden": true,
    "id": "sketch.dimension.lock_aligned",
    "idempotent": false,
@@ -4188,6 +4917,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-lock-horizontal",
+    "media": "",
+    "one_liner": "Makes the dimension being placed measure horizontal, whatever side the cursor is on.",
+    "shortcut": "",
+    "synonyms": [
+     "dimension direction",
+     "horizontal"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu while placing a distance between two points. It holds until the dimension is placed."
+   },
    "hidden": true,
    "id": "sketch.dimension.lock_horizontal",
    "idempotent": false,
@@ -4217,6 +4958,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-lock-vertical",
+    "media": "",
+    "one_liner": "Makes the dimension being placed measure vertical, whatever side the cursor is on.",
+    "shortcut": "",
+    "synonyms": [
+     "dimension direction",
+     "vertical"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu while placing a distance between two points. It holds until the dimension is placed."
+   },
    "hidden": true,
    "id": "sketch.dimension.lock_vertical",
    "idempotent": false,
@@ -4246,6 +4999,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-move",
+    "media": "",
+    "one_liner": "Puts a dimension's text where it was dragged.",
+    "shortcut": "",
+    "synonyms": [
+     "move text",
+     "dimension position"
+    ],
+    "when_to_use": "Dragging a dimension's text runs it for you; a script uses it to place the text. Only where the text sits changes, not the size."
+   },
    "hidden": true,
    "id": "sketch.dimension.move",
    "idempotent": false,
@@ -4314,6 +5079,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-radius-diameter",
+    "media": "",
+    "one_liner": "Switches the circle or arc dimension being placed between radius and diameter.",
+    "shortcut": "",
+    "synonyms": [
+     "radius",
+     "diameter"
+    ],
+    "when_to_use": "Use it from the dimension's right-click menu while dimensioning a circle or an arc. The value box then takes the other measure."
+   },
    "hidden": true,
    "id": "sketch.dimension.radius_diameter",
    "idempotent": false,
@@ -4343,6 +5120,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-dimension-set",
+    "media": "",
+    "one_liner": "Gives a dimension a value, an expression or another dimension's name.",
+    "shortcut": "",
+    "synonyms": [
+     "edit dimension",
+     "change value"
+    ],
+    "when_to_use": "Its value box runs it for you; a script uses it to set a size by name. The sketch solves again to the new value."
+   },
    "hidden": true,
    "id": "sketch.dimension.set",
    "idempotent": false,
@@ -4413,6 +5202,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-drag",
+    "media": "",
+    "one_liner": "Moves sketch geometry, or a spline's handle, along a path and lets it go as one undo step.",
+    "shortcut": "",
+    "synonyms": [
+     "move point",
+     "drag geometry"
+    ],
+    "when_to_use": "Dragging on the canvas runs it for you; a script uses it to move geometry as a person would. The sketch's constraints hold while it moves."
+   },
    "hidden": true,
    "id": "sketch.drag",
    "idempotent": false,
@@ -4506,6 +5307,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Edit Sketch",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-edit",
+    "media": "",
+    "one_liner": "Opens the selected sketch again to change it.",
+    "shortcut": "",
+    "synonyms": [
+     "open sketch",
+     "modify sketch"
+    ],
+    "when_to_use": "Use it to add to or change a finished sketch. Select the sketch in the Browser first."
+   },
    "hidden": false,
    "id": "sketch.edit",
    "idempotent": false,
@@ -4550,6 +5363,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Ellipse",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-ellipse",
+    "media": "",
+    "one_liner": "Draws an ellipse from its centre, the end of one axis and a point on it.",
+    "shortcut": "",
+    "synonyms": [
+     "oval"
+    ],
+    "when_to_use": "Use it for oval shapes. The second click sets one axis's length and direction, the third the other axis."
+   },
    "hidden": false,
    "id": "sketch.ellipse",
    "idempotent": false,
@@ -4695,6 +5519,19 @@
   {
    "category": "File",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Save As DXF",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-export-dxf",
+    "media": "",
+    "one_liner": "Exports a sketch's curves as a DXF file.",
+    "shortcut": "",
+    "synonyms": [
+     "export dxf",
+     "dxf",
+     "cutting file"
+    ],
+    "when_to_use": "Use it to send a profile to a laser or plasma cutter or to another CAD program. Construction geometry goes on a layer of its own."
+   },
    "hidden": false,
    "id": "sketch.export_dxf",
    "idempotent": false,
@@ -4794,6 +5631,19 @@
   {
    "category": "File",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-export-svg",
+    "media": "",
+    "one_liner": "Exports a sketch's curves as an SVG file at their true size in millimetres.",
+    "shortcut": "",
+    "synonyms": [
+     "export svg",
+     "svg",
+     "vector file"
+    ],
+    "when_to_use": "Use it to send an outline to a vinyl or laser cutter that reads SVG. The file prints at the sketch's true size."
+   },
    "hidden": false,
    "id": "sketch.export_svg",
    "idempotent": false,
@@ -4863,6 +5713,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Extend",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-extend",
+    "media": "",
+    "one_liner": "Lengthens a line or an arc from its nearer end to the next curve.",
+    "shortcut": "",
+    "synonyms": [
+     "lengthen",
+     "stretch"
+    ],
+    "when_to_use": "Use it to close a gap between a curve and one it should meet. Click again to go on to the curve after that."
+   },
    "hidden": false,
    "id": "sketch.extend",
    "idempotent": false,
@@ -4949,6 +5811,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Fillet",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-fillet",
+    "media": "",
+    "one_liner": "Rounds the corner between two curves with an arc.",
+    "shortcut": "",
+    "synonyms": [
+     "round corner",
+     "radius"
+    ],
+    "when_to_use": "Use it to round sharp corners of a profile. Click both curves, type the radius or drag its handle, and press Enter; the radius carries to the next pair."
+   },
    "hidden": false,
    "id": "sketch.fillet",
    "idempotent": false,
@@ -5071,6 +5945,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Finish Sketch",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-finish",
+    "media": "",
+    "one_liner": "Leaves the sketch and keeps it.",
+    "shortcut": "",
+    "synonyms": [
+     "exit sketch",
+     "done",
+     "stop sketch"
+    ],
+    "when_to_use": "Use it when the drawing is done. Every change made in the sketch stays, and the toolbar goes back to the design's tools."
+   },
    "hidden": false,
    "id": "sketch.finish",
    "idempotent": false,
@@ -5108,6 +5995,19 @@
   {
    "category": "Insert",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Insert DXF",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-insert-dxf",
+    "media": "",
+    "one_liner": "Inserts the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry.",
+    "shortcut": "",
+    "synonyms": [
+     "import dxf",
+     "dxf",
+     "cad drawing"
+    ],
+    "when_to_use": "Use it to bring in a drawing from another CAD program. Choose the file's units and where it goes; the curves arrive fixed so they keep their shape."
+   },
    "hidden": false,
    "id": "sketch.insert_dxf",
    "idempotent": false,
@@ -5253,6 +6153,19 @@
   {
    "category": "Insert",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Insert SVG",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-insert-svg",
+    "media": "",
+    "one_liner": "Inserts the curves of an SVG file into a sketch, centred on its origin, as fixed geometry.",
+    "shortcut": "",
+    "synonyms": [
+     "import svg",
+     "svg",
+     "vector graphics"
+    ],
+    "when_to_use": "Use it to bring in an outline drawn in a graphics program, such as a logo or a pattern piece. Set its size and turn before OK."
+   },
    "hidden": false,
    "id": "sketch.insert_svg",
    "idempotent": false,
@@ -5380,6 +6293,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Line",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-line",
+    "media": "",
+    "one_liner": "Draws straight lines one after another; press and drag from an end for a tangent arc.",
+    "shortcut": "L",
+    "synonyms": [
+     "segment",
+     "polyline"
+    ],
+    "when_to_use": "Use it for the straight sides of a profile. Each click ends one line and starts the next from it; Esc or Enter ends the chain."
+   },
    "hidden": false,
    "id": "sketch.line",
    "idempotent": false,
@@ -5521,6 +6446,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Normal / Construction",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-linetype",
+    "media": "",
+    "one_liner": "Sets the linetype new geometry takes and converts the entities given to it.",
+    "shortcut": "",
+    "synonyms": [
+     "construction",
+     "linetype"
+    ],
+    "when_to_use": "Normal / Construction and the palette run it for you; a script uses it to set the linetype by name. Each change is one undo step."
+   },
    "hidden": true,
    "id": "sketch.linetype",
    "idempotent": false,
@@ -5594,6 +6531,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Look At",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-look-at",
+    "media": "",
+    "one_liner": "Turns the camera to face the sketch plane square on.",
+    "shortcut": "",
+    "synonyms": [
+     "face sketch",
+     "plan view"
+    ],
+    "when_to_use": "Use it after orbiting while drawing, to get back to a flat view of the sketch. The Sketch Palette can do it on entering every sketch."
+   },
    "hidden": false,
    "id": "sketch.look_at",
    "idempotent": true,
@@ -5631,6 +6580,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Mirror",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-mirror",
+    "media": "",
+    "one_liner": "Copies curves mirrored about a straight line, each copy tied to its original.",
+    "shortcut": "",
+    "synonyms": [
+     "mirror",
+     "symmetric copy",
+     "flip"
+    ],
+    "when_to_use": "Use it to draw one half of a symmetric part and get the other half. Each copy keeps a Symmetry constraint with its original."
+   },
    "hidden": false,
    "id": "sketch.mirror",
    "idempotent": false,
@@ -5712,6 +6674,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Mirror",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-mirror-dialog",
+    "media": "",
+    "one_liner": "Opens the Mirror dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "mirror"
+    ],
+    "when_to_use": "The Mirror button opens it for you; a script uses the Mirror command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.mirror.dialog",
    "idempotent": false,
@@ -5741,6 +6715,20 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Move/Copy",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-move",
+    "media": "",
+    "one_liner": "Moves or copies the selected entities: along, round a pivot, point to point or to a position.",
+    "shortcut": "M",
+    "synonyms": [
+     "move",
+     "copy",
+     "rotate",
+     "translate"
+    ],
+    "when_to_use": "Use it to place geometry exactly or to make a copy of it. Drag the arrows or the ring, or type the values."
+   },
    "hidden": false,
    "id": "sketch.move",
    "idempotent": false,
@@ -5877,6 +6865,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Move/Copy",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-move-dialog",
+    "media": "",
+    "one_liner": "Opens the Move/Copy dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "move/copy"
+    ],
+    "when_to_use": "The Move/Copy button opens it for you; a script uses the Move/Copy command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.move.dialog",
    "idempotent": false,
@@ -5906,6 +6906,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Offset",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-offset",
+    "media": "",
+    "one_liner": "Copies a chain of curves a distance to one side.",
+    "shortcut": "O",
+    "synonyms": [
+     "parallel copy",
+     "seam allowance",
+     "inset"
+    ],
+    "when_to_use": "Use it for walls of an even thickness or a seam allowance round an outline. Click a curve, type the distance or drag its handle, then OK."
+   },
    "hidden": false,
    "id": "sketch.offset",
    "idempotent": false,
@@ -6000,6 +7013,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-offset-add-dimension",
+    "media": "",
+    "one_liner": "Puts a deleted offset dimension back on the selected offset.",
+    "shortcut": "",
+    "synonyms": [
+     "offset dimension"
+    ],
+    "when_to_use": "Use it when an offset's distance dimension was deleted and the offset should be sized again. Select the offset's badge first."
+   },
    "hidden": true,
    "id": "sketch.offset.add_dimension",
    "idempotent": false,
@@ -6069,6 +7093,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Offset",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-offset-dialog",
+    "media": "",
+    "one_liner": "Opens the Offset dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "offset"
+    ],
+    "when_to_use": "The Offset button opens it for you; a script uses the Offset command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.offset.dialog",
    "idempotent": false,
@@ -6098,6 +7134,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-ok-tool",
+    "media": "",
+    "one_liner": "Ends the running tool and keeps what it drew.",
+    "shortcut": "",
+    "synonyms": [
+     "done",
+     "end tool"
+    ],
+    "when_to_use": "Use it when a tool repeats and you have drawn all you need. It is the tool's OK, as Enter is."
+   },
    "hidden": false,
    "id": "sketch.ok_tool",
    "idempotent": false,
@@ -6127,6 +7175,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Palette",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-option",
+    "media": "",
+    "one_liner": "Ticks or clears one of the Sketch Palette's check boxes, saved with the sketch.",
+    "shortcut": "",
+    "synonyms": [
+     "sketch option",
+     "check box"
+    ],
+    "when_to_use": "The palette's check boxes run it for you; a script uses it to set a sketch's option by name. Each change is one undo step."
+   },
    "hidden": true,
    "id": "sketch.option",
    "idempotent": false,
@@ -6193,6 +7253,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Circular Pattern",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-pattern-circular",
+    "media": "",
+    "one_liner": "Copies objects round a centre point, each copy tied to the original.",
+    "shortcut": "",
+    "synonyms": [
+     "polar array",
+     "radial pattern",
+     "bolt circle"
+    ],
+    "when_to_use": "Use it for bolt circles, spokes and other features repeated round a centre. Each copy stays tied to the original, so a change to the original reaches every copy."
+   },
    "hidden": false,
    "id": "sketch.pattern.circular",
    "idempotent": false,
@@ -6304,6 +7377,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Circular Pattern",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-pattern-circular-dialog",
+    "media": "",
+    "one_liner": "Opens the Circular Pattern dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "circular pattern"
+    ],
+    "when_to_use": "The Circular Pattern button opens it for you; a script uses the Circular Pattern command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.pattern.circular.dialog",
    "idempotent": false,
@@ -6333,6 +7418,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Rectangular Pattern",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-pattern-rectangular",
+    "media": "",
+    "one_liner": "Copies objects along one or two directions, each copy tied to the original.",
+    "shortcut": "",
+    "synonyms": [
+     "array",
+     "grid pattern",
+     "linear pattern"
+    ],
+    "when_to_use": "Use it for rows and grids of holes or stitches. Each copy stays tied to the original, so a change to the original reaches every copy."
+   },
    "hidden": false,
    "id": "sketch.pattern.rectangular",
    "idempotent": false,
@@ -6485,6 +7583,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Rectangular Pattern",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-pattern-rectangular-dialog",
+    "media": "",
+    "one_liner": "Opens the Rectangular Pattern dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "rectangular pattern"
+    ],
+    "when_to_use": "The Rectangular Pattern button opens it for you; a script uses the Rectangular Pattern command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.pattern.rectangular.dialog",
    "idempotent": false,
@@ -6514,6 +7624,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Point",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-point",
+    "media": "",
+    "one_liner": "Places sketch points; each click places one.",
+    "shortcut": "",
+    "synonyms": [
+     "mark",
+     "vertex"
+    ],
+    "when_to_use": "Use it to mark centres, hole places or construction points. Esc ends the tool."
+   },
    "hidden": false,
    "id": "sketch.point",
    "idempotent": false,
@@ -6629,6 +7751,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Circumscribed Polygon",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-polygon",
+    "media": "",
+    "one_liner": "Draws a regular polygon from its centre; the radius reaches the middle of a side.",
+    "shortcut": "",
+    "synonyms": [
+     "hexagon",
+     "polygon",
+     "nut"
+    ],
+    "when_to_use": "Use it when the size across the flats matters, as for a hexagon nut. Type the number of sides in its box."
+   },
    "hidden": false,
    "id": "sketch.polygon",
    "idempotent": false,
@@ -6773,6 +7908,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Edge Polygon",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-polygon-edge",
+    "media": "",
+    "one_liner": "Draws a regular polygon from one side's two ends, then the side it goes on.",
+    "shortcut": "",
+    "synonyms": [
+     "polygon",
+     "side"
+    ],
+    "when_to_use": "Use it when one edge of the polygon must sit on a known line. Type the number of sides in its box."
+   },
    "hidden": false,
    "id": "sketch.polygon.edge",
    "idempotent": false,
@@ -6921,6 +8068,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Inscribed Polygon",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-polygon-inscribed",
+    "media": "",
+    "one_liner": "Draws a regular polygon from its centre; the radius reaches a corner.",
+    "shortcut": "",
+    "synonyms": [
+     "polygon",
+     "hexagon"
+    ],
+    "when_to_use": "Use it when the size across the corners matters. Type the number of sides in its box."
+   },
    "hidden": false,
    "id": "sketch.polygon.inscribed",
    "idempotent": false,
@@ -7065,6 +8224,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "2-Point Rectangle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-rectangle",
+    "media": "",
+    "one_liner": "Draws a rectangle from two opposite corners.",
+    "shortcut": "R",
+    "synonyms": [
+     "rectangle",
+     "box",
+     "square"
+    ],
+    "when_to_use": "Use it for any square-cornered box shape lined up with the sketch's axes. Type its width and height in their boxes."
+   },
    "hidden": false,
    "id": "sketch.rectangle",
    "idempotent": false,
@@ -7206,6 +8378,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "3-Point Rectangle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-rectangle-3point",
+    "media": "",
+    "one_liner": "Draws a rectangle from a corner, the next corner and its height.",
+    "shortcut": "",
+    "synonyms": [
+     "rectangle",
+     "rotated rectangle"
+    ],
+    "when_to_use": "Use it for a rectangle turned at an angle. The first two clicks set one side and its direction."
+   },
    "hidden": false,
    "id": "sketch.rectangle.3point",
    "idempotent": false,
@@ -7347,6 +8531,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center Rectangle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-rectangle-center",
+    "media": "",
+    "one_liner": "Draws a rectangle from its centre and a corner, with construction diagonals and a centre point.",
+    "shortcut": "",
+    "synonyms": [
+     "rectangle",
+     "centred"
+    ],
+    "when_to_use": "Use it when a rectangle must be centred on a point, such as the origin. Its centre point can be dimensioned or constrained."
+   },
    "hidden": false,
    "id": "sketch.rectangle.center",
    "idempotent": false,
@@ -7488,6 +8684,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Scale",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-scale",
+    "media": "",
+    "one_liner": "Scales the selected entities about a point by a factor.",
+    "shortcut": "",
+    "synonyms": [
+     "resize",
+     "enlarge",
+     "shrink"
+    ],
+    "when_to_use": "Use it to resize a drawing, such as an inserted outline, in one step. Dimensions given as plain numbers follow the new size."
+   },
    "hidden": false,
    "id": "sketch.scale",
    "idempotent": false,
@@ -7576,6 +8785,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Scale",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-scale-dialog",
+    "media": "",
+    "one_liner": "Opens the Scale dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "scale"
+    ],
+    "when_to_use": "The Scale button opens it for you; a script uses the Scale command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.scale.dialog",
    "idempotent": false,
@@ -7605,6 +8826,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Show Dimensions",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-show-dimensions",
+    "media": "",
+    "one_liner": "Shows or hides a sketch's dimensions while the sketch is not being edited.",
+    "shortcut": "",
+    "synonyms": [
+     "dimensions",
+     "show sizes"
+    ],
+    "when_to_use": "Use it to read a finished sketch's sizes on the canvas. It is the Browser's right-click entry for a sketch."
+   },
    "hidden": true,
    "id": "sketch.show_dimensions",
    "idempotent": false,
@@ -7657,6 +8890,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center to Center Slot",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-slot",
+    "media": "",
+    "one_liner": "Draws a slot from its two arc centres, then its width.",
+    "shortcut": "",
+    "synonyms": [
+     "slot",
+     "oblong",
+     "center to center"
+    ],
+    "when_to_use": "Use it for a slot or an elongated hole in a profile. The slot is drawn with its arcs, lines and centre points constrained together."
+   },
    "hidden": false,
    "id": "sketch.slot",
    "idempotent": false,
@@ -7802,6 +9048,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Three Point Arc Slot",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-slot-3point-arc",
+    "media": "",
+    "one_liner": "Draws a slot curved, from its two end centres and a point on its arc, then its width.",
+    "shortcut": "",
+    "synonyms": [
+     "slot",
+     "oblong",
+     "curved slot"
+    ],
+    "when_to_use": "Use it for a slot or an elongated hole in a profile. The slot is drawn with its arcs, lines and centre points constrained together."
+   },
    "hidden": false,
    "id": "sketch.slot.3point_arc",
    "idempotent": false,
@@ -7943,6 +9202,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center Point Slot",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-slot-center-point",
+    "media": "",
+    "one_liner": "Draws a slot from its centre and one arc centre, then its width.",
+    "shortcut": "",
+    "synonyms": [
+     "slot",
+     "oblong",
+     "centred slot"
+    ],
+    "when_to_use": "Use it for a slot or an elongated hole in a profile. The slot is drawn with its arcs, lines and centre points constrained together."
+   },
    "hidden": false,
    "id": "sketch.slot.center_point",
    "idempotent": false,
@@ -8088,6 +9360,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Center Point Arc Slot",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-slot-center-point-arc",
+    "media": "",
+    "one_liner": "Draws a slot curved, from its arc's centre and its two end centres, then its width.",
+    "shortcut": "",
+    "synonyms": [
+     "slot",
+     "oblong",
+     "curved slot"
+    ],
+    "when_to_use": "Use it for a slot or an elongated hole in a profile. The slot is drawn with its arcs, lines and centre points constrained together."
+   },
    "hidden": false,
    "id": "sketch.slot.center_point_arc",
    "idempotent": false,
@@ -8237,6 +9522,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Overall Slot",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-slot-overall",
+    "media": "",
+    "one_liner": "Draws a slot from its two outer ends, then its width.",
+    "shortcut": "",
+    "synonyms": [
+     "slot",
+     "oblong",
+     "overall length"
+    ],
+    "when_to_use": "Use it for a slot or an elongated hole in a profile. The slot is drawn with its arcs, lines and centre points constrained together."
+   },
    "hidden": false,
    "id": "sketch.slot.overall",
    "idempotent": false,
@@ -8382,6 +9680,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Fit Point Spline",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline",
+    "media": "",
+    "one_liner": "Draws a smooth curve through the points you click.",
+    "shortcut": "",
+    "synonyms": [
+     "curve",
+     "freeform",
+     "bezier"
+    ],
+    "when_to_use": "Use it for free-form shapes. Click its start again to close it, or click the green check or press Enter to finish it open."
+   },
    "hidden": false,
    "id": "sketch.spline",
    "idempotent": false,
@@ -8520,6 +9831,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Show Curvature Comb Analysis",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline-comb",
+    "media": "",
+    "one_liner": "Shows or hides a spline's curvature comb.",
+    "shortcut": "",
+    "synonyms": [
+     "curvature comb",
+     "smoothness"
+    ],
+    "when_to_use": "Use it to judge how smoothly a spline bends. The comb's spikes grow where the curve bends sharply."
+   },
    "hidden": true,
    "id": "sketch.spline.comb",
    "idempotent": true,
@@ -8575,6 +9898,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Curvature Comb Setup",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline-comb-setup",
+    "media": "",
+    "one_liner": "Sets the curvature comb's density and scale.",
+    "shortcut": "",
+    "synonyms": [
+     "comb settings"
+    ],
+    "when_to_use": "Use it when the comb is too sparse or its spikes too long to read. It changes how the comb is drawn, never the spline."
+   },
    "hidden": true,
    "id": "sketch.spline.comb_setup",
    "idempotent": false,
@@ -8604,6 +9938,17 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Activate Curvature Handle",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline-curvature-handle",
+    "media": "",
+    "one_liner": "Shows a spline point's curvature handle for dragging.",
+    "shortcut": "",
+    "synonyms": [
+     "spline handle"
+    ],
+    "when_to_use": "Use it to shape a spline at one point by its curvature. Drag the handle that appears at the point."
+   },
    "hidden": true,
    "id": "sketch.spline.curvature_handle",
    "idempotent": false,
@@ -8687,6 +10032,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Insert Fit Point",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline-insert-fit-point",
+    "media": "",
+    "one_liner": "Adds a fit point to a spline where you click on it.",
+    "shortcut": "",
+    "synonyms": [
+     "add point",
+     "spline point"
+    ],
+    "when_to_use": "Use it when a spline needs one more point to take a shape. Drag the new point to reshape the curve there."
+   },
    "hidden": true,
    "id": "sketch.spline.insert_fit_point",
    "idempotent": false,
@@ -8762,6 +10119,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Close Spline",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-spline-open-close",
+    "media": "",
+    "one_liner": "Closes an open spline into a loop, or opens a closed one.",
+    "shortcut": "",
+    "synonyms": [
+     "close curve",
+     "open spline"
+    ],
+    "when_to_use": "Use it when a spline should form a closed outline, or when a loop must be cut open. The curve is fitted again through the same points."
+   },
    "hidden": true,
    "id": "sketch.spline.open_close",
    "idempotent": false,
@@ -8836,6 +10205,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Text",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-text",
+    "media": "",
+    "one_liner": "Places text: click two opposite corners of its frame, then type it in the dialog.",
+    "shortcut": "",
+    "synonyms": [
+     "lettering",
+     "label",
+     "engrave"
+    ],
+    "when_to_use": "Use it to engrave or cut lettering into a part. The text keeps its words until it is exploded into curves."
+   },
    "hidden": false,
    "id": "sketch.text",
    "idempotent": false,
@@ -9025,6 +10407,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Text",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-text-dialog",
+    "media": "",
+    "one_liner": "Opens the Text dialog in the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "dialog",
+     "text"
+    ],
+    "when_to_use": "The Text button opens it for you; a script uses the Text command itself. The dialog's OK runs the command as one undo step."
+   },
    "hidden": true,
    "id": "sketch.text.dialog",
    "idempotent": false,
@@ -9054,6 +10448,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Edit Text",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-text-edit",
+    "media": "",
+    "one_liner": "Changes a text's words, font or size.",
+    "shortcut": "",
+    "synonyms": [
+     "change text",
+     "font"
+    ],
+    "when_to_use": "Use it to correct or restyle text already placed. The text is rebuilt in its frame with the new words."
+   },
    "hidden": true,
    "id": "sketch.text.edit",
    "idempotent": false,
@@ -9187,6 +10593,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Explode Text",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-text-explode",
+    "media": "",
+    "one_liner": "Turns a text into ordinary sketch curves.",
+    "shortcut": "",
+    "synonyms": [
+     "outline text",
+     "text to curves"
+    ],
+    "when_to_use": "Use it when the letters' outlines must be edited or dimensioned. After it the text can no longer be retyped."
+   },
    "hidden": true,
    "id": "sketch.text.explode",
    "idempotent": false,
@@ -9256,6 +10674,19 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Normal / Construction",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-toggle-construction",
+    "media": "",
+    "one_liner": "Makes the selected geometry construction, or normal again.",
+    "shortcut": "X",
+    "synonyms": [
+     "construction line",
+     "reference geometry",
+     "dashed"
+    ],
+    "when_to_use": "Use it for helper lines that guide a shape but bound no profile; they are drawn dashed. With nothing selected it flips the linetype new geometry takes."
+   },
    "hidden": false,
    "id": "sketch.toggle_construction",
    "idempotent": false,
@@ -9328,6 +10759,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Driven Dimension",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-toggle-driven",
+    "media": "",
+    "one_liner": "Makes the selected dimension driven, or driving again.",
+    "shortcut": "",
+    "synonyms": [
+     "reference dimension",
+     "driving"
+    ],
+    "when_to_use": "Use it when a dimension over-constrains the sketch or should only be read. A driven dimension is shown in parentheses and drives nothing."
+   },
    "hidden": false,
    "id": "sketch.toggle_driven",
    "idempotent": false,
@@ -9390,6 +10833,18 @@
   {
    "category": "Sketch",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Trim",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-trim",
+    "media": "",
+    "one_liner": "Removes the piece of a curve up to the nearest curves crossing it.",
+    "shortcut": "T",
+    "synonyms": [
+     "cut",
+     "remove segment"
+    ],
+    "when_to_use": "Use it to clear away overhanging ends after drawing crossing shapes. Press and drag across several pieces to trim them all."
+   },
    "hidden": false,
    "id": "sketch.trim",
    "idempotent": false,
@@ -9478,6 +10933,19 @@
   {
    "category": "Create",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Box",
+    "kb_link": "docs/kb/11-command-help.md#cmd-solid-box",
+    "media": "",
+    "one_liner": "Makes a box body, 40 by 20 by 10 mm unless its sizes are given.",
+    "shortcut": "",
+    "synonyms": [
+     "block",
+     "cube",
+     "cuboid"
+    ],
+    "when_to_use": "Use it for a quick block to start a part from. Its dialog arrives with the solid tools; until then it is made at its default sizes."
+   },
    "hidden": false,
    "id": "solid.box",
    "idempotent": false,
@@ -9541,6 +11009,19 @@
   {
    "category": "Modify",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Fillet",
+    "kb_link": "docs/kb/11-command-help.md#cmd-solid-fillet",
+    "media": "",
+    "one_liner": "Rounds the selected edges of a body to a radius.",
+    "shortcut": "",
+    "synonyms": [
+     "round",
+     "edge fillet",
+     "blend"
+    ],
+    "when_to_use": "Use it to break sharp edges on a part. Select the edges first; an edge the radius cannot round is refused in words."
+   },
    "hidden": false,
    "id": "solid.fillet",
    "idempotent": false,
@@ -9615,6 +11096,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Back",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-back",
+    "media": "",
+    "one_liner": "Turns the camera to the back view and fits the model.",
+    "shortcut": "Ctrl+2",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "back"
+    ],
+    "when_to_use": "Use it to look square at the model from the back. The key Ctrl+2 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.back",
    "idempotent": true,
@@ -9643,6 +11137,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-benchmark",
+    "media": "",
+    "one_liner": "Loads a one-million-triangle mesh and shows the frame rate.",
+    "shortcut": "",
+    "synonyms": [
+     "performance",
+     "fps",
+     "speed test"
+    ],
+    "when_to_use": "Use it to check that the graphics card draws a large model fast enough. The readout shows how many frames a second it draws."
+   },
    "hidden": false,
    "id": "view.benchmark",
    "idempotent": false,
@@ -9671,6 +11178,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Bottom",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-bottom",
+    "media": "",
+    "one_liner": "Turns the camera to the bottom view and fits the model.",
+    "shortcut": "Ctrl+6",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "bottom"
+    ],
+    "when_to_use": "Use it to look square at the model from the bottom. The key Ctrl+6 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.bottom",
    "idempotent": true,
@@ -9699,6 +11219,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-command-line",
+    "media": "",
+    "one_liner": "Shows or hides the command line, where commands and points are typed.",
+    "shortcut": "",
+    "synonyms": [
+     "command prompt",
+     "alias",
+     "typing"
+    ],
+    "when_to_use": "Use it to type a command by its alias, such as L for Line, and points as x,y or @dx,dy. The setting is kept for the next start."
+   },
    "hidden": false,
    "id": "view.command_line",
    "idempotent": false,
@@ -9727,6 +11260,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Fit",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-fit",
+    "media": "",
+    "one_liner": "Zooms and pans so the whole model fills the view.",
+    "shortcut": "F6",
+    "synonyms": [
+     "zoom to fit",
+     "zoom extents",
+     "frame"
+    ],
+    "when_to_use": "Use it when the model is lost off screen or too small to see. The strip under the navigation bar is kept clear."
+   },
    "hidden": false,
    "id": "view.fit",
    "idempotent": true,
@@ -9755,6 +11301,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-fps",
+    "media": "",
+    "one_liner": "Shows or hides the frame-rate readout.",
+    "shortcut": "",
+    "synonyms": [
+     "frame rate",
+     "performance"
+    ],
+    "when_to_use": "Use it to watch how fast the view draws while you turn a large model. Run it again to hide the readout."
+   },
    "hidden": false,
    "id": "view.fps",
    "idempotent": false,
@@ -9783,6 +11341,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Front",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-front",
+    "media": "",
+    "one_liner": "Turns the camera to the front view and fits the model.",
+    "shortcut": "Ctrl+1",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "front"
+    ],
+    "when_to_use": "Use it to look square at the model from the front. The key Ctrl+1 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.front",
    "idempotent": true,
@@ -9811,6 +11382,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Grid Settings",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-grid-settings",
+    "media": "",
+    "one_liner": "Sets the sketch grid's spacing: adaptive with the zoom, or fixed with its major spacing and subdivisions.",
+    "shortcut": "",
+    "synonyms": [
+     "grid spacing",
+     "snap grid"
+    ],
+    "when_to_use": "Use it when the grid's lines are too dense or too far apart for the sizes you draw. The setting is kept for the next start."
+   },
    "hidden": false,
    "id": "view.grid_settings",
    "idempotent": false,
@@ -9839,6 +11422,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Home",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-home",
+    "media": "",
+    "one_liner": "Returns the camera to the home view, the isometric corner, with the model fitted.",
+    "shortcut": "",
+    "synonyms": [
+     "go home",
+     "reset view"
+    ],
+    "when_to_use": "Use it to get back to a known view after orbiting. With nothing to frame it shows the view the app starts with."
+   },
    "hidden": false,
    "id": "view.home",
    "idempotent": true,
@@ -9867,6 +11462,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube corner",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-iso",
+    "media": "",
+    "one_liner": "Turns the camera to the isometric corner and fits the model.",
+    "shortcut": "Ctrl+7",
+    "synonyms": [
+     "isometric",
+     "3d view"
+    ],
+    "when_to_use": "Use it to see three faces of the model at once. The key Ctrl+7 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.iso",
    "idempotent": true,
@@ -9895,6 +11502,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Isolate",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-isolate",
+    "media": "",
+    "one_liner": "Hides every body except the selected ones; run it again to show them all.",
+    "shortcut": "",
+    "synonyms": [
+     "hide others",
+     "show only",
+     "unisolate"
+    ],
+    "when_to_use": "Use it to work on one part of a crowded design. The hidden bodies are only out of sight and come back unchanged."
+   },
    "hidden": false,
    "id": "view.isolate",
    "idempotent": false,
@@ -9923,6 +11543,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-layout-menu",
+    "media": "",
+    "one_liner": "Opens the View menu: the panels to show or hide and Reset layout.",
+    "shortcut": "",
+    "synonyms": [
+     "panels",
+     "window layout"
+    ],
+    "when_to_use": "Use it to bring back a closed panel. Reset layout puts every panel back where it starts."
+   },
    "hidden": true,
    "id": "view.layout_menu",
    "idempotent": false,
@@ -9951,6 +11583,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Left",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-left",
+    "media": "",
+    "one_liner": "Turns the camera to the left view and fits the model.",
+    "shortcut": "Ctrl+3",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "left"
+    ],
+    "when_to_use": "Use it to look square at the model from the left. The key Ctrl+3 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.left",
    "idempotent": true,
@@ -9979,6 +11624,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Look At",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-look-at",
+    "media": "",
+    "one_liner": "Turns the camera to look straight at the selected flat face.",
+    "shortcut": "",
+    "synonyms": [
+     "face view",
+     "normal to"
+    ],
+    "when_to_use": "Use it to see a face square on before sketching or measuring on it. Select one flat face first."
+   },
    "hidden": false,
    "id": "view.look_at",
    "idempotent": true,
@@ -10007,6 +11664,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Orbit",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-orbit",
+    "media": "",
+    "one_liner": "Makes a left-button drag orbit the camera round the model.",
+    "shortcut": "F4",
+    "synonyms": [
+     "rotate view",
+     "turn"
+    ],
+    "when_to_use": "Use it when a mouse has no middle button to spare. A Shift and middle-button drag always orbits, whatever mode is on."
+   },
    "hidden": false,
    "id": "view.orbit",
    "idempotent": true,
@@ -10035,6 +11704,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Pan",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-pan",
+    "media": "",
+    "one_liner": "Makes a left-button drag slide the view without turning it.",
+    "shortcut": "F2",
+    "synonyms": [
+     "move view",
+     "scroll"
+    ],
+    "when_to_use": "Use it to move the model across the screen. A middle-button drag always pans, whatever mode is on."
+   },
    "hidden": false,
    "id": "view.pan",
    "idempotent": true,
@@ -10063,6 +11744,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Reset to Default Layout",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-reset-layout",
+    "media": "",
+    "one_liner": "Puts every panel and the window back where they start.",
+    "shortcut": "",
+    "synonyms": [
+     "default layout",
+     "restore panels"
+    ],
+    "when_to_use": "Use it when panels have been moved, resized or closed and the window is hard to work in. Only the layout changes; the design is untouched."
+   },
    "hidden": false,
    "id": "view.reset_layout",
    "idempotent": true,
@@ -10091,6 +11784,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Right",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-right",
+    "media": "",
+    "one_liner": "Turns the camera to the right view and fits the model.",
+    "shortcut": "Ctrl+4",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "right"
+    ],
+    "when_to_use": "Use it to look square at the model from the right. The key Ctrl+4 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.right",
    "idempotent": true,
@@ -10119,6 +11825,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Browser",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-show-browser",
+    "media": "",
+    "one_liner": "Shows or hides the Browser.",
+    "shortcut": "",
+    "synonyms": [
+     "panel",
+     "dock",
+     "browser"
+    ],
+    "when_to_use": "Use it to make room on the screen or to bring the Browser back after closing it. The Browser holds the design's origin, bodies and sketches."
+   },
    "hidden": false,
    "id": "view.show_browser",
    "idempotent": false,
@@ -10147,6 +11866,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-show-command-panel",
+    "media": "",
+    "one_liner": "Shows or hides the Command panel.",
+    "shortcut": "",
+    "synonyms": [
+     "panel",
+     "dock",
+     "command panel"
+    ],
+    "when_to_use": "Use it to make room on the screen or to bring the Command panel back after closing it. The Command panel holds the open command's dialog."
+   },
    "hidden": false,
    "id": "view.show_command_panel",
    "idempotent": false,
@@ -10175,6 +11907,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Sketch Palette",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-sketch-palette",
+    "media": "",
+    "one_liner": "Opens or minimizes the Sketch Palette while a sketch is open.",
+    "shortcut": "",
+    "synonyms": [
+     "palette",
+     "sketch options"
+    ],
+    "when_to_use": "Use it to reach the sketch's options, which change how the sketch is shown and drawn. It shows only while a sketch is open."
+   },
    "hidden": false,
    "id": "view.sketch_palette",
    "idempotent": false,
@@ -10204,6 +11948,19 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "ViewCube Top",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-top",
+    "media": "",
+    "one_liner": "Turns the camera to the top view and fits the model.",
+    "shortcut": "Ctrl+5",
+    "synonyms": [
+     "view",
+     "orthographic",
+     "top"
+    ],
+    "when_to_use": "Use it to look square at the model from the top. The key Ctrl+5 does the same from anywhere in the window."
+   },
    "hidden": false,
    "id": "view.top",
    "idempotent": true,
@@ -10232,6 +11989,18 @@
   {
    "category": "View",
    "destructive": false,
+   "help": {
+    "fusion_equivalent": "Zoom",
+    "kb_link": "docs/kb/11-command-help.md#cmd-view-zoom",
+    "media": "",
+    "one_liner": "Makes a left-button drag zoom the view in and out.",
+    "shortcut": "F3",
+    "synonyms": [
+     "magnify",
+     "scale view"
+    ],
+    "when_to_use": "Use it for a smooth zoom with the mouse button. The wheel always zooms, whatever mode is on."
+   },
    "hidden": false,
    "id": "view.zoom",
    "idempotent": true,

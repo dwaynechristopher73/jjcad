@@ -4422,22 +4422,46 @@
    "chunk": "phase-2-5",
    "title": "The MCP add-on over stdio",
    "spec": "docs/specs/phase-2-5.md#e8",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP23",
     "PP24"
    ],
    "started": "2026-11-20",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "c1d0ba7",
+    "912eca0",
+    "138b93c",
+    "9d49873",
+    "35f86cc"
+   ],
+   "gate": {
+    "tree": "ba4a7ad56b8c33de17c55678f4b6ade1f361ac9a",
+    "full": {
+     "count": 3729,
+     "seconds": 1272.54,
+     "head": "9d49873",
+     "date": "2026-11-20T18:45:14"
+    }
+   },
+   "reviewer": "Round 1 on c1d0ba7 (PP23): FINDINGS, 1 blocker (Save As on a start folder's own name wrote beside it), 5 majors, each fixed test first in 912eca0 (S147). Round 2 on 912eca0 alone (decision 323, PP24): PASS, no findings, 7 notes: 2, 4, 5, 6 and 7 taken test first in 9d49873 (a stream refused, the folder itself refused in its own words, work. and work tested, the docstring, a batch's second step judged), 1 and 3 answered (S148). Mutation on E8's two core lines (errors.py): 2 killed, 0 survived, 7.7 min. Screen gate: 783 passed in 795.18 s.",
+   "explore": "p25c1 step 6 by real input (--steps 6), two runs: the first FAIL on two framing checks that expected the window to frame the design as the picture does; the window's Fit keeps the navigation bar's strip clear (r = the bar's height and its margins), so the checks were rewritten to that transform (35f86cc); the rerun PASS on every check: 2026-07-28 form, fifteen tools in order with their four hints, every call answered, Sketch1/L1 added, inspect_design Sketch1 with one line and Box1, client mcp:jjcad-handson, the picture the canvas's size, the window's framing the picture's with a 58.9 px strip (the bar's 59), the box and the line where that framing puts them. Both views (step_06_server_picture, step_06_window) read at full size, PASS, promoted (NEW-VIEW).",
+   "passed": "2026-11-20"
   },
   {
    "id": "E17",
    "chunk": "phase-2-5",
    "title": "The help records and the two-stage tooltip",
    "spec": "docs/specs/phase-2-5.md#e17",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP24"
+   ],
+   "started": "2026-11-20",
+   "blocked_by": null
   },
   {
    "id": "E9",

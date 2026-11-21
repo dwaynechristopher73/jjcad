@@ -33,6 +33,7 @@ from jjcad.plugins.viewer import grid_settings
 from jjcad.plugins.viewer.navbar import NavBar
 from jjcad.plugins.viewer.viewcube import ViewCube
 from jjcad.ui.viewer import ViewerWidget
+from jjcad.plugins.viewer.help import HELP
 from jjcad.plugins.viewer.records import RECORDS
 
 # Standard views with SolidWorks' keys (Fusion's default preset has none):
@@ -264,3 +265,4 @@ class ViewerPlugin(Plugin):
         ctx.register_region("navbar", "overlay_bottom", NavBar, "Navigation bar", order=0)
         ctx.register_view_decoration("viewcube", ViewCube, order=0)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)

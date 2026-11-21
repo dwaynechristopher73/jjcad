@@ -41,9 +41,31 @@ NEEDS = ("design", "sketch", "view", "window")
 COLLECTS = ("", "selection", "window", "view")
 RECORD_FIELDS = (
     "params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute", "at_risk", "confirm", "collects",
-    "example",
+    "example", "help",
 )
 REGISTRY_SCHEMA_NAME = "jjcad.registry/1"
+# A command's help record (Phase 2.5 item E17, decision 238; API 1.33): what its owner writes. The export adds the
+# command's own shortcut and the Learn-more link, the anchor of its entry on the page ``tools/kb_gen.py`` writes.
+HELP_FIELDS = ("one_liner", "when_to_use", "media", "fusion_equivalent", "synonyms")
+HELP_PAGE = "docs/kb/11-command-help.md"
+ONE_LINER_MAX = 120  # characters: one sentence the card's first stage and the status bar show whole
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"'])")
+
+
+def help_anchor(command_id: str) -> str:
+    """The anchor of a command's entry on the Learn-more page: ``cmd-`` and its id, dots and underscores as hyphens."""
+    return "cmd-" + re.sub(r"[._]", "-", command_id)
+
+
+def help_link(command_id: str) -> str:
+    """A command's Learn-more link: its entry on the page the KB generator writes from the help records."""
+    return f"{HELP_PAGE}#{help_anchor(command_id)}"
+
+
+def sentences(text: str) -> list[str]:
+    """``text`` cut into its sentences, at an end mark followed by a space and a capital, a digit or an opening mark."""
+    return [part for part in _SENTENCE_END.split(text.strip()) if part]
+
 
 _TEXT = {"type": "string"}
 _FLAG = {"type": "boolean"}
@@ -75,8 +97,23 @@ REGISTRY_SCHEMA: dict[str, Any] = {
                     "shortcut": {**_TEXT, "description": "Its key, empty when it has none."},
                     "hidden": {**_FLAG, "description": "Left out of the command search."},
                     "repeatable": {**_FLAG, "description": "Repeat Last can run it again."},
+                    "help": {
+                        "type": "object",
+                        "description": "Its help record (decision 238): what its tooltip and its Learn-more entry say.",
+                        "properties": {
+                            "one_liner": {**_TEXT, "description": "One sentence: what it does (the tooltip's first stage, the status bar)."},
+                            "when_to_use": {**_TEXT, "description": "Two or three sentences: when to use it (the tooltip's second stage)."},
+                            "shortcut": {**_TEXT, "description": "Its key, empty when it has none."},
+                            "media": {**_TEXT, "description": "A picture for the second stage, a path in the package, or empty."},
+                            "kb_link": {**_TEXT, "description": "Its Learn-more entry: a page of the knowledge base and the entry's anchor."},
+                            "fusion_equivalent": {**_TEXT, "description": "Fusion's command it matches, empty for a JJ CAD addition."},
+                            "synonyms": {"type": "array", "items": {"type": "string"}, "description": "Other words a person may search for it by."},
+                        },
+                        "required": ["one_liner", "when_to_use", "shortcut", "media", "kb_link", "fusion_equivalent", "synonyms"],
+                        "additionalProperties": False,
+                    },
                 },
-                "required": ["id", "label", "category", "owner", "version", "kind", "permission", "read_only", "destructive", "idempotent", "needs", "params", "result", "shortcut", "hidden", "repeatable"],
+                "required": ["id", "label", "category", "owner", "version", "kind", "permission", "read_only", "destructive", "idempotent", "needs", "params", "result", "shortcut", "hidden", "repeatable", "help"],
                 "additionalProperties": False,
             },
         },
@@ -160,6 +197,11 @@ class CommandSpec:
     # ``{tmp}``, a folder of the caller's. Every built-in command carries one, which the every-command test runs: with
     # no window it ends in a result or a refusal with a code, never an exception.
     example: dict[str, Any] | None = None
+    # The help record (item E17, decision 238; API 1.33): ``{"one_liner": ..., "when_to_use": ..., "media": ...,
+    # "fusion_equivalent": ..., "synonyms": (...)}``, given by ``describe_commands`` (``jjcad.api.help_table``). Its own
+    # check is ``help_problems``, never ``record_problems``: a command with no help still runs (an add-on's), and the
+    # gate holds every built-in command to one.
+    help: dict[str, Any] | None = None
 
     def flags(self) -> dict[str, bool]:
         """The three flags as a tool host reads them: each as stated, else from the class (a ``read`` command is
@@ -187,7 +229,48 @@ class CommandSpec:
             "shortcut": self.shortcut,
             "hidden": self.hidden,
             "repeatable": self.repeatable,
+            "help": self.help_record(),
         }
+
+    def help_record(self) -> dict[str, Any]:
+        """The help record as the export holds it: the owner's words, the command's own shortcut and its Learn-more link;
+        a command with none gives empty words (``help_problems`` names it)."""
+        given = self.help if isinstance(self.help, dict) else {}
+        return {
+            "one_liner": str(given.get("one_liner", "")),
+            "when_to_use": str(given.get("when_to_use", "")),
+            "shortcut": self.shortcut,
+            "media": str(given.get("media", "")),
+            "kb_link": help_link(self.id),
+            "fusion_equivalent": str(given.get("fusion_equivalent", "")),
+            "synonyms": [str(word) for word in given.get("synonyms", ())],
+        }
+
+    def help_problems(self) -> list[str]:
+        """What is wrong with the help record, in plain words (decision 238): none at all, a one-liner that is not one
+        sentence of at most ``ONE_LINER_MAX`` characters ending in a full stop, a when-to-use that is not two or three
+        sentences, a synonym that is not a word or two."""
+        if self.help is None:
+            return [f"{self.id}: it has no help record (decision 238: a one-liner and two or three sentences on when to use it)"]
+        if not isinstance(self.help, dict):
+            return [f"{self.id}: its help record is not a table of {', '.join(HELP_FIELDS)}"]
+        found = [f"{self.id}: its help record has {name!r}, which is not one of {', '.join(HELP_FIELDS)}" for name in sorted(set(self.help) - set(HELP_FIELDS))]
+        one = self.help.get("one_liner")
+        if not isinstance(one, str) or not one.strip():
+            found.append(f"{self.id}: its help record has no one-liner")
+        elif len(sentences(one)) != 1 or len(one) > ONE_LINER_MAX or not one.endswith("."):
+            found.append(f"{self.id}: its one-liner is not one sentence of at most {ONE_LINER_MAX} characters ending in a full stop: {one!r}")
+        when = self.help.get("when_to_use")
+        count = len(sentences(when)) if isinstance(when, str) else 0
+        if not 2 <= count <= 3:
+            found.append(f"{self.id}: its when-to-use has {count} sentence{'' if count == 1 else 's'}, not two or three")
+        synonyms = self.help.get("synonyms", ())
+        if not isinstance(synonyms, (list, tuple)) or not all(isinstance(word, str) and word.strip() and len(word.split()) <= 3 for word in synonyms):
+            found.append(f"{self.id}: its synonyms are not a list of short words: {synonyms!r}")
+        for name in ("media", "fusion_equivalent"):
+            if not isinstance(self.help.get(name, ""), str):
+                found.append(f"{self.id}: its help record's {name} is not text")
+        return found
 
     def record_problems(self) -> list[str]:
         """What is wrong with the typed record, in plain words; empty when it is whole."""
@@ -663,12 +746,19 @@ class Registry:
             raise ValueError(f"Command {command_id!r}: {', '.join(unknown)} is not part of a command's record ({', '.join(RECORD_FIELDS)})")
         if "needs" in record:
             record["needs"] = tuple(record["needs"])
+        if isinstance(record.get("help"), dict):  # what is wrong with it is help_problems' to say, never a refusal here
+            record["help"] = {**record["help"], "synonyms": tuple(record["help"].get("synonyms", ()))}
         self._commands[command_id] = dataclasses.replace(spec, **record)
 
     def validate(self) -> list[str]:
         """The registry's own check of every command's typed record: what is missing or wrong, in plain words, sorted
         by command; empty when every record is whole."""
         return [problem for spec in self.commands() for problem in spec.record_problems()]
+
+    def help_problems(self) -> list[str]:
+        """Every command's help record checked (item E17, decision 238): what is missing or wrong, sorted by command;
+        the gate holds the built-in commands to none (``tests/unit/test_help_records.py``)."""
+        return [problem for spec in self.commands() for problem in spec.help_problems()]
 
     def to_json(self, api_version: str = "") -> dict[str, Any]:
         """The registry as data a script, a test or an MCP client reads: every command's record, sorted by id, and

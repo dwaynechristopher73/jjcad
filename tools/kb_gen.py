@@ -794,6 +794,25 @@ def render_parity_table(ctx: Context, param: str = "") -> str:
     return table(["Command", "ID", "Reached from", "Fusion equivalent (source)", "Label"], rows) + f"\n\n{len(rows)} commands: {summary}."
 
 
+def render_command_help(ctx: Context, param: str = "") -> str:
+    """Every command's help record (Phase 2.5 item E17, decision 238): the Learn-more entries the tooltip's second
+    stage links to, one per command under its anchor (``jjcad.core.registry.help_anchor``), sorted by id."""
+    from jjcad.core.registry import help_anchor
+
+    parts = []
+    for spec in sorted(ctx.registry.commands(), key=lambda spec: spec.id):
+        record = spec.help_record()
+        key = f" Key: {record['shortcut']}." if record["shortcut"] else ""
+        lines = [f'<a id="{help_anchor(spec.id)}"></a>', "", f"### {spec.label} (`{spec.id}`)", "", f"{record['one_liner'] or '(no help record)'}{key}", ""]
+        if record["when_to_use"]:
+            lines += [record["when_to_use"], ""]
+        lines.append(f"- In Fusion: {record['fusion_equivalent'] or 'none (a JJ CAD addition)'}.")
+        if record["synonyms"]:
+            lines.append("- Also found as: " + ", ".join(record["synonyms"]) + ".")
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
 def render_scripts(ctx: Context, param: str = "") -> str:
     """Every script under ``tools/`` and the sample-file makers under ``tests/data``."""
     files = py_files(ctx.repo / "tools") + sorted((ctx.repo / "tests" / "data").glob("make_*.py")) + sorted(p for p in (ctx.repo / "tests" / "ui").glob("_*.py") if p.name != "__init__.py")
@@ -851,6 +870,7 @@ BLOCKS: dict[str, Callable[[Context, str], str]] = {
     "entity-types": render_entity_types,
     "commands": render_commands,
     "parity-table": render_parity_table,
+    "command-help": render_command_help,
     "scripts": render_scripts,
     "test-inventory": render_test_inventory,
 }

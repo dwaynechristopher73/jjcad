@@ -16,6 +16,7 @@ from typing import Any
 
 from jjcad.api import AddFeature, Document, ExecuteContext, Plugin, PluginContext, Session, UndoStack, coded, linked_length, resolve
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
+from jjcad.plugins.solid.help import HELP
 from jjcad.plugins.solid.records import RECORDS
 
 
@@ -80,3 +81,4 @@ class SolidPlugin(Plugin):
         ctx.register_command("solid.box", "Box", add_box, category="Create", execute=box)
         ctx.register_command("solid.fillet", "Fillet", add_fillet, category="Modify", execute=fillet)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)

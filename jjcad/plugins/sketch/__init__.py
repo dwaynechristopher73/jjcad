@@ -48,6 +48,7 @@ from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
+from jjcad.plugins.sketch.help import HELP
 from jjcad.plugins.sketch.records import RECORDS
 from jjcad.plugins.sketch.shape_tools import (
     CenterRectangleTool,
@@ -968,3 +969,4 @@ class SketchPlugin(Plugin):
             ctx.register_palette_option(key, label, getter, setter, order=order, tooltip=tooltip)
         ctx.register_engine("sketch_solver", "planegcs", create_backend)  # the first named engine (API 1.18)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)

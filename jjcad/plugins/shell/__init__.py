@@ -20,6 +20,7 @@ from jjcad.plugins.shell.shortcut_list import ShortcutList
 from jjcad.plugins.shell.timeline import Timeline
 from jjcad.plugins.shell.toolbar import Toolbar
 from jjcad.plugins.shell.workspace_selector import WorkspaceSelector
+from jjcad.plugins.shell.help import HELP
 from jjcad.plugins.shell.records import RECORDS
 
 
@@ -179,3 +180,4 @@ class ShellPlugin(Plugin):
         ctx.register_region("timeline", "bottom_dock", Timeline, "Timeline", order=0)
         ctx.register_region("command_dialogs", "right_dock", CommandDialogs, "Command", order=0)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)

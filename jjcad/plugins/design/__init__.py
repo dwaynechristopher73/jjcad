@@ -29,6 +29,7 @@ from jjcad.api import (
     coded,
 )
 from jjcad.core.parameters import number_expression
+from jjcad.plugins.design.help import HELP
 from jjcad.plugins.design.records import RECORDS
 
 
@@ -139,3 +140,4 @@ class DesignPlugin(Plugin):
         for command_id, label, category, execute in OPERATIONS:
             ctx.register_command(command_id, label, _typed(command_id), category=category, hidden=True, execute=execute)
         ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)
+        ctx.describe_commands(HELP)  # every command's help record (item E17, decision 238; API 1.33)
