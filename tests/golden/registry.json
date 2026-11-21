@@ -3751,7 +3751,7 @@
      "anchor",
      "unfix"
     ],
-    "when_to_use": "Use it to hold geometry still while the rest of the sketch solves round it. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+    "when_to_use": "Use it to hold geometry still while the rest of the sketch solves round it. Pick each point or curve to pin; picked again, fixed geometry is unpinned."
    },
    "hidden": false,
    "id": "sketch.constraint.fix",
@@ -4092,7 +4092,7 @@
      "square",
      "normal"
     ],
-    "when_to_use": "Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+    "when_to_use": "Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a right angle the sketch already holds is refused in words."
    },
    "hidden": false,
    "id": "sketch.constraint.perpendicular",

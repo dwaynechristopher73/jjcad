@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QImage
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QHelpEvent, QHoverEvent, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QMenu, QPushButton, QToolButton, QToolTip
+from PySide6.QtWidgets import QApplication, QCheckBox, QDoubleSpinBox, QLabel, QLineEdit, QMenu, QPushButton, QToolButton, QToolTip, QWidget
 
-from jjcad.ui.help_card import LEAVE_GRACE_MS
+from jjcad.ui.help_card import LEAVE_GRACE_MS, REPO
 from jjcad.ui.theme import ACCENT
 from tests.ui.conftest import move_mouse
 
@@ -76,10 +77,14 @@ def wait_stage(window, qtbot, stage: int, timeout_s: float) -> None:
 
 def hover(window, qtbot, button: QToolButton) -> float:
     """The pointer moved onto ``button`` (synthetic input, the real pointer left alone): stage one's time, by the card's
-    own clock from the pointer's arrival."""
+    own clock from the pointer's arrival, which the test's own clock bounds (S150's note: a stage is never seen
+    sooner by the test than the card says it came)."""
+    sent = time.monotonic()
     move_mouse(button, button.rect().center())
     wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
+    seen = time.monotonic()
     times = window.help_cards.times
+    assert sent <= times["hover"] <= times[1] <= seen, f"the card's own clock {times} is outside the test's, {sent:.3f} to {seen:.3f}"
     return times[1] - times["hover"]
 
 
@@ -126,6 +131,9 @@ def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_c
             lambda: QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(canvas.width() - 20, canvas.height() // 2)),
         ),
         ("a key", lambda: QTest.keyClick(window, Qt.Key.Key_Shift)),
+        # a key the window binds reaches the watcher as ShortcutOverride, never KeyPress (S150's major 2)
+        ("Esc, a key the window binds", lambda: QTest.keyClick(window, Qt.Key.Key_Escape)),
+        ("F6, Fit's key", lambda: QTest.keyClick(window, Qt.Key.Key_F6)),
         ("a focus change", lambda: window.region("browser").setFocus(Qt.FocusReason.OtherFocusReason)),
     ):
         hover(window, qtbot, button)
@@ -220,7 +228,24 @@ def test_a_menu_entry_shows_its_card_beside_the_menu(window, qtbot):
     qtbot.waitUntil(lambda: cards.stage() == 0, timeout=1000)
 
 
+def qt_tooltip_shown(window, qtbot) -> bool:
+    """Whether Qt's own tooltip shows for a plain widget that has one, asked for as Qt asks after a rest."""
+    label = window.findChild(QLabel, "help_card_test_label") or QLabel("Plain", window)
+    label.setObjectName("help_card_test_label")
+    label.setToolTip("A plain widget's own tooltip")
+    label.move(40, window.height() // 2)
+    label.show()
+    QToolTip.hideText()
+    qtbot.waitUntil(lambda: not QToolTip.isVisible(), timeout=1000)
+    QApplication.sendEvent(label, QHelpEvent(QEvent.Type.ToolTip, QPoint(4, 4), label.mapToGlobal(QPoint(4, 4))))
+    qtbot.wait(200)
+    shown = QToolTip.isVisible()
+    QToolTip.hideText()
+    return shown
+
+
 def test_with_show_tooltips_off_no_card_and_no_tooltip_shows(window, qtbot):
+    assert qt_tooltip_shown(window, qtbot), "Qt's own tooltip does not show with Show Tooltips on: the check below cannot fail"
     window.session.invoke("app.preferences")
     switch = window.findChild(QCheckBox, "preferences_show_tooltips")
     qtbot.waitUntil(lambda: switch is not None and switch.isVisible(), timeout=3000)
@@ -235,7 +260,7 @@ def test_with_show_tooltips_off_no_card_and_no_tooltip_shows(window, qtbot):
     move_mouse(button, button.rect().center())
     qtbot.wait(int((0.5 + 1.5 + 0.6) * 1000))
     assert added(before, region, light, region.topLeft()) < 10, "words are drawn below the control with Show Tooltips off"
-    assert window.help_cards.stage() == 0 and not QToolTip.isVisible(), "a card or a tooltip shows with Show Tooltips off"
+    assert window.help_cards.stage() == 0 and not qt_tooltip_shown(window, qtbot), "a card or a tooltip shows with Show Tooltips off"
 
 
 def test_with_the_second_stage_off_the_first_shows_and_the_second_never(window, qtbot):
@@ -277,3 +302,102 @@ def test_the_second_delay_moves_the_second_stage(window, qtbot):
     second = cards.times[2] - cards.times[1]
     print(f"\nhelp card: stage two {second:.3f} s after stage one with a 0.4 s delay")
     assert 0.4 - EARLY_S <= second <= 0.4 + SLACK_S, f"stage two after {second:.3f} s, not about 0.4 s"
+
+
+def test_the_one_liner_is_on_the_status_bar_at_stage_one_never_over_the_app_s_message_and_in_the_accessible_description(window, qtbot):
+    button = control(window)
+    one_liner = window.session.registry.command(COMMAND).help_record()["one_liner"]
+    assert button.accessibleDescription() == one_liner, f"the control's accessible description is {button.accessibleDescription()!r}"
+    bar, canvas = window.statusBar(), window.region("canvas")
+    away(window, qtbot)
+    bar.clearMessage()
+    qtbot.wait(100)
+    area = QRect(bar.mapToGlobal(QPoint(0, 0)), QSize(bar.message_room(), bar.height()))
+    before = screen_grab(area)
+    hover(window, qtbot, button)
+    qtbot.wait(100)
+    hint = added(before, area, light, area.topLeft())
+    print(f"\nhelp card: the status bar's hint at stage one, {hint} light pixels added in {area.getRect()}")
+    assert hint >= 40, "the one-liner is not drawn on the status bar at stage one"
+    assert bar.currentMessage() == one_liner, bar.currentMessage()
+    move_mouse(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # leave
+    qtbot.wait(SETTLE_MS)
+    assert changed(before, screen_grab(area)) < 0.01, "the one-liner stays on the status bar after the pointer left"
+    away(window, qtbot)
+    bar.showMessage("Pick a face or a sketch plane")  # a message of the app's own
+    qtbot.wait(100)
+    before = screen_grab(area)
+    hover(window, qtbot, button)
+    qtbot.wait(100)
+    assert changed(before, screen_grab(area)) < 0.01, "the one-liner replaced the app's own message on the status bar"
+    assert bar.currentMessage() == "Pick a face or a sketch plane", bar.currentMessage()
+    bar.clearMessage()
+
+
+def test_learn_more_clicked_on_the_card_opens_the_command_s_entry_on_the_help_page(window, qtbot):
+    cards, button = window.help_cards, control(window)
+    opened: list = []
+    cards.card.opener = opened.append  # no page opens in a test
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+    hover(window, qtbot, button)
+    wait_stage(window, qtbot, 2, 1.5 + SLACK_S)
+    qtbot.wait(100)
+    link = cards.card.link
+    shown = cards.card.frameGeometry()
+    move_mouse(link, QPoint(20, link.height() // 2))  # from the control onto the card's Learn more
+    qtbot.wait(LEAVE_GRACE_MS + 400)
+    kept = added(before, shown, light, region.topLeft())
+    print(f"\nhelp card: the pointer on the card {LEAVE_GRACE_MS + 400} ms, {kept} light pixels drawn, stage {cards.stage()}")
+    assert kept >= 80 and cards.stage() == 2, "the card went as the pointer moved from the control onto it"
+    QTest.mouseClick(link, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(20, link.height() // 2))
+    qtbot.waitUntil(lambda: bool(opened), timeout=2000)
+    url = opened[0]
+    print(f"help card: Learn more opened {url.toString()}")
+    assert url.isLocalFile() and Path(url.toLocalFile()) == REPO / "docs" / "kb" / "11-command-help.md" and url.fragment() == "cmd-file-open", url.toString()
+    assert Path(url.toLocalFile()).is_file()
+    qtbot.wait(300)
+    assert added(before, shown, light, region.topLeft()) < 10, "the card stays on the screen after Learn more was clicked"
+    assert cards.stage() == 0 and cards.target is None, "the watcher still holds the card's control after Learn more"
+
+
+def test_preferences_general_section_by_real_input_sets_the_four_and_greys_the_second_delay(window, qtbot):
+    window.session.invoke("app.preferences")  # the profile button opens its menu by QMenu.exec, which a test's click would block in
+    box = window.findChild(QDoubleSpinBox, "preferences_tooltip_delay")
+    qtbot.waitUntil(lambda: box is not None and box.isVisible(), timeout=3000)
+    second = window.findChild(QCheckBox, "preferences_show_second_level_tooltips")
+    row = window.findChild(QWidget, "preferences_second_level_tooltip_delay_row")
+    qtbot.wait(SETTLE_MS)
+    field = box.lineEdit()
+    QTest.mouseClick(field, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(field.width() - 4, field.height() // 2))
+    QTest.keyClick(field, Qt.Key.Key_End)
+    for _ in range(6):
+        QTest.keyClick(field, Qt.Key.Key_Backspace)
+    QTest.keyClicks(field, "1.2")
+    place = QRect(row.mapToGlobal(QPoint(0, 0)), row.size())
+    lit = count(screen_grab(place), light)
+    assert lit >= 20, "the second delay's row shows no words while its switch is on"
+    QTest.mouseClick(second, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(8, second.height() // 2))
+    qtbot.waitUntil(lambda: count(screen_grab(place), light) * 3 < lit, timeout=1000)  # polled: the row repaints greyed
+    print(f"\npreferences: the second delay's row {lit} light pixels, then {count(screen_grab(place), light)} with its switch cleared")
+    QTest.mouseClick(window.findChild(QPushButton, "preferences_ok"), Qt.MouseButton.LeftButton)
+    preferences = window.session.preferences
+    qtbot.waitUntil(lambda: preferences.get("show_second_level_tooltips") is False, timeout=2000)
+    values = {key: preferences.get(key) for key in ("show_tooltips", "tooltip_delay_s", "show_second_level_tooltips", "second_level_tooltip_delay_s")}
+    assert values == {"show_tooltips": True, "tooltip_delay_s": 1.2, "show_second_level_tooltips": False, "second_level_tooltip_delay_s": 1.5}, values
+
+
+def test_a_clicked_control_stays_quiet_while_the_pointer_is_on_it_whatever_its_parent_hears(window, qtbot):
+    """S150's note: a hover move the control's parent hears, the pointer still on the control, ended its quiet."""
+    cards = window.help_cards
+    fit = control(window, "view.fit")  # the navigation bar's Fit: clicking it changes nothing on an empty design
+    away(window, qtbot)
+    move_mouse(fit, fit.rect().center())
+    QTest.mouseClick(fit, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, fit.rect().center())
+    parent = fit.parentWidget()
+    inside = fit.mapTo(parent, fit.rect().center())
+    QApplication.sendEvent(parent, QHoverEvent(QEvent.Type.HoverMove, inside, fit.mapToGlobal(fit.rect().center()), inside))
+    move_mouse(fit, fit.rect().center() + QPoint(1, 0))
+    qtbot.wait(int((0.5 + 0.6) * 1000))
+    assert cards.stage() == 0, "a card showed on the control just clicked, the pointer never off it"

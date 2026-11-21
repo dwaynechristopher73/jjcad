@@ -507,7 +507,7 @@ Use it to keep sides or holes the same size with one dimension. Pick the geometr
 
 Pins a point or a curve where it is; on fixed geometry it unpins it.
 
-Use it to hold geometry still while the rest of the sketch solves round it. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words.
+Use it to hold geometry still while the rest of the sketch solves round it. Pick each point or curve to pin; picked again, fixed geometry is unpinned.
 
 - In Fusion: Fix/UnFix.
 - Also found as: lock, anchor, unfix.
@@ -551,7 +551,7 @@ Use it to keep two edges running the same way. Pick the geometry in the order th
 
 Makes two lines meet at a right angle.
 
-Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words.
+Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a right angle the sketch already holds is refused in words.
 
 - In Fusion: Perpendicular.
 - Also found as: right angle, square, normal.

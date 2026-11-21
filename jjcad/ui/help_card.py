@@ -42,6 +42,11 @@ PACKAGE = Path(jjcad.__file__).resolve().parent
 REPO = PACKAGE.parent
 DEFAULTS = {"show_tooltips": True, "tooltip_delay_s": 0.5, "show_second_level_tooltips": True, "second_level_tooltip_delay_s": 1.5}
 TEXT_FIELDS = (QLineEdit, QAbstractSpinBox, QTextEdit)
+# a key the window binds as a shortcut (Esc, F6, L...) reaches the filter as ShortcutOverride and never as KeyPress
+ENDS = frozenset({QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress, QEvent.Type.ShortcutOverride, QEvent.Type.Wheel})
+MOVES = frozenset({QEvent.Type.HoverMove, QEvent.Type.MouseMove})
+# every event type the watcher reads: any other passes on before the watcher's own checks
+WATCHED = ENDS | MOVES | {QEvent.Type.ToolTip, QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.Hide, QEvent.Type.WindowDeactivate}
 
 
 def page_url(kb_link: str) -> QUrl:
@@ -162,6 +167,7 @@ class HelpCards(QObject):
         self.host = window
         self.session = session
         self.card = HelpCard(window)
+        self.card.link.linkActivated.connect(lambda _link: self.hide())  # after the card opens the page: the watcher lets go too
         self.target: tuple[QWidget, QAction | None, str] | None = None
         self.times: dict[Any, float] = {}  # when the pointer came onto the control and each stage showed (monotonic s)
         self._spent: QWidget | None = None  # the control last clicked, quiet until the pointer leaves it
@@ -211,28 +217,30 @@ class HelpCards(QObject):
         return isinstance(obj, QWidget) and (obj is self.card or self.card.isAncestorOf(obj))
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        kind = event.type()
+        if kind not in WATCHED:  # the type test first: this filter sees every event of the application
+            return False
         # a closed window's watcher answers nothing: Qt still sends events while the window is being destroyed, its
         # wrapper already dead, before the watcher (its child) goes with it
         if not shiboken6.isValid(self.host) or not shiboken6.isValid(self.card) or not self.host.isVisible():
             if self.target is not None and shiboken6.isValid(self.card):
                 self.hide()
             return False
-        kind = event.type()
         if kind == QEvent.Type.ToolTip:
             return not self.preference("show_tooltips") or bool(self.command_of(obj))  # the card, not Qt's tooltip
-        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress, QEvent.Type.Wheel):
+        if kind in ENDS:
             if not self._in_card(obj):
                 if self.target is not None and self.target[1] is None and obj is self.target[0]:
                     self._spent = obj  # the control itself clicked: no card again until the pointer leaves it
                 self.hide()
-        elif kind in (QEvent.Type.HoverMove, QEvent.Type.MouseMove) and isinstance(obj, QWidget) and not isinstance(obj, QMenu):
+        elif kind in MOVES and isinstance(obj, QWidget) and not isinstance(obj, QMenu):
             if self.target is not None and self.target[1] is None:
                 if self._in_card(obj) or self._over_target(event):
                     self._back()  # on the card, or back on the control
                 else:
                     self._off()  # a move off the control: a move sent as an event brings no Leave of its own
-            if self._spent is not None and obj is not self._spent:
-                self._spent = None  # the pointer is on something else now
+            if self._spent is not None and not (shiboken6.isValid(self._spent) and self._over(self._spent, event)):
+                self._spent = None  # the pointer is off it now: by its place, as its parent hears the same move
             # a move inside the control, never an Enter alone: Qt sends one to whatever lies under the pointer when a
             # window opens or moves, and the pointer has not come to rest on anything then
             if obj is not self._spent and not (self.target is not None and obj is self.target[0]):
@@ -271,6 +279,12 @@ class HelpCards(QObject):
         if place is None or not self._alive():
             return False
         return self._control_rect().contains(place().toPoint())
+
+    @staticmethod
+    def _over(widget: QWidget, event: QEvent) -> bool:
+        """Whether a move's screen point lies on ``widget``."""
+        place = getattr(event, "globalPosition", None)
+        return place is not None and QRect(widget.mapToGlobal(QPoint(0, 0)), widget.size()).contains(place().toPoint())
 
     def _off(self) -> None:
         """The pointer is off the control and off the card: no stage comes while it is away; a card not shown yet is

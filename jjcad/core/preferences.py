@@ -46,6 +46,14 @@ DEFAULTS: dict[str, Any] = {
     "second_level_tooltip_delay_s": 1.5,
 }
 TOOLTIP_DELAY_RANGE_S = (0.0, 10.0)  # what Preferences takes for either delay (S149: no Autodesk page states a range)
+# a saved value outside its range is not used (a hand-edited 1e7 overflowed the card's timer, NaN raised; S150's note)
+RANGES: dict[str, tuple[float, float]] = {"tooltip_delay_s": TOOLTIP_DELAY_RANGE_S, "second_level_tooltip_delay_s": TOOLTIP_DELAY_RANGE_S}
+
+
+def outside_range(key: str, value: Any) -> bool:
+    """Whether ``value`` lies outside the preference's range (NaN lies outside every range)."""
+    bounds = RANGES.get(key)
+    return bounds is not None and not bounds[0] <= value <= bounds[1]
 
 
 def preferences_path() -> Path:
@@ -101,6 +109,9 @@ class Preferences:
             value = data.get(key, default)
             if type(value) is not type(default):
                 log.warning("Preference %s has a %s, not a %s; default kept", key, type(value).__name__, type(default).__name__)
+                continue
+            if outside_range(key, value):
+                log.warning("Preference %s is %r, outside %g to %g; default kept", key, value, *RANGES[key])
                 continue
             self.values[key] = value
 

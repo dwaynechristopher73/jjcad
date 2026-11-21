@@ -6,13 +6,12 @@ from __future__ import annotations
 from jjcad.api import help_table
 
 
-def _constraint(name: str, does: str, when: str, *synonyms: str) -> tuple[str, str, str, tuple[str, ...]]:
-    return (
-        does,
-        f"{when} Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words.",
-        name,
-        synonyms,
-    )
+PICKING = "Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words."
+
+
+def _constraint(name: str, does: str, when: str, *synonyms: str, picking: str = PICKING) -> tuple[str, str, str, tuple[str, ...]]:
+    """A constraint's record; ``picking``, how its geometry is picked and what it refuses, where that differs."""
+    return (does, f"{when} {picking}", name, synonyms)
 
 
 def _dialog(name: str) -> tuple[str, str, str, tuple[str, ...]]:
@@ -314,6 +313,7 @@ HELP = help_table(
             "lock",
             "anchor",
             "unfix",
+            picking="Pick each point or curve to pin; picked again, fixed geometry is unpinned.",
         ),
         "sketch.constraint.horizontal_vertical": _constraint(
             "Horizontal/Vertical",
@@ -328,7 +328,14 @@ HELP = help_table(
         ),
         "sketch.constraint.parallel": _constraint("Parallel", "Makes two lines parallel.", "Use it to keep two edges running the same way.", "parallel lines"),
         "sketch.constraint.perpendicular": _constraint(
-            "Perpendicular", "Makes two lines meet at a right angle.", "Use it to square two edges to each other.", "right angle", "square", "normal"
+            "Perpendicular",
+            "Makes two lines meet at a right angle.",
+            "Use it to square two edges to each other.",
+            "right angle",
+            "square",
+            "normal",
+            # until item E9 refuses the right angle that collapses a line, the contradiction clause is not claimed
+            picking="Pick the geometry in the order the status bar asks for; a right angle the sketch already holds is refused in words.",
         ),
         "sketch.constraint.symmetric": _constraint(
             "Symmetry",

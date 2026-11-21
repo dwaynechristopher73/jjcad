@@ -71,6 +71,7 @@ QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{ border-col
 QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{ border-color: {BG_HOVER}; }}
 QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {{ border-color: {TEXT_DIM}; background-color: {TEXT_DIM}; }}
 QCheckBox:disabled {{ color: {TEXT_DIM}; }}
+QLabel:disabled {{ color: {TEXT_DIM}; }}
 QCheckBox {{ spacing: 8px; padding-right: 5px; }}
 QCheckBox::indicator {{ margin: {CHECK_MARGIN}px 0px {CHECK_MARGIN}px {CHECK_MARGIN}px; }}
 
