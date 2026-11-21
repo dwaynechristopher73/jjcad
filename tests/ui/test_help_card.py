@@ -162,13 +162,20 @@ def test_a_pointer_that_leaves_the_control_and_keeps_moving_gets_no_card_and_a_s
             seen.append((time.monotonic(), cards.stage()))
         return seen
 
-    move_mouse(button, button.rect().center())  # onto Open, then off it at 0.1 s and moving on for 2.4 s
-    qtbot.wait(100)
+    move_mouse(button, button.rect().center())  # onto Open, then off it at once (no event loop between) and moving on for 2.4 s
     seen = sweep()
     on_screen = changed(before, screen_grab(region))  # the pointer still moving: no pause has let a card go
-    print(f"\nhelp card: off the control at 0.1 s, moving on: stages seen {sorted({stage for _, stage in seen})}, {on_screen:.3f} of the region changed")
+    print(f"\nhelp card: off the control at once, moving on: stages seen {sorted({stage for _, stage in seen})}, {on_screen:.3f} of the region changed")
     assert {stage for _, stage in seen} == {0}, "a card showed while the pointer moved on away from its control"
     assert on_screen < 0.02, "a card is drawn below the control though the pointer left it before its first stage"
+    back = time.monotonic()
+    move_mouse(button, button.rect().center())  # back onto Open to rest: the rest given up, a new one starts
+    wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
+    again = cards.times[1] - back
+    print(f"help card: back on the control, stage one {again:.3f} s after the return")
+    assert cards.times["hover"] >= back and 0.5 - EARLY_S <= again <= 0.5 + SLACK_S, f"stage one {again:.3f} s after the return, not about 0.5 s"
+    qtbot.wait(100)
+    assert added(before, cards.card.frameGeometry(), light, region.topLeft()) >= 60, "no card is drawn after the pointer came back to rest on the control"
     away(window, qtbot)
     before = screen_grab(region)
     hover(window, qtbot, button)  # stage one showing, then off and moving on: gone after the grace, stage two never
@@ -182,6 +189,49 @@ def test_a_pointer_that_leaves_the_control_and_keeps_moving_gets_no_card_and_a_s
     assert gone is not None and gone <= LEAVE_GRACE_MS / 1000 + 0.04 + SLACK_S, f"the card stayed {gone} s while the pointer moved on away from it"
     assert 2 not in {stage for _, stage in seen}, "stage two showed after the pointer left the control"
     assert left < 10, "the card is still drawn on the screen while the pointer moves on away from it"
+
+
+def test_a_pointer_that_reaches_the_card_within_the_grace_keeps_it_and_gets_its_second_stage(window, qtbot):
+    """S151's first return path (round 2 of E17's review): from stage one off the control and onto the card within the
+    grace, the card stays and its second stage comes after its delay from the card, Learn more on it."""
+    cards, button = window.help_cards, control(window)
+    canvas = window.region("canvas")
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+    hover(window, qtbot, button)
+    shown = cards.card.frameGeometry()
+    move_mouse(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # off the control
+    reached = time.monotonic()
+    move_mouse(cards.card, QPoint(cards.card.width() // 2, 12))  # onto the card's body within the grace
+    qtbot.wait(LEAVE_GRACE_MS + 400)
+    kept = added(before, shown, light, region.topLeft())
+    print(f"\nhelp card: off the control and onto the card, {kept} light pixels drawn {LEAVE_GRACE_MS + 400} ms later, stage {cards.stage()}")
+    assert kept >= 60 and cards.stage() >= 1, "the card went though the pointer reached it within the grace"
+    wait_stage(window, qtbot, 2, 1.5 + SLACK_S)
+    second = cards.times[2] - reached
+    print(f"help card: stage two {second:.3f} s after the pointer reached the card")
+    assert 1.5 - EARLY_S <= second <= 1.5 + SLACK_S, f"stage two {second:.3f} s after the pointer reached the card, not about 1.5 s"
+    qtbot.wait(100)
+    link = QRect(cards.card.link.mapToGlobal(QPoint(0, 0)), cards.card.link.size())
+    assert added(before, link, accent, region.topLeft()) >= 15, "stage two shows no Learn more link on the card the pointer reached"
+
+
+def test_a_pointer_that_comes_back_to_the_control_within_the_grace_keeps_the_card(window, qtbot):
+    """S151's second return path (round 2 of E17's review): off the control and back onto it within the grace."""
+    cards, button = window.help_cards, control(window)
+    canvas = window.region("canvas")
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+    hover(window, qtbot, button)
+    shown = cards.card.frameGeometry()
+    move_mouse(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # off the control
+    move_mouse(button, button.rect().center())  # and back onto it within the grace
+    qtbot.wait(LEAVE_GRACE_MS + 400)
+    back = added(before, shown, light, region.topLeft())
+    print(f"help card: off the control and back, {back} light pixels drawn {LEAVE_GRACE_MS + 400} ms later, stage {cards.stage()}")
+    assert back >= 60 and cards.stage() >= 1, "the card went though the pointer came back to its control within the grace"
 
 
 def test_the_card_never_covers_the_field_being_edited(window, qtbot):
