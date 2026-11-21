@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.document import Document, Feature, RegenError
-from jjcad.core.errors import carry, error_of
+from jjcad.core.errors import carry, coded, error_of
 from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, number_text, parse, pin_units, rename_in_expression, unit_kind
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
@@ -456,10 +456,13 @@ def sketch_failures(document: Document) -> dict[str, str]:
 
 
 def _check_sketches(document: Document, before: dict[str, str], what: str) -> None:
-    """A parameter change that leaves a sketch unsolvable (that solved before) is refused."""
+    """A parameter change that leaves a sketch unsolvable (that solved before) is refused, as is one that would turn a
+    sketch over (item E10: the sketch's solve found the new values on its mirror side only)."""
     after = sketch_failures(document)
     for name, message in after.items():
         if name not in before:
+            if getattr(getattr(document.sketches.get(name), "report", None), "flipped", False):
+                raise coded(ExpressionError(f"{what}: the new value would flip {name} over"), "sketch.dimension.flips")
             raise ExpressionError(f"{what}: {name} cannot be solved with it: {message}")
 
 

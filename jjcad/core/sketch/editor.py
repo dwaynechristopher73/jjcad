@@ -126,7 +126,8 @@ class SketchEditor:
         self.feature = feature
         self.name = feature.name
         self.sketch = Sketch.from_params(feature.params)
-        self.report: SolveReport = self._word(solve_sketch(self.sketch))
+        # the stored geometry with the values a parameter may have changed since: solved keeping its sides (item E10)
+        self.report: SolveReport = self._word(solve_sketch(self.sketch, keep_sides=True))
         self._kept_ids: tuple[int, dict[str, int]] | None = None
         self._keep_ids()
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
@@ -205,7 +206,7 @@ class SketchEditor:
                 return
             self.sketch = Sketch.from_params(self.feature.params)
             self._keep_ids()
-            self.report = self._word(solve_sketch(self.sketch))
+            self.report = self._word(solve_sketch(self.sketch, keep_sides=True))  # as the regeneration solved it (item E10)
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection
@@ -237,7 +238,7 @@ class SketchEditor:
         and a reload start from them) or whose regeneration raises is refused
         the same way, the document and the undo stack as they were, with a
         plain-English message and never the crash dialog."""
-        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
+        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report, keep_sides=not structural))
         if report.status in ("failed", "degenerate"):
             return self._refuse(report, report.message)
         resolved_text, resolved = self._resolve_removed()
@@ -288,7 +289,7 @@ class SketchEditor:
         leaves no mark (item E3a's rule for a commit refused outside a transaction; item E5b)."""
         self._put_back_ids()
         self.sketch = Sketch.from_params(self.feature.params)
-        self.report = self._word(solve_sketch(self.sketch))
+        self.report = self._word(solve_sketch(self.sketch, keep_sides=True))
         self.message = report.message = message
         log.info("Sketch edit refused: %s", message)
         self._refresh_regions()
@@ -304,7 +305,7 @@ class SketchEditor:
         typed operations, whose failed transactions put the counters back."""
         self.sketch = Sketch.from_params(self.feature.params)
         self._keep_ids()
-        self.report = self._word(solve_sketch(self.sketch))
+        self.report = self._word(solve_sketch(self.sketch, keep_sides=True))
         self._refresh_regions()
         self.notify("sketch")
 
@@ -1493,11 +1494,14 @@ class SketchEditor:
             raise carry(SketchError(errors[name]), errors[name])
         snapshot = self.sketch.to_params()
         dimension.expr, dimension.value = text, value
-        report = self._word(solve_sketch(self.sketch, previous=self.report), dimension.refs)
+        # a solve that would turn the sketch over is stepped from the old value, or refused (item E10)
+        report = self._word(solve_sketch(self.sketch, previous=self.report, keep_sides=True), dimension.refs)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
             self.message = f"{name} cannot be {text}: {report.message}"
+            if report.flipped:
+                self.message = error_codes.said(self.message, "sketch.dimension.flips", params=("value",), ids=(dimension_id,))
             self.notify("sketch")
             self.notify("message")
             return False

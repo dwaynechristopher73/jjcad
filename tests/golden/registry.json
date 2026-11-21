@@ -1,5 +1,5 @@
 {
- "api": "1.33.0",
+ "api": "1.34.0",
  "commands": [
   {
    "category": "Profile",
@@ -12247,6 +12247,10 @@
   {
    "code": "sketch.dimension.driven",
    "meaning": "A driven dimension shows the measured value and takes none; Toggle Driving makes it driving."
+  },
+  {
+   "code": "sketch.dimension.flips",
+   "meaning": "A dimension's new value was not set: the sketch reaches it only by flipping over to its mirror side; nothing changed."
   },
   {
    "code": "sketch.dimension.over_constrained",

@@ -80,6 +80,16 @@ STEPS = [
         "as if it had been added).",
     ),
     (
+        13,
+        "E10: Ctrl+O on tests/data/flip_recipes.jjcad (tests/data/make_flip_recipes.py writes it), double-click Sketch1 in the Browser: a triangle "
+        "on a fixed base 30 long from (0, 60), its apex above the base, d1 14.88 and d2 43. Double-click d1's text, type 72.70, Enter: the apex far "
+        "to the left, still above the base. d1 again, 14.88, Enter: the triangle back where it started, above its base (before E10 it came back "
+        "mirrored below it, with no message). Finish Sketch, double-click Sketch2: a line 40 long from the fixed point (-60, 0) tangent to the "
+        "circle of radius 40 on the origin, its upper side. Double-click d3's text (the radius), type 2, Enter: the circle 2 in radius and the line "
+        "still on the same side of its centre (before E10 the line passed under it), or the status bar's refusal 'd3 cannot be 2: the new value "
+        "would flip the sketch over', the sketch unchanged.",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -94,6 +104,7 @@ STEP_TITLES = {
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
+    13: "E10: a dimension edit keeps the sketch's side: the triangle there and back, the tangent line's radius from 40 to 2",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -114,6 +125,8 @@ def is_model(colour) -> bool:
 
 
 BRACKET = [(-45, 10), (-5, 10), (-5, 25), (-30, 25), (-30, 50), (-45, 50), (-45, 10)]  # an L, 40 x 40 mm, its legs 15 wide
+FLIP_RECIPES = REPO / "tests" / "data" / "flip_recipes.jjcad"  # step 13's two recipes (item E10)
+FLIP_WORDS = "the new value would flip the sketch over"
 
 
 def record_of(run: Run) -> tuple[Path | None, list[dict]]:
@@ -899,6 +912,124 @@ def step_11(run: Run) -> None:
     )
 
 
+def point_mm(run: Run, ref: str) -> tuple[float, float]:
+    """A point of the open sketch in sketch millimetres, by the state dump (NaN when it has none)."""
+    eid, role = ref.split(".")
+    value = (((mm_lines(run).get(eid) or {}).get("points") or {}).get(role)) or (math.nan, math.nan)
+    return (float(value[0]), float(value[1]))
+
+
+def left_of(start: tuple[float, float], end: tuple[float, float], point: tuple[float, float]) -> float:
+    """Positive when ``point`` is left of the line from ``start`` to ``end``, negative right of it."""
+    return (end[0] - start[0]) * (point[1] - start[1]) - (end[1] - start[1]) * (point[0] - start[0])
+
+
+def open_from_browser(run: Run, r: Result, name: str) -> bool:
+    """A double-click on the sketch's row in the Browser, as the user opens a finished sketch."""
+    row = (run.app.read().get("browser_sketches") or {}).get(name)
+    if not row:
+        run.fail(r, f"no_{name.lower()}", f"no {name} row in the Browser")
+        return False
+    pyautogui.moveTo(row[0] + row[2] // 2, row[1] + row[3] // 2, duration=0.2)
+    pyautogui.click(clicks=2, interval=0.12)
+    if run.wait_sketch(True) is None:
+        run.fail(r, f"{name.lower()}_not_opened", f"a double-click on {name} did not open it")
+        return False
+    time.sleep(0.8)
+    return True
+
+
+def value_typed(run: Run, r: Result, did: str, value: str) -> bool:
+    """A double-click on the dimension's text, the value typed into the box it opens (its old text selected), Enter."""
+    rect = run.dimensions().get(did)
+    if rect is None:
+        r.check(False, f"no text rectangle for {did}")
+        return False
+    pyautogui.moveTo(rect[0] + rect[2] // 2, rect[1] + rect[3] // 2, duration=0.25)
+    pyautogui.click(clicks=2, interval=0.12)
+    if run.wait_box("dimension:") is None:
+        r.check(False, f"the double-click on {did}'s text did not open its value box")
+        return False
+    typed(value)
+    press("enter")
+    run.wait_box("dimension:", present=False)
+    time.sleep(0.6)
+    return True
+
+
+def step_13(run: Run) -> None:
+    r = run.begin("13", "Ctrl+N; Ctrl+O flip_recipes.jjcad; Sketch1: d1 to 72.70 and back to 14.88; Finish Sketch; Sketch2: d3 to 2", STEP_TEXT[13])
+    if not FLIP_RECIPES.is_file():
+        r.check(False, f"{FLIP_RECIPES} is missing (run tests/data/make_flip_recipes.py)")
+        return
+    if not new_document(run, r):
+        return
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Open", timeout=5.0) is None:
+        run.fail(r, "no_open", "the Open dialog did not appear")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(FLIP_RECIPES), interval=0.01)
+    pyautogui.press("enter")
+    deadline = time.time() + 15
+    while time.time() < deadline and len(run.app.read().get("browser_sketches") or {}) < 2:
+        time.sleep(0.3)
+    run.app.activate()
+    time.sleep(0.8)
+    if not open_from_browser(run, r, "Sketch1"):
+        return
+    base = (point_mm(run, "L1.start"), point_mm(run, "L1.end"))
+    start = point_mm(run, "L2.end")
+    run.park()
+    run.view(r, "step_13_triangle", "Sketch1 open: the triangle on its base 30 long at y 60, the apex above the base's right end, d1 14.88 and d2 43; the tangent line's circle (Sketch2) below it.", settle=0.6)
+    r.check(left_of(*base, start) > 0, f"the apex {start} is above the base {base}")
+    apex = start
+    for value, name, expected in (
+        ("72.70", "step_13_triangle_far", "d1 72.70: the apex far to the left of the base, still above it; d1 reads 72.70."),
+        ("14.88", "step_13_triangle_back", "d1 14.88 again: the triangle as it started, the apex above the base's right end (before E10 it came back mirrored below the base)."),
+    ):
+        if not value_typed(run, r, "d1", value):
+            return
+        run.park()
+        shot, origin = run.view(r, name, expected, settle=0.6)
+        apex, words = point_mm(run, "L2.end"), run.status_text(shot, origin)
+        r.check(left_of(*base, apex) > 0, f"d1 {value}: the apex {apex} is still above the base")
+        r.check(abs(math.dist(point_mm(run, "L2.start"), apex) - float(value)) < 1e-6, f"d1 {value}: the side is {value} long")
+        r.check("cannot be" not in words, f"d1 {value}: no refusal in the status bar ('{words}')")
+    r.check(math.dist(apex, start) < 1e-6, f"the apex is back where it started ({apex} against {start})")
+    if not p2c5.finish_sketch(run, r) or not open_from_browser(run, r, "Sketch2"):
+        return
+    line, centre = (point_mm(run, "L1.start"), point_mm(run, "L1.end")), point_mm(run, "C1.center")
+    side = left_of(*line, centre)
+    before = mm_lines(run)
+    run.park()
+    run.view(r, "step_13_tangent", "Sketch2 open: the circle of radius 40 on the origin and the line 40 long from (-60, 0) up to it, tangent on its upper left; R40 on the circle.", settle=0.6)
+    if not value_typed(run, r, "d3", "2"):
+        return
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_13_tangent_radius_2",
+        "d3 2: a circle 2 in radius on the origin and the line from (-60, 0) tangent to it above, on the same side of its centre as before; "
+        "or the status bar's refusal and the sketch as it was.",
+        settle=0.6,
+    )
+    words = run.status_text(shot, origin)
+    line_now, centre_now = (point_mm(run, "L1.start"), point_mm(run, "L1.end")), point_mm(run, "C1.center")
+    if FLIP_WORDS in words:
+        r.check(mm_lines(run) == before, f"refused in words ('{words}') and nothing changed")
+    else:
+        r.check(left_of(*line_now, centre_now) * side > 0, f"the circle's centre {centre_now} on the same side of the line {line_now} as before")
+        radius = float(((mm_lines(run).get("C1") or {}).get("params") or {}).get("radius", math.nan))
+        r.check(abs(radius - 2.0) < 1e-9, f"the circle is 2 in radius ({radius})")
+    p2c5.finish_sketch(run, r)
+    r.note(
+        "Item E10: a dimension edit that turns a side of the sketch over is solved again in steps from the old value (jjcad/core/sketch/orientation.py, "
+        "solve_sketch's keep_sides); tests/unit/sketch/test_flip_guard.py holds the five recipes, the triangle there and back, the four-bar's refusal "
+        "and the parameter path headless."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -916,7 +1047,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 11: step_11, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

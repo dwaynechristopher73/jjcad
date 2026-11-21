@@ -599,6 +599,14 @@ Version history:
            export holds it as ``help``. ``Registry.help_problems()`` is its
            own check: a command with none still runs, and the window's card
            shows its label alone.
+    1.34.0 Phase 2.5 item E10: a dimension edit never turns a sketch into
+           its mirror solution. ``solve_sketch(..., keep_sides=True)``
+           solves geometry the sketch was solved to whose dimensions'
+           values have since changed, keeping its sides
+           (``jjcad.core.sketch.orientation``: the signature, the stepped
+           solve); where only the mirror solves, the report is ``failed``
+           with ``SolveReport.flipped`` set and nothing is written. The
+           code ``sketch.dimension.flips``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -683,7 +691,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.33.0"
+API_VERSION = "1.34.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

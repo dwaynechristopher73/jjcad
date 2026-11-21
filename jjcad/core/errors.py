@@ -93,6 +93,7 @@ CATALOGUE: dict[str, str] = {
     "sketch.constraint.conflict": "A constraint was not added: with it the sketch would conflict, collapse a curve to nothing or not solve; nothing changed.",
     "sketch.constraint.redundant": "A constraint was not added: the existing constraints and dimensions already hold it; nothing changed.",
     "sketch.dimension.driven": "A driven dimension shows the measured value and takes none; Toggle Driving makes it driving.",
+    "sketch.dimension.flips": "A dimension's new value was not set: the sketch reaches it only by flipping over to its mirror side; nothing changed.",
     "sketch.dimension.over_constrained": "A dimension would over-constrain the sketch: what it measures is already set by the other constraints and dimensions; nothing changed.",
     "sketch.edit.unsolved": "An edit was not made: the sketch would not solve with it (a typed value it cannot meet, a conflict) or could not be rebuilt; nothing changed.",
     "sketch.solver.failed": "The sketch solver could not build a constraint or a reference.",

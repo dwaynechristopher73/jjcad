@@ -35,6 +35,7 @@ from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimen
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
 from jjcad.core.sketch.model import Arc, Circle, Constraint, Dimension, Sketch, SketchError
+from jjcad.core.sketch.orientation import FLIP_WORDS, changing, follow, put_back, signature, sides, size_of, snapshot, turned
 from jjcad.solver.backend import AXES, DEFAULT_PROBE_BUDGET_S, ORIGIN, SketchSolverBackend, SolveResult, SolverError, create_backend
 
 
@@ -52,6 +53,7 @@ class SolveReport:
     probe_seconds: float = 0.0
     message: str = ""  # plain English: what is wrong, naming the culprits in words (core.sketch.describe)
     conflict_words: str = ""  # the conflicting constraints in words, for the status label
+    flipped: bool = False  # failed because the new values are reached only by flipping the sketch over (item E10)
 
     @property
     def ok(self) -> bool:
@@ -66,7 +68,7 @@ class SolveReport:
         """The status bar text (a JJ CAD addition, plan departure 1.2)."""
         if self.status == "failed" and self.conflicting:
             return f"{sketch_name}: Over-constrained: {self.conflict_words or conflict_text(self.conflicting)}"
-        if self.status == "degenerate":
+        if self.status == "degenerate" or self.flipped:
             return f"{sketch_name}: {self.message}"
         if self.fully_constrained:
             return f"{sketch_name}: Fully constrained"
@@ -86,6 +88,9 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
     """Write the report's message and conflict words in plain English,
     relative to ``picked`` and in the document's unit (``format_length``);
     the editor calls this again with what it knows."""
+    if report.flipped:  # the solve found the values, on the sketch's mirror side only (item E10)
+        report.message, report.conflict_words = FLIP_WORDS, ""
+        return report
     report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length)
     report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
     return report
@@ -240,7 +245,7 @@ def measure_driven(sketch: Sketch) -> None:
                 pass
 
 
-def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None) -> SolveReport:
+def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None, keep_sides: bool = False) -> SolveReport:
     """Solve ``sketch`` in place (unless ``write`` is False) and report. The
     backend diagnoses again at the solution, so the dof and the redundant
     list are those of the solved geometry (a second Collinear on the same
@@ -252,7 +257,57 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     the per-entity flags are carried over, since a value change leaves
     them alone (chunk 3 spike: the diagnosis costs 0.9 s at 400 dimensions
     against a few milliseconds for the solve). A failed value-only solve
-    falls back to the full solve so the conflict is named."""
+    falls back to the full solve so the conflict is named.
+
+    With ``keep_sides`` (a solve from geometry the sketch was solved to, whose dimensions' values may since have
+    changed: a dimension's or a parameter's edit, the params read back after one), a solve that turns the sketch
+    over is not taken (item E10, ``core.sketch.orientation``): when the direct solve changed a side the geometry
+    had, the edit is solved again in steps from the values the geometry held; when no stepped solve keeps the sides
+    the report is ``failed`` and ``flipped``, its message "the new value would flip the sketch over", and the
+    geometry is left as it was."""
+    if keep_sides and write and sketch.entities:
+        values = changing(sketch)
+        if values:
+            return _solve_keeping_sides(sketch, probe, previous, values)
+    return _solve(sketch, write, probe, previous)
+
+
+def _step(sketch: Sketch) -> bool:
+    """One step of a stepped edit: the sketch solved from where it stands, with no diagnosis; False when it will not."""
+    apply_setting_dimensions(sketch)
+    seat(sketch)
+    if any(isinstance(e, (Circle, Arc)) and e.radius <= 0 for e in sketch.entities.values()):
+        return False
+    backend = build_backend(sketch)
+    if backend.solve(probe=False, diagnose=False).status != "ok":
+        return False
+    if write_back(sketch, backend):
+        _seat_again(sketch)
+    return True
+
+
+def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | None, values: dict[str, tuple[float, float]]) -> SolveReport:
+    """``solve_sketch`` with ``keep_sides`` once a value changed: see there."""
+    start = snapshot(sketch.entities)
+    held, start_size = sides(signature(sketch)), size_of(sketch)
+    report = _solve(sketch, True, probe, previous)
+    if not report.ok:
+        return report  # a solve that fails writes nothing: refused as before, in its own words
+    if not turned(held, signature(sketch)):
+        return report
+    size = max(start_size, size_of(sketch))
+    put_back(sketch, start)
+    if follow(sketch, values, held, _step, size):
+        return _solve(sketch, True, probe, previous)
+    put_back(sketch, start)
+    measure_driven(sketch)
+    dof = previous.dof if previous is not None else report.dof
+    constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
+    return word_report(SolveReport("failed", dof, constrained=constrained, flipped=True), sketch)
+
+
+def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None) -> SolveReport:
+    """``solve_sketch`` without the sides kept."""
     apply_setting_dimensions(sketch)
     if not sketch.entities:
         return SolveReport("empty", 0)

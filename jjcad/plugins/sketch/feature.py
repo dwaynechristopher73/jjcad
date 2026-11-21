@@ -61,7 +61,9 @@ class SketchFeature(Feature):
         plane = plane_from_params(sketch.plane, ctx.bodies, self.name)
         key = structure_key(self.params)
         previous = self._solve_cache[1] if self._solve_cache is not None and self._solve_cache[0] == key else None
-        report = solve_sketch(sketch, previous=previous)
+        # the stored geometry is the last edit's solution; a parameter's change of a dimension's value since is solved
+        # keeping its sides, or the report is failed and flipped (item E10)
+        report = solve_sketch(sketch, previous=previous, keep_sides=True)
         self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)

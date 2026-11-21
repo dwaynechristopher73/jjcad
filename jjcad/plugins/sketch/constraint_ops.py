@@ -337,7 +337,9 @@ def execute_set(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
                 raise
             raise coded(SketchError(str(exc)), "expression.invalid", params=("value",)) from None
         if not done:
-            raise coded(SketchError(editor.message or f"{dimension_id} could not be set"), "sketch.edit.unsolved", params=("value",), ids=(dimension_id,))
+            words = editor.message or f"{dimension_id} could not be set"
+            code = "sketch.dimension.flips" if getattr(words, "code", "") == "sketch.dimension.flips" else "sketch.edit.unsolved"  # item E10
+            raise coded(SketchError(words), code, params=("value",), ids=(dimension_id,))
         made = editor.sketch.dimensions[dimension_id]
         return {"sketch": editor.name, "dimension": dimension_id, "driven": bool(made.driven), "message": editor.message}
     finally:
