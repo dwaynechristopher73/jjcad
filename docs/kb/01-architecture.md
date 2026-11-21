@@ -193,7 +193,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
 | `jjcad/ui/handson_probe.py` | 715 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
-| `jjcad/ui/help_card.py` | 387 | The two-stage tooltip card (Phase 2.5 item E17, decision 239). |
+| `jjcad/ui/help_card.py` | 398 | The two-stage tooltip card (Phase 2.5 item E17, decision 239). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 193 | Saved window and dock layout: ``<app data>/layout.json``. |
 | `jjcad/ui/main_window.py` | 1501 | The main window: a host of named slots, with no content of its own. |
@@ -210,7 +210,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-179 modules, 56491 lines.
+179 modules, 56502 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

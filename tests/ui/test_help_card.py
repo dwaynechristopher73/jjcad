@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QMenu, QPushButton, QToolButton, QToolTip
 
 from jjcad.ui.theme import ACCENT
+from tests.ui.conftest import move_mouse
 
 ON_CI = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
 SLACK_S = 1.5 if ON_CI else 0.5  # a stage may come late on a loaded runner, never early
@@ -74,7 +75,7 @@ def wait_stage(window, qtbot, stage: int, timeout_s: float) -> None:
 def hover(window, qtbot, button: QToolButton) -> float:
     """The pointer moved onto ``button`` (synthetic input, the real pointer left alone): stage one's time, by the card's
     own clock from the pointer's arrival."""
-    QTest.mouseMove(button, button.rect().center())
+    move_mouse(button, button.rect().center())
     wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
     times = window.help_cards.times
     return times[1] - times["hover"]
@@ -83,7 +84,7 @@ def hover(window, qtbot, button: QToolButton) -> float:
 def away(window, qtbot) -> None:
     """The pointer onto the canvas, off every control, and the card gone."""
     canvas = window.region("canvas")
-    QTest.mouseMove(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))
+    move_mouse(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))
     qtbot.waitUntil(lambda: window.help_cards.stage() == 0, timeout=2000)
     window.help_cards.hide()  # a hover Qt sent as the window opened under the last synthetic place is not this test's
     qtbot.wait(SETTLE_MS)
@@ -113,7 +114,7 @@ def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_c
     link = QRect(card.link.mapToGlobal(QPoint(0, 0)), card.link.size())  # its own place: ClearType fringes words in blue
     assert added(before, link, accent, region.topLeft()) >= 15, "stage two shows no Learn more link"
     canvas = window.region("canvas")
-    QTest.mouseMove(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # leave
+    move_mouse(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # leave
     qtbot.wait(SETTLE_MS)
     assert changed(before, screen_grab(region)) < 0.02, "the card is still on the screen after the pointer left"
     assert cards.stage() == 0
@@ -166,7 +167,7 @@ def test_a_menu_entry_shows_its_card_beside_the_menu(window, qtbot):
     qtbot.wait(200)
     region = QRect(menu.mapToGlobal(QPoint(menu.width(), 0)), menu.size()).adjusted(0, 0, 320, 200)
     before = screen_grab(region)
-    QTest.mouseMove(menu, menu.actionGeometry(action).center())
+    move_mouse(menu, menu.actionGeometry(action).center())
     wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
     qtbot.wait(100)
     card = cards.card.frameGeometry()
@@ -189,7 +190,7 @@ def test_with_show_tooltips_off_no_card_and_no_tooltip_shows(window, qtbot):
     away(window, qtbot)
     region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 300)
     before = screen_grab(region)
-    QTest.mouseMove(button, button.rect().center())
+    move_mouse(button, button.rect().center())
     qtbot.wait(int((0.5 + 1.5 + 0.6) * 1000))
     assert added(before, region, light, region.topLeft()) < 10, "words are drawn below the control with Show Tooltips off"
     assert window.help_cards.stage() == 0 and not QToolTip.isVisible(), "a card or a tooltip shows with Show Tooltips off"

@@ -222,10 +222,14 @@ class HelpCards(QObject):
             return not self.preference("show_tooltips") or bool(self.command_of(obj))  # the card, not Qt's tooltip
         if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress, QEvent.Type.Wheel):
             if not self._in_card(obj):
-                if self.target is not None and self.target[1] is None:
-                    self._spent = self.target[0]  # clicked: no card again until the pointer leaves it
+                if self.target is not None and self.target[1] is None and obj is self.target[0]:
+                    self._spent = obj  # the control itself clicked: no card again until the pointer leaves it
                 self.hide()
         elif kind in (QEvent.Type.HoverMove, QEvent.Type.MouseMove) and isinstance(obj, QWidget) and not isinstance(obj, QMenu):
+            if self.target is not None and self.target[1] is None and not self._in_card(obj) and not self._over_target(event):
+                self._leave.start()  # a move off the control: a move sent as an event brings no Leave of its own
+            if self._spent is not None and obj is not self._spent:
+                self._spent = None  # the pointer is on something else now
             # a move inside the control, never an Enter alone: Qt sends one to whatever lies under the pointer when a
             # window opens or moves, and the pointer has not come to rest on anything then
             if obj is not self._spent and not (self.target is not None and obj is self.target[0]):
@@ -259,6 +263,13 @@ class HelpCards(QObject):
             return
         if new is None or not self._in_card(new):
             self.hide()
+
+    def _over_target(self, event: QEvent) -> bool:
+        """Whether a move's screen point lies on the control the card is for."""
+        place = getattr(event, "globalPosition", None)
+        if place is None or not self._alive():
+            return False
+        return self._control_rect().contains(place().toPoint())
 
     def _left(self) -> None:
         if not self.card.underMouse():
