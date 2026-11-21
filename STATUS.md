@@ -464,7 +464,7 @@ Build session PP25 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E9: the survivors (S155) | `5bc79cf` | full: 3752 passed in 1516.85 s | 1013 (44919350031), attempt 1, green, 2955 passed in 743.34 s, ui skipped |
 | E9: round 1's fixes (S156) | `949e441` | full: 3757 passed in 1514.89 s; screen: 797 passed in 1051.87 s | 1014 (44922577033), attempt 1, green, 2960 passed in 759.04 s, ui skipped |
 | E9: round 2's fix, six goldens (E9's pass) | `fb64918` | full: 3760 passed in 1520.26 s | 1015 (44932710752), attempt 1, green, 2963 passed in 786.54 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `3d5a812` | full on its tree before the commit (`.gate/records`, tree `79bf45b`): 3760 passed in 1530.63 s; quick on the closing tree: 13 passed in 12.01 s (session PP26's setup) | 1016 (44936584278), attempt 1, green, 3742 passed (headless 2963 in 742.55 s, ui 779: shard 1 262 in 662.86 s, shard 2 262 in 723.55 s, shard 3 255 in 822.35 s), read by session PP26 with `python tools/run_count.py 44936584278` |
 
 ## Next step
 
