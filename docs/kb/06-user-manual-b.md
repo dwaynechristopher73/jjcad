@@ -160,7 +160,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py::test_one_line_b
 
 ### 4.2 An over-constrained dimension: create it driven
 
-1. Press **D**, click the same top side again, move the cursor up and to the right at a slant, and click. A box titled **Over-constrained dimension** says: "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with **Create driven** and **Cancel** (`jjcad/plugins/sketch/controller.py:50-54, 484-506`).
+1. Press **D**, click the same top side again, move the cursor up and to the right at a slant, and click. A box titled **Over-constrained sketch** says, in Fusion's words: "This dimension would over-constrain the sketch. Create a Driven dimension instead?" with **Create driven** and **Cancel** (`jjcad/plugins/sketch/controller.py:52-53, 544-566`).
 2. Click **Create driven**: the new dimension appears in parentheses, `(60)`, with no value box (there is nothing to type: it follows the geometry). **Cancel** makes nothing and leaves the tool running.
 3. Click the `(60)` text (selected), **right-click**, click **Toggle Driving**: it would now drive, and the earlier 60 is the one that is redundant. Right-click, **Toggle Driven** to put it back.
 

@@ -4455,22 +4455,51 @@
    "chunk": "phase-2-5",
    "title": "The help records and the two-stage tooltip",
    "spec": "docs/specs/phase-2-5.md#e17",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP24",
     "PP25"
    ],
    "started": "2026-11-20",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "61d0efa",
+    "134bfd2",
+    "09d3f51",
+    "6a56d36",
+    "feb1bc7",
+    "1f7f62e",
+    "a0bf093",
+    "f4af303",
+    "c8c5360",
+    "758d4b6"
+   ],
+   "gate": {
+    "tree": "dfcf9530ef5e7b37e8462de4e680cf2fa3dc55f2",
+    "full": {
+     "count": 3749,
+     "seconds": 1509.39,
+     "head": "c8c5360",
+     "date": "2026-11-21T08:59:54"
+    }
+   },
+   "reviewer": "Round 1 on 35f86cc..6a56d36 (PP24): FINDINGS, 1 blocker (a moving pointer kept the leave timer from firing, so the stages showed away from the control), 5 majors, 12 notes (S150); the blocker fixed test first in 1f7f62e, the majors in a0bf093 (ShortcutOverride ends the card; the status bar's one-liner and the accessible description, Learn more on the card and Preferences' General section tested by input; QLabel:disabled themed; the constraints' when-to-use worded per command), six notes taken and the rest answered (S151). Round 2 on 1f7f62e alone (decision 323): FINDINGS, 0 blockers, 2 majors (the fix's return paths untested), both tested in c8c5360, note 1 taken, notes 2 and 3 answered (S152). Mutation on every core line since 35f86cc: 63 mutants, 52 killed, 11 survived, 0 not run, 4451.2 s; 8 survivors killed by new cases in 758d4b6, 3 equivalent (S153).",
+   "explore": "p25c1 step 10 by real input PASS (PP24); --all on 2026-11-21: 715 views PASS, 3 FAIL, 0 NEW-VIEW, every functional check ok; the three (p25c1.step_10_preferences: the switched-off captions greyed by S151's QLabel:disabled; p2c6b.step_29_preferences and step_29_applied: E17's General section above Default Units) read at full size PASS and promoted; no view caught a stray card; p25c1 rerun whole: 6 steps PASS, 18 views PASS.",
+   "passed": "2026-11-21"
   },
   {
    "id": "E9",
    "chunk": "phase-2-5",
    "title": "Redundant and conflicting constraints",
    "spec": "docs/specs/phase-2-5.md#e9",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP25"
+   ],
+   "started": "2026-11-21",
+   "blocked_by": null
   },
   {
    "id": "E10",

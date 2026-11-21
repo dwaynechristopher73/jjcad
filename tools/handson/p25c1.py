@@ -25,7 +25,7 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, unguard_input
+from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import draw_line, press, typed
 from handson.p2c6 import GateRun, canvas_count, clear_steps, dimension_at, earlier_run, merged, new_document, sketch_on_xy
@@ -71,6 +71,15 @@ STEPS = [
         "The pointer leaves: the card goes. Preferences, General: Show Tooltips cleared, OK; the pointer rests on Line again: no card.",
     ),
     (
+        11,
+        "E9: in a new design a sketch on XY, R and a rectangle from (-20, -10) to (20, 10): four lines, the long sides Horizontal, the short ones "
+        "Vertical. Horizontal/Vertical, click the bottom side, already horizontal: nothing is added, the degrees of freedom are as they were and the "
+        'status bar reads "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added". '
+        "Perpendicular, click the bottom side, then the top: nothing is added, the degrees of freedom as they were, and the status bar says "
+        '"Perpendicular cannot be added: ..." in its own words (before E9 the two sides collapsed, the edit was refused, and the tool answered '
+        "as if it had been added).",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -84,6 +93,7 @@ STEP_TITLES = {
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
+    11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -823,6 +833,72 @@ def toggle_tooltips(run: Run, r: Result, on: bool) -> bool:
     return True
 
 
+REDUNDANT_WORDS = "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added"
+
+
+def constraint_tried(run: Run, r: Result, command_id: str, clicks: list[tuple[float, float]], name: str, expected: str) -> tuple[str, dict, dict]:
+    """A constraint tool's button clicked, then each place (sketch millimetres), the pointer parked and the view taken:
+    the status bar's words and the sketch's state before and after."""
+    before = run.app.state().get("sketch") or {}
+    if not run.click_toolbar_button(command_id):
+        r.check(False, f"the {command_id} button could not be shown and clicked")
+        return "", before, before
+    time.sleep(0.3)
+    for x, y in clicks:
+        run.click_mm(x, y)
+    run.park()
+    shot, origin = run.view(r, name, expected, settle=0.6)
+    return run.status_text(shot, origin), before, run.app.state().get("sketch") or {}
+
+
+def step_11(run: Run) -> None:
+    r = run.begin("11", "Ctrl+N; sketch on XY; R: a rectangle; Horizontal/Vertical on its bottom; Perpendicular on its bottom and top", STEP_TEXT[11])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0.0, 0.0), 70.0):
+        return
+    press("r")
+    run.click_mm(-20.0, -10.0)
+    run.click_mm(20.0, 10.0)
+    press("esc")
+    time.sleep(0.4)
+    lines = mm_lines(run)
+    bottom, top = lines_named(lines, (-20.0, -10.0), (20.0, -10.0), 0.5), lines_named(lines, (-20.0, 10.0), (20.0, 10.0), 0.5)
+    r.check(len(lines) == 4 and bottom is not None and top is not None, f"a rectangle of four lines, its bottom {bottom} and its top {top}")
+    if bottom is None or top is None:
+        return
+    words, before, after = constraint_tried(
+        run,
+        r,
+        "sketch.constraint.horizontal_vertical",
+        [(0.0, -10.0)],
+        "step_11_redundant",
+        "Horizontal/Vertical on the rectangle's bottom side, already horizontal: no badge added; the status bar reads 'Already satisfied by the "
+        "existing constraints (the Horizontal constraint on this line), so nothing was added'.",
+    )
+    r.check(text_matches(words, REDUNDANT_WORDS, 0.8), f"the status bar names what already sets it ('{words}')")
+    r.check(after.get("constraints") == before.get("constraints"), "nothing was added")
+    r.check((after.get("solve") or {}).get("dof") == (before.get("solve") or {}).get("dof"), f"the degrees of freedom as they were ({(after.get('solve') or {}).get('dof')})")
+    press("esc")
+    time.sleep(0.3)
+    words, before, after = constraint_tried(
+        run,
+        r,
+        "sketch.constraint.perpendicular",
+        [(0.0, -10.0), (0.0, 10.0)],
+        "step_11_refused",
+        "Perpendicular on the bottom side, then the top: nothing changed, the rectangle as drawn; the status bar reads 'Perpendicular cannot be "
+        "added: with the existing constraints it would collapse the first line and the second line to nothing'.",
+    )
+    r.check(text_matches(words, "Perpendicular cannot be added: with the existing constraints it would collapse the first line and the second line to nothing", 0.8), f"Perpendicular is refused in its own words ('{words}')")
+    r.check(after.get("constraints") == before.get("constraints") and after.get("entities") == before.get("entities"), "nothing was added and nothing moved")
+    r.check((after.get("solve") or {}).get("dof") == (before.get("solve") or {}).get("dof"), f"the degrees of freedom as they were ({(after.get('solve') or {}).get('dof')})")
+    press("esc")
+    r.note(
+        "Item E9: the redundant refusal names one smallest set of the new constraint's neighbours that already sets it (jjcad/core/sketch/editor.py, "
+        "SketchEditor._already_setting), and a constraint the commit refuses answers False in its own words; tests/unit/sketch/test_constraint_refusals.py "
+        "holds both headless, and tests/ui/sketch/test_sketch_chunk2_constraints.py the status bar's words."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -840,7 +916,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 11: step_11, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -144,7 +144,8 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
         assert coverage(image, ratio, at(canvas, session, *line.start), at(canvas, session, *line.end), lambda c: not is_background(c)) >= 0.8
     # the same tool on the already horizontal first line: already satisfied, nothing added
     click(qtbot, canvas, at(canvas, session, -30, -10))
-    assert full_status(window) == "Already satisfied by the existing constraints, so nothing was added"
+    message = full_status(window)  # item E9: the constraints that already set it named, in words, never IDs
+    assert message == "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added", message
     assert list(editor(session).sketch.constraints) == constraints_before
     key(qtbot, window, Qt.Key.Key_Escape)
 

@@ -129,7 +129,7 @@ def test_a_constraint_refused_carries_its_code_and_changes_nothing(session):
     run(session, "sketch.constraint.horizontal_vertical", {"refs": [a]})
     run(session, "sketch.constraint.parallel", {"refs": [a, b]})
     error = refused(session, "sketch.constraint.horizontal_vertical", {"refs": [b]}, "sketch.constraint.redundant")
-    assert error.message == session.active_sketch.REDUNDANT_MESSAGE
+    assert error.message.startswith("Already satisfied by the existing constraints (") and error.ids, (error.message, error.ids)  # item E9 names them
     error = refused(session, "sketch.constraint.perpendicular", {"refs": [a, b]}, "sketch.constraint.conflict")
     assert error.message.startswith("Perpendicular cannot be added")  # here it would collapse a line (the editor's words)
     assert "does not apply" in refused(session, "sketch.constraint.parallel", {"refs": [a, f"{b}.end"]}, "command.params.invalid").message

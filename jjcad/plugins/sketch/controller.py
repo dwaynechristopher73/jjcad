@@ -47,11 +47,10 @@ from jjcad.plugins.sketch.tools import CLICK_SLOP
 log = logging.getLogger(__name__)
 
 PLANE_PROMPT = "Select a plane for the sketch: an origin plane or a flat face"
-OVER_CONSTRAINED_TITLE = "Over-constrained dimension"
-OVER_CONSTRAINED_TEXT = (
-    "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. "
-    "Create it as a driven (reference) dimension instead?"
-)
+# Fusion's own words (item E9): the dialog "Over-constrained sketch", "This dimension would over-constrain the sketch.
+# Create a Driven dimension instead?" (Autodesk support, "Over-constrained sketch warning in Fusion"; Confirm rows U118, U119)
+OVER_CONSTRAINED_TITLE = "Over-constrained sketch"
+OVER_CONSTRAINED_TEXT = "This dimension would over-constrain the sketch. Create a Driven dimension instead?"
 NOT_FLAT = "That is not a flat face. Pick one of the origin planes or a flat face of a body"
 GRID_EXTENT = 100.0
 GRID_LINES = 60  # lines each side of the origin

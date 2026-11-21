@@ -891,7 +891,7 @@ def place_dimension(run: SketchRun, r: Result, pick_mm, place_mm, value: str | N
     place = run.at(*place_mm)
     pyautogui.moveTo(*place, duration=0.3)
     run.click_at(place)
-    if name and _find_dialog("Over-constrained dimension", timeout=1.5) is not None:
+    if name and _find_dialog("Over-constrained sketch", timeout=1.5) is not None:  # Fusion's title (Phase 2.5 item E9)
         answer_over_constrained(run, r, name, "Create")
         run.pending_golden(r, name)
     box = run.wait_box("dimension:", timeout=3.0)
@@ -1730,7 +1730,7 @@ def step_7(run: SketchRun) -> None:
     place = run.at(copy[0] + 2.0, copy[1] - 22.0)
     pyautogui.moveTo(*place, duration=0.3)
     run.click_at(place)
-    if _find_dialog("Over-constrained dimension", timeout=3.0) is not None:
+    if _find_dialog("Over-constrained sketch", timeout=3.0) is not None:  # Fusion's title (Phase 2.5 item E9)
         warning = run.view_pending(r, "step_07_warning", "The over-constraint dialog (a separate window, grabbed alone): it asks in plain English whether the dimension 'would over-constrain the sketch' and offers a driven (reference) dimension instead, with Create driven and Cancel: the general warning (decision 74: as Fusion's, it does not name the pattern).")
         answered = answer_over_constrained(run, r, warning, "Create")
         run.pending_golden(r, warning)

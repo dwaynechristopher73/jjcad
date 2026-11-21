@@ -551,7 +551,7 @@ Use it to keep two edges running the same way. Pick the geometry in the order th
 
 Makes two lines meet at a right angle.
 
-Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a right angle the sketch already holds is refused in words.
+Use it to square two edges to each other. Pick the geometry in the order the status bar asks for; a constraint the sketch already holds, or one that would contradict it, is refused in words.
 
 - In Fusion: Perpendicular.
 - Also found as: right angle, square, normal.

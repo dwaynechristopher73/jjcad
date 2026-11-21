@@ -71,7 +71,7 @@ CONFIRM = [
     ("U30", 1, "Sketch Dimension has no dialog: everything is on the canvas (the value box over the text, the overrides in the right-click list)"),
     ("U31", 1, "Edit dimension when created is on by default (the box opened at once); Scale entire sketch on first dimension is off and not built (the sketch did not rescale in step 2)"),
     ("U27", 1, "the dimension's value is pre-selected when the box opens; Esc keeps the measured value; letter keys type into the focused box (step 3); a point + line dimension is by the two picks"),
-    ("U26", 2, "the over-constraint dialog's exact wording is JJ CAD's plain English (Fusion shows a dialog and creates the dimension driven on acceptance, reference 9.3)"),
+    ("U26", 2, "the over-constraint dialog's title and question are Fusion's words since Phase 2.5 item E9 (\"Over-constrained sketch\", Autodesk's support article; Fusion creates the dimension driven on acceptance, reference 9.3)"),
     ("U9", 7, "the first value box is highlighted (focused, the value selected) as soon as the first point is placed; Esc with a typed uncommitted entry exits the tool and discards the rubber band (performed in step 7)"),
     ("U10", 7, "Shift+Tab goes back a box (performed in step 7); the spacebar does not repeat the last command (not built)"),
     ("U28", 10, "dragging a dimension's text repositions it"),
@@ -81,7 +81,7 @@ CONFIRM = [
 ]
 CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expectation"
 OVERCONSTRAIN_WORDS = "would over-constrain the sketch"
-OVER_CONSTRAINED_TITLE = "Over-constrained dimension"
+OVER_CONSTRAINED_TITLE = "Over-constrained sketch"  # Fusion's (Phase 2.5 item E9)
 
 
 def answer_over_constrained(run: SketchRun, r: Result, name: str, button: str = "Create") -> bool:
@@ -96,7 +96,7 @@ def answer_over_constrained(run: SketchRun, r: Result, name: str, button: str = 
     _dshot, _dorigin, dpath = run.shot_region(name, region, settle=0.4)
     r.screenshots.append(dpath)
     text = run.box_message("over_constrained")
-    r.check(text_matches(text, OVERCONSTRAIN_WORDS, 0.6) and text_matches(text, "driven (reference) dimension instead", 0.6), f"the dialog asks in plain English ('{text[:120]}')")
+    r.check(text_matches(text, OVERCONSTRAIN_WORDS, 0.6) and text_matches(text, "Create a Driven dimension instead", 0.6), f"the dialog asks in Fusion's words ('{text[:120]}')")
     create = run.control("over_constrained_create_driven", within="over_constrained")
     cancel = run.control("over_constrained_cancel", within="over_constrained")
     create_name, cancel_name = (create.name if create is not None else ""), (cancel.name if cancel is not None else "")

@@ -1638,3 +1638,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 23:54 gate full: passed, 3738 passed in 1513.92 s, 25.6 min (run 20261120-235441242009-40324)
 - 2026-11-21 05:06 gate quick: passed, 13 passed in 11.95 s, 0.3 min (run 20261121-050624556353-40032)
 - 2026-11-21 05:06 start E17: continued in session PP25
+- 2026-11-21 05:07 gate quick: passed, 13 passed in 11.81 s, 0.3 min (run 20261121-050721313541-39752)
+- 2026-11-21 05:35 gate quick: passed, 1555 passed in 1289.86 s, 22.9 min (0.9 min of it the idle-input wait) (run 20261121-053546020311-29836)
+- 2026-11-21 06:07 gate quick: failed, 2561 passed in 1398.47 s, 2 failed, 2549 passed in 1351.17s (0:22:31), 23.8 min (run 20261121-060745872197-21600)
+- 2026-11-21 06:32 gate quick: passed, 2580 passed in 1398.67 s, 23.8 min (run 20261121-063204314888-18160)
+- 2026-11-21 06:33 gate quick: passed, 13 passed in 11.71 s, 0.3 min (run 20261121-063300542331-23932)
+- 2026-11-21 06:58 gate full: passed, 3745 passed in 1506.14 s, 25.4 min (run 20261121-065841931937-12408)
+- 2026-11-21 07:17 gate screen: passed, 795 passed in 1043.46 s, 17.7 min (run 20261121-071700053711-28036)
+- 2026-11-21 07:21 gate quick: passed, 73 passed in 143.15 s, 2.8 min (run 20261121-072121635736-12204)
+- 2026-11-21 08:59 gate full: passed, 3749 passed in 1509.39 s, 29.6 min (4.2 min of it the idle-input wait) (run 20261121-085954471146-35288)
+- 2026-11-21 09:00 pass E17: 61d0efa, 134bfd2, 09d3f51, 6a56d36, feb1bc7, 1f7f62e, a0bf093, f4af303, c8c5360, 758d4b6; full 3749 passed in 1509.39 s at c8c5360; reviewer: Round 1 on 35f86cc..6a56d36 (PP24): FINDINGS, 1 blocker (a moving pointer kept the leave timer from firing, so the stages showed away from the control), 5 majors, 12 notes (S150); the blocker fixed test first in 1f7f62e, the majors in a0bf093 (ShortcutOverride ends the card; the status bar's one-liner and the accessible description, Learn more on the card and Preferences' General section tested by input; QLabel:disabled themed; the constraints' when-to-use worded per command), six notes taken and the rest answered (S151). Round 2 on 1f7f62e alone (decision 323): FINDINGS, 0 blockers, 2 majors (the fix's return paths untested), both tested in c8c5360, note 1 taken, notes 2 and 3 answered (S152). Mutation on every core line since 35f86cc: 63 mutants, 52 killed, 11 survived, 0 not run, 4451.2 s; 8 survivors killed by new cases in 758d4b6, 3 equivalent (S153).
+- 2026-11-21 09:00 start E9: started in session PP25

@@ -191,15 +191,15 @@ def test_redundant_constraint_is_refused_with_the_approved_wording():
     pushed = len(session.pushed)
     before = editor.sketch.to_params()
     assert editor.add_constraint(hv, ["L1"]) is False
-    assert editor.message == "Already satisfied by the existing constraints, so nothing was added"
+    assert editor.message == "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added"  # item E9 names them
     assert editor.sketch.to_params() == before and len(session.pushed) == pushed
     # collinear twice, which only shows at the solution (two roughly parallel free lines)
     editor, _session = make(two_slanted_lines())
     assert editor.add_constraint(spec_by_type("collinear"), ["L1", "L2"]), editor.message
     assert editor.add_constraint(spec_by_type("collinear"), ["L1", "L2"]) is False
-    assert editor.message == SketchEditor.REDUNDANT_MESSAGE
+    assert editor.message == SketchEditor.REDUNDANT_NAMED.format(names="the Collinear constraint between the first line and the second line"), editor.message
     assert editor.add_constraint(spec_by_type("parallel"), ["L1", "L2"]) is False  # parallel on collinear lines too
-    assert editor.message == SketchEditor.REDUNDANT_MESSAGE
+    assert editor.message == SketchEditor.REDUNDANT_NAMED.format(names="the Collinear constraint between the first line and the second line"), editor.message
 
 
 def test_symmetric_on_a_v_whose_apex_lies_on_the_centreline_is_accepted():

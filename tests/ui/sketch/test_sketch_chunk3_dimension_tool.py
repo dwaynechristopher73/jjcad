@@ -262,16 +262,44 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
-OVER_CONSTRAINED_TEXT = (
-    "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. "
-    "Create it as a driven (reference) dimension instead?"
-)
+# Fusion's own words (item E9; Autodesk support, "Over-constrained sketch warning in Fusion"; Confirm rows U118, U119)
+OVER_CONSTRAINED_TITLE = "Over-constrained sketch"
+OVER_CONSTRAINED_TEXT = "This dimension would over-constrain the sketch. Create a Driven dimension instead?"
 
 
-def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
-    """Schedule a real click on the named button of the over-constraint dialog once it is up."""
+def _screen(rect):
+    """The screen's own pixels in ``rect`` (global): the box's frame, its title drawn by Windows, and its body."""
+    from PySide6.QtGui import QGuiApplication
+
+    return QGuiApplication.primaryScreen().grabWindow(0, rect.x(), rect.y(), rect.width(), rect.height()).toImage()
+
+
+def _changed(before, after) -> float:
+    """The share of pixels that differ by more than 24 in a channel, over the larger of the two pictures."""
+    from PySide6.QtGui import QColor
+
+    width, height = max(before.width(), after.width()), max(before.height(), after.height())
+    found = 0
+    for y in range(0, height, 2):
+        for x in range(0, width, 2):
+            inside = x < min(before.width(), after.width()) and y < min(before.height(), after.height())
+            a, b = (QColor(before.pixel(x, y)), QColor(after.pixel(x, y))) if inside else (None, None)
+            found += not inside or max(abs(a.red() - b.red()), abs(a.green() - b.green()), abs(a.blue() - b.blue())) > 24
+    return found / max(1, ((width + 1) // 2) * ((height + 1) // 2))
+
+
+def _click_in_over_constrained(qtbot, button_text: str, seen: list, shots: list | None = None) -> None:
+    """Schedule a real click on the named button of the over-constraint dialog once it is up; with ``shots``, the box
+    as the screen shows it (its frame's place and pixels) is kept first."""
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QMessageBox
+
+    def answer(box) -> None:
+        if shots is not None:
+            shots.append((box.frameGeometry(), _screen(box.frameGeometry())))
+        seen.append((box.windowTitle(), box.text(), [b.text() for b in box.buttons()]))
+        target = next(b for b in box.buttons() if b.text() == button_text)
+        qtbot.mouseClick(target, Qt.MouseButton.LeftButton)
 
     def attempt(tries: int = 0) -> None:
         box = QApplication.activeModalWidget()
@@ -279,11 +307,32 @@ def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
             if tries < 200:
                 QTimer.singleShot(25, lambda: attempt(tries + 1))
             return
-        seen.append((box.windowTitle(), box.text(), [b.text() for b in box.buttons()]))
-        target = next(b for b in box.buttons() if b.text() == button_text)
-        qtbot.mouseClick(target, Qt.MouseButton.LeftButton)
+        QTimer.singleShot(400 if shots is not None else 0, lambda: answer(box))  # drawn on the screen first
 
     QTimer.singleShot(0, attempt)
+
+
+def _fusion_box_on_screen(window, qtbot, place):
+    """A box carrying Fusion's title and question, the dialog's icon and buttons, shown where the dialog stood: what the
+    screen should show if the dialog speaks Fusion's words."""
+    from PySide6.QtWidgets import QMessageBox
+
+    box = QMessageBox(window)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(OVER_CONSTRAINED_TITLE)
+    box.setText(OVER_CONSTRAINED_TEXT)
+    create = box.addButton("Create driven", QMessageBox.ButtonRole.AcceptRole)
+    box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(create)
+    box.show()
+    qtbot.waitExposed(box)
+    box.move(place.topLeft())
+    box.activateWindow()
+    qtbot.wait(400)
+    shot = _screen(box.frameGeometry())
+    box.close()
+    box.deleteLater()
+    return shot
 
 
 @pytest.mark.real_dialog  # this test clicks the real over-constraint dialog (the fixture clears the auto-answer first)
@@ -300,14 +349,20 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     move_to(canvas, place)
     settle(qtbot, canvas)
     seen: list = []
-    _click_in_over_constrained(qtbot, "Create driven", seen)  # a real click on the button inside the open dialog
+    shots: list = []
+    _click_in_over_constrained(qtbot, "Create driven", seen, shots)  # a real click on the button inside the open dialog
     click(qtbot, canvas, place)
     settle(qtbot, canvas)
     ed = editor(session)
     d1 = ed.sketch.dimensions["d1"]
     assert d1.driven is True and d1.value == pytest.approx(40, abs=0.5)
-    # Dwayne's finding 1: the warning is a modal dialog (reference 9.3), not a status-bar message he missed three times
-    assert seen == [("Over-constrained dimension", OVER_CONSTRAINED_TEXT, ["Create driven", "Cancel"])], seen
+    # Dwayne's finding 1: the warning is a modal dialog (reference 9.3), not a status-bar message he missed three times;
+    # item E9: its title and question are Fusion's, on the screen's pixels against a box drawn with Fusion's words
+    place, drawn = shots[0]
+    differs = _changed(drawn, _fusion_box_on_screen(window, qtbot, place))
+    print(f"\nthe over-constraint question: {differs:.4f} of its pixels differ from Fusion's words drawn at {place.getRect()}")
+    assert differs < 0.01, f"the question on the screen is not Fusion's words: {differs:.4f} of the box differs"
+    assert seen == [(OVER_CONSTRAINED_TITLE, OVER_CONSTRAINED_TEXT, ["Create driven", "Cancel"])], seen
     assert "over-constrain" not in full_status(window)
     assert painter(window).text_for(d1).startswith("(") and painter(window).text_for(d1).endswith(")")
     assert ed.tool_id == "dimension"

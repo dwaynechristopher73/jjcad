@@ -328,15 +328,8 @@ HELP = help_table(
         ),
         "sketch.constraint.parallel": _constraint("Parallel", "Makes two lines parallel.", "Use it to keep two edges running the same way.", "parallel lines"),
         "sketch.constraint.perpendicular": _constraint(
-            "Perpendicular",
-            "Makes two lines meet at a right angle.",
-            "Use it to square two edges to each other.",
-            "right angle",
-            "square",
-            "normal",
-            # until item E9 refuses the right angle that collapses a line, the contradiction clause is not claimed
-            picking="Pick the geometry in the order the status bar asks for; a right angle the sketch already holds is refused in words.",
-        ),
+            "Perpendicular", "Makes two lines meet at a right angle.", "Use it to square two edges to each other.", "right angle", "square", "normal"
+        ),  # the contradiction clause true since item E9 refuses the right angle that collapses a line
         "sketch.constraint.symmetric": _constraint(
             "Symmetry",
             "Mirrors two entities about a line or a point: pick both, then the axis.",

@@ -36,6 +36,7 @@ hover; while a drag is in progress the controller hides the fill. With
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -1063,6 +1064,9 @@ class SketchEditor:
 
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
+    # item E9: the approved words with the constraints that already set it named (better than Fusion, decision 290)
+    REDUNDANT_NAMED = "Already satisfied by the existing constraints ({names}), so nothing was added"
+    NAMING_BUDGET_S = 0.3  # the time the neighbours' check may take on a large sketch before the names found are said
 
     def add_constraint(self, spec: ConstraintSpec, refs: list[str]) -> bool:
         """Write one geometric constraint from a tool's picks and solve. A
@@ -1086,32 +1090,85 @@ class SketchEditor:
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            others = [c for c in report.conflicting if c != constraint.id]
-            conflict = "sketch.constraint.conflict"
-            if others:
-                words = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
-                self.message = error_codes.said(words, conflict, ids=others, fixes=self._conflict_fixes(others))
-            elif report.degenerate:
-                words = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
-                self.message = error_codes.said(words, conflict, ids=report.degenerate)
-            else:
-                self.message = error_codes.said(f"{label} cannot be added: the sketch cannot be solved with it", conflict)
+            self.message = self._cannot_add(label, report, constraint.id, refs)
             self.notify("sketch")
             self.notify("message")
             return False
         # A constraint that adds nothing leaves the degrees of freedom where they were (PlaneGCS
         # names only one member of a dependent group redundant, and not always the new one).
         if report.dof >= before.dof or constraint.id in report.redundant:
+            setting = self._already_setting(sketch, constraint.id)
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            self.message = error_codes.said(self.REDUNDANT_MESSAGE, "sketch.constraint.redundant")
+            words = self.REDUNDANT_NAMED.format(names=self.words_for(setting, refs)) if setting else self.REDUNDANT_MESSAGE
+            self.message = error_codes.said(words, "sketch.constraint.redundant", ids=setting)
             self.notify("sketch")
             self.notify("message")
             return False
         self.report = self._word(report, refs)
         self.message = ""
-        self.commit(f"Add {label}")
+        committed = self.commit(f"Add {label}")
+        if committed.status in ("failed", "degenerate"):
+            # the commit's own solve refused what the first passed (item E9, the audit's a.4: a free rectangle's two
+            # horizontal sides made perpendicular collapsed both, and this answered True with the commit's sentence);
+            # the commit put the sketch back, so the refusal is said in the constraint's own words
+            if committed.conflicting or committed.degenerate:
+                self.message = self._cannot_add(label, committed, constraint.id, refs)
+            self.notify("message")
+            return False
         return True
+
+    def _cannot_add(self, label: str, report: SolveReport, new_id: str, refs: Sequence[str]) -> str:
+        """A constraint refused because the sketch would conflict, collapse a curve or not solve with it: the words
+        and their code, said of the sketch as it stands without it (9.3)."""
+        others = [c for c in report.conflicting if c != new_id]
+        conflict = "sketch.constraint.conflict"
+        if others:
+            words = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
+            return error_codes.said(words, conflict, ids=others, fixes=self._conflict_fixes(others))
+        if report.degenerate:
+            words = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
+            return error_codes.said(words, conflict, ids=report.degenerate)
+        return error_codes.said(f"{label} cannot be added: the sketch cannot be solved with it", conflict)
+
+    def _already_setting(self, with_new: Sketch, new_id: str) -> list[str]:
+        """The existing constraints and dimensions that already set what ``new_id`` would (item E9; better than Fusion,
+        decision 290, b.9): one smallest set of the new one's neighbours (what shares an entity with it) that keeps it
+        redundant, found by dropping each neighbour, newest first, while the new one stays redundant without it (a
+        deletion filter; judged by the degrees of freedom, KB A3); where two sets each set it (a line's Horizontal and
+        the Fix on both its ends) the older is named. Where no neighbour is among them (a chain sets it from further
+        off) or the filter passes ``NAMING_BUDGET_S``, the solver's own redundant set names them, read from a solve
+        with the new one first, since PlaneGCS names the last member of a dependent group (the spike of session PP25:
+        Horizontal twice named K3 last, K2 first)."""
+        params = with_new.to_params()
+        rows, dimensions = params["constraints"], params.get("dimensions", [])
+        order = [row["id"] for row in [*rows, *dimensions]]
+        front = {**params, "constraints": [r for r in rows if r["id"] == new_id] + [r for r in rows if r["id"] != new_id]}
+        by_solver = [c for c in solve_sketch(Sketch.from_params(front), write=False, probe=False).redundant if c in order and c != new_id]
+        touched = {ref.split(".")[0] for ref in with_new.constraints[new_id].refs}
+        neighbours = [row["id"] for row in reversed([*rows, *dimensions]) if row["id"] != new_id and touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
+        dropped: set[str] = set()
+        kept: list[str] = []
+        start = time.perf_counter()
+        for candidate in neighbours:
+            if time.perf_counter() - start > self.NAMING_BUDGET_S:
+                return sorted(by_solver, key=order.index)
+            if self._redundant_without(params, new_id, dropped | {candidate}):
+                dropped.add(candidate)
+            else:
+                kept.append(candidate)
+        return sorted(kept or by_solver, key=order.index)
+
+    @staticmethod
+    def _redundant_without(params: dict[str, Any], new_id: str, gone: set[str]) -> bool:
+        """Whether ``new_id`` still takes no degree of freedom away with the constraints and dimensions ``gone``."""
+        without = {
+            **params,
+            "constraints": [r for r in params["constraints"] if r["id"] not in gone],
+            "dimensions": [d for d in params.get("dimensions", []) if d["id"] not in gone],
+        }
+        alone = {**without, "constraints": [r for r in without["constraints"] if r["id"] != new_id]}
+        return solve_sketch(Sketch.from_params(without), write=False, probe=False).dof >= solve_sketch(Sketch.from_params(alone), write=False, probe=False).dof
 
     def _conflict_fixes(self, others: Sequence[str]) -> tuple[Fix, ...]:
         """What would mend a conflict with one named item (item E6b): a dimension made driven, or the constraint

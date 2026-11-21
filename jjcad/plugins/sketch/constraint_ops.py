@@ -154,8 +154,8 @@ OVER_CONSTRAINED = (
 def _refused(editor: SketchEditor, label: str) -> Exception:
     """A constraint the editor refused, coded by what it said."""
     words = editor.message or f"{label} cannot be added"
-    if words == editor.REDUNDANT_MESSAGE:
-        return coded(SketchError(words), "sketch.constraint.redundant", params=("refs",))
+    if getattr(words, "code", "") == "sketch.constraint.redundant":  # by its code: since item E9 the words name the constraints
+        return coded(SketchError(words), "sketch.constraint.redundant", params=("refs",), ids=getattr(words, "error_ids", ()))
     # the item it conflicts with, and the fix the editor found for it (item E6b)
     return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",), ids=getattr(words, "error_ids", ()), fixes=fixes_of(words))
 
