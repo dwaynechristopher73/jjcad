@@ -1133,24 +1133,27 @@ class SketchEditor:
 
     def _already_setting(self, with_new: Sketch, new_id: str) -> list[str]:
         """The existing constraints and dimensions that already set what ``new_id`` would (item E9; better than Fusion,
-        decision 290, b.9): one smallest set of the new one's neighbours (what shares an entity with it) that keeps it
-        redundant, found by dropping each neighbour, newest first, while the new one stays redundant without it (a
-        deletion filter; judged by the degrees of freedom, KB A3); where two sets each set it (a line's Horizontal and
-        the Fix on both its ends) the older is named. Where no neighbour is among them (a chain sets it from further
-        off) or the filter passes ``NAMING_BUDGET_S``, the solver's own redundant set names them, read from a solve
-        with the new one first, since PlaneGCS names the last member of a dependent group (the spike of session PP25:
-        Horizontal twice named K3 last, K2 first)."""
+        decision 290, b.9): one smallest set of the constraints and dimensions that keeps it redundant, found by dropping
+        each, the new one's neighbours (what shares an entity with it) first and the newest first, while the new one
+        stays redundant without it (a deletion filter; judged by the degrees of freedom, KB A3). Where two sets each set
+        it (a line's Horizontal and the Fix on both its ends) the older is named; one further off is named with the
+        neighbours it acts through (a Vertical through two corners: the left side's Vertical and the corners'
+        Coincidents). Where the filter passes ``NAMING_BUDGET_S`` (a large sketch) the solver's own redundant set names
+        them, read from a solve with the new one first, since PlaneGCS names the last member of a dependent group (the
+        spike of session PP25: Horizontal twice named K3 last, K2 first)."""
         params = with_new.to_params()
         rows, dimensions = params["constraints"], params.get("dimensions", [])
         order = [row["id"] for row in [*rows, *dimensions]]
         front = {**params, "constraints": [r for r in rows if r["id"] == new_id] + [r for r in rows if r["id"] != new_id]}
         by_solver = [c for c in solve_sketch(Sketch.from_params(front), write=False, probe=False).redundant if c in order and c != new_id]
         touched = {ref.split(".")[0] for ref in with_new.constraints[new_id].refs}
-        neighbours = [row["id"] for row in reversed([*rows, *dimensions]) if row["id"] != new_id and touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
+        newest = [row for row in reversed([*rows, *dimensions]) if row["id"] != new_id]
+        near = [row["id"] for row in newest if touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
+        candidates = near + [row["id"] for row in newest if row["id"] not in near]  # the neighbours first, then the rest
         dropped: set[str] = set()
         kept: list[str] = []
         start = time.perf_counter()
-        for candidate in neighbours:
+        for candidate in candidates:
             if time.perf_counter() - start > self.NAMING_BUDGET_S:
                 return sorted(by_solver, key=order.index)
             if self._redundant_without(params, new_id, dropped | {candidate}):
