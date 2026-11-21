@@ -1141,9 +1141,10 @@ class SketchEditor:
         filter judged by the degrees of freedom (KB A3). Only the new one's piece of the sketch is read (pieces share no
         equation, decision 104). Each candidate, the new one's neighbours (what shares an entity with it) first and the
         newest first, is dropped while the new one stays redundant without it, with whatever names it (an offset
-        link's dimension goes with its link: round 1's blocker); one that cannot be dropped and leave a sketch that
-        loads stays in, unnamed. Each time the set found so far may be whole (the neighbours tried, or a candidate
-        kept), it is tried alone; once it alone keeps the new one redundant it is the answer. Where two sets each set
+        link's dimension goes with its link: round 1's blocker), and kept where dropping it would take a kept one with
+        it; a drop that leaves a sketch that does not load names none (round 2). Each time the set found so far may be
+        whole (the neighbours tried, or a candidate kept), it is tried alone, every other candidate gone, the dropped
+        ones too; once it alone keeps the new one redundant it is the answer. Where two sets each set
         it (a line's Horizontal and the Fix on both its ends) the older is named. Past ``NAMING_BUDGET_S``, or where the
         new one takes a degree of freedom away though the solver called it redundant, none is named and the approved
         words stand alone (S156)."""
@@ -1157,29 +1158,37 @@ class SketchEditor:
         newest = [row for row in reversed([*rows, *dimensions]) if row["id"] != new_id]
         near = [row["id"] for row in newest if touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
         candidates = near + [row["id"] for row in newest if row["id"] not in near]  # the neighbours first, then the rest
+        named_with = {c: self._with_dependents(params, c) - {new_id} for c in candidates}  # once, not at every check (round 3)
         dropped: set[str] = set()
         kept: list[str] = []
         for index, candidate in enumerate(candidates):
             if time.perf_counter() - start > self.NAMING_BUDGET_S:  # read before every pair of solves
                 return []
-            gone = dropped | self._with_dependents(params, candidate)
+            gone = dropped | named_with[candidate]
             try:
-                if self._redundant_without(params, new_id, gone):
+                if gone & set(kept):  # dropping it would take a kept one with it (round 3's note): it is kept too
+                    kept.append(candidate)
+                elif self._redundant_without(params, new_id, gone):
                     dropped = gone
                     if index + 1 != len(near):
                         continue
                 else:
                     kept.append(candidate)
-            except SketchError:
-                continue
-            rest = set(candidates[index + 1 :]) - dropped
+            except SketchError:  # a sketch that does not load: no set can be vouched for, so none is named (round 2)
+                return []
             if time.perf_counter() - start > self.NAMING_BUDGET_S:
                 return []
-            try:
-                if kept and self._redundant_without(params, new_id, set().union(*(self._with_dependents(params, c) for c in rest))):
-                    return sorted(kept, key=order.index)
-            except SketchError:
-                pass
+            # the kept set alone: every other candidate gone, the dropped ones too (round 2's blocker: with the dropped
+            # still in, a line's three Fixes named one end's Fix alone)
+            if not kept:
+                continue
+            others = set().union(*(named_with[c] for c in candidates if c not in kept))
+            if not others & set(kept):
+                try:
+                    if self._redundant_without(params, new_id, others):
+                        return sorted(kept, key=order.index)
+                except SketchError:
+                    return []
         return sorted(kept, key=order.index)
 
     @staticmethod

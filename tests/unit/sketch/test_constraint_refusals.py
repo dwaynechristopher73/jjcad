@@ -132,6 +132,44 @@ def test_an_over_constraining_dimension_leaves_the_degrees_of_freedom_and_names_
     assert list(editor.over_constrained_by) == [c.id for c in editor.sketch.constraints.values() if c.type == "fix"], editor.over_constrained_by
 
 
+def test_an_over_constraining_dimension_with_none_named_says_the_other_constraints_and_dimensions(monkeypatch):
+    """The mutation step's survivor on SET_BY_OTHERS: past the budget the dimension's words fall back to the old ones."""
+    monkeypatch.setattr(SketchEditor, "NAMING_BUDGET_S", -1.0)
+    editor, session = make(zigzag_and_circle())
+    editor.add_constraint(spec_by_type("fix"), ["L1.start"])
+    editor.add_constraint(spec_by_type("fix"), ["L1.end"])
+    dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    assert dimension is not None and dimension.driven and editor.over_constrained_by == ()
+    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id=dimension.id, by="the other constraints and dimensions"), editor.message
+
+
+def test_a_constraint_whose_commit_cannot_rebuild_the_model_is_refused_with_the_commit_s_words_and_code(monkeypatch):
+    """The mutation step's survivor on sketch.edit.unsolved: the commit's safety net refused (the regeneration raised),
+    so the constraint answers False with the commit's own sentence and its code."""
+    editor, session = make(zigzag_and_circle())
+
+    def raises(*_args, **_kwargs):
+        raise RuntimeError("the regeneration raised")
+
+    monkeypatch.setattr(session, "push", raises)
+    refused_as_it_was(attempt(editor, session, "horizontal_vertical", ["L1"]), editor.message)
+    assert editor.message == "Add Horizontal was not done, so nothing changed: the model could not be rebuilt with the result.", editor.message
+    assert getattr(editor.message, "code", "") == "sketch.edit.unsolved"
+
+
+def test_the_set_named_alone_sets_the_new_constraint_when_a_dropped_one_completed_it():
+    """Round 2's blocker: the early return tried the kept set with the dropped candidates still in, so with a line's
+    start, its end and the line itself each fixed, Horizontal named the end's Fix alone, which does not make a line
+    horizontal."""
+    sketch = Sketch()
+    sketch.add_line((0, 0), (40, 0))
+    editor, session = make(sketch)
+    for ref in ("L1.start", "L1.end", "L1"):
+        assert editor.add_constraint(spec_by_type("fix"), [ref]), editor.message
+    refused_as_it_was(attempt(editor, session, "horizontal_vertical", ["L1"]), editor.message)
+    assert editor.message == "Already satisfied by the existing constraints (the Fix constraints on this line's two ends), so nothing was added", editor.message
+
+
 def test_a_redundant_constraint_on_an_offset_line_is_refused_in_words_naming_what_sets_it():
     """Round 1's blocker: an offset link's dimension names the link, so a filter that dropped the link alone built a
     sketch that does not load ("d1 refers to K2, which is not in the sketch") and the refusal showed that."""
@@ -168,6 +206,9 @@ def test_the_names_come_from_the_new_constraint_s_piece_on_a_sketch_of_many_piec
         for i in range(120):
             circle = sketch.add_circle((60 + 12 * (i % 12), 12 * (i // 12)), 4)
             sketch.add_dimension("diameter", [circle.id], 8.0)
+        for i in range(20):  # pieces with constraints of their own, which the new one's piece leaves out
+            line = sketch.add_line((60 + 12 * (i % 12), -20 - 6 * (i // 12)), (66 + 12 * (i % 12), -20 - 6 * (i // 12)))
+            sketch.add_constraint("horizontal", [line.id])
         return sketch
 
     seconds, words = timed(holes, "parallel", ["L1", "L3"])
