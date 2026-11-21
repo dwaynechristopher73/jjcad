@@ -1627,3 +1627,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-20 18:45 gate full: passed, 3729 passed in 1272.54 s, 25.7 min (4.3 min of it the idle-input wait) (run 20261120-184514414693-44660)
 - 2026-11-20 18:45 pass E8: c1d0ba7, 912eca0, 138b93c, 9d49873, 35f86cc; full 3729 passed in 1272.54 s at 9d49873; reviewer: Round 1 on c1d0ba7 (PP23): FINDINGS, 1 blocker (Save As on a start folder's own name wrote beside it), 5 majors, each fixed test first in 912eca0 (S147). Round 2 on 912eca0 alone (decision 323, PP24): PASS, no findings, 7 notes: 2, 4, 5, 6 and 7 taken test first in 9d49873 (a stream refused, the folder itself refused in its own words, work. and work tested, the docstring, a batch's second step judged), 1 and 3 answered (S148). Mutation on E8's two core lines (errors.py): 2 killed, 0 survived, 7.7 min. Screen gate: 783 passed in 795.18 s.
 - 2026-11-20 18:45 start E17: started in session PP24
+- 2026-11-20 19:14 gate quick: failed, 3080 passed in 1132.0 s, 4 failed, 3075 passed in 1125.67s (0:18:45), 19.3 min (run 20261120-191428496798-8268)
+- 2026-11-20 19:34 gate quick: passed, 3084 passed in 1131.8 s, 19.3 min (run 20261120-193422233583-33100)
+- 2026-11-20 20:18 gate quick: failed, 3074 passed in 1355.18 s, 19 failed, 3067 passed in 1328.94s (0:22:08), 23.0 min (run 20261120-201838539408-13256)
+- 2026-11-20 20:58 gate quick: passed, 3093 passed in 1364.86 s, 23.2 min (run 20261120-205809630875-35916)
+- 2026-11-20 21:40 gate full: failed, 3737 passed in 1511.08 s, 1 failed, 3737 passed in 1511.08s (0:25:11), 29.3 min (3.9 min of it the idle-input wait) (run 20261120-214050891656-36460)
+- 2026-11-20 22:08 gate full: passed, 3738 passed in 1506.17 s, 25.4 min (run 20261120-220820659100-30456)
+- 2026-11-20 22:31 gate quick: passed, 1634 passed in 1279.62 s, 21.8 min (run 20261120-223100583544-43276)
+- 2026-11-20 23:15 gate quick: passed, 1669 passed in 1268.27 s, 21.6 min (run 20261120-231507326678-36872)
+- 2026-11-20 23:54 gate full: passed, 3738 passed in 1513.92 s, 25.6 min (run 20261120-235441242009-40324)
+- 2026-11-21 05:06 gate quick: passed, 13 passed in 11.95 s, 0.3 min (run 20261121-050624556353-40032)
+- 2026-11-21 05:06 start E17: continued in session PP25

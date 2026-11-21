@@ -446,7 +446,7 @@ Build session PP24 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | Fix run 1001: the card tests' moves sent as events | `09d3f51` | quick: 1634 passed in 1279.62 s | 1002 (44861546761), attempt 1, green, 3720 passed (headless 2948 in 713.92 s, ui 772: shard 1 259 in 674.4 s, shard 2 259 in 814.23 s, shard 3 254 in 604.83 s) |
 | E17: step 10 by real input; four goldens | `6a56d36` | full: 3738 passed in 1506.17 s | 1003 (44861580481), attempt 1, green, 2948 passed in 731.4 s, ui skipped |
 | E17: three help-record refusals tested (mutation survivors) | `feb1bc7` | quick: 1669 passed in 1268.27 s | 1004 (44865199007), attempt 1, green, 2948 passed in 567.39 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `7c74f59` | full on its tree before the commit (`.gate/records`, tree `a574a1e`): 3738 passed in 1513.92 s; quick on the closing tree: 13 passed in 11.95 s (session PP25's setup) | 1005 (44868368380), attempt 1, green, 3720 passed (headless 2948 in 680.48 s, ui 772: shard 1 259 in 866.99 s, shard 2 259 in 576.49 s, shard 3 254 in 817.84 s), read by session PP25 with `python tools/run_count.py 44868368380` |
 
 ## Next step
 
