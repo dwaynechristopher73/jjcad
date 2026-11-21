@@ -288,10 +288,7 @@ def signature(sketch: Sketch) -> dict[str, float]:
     groups = _turns(sketch, curves, out)
     _arcs(sketch, size, out)
     for dimension in sketch.dimensions.values():
-        try:
-            _dimension_sides(sketch, dimension, size, out)
-        except SketchError:
-            continue
+        _dimension_sides(sketch, dimension, size, out)  # reads only references it has checked: it raises nothing
     _tangent_sides(sketch, size, out)
     _symmetry_sides(sketch, size, out)
     _loops(sketch, curves, groups, size, out)

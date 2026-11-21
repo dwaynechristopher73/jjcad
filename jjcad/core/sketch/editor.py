@@ -238,7 +238,7 @@ class SketchEditor:
         and a reload start from them) or whose regeneration raises is refused
         the same way, the document and the undo stack as they were, with a
         plain-English message and never the crash dialog."""
-        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report, keep_sides=not structural))
+        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
         if report.status in ("failed", "degenerate"):
             return self._refuse(report, report.message)
         resolved_text, resolved = self._resolve_removed()

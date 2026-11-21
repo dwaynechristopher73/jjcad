@@ -22,7 +22,7 @@ import pytest
 from jjcad.core.commands import SetParameterExpression
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Sketch
-from jjcad.core.sketch.orientation import FLIP_WORDS, signature, sides, turned
+from jjcad.core.sketch.orientation import FINEST_STEP, FLIP_WORDS, MOST_SOLVES, follow, signature, sides, size_of, turned
 from jjcad.core.sketch.solve import solve_sketch
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.unit.sketch.test_selection import FakeSession
@@ -345,3 +345,192 @@ def test_the_signature_on_the_8000_segment_import_adds_little_to_a_dimension_edi
     with OUTPUT.open("a", encoding="utf-8") as handle:
         handle.write(words + "\n")
     assert added <= limit, words
+
+
+# -- the signature, read part by part (the mutation step's survivors, S160) ------------------------------------------
+
+
+def every_side(m: float = 1.0) -> Sketch:
+    """One sketch with each kind of side the signature reads, mirrored left for right with ``m`` -1."""
+    s = Sketch()
+
+    def p(x: float, y: float) -> tuple[float, float]:
+        return (m * x, y)
+
+    chain_of_lines(s, [p(0, 0), p(40, 0), p(40, 30)])  # L1 to L3: three turns and a loop
+    s.add_arc(p(80, 0), 10.0, 0.0 if m > 0 else math.pi, 2 * math.pi / 3 if m > 0 else math.pi / 3)  # A1: its sweep and bulge
+    s.add_point(p(10, 20))  # P1
+    s.add_dimension("distance", ["P1", "L1"], 20.0, dimension_id="d1")  # a point's side of a line
+    s.add_line(p(0, 50), p(40, 50))  # L4
+    s.add_dimension("distance", ["L1", "L4"], 50.0, dimension_id="d2")  # a line's side of a line
+    s.add_circle(p(20, -40), 5.0)  # C1
+    s.add_point(p(20, -60))  # P2
+    s.add_dimension("distance", ["P2", "C1"], 15.0, dimension_id="d3")  # a point outside a circle's edge
+    s.add_dimension("distance", ["L1", "C1"], 35.0, dimension_id="d4")  # a circle's centre's side of a line, and its edge
+    s.add_circle(p(100, 40), 10.0)  # C2
+    s.add_circle(p(130, 40), 5.0)  # C3
+    s.add_dimension("distance", ["C2", "C3"], 15.0, dimension_id="d5")  # two circles' edges apart
+    s.add_line(p(60, -30), p(100, -30))  # L5
+    s.add_circle(p(80, -20), 10.0)  # C4
+    s.add_constraint("tangent", ["L5", "C4"])  # a tangent circle's side of its line
+    s.add_circle(p(140, 0), 10.0)  # C5
+    s.add_circle(p(155, 0), 5.0)  # C6
+    s.add_constraint("tangent", ["C5", "C6"])  # two tangent circles, outside each other
+    s.add_point(p(150, 30))  # P3
+    s.add_point(p(150, 40))  # P4
+    s.add_point(p(150, 35))  # P5
+    s.add_constraint("symmetric", ["P3", "P4", "P5"])  # about a point: no side, and the next one still read
+    s.add_line(p(120, -50), p(120, 50), linetype="construction")  # L6, a vertical axis
+    s.add_point(p(110, 10))  # P6
+    s.add_point(p(130, 10))  # P7
+    s.add_constraint("symmetric", ["P6", "P7", "L6"])  # each point's side of the axis
+    return s
+
+
+TURNED_BY_A_MIRROR = {
+    "turn:L1.end~L2.start": 1, "turn:L2.end~L3.start": 1, "turn:L3.end~L1.start": 1, "loop:L1": 1,
+    "sweep:A1": 1, "bulge:A1": 1,
+    "side:d1": 1, "side:d2": 1, "side:d4": -1,
+    "tangent:K4": 1, "symmetric:K7:P6": 1, "symmetric:K7:P7": -1,
+}  # fmt: skip
+KEPT_BY_A_MIRROR = {"edge:d3": 1, "edge:d4": 1, "edge:d5": 1, "tangent:K5": 1}  # inside or outside
+
+
+def test_the_signature_reads_every_side_and_a_mirror_turns_each_but_inside_and_outside():
+    """Each kind of side the signature reads, on one sketch and on its mirror image: a mirror turns every turn, sweep,
+    bulge, side and loop and keeps every inside or outside (a point off a circle's edge, two tangent circles). Seen
+    failing with each part's key misnamed or its branch skipped (the mutation step's survivors, S160)."""
+    ids = {c.id: c.type for c in every_side().constraints.values()}
+    assert [ids[k] for k in ("K4", "K5", "K6", "K7")] == ["tangent", "tangent", "symmetric", "symmetric"], ids
+    plain, mirrored = sides(signature(every_side())), sides(signature(every_side(-1.0)))
+    assert plain == {**TURNED_BY_A_MIRROR, **KEPT_BY_A_MIRROR}, plain
+    assert mirrored == {**{k: -v for k, v in TURNED_BY_A_MIRROR.items()}, **KEPT_BY_A_MIRROR}, mirrored
+    assert size_of(Sketch()) == 1.0 and signature(Sketch()) == {}
+
+
+# -- the steps, driven by a stand-in solve ---------------------------------------------------------------------------
+
+
+def point_off_a_line() -> Sketch:
+    """A line from (0, 0) to (10, 0) and a point above it, its distance d1: the stand-in solves below put the point
+    where a curve of d1's value says, so a step's side is known."""
+    s = Sketch()
+    s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_point((5.0, 1.0))
+    s.add_dimension("distance", ["P1", "L1"], 1.0, dimension_id="d1")
+    return s
+
+
+def stepped(height, fails_from: float = 2.0) -> tuple[bool, list[float], Sketch]:
+    """``follow`` from d1 0 to 1 with a stand-in step that puts P1 at (5, height(d1)) and fails from ``fails_from`` on:
+    whether it reached the end, the values it tried, the sketch it left."""
+    s = point_off_a_line()
+    tried: list[float] = []
+
+    def step(sketch: Sketch) -> bool:
+        t = sketch.dimensions["d1"].value
+        tried.append(t)
+        if t >= fails_from:
+            return False
+        sketch.entities["P1"].at = (5.0, height(t))
+        return True
+
+    reached = follow(s, {"d1": (0.0, 1.0)}, sides(signature(s)), step, size_of(s))
+    assert s.dimensions["d1"].value == 1.0  # the value set, whatever the steps did
+    return reached, tried, s
+
+
+def test_an_edit_that_keeps_every_side_takes_sixteen_steps():
+    reached, tried, s = stepped(lambda t: 1.0 + t)
+    assert reached and tried == [k / 16 for k in range(1, 17)] and s.entities["P1"].at == (5.0, 2.0)
+
+
+def test_a_side_the_steps_take_through_nought_is_the_edits_own():
+    reached, _tried, s = stepped(lambda t: 1.0 - 2.0 * t)
+    assert reached and s.entities["P1"].at == (5.0, -1.0)
+
+
+def test_a_side_that_jumps_is_a_flip_judged_at_the_finest_step():
+    """The point jumps from 1 above the line to 1 below it at d1 0.5: refused once a step 1/8192 of the edit still
+    jumps (seen failing with JUMP at 1.01 of the sketch's size, and with the finest step 2/8192)."""
+    reached, tried, _s = stepped(lambda t: 1.0 if t < 0.5 else -1.0)
+    assert not reached
+    assert min(t for t in tried if t >= 0.5) - max(t for t in tried if t < 0.5) == FINEST_STEP == 1.0 / 8192
+
+
+def test_a_step_that_will_not_solve_ends_the_steps():
+    reached, tried, s = stepped(lambda t: 1.0 + t, fails_from=0.5)
+    assert not reached and min(t for t in tried if t >= 0.5) - max(t for t in tried if t < 0.5) == FINEST_STEP
+    assert s.entities["P1"].at[1] < 2.0  # left at the last step taken; the caller puts the start back
+
+
+def test_steps_that_cross_and_cross_again_stop_at_the_most_solves():
+    """About forty turns of the point round the line: each crossing is halved to the finest step, so the edit runs out
+    of solves (MOST_SOLVES) and is refused rather than run on (seen failing with that refusal answering True). A whole
+    number of turns lands every sixteenth on the same side, so the steps would see no crossing at all: 40.37."""
+    reached, tried, _s = stepped(lambda t: math.cos(2 * math.pi * 40.37 * t))
+    assert not reached and len(tried) == MOST_SOLVES
+
+
+# -- the editor's other solves from the stored geometry --------------------------------------------------------------
+
+
+def triangle_moved_by_a_parameter(sketch_registry):
+    """The triangle with d1 set to a parameter at 72.70 and its geometry kept there, then the parameter set to 14.88:
+    the stored geometry no longer holds the value, as after a parameter's edit with the sketch open."""
+    editor, session = editor_for(triangle())
+    session.push(SetParameterExpression(session.document, "side", "72.70", unit="mm"))
+    assert editor.set_dimension_expression("d1", "side")
+    session.push(SetParameterExpression(session.document, "side", "14.88"))
+    return editor, session
+
+
+@pytest.mark.parametrize("path", ["the history read back", "a revert", "a refused edit"])
+def test_every_editor_solve_from_the_stored_geometry_keeps_the_sides(sketch_registry, path):
+    """Seen failing with each path's keep_sides turned off: the triangle came back below its base."""
+    editor, _session = triangle_moved_by_a_parameter(sketch_registry)
+    base = (editor.sketch.entities["L1"].start, editor.sketch.entities["L1"].end)
+    if path == "the history read back":
+        editor._on_session_event("history")
+    elif path == "a revert":
+        editor.revert()
+    else:
+        editor.sketch.add_constraint("horizontal", ["L2"])  # a triangle's side cannot also lie flat
+        assert editor.commit("Horizontal").status in ("failed", "degenerate")
+    apex = editor.sketch.entities["L2"].end
+    cross = (base[1][0] - base[0][0]) * (apex[1] - base[0][1]) - (base[1][1] - base[0][1]) * (apex[0] - base[0][0])
+    assert cross > 0 and editor.sketch.entities["L2"].length == pytest.approx(14.88), (path, apex)
+
+
+def test_a_driven_dimension_listed_first_does_not_hide_the_edit():
+    """The dimensions the geometry does not hold are read past a driven one (seen failing with the driven one ending
+    the read: the triangle came back mirrored)."""
+    s = triangle()
+    driven = s.add_dimension("distance", ["L1.start", "L1.end"], 30.0, driven=True, dimension_id="d0")
+    s.dimensions = {driven.id: driven, **{k: v for k, v in s.dimensions.items() if k != driven.id}}
+    editor, _session = editor_for(s)
+    start = places(editor.sketch)
+    assert editor.set_dimension_expression("d1", "72.70") and editor.set_dimension_expression("d1", "14.88")
+    assert max(math.dist(a, b) for a, b in zip(start, places(editor.sketch))) < 1e-6
+
+
+def test_a_step_seats_offset_copies_and_refuses_one_collapsed():
+    """A step solves an offset's copies as the plain solve does: a copy collapsed to nothing ends the steps; an
+    ellipse's copy re-fitted after the solve is seated once more (seen failing with each line's mutant)."""
+    from jjcad.core.sketch import solve as solve_module
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    s.add_circle((0.0, 0.0), 10.0)
+    s.add_constraint("fix", ["C1"])
+    made = offset_entities(s, "C1", 3.0, -1)
+    s.dimensions[made.dimension_id].value = 12.0  # inside a circle of radius 10
+    assert solve_module._step(s) is False
+
+    s = Sketch()
+    e = s.add_ellipse((0.0, 0.0), 20.0, 10.0, 0.0)
+    offset_entities(s, e.id, 3.0, 1)
+    s.entities[e.id].center = (5.0, 0.0)  # the source moved: its copy is re-fitted after the solve
+    assert solve_module._step(s) is True
+    copy = next(x for x in s.entities.values() if x.type == "spline")
+    assert min(p[0] for p in copy.fit) == pytest.approx(5.0 - 23.0, abs=1e-3)
