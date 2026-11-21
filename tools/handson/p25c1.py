@@ -710,6 +710,7 @@ def step_10(run: Run) -> None:
         return
     run.park()
     time.sleep(0.6)
+    bare = pyautogui.screenshot()  # the screen with no card: what lies under the card's box (the Browser's words)
     pyautogui.moveTo(line[0] + line[2] // 2, line[1] + line[3] // 2, duration=0.25)
     first, took = wait_card(run, 1, 3.0)
     if first.get("stage", 0) < 1 or not first.get("rect"):
@@ -718,6 +719,7 @@ def step_10(run: Run) -> None:
     card = first["rect"]
     around = [min(card[0], line[0]), min(card[1], line[1]), max(card[0] + card[2], line[0] + line[2]) - min(card[0], line[0]), max(card[1] + card[3], line[1] + line[3]) - min(card[1], line[1])]
     shot, origin = card_view(
+        run,
         r,
         "step_10_stage_one",
         "The pointer resting on Line (the pointer itself is not in the shot): a card right below the Line button, 300 pixels wide on the dark "
@@ -737,6 +739,7 @@ def step_10(run: Run) -> None:
     grown = second["rect"]
     around = [around[0], around[1], max(around[2], grown[0] + grown[2] - around[0]), max(around[3], grown[1] + grown[3] - around[1])]
     shot, origin = card_view(
+        run,
         r,
         "step_10_stage_two",
         "About a second and a half later the same card, taller: under a thin rule 'Use it for the straight sides of a profile. Each click ends one "
@@ -755,14 +758,15 @@ def step_10(run: Run) -> None:
     pyautogui.moveTo(line[0] + line[2] // 2, line[1] + line[3] // 2, duration=0.25)
     off, _took = wait_card(run, 1, 2.6)
     shot, origin = card_view(
+        run,
         r,
         "step_10_off",
         "Show Tooltips cleared in Preferences and the pointer resting on Line again for over two seconds: no card below the button, no tooltip of any kind.",
         around,
     )
     r.check(off.get("stage", 0) == 0, f"no card with Show Tooltips off (stage {off.get('stage')})")
-    words = lit(shot, origin, card, lambda c: min(c) >= 150)
-    r.check(words < 20, f"nothing is drawn where the card was ({words} light pixels in that box)")
+    words, under = lit(shot, origin, card, lambda c: min(c) >= 150), lit(bare, (0, 0), card, lambda c: min(c) >= 150)
+    r.check(abs(words - under) <= 15, f"nothing is drawn where the card was ({words} light pixels in that box, {under} there with no card)")
     run.park()
     toggle_tooltips(run, r, True)
     r.note(
