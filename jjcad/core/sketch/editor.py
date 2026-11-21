@@ -64,6 +64,11 @@ from jjcad.core.units import format_length
 log = logging.getLogger(__name__)
 
 
+def turned_over(document: Document) -> list[str]:
+    """The sketches whose last regeneration was refused because only their mirror solves (item E10)."""
+    return [name for name, result in document.sketches.items() if getattr(getattr(result, "report", None), "flipped", False)]
+
+
 class EditSketch(Command):
     """Replace a sketch feature's params (one completed sketch action); with ``resolved``, also the other sketches'
     dimensions and the user parameters whose expressions named a dimension the edit removed (decision 176)."""
@@ -89,9 +94,13 @@ class EditSketch(Command):
             self.document.parameters.update(table.copy())
 
     def do(self) -> None:
+        before = turned_over(self.document)
         self._set(True)
         try:
             self.document.regenerate()
+            now = [name for name in turned_over(self.document) if name not in before]
+            if now:  # item E10: a value reached another sketch through an expression and only its mirror solves
+                raise coded(SketchError(f"the new value would flip {now[0]} over"), "sketch.dimension.flips")
         except Exception:
             # decision 52: a regeneration that raises leaves the document as it was (the undo stack never takes this)
             self._set(False)
@@ -253,7 +262,9 @@ class SketchEditor:
                 return self._refuse(again, f"{label} was not done, so nothing changed: the result would not solve again after an undo, a redo or a reload. {again.message}", said=True)
             try:
                 self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label, resolved))
-            except Exception:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
+            except Exception as exc:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
+                if error_codes.code_of(exc) == "sketch.dimension.flips":  # another sketch would turn over (item E10)
+                    return self._refuse(SolveReport("failed", report.dof, flipped=True), error_codes.said(str(exc), "sketch.dimension.flips"), said=True)
                 log.exception("The commit safety net refused %s: the regeneration raised", label)
                 return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the model could not be rebuilt with the result.", said=True)
         self._keep_ids()  # what the design keeps now: a later refusal puts the ids back no further than this
@@ -1489,11 +1500,14 @@ class SketchEditor:
         trial = [m for m in document.model_parameters() if m.feature != self.name]
         for other in self.sketch.dimensions.values():
             trial.append(ModelParameter(other.parameter_name, text if other.id == dimension_id else other.expr, other.value, other.unit, other.driven, self.name, other.comment, id=other.id))
-        _values, errors = evaluate_parameters(document.parameters, trial, document.display_unit)
+        evaluated, errors = evaluate_parameters(document.parameters, trial, document.display_unit)
         if name in errors:
             raise carry(SketchError(errors[name]), errors[name])
         snapshot = self.sketch.to_params()
         dimension.expr, dimension.value = text, value
+        for other in self.sketch.dimensions.values():  # the dimensions whose expressions name it move with it (item E10)
+            if other.id != dimension_id and not other.driven and other.parameter_name in evaluated:
+                other.value = evaluated[other.parameter_name]
         # a solve that would turn the sketch over is stepped from the old value, or refused (item E10)
         report = self._word(solve_sketch(self.sketch, previous=self.report, keep_sides=True), dimension.refs)
         if report.status in ("failed", "degenerate"):
@@ -1507,7 +1521,11 @@ class SketchEditor:
             return False
         self.report = report
         self.message = ""
-        self.commit(f"Set {name}", structural=False)
+        committed = self.commit(f"Set {name}", structural=False)
+        if committed.flipped:  # another sketch's dimension names this one and would turn over (item E10)
+            self.message = error_codes.said(f"{name} cannot be {text}: {committed.message}", "sketch.dimension.flips", params=("value",), ids=(dimension_id,))
+            self.notify("message")
+            return False
         return True
 
     def toggle_driven(self, dimension_id: str) -> bool:

@@ -6,7 +6,9 @@ seven of 1,386 accepted edits flipped although the same edit in 16 steps kept ev
 signed measures that say which way round the sketch is, each scaled to the sketch's size: the turn at each joint,
 each arc's turn and its centre's side of its chord, a point's or a line's side of the line (or a circle's edge) it
 is dimensioned from, a tangent circle's side, each point's side of a symmetry axis and each closed loop's signed
-area. A measure within ``ZERO`` of nought has no side.
+area; and since the review's round 1 a point held by distances from two others (its side of the line through them)
+and a curve's end held on a circle (its side of the line from the curve's other end to the centre). A measure within
+``ZERO`` of nought has no side.
 
 ``changing`` names the driving dimensions whose value the geometry does not hold yet (the edit), with the value it
 holds; ``follow`` solves the edit again in steps from those values to the new ones, each seeded from the last
@@ -122,11 +124,11 @@ def _points_of(sketch: Sketch, ref: str) -> list[tuple[str, tuple[float, float]]
     return [(f"{ref}.{role}" if role else ref, at) for role, at in entity.points().items()]
 
 
-def _turns(sketch: Sketch, curves: _Curves, out: dict[str, float]) -> dict[int, list[str]]:
+def _turns(joined: dict[str, int], curves: _Curves, out: dict[str, float]) -> dict[int, list[str]]:
     """The turn at each joint (two curve ends joined by a coincident): the sine of the angle from the first curve's way
     into the joint to the second's way out, each way read from the curve's far end. Returns the joints' curve ends."""
     groups: dict[int, list[str]] = {}
-    for ref, group in sketch.joined_points().items():
+    for ref, group in joined.items():
         entity_id, _sep, role = ref.partition(".")
         ends = curves.ends(entity_id)
         if ends is not None and role in ends:
@@ -280,17 +282,65 @@ def _loops(sketch: Sketch, curves: _Curves, groups: dict[int, list[str]], size: 
             out[f"loop:{entity_id}"] = twice / 2.0 / (size * size)
 
 
+def _held_by_distances(sketch: Sketch, joined: dict[str, int], size: float, out: dict[str, float]) -> None:
+    """A point held by distances from two other points (joined points one point): its side of the line through the
+    first two (a triangle's apex dimensioned from both ends of its base has a place each side of it; the review's
+    round 1)."""
+    partners: dict[str, list[str]] = {}
+    first: dict[str, str] = {}
+
+    def key(ref: str) -> str:
+        return f"#{joined[ref]}" if ref in joined else ref
+
+    for dimension in sketch.dimensions.values():
+        if dimension.type != "distance" or len(dimension.refs) != 2 or not all(sketch.is_point_ref(r) for r in dimension.refs):
+            continue
+        a, b = dimension.refs
+        for here, there in ((a, b), (b, a)):
+            first.setdefault(key(here), here)
+            known = partners.setdefault(key(here), [])
+            if key(there) != key(here) and key(there) not in {key(r) for r in known}:
+                known.append(there)
+    for k, refs in partners.items():
+        if len(refs) >= 2:
+            side = _side(sketch.point(first[k]), sketch.point(refs[0]), sketch.point(refs[1]), size)
+            if side is not None:
+                out[f"between:{first[k]}"] = side
+
+
+def _ends_on_circles(sketch: Sketch, curves: _Curves, size: float, out: dict[str, float]) -> None:
+    """A curve's end held on a circle or an arc: its side of the line from the curve's other end to the centre (a line
+    from a fixed point meets a circle in two places, one each side of that line; the review's round 1)."""
+    for constraint in sketch.constraints.values():
+        if constraint.type != "coincident" or len(constraint.refs) != 2:
+            continue
+        for ref, other in (constraint.refs, constraint.refs[::-1]):
+            round_ = _round(sketch, other)
+            entity_id, _sep, role = ref.partition(".")
+            if round_ is None or not role:
+                continue
+            ends = curves.ends(entity_id)
+            if ends is None or role not in ends:
+                continue
+            side = _side(curves.at(entity_id, role), curves.at(entity_id, curves.far(entity_id, role)), round_[0], size)
+            if side is not None:
+                out[f"on:{constraint.id}"] = side
+
+
 def signature(sketch: Sketch) -> dict[str, float]:
     """The sketch's signed measures, each scaled to its size (see the module); their signs say which way round it is."""
     size = size_of(sketch)
     out: dict[str, float] = {}
     curves = _Curves(sketch)
-    groups = _turns(sketch, curves, out)
+    joined = sketch.joined_points()
+    groups = _turns(joined, curves, out)
     _arcs(sketch, size, out)
     for dimension in sketch.dimensions.values():
         _dimension_sides(sketch, dimension, size, out)  # reads only references it has checked: it raises nothing
     _tangent_sides(sketch, size, out)
     _symmetry_sides(sketch, size, out)
+    _held_by_distances(sketch, joined, size, out)
+    _ends_on_circles(sketch, curves, size, out)
     _loops(sketch, curves, groups, size, out)
     return out
 
@@ -310,7 +360,8 @@ def turned(before: dict[str, int], after: dict[str, float]) -> list[str]:
 
 def _held_value(sketch: Sketch, dimension: Dimension, target: float) -> float | None:
     """The value the geometry gives ``dimension`` now, on the target's own scale (an angle as the one of its turns
-    nearest the value typed, 0 to 360); None when it cannot be read."""
+    nearest the value typed, so an angle at 0 a hair below its line reads 0, not 360, and 350 to 10 steps through 0);
+    None when it cannot be read."""
     try:
         if dimension.type != "angle":
             return measure(sketch, dimension)
@@ -321,8 +372,7 @@ def _held_value(sketch: Sketch, dimension: Dimension, target: float) -> float | 
     sign = -1.0 if dimension.quadrant % 2 else 1.0
     flip = 180.0 if dimension.quadrant >= 2 else 0.0
     held = math.fmod(sign * (raw - flip), 360.0) % 360.0
-    candidates = [value for value in (held, held + 360.0) if 0.0 <= value <= 360.0]
-    return min(candidates, key=lambda value: abs(value - target))
+    return min((held - 360.0, held, held + 360.0), key=lambda value: abs(value - target))
 
 
 def changing(sketch: Sketch) -> dict[str, tuple[float, float]]:
@@ -341,26 +391,36 @@ def changing(sketch: Sketch) -> dict[str, tuple[float, float]]:
 _PLAIN = (Point, Line, Circle, Arc)  # entities whose fields are all immutable: a shallow copy keeps them
 
 
-def snapshot(entities: dict) -> dict:
-    """A copy of a sketch's entities to put back: a point, a line, a circle or an arc copied shallow (their fields
-    are never changed in place), any other deep (a text's settings, a spline's lists). 8,000 imported lines: 38 ms
-    deep, about a third of it so."""
+def _copies(entities: dict) -> dict:
+    """The entities copied: a point, a line, a circle or an arc shallow (their fields are never changed in place), any
+    other deep (a text's settings, a spline's lists). 8,000 imported lines: 38 ms deep, about a third of it so."""
     return {key: copy.copy(e) if type(e) in _PLAIN else copy.deepcopy(e) for key, e in entities.items()}
 
 
-def put_back(sketch: Sketch, entities: dict) -> None:
-    """The sketch's entities as ``snapshot`` kept them (a fresh copy, so the kept one can be put back again)."""
+Kept = tuple[dict, dict]  # the entities, and each offset link's params (its distance follows the solver)
+
+
+def snapshot(sketch: Sketch) -> Kept:
+    """What a solve writes, kept to put back: the entities and each offset link's params (``seat`` and
+    ``after_solve`` write the link's distance; the review's note on round 1)."""
+    links = {cid: copy.deepcopy(c.params) for cid, c in sketch.constraints.items() if c.type == "offset"}
+    return _copies(sketch.entities), links
+
+
+def put_back(sketch: Sketch, kept: Kept) -> None:
+    """The sketch as ``snapshot`` kept it (fresh copies, so the kept one can be put back again)."""
+    entities, links = kept
     sketch.entities.clear()
-    sketch.entities.update(snapshot(entities))
+    sketch.entities.update(_copies(entities))
+    for cid, params in links.items():
+        sketch.constraints[cid].params = copy.deepcopy(params)
 
 
-def _moved(state: dict, sketch: Sketch) -> float:
-    """The furthest any point moved from ``state`` (the entities a step started from) to the sketch now."""
+def _moved(state: Kept, sketch: Sketch) -> float:
+    """The furthest any point moved from ``state`` (what a step started from) to the sketch now."""
     most = 0.0
     for entity_id, entity in sketch.entities.items():
-        old = state.get(entity_id)
-        if old is None:
-            continue
+        old = state[0][entity_id]  # a step makes no entity
         before = old.points()
         for role, at in entity.points().items():
             if role in before:
@@ -378,7 +438,7 @@ def follow(sketch: Sketch, values: dict[str, tuple[float, float]], start: dict[s
     edit's own crossings; False when they cannot (a step that will not solve that fine, a flip, ``MOST_SOLVES``)."""
     dimensions = [sketch.dimensions[dimension_id] for dimension_id in values]
     held = dict(start)
-    state = snapshot(sketch.entities)
+    state = snapshot(sketch)
     t, dt, solves = 0.0, FIRST_STEP, 0
     try:
         while t < 1.0:
@@ -395,7 +455,7 @@ def follow(sketch: Sketch, values: dict[str, tuple[float, float]], start: dict[s
             jumped = turned(held, now) if solved else []
             if solved and (not jumped or (dt <= FINEST_STEP and _moved(state, sketch) <= JUMP * size)):
                 held.update((key, side) for key, side in sides(now).items() if side)
-                state = snapshot(sketch.entities)
+                state = snapshot(sketch)
                 t, dt = t1, min(FIRST_STEP, dt * 2.0)
                 continue
             if dt <= FINEST_STEP:

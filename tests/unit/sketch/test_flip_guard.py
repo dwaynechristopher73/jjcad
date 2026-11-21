@@ -19,10 +19,11 @@ from pathlib import Path
 
 import pytest
 
-from jjcad.core.commands import SetParameterExpression
+from jjcad.core.commands import SetModelParameterExpression, SetParameterExpression
+from jjcad.core.expressions import ExpressionError
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Sketch
-from jjcad.core.sketch.orientation import FINEST_STEP, FLIP_WORDS, MOST_SOLVES, follow, signature, sides, size_of, turned
+from jjcad.core.sketch.orientation import FINEST_STEP, FLIP_WORDS, MOST_SOLVES, changing, follow, put_back, signature, sides, size_of, snapshot, turned
 from jjcad.core.sketch.solve import solve_sketch
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.unit.sketch.test_selection import FakeSession
@@ -147,21 +148,19 @@ RECIPES = {
 
 
 @pytest.mark.parametrize("recipe", list(RECIPES))
-def test_each_recipe_keeps_every_side_or_is_refused_in_words(recipe):
-    """Each failed first on today's solve: the edit was taken and a side of the sketch changed (S159 names them)."""
+def test_each_recipe_keeps_every_side(recipe):
+    """Each failed first on today's solve: the edit was taken and a side of the sketch changed (S159 names them). The
+    stepped solve keeps every side of each, so each is taken, not refused (the review's note on round 1: a false
+    refusal would have passed the first form of this test)."""
     build, edits = RECIPES[recipe]
     editor, _session = editor_for(build())
     before = sides(signature(editor.sketch))
     for dimension_id, value in edits:
-        start = editor.sketch.to_params()
-        if editor.set_dimension_expression(dimension_id, value):
-            assert not turned(before, signature(editor.sketch)), (
-                f"{recipe}: {dimension_id} = {value} turned the sketch over: {turned(before, signature(editor.sketch))}"
-            )
-            assert editor.sketch.dimensions[dimension_id].value == pytest.approx(float(value))
-        else:
-            assert str(editor.message) == f"{dimension_id} cannot be {value}: {FLIP_WORDS}", editor.message
-            assert editor.sketch.to_params() == start
+        assert editor.set_dimension_expression(dimension_id, value), editor.message
+        assert not turned(before, signature(editor.sketch)), (
+            f"{recipe}: {dimension_id} = {value} turned the sketch over: {turned(before, signature(editor.sketch))}"
+        )
+        assert editor.sketch.dimensions[dimension_id].value == pytest.approx(float(value))
 
 
 def test_the_triangle_there_and_back_comes_back_as_it_started():
@@ -269,11 +268,19 @@ def test_a_parameter_that_drives_a_dimension_keeps_the_sides_or_is_refused(sketc
     linked.push(SetParameterExpression(linked.document, "crank", "20", unit="deg"))
     assert linkage.set_dimension_expression("d1", "crank")
     linked.active_sketch = None
-    with pytest.raises(Exception) as refused:
+    with pytest.raises(ExpressionError) as refused:
         linked.push(SetParameterExpression(linked.document, "crank", "340"))
     assert str(refused.value) == "crank cannot be 340: the new value would flip Sketch1 over"
     assert getattr(refused.value, "code", "") == "sketch.dimension.flips"
     assert linked.document.parameters["crank"]["expr"] == "20"
+
+    _row, table = editor_for(four_bar())  # the Parameters table's row for the dimension itself
+    table.active_sketch = None
+    with pytest.raises(ExpressionError) as refused:
+        table.push(SetModelParameterExpression(table.document, "d1", "340"))
+    assert str(refused.value) == "d1 cannot be 340: the new value would flip Sketch1 over"
+    assert next(m for m in table.document.model_parameters() if m.name == "d1").value == 20.0
+    assert not table.document.sketches["Sketch1"].report.flipped
 
 
 # -- the edit's own crossings (S159) ---------------------------------------------------------------------------------
@@ -361,8 +368,8 @@ def every_side(m: float = 1.0) -> Sketch:
     s.add_arc(p(80, 0), 10.0, 0.0 if m > 0 else math.pi, 2 * math.pi / 3 if m > 0 else math.pi / 3)  # A1: its sweep and bulge
     s.add_point(p(10, 20))  # P1
     s.add_dimension("distance", ["P1", "L1"], 20.0, dimension_id="d1")  # a point's side of a line
-    s.add_line(p(0, 50), p(40, 50))  # L4
-    s.add_dimension("distance", ["L1", "L4"], 50.0, dimension_id="d2")  # a line's side of a line
+    s.add_line(p(0, 50), p(40, -10))  # L4, across L1: its end on the other side from its start (the review's round 1)
+    s.add_dimension("distance", ["L1", "L4"], 50.0, dimension_id="d2")  # a line's side of a line, read at its start
     s.add_circle(p(20, -40), 5.0)  # C1
     s.add_point(p(20, -60))  # P2
     s.add_dimension("distance", ["P2", "C1"], 15.0, dimension_id="d3")  # a point outside a circle's edge
@@ -384,6 +391,12 @@ def every_side(m: float = 1.0) -> Sketch:
     s.add_point(p(110, 10))  # P6
     s.add_point(p(130, 10))  # P7
     s.add_constraint("symmetric", ["P6", "P7", "L6"])  # each point's side of the axis
+    s.add_point(p(60, 60))  # P8, held by distances from both ends of L1 (the review's round 1)
+    s.add_dimension("distance", ["P8", "L1.start"], 84.85, dimension_id="d6")
+    s.add_dimension("distance", ["P8", "L1.end"], 63.25, dimension_id="d7")
+    s.add_circle(p(200, -40), 10.0)  # C7
+    s.add_line(p(170, -40), p(195, -40 + 10 * math.sin(2 * math.pi / 3)))  # L7, from a point to the circle (the same)
+    s.add_constraint("coincident", ["L7.end", "C7"])
     return s
 
 
@@ -392,6 +405,7 @@ TURNED_BY_A_MIRROR = {
     "sweep:A1": 1, "bulge:A1": 1,
     "side:d1": 1, "side:d2": 1, "side:d4": -1,
     "tangent:K4": 1, "symmetric:K7:P6": 1, "symmetric:K7:P7": -1,
+    "between:P8": 1, "on:K8": 1,
 }  # fmt: skip
 KEPT_BY_A_MIRROR = {"edge:d3": 1, "edge:d4": 1, "edge:d5": 1, "tangent:K5": 1}  # inside or outside
 
@@ -401,7 +415,7 @@ def test_the_signature_reads_every_side_and_a_mirror_turns_each_but_inside_and_o
     bulge, side and loop and keeps every inside or outside (a point off a circle's edge, two tangent circles). Seen
     failing with each part's key misnamed or its branch skipped (the mutation step's survivors, S160)."""
     ids = {c.id: c.type for c in every_side().constraints.values()}
-    assert [ids[k] for k in ("K4", "K5", "K6", "K7")] == ["tangent", "tangent", "symmetric", "symmetric"], ids
+    assert [ids[k] for k in ("K4", "K5", "K6", "K7", "K8")] == ["tangent", "tangent", "symmetric", "symmetric", "coincident"], ids
     plain, mirrored = sides(signature(every_side())), sides(signature(every_side(-1.0)))
     assert plain == {**TURNED_BY_A_MIRROR, **KEPT_BY_A_MIRROR}, plain
     assert mirrored == {**{k: -v for k, v in TURNED_BY_A_MIRROR.items()}, **KEPT_BY_A_MIRROR}, mirrored
@@ -534,3 +548,129 @@ def test_a_step_seats_offset_copies_and_refuses_one_collapsed():
     assert solve_module._step(s) is True
     copy = next(x for x in s.entities.values() if x.type == "spline")
     assert min(p[0] for p in copy.fit) == pytest.approx(5.0 - 23.0, abs=1e-3)
+
+
+# -- the review's round 1 ------------------------------------------------------------------------------------------
+
+
+def a_line_at_an_angle(s: Sketch, dimension_id: str = "d5") -> None:
+    """A line 10 long from the fixed point (0, -30) at 20 degrees to a fixed line along X: the dimension that drives
+    another, its own turn continuous (a line with no joint)."""
+    ground = s.add_line((0.0, 0.0), (50.0, 0.0))
+    arm = s.add_line((0.0, -30.0), (10.0 * math.cos(math.radians(20.0)), -30.0 + 10.0 * math.sin(math.radians(20.0))))
+    s.add_constraint("fix", [ground.id])
+    s.add_constraint("fix", [f"{arm.id}.start"])
+    s.add_dimension("angle", [ground.id, arm.id], 20.0, dimension_id=dimension_id)
+    s.add_dimension("distance", [f"{arm.id}.start", f"{arm.id}.end"], 10.0, dimension_id=f"d{int(dimension_id[1:]) + 1}")
+
+
+def test_a_dimension_that_names_the_edited_one_moves_with_it_and_is_kept_by_the_guard():
+    """The four-bar's crank angle d1 names d5 in the same sketch: d5 to 340 takes d1 to 340, which only the mirror
+    solves, so the edit is refused in the sketch's own words, nothing changed (the review's round 1: the working copy
+    took d5 alone and the regeneration failed the sketch after the edit was taken)."""
+    s = four_bar()
+    a_line_at_an_angle(s)
+    s.dimensions["d1"].expr = "d5"
+    editor, session = editor_for(s)
+    start, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.set_dimension_expression("d5", "340")
+    assert str(editor.message) == f"d5 cannot be 340: {FLIP_WORDS}" and getattr(editor.message, "code", "") == "sketch.dimension.flips"
+    assert editor.sketch.to_params() == start and editor.feature.params == start and len(session.pushed) == pushed
+
+
+def test_a_dimension_of_another_sketch_that_names_the_edited_one_refuses_the_edit():
+    """Sketch2's crank angle names Sketch1's d5: d5 to 340 would leave Sketch2 failed, so the edit is refused in
+    words naming Sketch2, both sketches as they were and nothing on the undo list (the review's round 1)."""
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    first = Sketch()
+    a_line_at_an_angle(first)
+    second = four_bar()
+    second.dimensions["d1"].expr = "d5"
+    session = FakeSession()
+    session.document.features += [SketchFeature("Sketch1", first.to_params()), SketchFeature("Sketch2", second.to_params())]
+    session.document.regenerate()
+    feature1, feature2 = session.document.features
+    editor = SketchEditor(session, feature1)
+    session.active_sketch = editor
+    before1, before2 = dict(feature1.params), dict(feature2.params)
+    assert not editor.set_dimension_expression("d5", "340")
+    assert str(editor.message) == "d5 cannot be 340: the new value would flip Sketch2 over", editor.message
+    assert getattr(editor.message, "code", "") == "sketch.dimension.flips"
+    assert feature1.params == before1 and feature2.params == before2 and session.pushed == []
+    assert not session.document.sketches["Sketch2"].report.flipped
+
+
+def test_an_angle_reads_as_the_turn_nearest_its_value_across_the_seam():
+    """An angle dimension at 0 whose line lies a hair below its other reads 0, not 360, so nothing is taken as
+    changing; one at 350 set to 10 steps through 0, not round through 180 (the review's round 1)."""
+    s = Sketch()
+    s.add_line((0.0, 0.0), (10.0, 0.0))
+    below = math.radians(-1e-9)
+    s.add_line((0.0, 0.0), (10.0 * math.cos(below), 10.0 * math.sin(below)))
+    s.add_dimension("angle", ["L1", "L2"], 0.0, dimension_id="d1")
+    assert changing(s) == {}
+    s.entities["L2"].end = (10.0 * math.cos(math.radians(350.0)), 10.0 * math.sin(math.radians(350.0)))
+    s.dimensions["d1"].value = 10.0
+    held, target = changing(s)["d1"]
+    assert held == pytest.approx(-10.0) and target == 10.0
+
+
+def test_a_kept_sketch_puts_back_its_offset_links_distance():
+    """A solve writes an offset link's distance (``seat``, ``after_solve``): what is kept to put back holds it too (the
+    review's note on round 1: a refusal left the last distance tried)."""
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    s.add_circle((0.0, 0.0), 10.0)
+    made = offset_entities(s, "C1", 3.0, 1)
+    kept = snapshot(s)
+    s.constraints[made.constraint_id].params["distance"] = 7.0
+    s.entities["C1"].radius = 4.0
+    put_back(s, kept)
+    assert s.constraints[made.constraint_id].params["distance"] == 3.0 and s.entities["C1"].radius == 10.0
+
+
+def test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece():
+    """The triangle's there-and-back return, its stepped solve, beside the 8,000 segments end to end of an import: the
+    steps solve and read the triangle's piece alone (decision 104), so the edit costs little more than the direct solve
+    (the review's round 1: each step solved and read the whole sketch). The faster of two timings each (decision 168);
+    the full solve's path, the value-only path's diagnosis of this sketch being E14's cost."""
+    from tests.unit.sketch.test_pieces import outline
+
+    s = Sketch()
+    outline(s, 8000)
+    up = 60.0  # the recipe as it flipped (S159), inside the outline: the two pieces share no equation
+    a, b, c = s.add_line((0.0, up), (30.0, up)), s.add_line((30.0, up), (-42.2715, up + 7.881642453)), s.add_line((-42.2715, up + 7.881642453), (0.0, up))
+    for x, y in ((a, b), (b, c), (c, a)):
+        s.add_constraint("coincident", [f"{x.id}.end", f"{y.id}.start"])
+    s.add_constraint("fix", [a.id])
+    s.add_dimension("distance", [f"{b.id}.start", f"{b.id}.end"], 72.70, dimension_id="d1")
+    s.add_dimension("distance", [f"{c.id}.start", f"{c.id}.end"], 43.0, dimension_id="d2")
+    assert solve_sketch(s).ok
+    params = s.to_params()
+    timings: dict[bool, list[float]] = {False: [], True: []}
+    for _ in range(2):
+        for keep in (False, True):
+            trial = Sketch.from_params(params)
+            trial.dimensions["d1"].value = 14.88
+            t0 = time.perf_counter()
+            report = solve_sketch(trial, keep_sides=keep)
+            timings[keep].append(time.perf_counter() - t0)
+            assert report.ok
+            if keep:
+                apex = trial.entities[b.id].end
+                assert apex[1] > up, f"the apex {apex} came back below its base"
+    plain, kept = min(timings[False]), min(timings[True])
+    added = kept - plain
+    limit = 2.0 if RUNNER else 0.5
+    words = (
+        f"E10 stepped edit beside 8000 imported segments: it adds {added * 1000:.0f} ms ({plain * 1000:.0f} ms without "
+        f"the guard, {kept * 1000:.0f} ms with it), the faster of 2; the slower {max(timings[True]) * 1000:.0f} ms; "
+        f"{'runner' if RUNNER else 'PC'} tier, limit +{limit * 1000:.0f} ms"
+    )
+    print(words)
+    OUTPUT.parent.mkdir(exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as handle:
+        handle.write(words + "\n")
+    assert added <= limit, words

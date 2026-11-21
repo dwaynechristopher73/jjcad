@@ -286,19 +286,37 @@ def _step(sketch: Sketch) -> bool:
     return True
 
 
+def _changing_part(sketch: Sketch, values: dict[str, tuple[float, float]]) -> Sketch:
+    """The pieces that hold the changing dimensions as a sketch of their own, sharing the sketch's entities,
+    constraints and dimensions (decision 104: pieces share no equation, so they step alone; the review's round 1: each
+    step solved and read the whole sketch, 8,000 imported segments with it)."""
+    part = Sketch(dict(sketch.plane))
+    for piece in _split(sketch):
+        if any(dimension.id in values for dimension in piece.dimensions):
+            part.entities.update((entity_id, sketch.entities[entity_id]) for entity_id in piece.entities)
+            part.constraints.update((constraint.id, constraint) for constraint in piece.constraints)
+            part.dimensions.update((dimension.id, dimension) for dimension in piece.dimensions)
+    return part
+
+
 def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | None, values: dict[str, tuple[float, float]]) -> SolveReport:
-    """``solve_sketch`` with ``keep_sides`` once a value changed: see there."""
-    start = snapshot(sketch.entities)
-    held, start_size = sides(signature(sketch)), size_of(sketch)
+    """``solve_sketch`` with ``keep_sides`` once a value changed: see there. The steps solve only the pieces that hold
+    the changing dimensions, a jump judged against their size; the report is the direct solve's (the same equations,
+    the stepped geometry)."""
+    start = snapshot(sketch)
+    held = sides(signature(sketch))
     report = _solve(sketch, True, probe, previous)
     if not report.ok:
         return report  # a solve that fails writes nothing: refused as before, in its own words
     if not turned(held, signature(sketch)):
         return report
-    size = max(start_size, size_of(sketch))
+    direct_size = size_of(_changing_part(sketch, values))  # the pieces as the direct solve left them
     put_back(sketch, start)
-    if follow(sketch, values, held, _step, size):
-        return _solve(sketch, True, probe, previous)
+    part = _changing_part(sketch, values)
+    if follow(part, values, sides(signature(part)), _step, max(size_of(part), direct_size)):
+        sketch.entities.update(part.entities)
+        measure_driven(sketch)
+        return report
     put_back(sketch, start)
     measure_driven(sketch)
     dof = previous.dof if previous is not None else report.dof
