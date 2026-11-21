@@ -152,7 +152,7 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
                         result.redundant.append(cid)
 ```
 
-2. A constraint tool compares the DOF before and after adding: unchanged means redundant, refused with `REDUNDANT_MESSAGE` ("Already satisfied by the existing constraints, so nothing was added", `jjcad/core/sketch/editor.py:958`, used by `add_constraint` from line 960). Fix is exempt (the end of a horizontal line with a fixed start has a determined y and a free x; Fusion adds the Fix).
+2. A constraint tool compares the DOF before and after adding: unchanged means redundant, refused with `REDUNDANT_NAMED` (Phase 2.5 item E9: "Already satisfied by the existing constraints (<what sets it>), so nothing was added", `REDUNDANT_MESSAGE` where none is named). PlaneGCS names only the last member of a dependent group redundant (session PP25's spike: Horizontal twice named the new one), so the names come from a deletion filter judged by the DOF on the new constraint's piece (`SketchEditor._already_setting`, S154 to S158). Fix is exempt (the end of a horizontal line with a fixed start has a determined y and a free x; Fusion adds the Fix).
 
 3. Equal on two lines is two point-to-point distances sharing one free length parameter, FreeCAD's form (`planegcs_backend.py:1024-1034`, inside `_c_equal`):
 

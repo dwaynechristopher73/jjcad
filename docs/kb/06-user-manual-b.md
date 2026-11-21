@@ -105,7 +105,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk2_constraints.py::test_preselect_the
 
 ### 3.6 When a constraint is refused
 
-A constraint that cannot hold with the others is refused and nothing is added; the status bar names the constraints in the way, in plain English ("Vertical cannot be added: it conflicts with the Fix constraints on this line's two ends"; the form is `jjcad/core/sketch/editor.py:960` onwards, the words `editor.py:150-159` and `jjcad/core/sketch/describe.py`, since chunk 3 item 5). One that the sketch already satisfies is refused with "Already satisfied by the existing constraints, so nothing was added" (`editor.py:958`) and gets no badge.
+A constraint that cannot hold with the others is refused and nothing is added; the status bar names the constraints in the way, in plain English ("Vertical cannot be added: it conflicts with the Fix constraints on this line's two ends"; the form is `jjcad/core/sketch/editor.py:960` onwards, the words `editor.py:150-159` and `jjcad/core/sketch/describe.py`, since chunk 3 item 5). One that the sketch already satisfies is refused and gets no badge; since Phase 2.5 item E9 the words name what already sets it, "Already satisfied by the existing constraints (the Horizontal constraint on this line), so nothing was added" (`SketchEditor.REDUNDANT_NAMED`; the approved words alone where none can be named in time).
 
 1. Fix both ends of a line. Click **Horizontal/Vertical** and click the two fixed points: nothing moves and the status bar names the two Fix constraints.
 2. Click **Horizontal/Vertical** on a line that is already horizontal: the "Already satisfied" message, no badge.

@@ -4493,13 +4493,31 @@
    "chunk": "phase-2-5",
    "title": "Redundant and conflicting constraints",
    "spec": "docs/specs/phase-2-5.md#e9",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP25"
    ],
    "started": "2026-11-21",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "8a9e6b0",
+    "5bc79cf",
+    "949e441",
+    "fb64918"
+   ],
+   "gate": {
+    "tree": "a25e61a2e4636a33a661985c3d64fbac60601869",
+    "full": {
+     "count": 3760,
+     "seconds": 1520.26,
+     "head": "949e441",
+     "date": "2026-11-21T12:55:37"
+    }
+   },
+   "reviewer": "Round 1 on 758d4b6 to the survivors' fix: FINDINGS, 1 blocker (an offset link dropped without its dimension made the sketch fail to load and the status bar showed it), 4 majors (the whole sketch searched, so the budget ran out; the budget's value and the fallback words untested; the dialog's title not judged on pixels), 11 notes; each fixed test first in 949e441 (S156). Round 2 on the blocker's fix alone (decision 323): FINDINGS, 1 blocker (the kept set tried with the dropped still in named an untrue set), fixed test first in fb64918 (S157). Round 3 on that fix alone: PASS, 4 notes, three taken (S158). Mutation: 37 mutants since 758d4b6 (26 killed, 8 survived, 3 errors; S155) and 39 since 5bc79cf (26 killed, 10 survived, 1 timed out, 2 errors; S158); every survivor killed by a new case or answered.",
+   "explore": "p25c1 step 11 by real input PASS (--all of 2026-11-21: 714 views PASS, 4 FAIL, 2 NEW-VIEW, every functional check ok); p2c2.step_05_redundant (the names on the status bar), p2c3.step_02_dialog, p2c3.step_06_dialog, p2c5.step_07_warning (Fusion's title and question) and the two step 11 views read at full size PASS and promoted.",
+   "passed": "2026-11-21"
   },
   {
    "id": "E10",
