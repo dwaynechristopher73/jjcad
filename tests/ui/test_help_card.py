@@ -6,12 +6,14 @@ Tooltips off (through Preferences by real input), the second stage off, and each
 from __future__ import annotations
 
 import os
+import time
 
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QMenu, QPushButton, QToolButton, QToolTip
 
+from jjcad.ui.help_card import LEAVE_GRACE_MS
 from jjcad.ui.theme import ACCENT
 from tests.ui.conftest import move_mouse
 
@@ -132,6 +134,46 @@ def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_c
         assert added(before, shown, light, region.topLeft()) < 10, f"the card is still on the screen after {name}"
         assert cards.stage() == 0, name
         away(window, qtbot)
+
+
+def test_a_pointer_that_leaves_the_control_and_keeps_moving_gets_no_card_and_a_shown_card_goes(window, qtbot):
+    """S150's blocker: a move off the control restarted the leave timer and left the stages pending, so a pointer that
+    kept moving across the canvas got stage one at 0.5 s and stage two at 2.0 s away from the control."""
+    cards, button = window.help_cards, control(window)
+    canvas = window.region("canvas")
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+
+    def sweep(steps: int = 60) -> list[tuple[float, int]]:
+        """``steps`` moves 40 ms apart across the canvas, the stage read after each, by the test's own clock."""
+        seen = []
+        for step in range(steps):
+            move_mouse(canvas, QPoint(canvas.width() // 4 + step * canvas.width() // (2 * steps), canvas.height() // 2 + step % 7))
+            qtbot.wait(40)
+            seen.append((time.monotonic(), cards.stage()))
+        return seen
+
+    move_mouse(button, button.rect().center())  # onto Open, then off it at 0.1 s and moving on for 2.4 s
+    qtbot.wait(100)
+    seen = sweep()
+    on_screen = changed(before, screen_grab(region))  # the pointer still moving: no pause has let a card go
+    print(f"\nhelp card: off the control at 0.1 s, moving on: stages seen {sorted({stage for _, stage in seen})}, {on_screen:.3f} of the region changed")
+    assert {stage for _, stage in seen} == {0}, "a card showed while the pointer moved on away from its control"
+    assert on_screen < 0.02, "a card is drawn below the control though the pointer left it before its first stage"
+    away(window, qtbot)
+    before = screen_grab(region)
+    hover(window, qtbot, button)  # stage one showing, then off and moving on: gone after the grace, stage two never
+    qtbot.wait(100)
+    shown = cards.card.frameGeometry()
+    start = time.monotonic()
+    seen = sweep()
+    left = added(before, shown, light, region.topLeft())
+    gone = next((at - start for at, stage in seen if stage == 0), None)
+    print(f"help card: shown, then off and moving on: gone after {gone} s, stages seen {sorted({stage for _, stage in seen})}")
+    assert gone is not None and gone <= LEAVE_GRACE_MS / 1000 + 0.04 + SLACK_S, f"the card stayed {gone} s while the pointer moved on away from it"
+    assert 2 not in {stage for _, stage in seen}, "stage two showed after the pointer left the control"
+    assert left < 10, "the card is still drawn on the screen while the pointer moves on away from it"
 
 
 def test_the_card_never_covers_the_field_being_edited(window, qtbot):

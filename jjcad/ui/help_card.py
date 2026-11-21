@@ -226,8 +226,11 @@ class HelpCards(QObject):
                     self._spent = obj  # the control itself clicked: no card again until the pointer leaves it
                 self.hide()
         elif kind in (QEvent.Type.HoverMove, QEvent.Type.MouseMove) and isinstance(obj, QWidget) and not isinstance(obj, QMenu):
-            if self.target is not None and self.target[1] is None and not self._in_card(obj) and not self._over_target(event):
-                self._leave.start()  # a move off the control: a move sent as an event brings no Leave of its own
+            if self.target is not None and self.target[1] is None:
+                if self._in_card(obj) or self._over_target(event):
+                    self._back()  # on the card, or back on the control
+                else:
+                    self._off()  # a move off the control: a move sent as an event brings no Leave of its own
             if self._spent is not None and obj is not self._spent:
                 self._spent = None  # the pointer is on something else now
             # a move inside the control, never an Enter alone: Qt sends one to whatever lies under the pointer when a
@@ -237,14 +240,12 @@ class HelpCards(QObject):
                 if command_id:
                     self.hover(obj, None, command_id)
         elif kind == QEvent.Type.Enter and self._in_card(obj):
-            self._leave.stop()
+            self._back()
         elif kind == QEvent.Type.Leave:
             if obj is self._spent:
                 self._spent = None
-            if self.target is not None and obj is self.target[0] and self.target[1] is None:
-                self._leave.start()
-            elif obj is self.card:
-                self._leave.start()
+            if self.target is not None and self.target[1] is None and (obj is self.target[0] or obj is self.card):
+                self._off()
         elif kind == QEvent.Type.MouseMove and isinstance(obj, QMenu):
             action = obj.actionAt(event.position().toPoint())
             command_id = self.command_of(action) if action is not None else ""
@@ -270,6 +271,24 @@ class HelpCards(QObject):
         if place is None or not self._alive():
             return False
         return self._control_rect().contains(place().toPoint())
+
+    def _off(self) -> None:
+        """The pointer is off the control and off the card: no stage comes while it is away; a card not shown yet is
+        given up, one showing goes once the grace has passed unless the pointer reaches the card or comes back first.
+        The grace runs from the first move off, never restarted by the next, so a pointer that moves on still leaves."""
+        self._first.stop()
+        self._second.stop()
+        if not self.card.isVisible():
+            self.hide()
+        elif not self._leave.isActive():
+            self._leave.start()
+
+    def _back(self) -> None:
+        """The pointer is on the card, or back on the control: the card stays, and a second stage the pointer's leaving
+        held back comes after its delay, as from a rest."""
+        self._leave.stop()
+        if self.card.stage() == 1 and not self._second.isActive() and self.preference("show_second_level_tooltips") and self.card.has_second():
+            self._second.start(max(0, round(float(self.preference("second_level_tooltip_delay_s")) * 1000)))
 
     def _left(self) -> None:
         if not self.card.underMouse():
