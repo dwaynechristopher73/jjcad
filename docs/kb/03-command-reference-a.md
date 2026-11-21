@@ -31,7 +31,7 @@ What they do, with the evidence:
 <!-- kb:generated start:commands/shell -->
 #### Preferences (`app.preferences`)
 
-- Category Profile; owner `shell`; callback `preferences` (`jjcad/plugins/shell/preferences_dialog.py:32`).
+- Category Profile; owner `shell`; callback `preferences` (`jjcad/plugins/shell/preferences_dialog.py:35`).
 - Reached from: App bar (right) > Profile: the Profile button's menu; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: The unit new designs start in (Default Units > Design)
@@ -49,7 +49,7 @@ What they do, with the evidence:
 
 #### Profile (`app.profile_menu`)
 
-- Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:28`).
+- Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:31`).
 - Reached from: App bar (right) > Profile: the menu button (opens its menu only).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Preferences

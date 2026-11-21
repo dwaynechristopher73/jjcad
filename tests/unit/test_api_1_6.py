@@ -147,7 +147,8 @@ def test_preferences_file_defaults_atomic_write_and_bad_files(tmp_path):
     assert data == {
         "schema_version": 1, "auto_look_at_sketch": False, "edit_dimension_when_created": True, "show_command_line": False,
         "grid_mode": "adaptive", "grid_major_mm": 10.0, "grid_subdivisions": 5, "default_design_unit": "mm",
-    }  # chunk 3 added the second preference, chunk 4 the third, chunk 6b item N20 Grid Settings' three, N26 the default unit
+        "show_tooltips": True, "tooltip_delay_s": 0.5, "show_second_level_tooltips": True, "second_level_tooltip_delay_s": 1.5,
+    }  # chunk 3 added the second preference, chunk 4 the third, chunk 6b item N20 Grid Settings' three, N26 the default unit, E17 the tooltips' four
     assert not list(tmp_path.glob("*.tmp"))  # the temporary file was replaced, not left behind
     assert Preferences(path).get("auto_look_at_sketch") is False
     with pytest.raises(KeyError, match="Unknown preference"):
@@ -164,6 +165,6 @@ def test_preferences_file_defaults_atomic_write_and_bad_files(tmp_path):
     assert Preferences(path).get("auto_look_at_sketch") is True  # a wrong type keeps the default
     assert set(DEFAULTS) == {
         "auto_look_at_sketch", "edit_dimension_when_created", "show_command_line", "grid_mode", "grid_major_mm", "grid_subdivisions",
-        "default_design_unit",
-    }  # chunk 3 added the second, chunk 4 the command line, chunk 6b item N20 Grid Settings' three, N26 the default unit
+        "default_design_unit", "show_tooltips", "tooltip_delay_s", "show_second_level_tooltips", "second_level_tooltip_delay_s",
+    }  # chunk 3 added the second, chunk 4 the command line, chunk 6b item N20 Grid Settings' three, N26 the default unit, E17 the tooltips' four
     assert Session(Registry()).preferences.get("auto_look_at_sketch") is True  # defaults with no file

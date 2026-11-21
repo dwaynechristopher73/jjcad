@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
+from jjcad.core.preferences import TOOLTIP_DELAY_RANGE_S
 from jjcad.core.sketch import grid
 
 _TEXT = {"type": "string"}
@@ -76,6 +77,10 @@ PREFERENCES_PARAMS: dict[str, Any] = {
         "grid_major_mm": {"type": "number", "minimum": grid.MAJOR_RANGE_MM[0], "maximum": grid.MAJOR_RANGE_MM[1], "description": "Grid Settings: a fixed grid's major spacing, in millimetres."},
         "grid_subdivisions": {"type": "integer", "minimum": grid.SUBDIVISIONS_RANGE[0], "maximum": grid.SUBDIVISIONS_RANGE[1], "description": "Grid Settings: a fixed grid's subdivisions between major lines."},
         "default_design_unit": {"type": "string", "enum": UNIT_NAMES, "description": "The unit a new design starts in (Preferences > Default Units > Design)."},
+        "show_tooltips": {"type": "boolean", "description": "Show tooltips: a command's card when the pointer rests on its control (Preferences > General > Show Tooltips)."},
+        "tooltip_delay_s": {"type": "number", "minimum": TOOLTIP_DELAY_RANGE_S[0], "maximum": TOOLTIP_DELAY_RANGE_S[1], "description": f"Seconds the pointer rests before the card's first stage shows, {TOOLTIP_DELAY_RANGE_S[0]:g} to {TOOLTIP_DELAY_RANGE_S[1]:g}."},
+        "show_second_level_tooltips": {"type": "boolean", "description": "Show the card's second stage: when to use the command and its Learn more link (Preferences > General > Show second-level Tooltips)."},
+        "second_level_tooltip_delay_s": {"type": "number", "minimum": TOOLTIP_DELAY_RANGE_S[0], "maximum": TOOLTIP_DELAY_RANGE_S[1], "description": f"Seconds after the first stage before the second shows, {TOOLTIP_DELAY_RANGE_S[0]:g} to {TOOLTIP_DELAY_RANGE_S[1]:g}."},
     },
     "required": [],
     "additionalProperties": False,

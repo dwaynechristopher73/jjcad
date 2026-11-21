@@ -65,6 +65,12 @@ STEPS = [
         "picture has them.",
     ),
     (
+        10,
+        "E17: in a sketch the pointer rests on Line: after about half a second a card below the button, 300 pixels wide in the dark theme, with "
+        "Line, its key L and its one-liner; about a second and a half later the card grows with when to use it and a Learn more link in blue. "
+        "The pointer leaves: the card goes. Preferences, General: Show Tooltips cleared, OK; the pointer rests on Line again: no card.",
+    ),
+    (
         15,
         "E3a: in a new design S, box, Enter: Box, which has no dialog until Phase 4, executes at once on its defaults (40 x 20 x 10 mm) as one undo step: "
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
@@ -77,6 +83,7 @@ STEP_TITLES = {
     3: "E4: New with unsaved changes asks first; Cancel keeps the design",
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
+    10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     15: "E3a: Box picked in the S search makes a box",
 }
 
@@ -651,6 +658,167 @@ def step_6(run: Run) -> None:
     )
 
 
+def card_state(run: Run) -> dict:
+    return run.app.read().get("help_card") or {}
+
+
+def wait_card(run: Run, stage: int, timeout: float) -> tuple[dict, float]:
+    """The card's state once it reaches ``stage`` (or what it is at ``timeout``), and the seconds that took."""
+    start = time.monotonic()
+    while time.monotonic() - start < timeout:
+        state = card_state(run)
+        if state.get("stage", 0) >= stage:
+            return state, time.monotonic() - start
+        time.sleep(0.05)
+    return card_state(run), time.monotonic() - start
+
+
+def card_view(run: Run, r: Result, name: str, expected: str, around: list[int]) -> tuple:
+    """A view of the screen round the card and its control: the card is a window of its own, over the main one."""
+    x, y, w, h = around
+    region = [x - 24, y - 24, w + 48, h + 48]
+    name = run.unique(name)
+    image, origin, path = run.shot_region(name, region, settle=0.25)
+    run._add_view(r, name, path, expected)
+    return image, origin
+
+
+def lit(image, origin, rect, test) -> int:
+    x0, y0, w, h = rect
+    rgb = image.convert("RGB")
+    return sum(
+        bool(test(rgb.getpixel((x - origin[0], y - origin[1]))))
+        for x in range(x0, x0 + w)
+        for y in range(y0, y0 + h)
+        if 0 <= x - origin[0] < rgb.width and 0 <= y - origin[1] < rgb.height
+    )
+
+
+def step_10(run: Run) -> None:
+    from handson.driver import show_button
+
+    r = run.begin(
+        "10",
+        "Ctrl+N; a sketch on XY; the pointer rested on Line; it leaves; Profile > Preferences: Show Tooltips cleared, OK; rested on Line again; "
+        "Preferences: Show Tooltips ticked again, OK",
+        STEP_TEXT[10],
+    )
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0.0, 0.0), 80.0):
+        return
+    line = show_button(run, r, "sketch.line")
+    if line is None:
+        return
+    run.park()
+    time.sleep(0.6)
+    pyautogui.moveTo(line[0] + line[2] // 2, line[1] + line[3] // 2, duration=0.25)
+    first, took = wait_card(run, 1, 3.0)
+    if first.get("stage", 0) < 1 or not first.get("rect"):
+        run.fail(r, "no_card", f"no card after the pointer rested on Line for {took:.1f} s ({first})")
+        return
+    card = first["rect"]
+    around = [min(card[0], line[0]), min(card[1], line[1]), max(card[0] + card[2], line[0] + line[2]) - min(card[0], line[0]), max(card[1] + card[3], line[1] + line[3]) - min(card[1], line[1])]
+    shot, origin = card_view(
+        r,
+        "step_10_stage_one",
+        "The pointer resting on Line (the pointer itself is not in the shot): a card right below the Line button, 300 pixels wide on the dark "
+        "panel with a thin dark border: Line in bold with its key L at the right, and under it 'Draws straight lines one after another; press "
+        "and drag from an end for a tangent arc.'",
+        around,
+    )
+    r.check(first.get("command") == "sketch.line" and first.get("title") == "Line", f"the card is Line's ({first.get('command')}, '{first.get('title')}')")
+    r.check(0.3 <= took <= 1.5, f"stage one came about half a second after the pointer arrived ({took:.2f} s by the probe's polling)")
+    words = lit(shot, origin, card, lambda c: min(c) >= 150)
+    r.check(words >= 150, f"the card's words are drawn ({words} light pixels in its {card[2]} x {card[3]} box)")
+    r.check(card[1] >= line[1] + line[3], f"the card is below the button (the card's top {card[1]}, the button's foot {line[1] + line[3]})")
+    second, took = wait_card(run, 2, 3.5)
+    if second.get("stage", 0) < 2 or not second.get("rect"):
+        run.fail(r, "no_second", f"the card did not grow to its second stage ({second})")
+        return
+    grown = second["rect"]
+    around = [around[0], around[1], max(around[2], grown[0] + grown[2] - around[0]), max(around[3], grown[1] + grown[3] - around[1])]
+    shot, origin = card_view(
+        r,
+        "step_10_stage_two",
+        "About a second and a half later the same card, taller: under a thin rule 'Use it for the straight sides of a profile. Each click ends one "
+        "line and starts the next from it; Esc or Enter ends the chain.' and, last, 'Learn more' in the accent blue.",
+        around,
+    )
+    link = second.get("link") or [0, 0, 0, 0]
+    blue = lit(shot, origin, link, lambda c: c[2] >= 150 and c[2] > c[0] + 60)
+    r.check(grown[3] > card[3] + 30, f"the card grew downward for its second stage ({card[3]} px high, then {grown[3]})")
+    r.check(blue >= 15, f"the Learn more link is drawn in blue ({blue} blue pixels in its box {link})")
+    run.park()
+    gone, _took = wait_card(run, 99, 1.0)
+    r.check(gone.get("stage", 0) == 0, f"the card went when the pointer left Line (stage {gone.get('stage')})")
+    if not toggle_tooltips(run, r, False):
+        return
+    pyautogui.moveTo(line[0] + line[2] // 2, line[1] + line[3] // 2, duration=0.25)
+    off, _took = wait_card(run, 1, 2.6)
+    shot, origin = card_view(
+        r,
+        "step_10_off",
+        "Show Tooltips cleared in Preferences and the pointer resting on Line again for over two seconds: no card below the button, no tooltip of any kind.",
+        around,
+    )
+    r.check(off.get("stage", 0) == 0, f"no card with Show Tooltips off (stage {off.get('stage')})")
+    words = lit(shot, origin, card, lambda c: min(c) >= 150)
+    r.check(words < 20, f"nothing is drawn where the card was ({words} light pixels in that box)")
+    run.park()
+    toggle_tooltips(run, r, True)
+    r.note(
+        "Item E17: every command's help record (jjcad/plugins/<plugin>/help.py, decision 238) shows in the card (jjcad/ui/help_card.py, decision "
+        "239); Preferences > General holds Show Tooltips and Inventor's second stage and delays (decision 302). tests/ui/test_help_card.py holds "
+        "the stages' times, the leave, click, key and focus change, the edited field and a menu entry on rendered pixels."
+    )
+
+
+def toggle_tooltips(run: Run, r: Result, on: bool) -> bool:
+    """Profile > Preferences, Show Tooltips set to ``on`` by a click when it is not, OK: by real input."""
+    profile = (run.app.read().get("app_bar") or {}).get("app.profile_menu")  # as p2c6b's step 29 finds it
+    if not profile:
+        r.check(False, "no profile button on the app bar")
+        return False
+    run.click_rect(profile)
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    time.sleep(0.3)
+    entry = ((menu or {}).get("actions") or {}).get("action:app.preferences")
+    if not entry:
+        r.check(False, "the profile menu has no Preferences entry")
+        press("esc")
+        return False
+    run.click_rect(entry["rect"])
+    if run.wait_dialog("preferences_dialog") is None:
+        run.fail(r, "no_preferences", "Preferences did not open in the Command panel")
+        return False
+    time.sleep(0.4)
+    switch = run.control("preferences_show_tooltips", within="dock:command_dialogs")
+    if switch is None:
+        run.fail(r, "no_switch", "Preferences has no Show Tooltips")
+        return False
+    if switch.checked != on:
+        run.click_control(switch)
+        time.sleep(0.3)
+    if not on:
+        run.park()
+        run.view(
+            r,
+            "step_10_preferences",
+            "Preferences in the Command panel: General first, Show Tooltips cleared, its Seconds to delay and Show second-level Tooltips with its own "
+            "greyed under it; then Default Units: Design; Apply, OK and Cancel.",
+            settle=0.4,
+            mask_status_message=True,
+        )
+        shown = run.control("preferences_show_tooltips", within="dock:command_dialogs")
+        r.check(shown is not None and shown.checked is False, "Show Tooltips reads cleared")
+    ok = run.control("preferences_ok", within="dock:command_dialogs")
+    if ok is None:
+        run.fail(r, "no_ok", "Preferences has no OK")
+        return False
+    run.click_control(ok)
+    time.sleep(0.6)
+    return True
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -668,7 +836,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

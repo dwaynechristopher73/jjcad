@@ -1,0 +1,236 @@
+"""The two-stage tooltip card (Phase 2.5 item E17, decisions 239 and 302), with real input on the real window and judged
+on the screen's own pixels: the first stage after its delay, the second after its own, each timed by the card's own
+clock; gone on leave, click, key and focus change; never over the field being edited; a menu entry's card; Show
+Tooltips off (through Preferences by real input), the second stage off, and each delay changed."""
+
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QMenu, QPushButton, QToolButton, QToolTip
+
+from jjcad.ui.theme import ACCENT
+
+ON_CI = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+SLACK_S = 1.5 if ON_CI else 0.5  # a stage may come late on a loaded runner, never early
+EARLY_S = 0.02  # a timer fires no earlier than its interval, less the clock's own grain
+COMMAND = "file.open"  # the app bar's Open: a command's button with room below it on every screen size
+SETTLE_MS = 600  # docks animate after a dialog closes; a field paints after it shows
+
+
+def control(window, command_id: str = COMMAND) -> QToolButton:
+    button = window.findChild(QToolButton, f"cmd:{command_id}")
+    assert button is not None and button.isVisible(), f"no visible button for {command_id}"
+    return button
+
+
+def screen_grab(rect: QRect) -> QImage:
+    """The screen's own pixels in ``rect`` (global), whatever window draws them."""
+    return QGuiApplication.primaryScreen().grabWindow(0, rect.x(), rect.y(), rect.width(), rect.height()).toImage()
+
+
+def changed(before: QImage, after: QImage) -> float:
+    """The share of pixels that differ by more than 24 in a channel."""
+    width, height = min(before.width(), after.width()), min(before.height(), after.height())
+    found = 0
+    for y in range(0, height, 2):
+        for x in range(0, width, 2):
+            a, b = QColor(before.pixel(x, y)), QColor(after.pixel(x, y))
+            found += max(abs(a.red() - b.red()), abs(a.green() - b.green()), abs(a.blue() - b.blue())) > 24
+    return found / max(1, ((width + 1) // 2) * ((height + 1) // 2))
+
+
+def count(image: QImage, test, rect: QRect | None = None) -> int:
+    rect = rect or QRect(0, 0, image.width(), image.height())
+    found = 0
+    for y in range(max(0, rect.top()), min(image.height(), rect.bottom() + 1)):
+        for x in range(max(0, rect.left()), min(image.width(), rect.right() + 1)):
+            found += bool(test(QColor(image.pixel(x, y))))
+    return found
+
+
+def light(colour: QColor) -> bool:  # the card's text, TEXT on the dark panel
+    return min(colour.red(), colour.green(), colour.blue()) >= 150
+
+
+def accent(colour: QColor) -> bool:  # the Learn more link
+    target = QColor(ACCENT)
+    near = all(abs(a - b) <= 40 for a, b in ((colour.red(), target.red()), (colour.green(), target.green()), (colour.blue(), target.blue())))
+    return near and colour.blue() > colour.red() + 60
+
+
+def added(before: QImage, rect: QRect, test, origin: QPoint) -> int:
+    """How many more pixels ``test`` takes in ``rect`` (global) on the screen now than in ``before`` (grabbed at ``origin``)."""
+    return count(screen_grab(rect), test) - count(before, test, rect.translated(-origin))
+
+
+def wait_stage(window, qtbot, stage: int, timeout_s: float) -> None:
+    qtbot.waitUntil(lambda: window.help_cards.stage() >= stage, timeout=int(timeout_s * 1000))
+
+
+def hover(window, qtbot, button: QToolButton) -> float:
+    """The pointer moved onto ``button`` (synthetic input, the real pointer left alone): stage one's time, by the card's
+    own clock from the pointer's arrival."""
+    QTest.mouseMove(button, button.rect().center())
+    wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
+    times = window.help_cards.times
+    return times[1] - times["hover"]
+
+
+def away(window, qtbot) -> None:
+    """The pointer onto the canvas, off every control, and the card gone."""
+    canvas = window.region("canvas")
+    QTest.mouseMove(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))
+    qtbot.waitUntil(lambda: window.help_cards.stage() == 0, timeout=2000)
+    window.help_cards.hide()  # a hover Qt sent as the window opened under the last synthetic place is not this test's
+    qtbot.wait(SETTLE_MS)
+
+
+def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_click_key_and_focus_change(window, qtbot):
+    cards, button = window.help_cards, control(window)
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+    first = hover(window, qtbot, button)
+    assert 0.5 - EARLY_S <= first <= 0.5 + SLACK_S, f"stage one after {first:.3f} s, not about 0.5 s"
+    qtbot.wait(100)
+    card = cards.card
+    shown = card.frameGeometry()
+    print(f"\nhelp card: stage one after {first:.3f} s at {shown.getRect()}")
+    assert added(before, shown, light, region.topLeft()) >= 60, "stage one's words are not drawn on the screen"
+    assert card.title.text() == "Open" and card.key.text() == "Ctrl+O" and card.one_liner.text().startswith("Opens a design"), card.one_liner.text()
+    wait_stage(window, qtbot, 2, 1.5 + SLACK_S)
+    second = cards.times[2] - cards.times[1]
+    assert 1.5 - EARLY_S <= second <= 1.5 + SLACK_S, f"stage two after {second:.3f} s, not about 1.5 s"
+    qtbot.wait(100)
+    grown = card.frameGeometry()
+    lower = QRect(grown.left(), grown.top() + shown.height(), grown.width(), grown.height() - shown.height())
+    print(f"help card: stage two {second:.3f} s after stage one, {shown.height()} px high then {grown.height()} px")
+    assert grown.height() > shown.height() + 30 and added(before, lower, light, region.topLeft()) >= 80, "stage two shows no words on when to use it"
+    link = QRect(card.link.mapToGlobal(QPoint(0, 0)), card.link.size())  # its own place: ClearType fringes words in blue
+    assert added(before, link, accent, region.topLeft()) >= 15, "stage two shows no Learn more link"
+    canvas = window.region("canvas")
+    QTest.mouseMove(canvas, QPoint(canvas.width() * 3 // 4, canvas.height() * 3 // 4))  # leave
+    qtbot.wait(SETTLE_MS)
+    assert changed(before, screen_grab(region)) < 0.02, "the card is still on the screen after the pointer left"
+    assert cards.stage() == 0
+    for name, end in (
+        (
+            "a click",
+            lambda: QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(canvas.width() - 20, canvas.height() // 2)),
+        ),
+        ("a key", lambda: QTest.keyClick(window, Qt.Key.Key_Shift)),
+        ("a focus change", lambda: window.region("browser").setFocus(Qt.FocusReason.OtherFocusReason)),
+    ):
+        hover(window, qtbot, button)
+        end()
+        qtbot.wait(300)
+        assert added(before, shown, light, region.topLeft()) < 10, f"the card is still on the screen after {name}"
+        assert cards.stage() == 0, name
+        away(window, qtbot)
+
+
+def test_the_card_never_covers_the_field_being_edited(window, qtbot):
+    button = control(window)
+    away(window, qtbot)
+    field = QLineEdit(window)  # a field being edited right where the card would go
+    field.move(window.mapFromGlobal(button.mapToGlobal(QPoint(0, button.height() + 12))))
+    field.resize(220, 26)
+    field.setText("40 mm")
+    field.show()
+    field.setFocus(Qt.FocusReason.MouseFocusReason)
+    qtbot.waitUntil(lambda: QApplication.focusWidget() is field, timeout=2000)
+    qtbot.wait(SETTLE_MS)
+    place = QRect(field.mapToGlobal(QPoint(0, 0)), field.size())
+    before = screen_grab(place)
+    hover(window, qtbot, button)
+    qtbot.wait(100)
+    card = window.help_cards.card.frameGeometry()
+    print(f"\nhelp card: beside the field being edited at {card.getRect()}, the field at {place.getRect()}")
+    assert changed(before, screen_grab(place)) < 0.02, "the field being edited is covered on the screen"
+    assert not card.intersects(place), f"the card {card.getRect()} covers the field {place.getRect()}"
+    field.deleteLater()
+
+
+def test_a_menu_entry_shows_its_card_beside_the_menu(window, qtbot):
+    cards = window.help_cards
+    away(window, qtbot)
+    button = control(window, "file.save")
+    menu = button.findChild(QMenu, "menu:file.save")
+    action = next(action for action in menu.actions() if action.objectName() == "action:file.save_as")
+    menu.popup(button.mapToGlobal(QPoint(0, button.height())))  # the menu the Save button's arrow opens
+    qtbot.waitUntil(menu.isVisible, timeout=2000)
+    qtbot.wait(200)
+    region = QRect(menu.mapToGlobal(QPoint(menu.width(), 0)), menu.size()).adjusted(0, 0, 320, 200)
+    before = screen_grab(region)
+    QTest.mouseMove(menu, menu.actionGeometry(action).center())
+    wait_stage(window, qtbot, 1, 0.5 + 1.0 + SLACK_S)
+    qtbot.wait(100)
+    card = cards.card.frameGeometry()
+    print(f"\nhelp card: a menu entry's stage one after {cards.times[1] - cards.times['hover']:.3f} s at {card.getRect()}")
+    assert cards.card.title.text() == "Save As" and card.left() > menu.frameGeometry().right(), (cards.card.title.text(), card.getRect())
+    assert added(before, card, light, region.topLeft()) >= 60, "the menu entry's card is not drawn on the screen"
+    menu.hide()
+    qtbot.waitUntil(lambda: cards.stage() == 0, timeout=1000)
+
+
+def test_with_show_tooltips_off_no_card_and_no_tooltip_shows(window, qtbot):
+    window.session.invoke("app.preferences")
+    switch = window.findChild(QCheckBox, "preferences_show_tooltips")
+    qtbot.waitUntil(lambda: switch is not None and switch.isVisible(), timeout=3000)
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(8, switch.height() // 2))
+    assert not switch.isChecked()
+    QTest.mouseClick(window.findChild(QPushButton, "preferences_ok"), Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: window.session.preferences.get("show_tooltips") is False, timeout=2000)
+    button = control(window)
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 300)
+    before = screen_grab(region)
+    QTest.mouseMove(button, button.rect().center())
+    qtbot.wait(int((0.5 + 1.5 + 0.6) * 1000))
+    assert added(before, region, light, region.topLeft()) < 10, "words are drawn below the control with Show Tooltips off"
+    assert window.help_cards.stage() == 0 and not QToolTip.isVisible(), "a card or a tooltip shows with Show Tooltips off"
+
+
+def test_with_the_second_stage_off_the_first_shows_and_the_second_never(window, qtbot):
+    window.session.preferences.set("show_second_level_tooltips", False)
+    cards, button = window.help_cards, control(window)
+    away(window, qtbot)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 400)
+    before = screen_grab(region)
+    hover(window, qtbot, button)
+    qtbot.wait(100)
+    shown = cards.card.frameGeometry()
+    under = QRect(shown.left(), shown.bottom() + 1, shown.width(), 150)
+    qtbot.wait(int((1.5 + 0.6) * 1000))
+    assert cards.stage() == 1 and cards.card.frameGeometry() == shown, f"the second stage showed with its switch off (stage {cards.stage()})"
+    assert added(before, shown, light, region.topLeft()) >= 60 and added(before, under, light, region.topLeft()) < 10, (
+        "the card grew on the screen with its second stage off"
+    )
+
+
+def test_the_first_delay_moves_the_first_stage(window, qtbot):
+    window.session.preferences.set("tooltip_delay_s", 1.2)
+    away(window, qtbot)
+    button = control(window)
+    region = QRect(button.mapToGlobal(QPoint(0, button.height())), button.size()).adjusted(0, 0, 320, 300)
+    before = screen_grab(region)
+    first = hover(window, qtbot, button)
+    print(f"\nhelp card: stage one after {first:.3f} s with a 1.2 s delay")
+    assert 1.2 - EARLY_S <= first <= 1.2 + SLACK_S, f"stage one after {first:.3f} s, not about 1.2 s"
+    qtbot.wait(100)
+    assert added(before, window.help_cards.card.frameGeometry(), light, region.topLeft()) >= 60, "stage one is not drawn on the screen"
+
+
+def test_the_second_delay_moves_the_second_stage(window, qtbot):
+    window.session.preferences.set("second_level_tooltip_delay_s", 0.4)
+    cards = window.help_cards
+    away(window, qtbot)
+    hover(window, qtbot, control(window))
+    wait_stage(window, qtbot, 2, 0.4 + 1.0 + SLACK_S)
+    second = cards.times[2] - cards.times[1]
+    print(f"\nhelp card: stage two {second:.3f} s after stage one with a 0.4 s delay")
+    assert 0.4 - EARLY_S <= second <= 0.4 + SLACK_S, f"stage two after {second:.3f} s, not about 0.4 s"

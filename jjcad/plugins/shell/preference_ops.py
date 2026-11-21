@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
+from jjcad.core.preferences import DEFAULTS
 
 COMMAND = "app.preferences.set"
 
@@ -24,7 +25,7 @@ def execute_set(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     if not params:
         raise coded(ValueError("Name at least one preference to set"), "command.params.invalid")
     for key, given in params.items():
-        value = float(given) if key == "grid_major_mm" else given
+        value = float(given) if isinstance(DEFAULTS.get(key), float) and not isinstance(given, bool) else given  # a whole number for a length or a delay
         held = preferences.get(key)
         preferences.set(key, value)  # written each time, an equal value too: a write that failed before is tried again
         if held != value:

@@ -67,6 +67,7 @@ from jjcad.core.session import Session
 from jjcad.ui import layout_store
 from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
 from jjcad.ui.elided_label import ELLIPSIS, shorten
+from jjcad.ui.help_card import HelpCards
 from jjcad.ui.theme import ACCENT, TEXT
 from jjcad.ui.icons import icon
 from jjcad.ui.marking_menu import MarkingMenu
@@ -538,6 +539,7 @@ class MainWindow(QMainWindow):
         self._default_state = self.saveState()  # what Reset layout returns to
         # Every command's shortcut, bound window-wide; rebuilt with the regions.
         self.shortcuts = ShortcutBinder(self, session)
+        self.help_cards = HelpCards(self, session)  # the two-stage tooltip card (Phase 2.5 item E17, decision 239)
         self._update_title()
 
     def _make_unsubscriber(self):

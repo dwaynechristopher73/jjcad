@@ -118,6 +118,16 @@ class HandsOnProbe(QObject):
         data["canvas"] = _rect(canvas)
         data["canvas_host"] = _rect(window.canvas_host()) if hasattr(window, "canvas_host") else None
         data["navbar"] = _rect(regions.get("navbar"))
+        cards = getattr(window, "help_cards", None)  # the tooltip card (Phase 2.5 item E17): its stage, place and command
+        if cards is not None:
+            card = cards.card
+            data["help_card"] = {
+                "stage": cards.stage(),
+                "rect": list(card.frameGeometry().getRect()) if card.isVisible() else None,
+                "command": cards.target[2] if cards.target is not None else "",
+                "title": card.title.text(),
+                "link": list(QRect(card.link.mapToGlobal(QPoint(0, 0)), card.link.size()).getRect()) if cards.stage() == 2 else None,
+            }
         status = window.statusBar()
         data["status_bar"] = _rect(status)
         data["status_labels"] = {

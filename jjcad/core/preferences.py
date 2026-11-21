@@ -38,7 +38,14 @@ DEFAULTS: dict[str, Any] = {
     "grid_subdivisions": 5,
     # the unit a new design starts in (chunk 6b item N26, backlog P33): Change Active Units' Set as Default writes it
     "default_design_unit": "mm",
+    # the tooltip card (Phase 2.5 item E17): Fusion's one switch (decision 239, Confirm row U117) and Inventor's second
+    # stage and two delays (decision 302), their defaults decision 239's (Confirm row U116)
+    "show_tooltips": True,
+    "tooltip_delay_s": 0.5,
+    "show_second_level_tooltips": True,
+    "second_level_tooltip_delay_s": 1.5,
 }
+TOOLTIP_DELAY_RANGE_S = (0.0, 10.0)  # what Preferences takes for either delay (S149: no Autodesk page states a range)
 
 
 def preferences_path() -> Path:

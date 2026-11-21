@@ -105,9 +105,29 @@
       "minimum": 1,
       "type": "integer"
      },
+     "second_level_tooltip_delay_s": {
+      "description": "Seconds after the first stage before the second shows, 0 to 10.",
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "type": "number"
+     },
      "show_command_line": {
       "description": "Show the command line strip at the next start (View > Command line).",
       "type": "boolean"
+     },
+     "show_second_level_tooltips": {
+      "description": "Show the card's second stage: when to use the command and its Learn more link (Preferences > General > Show second-level Tooltips).",
+      "type": "boolean"
+     },
+     "show_tooltips": {
+      "description": "Show tooltips: a command's card when the pointer rests on its control (Preferences > General > Show Tooltips).",
+      "type": "boolean"
+     },
+     "tooltip_delay_s": {
+      "description": "Seconds the pointer rests before the card's first stage shows, 0 to 10.",
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "type": "number"
      }
     },
     "required": [],

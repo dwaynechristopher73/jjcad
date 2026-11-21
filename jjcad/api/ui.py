@@ -148,6 +148,7 @@ class CommandButton(QToolButton):
         if spec.shortcut:
             tip = f"{tip} ({spec.shortcut})"
         self.setToolTip(named_tooltip(spec) if named_tip else tip)
+        self.setAccessibleDescription(spec.help_record()["one_liner"])  # the help record's one-liner (item E17)
         self.setToolButtonStyle(
             Qt.ToolButtonStyle.ToolButtonTextUnderIcon if text_under_icon else Qt.ToolButtonStyle.ToolButtonIconOnly
         )
