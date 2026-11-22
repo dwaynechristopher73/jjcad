@@ -190,6 +190,10 @@ class MissingFeature(Feature):
 
     def serialize(self) -> dict[str, Any]:
         data = dict(self.saved)  # as it was read: only a change made to it here is written
+        if self.name != data.get("name"):  # its own fields over the record's (item E24: a field the save did not write)
+            data["name"] = self.name
+        if self.body_ids != [str(body_id) for body_id in data.get("bodies", [])]:
+            data["bodies"] = list(self.body_ids)
         if self.suppressed != bool(data.get("suppressed", False)):
             data["suppressed"] = self.suppressed
         if self.params != data.get("params", {}):  # values set through the API (SetFeatureParams) are kept, not lost
