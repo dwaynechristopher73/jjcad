@@ -174,3 +174,29 @@ def test_a_line_run_in_a_module_fixtures_set_up_is_judged_by_the_whole_set(tmp_p
     base = repo_with_a_change(tmp_path, {MODULE: AFTER, built: text})
     result = mutate_lines.run(tmp_path, base, item="X8", tests=[built], budget=600)
     assert {(m.line, m.outcome) for m in result.mutants} == {(2, "killed"), (6, "survived")}, result.mutants
+
+
+WORKER_TEST = "tests/unit/test_worker.py"
+WORKER_TEST_TEXT = (
+    "import subprocess\nimport sys\nfrom pathlib import Path\n\n\n"
+    "def test_unused_in_a_process_of_its_own():\n"
+    "    code = 'from jjcad.core.scale import unused; assert unused(3) == 2'\n"
+    "    subprocess.run([sys.executable, '-c', code], check=True, cwd=Path(__file__).resolve().parents[2])\n"
+)
+
+
+def test_a_line_run_only_in_a_worker_process_is_judged_by_the_files_named_for_such_lines(tmp_path):
+    """Method change M24 (item E11's run: `jobs.py`'s worker, started by the tests as a process of its own): the mapping
+    follows the test process alone, so line 6, run only in a child process, is one no test reaches; with the test file
+    that starts the child named for such lines its mutant is run and killed, and a file that does not reach it leaves it
+    a survivor that says so."""
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, WORKER_TEST: WORKER_TEST_TEXT})
+    unseen = mutate_lines.run(tmp_path, base, item="X1", tests=[A_TEST, WORKER_TEST], budget=600)
+    assert {(m.line, m.outcome, m.why) for m in unseen.mutants} == {(2, "killed", ""), (6, "survived", "no test reaches the line")}
+    judged = mutate_lines.run(tmp_path, base, item="X1", tests=[A_TEST, WORKER_TEST], budget=600, unreached_tests=[WORKER_TEST])
+    assert {(m.line, m.outcome, m.why) for m in judged.mutants} == {(2, "killed", ""), (6, "killed", "")}
+    passed = mutate_lines.run(tmp_path, base, item="X1", tests=[A_TEST, WORKER_TEST], budget=600, unreached_tests=[A_TEST])
+    why = "no test reaches the line in the test process, and the 1 file(s) named for such lines pass"
+    assert {(m.line, m.outcome, m.why) for m in passed.mutants} == {(2, "killed", ""), (6, "survived", why)}
+    assert mutate_lines.main(["--base", base, "--item", "X1", "--unreached-tests", WORKER_TEST], tmp_path) == 0
+    assert "2 killed, 0 survived" in (tmp_path / ".gate" / "review" / "X1-mutants.md").read_text(encoding="utf-8")

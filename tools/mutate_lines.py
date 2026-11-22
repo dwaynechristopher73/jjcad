@@ -1,6 +1,6 @@
 """Mutation on an item's changed core lines (item M-R9, decisions 330 and 333): the tests shown able to fail.
 
-    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS]
+    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--unreached-tests FILE ...]
     python tools/nightly.py --only mutation --lines-since <commit> [--item <id>]      (the same step, by event)
 
 Run by the item routine (``.claude/skills/item-done/SKILL.md``, step 2a) after the full gate and before the reviewer,
@@ -9,7 +9,10 @@ and on each the first mutant mutmut 2.5.1 makes of it (one mutant a line; mutmut
 ``Context``, ``list_mutations`` and ``mutate``). The work is done in a throwaway copy of the package and the headless
 tests (``nightly.mutation_copy``; the checkout is never touched): one pytest run maps each line to the tests that run
 it (``tools/line_hits.py``, Python 3.12's ``sys.monitoring``), then each mutant is written into the copy and only the
-tests that reach its line run, stopping at the first failure. A mutant no test reaches survives without a run.
+tests that reach its line run, stopping at the first failure. A mutant no test reaches survives without a run,
+unless ``--unreached-tests`` names test files for it: the mapping follows the test process alone, so a line that runs
+only in a worker process the tests start (``python -m jjcad --job ...``, item E11) is reached by no test it can see,
+and the named files, the tests that start that worker, judge its mutant instead (method change M24).
 
 Each survivor is a finding for the item's reviewer: a test that kills it, or one line saying why the mutant changes
 nothing (an equivalent mutant). The survivors and every other mutant go to ``.gate/review/<item>-mutants.md``, the file
@@ -196,6 +199,7 @@ def run(
     budget: float = DEFAULT_BUDGET_S,
     runner: Runner = run_pytest,
     scope: str = SCOPE,
+    unreached_tests: list[str] | None = None,
 ) -> Result:
     start = time.perf_counter()
     try:
@@ -219,12 +223,17 @@ def run(
         raise MutateError(f"mutation: the mapping run passed its {MAP_TIMEOUT_S:g} s, so nothing can be judged") from exc
     for mutant in mutants:
         hitting = reach.get((mutant.file, mutant.line), [])
+        named = not hitting and bool(unreached_tests)  # a line the mapping saw no test run: the files named for such lines
+        if named:
+            hitting = list(unreached_tests or [])
         if not hitting:
             mutant.outcome, mutant.why = "survived", "no test reaches the line"
         elif time.perf_counter() - start > budget:
             mutant.why = f"the {budget:g} s budget was spent"
         else:
             run_mutant(copy, mutant, hitting, runner, MUTANT_TIMEOUT_S)
+            if named and mutant.outcome == "survived":
+                mutant.why = f"no test reaches the line in the test process, and the {len(hitting)} file(s) named for such lines pass"
     seconds = round(time.perf_counter() - start, 1)
     tally = {k: sum(1 for m in mutants if m.outcome == k) for k in ("killed", "survived", "timed out", "error", "not run")}
     report = repo / REVIEW / f"{item}-mutants.md"
@@ -273,9 +282,13 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     parser.add_argument("--base", required=True, help="the commit before the item's first")
     parser.add_argument("--item", default="item", help="the item id; the survivors go to .gate/review/<item>-mutants.md")
     parser.add_argument("--budget", type=float, default=DEFAULT_BUDGET_S)
+    parser.add_argument(
+        "--unreached-tests", nargs="*", default=None, metavar="FILE",
+        help="test files run against a mutant whose line the mapping saw no test reach (a line run only in a worker process the tests start)",
+    )
     args = parser.parse_args(argv)
     try:
-        result = run(repo, args.base, args.item, budget=args.budget)
+        result = run(repo, args.base, args.item, budget=args.budget, unreached_tests=args.unreached_tests)
     except MutateError as exc:
         print(exc)
         return 1

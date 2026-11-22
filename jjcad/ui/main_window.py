@@ -1491,6 +1491,9 @@ class MainWindow(QMainWindow):
             return
         self.save_layout()  # while the docks still exist
         self.close_popups()
+        jobs = getattr(getattr(self, "session", None), "jobs", None)
+        if jobs is not None:  # no worker is left reading for a window that has gone (item E11)
+            jobs.cancel_all()
         # Regions release what they hold (the viewer its OpenGL view) while
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.

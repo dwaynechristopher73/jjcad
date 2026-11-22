@@ -172,8 +172,8 @@ def test_job_runs_in_the_background(box_step, monkeypatch):
     monkeypatch.setenv("JJCAD_STEP_WORKER_SLOW_S", "1.5")
     job = StepImport(box_step).start()
     assert not job.done  # the caller got control back while the worker runs
-    assert job.wait(30) and job.error is None
-    assert [b.id for b in job.result.bodies] == ["Body1"]
+    assert job.wait(30)
+    assert [b.id for b in job.finish().bodies] == ["Body1"]
 
 
 def test_job_cancel_stops_the_worker_quickly(box_step, monkeypatch):
@@ -190,8 +190,9 @@ def test_job_cancel_stops_the_worker_quickly(box_step, monkeypatch):
     assert job.wait(30) and job.cancelled
     assert time.perf_counter() - started < 15
     assert job.job.process.poll() is not None  # the worker process has ended
-    assert isinstance(job.error, importers.StepImportCancelled) and str(job.error) == f"Import of {box_step.name} cancelled"
-    assert job.result is None
+    with pytest.raises(importers.StepImportCancelled) as info:
+        job.finish()
+    assert str(info.value) == f"Import of {box_step.name} cancelled"
 
 
 def test_uppercase_step_suffix_counts_as_step():

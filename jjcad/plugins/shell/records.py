@@ -107,7 +107,7 @@ JOB = _object(
 )
 JOBS_LIST_RESULT = _object({"jobs": {"type": "array", "items": JOB, "description": "The session's jobs, oldest first: the running ones and the last fifty that ended."}}, ["jobs"])
 JOBS_CANCEL_PARAMS = _object({"job": {**_TEXT, "description": "The id of the job to stop (jobs.list names them); every running job when left out."}}, [])
-JOBS_CANCEL_RESULT = _object({"cancelled": {"type": "array", "items": _TEXT, "description": "The ids of the jobs told to stop; each ends as cancelled within a second."}}, ["cancelled"])
+JOBS_CANCEL_RESULT = _object({"cancelled": {"type": "array", "items": _TEXT, "description": "The ids of the jobs told to stop; each ends as cancelled within a second (one whose work had just finished ends as done)."}}, ["cancelled"])
 
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own

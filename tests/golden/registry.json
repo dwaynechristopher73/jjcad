@@ -1133,7 +1133,7 @@
     "additionalProperties": false,
     "properties": {
      "cancelled": {
-      "description": "The ids of the jobs told to stop; each ends as cancelled within a second.",
+      "description": "The ids of the jobs told to stop; each ends as cancelled within a second (one whose work had just finished ends as done).",
       "items": {
        "type": "string"
       },

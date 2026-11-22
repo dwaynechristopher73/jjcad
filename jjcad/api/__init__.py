@@ -612,7 +612,10 @@ Version history:
            JSON-lines contract ``jjcad.job/1``). The commands ``jobs.list``
            and ``jobs.cancel``; the codes ``job.cancelled``, ``job.failed``,
            ``job.timed_out``, ``job.unknown`` and ``job.worker_crashed``.
-           The STEP import is the first kind, ``import.step``.
+           The STEP import is the first kind, ``import.step``; a STEP
+           read whose worker crashed or ran past its time limit now
+           carries ``job.worker_crashed`` or ``job.timed_out`` (each was
+           ``import.step.failed``), its sentence unchanged.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

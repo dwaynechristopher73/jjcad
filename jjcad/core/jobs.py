@@ -24,11 +24,23 @@ standard output, where ``done`` or ``error`` is its last line. Whatever else a l
 standard error: ``worker_main`` moves the channel to a handle of its own before any work runs, and a line that is not
 a message of this contract is ignored by the parent (and logged).
 
-A cancel ends the job within a second: the worker is told, given ``CANCEL_GRACE_S`` to stop by itself, and killed if
-it has not (a worker inside one long call of the geometry kernel cannot read its input). A worker that ends without
-``done`` or ``error`` (a crash inside the kernel, a kill from outside) gives the error ``job.worker_crashed``; one
-that runs past the job's time limit is stopped and gives ``job.timed_out``. The job's state changes once, after its
-worker has gone, so a job that is ``done`` holds no process.
+A cancel ends the job within a second: the worker is told, given ``CANCEL_GRACE_S`` to stop by itself (it then leaves
+with ``CANCEL_EXIT``), and killed if it has not (a worker inside one long call of the geometry kernel cannot read its
+input). A worker that ends without ``done`` or ``error`` (a crash inside the kernel, a kill from outside) gives the
+error ``job.worker_crashed``; one that runs past the job's time limit is stopped and gives ``job.timed_out``.
+
+No worker outlives the app. Every worker joins one Windows job object this process holds, set to end its processes
+when its last handle closes: Windows closes the handle when this process ends in any way, a crash included, so a
+worker inside a long kernel call, which cannot notice its input closing, ends with it. A worker that can notice (its
+input closed: the parent has gone) leaves by itself with ``ORPHAN_EXIT``; a window's close cancels its session's
+running jobs (``Jobs.cancel_all``).
+
+``after`` is the part of a job's work done in this process once the worker has answered ``done`` (a STEP read's
+bodies loaded and named): it runs on the job's own thread as ``after(job, report)`` and what it returns is the job's
+``outcome``. It is the same job to ``jobs.list`` and ``jobs.cancel``: the job stays ``running`` with ``after``'s own
+figures, and a cancel is its to honour (``job.cancel_requested``, read between its pieces; ``JobCancelled`` raised).
+An exception it raises is the job's error, kept as ``job.exception``. ``cleanup`` runs last on every path, before the
+job's one change of state, which comes after its worker has gone: a job that has ended holds no process.
 
 The kinds are a table of ``kind -> "module:function"``; the function is called in the worker as ``run(params,
 report)`` with ``report(fraction, message)`` for its progress, returns the result (a JSON-ready dict) or raises: an
@@ -59,6 +71,8 @@ RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
 STATES = (RUNNING, DONE, FAILED, CANCELLED)
 CANCEL_GRACE_S = 0.3  # what a worker told to cancel gets to stop by itself before it is killed
 EXIT_GRACE_S = 5.0  # what a worker that said done or error gets to leave before it is killed
+CANCEL_EXIT = 4  # a worker that heard its cancel leaves with this (a killed one's code is Windows' 1)
+ORPHAN_EXIT = 5  # a worker whose input closed with no cancel: the parent has gone
 KEPT = 50  # finished jobs a session's list keeps, the newest
 
 # kind -> "module:function", the function run in the worker (see the module)
@@ -73,6 +87,12 @@ class JobError(RuntimeError):
     """A job could not be started, found or finished; the message is for the user."""
 
     code = "job.failed"
+
+
+class JobCancelled(JobError):
+    """What a job's ``after`` raises once it has seen ``cancel_requested``: the job ends as cancelled."""
+
+    code = "job.cancelled"
 
 
 def describe_exit(code: int | None) -> str:
@@ -115,6 +135,83 @@ def _error(data: object) -> CommandError:
     return CommandError(INTERNAL, INTERNAL_SENTENCE, detail=f"the worker's error did not read: {data!r}")
 
 
+# -- the workers' tie to this process (Windows) -------------------------------------------------------------------------
+_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+_EXTENDED_LIMIT_INFORMATION = 9
+_tie_lock = threading.Lock()
+_tie: int | None = None  # the job object's handle, held for this process's life; 0 when Windows gave none
+
+
+def _tie_handle() -> int:
+    """This process's job object for its workers, made at the first worker: ends them when its last handle closes."""
+    global _tie
+    with _tie_lock:
+        if _tie is None:
+            import ctypes
+            from ctypes import wintypes
+
+            class Basic(ctypes.Structure):
+                _fields_ = [
+                    ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
+                    ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
+                    ("LimitFlags", wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t),
+                    ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t),
+                    ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD),
+                ]
+
+            class Extended(ctypes.Structure):
+                _fields_ = [
+                    ("BasicLimitInformation", Basic),
+                    ("IoInfo", ctypes.c_ulonglong * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t),
+                ]
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+            kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+            kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+            kernel32.SetInformationJobObject.restype = wintypes.BOOL
+            handle = kernel32.CreateJobObjectW(None, None)
+            limits = Extended()
+            limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if not handle or not kernel32.SetInformationJobObject(handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)):
+                log.warning(
+                    "no job object for the workers (Windows error %s): a worker inside a long kernel call may outlive a crash of the app",
+                    ctypes.get_last_error(),
+                )
+                handle = 0
+            _tie = int(handle or 0)
+        return _tie
+
+
+def tie_to_this_process(proc: subprocess.Popen[str]) -> bool:
+    """``proc`` made to end when this process does, however it ends (the module's note); True when it is tied. Other
+    systems than Windows have no such tie here (JJ CAD's platform is Windows; a worker there still ends when its
+    input closes)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    handle = _tie_handle()
+    if not handle:
+        return False
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    tied = bool(kernel32.AssignProcessToJobObject(handle, int(proc._handle)))  # type: ignore[attr-defined]  # Popen's own process handle
+    if not tied:
+        log.warning("the worker %s could not join the app's job object (Windows error %s)", proc.pid, ctypes.get_last_error())
+    return tied
+
+
 class Job:
     """One piece of work in a worker process: see the module. ``start()`` returns at once; ``snapshot()`` is what a
     window or ``jobs.list`` reads; ``wait()`` blocks until the job has ended."""
@@ -128,6 +225,8 @@ class Job:
         timeout: float | None = None,
         command: list[str] | None = None,
         cwd: str | os.PathLike[str] | None = None,
+        after: Callable[[Job, Report], Any] | None = None,
+        cleanup: Callable[[], None] | None = None,
     ) -> None:
         self.id = job_id
         self.kind = kind
@@ -138,12 +237,18 @@ class Job:
         self.state = RUNNING
         self.progress: float | None = None
         self.message = ""
-        self.result: dict[str, Any] | None = None
+        self.result: dict[str, Any] | None = None  # the worker's answer
+        self.outcome: Any = None  # what ``after`` made of it
         self.error: CommandError | None = None
+        self.exception: BaseException | None = None  # what ``after`` raised, for a caller with words of its own
         self.exit_code: int | None = None
         self.seconds = 0.0
         self.process: subprocess.Popen[str] | None = None
+        self._after = after
+        self._cleanup = cleanup
         self._lock = threading.Lock()
+        self._send_lock = threading.Lock()
+        self._start_sent = threading.Event()
         self._ended = threading.Event()
         self._cancel = threading.Event()
         self._timed_out = False
@@ -172,6 +277,11 @@ class Job:
         stopper.start()
 
     @property
+    def cancel_requested(self) -> bool:
+        """True once the job was told to stop: what ``after`` reads between its pieces."""
+        return self._cancel.is_set()
+
+    @property
     def done(self) -> bool:
         """True once the job has ended, whichever way."""
         return self._ended.is_set()
@@ -197,17 +307,19 @@ class Job:
 
     # -- the threads ---------------------------------------------------------------------------------------------
     def _send(self, proc: subprocess.Popen[str], message: dict[str, Any]) -> None:
-        try:
-            if proc.stdin is not None and not proc.stdin.closed:
-                proc.stdin.write(json.dumps(message) + "\n")
-                proc.stdin.flush()
-        except (OSError, ValueError):  # the worker has gone: its end says how
-            pass
+        with self._send_lock:  # the start and a cancel come from two threads: one line at a time
+            try:
+                if proc.stdin is not None and not proc.stdin.closed:
+                    proc.stdin.write(json.dumps(message) + "\n")
+                    proc.stdin.flush()
+            except (OSError, ValueError):  # the worker has gone: its end says how
+                pass
 
     def _stop(self, grace: float) -> None:
-        """Tell the worker to stop, wait ``grace`` seconds for it, then kill it."""
-        while self.process is None and not self._ended.is_set():  # a cancel before the worker is up waits for it
-            time.sleep(0.01)
+        """Tell the worker to stop, wait ``grace`` seconds for it, then kill it. A cancel that comes before the worker
+        is up waits for it and for its ``start``: ``cancel`` is never a worker's first line."""
+        while not self._start_sent.is_set() and not self._ended.is_set():
+            time.sleep(0.005)
         proc = self.process
         if proc is None:
             return
@@ -224,13 +336,21 @@ class Job:
             if text:
                 self._stderr_tail = text
 
+    def _report(self, fraction: float | None, message: str) -> None:
+        """A progress figure and its stage, from the worker's line or from ``after``."""
+        with self._lock:
+            self.progress = min(1.0, max(0.0, float(fraction))) if isinstance(fraction, (int, float)) and not isinstance(fraction, bool) else None
+            self.message = str(message)
+
     def _run(self) -> None:
         timer: threading.Timer | None = None
+        proc: subprocess.Popen[str] | None = None
         try:
             log.info("job %s (%s): %s", self.id, self.kind, " ".join(self.command))
             proc = subprocess.Popen(
                 self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=self.cwd
             )
+            tie_to_this_process(proc)
             self.process = proc
             drain = threading.Thread(target=self._drain, args=(proc.stderr,), name=f"job-{self.id}-stderr", daemon=True)
             self._threads.append(drain)
@@ -240,6 +360,7 @@ class Job:
                 timer.daemon = True
                 timer.start()
             self._send(proc, {"type": "start", "contract": CONTRACT, "job": self.id, "kind": self.kind, "params": self.params})
+            self._start_sent.set()
             assert proc.stdout is not None
             for line in proc.stdout:
                 self._take(line)
@@ -252,19 +373,40 @@ class Job:
                 proc.wait()
             drain.join(2)
             self.exit_code = proc.returncode
+            if timer is not None:
+                timer.cancel()  # the limit is the worker's: what is done here afterwards is counted and can be cancelled
             self._finish()
         except Exception as exc:  # noqa: BLE001 - a job always ends with an answer
             log.exception("job %s (%s) failed in the parent", self.id, self.kind)
+            self._kill(proc)  # a job that has ended holds no process
+            self._tidy()
             self._end(FAILED, error=error_of(exc))
         finally:
+            self._start_sent.set()
             if timer is not None:
                 timer.cancel()
-            for stream in (self.process.stdin, self.process.stdout, self.process.stderr) if self.process is not None else ():
+            for stream in (proc.stdin, proc.stdout, proc.stderr) if proc is not None else ():
                 try:
                     if stream is not None:
                         stream.close()
                 except OSError:
                     pass
+
+    @staticmethod
+    def _kill(proc: subprocess.Popen[str] | None) -> None:
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+            try:
+                proc.wait(EXIT_GRACE_S)
+            except subprocess.TimeoutExpired:  # pragma: no cover - a kill that does not land
+                log.warning("the worker %s did not stop after its kill", proc.pid)
+
+    def _tidy(self) -> None:
+        if self._cleanup is not None:
+            try:
+                self._cleanup()
+            except Exception:  # noqa: BLE001 - what is left behind is logged, the job's end stands
+                log.exception("job %s (%s): its cleanup failed", self.id, self.kind)
 
     def _time_out(self) -> None:
         if not self._ended.is_set() and self._last is None:
@@ -280,36 +422,47 @@ class Job:
             return
         kind = message["type"]
         if kind == "progress":
-            fraction = message.get("fraction")
-            with self._lock:
-                self.progress = min(1.0, max(0.0, float(fraction))) if isinstance(fraction, (int, float)) and not isinstance(fraction, bool) else None
-                self.message = str(message.get("message", ""))
+            self._report(message.get("fraction"), str(message.get("message", "")))
         elif kind in ("done", "error"):
             self._last = message
 
     def _finish(self) -> None:
-        """The worker has gone: the job's one change of state."""
+        """The worker has gone: ``after`` where it answered ``done``, the cleanup, then the job's one change of state."""
         last = self._last
-        if self._cancel.is_set() and not (last is not None and last["type"] == "done"):
-            self._end(CANCELLED, error=CommandError("job.cancelled", f"The {self.kind} job was cancelled."))
-        elif last is not None and last["type"] == "done":
-            result = last.get("result")
-            self._end(DONE, result=result if isinstance(result, dict) else {})
+        answered = last is not None and last["type"] == "done"
+        state, result, error = FAILED, None, None
+        if answered:
+            assert last is not None
+            given = last.get("result")
+            state, result = DONE, given if isinstance(given, dict) else {}
+            if self._after is not None:
+                self.result = result
+                try:
+                    self.outcome = self._after(self, self._report)
+                except JobCancelled:
+                    state = CANCELLED
+                except Exception as exc:  # noqa: BLE001 - whatever the work here raised is the job's error
+                    if error_of(exc).code == INTERNAL:
+                        log.exception("job %s (%s): its work after the worker failed", self.id, self.kind)
+                    state, error, self.exception = FAILED, error_of(exc), exc
+        elif self._cancel.is_set():
+            state = CANCELLED
         elif last is not None:
-            self._end(FAILED, error=_error(last.get("error")))
+            error = _error(last.get("error"))
         elif self._timed_out:
-            self._end(FAILED, error=CommandError("job.timed_out", f"The {self.kind} job did not finish within its time limit and was stopped."))
+            error = CommandError("job.timed_out", f"The {self.kind} job did not finish within its time limit and was stopped.")
         else:
             words = describe_exit(self.exit_code)
             log.warning("job %s (%s): the worker %s: %s", self.id, self.kind, words, self._stderr_tail or "no output")
-            self._end(
-                FAILED,
-                error=CommandError(
-                    "job.worker_crashed",
-                    f"The {self.kind} job stopped: its worker {words}. JJ CAD itself was not affected.",
-                    detail=self._stderr_tail,
-                ),
+            error = CommandError(
+                "job.worker_crashed", f"The {self.kind} job stopped: its worker {words}. JJ CAD itself was not affected.", detail=self._stderr_tail
             )
+        if state == CANCELLED:
+            result, error = None, CommandError("job.cancelled", f"The {self.kind} job was cancelled.")
+        elif state == FAILED:
+            result = None
+        self._tidy()
+        self._end(state, result=result, error=error)
 
     def _end(self, state: str, result: dict[str, Any] | None = None, error: CommandError | None = None) -> None:
         with self._lock:
@@ -329,7 +482,8 @@ class Jobs:
         self._lock = threading.Lock()
 
     def start(self, kind: str, params: dict[str, Any] | None = None, **options: Any) -> Job:
-        """A new job of ``kind`` started with ``params``; ``options`` are ``Job``'s (``timeout``, ``command``, ``cwd``)."""
+        """A new job of ``kind`` started with ``params``; ``options`` are ``Job``'s (``timeout``, ``command``, ``cwd``,
+        ``after``, ``cleanup``)."""
         if kind not in KINDS and "command" not in options:
             raise coded(JobError(f"There is no kind of job called {kind}: {', '.join(sorted(KINDS))}."), "job.unknown")
         with self._lock:
@@ -362,7 +516,7 @@ class Jobs:
         return [job.id for job in jobs]
 
     def cancel_all(self, wait: float = 2.0) -> None:
-        """Stop every running job and wait for each (a session's end)."""
+        """Stop every running job and wait for each (a window's close, a session's end)."""
         jobs = self.running()
         for job in jobs:
             job.cancel()
@@ -378,7 +532,8 @@ def _runner(kind: str) -> Callable[[dict[str, Any], Report], dict[str, Any]]:
 
 def worker_main(argv: list[str]) -> int:
     """``python -m jjcad --job <kind>``: read ``start``, run the kind's function, answer ``done`` or ``error``. A
-    ``cancel``, or the parent's end of the input closing, ends this process at once."""
+    ``cancel`` ends this process at once with ``CANCEL_EXIT``; its input closing with none is the parent gone, and
+    ends it with ``ORPHAN_EXIT``."""
     if len(argv) != 1 or argv[0] not in KINDS:
         print(f"usage: python -m jjcad {JOB_FLAG} <kind>; the kinds: {', '.join(sorted(KINDS))}", file=sys.stderr)
         return 2
@@ -405,8 +560,8 @@ def worker_main(argv: list[str]) -> int:
         for line in stdin:
             message = _message(line)
             if message is not None and message["type"] == "cancel":
-                break
-        os._exit(1)  # a cancel, or the parent has gone: nothing is left to answer
+                os._exit(CANCEL_EXIT)  # nothing is left to answer
+        os._exit(ORPHAN_EXIT)  # the input closed: the parent has gone
 
     threading.Thread(target=watch, name="job-input", daemon=True).start()
 
