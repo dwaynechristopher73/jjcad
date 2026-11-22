@@ -21,6 +21,7 @@ import pytest
 
 from jjcad.core.commands import SetModelParameterExpression, SetParameterExpression
 from jjcad.core.expressions import ExpressionError
+from jjcad.core.sketch.dimensions import solver_angle
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.orientation import FINEST_STEP, FLIP_WORDS, MOST_SOLVES, changing, follow, put_back, signature, sides, size_of, snapshot, turned
@@ -372,7 +373,7 @@ def every_side(m: float = 1.0) -> Sketch:
     s.add_dimension("distance", ["L1", "L4"], 50.0, dimension_id="d2")  # a line's side of a line, read at its start
     s.add_circle(p(20, -40), 5.0)  # C1
     s.add_point(p(20, -60))  # P2
-    s.add_dimension("distance", ["P2", "C1"], 15.0, dimension_id="d3")  # a point outside a circle's edge
+    s.add_dimension("distance", ["C1", "P2"], 15.0, dimension_id="d3")  # a point outside a circle's edge, the circle named first
     s.add_dimension("distance", ["L1", "C1"], 35.0, dimension_id="d4")  # a circle's centre's side of a line, and its edge
     s.add_circle(p(100, 40), 10.0)  # C2
     s.add_circle(p(130, 40), 5.0)  # C3
@@ -396,7 +397,10 @@ def every_side(m: float = 1.0) -> Sketch:
     s.add_dimension("distance", ["P8", "L1.end"], 63.25, dimension_id="d7")
     s.add_circle(p(200, -40), 10.0)  # C7
     s.add_line(p(170, -40), p(195, -40 + 10 * math.sin(2 * math.pi / 3)))  # L7, from a point to the circle (the same)
-    s.add_constraint("coincident", ["L7.end", "C7"])
+    s.add_constraint("coincident", ["C7", "L7.end"])  # the circle named first: both orders are read
+    s.add_line(p(110, -20), p(115, -30))  # L8
+    s.add_line(p(130, -20), p(125, -30))  # L9, its mirror about L6: each line's points read
+    s.add_constraint("symmetric", ["L8", "L9", "L6"])
     return s
 
 
@@ -406,6 +410,7 @@ TURNED_BY_A_MIRROR = {
     "side:d1": 1, "side:d2": 1, "side:d4": -1,
     "tangent:K4": 1, "symmetric:K7:P6": 1, "symmetric:K7:P7": -1,
     "between:P8": 1, "on:K8": 1,
+    "symmetric:K9:L8.start": 1, "symmetric:K9:L8.end": 1, "symmetric:K9:L9.start": -1, "symmetric:K9:L9.end": -1,
 }  # fmt: skip
 KEPT_BY_A_MIRROR = {"edge:d3": 1, "edge:d4": 1, "edge:d5": 1, "tangent:K5": 1}  # inside or outside
 
@@ -415,7 +420,8 @@ def test_the_signature_reads_every_side_and_a_mirror_turns_each_but_inside_and_o
     bulge, side and loop and keeps every inside or outside (a point off a circle's edge, two tangent circles). Seen
     failing with each part's key misnamed or its branch skipped (the mutation step's survivors, S160)."""
     ids = {c.id: c.type for c in every_side().constraints.values()}
-    assert [ids[k] for k in ("K4", "K5", "K6", "K7", "K8")] == ["tangent", "tangent", "symmetric", "symmetric", "coincident"], ids
+    assert [ids[k] for k in ("K4", "K5", "K6", "K7", "K8", "K9")] == ["tangent", "tangent", "symmetric", "symmetric", "coincident", "symmetric"], ids
+    assert FLIP_WORDS == "the new value would flip the sketch over"  # the SPEC's words (decision 101 c)
     plain, mirrored = sides(signature(every_side())), sides(signature(every_side(-1.0)))
     assert plain == {**TURNED_BY_A_MIRROR, **KEPT_BY_A_MIRROR}, plain
     assert mirrored == {**{k: -v for k, v in TURNED_BY_A_MIRROR.items()}, **KEPT_BY_A_MIRROR}, mirrored
@@ -483,7 +489,7 @@ def test_steps_that_cross_and_cross_again_stop_at_the_most_solves():
     of solves (MOST_SOLVES) and is refused rather than run on (seen failing with that refusal answering True). A whole
     number of turns lands every sixteenth on the same side, so the steps would see no crossing at all: 40.37."""
     reached, tried, _s = stepped(lambda t: math.cos(2 * math.pi * 40.37 * t))
-    assert not reached and len(tried) == MOST_SOLVES
+    assert not reached and len(tried) == MOST_SOLVES == 400
 
 
 # -- the editor's other solves from the stored geometry --------------------------------------------------------------
@@ -594,11 +600,18 @@ def test_a_dimension_of_another_sketch_that_names_the_edited_one_refuses_the_edi
     editor = SketchEditor(session, feature1)
     session.active_sketch = editor
     before1, before2 = dict(feature1.params), dict(feature2.params)
+    heard: list[str] = []
+    editor.subscribe(lambda event: heard.append(str(editor.message)) if event == "message" else None)
     assert not editor.set_dimension_expression("d5", "340")
     assert str(editor.message) == "d5 cannot be 340: the new value would flip Sketch2 over", editor.message
+    assert heard[-1] == str(editor.message), heard  # the listeners told the whole sentence last
     assert getattr(editor.message, "code", "") == "sketch.dimension.flips"
     assert feature1.params == before1 and feature2.params == before2 and session.pushed == []
     assert not session.document.sketches["Sketch2"].report.flipped
+    editor.sketch.dimensions["d5"].expr, editor.sketch.dimensions["d5"].value = "340", 340.0  # the commit's own refusal
+    refused = editor.commit("Set d5", structural=False)
+    assert refused.status == "failed" and refused.flipped and refused.message == "the new value would flip Sketch2 over"
+    assert feature1.params == before1 and feature2.params == before2 and session.pushed == []
 
 
 def test_an_angle_reads_as_the_turn_nearest_its_value_across_the_seam():
@@ -674,3 +687,78 @@ def test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece(
     with OUTPUT.open("a", encoding="utf-8") as handle:
         handle.write(words + "\n")
     assert added <= limit, words
+
+
+# -- the mutation step's second run (S162) ---------------------------------------------------------------------------
+
+
+def test_each_closed_loop_is_read_once_with_its_area():
+    """A D (a line and an arc, two curves), a square walked with one line backwards, the two loops' curves listed in
+    turn, a point and a free line ahead of them and an open chain beside: each loop read once, with its area."""
+    s = Sketch()
+    s.add_point((-20.0, 0.0))  # P1: no ends, passed by
+    s.add_line((-20.0, 50.0), (-10.0, 50.0))  # L1: free, passed by
+    s.add_line((0.0, 10.0), (20.0, 10.0))  # L2: the D's chord
+    s.add_line((40.0, 10.0), (60.0, 10.0))  # L3: the square's bottom
+    s.add_arc((10.0, 10.0), 10.0, 0.0, math.pi)  # A1: the D's arc, over its chord
+    s.add_line((60.0, 30.0), (60.0, 10.0))  # L4: the square's right side, drawn downwards
+    s.add_line((60.0, 30.0), (40.0, 30.0))  # L5
+    s.add_line((40.0, 30.0), (40.0, 10.0))  # L6
+    for a, b in (
+        ("L2.end", "A1.start"),
+        ("A1.end", "L2.start"),
+        ("L3.end", "L4.end"),
+        ("L4.start", "L5.start"),
+        ("L5.end", "L6.start"),
+        ("L6.end", "L3.start"),
+    ):
+        s.add_constraint("coincident", [a, b])
+    s.add_line((0.0, -20.0), (10.0, -20.0))  # L7: an open chain, L7 joined at both ends but going nowhere
+    s.add_line((-10.0, -30.0), (0.0, -20.0))  # L8
+    s.add_line((10.0, -20.0), (20.0, -30.0))  # L9
+    s.add_line((20.0, -30.0), (30.0, -20.0))  # L10: the chain goes on one more curve before its free end
+    s.add_constraint("coincident", ["L8.end", "L7.start"])
+    s.add_constraint("coincident", ["L7.end", "L9.start"])
+    s.add_constraint("coincident", ["L9.end", "L10.start"])
+    loops = {k: v * size_of(s) ** 2 for k, v in signature(s).items() if k.startswith("loop:")}
+    assert loops.keys() == {"loop:L2", "loop:L3"}, loops
+    assert loops["loop:L2"] == pytest.approx(math.pi * 100.0 / 2.0) and loops["loop:L3"] == pytest.approx(400.0)
+
+
+def test_a_measure_within_zero_has_no_side_and_the_size_spans_every_point():
+    assert sides({"flat": 0.0, "nearly": 9e-7, "below": -2.0, "above": 3.0}) == {"flat": 0, "nearly": 0, "below": -1, "above": 1}
+    s = Sketch()
+    s.add_line((10.0, 20.0), (110.0, 20.0))
+    s.add_circle((60.0, 0.0), 5.0)
+    assert size_of(s) == pytest.approx(math.hypot(100.0, 25.0))  # the line's span in X; from the circle's foot to the line in Y
+
+
+@pytest.mark.parametrize("quadrant", [0, 1, 2, 3])
+def test_an_angle_in_each_quadrant_reads_the_value_its_geometry_holds(quadrant):
+    s = Sketch()
+    s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_dimension("angle", ["L1", "L2"], 30.0, dimension_id="d1", quadrant=quadrant)
+    raw = math.radians(solver_angle(30.0, quadrant))
+    s.entities["L2"].end = (10.0 * math.cos(raw), 10.0 * math.sin(raw))
+    assert changing(s) == {}, quadrant
+
+
+def test_a_solve_not_asked_to_keep_the_sides_turns_the_triangle_over_as_before():
+    """A structural edit's solve is not stepped (S159 (4)): asked without ``keep_sides``, the triangle's return is the
+    plain solve's, mirrored as the audit found it."""
+    s = triangle()
+    report = solve_sketch(s)
+    s.dimensions["d1"].value = 72.70
+    report = solve_sketch(s, previous=report, keep_sides=True)
+    start = sides(signature(s))
+    s.dimensions["d1"].value = 14.88
+    assert solve_sketch(s, previous=report).ok and turned(start, signature(s))
+
+
+def test_the_refusal_keeps_the_last_reports_freedoms_and_flags():
+    s = four_bar()
+    report = solve_sketch(s)
+    s.dimensions["d1"].value = 340.0
+    refused = solve_sketch(s, previous=report, keep_sides=True)
+    assert refused.flipped and refused.dof == report.dof == 0 and refused.constrained == report.constrained
