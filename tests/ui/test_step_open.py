@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import shutil
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtWidgets import QFileDialog, QLabel, QToolButton
 
 from jjcad.plugins.shell import file_commands
@@ -68,7 +68,7 @@ def test_window_responds_while_the_worker_reads(canvas, window, session, qtbot, 
     monkeypatch.setenv("JJCAD_STEP_WORKER_SLOW_S", "4")
     session.run("file.open", str(INCH_BOX))
     assert file_commands.import_running(session)
-    assert window.statusBar().currentMessage() == "Reading inch_box.step..."
+    assert window.statusBar().currentMessage() == "Reading inch_box.step..."  # until the worker has said its first stage
     navbar = window.region("navbar")
     # real clicks and a wheel while the import runs
     qtbot.mouseClick(navbar.buttons["view.orbit"], Qt.MouseButton.LeftButton)
@@ -121,14 +121,14 @@ def test_cancel_button_stops_a_long_read(canvas, window, session, qtbot, monkeyp
     shown: list[str] = []
     monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda *args: shown.append(args[2]))
     session.run("file.open", str(INCH_BOX))
-    job = file_commands._jobs[id(session)][0]
+    read = file_commands._jobs[id(session)][0]
     button = window.findChild(QToolButton, "status_button:import_cancel")
     assert button is not None and button.isVisible() and button.text() == "Cancel"
     assert window.statusBar().currentMessage() == "Reading inch_box.step..."
-    qtbot.waitUntil(lambda: job.process is not None, timeout=20000)
+    qtbot.waitUntil(lambda: read.job.process is not None, timeout=20000)
     qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
     _wait_import(session, qtbot)
-    assert job.cancelled and job.process.poll() is not None  # the worker is gone
+    assert read.cancelled and read.job.process.poll() is not None  # the worker is gone
     assert window.statusBar().currentMessage() == "Import of inch_box.step cancelled"
     assert window.findChild(QToolButton, "status_button:import_cancel") is None
     assert shown == []  # no error box for a cancel
@@ -169,3 +169,114 @@ def test_open_button_uses_the_combined_filter(window, session, qtbot, monkeypatc
     qtbot.mouseClick(window.region("app_bar").panels.button("file.open"), Qt.MouseButton.LeftButton)
     assert len(calls) == 1
     assert "*.step" in calls[0][3] and "*.jjcad" in calls[0][3]
+
+
+# -- Phase 2.5 item E11: the read is a job; its progress shows in the status bar and the window answers meanwhile ------
+
+
+def _ink(window) -> int:
+    """How far right the words in the status bar's message area reach, in pixels: the last column holding a pixel
+    drawn in the text's colour rather than the bar's; 0 for an empty bar. The area is the bar left of its first
+    permanent widget (the Cancel button while a file is read)."""
+    bar = window.statusBar()
+    right = min((w.x() for w in bar.findChildren(QToolButton) + bar.findChildren(QLabel) if w.isVisible() and w.parent() is bar), default=bar.width())
+    image = bar.grab(QRect(0, 0, max(1, right - 4), bar.height())).toImage()
+    ground = image.pixelColor(image.width() - 1, image.height() // 2).lightness()
+    columns = [x for x in range(image.width()) if any(abs(image.pixelColor(x, y).lightness() - ground) > 60 for y in range(image.height()))]
+    return max(columns, default=0)
+
+
+def test_the_status_bar_shows_the_read_s_stage_and_says_where_there_is_no_figure(canvas, window, session, qtbot, monkeypatch):
+    """Confirm row U125: while a STEP file is read the status bar names the stage the worker is at; for a stage the
+    geometry kernel gives no figure for it says so, in words on the screen (the bar's own pixels), and Cancel is beside it."""
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")  # the read stands at its first stage
+    window.statusBar().clearMessage()
+    qtbot.waitUntil(lambda: _ink(window) == 0, timeout=1000)  # an empty bar holds no ink
+    session.run("file.open", str(INCH_BOX))
+    wanted = "Reading inch_box.step: reading the file (no progress figure for this stage)"
+    qtbot.waitUntil(lambda: window.statusBar().currentMessage() == wanted, timeout=30000)
+    # the whole sentence is drawn, not only held: its ink reaches as far as the sentence is long in the bar's font, which
+    # the first words alone ("Reading inch_box.step...") do not
+    whole, first = (window.statusBar().fontMetrics().horizontalAdvance(text) for text in (wanted, "Reading inch_box.step..."))
+    qtbot.waitUntil(lambda: _ink(window) >= 0.9 * whole, timeout=1000)
+    print(f"\nthe readout's ink reaches {_ink(window)} px; the sentence is {whole} px long, its first words {first} px")
+    assert first < 0.5 * whole
+    button = window.findChild(QToolButton, "status_button:import_cancel")
+    assert button is not None and button.isVisible()
+    assert session.execute("jobs.list", {}).unwrap()["jobs"][0]["message"] == "reading the file"  # the list and the bar agree
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    _wait_import(session, qtbot)
+
+
+def test_the_bar_follows_the_worker_s_stages_to_the_bodies(canvas, window, session, qtbot, tmp_path):
+    """A real read of twelve bodies: every readout the bar showed names a stage in order, a counted stage with its
+    percentage, and the bodies then show."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    from OCP.TopoDS import TopoDS_Compound
+
+    from tests.unit.test_step import write_step
+
+    compound, builder = TopoDS_Compound(), BRep_Builder()
+    builder.MakeCompound(compound)
+    for i in range(12):
+        builder.Add(compound, BRepPrimAPI_MakeBox(gp_Pnt(i * 30.0, 0, 0), 10.0, 10.0, 10.0).Shape())
+    path = write_step(tmp_path / "boxes.step", compound)
+    shown: list[str] = []
+    window.statusBar().messageChanged.connect(shown.append)
+    session.run("file.open", str(path))
+    _wait_import(session, qtbot)
+    assert canvas.scene.body_count() == 12
+    reading = [text for text in shown if text.startswith("Reading boxes.step")]
+    assert reading[0] == "Reading boxes.step..." and len(reading) >= 2, shown
+    order = ["Reading boxes.step...", "reading the file", "translating the shapes", "checking body", "loading body"]
+    places = [next(i for i, stage in enumerate(order) if stage in text) for text in reading]
+    assert places == sorted(places), reading  # the stages only go forward
+    for text in reading[1:]:
+        counted = "checking body" in text or "loading body" in text
+        assert text.endswith("%)") if counted else text.endswith("(no progress figure for this stage)"), text
+    assert shown[-1].startswith("boxes.step: 12 bodies in") and shown[-1].endswith("(view only)")
+
+
+def test_the_window_answers_a_viewcube_click_within_a_second_while_a_file_is_read(canvas, window, session, qtbot, monkeypatch):
+    """ROADMAP's pass criterion: a real click on the ViewCube while the import runs turns the view, on the screen,
+    within one second of the click. The click is set for 0.3 s after Open is run and timed from then: a read that held
+    the window's thread would keep the click waiting until it ended, four seconds on."""
+    import time
+
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+
+    from tests.ui.conftest import add_box, discard_changes
+    from tests.ui.test_viewer import find_viewcube_pixel
+
+    add_box(session)
+    discard_changes(window)
+    session.run("view.iso")
+    cube = canvas.scene.decoration("viewcube")
+    cube.set_duration(0.0)  # no animation in tests
+    pixel = find_viewcube_pixel(canvas)
+    assert pixel is not None, "ViewCube not detected in the top-right quarter"
+    canvas.repaint()
+    before = canvas.grab().toImage()
+    direction = canvas.scene.camera_direction()
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "slow")
+    monkeypatch.setenv("JJCAD_STEP_WORKER_SLOW_S", "4")
+    clicked: list[float] = []
+
+    def click() -> None:
+        clicked.append(time.perf_counter())
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, logical_point(canvas, *pixel))
+
+    QTimer.singleShot(300, click)
+    due = time.perf_counter() + 0.3
+    session.run("file.open", str(INCH_BOX))
+    qtbot.waitUntil(lambda: bool(clicked) and not cube.animating() and canvas.grab().toImage() != before, timeout=20000)
+    took = time.perf_counter() - due
+    print(f"\nthe ViewCube click was answered on screen {took * 1000:.0f} ms after it was due, the import running")
+    assert took < 1.0, f"the click set for 0.3 s after Open was answered {took:.2f} s after it was due"
+    assert canvas.scene.camera_direction() != pytest.approx(direction)
+    assert file_commands.import_running(session)  # and the file is still being read
+    _wait_import(session, qtbot)
+    assert session.document.view_only and canvas.scene.body_count() == 1

@@ -1,5 +1,5 @@
 {
- "api": "1.34.0",
+ "api": "1.35.0",
  "commands": [
   {
    "category": "Profile",
@@ -1087,6 +1087,158 @@
      "upto",
      "last",
      "file"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-jobs-cancel",
+    "media": "",
+    "one_liner": "Stops a running job, such as the read of a STEP file; nothing it was making is kept.",
+    "shortcut": "",
+    "synonyms": [
+     "stop",
+     "abort"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to stop long work. In the window, the Cancel button beside the progress in the status bar does the same."
+   },
+   "hidden": true,
+   "id": "jobs.cancel",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Cancel Job",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "job": {
+      "description": "The id of the job to stop (jobs.list names them); every running job when left out.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "cancelled": {
+      "description": "The ids of the jobs told to stop; each ends as cancelled within a second.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "cancelled"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-jobs-list",
+    "media": "",
+    "one_liner": "Lists the jobs running in the background, each with its progress, and the last that ended.",
+    "shortcut": "",
+    "synonyms": [
+     "progress",
+     "background",
+     "tasks"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to see how far long work has got. In the window, the status bar shows the same progress."
+   },
+   "hidden": true,
+   "id": "jobs.list",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Running Jobs",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "jobs": {
+      "description": "The session's jobs, oldest first: the running ones and the last fifty that ended.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "error": {
+         "description": "The error object of a job that failed or was cancelled.",
+         "format": "data",
+         "type": "object"
+        },
+        "id": {
+         "description": "The job's id (job1, job2, ...), for jobs.cancel.",
+         "type": "string"
+        },
+        "kind": {
+         "description": "What the job does: import.step is a STEP file's read.",
+         "type": "string"
+        },
+        "message": {
+         "description": "The stage the worker is at, in words; empty until it has said one.",
+         "type": "string"
+        },
+        "progress": {
+         "description": "How far through its present stage, 0 to 1; left out where the stage gives no figure.",
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        },
+        "seconds": {
+         "description": "How long the job has run, or ran.",
+         "minimum": 0,
+         "type": "number"
+        },
+        "state": {
+         "enum": [
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+         ],
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "kind",
+        "state",
+        "message",
+        "seconds"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "jobs"
     ],
     "type": "object"
    },
@@ -12183,6 +12335,26 @@
   {
    "code": "internal.kernel",
    "meaning": "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen."
+  },
+  {
+   "code": "job.cancelled",
+   "meaning": "A job in a worker process was cancelled before it finished; nothing it was making was kept."
+  },
+  {
+   "code": "job.failed",
+   "meaning": "A job in a worker process could not be started or did not finish; its sentence says why."
+  },
+  {
+   "code": "job.timed_out",
+   "meaning": "A job in a worker process ran past its time limit and was stopped."
+  },
+  {
+   "code": "job.unknown",
+   "meaning": "A job was asked for by an id no job has, or of a kind JJ CAD does not have."
+  },
+  {
+   "code": "job.worker_crashed",
+   "meaning": "A job's worker process ended without an answer (a crash inside it, or a kill from outside); JJ CAD itself was not affected."
   },
   {
    "code": "needs.design",

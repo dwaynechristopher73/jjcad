@@ -31,8 +31,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | Module | Lines | What it is (first docstring line) |
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
-| `jjcad/__main__.py` | 66 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 1113 | JJ CAD public plugin API, version 1.22.0. |
+| `jjcad/__main__.py` | 67 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
+| `jjcad/api/__init__.py` | 1119 | JJ CAD public plugin API, version 1.22.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 191 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -41,12 +41,13 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 726 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 418 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 310 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/errors.py` | 315 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 242 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 386 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/handles.py` | 199 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
-| `jjcad/core/importers.py` | 215 | Importing geometry from outside files, in a subprocess. |
+| `jjcad/core/importers.py` | 209 | Importing geometry from outside files, in a worker process. |
+| `jjcad/core/jobs.py` | 423 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
 | `jjcad/core/journal.py` | 678 | The record of commands (Phase 2.5 item E3b; API 1.23): every committed step of a design as one JSON line, kept in JJ CAD's own folder, read back by ``history.list`` and ``history.diff`` and run again by ``replay``. |
 | `jjcad/core/logging_setup.py` | 123 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 249 | Stable element naming. |
@@ -59,7 +60,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/schema.py` | 170 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
 | `jjcad/core/selection.py` | 118 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 685 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 687 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 487 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 374 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
@@ -104,8 +105,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/kernel/measure.py` | 93 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 95 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
-| `jjcad/kernel/step.py` | 117 | STEP reading (no UI, no subprocess logic here). |
-| `jjcad/kernel/step_worker.py` | 99 | The STEP import worker: a separate process that reads and validates a STEP file and writes the result to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
+| `jjcad/kernel/step.py` | 133 | STEP reading (no UI, no subprocess logic here). |
+| `jjcad/kernel/step_worker.py` | 78 | The STEP import's work, run in a worker process: a STEP file is read and validated and the result written to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
 | `jjcad/kernel/text.py` | 218 | Text outlines from the system fonts through OCCT (Phase 2 chunk 4 item 4; no Qt, no ``core`` imports). |
 | `jjcad/kernel/topo.py` | 112 | Topology helpers over OCP: sub-shape enumeration, adjacency, identity. |
 | `jjcad/kernel/validate.py` | 55 | Shape validation and healing. |
@@ -121,19 +122,19 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/query/__init__.py` | 108 | Built-in query plugin (Phase 2.5 items E7 and E3b): six commands of class ``read`` that answer with data and need no window. A script, a test and the MCP add-on (item E8) run them through ``Session.execute``: |
 | `jjcad/plugins/query/help.py` | 47 | The query plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
 | `jjcad/plugins/query/records.py` | 187 | The typed records of the query plugin's commands (Phase 2.5 items E7 and E3b; API 1.21 and 1.23): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All six are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
-| `jjcad/plugins/shell/__init__.py` | 183 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
+| `jjcad/plugins/shell/__init__.py` | 187 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
 | `jjcad/plugins/shell/app_bar.py` | 70 | Application bar: file and edit buttons on the left, the document title, then the View and Help buttons at the right end (where Fusion keeps its help and profile buttons). |
 | `jjcad/plugins/shell/browser.py` | 271 | Browser tree: the document, its settings, origin, bodies and sketches. |
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 243 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
 | `jjcad/plugins/shell/document_settings.py` | 134 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
-| `jjcad/plugins/shell/file_commands.py` | 502 | File and edit commands for the app bar. Each takes the session. |
-| `jjcad/plugins/shell/help.py` | 125 | The shell plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
+| `jjcad/plugins/shell/file_commands.py` | 545 | File and edit commands for the app bar. Each takes the session. |
+| `jjcad/plugins/shell/help.py` | 137 | The shell plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
 | `jjcad/plugins/shell/panels.py` | 245 | Panel rendering shared by the app bar and the toolbar. |
 | `jjcad/plugins/shell/preference_ops.py` | 36 | JJ CAD's preferences as a typed operation (Phase 2.5 item E5e; API 1.30). |
 | `jjcad/plugins/shell/preferences_dialog.py` | 183 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
-| `jjcad/plugins/shell/records.py` | 141 | The typed records of the shell plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
+| `jjcad/plugins/shell/records.py` | 163 | The typed records of the shell plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
 | `jjcad/plugins/shell/timeline.py` | 117 | Timeline strip: one marker per feature, in history order. |
 | `jjcad/plugins/shell/toolbar.py` | 141 | Toolbar: tabs for the active workspace, each tab a row of panels. |
@@ -211,14 +212,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-180 modules, 57257 lines.
+181 modules, 57764 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
 
 `python -m jjcad` runs `jjcad/__main__.py`; the steps below are in the order the code runs them.
 
-1. **The STEP worker check, before any Qt import** (`jjcad/__main__.py:14-19`). If the arguments hold `--step-worker`, the process is the STEP import worker (section 12), not the app: it runs `jjcad.kernel.step_worker.main` and exits. Dispatching here means a frozen executable (Phase 14) can serve as its own worker (`__main__.py:3-6`).
+1. **The job worker check, before any Qt import** (`jjcad/__main__.py:48-51`). If the arguments hold `--job <kind>`, the process is a job's worker (section 12; the STEP import is the kind `import.step`), not the app: it runs `jjcad.core.jobs.worker_main` and exits (Phase 2.5 item E11). Dispatching here means a frozen executable (Phase 14) can serve as its own worker (`__main__.py:11-15`).
 2. **Logging** (`__main__.py:20-22`; `jjcad/core/logging_setup.py:62`): a rotating log at `<app data>/logs/jjcad.log` (2 MB, five old files, lines 67-69).
 3. **`jjcad.ui.app.run`** (`__main__.py:23-25`) calls `build` (`jjcad/ui/app.py:62-95`), which:
    1. splits the arguments: `--sample`, `--benchmark` and the first file name (lines 70-73);
@@ -401,8 +402,8 @@ All Qt work and all solving run on the main thread. The exceptions:
 
 | What | Kind | Where |
 |---|---|---|
-| The STEP import | a separate process (`python -m jjcad --step-worker`, or the frozen app with that flag), so a malformed file that crashes OCCT's reader cannot take the app down (rule 10) | `jjcad/core/importers.py:1-26`; `jjcad/kernel/step_worker.py` |
-| Waiting for that process | a background thread, `step-import`, so the window keeps painting (`importers.py:173`); the UI polls it with a `QTimer` and shows a Cancel button in the status bar (`jjcad/plugins/shell/file_commands.py:132-172`) | time limit 30 minutes, only to catch a hung worker (`importers.py:21-25`, `50`) |
+| The STEP import | a job in a separate process (`python -m jjcad --job import.step`, or the frozen app with that flag; `jjcad/core/jobs.py`, Phase 2.5 item E11: JSON lines both ways, `start` and `cancel` to the worker, `progress`, `done` and `error` back), so a malformed file that crashes OCCT's reader cannot take the app down (rule 10) and heavy work never runs on the UI thread (rule 12) | `jjcad/core/importers.py:1-28`; `jjcad/kernel/step_worker.py` |
+| Waiting for that process | the job's own threads read the worker's lines, and a thread of the read, `step-import-<job id>`, loads the bodies the worker wrote, so the window keeps painting (`importers.py:103`); the UI polls the read with a `QTimer`, shows its stage and how far through it in the status bar, and a Cancel button beside it (`jjcad/plugins/shell/file_commands.py:186-248`) | time limit 30 minutes, only to catch a hung worker (`importers.py:24-29`, `52`) |
 | Reading a DXF or an SVG | in the app's own process, on the main thread: pure Python parsing (ezdxf; Python's expat through `xml.etree`, which stops an entity bomb and fetches no external entity, S134), never OCCT's reader or checker, so rule 10's worker is not used (the SPEC's X3, approved with decision 158); a DXF's splines pass through OCCT's 2D curve code in `kernel/bspline2d.py`, whose failures come back as a plain `ValueError` (S122); a file that cannot be read is refused in one plain sentence. Hardening against a hostile file (a `use` fan-out cap, expat's amplification limit) is **PLANNED: Phase 2.5** (S134 note 5, S135 note 5) | `jjcad/core/sketch/dxf.py:30-31`; `jjcad/core/sketch/svg.py:26-31` |
 | Saving the layout | a single-shot `QTimer` after a dock change settles | `jjcad/ui/main_window.py:417-420` |
 | The frame-rate readout | a `QTimer` refreshing the label | `jjcad/ui/viewer/widget.py:126` |
@@ -498,7 +499,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 <!-- kb:generated end:dependencies -->
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.34.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.35.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 The stack table in the charter (`docs/research/jjcad-charter.md`, section 4; in `CLAUDE.md` until 2026-10-31) names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `docs/status/phase-2-chunk-5.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).
@@ -520,7 +521,7 @@ From `CLAUDE.md`, "Commands", run from the repo root inside the virtual environm
 | Fast headless tests | `pytest tests/unit tests/golden tests/regen` |
 | Refresh the KB's generated tables | `python tools/kb_gen.py` ([05-scripts-and-tools.md](05-scripts-and-tools.md)) |
 
-Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto-update, Velopack to be confirmed then). Today the app runs from the source tree only. The code already allows for a frozen executable in one place: the STEP worker's launch (`jjcad/core/importers.py:15-19`).
+Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto-update, Velopack to be confirmed then). Today the app runs from the source tree only. The code already allows for a frozen executable in one place: a job worker's launch (`jjcad/core/jobs.py`, `worker_command`).
 
 ## 15. The ten architecture rules and where each lives
 

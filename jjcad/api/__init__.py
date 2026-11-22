@@ -607,6 +607,12 @@ Version history:
            solve); where only the mirror solves, the report is ``failed``
            with ``SolveReport.flipped`` set and nothing is written. The
            code ``sketch.dimension.flips``.
+    1.35.0 Phase 2.5 item E11: heavy work runs as a job in a worker
+           process (``jjcad.core.jobs``: ``Job``, ``Session.jobs``, the
+           JSON-lines contract ``jjcad.job/1``). The commands ``jobs.list``
+           and ``jobs.cancel``; the codes ``job.cancelled``, ``job.failed``,
+           ``job.timed_out``, ``job.unknown`` and ``job.worker_crashed``.
+           The STEP import is the first kind, ``import.step``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -691,7 +697,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.34.0"
+API_VERSION = "1.35.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

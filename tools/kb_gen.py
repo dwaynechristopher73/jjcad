@@ -133,6 +133,9 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "query.diff": ("none: what changed between two snapshots (Phase 2.5 item E7)", "BUILT (JJ CAD addition)"),
     "history.list": ("none: the steps of the record of commands between two points (Phase 2.5 item E3b)", "BUILT (JJ CAD addition)"),
     "history.diff": ("none: the ids changed between two points of the record of commands (Phase 2.5 item E3b)", "BUILT (JJ CAD addition)"),
+    # jobs (Phase 2.5 item E11): the work in worker processes, read and stopped through Session.execute
+    "jobs.list": ("none: the jobs running in worker processes with their progress (Phase 2.5 item E11); Fusion's own display of an import's progress was not read (Confirm row U125)", "BUILT (JJ CAD addition)"),
+    "jobs.cancel": ("none: stops a running job (Phase 2.5 item E11); in the window, the status bar's Cancel beside the progress (Confirm row U125)", "BUILT (JJ CAD addition)"),
     # sketch: entering and leaving
     "sketch.create": ("Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),
     "sketch.finish": ("Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),

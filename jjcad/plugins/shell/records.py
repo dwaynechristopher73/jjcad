@@ -93,6 +93,22 @@ PREFERENCES_RESULT = _object(
     ["values", "problem"],
 )
 
+JOB = _object(
+    {
+        "id": {**_TEXT, "description": "The job's id (job1, job2, ...), for jobs.cancel."},
+        "kind": {**_TEXT, "description": "What the job does: import.step is a STEP file's read."},
+        "state": {"type": "string", "enum": ["running", "done", "failed", "cancelled"]},
+        "progress": {"type": "number", "minimum": 0, "maximum": 1, "description": "How far through its present stage, 0 to 1; left out where the stage gives no figure."},
+        "message": {**_TEXT, "description": "The stage the worker is at, in words; empty until it has said one."},
+        "seconds": {"type": "number", "minimum": 0, "description": "How long the job has run, or ran."},
+        "error": {"type": "object", "format": "data", "description": "The error object of a job that failed or was cancelled."},
+    },
+    ["id", "kind", "state", "message", "seconds"],
+)
+JOBS_LIST_RESULT = _object({"jobs": {"type": "array", "items": JOB, "description": "The session's jobs, oldest first: the running ones and the last fifty that ended."}}, ["jobs"])
+JOBS_CANCEL_PARAMS = _object({"job": {**_TEXT, "description": "The id of the job to stop (jobs.list names them); every running job when left out."}}, [])
+JOBS_CANCEL_RESULT = _object({"cancelled": {"type": "array", "items": _TEXT, "description": "The ids of the jobs told to stop; each ends as cancelled within a second."}}, ["cancelled"])
+
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own
     # item E5e: what the palette, Grid Settings and the Preferences dialog set; JJ CAD's own, no design needed
@@ -109,6 +125,10 @@ RECORDS: dict[str, dict[str, Any]] = {
     "file.open": record("operation", "destructive", params=OPEN_PARAMS, result=OPEN_RESULT, collects="window"),
     "file.save": record("operation", "external", "design", idempotent=True, result=SAVED, collects="window"),
     "file.save_as": record("operation", "external", "design", params=SAVE_AS_PARAMS, result=SAVED, collects="window"),
+    # item E11: a job's work is not the design's until it has ended, so stopping one changes nothing the design,
+    # a file or the window holds: both are of class read
+    "jobs.cancel": record("operation", "read", idempotent=True, params=JOBS_CANCEL_PARAMS, result=JOBS_CANCEL_RESULT),
+    "jobs.list": record("operation", "read", result=JOBS_LIST_RESULT),
     "help.search": record("ui", "read", "window", idempotent=False),
     "help.shortcuts": record("ui", "read", "window"),
     "view.command_line": record("ui", "read", "window", idempotent=False),  # a switch: twice is not once
@@ -135,6 +155,8 @@ _with_examples(RECORDS, {
     "edit.undo": {"start": BOX, "params": {}},
     "edit.redo": {"start": [*BOX, ["edit.undo", {}]], "params": {}},
     "file.new": {"start": [], "params": {}},
+    "jobs.cancel": {"start": [], "params": {}},
+    "jobs.list": {"start": [], "params": {}},
     "file.open": {"start": SAVED, "params": {"path": "{tmp}/example.jjcad"}},
     "file.save": {"start": SAVED, "params": {}},
     "file.save_as": {"start": BOX, "params": {"path": "{tmp}/example.jjcad"}},

@@ -4,7 +4,9 @@ Fixtures: a box written by OCCT's own STEP writer in millimetres and in
 inches, a two-solid file, a garbage file, and ``tests/data/inch_box.step``
 written by hand (``make_step_fixture.py``), not by OCCT, in INCH units.
 Faults are forced in the worker with ``JJCAD_STEP_WORKER_FAULT`` so a crash,
-a hang and a slow read are exercised for real.
+a hang and a slow read are exercised for real. Since Phase 2.5 item E11 the
+worker is a job (``jjcad.core.jobs``; ``tests/unit/test_jobs.py`` holds the
+Job class's own tests, the worker's command line among them).
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from OCP.TopoDS import TopoDS_Compound
 from OCP.gp import gp_Pnt
 
 from jjcad.core import importers
-from jjcad.core.importers import StepImportError, StepImportJob, read_step_validated, worker_command
+from jjcad.core.importers import StepImport, StepImportError, read_step_validated
 from jjcad.core.session import Session
 from jjcad.kernel import step
 from jjcad.kernel.topo import volume
@@ -168,7 +170,7 @@ def test_default_time_limit_is_generous():
 def test_job_runs_in_the_background(box_step, monkeypatch):
     monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "slow")
     monkeypatch.setenv("JJCAD_STEP_WORKER_SLOW_S", "1.5")
-    job = StepImportJob(box_step).start()
+    job = StepImport(box_step).start()
     assert not job.done  # the caller got control back while the worker runs
     assert job.wait(30) and job.error is None
     assert [b.id for b in job.result.bodies] == ["Body1"]
@@ -178,16 +180,16 @@ def test_job_cancel_stops_the_worker_quickly(box_step, monkeypatch):
     """Cancel during a slow read: the job ends as cancelled well before the
     worker would have finished, and the worker process is gone."""
     monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")  # would never finish on its own
-    job = StepImportJob(box_step).start()
+    job = StepImport(box_step).start()
     deadline = time.perf_counter() + 20
-    while job.process is None and time.perf_counter() < deadline:
+    while job.job.process is None and time.perf_counter() < deadline:
         time.sleep(0.05)
-    assert job.process is not None and job.process.poll() is None  # the worker is running
+    assert job.job.process is not None and job.job.process.poll() is None  # the worker is running
     started = time.perf_counter()
     job.cancel()
     assert job.wait(30) and job.cancelled
     assert time.perf_counter() - started < 15
-    assert job.process.poll() is not None  # the worker process has ended
+    assert job.job.process.poll() is not None  # the worker process has ended
     assert isinstance(job.error, importers.StepImportCancelled) and str(job.error) == f"Import of {box_step.name} cancelled"
     assert job.result is None
 
@@ -196,12 +198,6 @@ def test_uppercase_step_suffix_counts_as_step():
     from jjcad.kernel.step import is_step_path
 
     assert is_step_path("PART.STEP") and is_step_path("Part.Stp") and not is_step_path("part.jjcad")
-
-
-def test_worker_command_for_install_and_frozen_app(monkeypatch):
-    assert worker_command("a.step", "out")[:4] == [sys.executable, "-m", "jjcad", "--step-worker"]
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    assert worker_command("a.step", "out") == [sys.executable, "--step-worker", "a.step", "out"]
 
 
 def test_session_opens_step_view_only(box_step, registry, tmp_path):
@@ -217,10 +213,20 @@ def test_session_opens_step_view_only(box_step, registry, tmp_path):
 
 
 def test_entry_point_dispatches_the_worker_flag(box_step, tmp_path):
+    import json
     import subprocess
 
     out = tmp_path / "out"
-    proc = subprocess.run([sys.executable, "-m", "jjcad", "--step-worker", str(box_step), str(out)], capture_output=True, text=True, timeout=120)
-    assert proc.returncode == 0, proc.stderr
-    assert (out / "report.json").is_file() and (out / "bodies" / "1.brep").is_file()
-    assert "QApplication" not in proc.stderr  # no Qt in the worker
+    start = {"type": "start", "contract": "jjcad.job/1", "job": "job1", "kind": "import.step", "params": {"path": str(box_step), "out_dir": str(out)}}
+    proc = subprocess.Popen([sys.executable, "-m", "jjcad", "--job", "import.step"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:  # the worker's input stays open while it works: a closed input is the parent gone (tests/unit/test_jobs.py)
+        proc.stdin.write(json.dumps(start) + "\n")
+        proc.stdin.flush()
+        assert proc.wait(120) == 0
+        stdout, stderr = proc.stdout.read(), proc.stderr.read()
+    finally:
+        proc.kill()
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            stream.close()
+    assert json.loads(stdout.splitlines()[-1])["type"] == "done" and (out / "bodies" / "1.brep").is_file()
+    assert "QApplication" not in stderr  # no Qt in the worker

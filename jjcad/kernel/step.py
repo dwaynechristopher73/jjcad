@@ -11,11 +11,21 @@ This runs in the import worker process (see ``kernel.step_worker``): the
 OCCT reader and checker can crash on a malformed file, so the app never
 calls it in-process (rule 10). Phase 4 reuses it for STEP import into the
 history.
+
+Progress (Phase 2.5 item E11): ``read_step(path, progress)`` calls
+``progress(fraction, message)`` at each stage. OCCT reports a transfer's
+progress through a ``Message_ProgressIndicator`` a caller subclasses, and
+the OCP package binds that class with no constructor and no concrete child
+(measured: ``TypeError: No constructor defined``, no subclass in its 319
+modules), so the two OCCT stages, the file's read and its translation, give
+no figure and say so (``fraction`` None); the check of the bodies, which is
+this module's own loop, counts them.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,6 +41,9 @@ from jjcad.kernel.validate import InvalidGeometryError, validate
 log = logging.getLogger(__name__)
 
 STEP_SUFFIXES = (".step", ".stp")
+READING = "reading the file"  # the stages' words, as the status bar shows them after the file's name
+TRANSLATING = "translating the shapes"
+CHECKING = "checking body {n} of {count}"
 
 
 class StepReadError(RuntimeError):
@@ -75,12 +88,17 @@ def _solids(shape: TopoDS_Shape) -> list[TopoDS_Shape]:
     return [shape]
 
 
-def read_step(path: str | Path) -> StepResult:
+def _silent(fraction: float | None, message: str) -> None:
+    """No one is listening for the progress."""
+
+
+def read_step(path: str | Path, progress: Callable[[float | None, str], None] = _silent) -> StepResult:
     path = Path(path)
     if not path.is_file():
         raise StepReadError(f"{path} does not exist")
     Interface_Static.SetCVal_s("xstep.cascade.unit", "MM")  # internal unit is mm (rule 9)
     reader = STEPControl_Reader()
+    progress(None, READING)  # one OCCT call with no figure (the module's note)
     status = reader.ReadFile(str(path))
     if status != IFSelect_RetDone:
         log.warning("STEP reader could not read %s: status %s", path, status)
@@ -90,24 +108,22 @@ def read_step(path: str | Path) -> StepResult:
         )
     if reader.NbRootsForTransfer() == 0:
         raise StepReadError(f"{path.name} contains no 3D shapes.", detail="no roots for transfer")
+    progress(None, TRANSLATING)  # as the read: OCCT's own progress cannot be heard through OCP
     reader.TransferRoots()
     result = StepResult(unit=Interface_Static.CVal_s("xstep.cascade.unit"))
     stem = path.stem
-    index = 0
-    for i in range(1, reader.NbShapes() + 1):
-        root = reader.Shape(i)
-        if root.IsNull():
+    roots = [reader.Shape(i) for i in range(1, reader.NbShapes() + 1)]
+    solids = [solid for root in roots if not root.IsNull() for solid in _solids(root)]
+    for index, solid in enumerate(solids, start=1):
+        progress((index - 1) / len(solids), CHECKING.format(n=index, count=len(solids)))
+        label = stem if index == 1 else f"{stem}_{index}"
+        try:
+            valid = validate(solid, f"{label} from {path.name}")
+        except InvalidGeometryError as exc:
+            log.warning("Skipping %s: %s", label, exc)
+            result.skipped.append(f"{label}: {exc}")
             continue
-        for solid in _solids(root):
-            index += 1
-            label = stem if index == 1 else f"{stem}_{index}"
-            try:
-                valid = validate(solid, f"{label} from {path.name}")
-            except InvalidGeometryError as exc:
-                log.warning("Skipping %s: %s", label, exc)
-                result.skipped.append(f"{label}: {exc}")
-                continue
-            result.bodies.append(StepBody(valid, label, healed=valid is not solid))
+        result.bodies.append(StepBody(valid, label, healed=valid is not solid))
     if not result.bodies:
         reasons = "; ".join(result.skipped) or "no solids, shells or faces"
         log.warning("STEP file %s has no valid geometry: %s", path, reasons)

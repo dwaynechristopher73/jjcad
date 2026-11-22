@@ -204,6 +204,28 @@ Use it from a script or an AI assistant to read back what was done. Each line na
 - In Fusion: none (a JJ CAD addition).
 - Also found as: journal, history, log.
 
+<a id="cmd-jobs-cancel"></a>
+
+### Cancel Job (`jobs.cancel`)
+
+Stops a running job, such as the read of a STEP file; nothing it was making is kept.
+
+Use it from a script or an AI assistant to stop long work. In the window, the Cancel button beside the progress in the status bar does the same.
+
+- In Fusion: none (a JJ CAD addition).
+- Also found as: stop, abort.
+
+<a id="cmd-jobs-list"></a>
+
+### Running Jobs (`jobs.list`)
+
+Lists the jobs running in the background, each with its progress, and the last that ended.
+
+Use it from a script or an AI assistant to see how far long work has got. In the window, the status bar shows the same progress.
+
+- In Fusion: none (a JJ CAD addition).
+- Also found as: progress, background, tasks.
+
 <a id="cmd-parameters-change"></a>
 
 ### Change Parameters (`parameters.change`)

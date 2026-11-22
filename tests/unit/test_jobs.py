@@ -1,0 +1,355 @@
+"""Heavy work as a job in a worker process (Phase 2.5 item E11; ``jjcad.core.jobs``): the JSON-lines contract against a
+stand-in worker, a cancel, a worker that dies, the time limit, and the STEP import as the first kind, with ``jobs.list``
+and ``jobs.cancel``. The stand-in is a few lines of Python started as the job's worker (``Job(command=...)``); the STEP
+worker is the real one, its faults forced with ``JJCAD_STEP_WORKER_FAULT`` as ``test_step.py`` does."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+
+import pytest
+from OCP.BRep import BRep_Builder
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+from OCP.gp import gp_Pnt
+from OCP.TopoDS import TopoDS_Compound
+
+from jjcad import api
+from jjcad.core import importers, jobs, schema, state
+from jjcad.core.errors import CommandError
+from jjcad.core.plugins import PluginManager
+from jjcad.core.session import Session
+from jjcad.kernel import step
+from tests.unit.test_step import write_step
+
+STAND_IN = r"""
+import json, sys, time
+
+start = json.loads(sys.stdin.readline())
+params = start["params"]
+
+
+def send(**message):
+    sys.stdout.write(json.dumps({**message, "job": start["job"]}) + "\n")
+    sys.stdout.flush()
+
+
+def hold():  # until the parent says cancel: the line it sent is kept for the test to read
+    line = sys.stdin.readline()
+    with open(params["mark"], "w", encoding="utf-8") as mark:
+        mark.write(line)
+    sys.exit(0)
+
+
+print("a library's own words, not a message")
+print(json.dumps({"type": "progress", "job": "another job", "fraction": 0.9, "message": "not this job's"}))
+send(type="progress", fraction=None, message="warming up")
+if params["mode"] == "hold_early":
+    hold()
+send(type="progress", fraction=0.25, message="a quarter")
+if params["mode"] == "hold":
+    hold()
+if params["mode"] == "done":
+    send(type="done", result={"start": start})
+elif params["mode"] == "error":
+    send(type="error", error={"code": "import.step.read", "message": "The file holds nothing.", "detail": "no roots"})
+elif params["mode"] == "bad_error":
+    send(type="error", error={"code": "not.in.the.catalogue", "message": "x"})
+elif params["mode"] == "die":
+    sys.stderr.write("the last words\n")
+    sys.exit(7)
+elif params["mode"] == "deaf":
+    time.sleep(60)
+"""
+
+
+@pytest.fixture
+def stand_in(tmp_path):
+    """Starts the stand-in worker as a job in the given mode."""
+    script = tmp_path / "stand_in.py"
+    script.write_text(STAND_IN, encoding="utf-8")
+    started: list[jobs.Job] = []
+
+    def start(mode: str, **options) -> jobs.Job:
+        job = jobs.Job("job7", "stand.in", {"mode": mode, "mark": str(tmp_path / "cancel.txt")}, command=[sys.executable, str(script)], **options).start()
+        started.append(job)
+        return job
+
+    yield start
+    for job in started:
+        job.cancel()
+        job.wait(5)
+
+
+@pytest.fixture
+def session(registry):
+    PluginManager(registry).discover_builtin()
+    session = Session(registry)
+    yield session
+    session.jobs.cancel_all()
+
+
+@pytest.fixture
+def boxes_step(tmp_path):
+    """Twelve boxes in one file: twelve bodies to check."""
+    compound, builder = TopoDS_Compound(), BRep_Builder()
+    builder.MakeCompound(compound)
+    for i in range(12):
+        builder.Add(compound, BRepPrimAPI_MakeBox(gp_Pnt(i * 30.0, 0, 0), 10.0, 10.0, 10.0).Shape())
+    return write_step(tmp_path / "boxes.step", compound)
+
+
+def run_worker(start: dict, command: list[str] | None = None) -> tuple[int, str, str]:
+    """The worker by hand: one start line, its input held open until it has ended (a closed input is the parent
+    gone, and ends it), then its exit code and what it wrote."""
+    proc = subprocess.Popen(command or jobs.worker_command(start["kind"]), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        proc.stdin.write(json.dumps(start) + "\n")
+        proc.stdin.flush()
+        code = proc.wait(120)
+        return code, proc.stdout.read(), proc.stderr.read()
+    finally:
+        proc.kill()
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            stream.close()
+
+
+def until(condition, seconds: float = 10.0) -> bool:
+    deadline = time.perf_counter() + seconds
+    while not condition():
+        if time.perf_counter() > deadline:
+            return False
+        time.sleep(0.005)
+    return True
+
+
+def test_the_contract_start_then_progress_then_done(stand_in):
+    """The worker is handed one ``start`` line and answers with ``progress`` lines and ``done``; what is not a message
+    of the contract, or is another job's, is passed over."""
+    job = stand_in("done")
+    assert job.wait(20) and job.state == jobs.DONE and job.error is None
+    assert job.result == {"start": {"type": "start", "contract": "jjcad.job/1", "job": "job7", "kind": "stand.in", "params": job.params}}
+    snapshot = job.snapshot()
+    assert snapshot["id"] == "job7" and snapshot["kind"] == "stand.in" and snapshot["state"] == "done"
+    assert snapshot["progress"] == 1.0 and snapshot["message"] == "a quarter" and "error" not in snapshot
+    assert job.process.poll() == 0  # a job that is done holds no running process
+
+
+def test_a_progress_figure_with_its_message_or_none_where_the_work_gives_none(stand_in):
+    early = stand_in("hold_early")
+    assert until(lambda: early.message == "warming up"), early.snapshot()
+    assert early.progress is None and "progress" not in early.snapshot() and early.state == jobs.RUNNING and not early.done
+    early.cancel()
+    assert early.wait(5)
+    job = stand_in("hold")
+    assert until(lambda: job.message == "a quarter"), job.snapshot()
+    assert job.progress == 0.25 and job.snapshot()["progress"] == 0.25  # the other job's 0.9 was not taken
+
+
+def test_a_cancel_is_sent_as_a_message_and_ends_the_job_within_a_second(stand_in, tmp_path):
+    job = stand_in("hold")
+    assert until(lambda: job.message == "a quarter")
+    started = time.perf_counter()
+    job.cancel()
+    assert job.wait(5), "the job did not end after its cancel"
+    took = time.perf_counter() - started
+    print(f"\na cancel the worker heard ended the job in {took * 1000:.0f} ms")
+    assert took < 1.0
+    assert job.state == jobs.CANCELLED and job.cancelled and job.result is None
+    assert job.error == CommandError("job.cancelled", "The stand.in job was cancelled.")
+    assert json.loads((tmp_path / "cancel.txt").read_text(encoding="utf-8")) == {"type": "cancel", "job": "job7"}
+    assert job.process.poll() is not None
+    job.cancel()  # a second cancel, of a job that has ended, changes nothing
+    assert job.state == jobs.CANCELLED
+
+
+def test_a_worker_that_does_not_hear_the_cancel_is_killed_within_a_second(stand_in):
+    job = stand_in("deaf")  # asleep for a minute, as a worker inside one long call of the kernel is
+    assert until(lambda: job.message == "a quarter")
+    started = time.perf_counter()
+    job.cancel()
+    assert job.wait(5), "the job did not end after its cancel"
+    took = time.perf_counter() - started
+    print(f"\na cancel the worker did not hear ended the job in {took * 1000:.0f} ms")
+    assert took < 1.0 and job.state == jobs.CANCELLED and job.process.poll() is not None
+
+
+def test_a_worker_that_dies_gives_a_clean_error_object(stand_in):
+    job = stand_in("die")
+    assert job.wait(20) and job.state == jobs.FAILED and job.result is None
+    error = job.error
+    assert error.code == "job.worker_crashed" and error.code in api.ERROR_CODES
+    assert error.message == "The stand.in job stopped: its worker exited with code 7. JJ CAD itself was not affected."
+    assert error.detail == "the last words"  # what the worker last printed is for the log, never the sentence
+    assert CommandError.from_dict(json.loads(json.dumps(job.snapshot()["error"]))) == error
+
+
+def test_a_worker_killed_part_way_gives_a_clean_error_object(boxes_step, monkeypatch):
+    """The real STEP worker, killed from outside while it reads: the job fails with ``job.worker_crashed`` and the
+    import words it for the user."""
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")
+    read = importers.StepImport(boxes_step).start()
+    assert until(lambda: read.job.message == step.READING, 30), read.job.snapshot()
+    read.job.process.kill()
+    assert read.wait(10) and read.job.state == jobs.FAILED
+    assert read.job.error.code == "job.worker_crashed" and "its worker" in read.job.error.message
+    with pytest.raises(importers.StepImportError, match="the reader crashed") as info:
+        read.finish()
+    assert info.value.code == "job.worker_crashed" and "application was not affected" in str(info.value)
+
+
+def test_a_worker_s_own_error_keeps_its_code_and_one_that_does_not_read_is_a_fault_of_our_own(stand_in):
+    job = stand_in("error")
+    assert job.wait(20) and job.state == jobs.FAILED
+    assert job.error == CommandError("import.step.read", "The file holds nothing.", detail="no roots")
+    job = stand_in("bad_error")
+    assert job.wait(20) and job.state == jobs.FAILED
+    assert job.error.code == "internal.error" and "not.in.the.catalogue" in job.error.detail and "not.in.the.catalogue" not in job.error.message
+
+
+def test_a_job_past_its_time_limit_is_stopped(stand_in):
+    job = stand_in("deaf", timeout=0.5)
+    assert job.wait(10), "the job did not end at its time limit"
+    assert job.state == jobs.FAILED and job.error.code == "job.timed_out" and job.process.poll() is not None
+    assert job.error.message == "The stand.in job did not finish within its time limit and was stopped."
+
+
+def test_the_step_read_says_each_stage_and_counts_the_bodies_it_checks(boxes_step):
+    """OCCT's two stages give no figure through OCP (``kernel.step``'s note) and say so with None; the check of the
+    bodies counts them."""
+    said: list[tuple[float | None, str]] = []
+    result = step.read_step(boxes_step, lambda fraction, message: said.append((fraction, message)))
+    assert len(result.bodies) == 12
+    assert said[:2] == [(None, "reading the file"), (None, "translating the shapes")]
+    assert said[2:] == [(n / 12, f"checking body {n + 1} of 12") for n in range(12)]
+
+
+def test_the_step_worker_speaks_the_contract_and_nothing_else_on_its_output(boxes_step, tmp_path):
+    """``python -m jjcad --job import.step`` by hand: every line it writes to standard output is a message, the
+    kernel's own printing included (it goes to standard error), and ``done`` is the last."""
+    out = tmp_path / "out"
+    start = {"type": "start", "contract": jobs.CONTRACT, "job": "job1", "kind": "import.step", "params": {"path": str(boxes_step), "out_dir": str(out)}}
+    code, stdout, stderr = run_worker(start)
+    assert code == 0, stderr
+    lines = [json.loads(line) for line in stdout.splitlines()]
+    assert [line["type"] for line in lines] == ["progress"] * 14 + ["done"] and all(line["job"] == "job1" for line in lines)
+    assert lines[0] == {"type": "progress", "job": "job1", "fraction": None, "message": "reading the file"}
+    assert lines[-1]["result"]["bodies"][0] == {"index": 1, "label": "boxes", "healed": False} and len(lines[-1]["result"]["bodies"]) == 12
+    assert (out / "bodies" / "12.brep").is_file()
+    assert "QApplication" not in stderr  # no Qt in the worker
+    code, stdout, stderr = run_worker({**start, "kind": "no.such.kind"}, [*jobs.worker_command("import.step")[:-1], "no.such.kind"])
+    assert code == 2 and "import.step" in stderr and stdout == ""
+    code, stdout, stderr = run_worker({**start, "contract": "jjcad.job/0"})  # a start of another contract is not run
+    assert code == 2 and "jjcad.job/1" in stderr and stdout == ""
+
+
+def test_a_worker_whose_parent_has_gone_ends_by_itself(boxes_step, tmp_path, monkeypatch):
+    """The worker's input closing is the parent gone (the app closed or killed while a file is read): the worker ends,
+    so none is left running behind a window that is no longer there."""
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")
+    start = {
+        "type": "start",
+        "contract": jobs.CONTRACT,
+        "job": "job1",
+        "kind": "import.step",
+        "params": {"path": str(boxes_step), "out_dir": str(tmp_path / "out")},
+    }
+    proc = subprocess.Popen(jobs.worker_command("import.step"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        proc.stdin.write(json.dumps(start) + "\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline())["message"] == "reading the file"  # the work has begun
+        proc.stdin.close()
+        assert proc.wait(10) == 1
+    finally:
+        proc.kill()
+        proc.stdout.close()
+
+
+def test_a_step_import_on_the_job_class_reports_progress(boxes_step, session):
+    read = importers.StepImport(boxes_step, jobs_list=session.jobs).start()
+    seen: list[tuple[float | None, str]] = []
+    while not read.done:
+        now = read.readout()
+        if not seen or seen[-1] != now:
+            seen.append(now)
+        time.sleep(0.002)
+    result = read.finish()
+    assert [body.id for body in result.bodies] == [f"Body{n}" for n in range(1, 13)]
+    assert read.job.id == "job1" and read.job.state == jobs.DONE and read.job.message == "checking body 12 of 12"
+    for stage in ("checking body", "loading body"):  # a figure was read while each ran, and a stage's only rises
+        figures = [fraction for fraction, message in seen if message.startswith(stage)]
+        assert figures and None not in figures and figures == sorted(figures), (stage, seen)
+    assert all(fraction is None for fraction, message in seen if not message.startswith(("checking body", "loading body"))), seen
+    listed = session.execute("jobs.list", {}).unwrap()
+    assert schema.validate(listed, session.registry.command("jobs.list").result) == []
+    assert [(job["id"], job["kind"], job["state"], job["progress"]) for job in listed["jobs"]] == [("job1", "import.step", "done", 1.0)]
+
+
+def test_a_step_import_cancels_within_a_second_and_leaves_the_design_unchanged(boxes_step, session, monkeypatch):
+    session.execute("solid.box", {"length": 40, "width": 20, "height": 10}).unwrap()
+    before = state.dumps(api.state_dump(session, model=True))
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")  # a read that would never end
+    read = importers.StepImport(boxes_step, jobs_list=session.jobs).start()
+    assert until(lambda: read.job.message == step.READING, 30), read.job.snapshot()
+    running = session.execute("jobs.list", {}).unwrap()["jobs"]
+    assert [(job["id"], job["state"], job["message"]) for job in running] == [("job1", "running", "reading the file")]
+    assert "progress" not in running[0] and "error" not in running[0]  # the stage gives no figure, and the list says none
+    started = time.perf_counter()
+    answer = session.execute("jobs.cancel", {"job": "job1"}).unwrap()
+    assert read.wait(5), "the read did not end after jobs.cancel"
+    took = time.perf_counter() - started
+    print(f"\njobs.cancel ended the STEP read in {took * 1000:.0f} ms")
+    assert took < 1.0 and answer == {"cancelled": ["job1"]}
+    assert read.job.process.poll() is not None and read.cancelled
+    with pytest.raises(importers.StepImportCancelled, match="Import of boxes.step cancelled"):
+        read.finish()
+    assert state.dumps(api.state_dump(session, model=True)) == before  # the design is as it was
+    after = session.execute("jobs.list", {}).unwrap()
+    assert schema.validate(after, session.registry.command("jobs.list").result) == []
+    assert after["jobs"][0]["state"] == "cancelled" and after["jobs"][0]["error"]["code"] == "job.cancelled"
+    assert session.execute("jobs.cancel", {}).unwrap() == {"cancelled": []}  # nothing runs: nothing to stop, nothing refused
+    assert session.execute("jobs.cancel", {"job": "job1"}).unwrap() == {"cancelled": []}  # a job that has ended is left
+
+
+def test_jobs_cancel_of_an_id_no_job_has_is_refused_in_words(session):
+    result = session.execute("jobs.cancel", {"job": "job99"})
+    assert not result.ok and result.error.code == "job.unknown" and result.error.params == ("job",)
+    assert result.error.message == "There is no job called job99."
+    with pytest.raises(jobs.JobError, match="There is no kind of job called slice: import.step.") as info:
+        session.jobs.start("slice", {})
+    assert info.value.code == "job.unknown"
+
+
+def test_the_session_s_open_of_a_step_file_is_a_job_in_its_list(boxes_step, session):
+    document = session.open_step(boxes_step)
+    assert document.view_only and len(document.bodies) == 12
+    assert [(job.kind, job.state) for job in session.jobs.all()] == [("import.step", "done")]
+
+
+def test_the_list_keeps_the_running_jobs_and_the_last_that_ended(stand_in, monkeypatch, tmp_path):
+    monkeypatch.setattr(jobs, "KEPT", 2)
+    script = tmp_path / "stand_in.py"
+    listed = jobs.Jobs()
+    made = [listed.start("stand.in", {"mode": "done"}, command=[sys.executable, str(script)]) for _ in range(3)]
+    assert all(job.wait(20) for job in made) and [job.id for job in made] == ["job1", "job2", "job3"]
+    fourth = listed.start("stand.in", {"mode": "done"}, command=[sys.executable, str(script)])
+    assert [job.id for job in listed.all()] == ["job2", "job3", "job4"]  # job1, the oldest that ended, has gone
+    assert fourth.wait(20)
+
+
+def test_the_readout_gives_a_stage_s_figure_as_a_percentage_or_says_there_is_none():
+    """The status bar's words for a running read (the window's tests hold them on its pixels, tests/ui/test_step_open.py)."""
+    from jjcad.plugins.shell.file_commands import import_readout
+
+    assert import_readout("a.step", None, "") == "Reading a.step..."
+    assert import_readout("a.step", 0.25, "checking body 4 of 12") == "Reading a.step: checking body 4 of 12 (25%)"
+    assert import_readout("a.step", None, "translating the shapes") == "Reading a.step: translating the shapes (no progress figure for this stage)"
+
+
+def test_worker_command_for_install_and_frozen_app(monkeypatch):
+    assert jobs.worker_command("import.step") == [sys.executable, "-m", "jjcad", "--job", "import.step"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert jobs.worker_command("import.step") == [sys.executable, "--job", "import.step"]

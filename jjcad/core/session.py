@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from jjcad.core import execute, fileformat, importers, logging_setup, permission, state
+from jjcad.core.jobs import Jobs
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, error_of
 from jjcad.core.execute import Changed, Result
@@ -225,6 +226,7 @@ class Session:
         # the record of commands (item E3b): one line for each committed step, in JJ CAD's own folder
         self.journal = Journal()
         self.journal.start("new" if document is None else "given", self.document)
+        self.jobs = Jobs()  # the heavy work run in worker processes (item E11): ``jobs.list`` and ``jobs.cancel`` read it
         self._held_events: list[str] | None = None  # the events kept back while a transaction is open
         # the command a collector said the person was asked about already (``invoke``'s ``asked``; item E5a), while it runs,
         # and, from ``run``, the values that question was about (None: any, the risk reading none of them)
@@ -601,9 +603,9 @@ class Session:
         return self.document
 
     def open_step(self, path: str | os.PathLike[str]) -> Document:
-        """Open a STEP file for viewing (blocking; the UI uses
-        ``importers.StepImportJob`` and ``show_imported``)."""
-        result = importers.read_step_validated(path)
+        """Open a STEP file for viewing (blocking: the read is a job in a worker process, waited for; the window
+        polls the same job, ``importers.StepImport``, and then calls ``show_imported``)."""
+        result = importers.read_step_validated(path, jobs_list=self.jobs)
         return self.show_imported(result.source, result.bodies)
 
     def show_imported(self, source: str, bodies: list[Body]) -> Document:

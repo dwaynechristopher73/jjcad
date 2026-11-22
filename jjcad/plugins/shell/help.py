@@ -89,6 +89,18 @@ HELP = help_table(
             "Save As",
             ("save copy", "rename file"),
         ),
+        "jobs.cancel": (
+            "Stops a running job, such as the read of a STEP file; nothing it was making is kept.",
+            "Use it from a script or an AI assistant to stop long work. In the window, the Cancel button beside the progress in the status bar does the same.",
+            "",
+            ("stop", "abort"),
+        ),
+        "jobs.list": (
+            "Lists the jobs running in the background, each with its progress, and the last that ended.",
+            "Use it from a script or an AI assistant to see how far long work has got. In the window, the status bar shows the same progress.",
+            "",
+            ("progress", "background", "tasks"),
+        ),
         "help.search": (
             "Opens the command search: type part of a command's name and press Enter to run it.",
             "Use it when you know what you want but not where its button is. A command that does not apply right now is listed grey.",

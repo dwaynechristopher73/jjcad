@@ -1,10 +1,11 @@
 """File and edit commands for the app bar. Each takes the session.
 
 Open accepts a ``.jjcad`` project or a STEP file. A STEP file opens for
-viewing only: its bodies are read and validated by a worker process
-(``core.importers``) on a background thread while the window keeps
-responding; a status message shows progress and the result (or the error)
-arrives through a timer on the UI thread.
+viewing only: its bodies are read and validated by a job in a worker process
+(``core.importers`` on ``core.jobs``, Phase 2.5 item E11) while the window
+keeps responding; the status bar shows the job's progress beside a Cancel
+button, and the result (or the error) arrives through a timer on the UI
+thread. ``jobs.list`` and ``jobs.cancel`` read and stop the session's jobs.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overwrites, plain_words
 from jjcad.core.errors import INTERNAL, KERNEL, worded_error
 from jjcad.core.fileformat import FILE_EXTENSION
-from jjcad.core.importers import StepImportJob
+from jjcad.core.importers import StepImport, StepImportCancelled, StepImportError
 from jjcad.kernel.step import is_step_path
 
 log = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} {STEP_PATTERNS});;{FILTER
 CANCEL_BUTTON = "import_cancel"
 POLL_MS = 50
 SAVED_MESSAGE_MS = 4000  # "Saved name.jjcad" stays in the status bar this long
-_jobs: dict[int, tuple[StepImportJob, QTimer]] = {}  # keeps running imports alive, keyed by session id
+_jobs: dict[int, tuple[StepImport, QTimer]] = {}  # keeps running imports alive, keyed by session id
 
 
 def _parent(session: Session):
@@ -182,37 +183,59 @@ def cancel_import(session: Session) -> None:
         entry[0].cancel()
 
 
-def open_step(session: Session, path: str) -> StepImportJob:
-    """Start reading ``path`` in the worker; the UI stays live. A Cancel
-    button sits in the status bar while it runs. When the worker is done
-    the bodies appear in a new view-only document."""
+def import_readout(name: str, progress: float | None, message: str) -> str:
+    """The status bar's words for a running read (Confirm row U125): the file, the stage the worker is at and how far
+    through it, or, for a stage the geometry kernel gives no figure for, that plainly."""
+    if not message:
+        return f"Reading {name}..."
+    if progress is None:
+        return f"Reading {name}: {message} (no progress figure for this stage)"
+    return f"Reading {name}: {message} ({progress * 100:.0f}%)"
+
+
+def open_step(session: Session, path: str) -> StepImport:
+    """Start reading ``path`` as a job in a worker process; the UI stays live. The status bar shows the job's progress
+    and a Cancel button while it runs. When the worker is done the bodies appear in a new view-only document."""
     if import_running(session):
         QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
         return _jobs[id(session)][0]
     name = Path(path).name
-    _status(session, f"Reading {name}...")
-    job = StepImportJob(path).start()
+    read = StepImport(path, jobs_list=session.jobs)
+    try:
+        read.start()
+    except StepImportError as exc:  # no such file: nothing was started
+        log.warning("STEP import failed: %s", exc)
+        QMessageBox.warning(_parent(session), "Cannot open STEP file", str(exc))
+        return read
+    shown = import_readout(name, None, "")
+    _status(session, shown)
     timer = QTimer()
     timer.setInterval(POLL_MS)
-    _jobs[id(session)] = (job, timer)
+    _jobs[id(session)] = (read, timer)
     _status_button(session, CANCEL_BUTTON, "Cancel", lambda: cancel_import(session))
 
     def poll() -> None:
-        if not job.done:
+        nonlocal shown
+        if not read.done:
+            text = import_readout(name, *read.readout())
+            if text != shown:  # the bar is written only when the worker has said something new
+                shown = text
+                _status(session, text)
             return
         timer.stop()
         _jobs.pop(id(session), None)
         _status_button(session, CANCEL_BUTTON, None)
-        if job.cancelled:
+        try:
+            result = read.finish()
+        except StepImportCancelled:
             _status(session, f"Import of {name} cancelled", SAVED_MESSAGE_MS)
             log.info("STEP import of %s cancelled by the user", name)
             return
-        if job.error is not None:
+        except StepImportError as exc:
             _status(session, "")
-            log.warning("STEP import failed: %s", job.error)
-            QMessageBox.warning(_parent(session), "Cannot open STEP file", str(job.error))
+            log.warning("STEP import failed: %s", exc)
+            QMessageBox.warning(_parent(session), "Cannot open STEP file", str(exc))
             return
-        result = job.result
         session.show_imported(result.source, result.bodies)
         bodies = len(result.bodies)
         text = f"{name}: {bodies} {'body' if bodies == 1 else 'bodies'} in {result.seconds:.1f} s (view only)"
@@ -222,7 +245,27 @@ def open_step(session: Session, path: str) -> StepImportJob:
 
     timer.timeout.connect(poll)
     timer.start()
-    return job
+    return read
+
+
+def execute_jobs_list(ctx: ExecuteContext, params: dict) -> dict:
+    """``jobs.list`` (item E11): the session's jobs, oldest first: the running ones and the last that ended."""
+    return {"jobs": [job.snapshot() for job in ctx.session.jobs.all()]}
+
+
+def execute_jobs_cancel(ctx: ExecuteContext, params: dict) -> dict:
+    """``jobs.cancel`` (item E11): one running job by its id, or every running one; each ends as cancelled within a
+    second and what it was making is not kept. A job that has ended is left; an id no job has is ``job.unknown``."""
+    job_id = params.get("job")
+    return {"cancelled": ctx.session.jobs.cancel(None if job_id is None else str(job_id))}
+
+
+def jobs_list(session: Session) -> dict:
+    return session.execute("jobs.list", {}).unwrap()
+
+
+def jobs_cancel(session: Session, **params) -> dict:
+    return session.execute("jobs.cancel", params).unwrap()
 
 
 def _thumbnail(session: Session) -> bytes | None:

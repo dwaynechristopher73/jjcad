@@ -50,6 +50,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Keyboard shortcuts | `help.shortcuts` | App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/ | Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it) | UNCONFIRMED |
 | Changes Between Steps | `history.diff` | no on-screen control | none: the ids changed between two points of the record of commands (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
 | Record of Commands | `history.list` | no on-screen control | none: the steps of the record of commands between two points (Phase 2.5 item E3b) | BUILT (JJ CAD addition) |
+| Cancel Job | `jobs.cancel` | no on-screen control | none: stops a running job (Phase 2.5 item E11); in the window, the status bar's Cancel beside the progress (Confirm row U125) | BUILT (JJ CAD addition) |
+| Running Jobs | `jobs.list` | no on-screen control | none: the jobs running in worker processes with their progress (Phase 2.5 item E11); Fusion's own display of an import's progress was not read (Confirm row U125) | BUILT (JJ CAD addition) |
 | Change Parameters | `parameters.change` | Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down | Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12 | FUSION-REFERENCE §10.5 |
 | Delete Parameter | `parameters.delete` | no on-screen control | Change Parameters' Delete (reference 10.5) as a typed command (Phase 2.5 item E5a); the dialog's button is its control | BUILT (JJ CAD addition) |
 | Rename Parameter | `parameters.rename` | no on-screen control | a row's Name cell in Change Parameters (reference 10.5) as a typed command (Phase 2.5 item E5a); the cell is its control | BUILT (JJ CAD addition) |
@@ -177,7 +179,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-144 commands: 16 BUILT, 93 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
+146 commands: 18 BUILT, 93 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

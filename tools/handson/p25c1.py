@@ -56,6 +56,14 @@ STEPS = [
         "as one undo step; Esc, then Ctrl+Z takes both back.",
     ),
     (
+        5,
+        "E11: in a new design S, box, Enter; then Ctrl+O, Don't Save, and a large STEP file (4,000 solids, written for the step into the run's own "
+        "folder). The file is read by a job in a worker process: while it reads, the status bar names the stage the worker is at, with how far "
+        "through it or, for a stage the geometry kernel gives no figure for, that in words, and a Cancel button stands beside it; the box is still "
+        "in the view. A click on the ViewCube's top face while the file is read: the view turns within a second. A click on Cancel: the read stops "
+        "within a second, the status bar says so, and the design is as it was: the box, the title still marked changed.",
+    ),
+    (
         6,
         "E8: the MCP server started as a client would start it (python -m jjcad --mcp with one start folder) and driven by the official SDK's own "
         "client over stdio, in the 2026-07-28 form: fifteen tools listed, each with its four hints set; new_design, a sketch on XY with one line "
@@ -101,6 +109,7 @@ STEP_TITLES = {
     1: "E3b: the bracket drawn and dimensioned; the record of commands line by line",
     3: "E4: New with unsaved changes asks first; Cancel keeps the design",
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
+    5: "E11: a large STEP file read as a job: the readout and Cancel; a ViewCube click answered meanwhile; Cancel keeps the design",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
@@ -359,6 +368,175 @@ def step_3(run: Run) -> None:
         "holds this box, the window's own box for a destructive command with no question of its own (naming who asks) and a machine command's refusal in "
         "the status bar with its code, on rendered pixels; tests/unit/test_permission_classes.py holds the paths with no window. The machine-class stub of "
         "a test add-on, typed by its alias, joins this step with item E12."
+    )
+
+
+MANY_SOLIDS_MAKER = REPO / "tests" / "data" / "make_many_solids_step.py"  # step 5's large STEP file (item E11)
+CANCELLED_WORDS = "Import of many_solids.step cancelled"
+
+
+def changed_pixels(a, b, level: int = 24) -> int:
+    """How many pixels of two shots of the same region differ by more than ``level`` in brightness."""
+    from PIL import ImageChops
+
+    return sum(ImageChops.difference(a.convert("RGB"), b.convert("RGB")).convert("L").histogram()[level:])
+
+
+def cancel_button(run: Run) -> list[int] | None:
+    """The status bar's Cancel for a running read, where the probe has it; None when there is none."""
+    return (run.app.read().get("status_buttons") or {}).get("import_cancel")
+
+
+def step_5(run: Run) -> None:
+    import subprocess
+
+    from handson.driver import PYTHON
+
+    r = run.begin(
+        "5",
+        "Ctrl+N; S; box; Enter; Ctrl+O; Don't Save; many_solids.step, Enter; a click on the ViewCube's top face; a click on Cancel in the status bar",
+        STEP_TEXT[5],
+    )
+    big = run.app.data_dir / "many_solids.step"
+    made = subprocess.run([PYTHON, str(MANY_SOLIDS_MAKER), str(big)], capture_output=True, text=True, timeout=300)  # a process of its own (the core's work stays out of this one)
+    if made.returncode != 0 or not big.is_file():
+        r.check(False, f"the step's STEP file was written ({made.stderr.strip().splitlines()[-1:] or made.returncode})")
+        return
+    if not new_document(run, r):
+        return
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    typed("box")
+    time.sleep(0.4)
+    press("enter")
+    time.sleep(1.0)
+    run.park()
+    r.check(design_of(run) == (["Box1"], True), f"the design holds Box1 and is marked changed before the file is opened ({design_of(run)})")
+    cx, cy, cw, ch = run.canvas()
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Unsaved changes", timeout=4.0) is None:
+        run.fail(r, "no_question", "Ctrl+O asked nothing, though the design has unsaved changes")
+        return
+    dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+    if dont is None:
+        run.fail(r, "no_dont_save", "the question has no Don't Save button")
+        return
+    run.click_control(dont)
+    if _find_dialog("Open", timeout=5.0) is None:
+        run.fail(r, "no_open", "the Open dialog did not appear")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(big), interval=0.01)
+    pyautogui.press("enter")
+    deadline = time.time() + 10
+    while time.time() < deadline and cancel_button(run) is None:
+        time.sleep(0.05)
+    if cancel_button(run) is None:
+        run.fail(r, "no_cancel", "no Cancel button came to the status bar after the file was chosen")
+        return
+    run.app.activate()
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_05_reading",
+        "The STEP file being read: the box still in the view as it was, the title still Untitled*; in the status bar, left, a sentence that starts "
+        "'Reading many_solids.step:' and names the stage (its words change as the read goes on, so they are not compared), and beside the "
+        "renderer's name a Cancel button.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    said = run.app.read().get("status_full") or ""
+    r.check(
+        said.startswith("Reading many_solids.step: ") and (said.endswith("%)") or said.endswith("(no progress figure for this stage)")),
+        f"the status bar names the read's stage, with a percentage or the plain words that the stage gives no figure ('{said}')",
+    )
+    r.check(design_of(run) == (["Box1"], True), f"the design is as it was while the file is read ({design_of(run)})")
+    view = run.canvas_crop(shot, origin).convert("RGB")
+    before_box = bbox_of(clear_of_cube(view), is_model)
+    corner = view.crop((cw - CUBE_CORNER[0], 0, cw, CUBE_CORNER[1]))
+    cube = bbox_of(corner, is_model)
+    if cube is None or before_box is None:
+        r.check(False, f"the ViewCube's faces ({cube}) and the box ({before_box}) are in the view")
+        return
+    # The cube stands corner on in the home view, its top face a rhombus under its highest point (its axes' arrows read
+    # as the model's colour too and stand lower, so the box round all of it is not the cube's): the face's middle is a
+    # quarter of the cube's height below that point, in its column (the first run's click, at the box's middle, took
+    # the edge between TOP and FRONT).
+    top_row = [x for x in range(corner.width) if is_model(corner.getpixel((x, cube[1])))]
+    apex_x = (top_row[0] + top_row[-1]) // 2
+    foot = max(y for y in range(corner.height) if is_model(corner.getpixel((apex_x, y))))
+    face = (cx + cw - CUBE_CORNER[0] + apex_x, cy + cube[1] + round(0.25 * (foot - cube[1])))
+    rest = (cx + cw // 2, cy + ch + 80)  # below the canvas, on the Command panel: the fitted box fills the canvas, and a pointer on it lights it
+    region = (cx + 40, cy + CUBE_CORNER[1], cw - CUBE_CORNER[0] - 80, ch - CUBE_CORNER[1] - BAR_STRIP - 10)  # the box's part of the canvas
+    pyautogui.moveTo(*face, duration=0.2)
+    time.sleep(0.3)
+    still = pyautogui.screenshot(region=region)
+    clicked = time.perf_counter()
+    pyautogui.click()
+    answered = None
+    while time.perf_counter() - clicked < 3.0:
+        if changed_pixels(still, pyautogui.screenshot(region=region)) > 400:
+            answered = time.perf_counter() - clicked
+            break
+    reading = cancel_button(run) is not None
+    r.check(
+        answered is not None and answered < 1.0 and reading,
+        f"the view began to turn {'never' if answered is None else f'{answered * 1000:.0f} ms'} after the click on the ViewCube, the file "
+        f"{'still being read' if reading else 'no longer being read'} (one second allowed)",
+    )
+    time.sleep(1.2)
+    pyautogui.moveTo(*rest, duration=0.15)
+    time.sleep(0.3)
+    shot, origin = run.view(
+        r,
+        "step_05_turned",
+        "After the click on the ViewCube's top face, the file still being read: the view from above, fitted to the box, its top face a plain "
+        "grey-blue rectangle across the canvas's whole width (a ViewCube click fits the view to the model); the ViewCube square on, its TOP face "
+        "still lit white from the click; the Cancel button still in the status bar.",
+        settle=0.4,
+        mask_status_message=True,
+    )
+    turned_box = bbox_of(clear_of_cube(run.canvas_crop(shot, origin).convert("RGB")), is_model)
+    r.check(
+        turned_box is not None and max(abs(a - b) for a, b in zip(turned_box, before_box)) > 10,
+        f"the box is drawn from another side (its outline {turned_box}; before the click {before_box})",
+    )
+    button = cancel_button(run)
+    if button is None:
+        run.fail(r, "read_over", "the read ended before Cancel could be clicked (the file is too small for this PC)")
+        return
+    pyautogui.moveTo(button[0] + button[2] // 2, button[1] + button[3] // 2, duration=0.2)
+    clicked = time.perf_counter()
+    pyautogui.click()
+    while time.perf_counter() - clicked < 5.0 and cancel_button(run) is not None:
+        time.sleep(0.02)
+    took = time.perf_counter() - clicked
+    words = ""
+    while time.perf_counter() - clicked < 3.0 and words != CANCELLED_WORDS:
+        words = run.app.read().get("status_full") or ""
+        time.sleep(0.05)
+    pyautogui.moveTo(*rest, duration=0.15)
+    time.sleep(0.3)
+    run.view(
+        r,
+        "step_05_cancelled",
+        "After Cancel: the Cancel button gone from the status bar; the design as it was: the box, seen from above as the click left it, the "
+        "title still Untitled*, the timeline still holding Box1, the Browser listing Body1 and no sketch.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    r.check(cancel_button(run) is None and took < 1.0, f"the read stopped {took * 1000:.0f} ms after the click on Cancel (one second allowed; the probe writes every 100 ms)")
+    r.check(words == CANCELLED_WORDS, f"the status bar says the import was cancelled ('{words}')")
+    _pid, title = foreground_owner()
+    r.check(design_of(run) == (["Box1"], True) and title.startswith("Untitled*"), f"the design is unchanged after Cancel ({design_of(run)}, title '{title}')")
+    r.note(
+        "Item E11: heavy work is a job in a worker process (jjcad/core/jobs.py: one JSON-lines contract, start, progress, cancel, done) and the STEP "
+        "import is its first kind. OCCT's own transfer progress cannot be heard through the OCP package (no progress indicator can be made there), so "
+        "the file's read and its translation say they give no figure; the check of the bodies and their loading count them. tests/unit/test_jobs.py "
+        "holds the contract, the cancel, a worker that dies and the time limit; tests/ui/test_step_open.py the readout on the bar's pixels and the "
+        "ViewCube click by QTest. Fusion's own display of an import's progress was not read (Confirm row U125)."
     )
 
 
@@ -1050,7 +1228,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 6: step_6, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -107,6 +107,10 @@ class ShellPlugin(Plugin):
             tooltip="Delete the selection", shortcut="Del", enabled=file_commands.can_delete_given, repeatable=False,
             execute=file_commands.execute_delete,
         )
+        # Item E11: the jobs in worker processes, read and stopped by a script or an AI assistant; the window's own
+        # control is the status bar's readout and its Cancel. Hidden from the search: each answers with data.
+        ctx.register_command("jobs.list", "Running Jobs", file_commands.jobs_list, "File", hidden=True, repeatable=False, execute=file_commands.execute_jobs_list)
+        ctx.register_command("jobs.cancel", "Cancel Job", file_commands.jobs_cancel, "File", hidden=True, repeatable=False, execute=file_commands.execute_jobs_cancel)
         ctx.register_marking_menu_item("n", "edit.repeat")
         ctx.register_marking_menu_item("e", "edit.redo")
         ctx.register_marking_menu_item("s", "edit.delete")

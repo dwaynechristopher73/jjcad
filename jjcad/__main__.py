@@ -8,15 +8,16 @@ output, and exits: no window is made and no event loop runs.
 JJ CAD over MCP's stdio transport on a design with no window (the bundled MCP
 add-on, Phase 2.5 item E8; ``python -m jjcad.plugins.mcp`` is the same).
 
-``--step-worker <file> <out_dir>`` runs the STEP import worker instead of
-the app (see ``jjcad.kernel.step_worker``). It is dispatched here, before
-any Qt import, so the same entry point serves a frozen executable, where
-``python -m`` is not available and the worker is ``app.exe --step-worker``.
+``--job <kind>`` runs a job's worker instead of the app (``jjcad.core.jobs``,
+Phase 2.5 item E11; the STEP import is the kind ``import.step``). It is
+dispatched here, before any Qt import, so the same entry point serves a
+frozen executable, where ``python -m`` is not available and the worker is
+``app.exe --job <kind>``.
 """
 
 import sys
 
-STEP_WORKER_FLAG = "--step-worker"
+JOB_FLAG = "--job"
 EXPORT_REGISTRY_FLAG = "--export-registry"
 MCP_FLAG = "--mcp"  # the MCP add-on's server (Phase 2.5 item E8), with its own options after the flag
 
@@ -44,10 +45,10 @@ def export_registry(args: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(argv if argv is not None else sys.argv)
-    if STEP_WORKER_FLAG in argv:
-        from jjcad.kernel.step_worker import main as worker_main
+    if JOB_FLAG in argv:
+        from jjcad.core.jobs import worker_main
 
-        return worker_main(argv[argv.index(STEP_WORKER_FLAG) + 1 :])
+        return worker_main(argv[argv.index(JOB_FLAG) + 1 :])
     if EXPORT_REGISTRY_FLAG in argv:
         return export_registry(argv[argv.index(EXPORT_REGISTRY_FLAG) + 1 :])
     if MCP_FLAG in argv:  # before any Qt import, as the worker is: the server has no window

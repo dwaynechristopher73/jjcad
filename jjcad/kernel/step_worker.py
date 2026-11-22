@@ -1,32 +1,34 @@
-"""The STEP import worker: a separate process that reads and validates a
-STEP file and writes the result to a directory, so a crash in OCCT's reader
+"""The STEP import's work, run in a worker process: a STEP file is read and
+validated and the result written to a directory, so a crash in OCCT's reader
 or checker takes down the worker, never the app (rule 10).
 
-Usage (started by ``core.importers``, never by hand):
+It is the job kind ``import.step`` (Phase 2.5 item E11, ``jjcad.core.jobs``),
+started by ``core.importers``, never by hand:
 
-    python -m jjcad --step-worker <file.step> <out_dir>
+    python -m jjcad --job import.step
 
-Output in ``out_dir``: ``report.json`` with the body labels, validation
-notes and errors, and ``bodies/<n>.brep`` for every valid body. Exit code 0
-with ``"ok": true`` means success; a report with ``"ok": false`` is a
-clean failure (bad file); any other exit (a crash, a kill) leaves no
-complete report, which the parent reports as a crash.
+``run_job(params, report)`` takes ``{"path": <file.step>, "out_dir": <dir>}``,
+writes ``<out_dir>/bodies/<n>.brep`` for every valid body and returns the
+body labels, the validation notes and the unit; the stages of the read go to
+``report`` (``kernel.step``'s note says which give a figure). A file that
+cannot be read raises ``StepReadError``, which the job answers as its error;
+a crash or a kill leaves no answer, which the parent reports as a crash.
 
 ``JJCAD_STEP_WORKER_FAULT`` (tests only) forces ``crash`` (the process
-aborts, as it would on an access violation inside OCCT: no report is
-written), ``hang`` (never finishes) or ``slow`` (finishes after a few
+aborts, as it would on an access violation inside OCCT: nothing is
+answered), ``hang`` (never finishes) or ``slow`` (finishes after a few
 seconds) so the parent's handling is tested for real.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-REPORT = "report.json"
 BODIES_DIR = "bodies"
 
 
@@ -57,43 +59,20 @@ def _fault(kind: str) -> None:
         time.sleep(float(os.environ.get("JJCAD_STEP_WORKER_SLOW_S", "3")))
 
 
-def run(step_path: str, out_dir: str) -> int:
+def run_job(params: dict[str, Any], report: Callable[[float | None, str], None]) -> dict[str, Any]:
+    """The job kind ``import.step``: see the module."""
     from jjcad.core.fileformat import shape_to_brep
-    from jjcad.kernel.step import StepReadError, read_step
+    from jjcad.kernel.step import READING, read_step
 
-    out = Path(out_dir)
+    step_path, out = str(params["path"]), Path(str(params["out_dir"]))
     (out / BODIES_DIR).mkdir(parents=True, exist_ok=True)
-    report: dict = {"ok": False, "file": step_path, "bodies": [], "skipped": [], "error": "", "detail": ""}
     fault = os.environ.get("JJCAD_STEP_WORKER_FAULT", "")
     if fault:
+        report(None, READING)  # a forced fault stands where the read would: the parent sees the stage it would see
         _fault(fault)
-    try:
-        result = read_step(step_path)
-    except StepReadError as exc:
-        report["error"] = str(exc)
-        report["detail"] = exc.detail
-    except Exception as exc:  # noqa: BLE001 - anything else is still a clean failure for the parent
-        report["error"] = f"{Path(step_path).name} could not be read."
-        report["detail"] = f"{type(exc).__name__}: {exc}"
-    else:
-        for n, body in enumerate(result.bodies, start=1):
-            (out / BODIES_DIR / f"{n}.brep").write_bytes(shape_to_brep(body.shape))
-            report["bodies"].append({"index": n, "label": body.label, "healed": body.healed})
-        report["skipped"] = result.skipped
-        report["unit"] = result.unit
-        report["ok"] = True
-    tmp = out / (REPORT + ".tmp")
-    tmp.write_text(json.dumps(report, indent=2))
-    os.replace(tmp, out / REPORT)  # the report appears complete or not at all
-    return 0
-
-
-def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: python -m jjcad --step-worker <file.step> <out_dir>", file=sys.stderr)
-        return 2
-    return run(argv[0], argv[1])
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    result = read_step(step_path, report)
+    bodies: list[dict[str, Any]] = []
+    for n, body in enumerate(result.bodies, start=1):
+        (out / BODIES_DIR / f"{n}.brep").write_bytes(shape_to_brep(body.shape))
+        bodies.append({"index": n, "label": body.label, "healed": body.healed})
+    return {"file": step_path, "bodies": bodies, "skipped": result.skipped, "unit": result.unit}
