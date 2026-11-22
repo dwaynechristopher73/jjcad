@@ -4562,13 +4562,36 @@
    "chunk": "phase-2-5",
    "title": "The Job class, the STEP import on it",
    "spec": "docs/specs/phase-2-5.md#e11",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP27"
    ],
    "started": "2026-11-21",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7d0a21a",
+    "85c8c05",
+    "030ff22"
+   ],
+   "gate": {
+    "tree": "e53452a1cca1f921ed4dbd9b5fa2c6222156ed1c",
+    "full": {
+     "count": 3837,
+     "seconds": 1575.73,
+     "head": "85c8c05",
+     "date": "2026-11-22T02:58:45"
+    },
+    "screen": {
+     "count": 801,
+     "seconds": 1054.47,
+     "head": "030ff22",
+     "date": "2026-11-22T03:17:05"
+    }
+   },
+   "reviewer": "Round 1 on b3c50e3..7d0a21a: FINDINGS, 0 blockers, 6 majors, 6 notes; one round. Each major fixed test first in 85c8c05 (S164): workers tied to the app by a Windows job object and cancelled at the window's close; the loading of the bodies made the job's own second part (the readout's gap and jobs.cancel during loading); the timing tests on the faster of two timings with tiers; the ViewCube test on the box's own pixels with its blanked proof; the real worker's cancel tested, its exit codes its own. Notes: four taken in 85c8c05, three answered in S164. Mutation (decision 363), every mutant run: 227 on 7d0a21a's lines (213 killed, 12 survived, 2 timed out, 0 not run, 48.1 min) and 107 on the fix commit's lines (53 killed, 53 survived, 1 timed out, 0 not run, 44.5 min); the survivors killed by new tests in 85c8c05 and 030ff22 (16 shown failing by hand) or answered in S164 and S165.",
+   "explore": "p25c1 step 5 run by real input in the whole script: PASS; its three views read at full size and promoted (step_05_reading, step_05_turned, step_05_cancelled): the readout and Cancel in the status bar, the view began to turn 67 ms after the ViewCube click with the file still being read, Cancel stopped the read in 449 ms and the design was unchanged. Step 13's five goldens promoted again from the whole script (the Command panel beside the canvas is 49 to 75 rows shorter there than in the lone run they came from; canvas, panel head and status bar pixel for pixel the same).",
+   "passed": "2026-11-22"
   },
   {
    "id": "E12",
