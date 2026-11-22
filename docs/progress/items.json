@@ -4598,13 +4598,31 @@
    "chunk": "phase-2-5",
    "title": "The add-on manifest",
    "spec": "docs/specs/phase-2-5.md#e12",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP28"
    ],
    "started": "2026-11-22",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "fb4971e",
+    "af88eca",
+    "f57b1fe",
+    "0764053"
+   ],
+   "gate": {
+    "tree": "4b048aa84242fc6fbea2417fa82d3d087267db08",
+    "full": {
+     "count": 3999,
+     "seconds": 1594.92,
+     "head": "f57b1fe",
+     "date": "2026-11-22T13:37:40"
+    }
+   },
+   "reviewer": "two rounds: round 1 on fb4971e, 1 blocker (a help record of the wrong kind left registrations after activate) and 5 majors (a parameter under a placeholder or waiting feature, an entry out of the folder on Windows, wheel classifiers read as MIT, a byte-order mark, the missing manifest against rule 7 and decision 322), each fixed test first in af88eca (S167); round 2 on that fix alone, 0 blockers and 2 majors (the unbuilt-readers name search, the entry-point deprecated path untested), fixed test first in f57b1fe (S168); notes taken or answered in S167 and S168; the mutation step on every mutant (390: 297 killed, 90 survived, 1 timed out, 2 errors, 0 not run, 126.5 min), the survivors killed by hand and new tests or answered, 0764053 (S169)",
+   "explore": "p25c1 run whole by real input: every step PASS on its first pass, 28 views matching their goldens; step 3's new view step_03_machine read at full size (the status bar's refusal of the test add-on's Home Spindle with permission.machine_refused, the command line strip, the view empty) and promoted",
+   "passed": "2026-11-22"
   },
   {
    "id": "E24",

@@ -1,0 +1,55 @@
+# Build session PP28 report (Phase 2.5: E12 passed), 2026-11-22
+
+Model and effort as read: `mcp__ccd_session_mgmt__get_session` on `self` read `claude-opus-5-5` at effort `xhigh` at the start, route B under decision 318, as the prompt's header named; every request ran on it.
+
+Usage: session claude-opus-5-5 at xhigh: 313 requests, peak context 661351 tokens, cached re-reads 128868018 tokens, output 273537 tokens; subagents claude-opus-5-5 at xhigh (2 agents): 90 requests, peak context 249675 tokens, cached re-reads 12938093 tokens, output 127988 tokens (python tools/usage_report.py --session PP28; transcript C:\Users\dwayn\.claude\projects\C--Users-dwayn-Documents-jjcad\da8e9def-2f47-4494-974a-d267ab8d3569.jsonl)
+
+Context: 13 percent after setup and the Read first list (`get_usage` once, decision 340), 40 percent with E12's code and tests written, 45 percent at the mutation step's first pass, 56 percent after round 1's fixes, 64 percent at E12's pass; no summary of the context. E24 was not started: E12 took about 50 points, and E24 (a field-coverage test over every feature and entity kind with its fixes, a review and the mutation step) would not fit before decision 324's 90 percent.
+
+## Setup
+
+- WHERE YOU RUN: `C:\Users\dwayn\Documents\jjcad`, `Windows-11-10.0.26300-SP0`, origin `dwaynechristopher73/jjcad`; `tools/stream.py where`: "main checkout C:\Users\dwayn\Documents\jjcad on phase-2-5"; `git status -sb` clean, no stash. `git worktree list` also shows another session's scratch worktree at `b1910ec` (detached, in that session's scratchpad), as before.
+- HEAD `9b0ae28` ("P2.5: session PP27 hand-off: ..."), level with origin, `HEAD^` = `d716c8f` as the prompt's header; its run 1029 (45007614535), attempt 1, green: 3819 passed (headless 3036 in 691.67 s, ui 783: shard 1 261 in 559.17 s, shard 2 259 in 674.19 s, shard 3 263 in 852.1 s), written into PP27's closing row.
+- Install: `.venv\Scripts\python.exe -m pip install -e ".[dev,handson,mcp]"`; renderer check: "1,002,528 triangles on NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2 (hardware, win32)", 3 passed in 13.43s; quick gate (docs only): 13 passed in 12.25 s. No full gate at setup (the hand-off's tree `83967e9ed381` had its full record, 3837 passed in 1572.83 s, and run 1029 green).
+
+## Items
+
+| Item | Commits | Local gates | Runs | Verdict |
+|---|---|---|---|---|
+| Setup: run 1029's counts; decision 369; E12 started | `4d48f18` | quick (docs): 13 passed in 12.11 s | 1030 (45017393204) green, 3036 passed in 822.19 s | recorded |
+| E12 | `fb4971e`, `af88eca`, `f57b1fe`, `0764053` | quick: 3360 passed in 1464.07 s; full: 3881 passed in 1571.81 s; quick: 2438 passed in 1304.24 s; quick: 2441 passed in 1302.37 s; full: 3965 passed in 1572.45 s; screen: 803 passed in 1052.91 s; full: 3999 passed in 1594.92 s | 1031 (45024285463) green, 3079 passed in 792.1 s; 1032 (45032380271) green, 3157 passed in 692.51 s; 1033 (45035591765) green, 3162 passed in 669.2 s; 1034 (45056185936) green, 3196 passed in 786.1 s | passed |
+
+- **E12.** The add-on manifest (`jjcad/core/addons.py`). A third-party add-on, a folder in JJ CAD's `plugins` folder or an installed package's entry point, carries `addon.json`, read and checked before anything of it is imported: id, version, an API range such as `">=1.36, <2"` that `API_VERSION` must meet, type, entry (held inside the folder on Windows), permissions each with its reason, bundled wheels (each one's licence read from its `METADATA`), an SPDX `license` held against `run_mode` (`in_process` only when some way of meeting the licence is permissive or LGPL, MPL-2.0 with them; GPL and AGPL only `external`, decision 196; an `external` add-on checked and never imported), and its commands with their help records, which become the commands' help. Its source may import only `jjcad.api` (decision 122, every `.py` file parsed from its bytes with `ast`). After `activate` the commands must be the manifest's list, each of a declared class; any failure takes the add-on back whole, `deactivate` included. A refusal is kept in `PluginManager.refused` with its sentence. An add-on with no manifest, which loaded under API 1.35, loads with a deprecation warning and its imports checked, and is refused from API 2 (architecture rule 7, decision 322). Each saved feature records `{"addon", "version"}` (file schema 12, `migrate_v11_to_v12`; `tests/data/addon_v11.jjcad` written by `tests/data/make_addon_v11.py` at schema 11, before the bump). A feature whose type no loaded add-on provides opens as a `MissingFeature` placeholder naming the add-on it needs, skipped by regeneration and saved back as read; a later feature that names it or its bodies waits (`Document.waiting`) where the whole open failed before; a parameter either reads is held against Delete and Rename (`Document.unbuilt_readers`). The open's status bar says which; the timeline draws those markers as Tabler's `alert-triangle` in amber. Six codes (`plugin.manifest`, `plugin.api_range`, `plugin.license`, `plugin.import.forbidden`, `plugin.permission.undeclared`, `plugin.command.unlisted`); API 1.36.0; `tests/golden/registry.json` remade on purpose (the version and the six codes, nothing else). Two built-in imports moved to the API; the rest listed by `tools/kb_gen.py`'s new `plugin-imports` block in `docs/kb/04-plugin-api.md` section 4.2.
+- **Fail first.** Each new test seen failing against a stub, the whole output kept, the files restored from copies, `git grep -n --untracked STUB -- jjcad tests tools` empty after each (the commit messages list each): the loader as before E12, 26 of 36 manifest tests failed; the licence and import readings stubbed, 19, and every licence kept out, 15; the open as before E12 and the schema at 11, all 7 placeholder tests; the two blanked proofs of `tests/ui/test_timeline_placeholder.py` (line 43, the amber count; line 54, the status bar's grab unchanged); each review fix stubbed back, its tests failed.
+- **The review.** Round 1 on `4d48f18..fb4971e`: FINDINGS, 1 blocker, 5 majors, 10 notes. The blocker (a help record of the wrong kind raised inside the registry after `activate` and left the add-on registered) and each major fixed test first in `af88eca` (S167). Round 2 on that fix alone (decision 323): FINDINGS, 0 blockers, 2 majors, 9 notes; each major fixed test first in `f57b1fe` (S168). No third round: round 2 found no blocker.
+- **Deep steps.** Mutation, first pass on `fb4971e`: "332 mutant(s), one a line (361 line(s) give none): 7 killed, 48 survived, 0 timed out, 0 error(s), 277 not run ... 1209.2 s (20.2 min)"; every mutant on `f57b1fe` (`tools/mutate_lines.py --budget 14400`): "390 mutant(s), one a line (436 line(s) give none): 297 killed, 90 survived, 1 timed out, 2 error(s), 0 not run ... 7588.0 s (126.5 min)". Every survivor and error put in by hand against E12's test files (the line map cannot attribute module-level and continuation lines): 31 and both errors killed at once, 49 more by new tests (each seen failing on its mutant), 10 answered as changing nothing a user or a caller meets (S169). The deep property run, as the item changed the file format (`python tools/nightly.py --only property`): "property, the deep profile: 4 passed in 185.76s (0:03:05) (passed, 187.2 s); 0 defect(s)". The random-order and fuzz runs had no subject (no shared fixture or importer changed).
+- **Hands-on.** `p25c1` step 3's E12 half written (the test add-on copied into the run's own `plugins` folder at the launch, `driver.App(addons=...)`; View, Command line; HOME and Enter; the refusal with its code read from the status bar; the strip put away again) and run in the whole script by real input: every step "PASS (the script's first pass)", 28 views matching their goldens, one NEW-VIEW.
+- **Goldens promoted** (hands-on, read at full size by the session and recorded first, PASS): new, `p25c1.step_03_machine` (sha256 090fdcd30ede): the status bar reads "Home Spindle moves a machine, and JJ CAD moves none: it runs from JJ Control's own window. (permission.machine_refused)", the command line strip above the timeline, the view empty. Test goldens: `tests/golden/registry.json` remade on purpose (above).
+
+## Decisions recorded
+
+- Decision 369 (E11 stands as built; the STEP read's two stages without a figure and S164's two leftovers go to the backlog), verbatim in `docs/status/phase-2-5-decisions.md` with its two backlog rows P81 and P82 (`4d48f18`).
+
+## Session-settled entries
+
+- S166 (E12's choices where the SPEC is open: who carries a manifest, the id, the type, the API range, the licence rule, the wheels, external add-ons, the import check, the commands, the refusals, the owner and the migration, the placeholder and what waits, the built-ins' imports, the hands-on launch), S167 (round 1's findings and notes), S168 (round 2's), S169 (the mutation step on every mutant).
+
+## Minors decided
+
+- E12, round 1's ten notes: taken, `deactivate` on a refusal after `activate`, a refused add-on's wheels off the import path, the name search without sorted keys, a placeholder's edited values saved, the unknown-licence sentence asserted whole, a file that does not parse with its own sentence, the tooltip's plural, the KB's line on what the import check does not read; answered, `refused` keeps the plain sentence of an add-on whose own import raised (E6a), the tooltips and the status words read as widget state beside the pixel checks, the guard for a spec with no loader not reached.
+- E12, round 2's nine notes: taken, `deactivate` on the unclassed refusal too, a raising `deactivate` tested, an archive or a folder-shaped `addon.json`, API 2 enforced in the code, `deprecated` only after a load, a docstring; answered, the junction guard (since tested, S169), a category-only classifier refused (safe under decision 196), a suppressed reader that predates E12.
+
+## Method changes
+
+- None.
+
+## Open points
+
+- For the planner chat: an add-on with no `addon.json` loaded under API 1.35, so refusing it now would break add-ons inside API major 1 (architecture rule 7, decision 322); it loads with a deprecation warning until API 2, its imports checked. Did the SPEC's "checked at load" mean a refusal now (S167 (6))?
+- For the planner chat: E12's mutation step took 126.5 min for 390 mutants (decision 341's 40 minutes; the figure and the count, as decision 363 asks).
+- For the planner chat: backlog rows P83 (Fusion's Scripts and Add-Ins dialog, where a refused add-on's sentence would show) and P84 (an external add-on started as its own process) are not placed.
+- For Dwayne: the scheduled task jjcad-nightly is still switched on though decision 333 retired it; the session marks in `.gate/sessions` and the tag `pin/pillow-12.3.0` are his.
+
+## Hand-off
+
+STATUS.md (PP28 hand-off section, Next step), docs/progress/handoff.md and the next prompt (docs/research/next-session-prompt.md, route B: E24, E25; make_prompt: 20 claims checked, 0 FAIL, 1173 words) ride in the closing commit with this report; the full gate runs on the closing commit's tree before the commit (.gate/records) and its run is read after the push.

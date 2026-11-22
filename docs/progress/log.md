@@ -1685,3 +1685,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-22 04:26 gate full: passed, 3837 passed in 1572.83 s, 26.4 min (run 20261122-042644853652-41108)
 - 2026-11-22 06:26 gate quick: passed, 13 passed in 12.25 s, 0.3 min (run 20261122-062600162589-26156)
 - 2026-11-22 06:26 start E12: started in session PP28
+- 2026-11-22 06:26 gate quick: passed, 13 passed in 12.11 s, 0.3 min (run 20261122-062657379572-38712)
+- 2026-11-22 07:24 gate quick: failed, 3354 passed in 1462.09 s, 1 failed, 3353 passed in 1458.00s (0:24:18), 24.8 min (run 20261122-072400927929-36460)
+- 2026-11-22 07:49 gate quick: passed, 3360 passed in 1464.07 s, 24.9 min (run 20261122-074927058081-12496)
+- 2026-11-22 08:16 gate full: passed, 3881 passed in 1571.81 s, 26.5 min (run 20261122-081615624917-33532)
+- 2026-11-22 09:21 gate quick: passed, 2438 passed in 1304.24 s, 22.2 min (run 20261122-092111655794-34440)
+- 2026-11-22 09:56 gate quick: passed, 2441 passed in 1302.37 s, 24.6 min (2.4 min of it the idle-input wait) (run 20261122-095651462956-33740)
+- 2026-11-22 10:23 gate full: passed, 3965 passed in 1572.45 s, 26.5 min (run 20261122-102353224620-43708)
+- 2026-11-22 10:41 gate screen: passed, 803 passed in 1052.91 s, 17.8 min (run 20261122-104151080643-36148)
+- 2026-11-22 13:37 gate full: passed, 3999 passed in 1594.92 s, 26.9 min (run 20261122-133740014118-14424)
+- 2026-11-22 13:38 pass E12: fb4971e, af88eca, f57b1fe, 0764053; full 3999 passed in 1594.92 s at f57b1fe; reviewer: two rounds: round 1 on fb4971e, 1 blocker (a help record of the wrong kind left registrations after activate) and 5 majors (a parameter under a placeholder or waiting feature, an entry out of the folder on Windows, wheel classifiers read as MIT, a byte-order mark, the missing manifest against rule 7 and decision 322), each fixed test first in af88eca (S167); round 2 on that fix alone, 0 blockers and 2 majors (the unbuilt-readers name search, the entry-point deprecated path untested), fixed test first in f57b1fe (S168); notes taken or answered in S167 and S168; the mutation step on every mutant (390: 297 killed, 90 survived, 1 timed out, 2 errors, 0 not run, 126.5 min), the survivors killed by hand and new tests or answered, 0764053 (S169)
