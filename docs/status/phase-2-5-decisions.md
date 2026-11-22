@@ -2,7 +2,32 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 368 stand.
+Decisions 1 to 369 stand.
+
+#### Decision 369 (2026-11-22): E11 stands as built; the STEP read's two stages without a figure and S164's two leftovers go to the backlog
+
+The text below is copied verbatim from the planner chat's file for session PP28 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP28 (written 2026-11-22 05:46 ET, the folder free and no session started; replaces PP27's)"): its opening paragraphs, the decision, the edits it lists and its notes. Session PP28's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-21 15:21 ET (Mr. Adams). It numbers decision 369, above 368. Session PP28's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 369 stand.") and makes the edits listed under "Edits"; its message names decision 369. No invariant changes.
+
+**This session:** route B under decision 318, as your prompt's header says: Opus 5.5 at effort xhigh. E12, then E24. Your prompt is the one session PP27 committed (`docs/research/next-session-prompt.md`, body `d46c8a560ca5`), unchanged; it was made before this file, so its DECISIONS line says "when it is there": this file is there, and decision 369 is above 368.
+
+## Decisions
+
+369. (the planner chat under decision 295, 2026-11-22; answers session PP27's points for the planner chat) Item E11 stands as built. (a) S163 (1): the STEP read's two stages that are each one OCCT call (the file's read and its translation) show no progress figure and say so, as the SPEC's own sentence allows, because this OCP build gives no way to hear OCCT's progress; `TransferRoots` is kept whole, and no stack change is made for a figure. A parity backlog row (the next free P number) holds it: at Phase 4's first item, the move to OCCT 8.0.1 (decision 190), the binding of OCCT's progress is tried again and the two stages report their figure if it binds. (b) S164's two leftovers, both as before E11, become one more backlog row (the P number after it), placed in Phase 4 with the 3D import work: thousands of imported bodies are shown in slices so the window keeps answering, and the temp folder of a read cut off by the app's exit is removed at the next start. Reason: a readout that says plainly where it has no figure loses nothing a user needs today, while a transfer root by root would change what the import returns; the kernel move is the event that can change the binding. Option not taken: `TransferOneRoot` root by root for a figure now.
+
+## Edits (the first docs commit; additions only unless a line says so)
+
+- `docs/status/phase-2-5-decisions.md`: decision 369 verbatim, "Decisions 1 to 369 stand."
+- `docs/research/fusion-parity-backlog.md`: two rows with the next two free P numbers: "A STEP import's read and translation stages report OCCT's own progress (decision 369 (a); S163 (1)): no figure today, the OCP binding gives none; tried again at Phase 4's first item, the OCCT 8.0.1 move (decision 190)." and "Imported bodies are shown in slices so the window answers while thousands load, and a read cut off by the app's exit has its temp folder removed at the next start (decision 369 (b); S164): Phase 4, with the 3D import work."
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP27** (05:45 ET): `verify_report.py` 39 claims, 0 FAIL, "the counts lowered since ae95537: none"; the report staged from the PC is the committed one but for line ends; `phase-2-5` @ `9b0ae28`, 205 ahead of `main`, 0 behind, level with origin, the PC's tree clean; runs 1024 to 1029 green at attempt 1; logs read for 1028 (45004081633: headless 3036) and 1029 (45007614535: headless 3036, shards 261, 259, 263; 0 "fatal exception"). Decision 368 word for word and its two SPEC edits in place (by script). In `tests/` (12 files, 1,152 lines added, 37 removed) no test or skip removed (`test_worker_command_for_install_and_frozen_app` moved to `tests/unit/test_jobs.py`); the changed assertions carry their "Test changed:" lines (the API version 1.34.0 to 1.35.0, the STEP tests on the Job class, the raise-site count 363 to 362). `tests/rising_counts.txt`: unit 3010, golden 17, regen 9, ui 801, 18 test goldens, 725 hands-on goldens, no lowering. M24 audited: its five parts are there and it touches no invariant. The five replaced `p25c1` step 13 goldens compared old against new by pixel rows: only rows removed (the Command panel shorter by 49 and 75 rows), every other row equal, the states equal; cleared. Not opened: E11's code, the reviewer's report, step 5's three new views.
+- **The mutation step's minutes** (48.1 and 44.5): no change, decision 363 stands.
+- **A lone `--steps 13` run of `p25c1` fails its goldens by size** (they match the whole script): known; a session that needs step 13 alone reads the size change as that and promotes nothing.
+- **The ViewCube point (S163 (9))** stays with the planner chat: Autodesk's own words on what a click does are read before anything is changed.
+- **For Dwayne, not the session:** the desktop task `jjcad-nightly` is ended by him in the app.
 
 #### Decision 368 (2026-11-21): E10's two readings of its SPEC stand; the SPEC brought to say what was built
 

@@ -491,7 +491,7 @@ Build session PP27 (Fable 5.2: `claude-fable-5-2`, at effort medium, as `get_ses
 | E11: round 1's six majors (S164, M24) | `85c8c05` | full: 3834 passed in 1577.42 s | 1026 (44994562555), attempt 1, green, 3033 passed in 797.92 s, ui skipped |
 | E11: the fix commit's mutants (S165) | `030ff22` | full: 3837 passed in 1575.73 s; screen: 801 passed in 1054.47 s | 1027 (45000673509), attempt 1, green, 3036 passed in 791.8 s, ui skipped |
 | E11's pass; eight hands-on goldens | `d716c8f` | quick: 548 passed in 285.7 s | 1028 (45004081633), attempt 1, green, 3036 passed in 817.09 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `9b0ae28` | full: 3837 passed in 1572.83 s (`.gate/records`, its tree `83967e9ed381`) | 1029 (45007614535), attempt 1, green, 3819 passed (headless 3036 in 691.67 s, ui 783: shards 261, 259, 263) |
 
 ## Next step
 
