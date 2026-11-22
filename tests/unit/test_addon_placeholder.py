@@ -226,3 +226,54 @@ def test_only_the_names_an_unbuilt_features_values_read_hold_a_parameter(registr
     assert document.unbuilt_readers("gap") == [] and document.unbuilt_readers("d2") == [], "a dimension's own id and name are not a read"
     assert document.unbuilt_readers("L") == ["Spacer1"], "L$1 is another name, which Fillet1 reads; Spacer1 reads L"
     assert document.unbuilt_readers("L$1") == ["Fillet1"]
+
+
+# -- the mutation step's survivors (every mutant of E12's core lines, decision 363) ------------------------------------
+
+
+def _spacer(name: str, body: str, **more) -> dict:
+    return {"name": name, "type": "Spacer", "params": {"length": 1}, "bodies": [body], **more}
+
+
+def _fillet(name: str, body: str, radius="1") -> dict:
+    return {"name": name, "type": "Fillet", "params": {"body": body, "edges": ["E:x"], "radius": radius}}
+
+
+def test_two_placeholders_each_name_only_what_waits_on_them_and_three_waiting_are_listed(registry):
+    history = {"features": [_spacer("Spacer1", "Body1"), _fillet("Fillet1", "Body1"), _fillet("Fillet2", "Body1"), _fillet("Fillet3", "Body1"),
+                            _spacer("Spacer2", "Body2"), _fillet("Fillet4", "Body2")]}  # fmt: skip
+    document = Document.deserialize(history)
+    document.regenerate()
+    assert document.missing_words() == (
+        "Spacer1 needs the add-on that provides the feature type Spacer, which is not loaded: it is kept as it was saved and not rebuilt, "
+        "and so are Fillet1, Fillet2 and Fillet3, which are built on it. "
+        "Spacer2 needs the add-on that provides the feature type Spacer, which is not loaded: it is kept as it was saved and not rebuilt, "
+        "and so is Fillet4, which is built on it."
+    )
+
+
+def test_a_placeholder_saved_suppressed_opens_suppressed_and_its_type_is_its_own(registry):
+    document = Document.deserialize({"features": [_spacer("Spacer1", "Body1", suppressed=True), _spacer("Spacer2", "Body2")]})
+    first, second = document.features
+    assert first.suppressed and not second.suppressed and first.serialize()["suppressed"] is True
+    assert type(first) is type(second) and type(first).__name__ == "MissingSpacerFeature"
+    assert document.waiting == {} and document.unbuilt_readers("L") == [], "waiting is a table before any rebuild"
+
+
+def test_a_parameter_two_unbuilt_features_read_names_both(registry):
+    document, undo = _design_reading_parameters()
+    document.features[1].params = {**document.features[1].params, "radius": "L / 10"}
+    with pytest.raises(ExpressionError, match=r"^L cannot be deleted: it is used by Spacer1, Fillet1$"):
+        undo.push(DeleteParameter(document, "L"))
+
+
+def test_the_open_message_gives_the_placeholders_words_then_the_missing_names(registry, tmp_path):
+    from jjcad.core.parameters import ParameterTable
+
+    document = Document.deserialize({"features": [_spacer("Spacer1", "Body1")]})
+    document.parameters = ParameterTable()
+    document.parameters["P"] = {"expr": "Q * 2", "value": 10.0, "unit": "mm", "comment": ""}
+    path = fileformat.save(document, tmp_path / "both.jjcad")
+    message = fileformat.load(path).open_message
+    first = "Spacer1 needs the add-on that provides the feature type Spacer, which is not loaded: it is kept as it was saved and not rebuilt."
+    assert message.startswith(first + " Q is not in this design"), message
