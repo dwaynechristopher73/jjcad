@@ -1659,3 +1659,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-21 13:37 gate full: passed, 3760 passed in 1530.63 s, 25.8 min (run 20261121-133740174441-6684)
 - 2026-11-21 15:23 gate quick: passed, 13 passed in 12.01 s, 0.3 min (run 20261121-152334387648-41428)
 - 2026-11-21 15:23 start E10: started in session PP26
+- 2026-11-21 15:24 gate quick: passed, 13 passed in 11.85 s, 0.3 min (run 20261121-152409994360-43780)
+- 2026-11-21 16:30 gate full: passed, 3772 passed in 1519.52 s, 25.6 min (run 20261121-163057168051-21848)
+- 2026-11-21 17:05 gate quick: passed, 3227 passed in 1386.78 s, 26.3 min (2.7 min of it the idle-input wait) (run 20261121-170545049418-40644)
+- 2026-11-21 17:34 gate full: passed, 3783 passed in 1522.5 s, 25.6 min (run 20261121-173441664054-44128)
+- 2026-11-21 18:29 gate full: passed, 3788 passed in 1528.93 s, 25.7 min (run 20261121-182933051315-12204)
+- 2026-11-21 20:28 gate full: passed, 3796 passed in 1532.97 s, 25.8 min (run 20261121-202856849956-27448)
+- 2026-11-21 20:46 gate screen: passed, 797 passed in 1040.32 s, 17.6 min (run 20261121-204657768735-22004)
+- 2026-11-21 17:38 nightly 2026-11-21 (night 20261121-173542): property, the deep profile: 4 passed in 185.63s (0:03:05) (passed, 187.2 s); 0 defect(s)
+- 2026-11-21 18:32 nightly 2026-11-21 (night 20261121-183004): property, the deep profile: 4 passed in 157.27s (0:02:37) (passed, 158.8 s); 0 defect(s)
+- 2026-11-21 20:47 pass E10: 7e8dbeb, 5b649d6, 7d52b94, 7b67c30, 5308472; full 3796 passed in 1532.97 s at 7b67c30; reviewer: round 1: FINDINGS, 0 blockers, 5 majors, 7 notes; the five majors fixed test first in 7b67c30 (dependents move with the edit and another sketch's flip refuses it; the angle read across the 0/360 seam; two more sides; steps on the changed pieces alone, +280 ms beside 8,000 segments against 139.3 s; the line-to-line side tested, _moved's dead branch out, _loops' unreachable one answered); notes: five taken, two answered (S161). Mutation on every mutant: 273, 223 killed, 48 survived (27 killed by new cases in 7d52b94 and 5308472, 21 answered), 2 timed out, 0 not run, 82.8 min (S160, S162). No second round: no blocker.

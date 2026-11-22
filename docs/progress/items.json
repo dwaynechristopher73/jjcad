@@ -4524,13 +4524,38 @@
    "chunk": "phase-2-5",
    "title": "A dimension edit never flips the sketch",
    "spec": "docs/specs/phase-2-5.md#e10",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP26"
    ],
    "started": "2026-11-21",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7e8dbeb",
+    "5b649d6",
+    "7d52b94",
+    "7b67c30",
+    "5308472"
+   ],
+   "gate": {
+    "tree": "f69f5cc5800d5f8661b1abd0c4d72cdb85c738bb",
+    "full": {
+     "count": 3796,
+     "seconds": 1532.97,
+     "head": "7b67c30",
+     "date": "2026-11-21T20:28:56"
+    },
+    "screen": {
+     "count": 797,
+     "seconds": 1040.32,
+     "head": "5308472",
+     "date": "2026-11-21T20:46:57"
+    }
+   },
+   "reviewer": "round 1: FINDINGS, 0 blockers, 5 majors, 7 notes; the five majors fixed test first in 7b67c30 (dependents move with the edit and another sketch's flip refuses it; the angle read across the 0/360 seam; two more sides; steps on the changed pieces alone, +280 ms beside 8,000 segments against 139.3 s; the line-to-line side tested, _moved's dead branch out, _loops' unreachable one answered); notes: five taken, two answered (S161). Mutation on every mutant: 273, 223 killed, 48 survived (27 killed by new cases in 7d52b94 and 5308472, 21 answered), 2 timed out, 0 not run, 82.8 min (S160, S162). No second round: no blocker.",
+   "explore": "p25c1 step 13 by real input on 7e8dbeb with 5b649d6's fit: PASS, every state check ok (the triangle above its base at 72.70 and back to its start to 1e-6 mm at 14.88; the tangent circle's centre on the line's same side at radius 2, no refusal); five NEW-VIEW views read at full size (three by the view-reader, two UNSURE read by the session), all PASS, promoted.",
+   "passed": "2026-11-21"
   },
   {
    "id": "E11",
