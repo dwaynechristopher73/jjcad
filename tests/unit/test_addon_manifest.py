@@ -577,3 +577,101 @@ def test_a_refused_add_ons_wheels_leave_the_import_path(tmp_path):
     with pytest.raises(RuntimeError):
         PluginManager(Registry()).load_folder(plugins / "spacers")
     assert str(plugins / "spacers" / name) not in sys.path
+
+
+# -- E12's review, round 2 ---------------------------------------------------------------------------------------------
+
+
+def test_an_entry_point_with_no_manifest_loads_as_before_once_its_package_is_read_and_one_importing_the_core_is_not(tmp_path, monkeypatch, caplog):
+    """Major 2 of round 2: the entry-point half of the deprecated path had no test."""
+    import importlib.metadata
+
+    site = tmp_path / "site"
+    (site / "oldpkg").mkdir(parents=True)
+    (site / "oldpkg" / "__init__.py").write_text(OLD_ADDON, encoding="utf-8")
+    (site / "badpkg").mkdir()
+    (site / "badpkg" / "__init__.py").write_text(OLD_ADDON.replace("'old", "'bad"), encoding="utf-8")
+    (site / "badpkg" / "deep.py").write_text("from jjcad.core import session\n", encoding="utf-8")
+    (site / "clean_lone.py").write_text(OLD_ADDON.replace("'old", "'lone_old"), encoding="utf-8")
+    monkeypatch.syspath_prepend(str(site))
+    points = [
+        importlib.metadata.EntryPoint(name=n, value=v, group="jjcad.plugins") for n, v in (("oldep", "oldpkg"), ("badep", "badpkg"), ("loneep", "clean_lone"))
+    ]
+    monkeypatch.setattr(importlib.metadata, "entry_points", lambda group=None: points if group == "jjcad.plugins" else [])
+    manager = PluginManager(Registry())
+    try:
+        with caplog.at_level("WARNING", logger="jjcad.core.plugins"):
+            loaded = manager.discover_entry_points()
+        assert [(p.name, p.source, p.manifest) for p in loaded] == [("old", "entry_point", None), ("lone_old", "entry_point", None)]
+        assert sorted(manager.deprecated) == ["loneep", "oldep"] and "badep" not in manager.deprecated
+        assert manager.deprecated["oldep"] in [r.getMessage() for r in caplog.records]
+        assert manager.refused == {
+            "badep": "The add-on badep was not loaded: it imports jjcad.core (deep.py, line 1), and an add-on may import only jjcad.api (decision 122)"
+        }
+        assert "badpkg" not in sys.modules, "refused before anything of it was imported"
+    finally:
+        manager.unload_all()
+        for name in ("oldpkg", "badpkg", "clean_lone"):
+            sys.modules.pop(name, None)
+
+
+def test_the_unclassed_refusal_and_a_failing_deactivate_still_take_the_add_on_back_whole(tmp_path, monkeypatch):
+    """Notes of round 2: the unclassed command's refusal (item E4) never ran deactivate, and a deactivate that raises
+    had no test."""
+    import jjcad.core.plugins as plugins_module
+
+    marker = tmp_path / "deactivated.txt"
+    unclassed = (SPACERS / "__init__.py").read_text(encoding="utf-8").replace(
+        'ctx.register_command_alias("HOME", "spacers.home_spindle")',
+        'ctx.register_command_alias("HOME", "spacers.home_spindle")\n        ctx.register_command("spacers.bare", "Bare", lambda session: None, kind="ui")',
+    ) + f"\n\nimport pathlib\n\nSpacersAddon.deactivate = lambda self, ctx: pathlib.Path({str(marker)!r}).write_text('ran')\n"
+    manager = PluginManager(Registry())
+    with pytest.raises(Exception, match="spacers.bare: it has no permission class"):
+        manager.load_folder(plant(tmp_path / "a", source=unclassed) / "spacers")
+    assert marker.read_text() == "ran" and manager.registry.owners() == set()
+    raising = (SPACERS / "__init__.py").read_text(encoding="utf-8") + "\n\nSpacersAddon.deactivate = lambda self, ctx: 1 / 0\n"
+    monkeypatch.setattr(plugins_module, "check_registered", lambda manifest, registry: (_ for _ in ()).throw(RuntimeError("a fault")))
+    with pytest.raises(AddonError):
+        manager.load_folder(plant(tmp_path / "b", source=raising) / "spacers")
+    assert manager.registry.owners() == set() and manager.registry.commands() == []
+
+
+def test_a_package_jj_cad_cannot_read_before_importing_it_or_a_manifest_that_is_a_folder_is_refused(tmp_path, monkeypatch):
+    """Notes of round 2: a package inside a zip was read as having no manifest and its imports as none; an addon.json
+    that is a folder was read as no manifest."""
+    import importlib.metadata
+
+    plugins = plant(tmp_path)
+    (plugins / "spacers" / "addon.json").unlink()
+    (plugins / "spacers" / "addon.json").mkdir()
+    code, words = refusal(plugins)
+    assert code == "plugin.manifest" and words.startswith("The add-on spacers was not loaded: its addon.json does not read as JSON")
+    archive = tmp_path / "zipped.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("zpkg/__init__.py", "from jjcad.core import session\n")
+    monkeypatch.syspath_prepend(str(archive))
+    point = importlib.metadata.EntryPoint(name="zep", value="zpkg", group="jjcad.plugins")
+    monkeypatch.setattr(importlib.metadata, "entry_points", lambda group=None: [point] if group == "jjcad.plugins" else [])
+    manager = PluginManager(Registry())
+    assert manager.discover_entry_points() == [] and "zpkg" not in sys.modules
+    assert manager.refused["zep"].startswith("The add-on zep was not loaded: its entry point names zpkg, which is neither a package folder nor a module")
+
+
+def test_from_api_2_an_add_on_with_no_manifest_is_refused_and_one_that_fails_to_load_is_not_listed_as_deprecated(tmp_path, monkeypatch):
+    import jjcad.core.plugins as plugins_module
+
+    plugins = tmp_path / "plugins"
+    (plugins / "old").mkdir(parents=True)
+    (plugins / "old" / "__init__.py").write_text(OLD_ADDON, encoding="utf-8")
+    (plugins / "gone").mkdir()
+    (plugins / "gone" / "__init__.py").write_text("raise RuntimeError('a fault at import')\n", encoding="utf-8")
+    manager, _registry = load(plugins)
+    try:
+        assert list(manager.deprecated) == ["old"] and list(manager.refused) == [str(plugins / "gone")]
+    finally:
+        manager.unload_all()
+    monkeypatch.setattr(plugins_module, "API_MAJOR", 2)
+    manager = PluginManager(Registry())
+    with pytest.raises(AddonError, match="^The add-on old was not loaded: its folder has no addon.json, which every add-on needs from API 2"):
+        manager.load_folder(plugins / "old")
+    assert manager.deprecated == {}

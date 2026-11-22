@@ -456,9 +456,19 @@ class Document:
         return [feature for feature in self.features if isinstance(feature, MissingFeature)]
 
     def unbuilt_readers(self, name: str) -> list[str]:
-        """The placeholders and waiting features whose saved values name ``name`` (item E12's review, major 2): no
-        regeneration runs them, so a parameter they read must not be deleted or renamed under them."""
-        return [f.name for f in self.features if (isinstance(f, MissingFeature) or f.name in self.waiting) and mentions(f, {name})]
+        """The placeholders and waiting features whose saved values read ``name`` (item E12's review, major 2): no
+        regeneration runs them, so a parameter they read must not be deleted or renamed under them. Only the names an
+        expression among the values uses count, never a key, and never a record's own ``id`` or ``name`` (a sketch's
+        dimension renamed keeps its id; round 2's major 1)."""
+
+        def reads(value: Any) -> bool:
+            if isinstance(value, dict):
+                return any(reads(v) for k, v in value.items() if k not in ("id", "name"))
+            if isinstance(value, (list, tuple)):
+                return any(reads(v) for v in value)
+            return isinstance(value, str) and name in used_names(value)
+
+        return [f.name for f in self.features if (isinstance(f, MissingFeature) or f.name in self.waiting) and reads(f.params)]
 
     def missing_words(self) -> str:
         """What the status bar says of the placeholders as a file opens (item E12): each, the add-on it needs and the

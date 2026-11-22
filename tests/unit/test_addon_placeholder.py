@@ -207,3 +207,22 @@ def test_values_set_on_a_placeholder_are_saved(registry):
     assert document.serialize()["features"][0] == {**data, "params": {"length": 2}}
     undo.undo()
     assert document.serialize()["features"][0] == data
+
+
+# -- E12's review, round 2 ---------------------------------------------------------------------------------------------
+
+
+def test_only_the_names_an_unbuilt_features_values_read_hold_a_parameter(registry):
+    """Major 1 of round 2: the search read the whole text of the values, keys and ids too, so a parameter named as a
+    value's key (width), a waiting sketch's own dimension id (d1) and a name inside a longer one (L in L$1) were held."""
+    document, undo = _design_reading_parameters()
+    undo.push(SetParameterExpression(document, "width", "4 mm"))
+    undo.push(RenameParameter(document, "width", "breadth"))  # Spacer1's key "width" reads nothing
+    undo.push(DeleteParameter(document, "breadth"))
+    assert "width" not in document.parameters and "breadth" not in document.parameters
+    sketch_like = {"dimensions": [{"id": "d1", "name": "d1", "expr": "10 mm"}, {"id": "d2", "name": "gap", "expr": "d1 / 2 + L$1"}], "length": "L$1"}
+    document.features[1].params = sketch_like  # Fillet1, waiting: values as a sketch's would be
+    assert document.unbuilt_readers("d1") == ["Fillet1"], "d2's expression reads d1"
+    assert document.unbuilt_readers("gap") == [] and document.unbuilt_readers("d2") == [], "a dimension's own id and name are not a read"
+    assert document.unbuilt_readers("L") == ["Spacer1"], "L$1 is another name, which Fillet1 reads; Spacer1 reads L"
+    assert document.unbuilt_readers("L$1") == ["Fillet1"]

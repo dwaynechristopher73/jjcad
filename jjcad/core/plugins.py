@@ -105,18 +105,13 @@ class PluginManager:
         # a command cannot be registered without a permission class (item E4): the whole plugin is refused
         unclassed = [problem for spec in self.registry.commands() if spec.owner == name and (problem := spec.class_problem())]
         if unclassed:
-            self.registry.unregister_owner(name)
+            self._take_back(plugin, ctx, name)
             raise coded(PluginError(f"Plugin {name!r} failed to activate: {'; '.join(unclassed)}"), "plugin.command.unclassed")
         if manifest is not None:  # its commands against its manifest (item E12): the whole add-on is taken back
             try:
                 check_registered(manifest, self.registry)
             except Exception as exc:  # any failure here, not only a refusal, leaves nothing of it behind (E12's review)
-                try:
-                    plugin.deactivate(ctx)
-                except Exception:  # noqa: BLE001 - its own teardown failing must not keep its registrations
-                    log.exception("The add-on %s failed to deactivate after it was refused", name)
-                finally:
-                    self.registry.unregister_owner(name)
+                self._take_back(plugin, ctx, name)
                 if isinstance(exc, AddonError):
                     raise
                 raise refuse(name, "its commands could not be held to its manifest (the log has the detail)") from exc
@@ -124,6 +119,16 @@ class PluginManager:
         self.loaded[name] = loaded
         log.info("Loaded plugin %s %s (%s)", name, version, source)
         return loaded
+
+    def _take_back(self, plugin: Plugin, ctx: PluginContext, name: str) -> None:
+        """A plugin refused after its ``activate``: its ``deactivate`` asked to stop what it started, then everything it
+        registered removed, even when ``deactivate`` raises (item E12's review)."""
+        try:
+            plugin.deactivate(ctx)
+        except Exception:  # noqa: BLE001 - its own teardown failing must not keep its registrations
+            log.exception("The add-on %s failed to deactivate after it was refused", name)
+        finally:
+            self.registry.unregister_owner(name)
 
     def load(self, module_name: str, source: str = "module") -> LoadedPlugin:
         return self.load_module(importlib.import_module(module_name), source)
@@ -133,7 +138,8 @@ class PluginManager:
         ``in_process`` add-on, its bundled wheels put on the import path and its entry file imported as the module
         ``jjcad_user_plugin_<folder>``. An ``external`` add-on is checked and kept in ``external``: None."""
         folder = Path(folder)
-        manifest = None if self._unmanifested(folder, folder.name) else read_manifest(folder)
+        deprecation = self._unmanifested(folder, folder.name)
+        manifest = None if deprecation else read_manifest(folder)
         if manifest is not None:
             if manifest.id in self.loaded or manifest.id in self.external:
                 raise coded(AddonError(f"The add-on {manifest.id} was not loaded: an add-on of that id is loaded already"), "plugin.load")
@@ -151,27 +157,34 @@ class PluginManager:
         sys.modules[module_name] = module
         try:
             spec.loader.exec_module(module)
-            return self.load_module(module, source, manifest)
+            loaded = self.load_module(module, source, manifest)
         except Exception:
             sys.modules.pop(module_name, None)
             sys.path[:] = [place for place in sys.path if place not in wheels]  # a refused add-on's wheels leave the path
             raise
+        if deprecation:
+            self.deprecated[folder.name] = deprecation  # listed once it has loaded, never beside a refusal
+        return loaded
 
-    def _unmanifested(self, source: Path, label: str) -> bool:
+    def _unmanifested(self, source: Path, label: str) -> str:
         """An add-on with no ``addon.json`` (item E12's review, major 6; architecture rule 7 and decision 322): it
-        loaded under API 1.35, so under API 1 it still loads, as before, with a deprecation warning in the log and in
-        ``deprecated``; from API 2 it is refused. Its imports are checked all the same (decision 122). False when the
-        manifest is there."""
-        if (source / MANIFEST_NAME).is_file() if source.is_dir() else False:
-            return False
+        loaded under API 1.35, so under API 1 it still loads, as before, with a deprecation warning in the log (and,
+        once it has loaded, in ``deprecated``); from API 2 it is refused. Its imports are checked all the same
+        (decision 122). The warning's words; "" when the manifest is there (``read_manifest`` reads it, a folder by
+        that name included)."""
+        if source.is_dir() and (source / MANIFEST_NAME).exists():
+            return ""
+        if not (source.is_dir() or source.is_file()):  # inside an archive: nothing of it can be read before the import
+            raise refuse(label, "its source is neither a folder nor a file JJ CAD can read before importing it")
+        if API_MAJOR >= 2:
+            raise refuse(label, f"its folder has no {MANIFEST_NAME}, which every add-on needs from API 2 (architecture rule 7)")
         check_imports(label, source)
         words = (
             f"The add-on {label} has no {MANIFEST_NAME}: it loads as before, without the manifest's checks, and from API 2 an add-on "
             "without one is refused (architecture rule 7)"
         )
-        self.deprecated[label] = words
         log.warning(words)
-        return True
+        return words
 
     def load_path(self, init_file: Path, source: str = "user") -> LoadedPlugin | None:
         """The add-on whose folder holds ``init_file`` (``load_folder``; before item E12 the file alone)."""
@@ -184,11 +197,15 @@ class PluginManager:
         spec = importlib.util.find_spec(top)  # a top-level name: found, not run
         locations = list(spec.submodule_search_locations or []) if spec is not None else []
         origin = Path(spec.origin) if spec is not None and spec.origin and spec.origin.endswith(".py") else None
-        if not locations and origin is None:
+        place = Path(locations[0]) if locations else origin
+        if place is None or not (place.is_dir() or place.is_file()):  # none, or inside an archive: unreadable before the import
             raise refuse(ep.name, f"its entry point names {top}, which is neither a package folder nor a module JJ CAD can read before importing it")
-        if self._unmanifested(Path(locations[0]) if locations else origin, ep.name):  # type: ignore[arg-type]
-            return self.load_module(ep.load(), "entry_point")
-        manifest = read_manifest(Path(locations[0]), label=ep.name)
+        deprecation = self._unmanifested(place, ep.name)
+        if deprecation:
+            loaded = self.load_module(ep.load(), "entry_point")
+            self.deprecated[ep.name] = deprecation
+            return loaded
+        manifest = read_manifest(place, label=ep.name)
         if manifest.id in self.loaded or manifest.id in self.external:
             raise coded(AddonError(f"The add-on {manifest.id} was not loaded: an add-on of that id is loaded already"), "plugin.load")
         check_before_import(manifest, API_VERSION)
@@ -228,8 +245,8 @@ class PluginManager:
         return [p for p in out if p]
 
     def discover_user(self, folder: Path) -> list[LoadedPlugin]:
-        """Each folder in ``folder`` that holds an ``addon.json`` or an ``__init__.py`` (refused for want of the
-        manifest since item E12); anything else there is left alone."""
+        """Each folder in ``folder`` that holds an ``addon.json`` or an ``__init__.py`` (one with no manifest loads with
+        a deprecation warning until API 2, item E12); anything else there is left alone."""
         out = []
         if folder.is_dir():
             for addon in sorted(p for p in folder.iterdir() if p.is_dir() and ((p / MANIFEST_NAME).is_file() or (p / "__init__.py").is_file())):
