@@ -26,6 +26,12 @@ Context: 13 percent after setup and the Read first list (`get_usage` once, decis
 - **Hands-on.** `p25c1` step 3's E12 half written (the test add-on copied into the run's own `plugins` folder at the launch, `driver.App(addons=...)`; View, Command line; HOME and Enter; the refusal with its code read from the status bar; the strip put away again) and run in the whole script by real input: every step "PASS (the script's first pass)", 28 views matching their goldens, one NEW-VIEW.
 - **Goldens promoted** (hands-on, read at full size by the session and recorded first, PASS): new, `p25c1.step_03_machine` (sha256 090fdcd30ede): the status bar reads "Home Spindle moves a machine, and JJ CAD moves none: it runs from JJ Control's own window. (permission.machine_refused)", the command line strip above the timeline, the view empty. Test goldens: `tests/golden/registry.json` remade on purpose (above).
 
+## The red run
+
+- The fix `0d88757`, its own commit naming the run (quick gate: 110 passed in 79.91 s): `tests/ui/test_timeline_placeholder.py` compared the status bar's shown words, which the bar shortens when they do not fit, keeping the whole as its tooltip (KB B15); the runner's window is narrower than this PC's. Reproduced here with the window narrowed to 700 px by a STUB line (the old assertion failed on 'Spacer1 need...er, which is…'); the test now reads the whole message as the sketch tests' `full_status` does and checks the shown text begins it; the same narrowed run then passed, 2 passed. The prompt was made again on the green fix and the hand-off committed a second time.
+- Run 1035 (45060263795), the closing commit `0d26f47`'s, red in ui shard 2 alone: 1 failed, 263 passed, 539 deselected in 859.58s ("assert 'Spacer1 need...o is Fillet1…' == 'Spacer1 need... built on it.'").
+- Run 1036 (45062267963), the fix's, green: 3981 passed (headless 3196 in 802.39 s, ui 785: shard 1 264 in 566.47 s, shard 2 264 in 671.04 s, shard 3 257 in 845.14 s).
+
 ## Decisions recorded
 
 - Decision 369 (E11 stands as built; the STEP read's two stages without a figure and S164's two leftovers go to the backlog), verbatim in `docs/status/phase-2-5-decisions.md` with its two backlog rows P81 and P82 (`4d48f18`).
@@ -52,4 +58,4 @@ Context: 13 percent after setup and the Read first list (`get_usage` once, decis
 
 ## Hand-off
 
-STATUS.md (PP28 hand-off section, Next step), docs/progress/handoff.md and the next prompt (docs/research/next-session-prompt.md, route B: E24, E25; make_prompt: 20 claims checked, 0 FAIL, 1173 words) ride in the closing commit with this report; the full gate runs on the closing commit's tree before the commit (.gate/records) and its run is read after the push.
+STATUS.md (PP28 hand-off section, Next step), docs/progress/handoff.md and the next prompt (docs/research/next-session-prompt.md, route B: E24, E25; made again on the green fix 0d88757, run 1036: 20 claims checked, 0 FAIL, 1170 words) ride in the second closing commit with this report (the first, 0d26f47, had run 1035 red; above); the full gate runs on the second closing commit's tree before the commit (.gate/records) and its run is read after the push.

@@ -4,7 +4,7 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 - Branch `phase-2-5`; decisions 1 to 369 and S1 to S169 of `docs/status/phase-2-5-decisions.md` in force; M1 to M24. Decision 369 recorded (E11 stands; backlog rows P81, P82).
 - The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh, route B under decision 318, as `get_session` read it. No summary of the context.
 - E12 passed (`0764053` last; S166 to S169): the add-on manifest (`jjcad/core/addons.py`) checked before import, imports only `jjcad.api`, each saved feature's owner (schema 12), a placeholder for a missing add-on's feature; API 1.36.0; two review rounds (1 blocker, 7 majors fixed); every mutant run; `p25c1` step 3's E12 half run.
-- No red run. E24 not started: context stood at 64 percent after E12 (about 50 points), too little for E24 before 90 percent.
+- One red run, 1035 on the closing commit (a UI test read the status bar's shortened words on the runner), fixed in `0d88757`. E24 not started: context stood at 64 percent after E12 (about 50 points), too little for E24 before 90 percent.
 ## Items left
 - 8 items, in `docs/progress/items.json`'s order: E24, E25 (B); E13, E19, E22 (F); E14 (B); E15 (F); E16 (B) in the close-out.
 ## Open points for Dwayne
