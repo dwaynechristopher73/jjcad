@@ -2,7 +2,40 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 369 stand.
+Decisions 1 to 371 stand.
+
+#### Decisions 370 and 371 (2026-11-22): an add-on with no manifest loads until API 2, rows P83 and P84 placed; the mutation step on several workers (M-R12)
+
+The text below is copied verbatim from the planner chat's file for session PP29 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP29 (written 2026-11-22 16:58 ET, the folder free and no session started; replaces PP28's)"): its opening paragraphs, the decisions, the edits they list and its notes. Session PP29's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-21 15:21 ET (Mr. Adams). It numbers decisions 370 and 371, above 369. Session PP29's first docs commit records them verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 371 stand.") and makes the edits listed under "Edits"; its message names decisions 370 and 371. No invariant changes.
+
+**This session:** route B under decision 318, as your prompt's header says: Opus 5.5 at effort xhigh. E24, then E25, then M-R12 if it fits (step 0 adds it after E25). Your prompt is the one session PP28 committed (`docs/research/next-session-prompt.md`, body `ee34958a87c9`), unchanged; it was made before this file, so its DECISIONS line says "when it is there": this file is there, and decisions 370 and 371 are above 369.
+
+## Decisions
+
+370. (the planner chat under decision 295, 2026-11-22; answers session PP28's points for the planner chat) Item E12 stands as built. (a) S167 (6): the SPEC's "checked at load" means a manifest that is there is checked; an add-on with no `addon.json` loads as it did under API 1.35, with a deprecation warning and its imports checked (decision 122), and is refused from API 2, as architecture rule 7 and decision 322 ask. (b) Backlog row P83 (Fusion's Scripts and Add-Ins dialog) is placed in Phase 3, with the MCP server's bundling (decision 198; beside P80): the first add-on a user turns on and off. (c) Backlog row P84 (an add-on with `run_mode` `external` started as its own process) is placed in Phase 5, 3D printing, where the first such tool, the slicer, runs (decision 196). Reason: a refusal inside API major 1 would break what loaded yesterday for no gain in safety, since the import check and decision 322's permission rule already hold; each row goes where its first user is. Option not taken: a second exception to rule 7 (refuse now).
+
+371. (the planner chat under decisions 295 and 328, 2026-11-22; answers the mutation step's minutes: E17 74.2, E10 82.8, E11 48.1 and 44.5, E12 126.5) Decision 363 stands: every mutant is run. New method item M-R12, route B, after E25: the mutation step runs its mutants on several worker processes and is taken only if every mutant's verdict is the same as one at a time. Reason: the step holds a session for one to two hours an item and nothing else may run beside it; the same mutants judged by the same tests in less time compromises nothing (decision 328), and each run so far found real gaps in the tests. Option not taken: a cap on an item's mutants or minutes.
+
+## Edits (the first docs commit; additions only unless a line says so)
+
+- `docs/status/phase-2-5-decisions.md`: decisions 370 and 371 verbatim, "Decisions 1 to 371 stand."
+- `docs/research/fusion-parity-backlog.md`: row P83's last cell reads "Phase 3, with the MCP server's bundling (decisions 198 and 370)"; row P84's last cell reads "Phase 5, with the slicer (decisions 196 and 370)" (two changes of wording).
+- `docs/specs/phase-2-5.md`, item E12's Behaviour: after its sentence on `addon.json`'s fields add "An add-on with no `addon.json` loads as before with a deprecation warning, its imports checked, and is refused from API 2 (decision 370; architecture rule 7)."
+- `docs/progress/items.json`: a new item after E25 and before E13: id `M-R12`, chunk `phase-2-5`, title "The mutation step on several workers", spec `docs/specs/phase-2-5.md#m-r12`, status `todo`, route `B`.
+- `docs/specs/phase-2-5.md`: the section below, copied as it stands, after M-R11's section.
+
+### M-R12. The mutation step on several workers (route B)
+
+**ITEM M-R12:** The item routine's mutation step runs its mutants on several worker processes at once and gives every mutant the same verdict as the one-at-a-time run, so an item's step takes a fraction of today's time with nothing judged differently.
+
+**M-R12. The mutation step on several workers.** Added 2026-11-22 (decision 371). Outcome: `tools/mutate_lines.py` takes the number of workers (its default measured on the RTX PC and never all its cores); each worker works in its own copy of the tree; which tests judge a mutant, the time each mutant is given and the words of a verdict are unchanged; a mutant killed only by a timing test (decision 168's kind) is judged again alone before the kill counts, so a machine under load kills nothing by itself. Proof before it is the routine's way: item E12's mutants (its base to its last commit) run one at a time and on the workers give the same killed, survived and timed-out sets, mutant for mutant; a difference is a finding, and the item does not pass until each is explained; the minutes both ways go in the report. The step still runs beside no gate and no real-input run. Failing test first: a small fixed set of mutants on a made tree gives one verdict table at one worker and at several, seen failing with the workers' copies shared. Guard that still holds: decision 363 (every mutant is run), the reviewer's reading of the survivors' file; no invariant is touched (the gate and the hooks are as they are).
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP28** (16:57 ET): `verify_report.py` 46 claims, 0 FAIL, "the counts lowered since 0d26f47: none"; the report staged from the PC is the committed one but for line ends; `phase-2-5` @ `e52a252`, 213 ahead of `main`, 0 behind, level with origin, the PC's tree clean; runs 1030 to 1034, 1036 and 1037 green at attempt 1, run 1035 (45060263795) red as the report says ("1 failed, 263 passed" in ui shard 2: `test_timeline_placeholder.py` compared status words the hosted bar had shortened), its fix `0d88757` its own commit naming the run, a test file alone; logs read for 1035 and 1037 (45066506449: headless 3196, shards 264, 264, 257; 0 "fatal exception"). Decision 369 word for word, rows P81 and P82 in the backlog. In `tests/` (21 files, 1,474 lines added, 30 removed) no test or skip removed (`test_schema_is_11...` is `test_schema_is_12...`; the entry-point test is four in `tests/unit/test_addon_manifest.py`); the changed assertions carry their "Test changed:" lines (the API version 1.35.0 to 1.36.0, the file schema 11 to 12 with `migrate_v11_to_v12` and its sample `tests/data/addon_v11.jjcad`). `tests/rising_counts.txt`: unit 3170, golden 17, regen 9, ui 803, 18 test goldens, 729 hands-on goldens, no lowering. Four new hands-on views, nothing replaced, `kept.json` empty. No M-entry. Not opened: E12's code, the reviewers' reports, the four new views.
+- **For Dwayne, not the session:** the desktop task `jjcad-nightly` is ended by him in the app's Scheduled section.
 
 #### Decision 369 (2026-11-22): E11 stands as built; the STEP read's two stages without a figure and S164's two leftovers go to the backlog
 

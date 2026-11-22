@@ -507,7 +507,7 @@ Build session PP28 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E12: every mutant, the survivors (S169); step 3's view promoted | `0764053` | full: 3999 passed in 1594.92 s | 1034 (45056185936), attempt 1, green, 3196 passed in 786.1 s, ui skipped |
 | Hand-off, closing commit | `0d26f47` | full: 3999 passed in 1581.64 s (`.gate/records`, its tree `427eadf15ded`) | 1035 (45060263795), attempt 1, red: ui shard 2, 1 failed, 263 passed (`tests/ui/test_timeline_placeholder.py`: the status bar's words compared as shown, which the bar shortens on the runner's narrower window); fixed in `0d88757` |
 | Fix run 1035: the placeholder's status words read whole | `0d88757` | quick: 110 passed in 79.91 s | 1036 (45062267963), attempt 1, green, 3981 passed (headless 3196 in 802.39 s, ui 785: shards 264, 264, 257) |
-| Hand-off, second closing commit | the second closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, second closing commit | `e52a252` | full on its tree before the commit: 3999 passed in 1586.78 s (`.gate/records`, its tree `2304180fd653`) | 1037 (45066506449), attempt 1, green, 3981 passed (headless 3196 in 826.12 s, ui 785: shard 1 264 in 854.73 s, shard 2 264 in 674.04 s, shard 3 257 in 790.73 s); read by session PP29 |
 
 ## Next step
 

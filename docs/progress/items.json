@@ -4629,14 +4629,27 @@
    "chunk": "phase-2-5",
    "title": "Nothing in the design is left out of the save",
    "spec": "docs/specs/phase-2-5.md#e24",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP29"
+   ],
+   "started": "2026-11-22",
+   "blocked_by": null
   },
   {
    "id": "E25",
    "chunk": "phase-2-5",
    "title": "The model checks itself",
    "spec": "docs/specs/phase-2-5.md#e25",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R12",
+   "chunk": "phase-2-5",
+   "title": "The mutation step on several workers",
+   "spec": "docs/specs/phase-2-5.md#m-r12",
    "status": "todo",
    "route": "B"
   },

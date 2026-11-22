@@ -1695,3 +1695,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-22 10:41 gate screen: passed, 803 passed in 1052.91 s, 17.8 min (run 20261122-104151080643-36148)
 - 2026-11-22 13:37 gate full: passed, 3999 passed in 1594.92 s, 26.9 min (run 20261122-133740014118-14424)
 - 2026-11-22 13:38 pass E12: fb4971e, af88eca, f57b1fe, 0764053; full 3999 passed in 1594.92 s at f57b1fe; reviewer: two rounds: round 1 on fb4971e, 1 blocker (a help record of the wrong kind left registrations after activate) and 5 majors (a parameter under a placeholder or waiting feature, an entry out of the folder on Windows, wheel classifiers read as MIT, a byte-order mark, the missing manifest against rule 7 and decision 322), each fixed test first in af88eca (S167); round 2 on that fix alone, 0 blockers and 2 majors (the unbuilt-readers name search, the entry-point deprecated path untested), fixed test first in f57b1fe (S168); notes taken or answered in S167 and S168; the mutation step on every mutant (390: 297 killed, 90 survived, 1 timed out, 2 errors, 0 not run, 126.5 min), the survivors killed by hand and new tests or answered, 0764053 (S169)
+- 2026-11-22 14:20 gate full: passed, 3999 passed in 1581.64 s, 26.6 min (run 20261122-142058845680-10992)
+- 2026-11-22 14:42 gate quick: passed, 110 passed in 79.91 s, 1.8 min (run 20261122-144212652621-37984)
+- 2026-11-22 15:26 gate full: passed, 3999 passed in 1586.78 s, 26.7 min (run 20261122-152657334688-13620)
+- 2026-11-22 17:24 gate quick: passed, 13 passed in 13.17 s, 0.4 min (run 20261122-172433452255-3644)
+- 2026-11-22 13:43 nightly 2026-11-22 (night 20261122-134012): property, the deep profile: 4 passed in 185.76s (0:03:05) (passed, 187.2 s); 0 defect(s)
+- 2026-11-22 17:25 start E24: started in session PP29
