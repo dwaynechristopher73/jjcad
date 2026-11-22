@@ -108,6 +108,28 @@ def changed(value: Any, key: str = "") -> Any:
     raise AssertionError(f"{key} holds a {type(value).__name__}, which this test cannot change: teach changed() its kind")
 
 
+MADE_AT = "2026-11-22T12:00:00+00:00"  # every made design's creation time: two made a second apart save alike
+
+
+def new_document() -> Document:
+    """An empty design with the made creation time (``Document()`` takes the clock's, to the second)."""
+    document = Document()
+    document.created = MADE_AT
+    return document
+
+
+def same(a: Any, b: Any) -> bool:
+    """Equal as JSON holds them (``jjcad.core.state``'s rule): a flag is not the number 1, while 1 and 1.0 are one number."""
+    if isinstance(a, bool) != isinstance(b, bool):
+        return False
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(v, b[k]) for k, v in a.items())
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    numbers = isinstance(a, (int, float)) and isinstance(b, (int, float))
+    return a == b and (numbers or type(a) is type(b))
+
+
 def plain(value: Any) -> Any:
     """A value as JSON would hold it, for comparing what was made with what was read back."""
     if isinstance(value, enum.Enum):
@@ -181,7 +203,7 @@ def made_feature(kind: str) -> Feature:
 
 def made_document() -> Document:
     """A design with a parameter, a box, a sketch and each counter moved off its start."""
-    document = Document()
+    document = new_document()
     document.parameters["W"] = {"expr": "20 mm", "value": 20.0, "unit": "mm", "comment": "width"}
     document.add_feature(made_feature("Box"))
     sketch = made_feature("Sketch")
@@ -232,7 +254,7 @@ def _feature_probes(kinds: list[str]) -> list[Probe]:
         for field in fields_of(made_feature(kind)):
 
             def make(change: bool, kind=kind, field=field):
-                document = Document()
+                document = new_document()
                 feature = made_feature(kind)
                 value = getattr(feature, field)
                 if change:
@@ -246,7 +268,7 @@ def _feature_probes(kinds: list[str]) -> list[Probe]:
 
 
 def _sketch_document(sketch: Sketch) -> Document:
-    document = Document()
+    document = new_document()
     document.add_feature(made_feature("Sketch"))
     document.features[0].params = sketch.to_params()
     document.features[0].body_ids = []
@@ -361,7 +383,7 @@ def check_field(probe: Probe, folder: Path) -> str:
         back = probe.read(opened)
     except Exception as exc:  # noqa: BLE001 - an open that fails on the changed field is this test's finding
         return f"{probe.name}: the open fails on it ({type(exc).__name__}: {exc})"
-    if plain(back) != plain(value):
+    if not same(plain(back), plain(value)):
         return f"{probe.name}: the open does not read it back ({plain(value)!r} saved, {plain(back)!r} read)"
     return ""
 
@@ -378,6 +400,8 @@ def test_every_field_of_the_model_is_written_by_the_save_and_read_back_by_the_op
         reason = _listed(probe)
         if words and reason is None:
             lost.append(words)
+        elif words and reason is not None and not (words.endswith("the save does not write it") or ": the save fails on it (" in words):
+            lost.append(f"{words}; it is listed as not saved ({reason}), yet the save writes it")
         elif not words and reason is not None:
             unneeded.append(f"{probe.name} is listed as not saved ({reason}), yet it is saved and read back: take it off NOT_SAVED")
     named = {(p.holder, p.field) for p in probes} | {(f"{p.holder}:{p.kind}", p.field) for p in probes}
@@ -557,8 +581,8 @@ def test_a_design_made_with_every_kind_has_the_state_dump_it_was_saved_with(buil
         opened = Session(builtins)
         opened.open(path)
         after = comparable(opened)
-        if before != after:
-            places = diff(before, after)
+        places = diff(before, after)  # ``jjcad.core.state``'s comparison: a flag is not the number 1
+        if any(places.values()):
             differ.append(f"{words}: {', '.join(places['changed'] + places['added'] + places['removed'])[:600]}")
     wanted = {f"feature {kind}" for kind in builtins.feature_types()} | {f"entity {kind}" for kind in known_types()}
     wanted |= {f"constraint {kind}" for kind in GEOMETRIC_TYPES} | {f"dimension {kind}" for kind in DIMENSION_TYPES}
