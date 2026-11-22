@@ -33,7 +33,7 @@ from pathlib import Path
 from types import ModuleType
 
 from jjcad.api import API_MAJOR, API_VERSION, Plugin, PluginContext
-from jjcad.core.addons import MANIFEST_NAME, AddonError, Manifest, check_before_import, check_registered, read_manifest, refuse
+from jjcad.core.addons import MANIFEST_NAME, AddonError, Manifest, check_before_import, check_imports, check_registered, read_manifest, refuse
 from jjcad.core.errors import coded, error_of
 from jjcad.core.registry import Registry, registry as default_registry
 
@@ -80,6 +80,7 @@ class PluginManager:
         self.loaded: dict[str, LoadedPlugin] = {}
         self.refused: dict[str, str] = {}  # what was looked at (a folder, an entry point) -> the sentence that refused it
         self.external: dict[str, Manifest] = {}  # add-ons checked to run as their own process: never imported (E12)
+        self.deprecated: dict[str, str] = {}  # add-ons loaded without a manifest, as under API 1.35, and the warning (E12)
 
     # -- lifecycle --------------------------------------------------------
     def load_module(self, module: ModuleType, source: str = "module", manifest: Manifest | None = None) -> LoadedPlugin:
@@ -109,9 +110,16 @@ class PluginManager:
         if manifest is not None:  # its commands against its manifest (item E12): the whole add-on is taken back
             try:
                 check_registered(manifest, self.registry)
-            except AddonError:
-                self.registry.unregister_owner(name)
-                raise
+            except Exception as exc:  # any failure here, not only a refusal, leaves nothing of it behind (E12's review)
+                try:
+                    plugin.deactivate(ctx)
+                except Exception:  # noqa: BLE001 - its own teardown failing must not keep its registrations
+                    log.exception("The add-on %s failed to deactivate after it was refused", name)
+                finally:
+                    self.registry.unregister_owner(name)
+                if isinstance(exc, AddonError):
+                    raise
+                raise refuse(name, "its commands could not be held to its manifest (the log has the detail)") from exc
         loaded = LoadedPlugin(name, plugin, module, ctx, source, version, manifest)
         self.loaded[name] = loaded
         log.info("Loaded plugin %s %s (%s)", name, version, source)
@@ -125,16 +133,16 @@ class PluginManager:
         ``in_process`` add-on, its bundled wheels put on the import path and its entry file imported as the module
         ``jjcad_user_plugin_<folder>``. An ``external`` add-on is checked and kept in ``external``: None."""
         folder = Path(folder)
-        manifest = read_manifest(folder)
-        if manifest.id in self.loaded or manifest.id in self.external:
-            raise coded(AddonError(f"The add-on {manifest.id} was not loaded: an add-on of that id is loaded already"), "plugin.load")
-        check_before_import(manifest, API_VERSION)
-        if manifest.run_mode == "external":
-            return self._external(manifest)
-        for wheel in manifest.wheels:  # a pure-Python wheel imports from its archive
-            if str(folder / wheel) not in sys.path:
-                sys.path.append(str(folder / wheel))
-        entry = folder / manifest.entry
+        manifest = None if self._unmanifested(folder, folder.name) else read_manifest(folder)
+        if manifest is not None:
+            if manifest.id in self.loaded or manifest.id in self.external:
+                raise coded(AddonError(f"The add-on {manifest.id} was not loaded: an add-on of that id is loaded already"), "plugin.load")
+            check_before_import(manifest, API_VERSION)
+            if manifest.run_mode == "external":
+                return self._external(manifest)
+        wheels = [str(folder / wheel) for wheel in (manifest.wheels if manifest is not None else ()) if str(folder / wheel) not in sys.path]
+        sys.path.extend(wheels)  # a pure-Python wheel imports from its archive
+        entry = folder / (manifest.entry if manifest is not None else "__init__.py")
         module_name = f"jjcad_user_plugin_{folder.name}"
         spec = importlib.util.spec_from_file_location(module_name, entry, submodule_search_locations=[str(folder)])
         if spec is None or spec.loader is None:
@@ -146,7 +154,24 @@ class PluginManager:
             return self.load_module(module, source, manifest)
         except Exception:
             sys.modules.pop(module_name, None)
+            sys.path[:] = [place for place in sys.path if place not in wheels]  # a refused add-on's wheels leave the path
             raise
+
+    def _unmanifested(self, source: Path, label: str) -> bool:
+        """An add-on with no ``addon.json`` (item E12's review, major 6; architecture rule 7 and decision 322): it
+        loaded under API 1.35, so under API 1 it still loads, as before, with a deprecation warning in the log and in
+        ``deprecated``; from API 2 it is refused. Its imports are checked all the same (decision 122). False when the
+        manifest is there."""
+        if (source / MANIFEST_NAME).is_file() if source.is_dir() else False:
+            return False
+        check_imports(label, source)
+        words = (
+            f"The add-on {label} has no {MANIFEST_NAME}: it loads as before, without the manifest's checks, and from API 2 an add-on "
+            "without one is refused (architecture rule 7)"
+        )
+        self.deprecated[label] = words
+        log.warning(words)
+        return True
 
     def load_path(self, init_file: Path, source: str = "user") -> LoadedPlugin | None:
         """The add-on whose folder holds ``init_file`` (``load_folder``; before item E12 the file alone)."""
@@ -158,8 +183,11 @@ class PluginManager:
         top = ep.module.split(".")[0]
         spec = importlib.util.find_spec(top)  # a top-level name: found, not run
         locations = list(spec.submodule_search_locations or []) if spec is not None else []
-        if not locations:
-            raise refuse(ep.name, f"its entry point names {top}, which is not a package folder that could hold its {MANIFEST_NAME}")
+        origin = Path(spec.origin) if spec is not None and spec.origin and spec.origin.endswith(".py") else None
+        if not locations and origin is None:
+            raise refuse(ep.name, f"its entry point names {top}, which is neither a package folder nor a module JJ CAD can read before importing it")
+        if self._unmanifested(Path(locations[0]) if locations else origin, ep.name):  # type: ignore[arg-type]
+            return self.load_module(ep.load(), "entry_point")
         manifest = read_manifest(Path(locations[0]), label=ep.name)
         if manifest.id in self.loaded or manifest.id in self.external:
             raise coded(AddonError(f"The add-on {manifest.id} was not loaded: an add-on of that id is loaded already"), "plugin.load")

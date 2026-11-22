@@ -363,7 +363,12 @@ def _regenerate_or_refuse(document: Document, what: str, restore: Callable[[], N
     check sees (decision 203). The edit is then put back by ``restore`` and refused in words, as is one that leaves a sketch
     unsolvable that solved before (``before``, ``sketch_failures``). A feature that found the parameter ``gone`` missing is
     named by ``reader``. A design that failed before the edit fails as it did, so an edit nothing to do with the failure
-    is refused too: the regeneration cannot tell the two apart, and the words name what fails (S22)."""
+    is refused too: the regeneration cannot tell the two apart, and the words name what fails (S22). A placeholder or a
+    waiting feature that names ``gone`` refuses it before the regeneration, which does not run them (item E12)."""
+    readers = document.unbuilt_readers(gone) if gone else []
+    if readers:
+        _put_back(document, restore)
+        raise coded(ExpressionError(f"{what}: {reader.format(feature=', '.join(readers))}"), "feature.parameter.unknown", params=[gone], ids=readers)
     try:
         document.regenerate()
         if before is not None:

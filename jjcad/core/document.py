@@ -192,6 +192,8 @@ class MissingFeature(Feature):
         data = dict(self.saved)  # as it was read: only a change made to it here is written
         if self.suppressed != bool(data.get("suppressed", False)):
             data["suppressed"] = self.suppressed
+        if self.params != data.get("params", {}):  # values set through the API (SetFeatureParams) are kept, not lost
+            data["params"] = dict(self.params)
         return data
 
     @classmethod
@@ -220,9 +222,9 @@ def _and(names: list[str]) -> str:
     return f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else names[0]
 
 
-def _mentions(feature: Feature, tokens: set[str]) -> list[str]:
-    """Which of ``tokens`` (feature names, body ids) ``feature``'s values name, as whole words."""
-    text = json.dumps(feature.params, sort_keys=True, default=str)
+def mentions(feature: Feature, tokens: set[str]) -> list[str]:
+    """Which of ``tokens`` (feature names, body ids, parameter names) ``feature``'s values name, as whole words."""
+    text = json.dumps(feature.params, default=str)  # no sorted keys: values of mixed key types would raise
     return sorted(token for token in tokens if re.search(rf"(?<![0-9A-Za-z_]){re.escape(token)}(?![0-9A-Za-z_])", text))
 
 
@@ -436,7 +438,7 @@ class Document:
             try:
                 feature.execute(ctx)
             except Exception as exc:  # noqa: BLE001 - every failure must be reported
-                named = _mentions(feature, set(absent)) if absent else []
+                named = mentions(feature, set(absent)) if absent else []
                 if named:
                     self.waiting[feature.name] = sorted({absent[token] for token in named})
                     absent.update({token: feature.name for token in (feature.name, *feature.body_ids)})
@@ -452,6 +454,11 @@ class Document:
     def placeholders(self) -> list[MissingFeature]:
         """The features whose type no loaded add-on provides (item E12), in history order."""
         return [feature for feature in self.features if isinstance(feature, MissingFeature)]
+
+    def unbuilt_readers(self, name: str) -> list[str]:
+        """The placeholders and waiting features whose saved values name ``name`` (item E12's review, major 2): no
+        regeneration runs them, so a parameter they read must not be deleted or renamed under them."""
+        return [f.name for f in self.features if (isinstance(f, MissingFeature) or f.name in self.waiting) and mentions(f, {name})]
 
     def missing_words(self) -> str:
         """What the status bar says of the placeholders as a file opens (item E12): each, the add-on it needs and the

@@ -127,7 +127,10 @@ def test_a_licence_that_is_not_an_spdx_expression_is_refused(tmp_path, expressio
 
 def test_an_unknown_licence_in_process_is_refused_and_named(tmp_path):
     code, words = refusal(plant(tmp_path, lambda data: data.update(license="LicenseRef-Mine")))
-    assert code == "plugin.license" and "cannot tell that LicenseRef-Mine is permissive or LGPL" in words
+    assert code == "plugin.license" and words == (
+        "The add-on spacers was not loaded: it is licensed LicenseRef-Mine, and JJ CAD cannot tell that LicenseRef-Mine is permissive or LGPL, which "
+        "in_process needs: name the licence by its SPDX identifier, or set run_mode to external (decision 196)"
+    )
 
 
 def test_a_third_party_add_on_that_imports_jjcad_ui_is_refused_at_load_before_it_runs(tmp_path):
@@ -219,16 +222,35 @@ def test_a_manifest_field_missing_or_wrong_is_refused_with_its_words(tmp_path, c
     assert code == "plugin.manifest" and words in sentence, sentence
 
 
-def test_a_folder_with_no_manifest_is_refused_and_a_broken_add_on_never_stops_the_rest(tmp_path):
+OLD_ADDON = (
+    "from jjcad.api import Plugin\n\n\nclass Old(Plugin):\n    name = 'old'\n    version = '0.9'\n\n"
+    "    def activate(self, ctx):\n        ctx.register_command('old.hello', 'Hello', lambda session: None, kind='ui', permission='read')\n"
+)
+
+
+def test_a_folder_with_no_manifest_loads_as_under_api_1_35_with_a_deprecation_warning_and_its_imports_checked(tmp_path, caplog):
+    """Architecture rule 7 and decision 322 (E12's review, major 6): an add-on that loaded under API 1.35 without a
+    manifest still loads under API 1, with a warning; decision 122's import check holds for it all the same."""
     plugins = plant(tmp_path)
     (plugins / "old").mkdir()
-    (plugins / "old" / "__init__.py").write_text("from jjcad.api import Plugin\n", encoding="utf-8")
+    (plugins / "old" / "__init__.py").write_text(OLD_ADDON, encoding="utf-8")
+    (plugins / "olduser").mkdir()
+    (plugins / "olduser" / "__init__.py").write_text("import jjcad.core.document\n" + OLD_ADDON.replace("'old", "'olduser"), encoding="utf-8")
     (plugins / "notes").mkdir()  # neither a manifest nor a package: left alone
-    manager, registry = load(plugins)
-    assert list(manager.loaded) == ["spacers"]
-    assert list(manager.refused) == [str(plugins / "old")]
-    assert manager.refused[str(plugins / "old")].startswith("The add-on old was not loaded: its folder has no addon.json")
-    manager.unload_all()
+    with caplog.at_level("WARNING", logger="jjcad.core.plugins"):
+        manager, registry = load(plugins)
+    try:
+        assert sorted(manager.loaded) == ["old", "spacers"] and manager.loaded["old"].manifest is None and manager.loaded["old"].version == "0.9"
+        warning = "The add-on old has no addon.json: it loads as before, without the manifest's checks, and from API 2 an add-on without one is refused (architecture rule 7)"
+        assert manager.deprecated["old"] == warning and warning in [r.getMessage() for r in caplog.records]
+        assert manager.refused == {
+            str(
+                plugins / "olduser"
+            ): "The add-on olduser was not loaded: it imports jjcad.core.document (__init__.py, line 1), and an add-on may import only jjcad.api (decision 122)"
+        }
+        assert registry.feature_owner("Spacer") == {"addon": "spacers", "version": "1.0.0"} and registry.has_command("old.hello")
+    finally:
+        manager.unload_all()
 
 
 def _wheel(path: Path, metadata: str) -> None:
@@ -285,3 +307,273 @@ def test_an_entry_point_add_on_is_read_from_its_package_folder_before_it_is_impo
 def test_a_refusal_is_an_addon_error_with_its_code():
     error = addons.refuse("x", "it is not there", "plugin.api_range")
     assert isinstance(error, AddonError) and error_of(error).code == "plugin.api_range" and str(error) == "The add-on x was not loaded: it is not there"
+
+
+# The SPDX identifiers decision 196 lets into JJ CAD's process, written out here as the rule's own list (the mutation
+# step of item E12: a table entry dropped from the code is a licence refused that the rule allows).
+PERMISSIVE_IDS = (
+    "0BSD", "Apache-2.0", "BSD-1-Clause", "BSD-2-Clause", "BSD-3-Clause", "BSD-3-Clause-Clear", "BSL-1.0", "CC0-1.0", "HPND", "ISC",
+    "MIT", "MIT-0", "MPL-2.0", "NCSA", "PostgreSQL", "PSF-2.0", "Python-2.0", "Unlicense", "UPL-1.0", "X11", "Zlib",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("spdx_id", PERMISSIVE_IDS)
+def test_every_permissive_licence_of_the_rule_is_let_into_the_process_whatever_its_case(spdx_id):
+    assert addons.licence_kind(spdx_id) == addons.licence_kind(spdx_id.lower()) == "permissive"
+    assert in_process_blockers(spdx_id) == []
+
+
+@pytest.mark.parametrize(
+    ("spdx_id", "kind"),
+    [
+        ("LGPL-2.0", "lgpl"), ("LGPL-2.1-only", "lgpl"), ("LGPL-3.0-or-later", "lgpl"), ("LGPL-2.1+", "lgpl"),
+        ("GPL-1.0", "copyleft"), ("GPL-2.0-only", "copyleft"), ("GPL-3.0+", "copyleft"), ("AGPL-3.0-or-later", "copyleft"),
+        ("LGPL-4.0", "unknown"), ("GPL-3.0-later", "unknown"), ("EPL-2.0", "unknown"),
+    ],
+)  # fmt: skip
+def test_the_lgpl_and_gpl_families_are_told_apart_by_their_identifiers(spdx_id, kind):
+    assert addons.licence_kind(spdx_id) == kind
+
+
+@pytest.mark.parametrize(
+    ("manifest_text", "words"),
+    [
+        ("{not json", "its addon.json does not read as JSON"),
+        ("[1, 2]", "its addon.json is not a table of fields"),
+    ],
+)
+def test_a_manifest_that_is_not_a_table_of_json_fields_is_refused(tmp_path, manifest_text, words):
+    plugins = plant(tmp_path)
+    (plugins / "spacers" / "addon.json").write_text(manifest_text, encoding="utf-8")
+    code, sentence = refusal(plugins)
+    assert code == "plugin.manifest" and sentence.startswith(f"The add-on spacers was not loaded: {words}")
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "words"),
+    [
+        (lambda data: data.update(version=3), "plugin.manifest", "its version is not text"),
+        (lambda data: data.update(version="  "), "plugin.manifest", "its version is not text"),
+        (lambda data: data.update(api=""), "plugin.api_range", 'its api is not a range of API versions such as ">=1.36, <2"'),
+        (lambda data: data.update(api=136), "plugin.api_range", 'its api is not a range of API versions such as ">=1.36, <2"'),
+        (lambda data: data.update(permissions=["edit"]), "plugin.manifest", "its permissions are not a table of permission classes, each with its reason"),
+        (lambda data: data.update(wheels="helper.whl"), "plugin.manifest", "its wheels are not a list of .whl file names in its folder"),
+        (lambda data: data.update(wheels=["sub/helper.whl"]), "plugin.manifest", "its wheels are not a list of .whl file names in its folder"),
+        (lambda data: data.update(commands=["spacers.add"]), "plugin.manifest", "its commands are not a table of command ids, each with its help record"),
+        (lambda data: data.update(license="MIT WITH"), "plugin.license", "its license 'MIT WITH' is not an SPDX expression: WITH names no exception"),
+        (lambda data: data.update(entry="missing.py"), "plugin.manifest", "its entry missing.py is not in its folder"),
+        (
+            lambda data: data.update(wheels=["helper-1.0-py3-none-any.whl"]),
+            "plugin.manifest",
+            "it bundles helper-1.0-py3-none-any.whl, which is not in its folder",
+        ),
+    ],
+)
+def test_each_field_of_the_wrong_kind_is_refused_with_its_own_sentence(tmp_path, change, code, words):
+    assert refusal(plant(tmp_path, change)) == (code, f"The add-on spacers was not loaded: {words}")
+
+
+@pytest.mark.parametrize(
+    ("metadata", "outcome"),
+    [
+        ("Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nClassifier: Programming Language :: Python :: 3\nClassifier: License :: OSI Approved :: GNU General Public License v3 (GPLv3)\n", "GPL-3.0-only"),
+        ("Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nClassifier: License :: OSI Approved :: GNU Affero General Public License v3\n", "GPL-3.0-only"),
+        ("Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nClassifier: License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)\n", ""),
+        ("Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nLicense: BSD-3-Clause\n", ""),
+        ("Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nClassifier: Programming Language :: Python :: 3\n", "names no licence"),
+        (None, "names no licence"),
+        ("not a zip", "does not read as a wheel"),
+    ],
+)  # fmt: skip
+def test_a_bundled_wheels_licence_is_read_from_its_metadata(tmp_path, metadata, outcome):
+    name = "helper-1.0-py3-none-any.whl"
+    plugins = plant(tmp_path, lambda data: data.update(wheels=[name]))
+    wheel = plugins / "spacers" / name
+    if metadata == "not a zip":
+        wheel.write_bytes(b"this is not an archive")
+    elif metadata is None:
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr("helper/__init__.py", "VALUE = 7\n")  # no METADATA at all
+    else:
+        _wheel(wheel, metadata)
+    manager = PluginManager(Registry())
+    try:
+        if not outcome:  # an LGPL or a permissive wheel: the add-on loads
+            assert manager.load_folder(plugins / "spacers") is not None
+            return
+        with pytest.raises(AddonError) as caught:
+            manager.load_folder(plugins / "spacers")
+        assert outcome in str(caught.value)
+        assert error_of(caught.value).code == ("plugin.manifest" if outcome == "does not read as a wheel" else "plugin.license")
+    finally:
+        manager.unload_all()
+        sys.path[:] = [entry for entry in sys.path if not entry.endswith(".whl")]
+
+
+def test_compiled_files_in_pycache_are_not_read_by_the_import_check(tmp_path):
+    folder = tmp_path / "addon"
+    (folder / "__pycache__").mkdir(parents=True)
+    (folder / "__pycache__" / "old.py").write_text("import jjcad.ui\n", encoding="utf-8")
+    (folder / "a.py").write_text("from jjcad.api import Plugin\n", encoding="utf-8")
+    (folder / "z.py").write_text("import jjcad.core\n", encoding="utf-8")
+    assert addons.forbidden_imports(folder) == [("z.py", 1, "jjcad.core")]
+
+
+def test_an_add_on_of_an_id_already_loaded_is_refused_and_one_that_names_itself_otherwise_keeps_its_manifests_id(tmp_path, caplog):
+    plugins = plant(tmp_path)
+    manager = PluginManager(Registry())
+    try:
+        with caplog.at_level("WARNING", logger="jjcad.core.plugins"):
+            assert manager.load_folder(plugins / "spacers") is not None
+        assert not caplog.records, "the test add-on's Plugin calls itself spacers, as its manifest does"
+        with pytest.raises(AddonError) as caught:
+            manager.load_folder(plugins / "spacers")
+        assert str(caught.value) == "The add-on spacers was not loaded: an add-on of that id is loaded already"
+        assert error_of(caught.value).code == "plugin.load"
+    finally:
+        manager.unload_all()
+    renamed = plant(tmp_path / "2", source=(SPACERS / "__init__.py").read_text(encoding="utf-8").replace('name = "spacers"', 'name = "gaps"'))
+    manager = PluginManager(Registry())
+    try:
+        with caplog.at_level("WARNING", logger="jjcad.core.plugins"):
+            loaded = manager.load_folder(renamed / "spacers")
+        assert loaded is not None and loaded.name == "spacers" and "gaps" not in manager.loaded
+        assert [r.getMessage() for r in caplog.records] == ["The add-on spacers calls itself 'gaps' in its code; its manifest's id stands"]
+    finally:
+        manager.unload_all()
+
+
+def test_an_entry_point_of_an_external_add_on_or_of_one_loaded_already_or_of_a_lone_module_is_never_imported(tmp_path, monkeypatch):
+    import importlib.metadata
+
+    site = tmp_path / "site"
+    shutil.copytree(SPACERS, site / "spacers_ext", ignore=shutil.ignore_patterns("__pycache__"))
+    data = json.loads((site / "spacers_ext" / "addon.json").read_text(encoding="utf-8"))
+    (site / "spacers_ext" / "addon.json").write_text(json.dumps({**data, "run_mode": "external", "license": "GPL-3.0-only"}), encoding="utf-8")
+    (site / "lone_module.py").write_text("from jjcad.core import document\nraise SystemExit('never imported')\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(site))
+    points = [
+        importlib.metadata.EntryPoint(name="ext", value="spacers_ext", group="jjcad.plugins"),
+        importlib.metadata.EntryPoint(name="ext_again", value="spacers_ext", group="jjcad.plugins"),
+        importlib.metadata.EntryPoint(name="lone", value="lone_module", group="jjcad.plugins"),
+    ]
+    monkeypatch.setattr(importlib.metadata, "entry_points", lambda group=None: points if group == "jjcad.plugins" else [])
+    manager = PluginManager(Registry())
+    assert manager.discover_entry_points() == [] and list(manager.external) == ["spacers"]
+    assert "spacers_ext" not in sys.modules and "lone_module" not in sys.modules
+    assert manager.refused == {
+        "ext_again": "The add-on spacers was not loaded: an add-on of that id is loaded already",
+        "lone": "The add-on lone was not loaded: it imports jjcad.core (lone_module.py, line 1), and an add-on may import only jjcad.api (decision 122)",
+    }
+
+
+# -- E12's review, round 1 ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        (lambda data: data["commands"]["spacers.add"].update(synonyms=None), "its help record for spacers.add has synonyms that are not a list of words"),
+        (lambda data: data["commands"]["spacers.add"].update(synonyms=[3]), "its help record for spacers.add has synonyms that are not a list of words"),
+        (lambda data: data["commands"]["spacers.add"].update(one_liner=5), "its help record for spacers.add has one_liner that is not text"),
+        (lambda data: data["commands"]["spacers.add"].update(colour="red"), "its help record for spacers.add has colour, which is not among its fields"),
+    ],
+)
+def test_a_help_record_of_the_wrong_kind_is_refused_before_activate_and_leaves_nothing_registered(tmp_path, change, words):
+    """The blocker of E12's review: a help record whose synonyms were not a list raised a TypeError inside the registry
+    after activate, which left the add-on's commands, feature type and alias registered and runnable."""
+    plugins = plant(tmp_path, change)
+    manager, registry = load(plugins)
+    assert manager.loaded == {} and registry.owners() == set() and registry.commands() == [] and registry.command_aliases() == {}
+    assert list(manager.refused.values())[0].startswith(f"The add-on spacers was not loaded: {words}")
+
+
+def test_any_failure_after_activate_takes_the_add_on_back_whole_and_deactivates_it(tmp_path, monkeypatch):
+    import jjcad.core.plugins as plugins_module
+
+    marker = tmp_path / "deactivated.txt"
+    source = (SPACERS / "__init__.py").read_text(encoding="utf-8") + (
+        f"\n\nimport pathlib\n\nSpacersAddon.deactivate = lambda self, ctx: pathlib.Path({str(marker)!r}).write_text(ctx.plugin_name)\n"
+    )
+    plugins = plant(tmp_path, source=source)
+
+    def broken(manifest, registry):
+        raise RuntimeError("a fault inside the check")
+
+    monkeypatch.setattr(plugins_module, "check_registered", broken)
+    manager = PluginManager(Registry())
+    with pytest.raises(AddonError) as caught:
+        manager.load_folder(plugins / "spacers")
+    assert str(caught.value) == "The add-on spacers was not loaded: its commands could not be held to its manifest (the log has the detail)"
+    assert manager.registry.owners() == set() and manager.loaded == {}
+    assert marker.read_text() == "spacers", "the add-on's deactivate ran before its registrations were taken"
+
+
+@pytest.mark.parametrize("entry", ["/elsewhere.py", "\\elsewhere.py", "C:elsewhere.py", "C:\\elsewhere.py", "sub/../../elsewhere.py"])
+def test_an_entry_that_could_lead_out_of_the_folder_on_windows_is_refused(tmp_path, entry):
+    """Major 3 of E12's review: a rooted or drive-relative entry is not absolute to pathlib on Windows."""
+    code, words = refusal(plant(tmp_path, lambda data: data.update(entry=entry)))
+    assert (code, words) == ("plugin.manifest", f"The add-on spacers was not loaded: its entry {entry!r} is not a .py file inside its folder")
+
+
+@pytest.mark.parametrize(
+    ("classifier", "allowed"),
+    [
+        ("License :: OSI Approved :: European Union Public Licence 1.2 (EUPL 1.2)", False),
+        ("License :: OSI Approved :: Eclipse Public License 2.0 (EPL-2.0)", False),
+        ("License :: OSI Approved :: Mozilla Public License 1.1 (MPL 1.1)", False),
+        ("License :: OSI Approved :: Common Development and Distribution License 1.0 (CDDL-1.0)", False),
+        ("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)", True),
+        ("License :: OSI Approved :: Apache Software License", True),
+        ("License :: Public Domain", True),
+    ],
+)
+def test_a_wheels_classifier_lets_it_in_only_for_a_licence_the_rule_names(tmp_path, classifier, allowed):
+    """Major 4 of E12's review: any other OSI-approved classifier was read as MIT, which let copyleft code in."""
+    name = "helper-1.0-py3-none-any.whl"
+    plugins = plant(tmp_path, lambda data: data.update(wheels=[name]))
+    _wheel(plugins / "spacers" / name, f"Metadata-Version: 2.1\nName: helper\nVersion: 1.0\nClassifier: License :: OSI Approved\nClassifier: {classifier}\n")
+    manager = PluginManager(Registry())
+    try:
+        if allowed:
+            assert manager.load_folder(plugins / "spacers") is not None
+        else:
+            with pytest.raises(AddonError) as caught:
+                manager.load_folder(plugins / "spacers")
+            assert "JJ CAD cannot tell that LicenseRef-" in str(caught.value) and error_of(caught.value).code == "plugin.license"
+    finally:
+        manager.unload_all()
+        sys.path[:] = [entry for entry in sys.path if not entry.endswith(".whl")]
+
+
+def test_a_source_and_a_manifest_written_with_a_byte_order_mark_load(tmp_path):
+    """Major 5 of E12's review: Notepad's "UTF-8 with BOM" and PowerShell 5.1's UTF8 write one, which Python reads."""
+    plugins = plant(tmp_path)
+    for name in ("__init__.py", "addon.json"):
+        path = plugins / "spacers" / name
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    manager, _registry = load(plugins)
+    try:
+        assert manager.refused == {} and list(manager.loaded) == ["spacers"]
+    finally:
+        manager.unload_all()
+
+
+def test_a_source_file_that_does_not_read_as_python_is_named_as_such(tmp_path):
+    plugins = plant(tmp_path)
+    (plugins / "spacers" / "old_tool.py").write_text("print 'python two'\n", encoding="utf-8")
+    code, words = refusal(plugins)
+    assert (code, words) == (
+        "plugin.import.forbidden",
+        "The add-on spacers was not loaded: its source old_tool.py does not read as Python (line 1), so its imports cannot be checked (decision 122)",
+    )
+
+
+def test_a_refused_add_ons_wheels_leave_the_import_path(tmp_path):
+    name = "helper-1.0-py3-none-any.whl"
+    source = (SPACERS / "__init__.py").read_text(encoding="utf-8") + "\nraise RuntimeError('a fault at import')\n"
+    plugins = plant(tmp_path, lambda data: data.update(wheels=[name]), source=source)
+    _wheel(plugins / "spacers" / name, "Metadata-Version: 2.4\nName: helper\nVersion: 1.0\nLicense-Expression: MIT\n")
+    with pytest.raises(RuntimeError):
+        PluginManager(Registry()).load_folder(plugins / "spacers")
+    assert str(plugins / "spacers" / name) not in sys.path

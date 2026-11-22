@@ -36,11 +36,11 @@ import re
 import zipfile
 from dataclasses import dataclass
 from email.parser import HeaderParser
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from jjcad.core.errors import coded
-from jjcad.core.registry import PERMISSIONS
+from jjcad.core.registry import HELP_FIELDS, PERMISSIONS
 
 MANIFEST_NAME = "addon.json"
 FIELDS = ("id", "version", "api", "type", "entry", "permissions", "wheels", "license", "run_mode", "commands", "description", "author")
@@ -104,10 +104,6 @@ class Manifest:
     run_mode: str
     commands: dict[str, dict[str, Any]]
     folder: Path
-
-    def owner(self) -> dict[str, str]:
-        """What a saved feature of this add-on's types records (schema 12)."""
-        return {"addon": self.id, "version": self.version}
 
 
 def refuse(label: str, words: str, code: str = "plugin.manifest") -> AddonError:
@@ -259,11 +255,45 @@ def run_mode_problem(label: str, licence: str, run_mode: str, what: str = "it is
     )
 
 
+# A wheel's licence classifier read as the SPDX identifier it names, for the licences decision 196 lets into the process
+# (a GNU one is told apart first); any other classifier stays a licence JJ CAD cannot classify (E12's review, major 4:
+# EUPL, OSL, CDDL, EPL and MPL 1.1 are OSI-approved and copyleft).
+CLASSIFIER_IDS = (
+    ("MIT License", "MIT"),
+    ("MIT No Attribution License", "MIT-0"),
+    ("BSD License", "BSD-3-Clause"),
+    ("Apache Software License", "Apache-2.0"),
+    ("ISC License", "ISC"),
+    ("Python Software Foundation License", "PSF-2.0"),
+    ("zlib/libpng License", "Zlib"),
+    ("Boost Software License 1.0", "BSL-1.0"),
+    ("Mozilla Public License 2.0", "MPL-2.0"),
+    ("The Unlicense", "Unlicense"),
+    ("Universal Permissive License", "UPL-1.0"),
+    ("CC0 1.0 Universal", "CC0-1.0"),
+    ("Public Domain", "CC0-1.0"),
+)
+
+
+def classifier_licence(classifier: str) -> str:
+    """One ``License ::`` classifier as an SPDX identifier: a GNU Lesser or Library licence as ``LGPL-3.0-only``, a
+    GNU General or Affero one as ``GPL-3.0-only``, a permissive one ``CLASSIFIER_IDS`` names as its identifier, and
+    any other as a ``LicenseRef-`` of its own words, which JJ CAD cannot classify."""
+    if "GNU Lesser" in classifier or "GNU Library" in classifier:
+        return "LGPL-3.0-only"
+    if "GNU General Public" in classifier or "GNU Affero" in classifier:
+        return "GPL-3.0-only"
+    words = classifier.split("::")[-1].strip()
+    for name, spdx_id in CLASSIFIER_IDS:
+        if words.startswith(name):
+            return spdx_id
+    return "LicenseRef-" + (re.sub(r"[^0-9A-Za-z.]+", "-", words).strip("-") or "unnamed")
+
+
 def wheel_licence(wheel: Path) -> str:
     """A wheel's licence as an SPDX expression from its ``METADATA``: ``License-Expression`` (PEP 639), else a
-    ``License`` field that reads as one, else its classifiers (a GNU General or Affero licence as ``GPL-3.0-only``, a
-    GNU Lesser or Library one as ``LGPL-3.0-only``, any other OSI-approved or public-domain one as ``MIT``); ""
-    when none says."""
+    ``License`` field that reads as one, else its ``License ::`` classifiers (``classifier_licence``), all of them
+    applying; "" when none says."""
     with zipfile.ZipFile(wheel) as archive:
         name = next((n for n in archive.namelist() if n.endswith(".dist-info/METADATA")), None)
         if name is None:
@@ -275,20 +305,34 @@ def wheel_licence(wheel: Path) -> str:
     field = (meta.get("License") or "").strip()
     if field and len(field) < 80 and not licence_problem(field):
         return field
-    kinds = []
-    for classifier in meta.get_all("Classifier") or []:
-        if not classifier.startswith("License ::"):
-            continue
-        if "GNU Lesser" in classifier or "GNU Library" in classifier:
-            kinds.append("LGPL-3.0-only")
-        elif "GNU General Public" in classifier or "GNU Affero" in classifier:
-            kinds.append("GPL-3.0-only")
-        elif "OSI Approved" in classifier or "Public Domain" in classifier:
-            kinds.append("MIT")
+    kinds = [classifier_licence(c) for c in meta.get_all("Classifier") or [] if c.startswith("License ::") and c.strip() != "License :: OSI Approved"]
     return " AND ".join(dict.fromkeys(kinds))
 
 
 # -- the manifest ----------------------------------------------------------------------------------------------------
+def _outside(entry: str) -> bool:
+    """Whether a written entry path could lead out of the add-on's folder on Windows: a drive (``C:x.py``), a root
+    (``/x.py``, ``\\x.py``) or a ``..`` (E12's review, major 3); ``check_before_import`` also resolves it."""
+    written = PureWindowsPath(entry)
+    return bool(written.drive or written.root) or ".." in written.parts
+
+
+def _help_shape(record: dict[str, Any]) -> str:
+    """What is wrong with the kinds of a help record's fields, in words ("" when each is of its kind): its fields are
+    ``HELP_FIELDS``, each text but ``synonyms``, a list of words. ``check_registered`` then holds the words to decision
+    238's rules."""
+    unknown = sorted(set(record) - set(HELP_FIELDS))
+    if unknown:
+        return f"has {', '.join(unknown)}, which {'is' if len(unknown) == 1 else 'are'} not among its fields ({', '.join(HELP_FIELDS)})"
+    words = [name for name in HELP_FIELDS if name != "synonyms" and not isinstance(record.get(name, ""), str)]
+    if words:
+        return f"has {', '.join(words)} that {'is' if len(words) == 1 else 'are'} not text"
+    synonyms = record.get("synonyms", [])
+    if not isinstance(synonyms, list) or not all(isinstance(word, str) for word in synonyms):
+        return "has synonyms that are not a list of words"
+    return ""
+
+
 def read_manifest(folder: Path, label: str | None = None) -> Manifest:
     """``folder``'s ``addon.json``, read and checked before anything of the add-on is imported; ``AddonError`` with
     its sentence when it is missing, does not read or contradicts itself."""
@@ -296,7 +340,7 @@ def read_manifest(folder: Path, label: str | None = None) -> Manifest:
     label = label or folder.name
     path = folder / MANIFEST_NAME
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))  # a byte-order mark, as Notepad and PowerShell 5.1 write one, is read
     except FileNotFoundError:
         raise refuse(label, f"its folder has no {MANIFEST_NAME}, which every add-on needs (its id, version, API range, licence and permissions)") from None
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -327,7 +371,7 @@ def read_manifest(folder: Path, label: str | None = None) -> Manifest:
     if problem := licence_problem(data["license"]):
         raise refuse(label, problem, "plugin.license")
     entry = data["entry"]
-    if not isinstance(entry, str) or not entry.endswith(".py") or Path(entry).is_absolute() or ".." in Path(entry).parts:
+    if not isinstance(entry, str) or not entry.endswith(".py") or _outside(entry):
         raise refuse(label, f"its entry {entry!r} is not a .py file inside its folder")
     permissions = data["permissions"]
     if not isinstance(permissions, dict):
@@ -343,6 +387,9 @@ def read_manifest(folder: Path, label: str | None = None) -> Manifest:
     commands = data["commands"]
     if not isinstance(commands, dict) or not all(isinstance(record, dict) for record in commands.values()):
         raise refuse(label, "its commands are not a table of command ids, each with its help record")
+    for command_id, record in commands.items():  # the kinds of each field, before any record is handed to the registry
+        if problem := _help_shape(record):
+            raise refuse(label, f"its help record for {command_id} {problem}")
     return Manifest(
         addon_id,
         version.strip(),
@@ -384,38 +431,55 @@ def check_before_import(manifest: Manifest, api_version: str) -> None:
                 )
             if problem := run_mode_problem(label, licence, manifest.run_mode, what=f"its bundled {name} is"):
                 raise refuse(label, problem, "plugin.license")
-    if not (manifest.folder / manifest.entry).is_file():
+    entry = manifest.folder / manifest.entry
+    if not entry.is_file():
         raise refuse(label, f"its entry {manifest.entry} is not in its folder")
+    if not entry.resolve().is_relative_to(manifest.folder.resolve()):  # a link or a junction that leads out of it
+        raise refuse(label, f"its entry {manifest.entry!r} is not a .py file inside its folder")
     if manifest.run_mode == "in_process":
-        found = forbidden_imports(manifest.folder)
-        if found:
-            where, line, module = found[0]
-            more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
-            raise refuse(
-                label,
-                f"it imports {module} ({where}, line {line}){more}, and an add-on may import only {ALLOWED_IMPORT} (decision 122)",
-                "plugin.import.forbidden",
-            )
+        check_imports(label, manifest.folder)
+
+
+def check_imports(label: str, source: Path) -> None:
+    """Decision 122 at load: refuse the add-on whose source (a folder, or a lone module's file) imports any of ``jjcad``
+    but ``jjcad.api``, or has a file that does not read as Python, whose imports cannot be checked."""
+    found = forbidden_imports(source)
+    if not found:
+        return
+    where, line, module = found[0]
+    more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
+    if module == UNREADABLE:
+        words = f"its source {where} does not read as Python (line {line}), so its imports cannot be checked (decision 122)"
+    else:
+        words = f"it imports {module} ({where}, line {line}){more}, and an add-on may import only {ALLOWED_IMPORT} (decision 122)"
+    raise refuse(label, words, "plugin.import.forbidden")
 
 
 def _forbidden(module: str) -> bool:
     return (module == "jjcad" or module.startswith("jjcad.")) and module != ALLOWED_IMPORT and not module.startswith(ALLOWED_IMPORT + ".")
 
 
-def forbidden_imports(folder: Path) -> list[tuple[str, int, str]]:
-    """Every import of ``jjcad`` other than ``jjcad.api`` in the ``.py`` files under ``folder``: ``(file, line,
-    module)``, the file relative to the folder. ``import x``, ``from x import y`` (``from jjcad import ui`` is
-    ``jjcad.ui``), and ``__import__`` or ``import_module`` of a written name are read; a file that does not parse
-    counts as one, at its error's line."""
+UNREADABLE = "(source that does not read as Python)"
+
+
+def forbidden_imports(source: Path) -> list[tuple[str, int, str]]:
+    """Every import of ``jjcad`` other than ``jjcad.api`` in the ``.py`` files under ``source`` (a folder; or one
+    file, a lone module): ``(file, line, module)``, the file relative to the folder. ``import x``, ``from x import y``
+    (``from jjcad import ui`` is ``jjcad.ui``), and ``__import__`` or ``import_module`` of a written name are read; a
+    file that does not parse counts as one (``UNREADABLE``), at its error's line. The bytes are parsed, so a
+    byte-order mark or a coding line is read as Python reads it (E12's review, major 5). What is not read: compiled
+    files, bundled wheels' modules and a package's installed dependencies (a contract check, not a sandbox, S166)."""
+    source = Path(source)
+    folder = source.parent if source.is_file() else source
     found: list[tuple[str, int, str]] = []
-    for path in sorted(Path(folder).rglob("*.py")):
-        if "__pycache__" in path.parts:
+    for path in [source] if source.is_file() else sorted(source.rglob("*.py")):
+        if "__pycache__" in path.relative_to(folder).parts:
             continue
         where = path.relative_to(folder).as_posix()
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=where)
-        except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
-            found.append((where, int(getattr(exc, "lineno", 0) or 0), "(source that does not read as Python)"))
+            tree = ast.parse(path.read_bytes(), filename=where)
+        except (SyntaxError, ValueError) as exc:
+            found.append((where, int(getattr(exc, "lineno", 0) or 0), UNREADABLE))
             continue
         for node in ast.walk(tree):
             names: list[str] = []

@@ -15,7 +15,10 @@ import pytest
 
 from jjcad.api import MissingFeature
 from jjcad.core import fileformat
+from jjcad.core.commands import DeleteParameter, RenameParameter, SetFeatureParams, SetParameterExpression, UndoStack
 from jjcad.core.document import Document
+from jjcad.core.errors import error_of
+from jjcad.core.expressions import ExpressionError
 from jjcad.core.plugins import PluginManager
 from jjcad.core.session import Session
 
@@ -147,3 +150,60 @@ def test_a_suppressed_placeholder_saves_its_new_state_and_nothing_else(registry)
     assert placeholder.serialize() == data, "no suppressed key written that the file did not hold"
     placeholder.suppressed = True
     assert placeholder.serialize() == {**data, "suppressed": True}
+
+
+# -- E12's review, round 1 ---------------------------------------------------------------------------------------------
+
+
+def _design_reading_parameters() -> tuple[Document, UndoStack]:
+    """Spacer1, a placeholder whose length reads L; Fillet1 on its body, waiting, whose radius reads R; Box1 built."""
+    history = {
+        "features": [
+            {"name": "Spacer1", "type": "Spacer", "params": {"length": "L", "width": 5, "height": 5}, "bodies": ["Body1"]},
+            {"name": "Fillet1", "type": "Fillet", "params": {"body": "Body1", "edges": ["E:Spacer1:front|Spacer1:top"], "radius": "R"}},
+            {"name": "Box1", "type": "Box", "params": {"length": 5, "width": 5, "height": 5}, "bodies": ["Body2"]},
+        ],
+        "body_counter": 2,
+    }
+    document, undo = Document.deserialize(history), UndoStack()
+    undo.push(SetParameterExpression(document, "L", "30 mm"))
+    undo.push(SetParameterExpression(document, "R", "2 mm"))
+    assert document.waiting == {"Fillet1": ["Spacer1"]}
+    return document, undo
+
+
+def test_a_parameter_a_placeholder_reads_is_not_deleted_or_renamed_under_it(registry):
+    """Major 2 of E12's review: the regeneration that refuses these edits does not run a placeholder, so they were let
+    through and the saved design named a parameter it no longer held, whose open would fail once the add-on was back."""
+    document, undo = _design_reading_parameters()
+    table = document.parameters.copy()
+    with pytest.raises(ExpressionError) as caught:
+        undo.push(DeleteParameter(document, "L"))
+    assert str(caught.value) == "L cannot be deleted: it is used by Spacer1"
+    assert error_of(caught.value).code == "feature.parameter.unknown" and error_of(caught.value).ids == ("Spacer1",)
+    with pytest.raises(ExpressionError, match=r"^L cannot be renamed to Length: Spacer1 reads it by that name$"):
+        undo.push(RenameParameter(document, "L", "Length"))
+    assert document.parameters == table and document.features[0].params["length"] == "L"
+
+
+def test_a_parameter_a_waiting_feature_reads_is_not_deleted_or_renamed_under_it(registry):
+    document, undo = _design_reading_parameters()
+    table = document.parameters.copy()
+    with pytest.raises(ExpressionError, match=r"^R cannot be renamed to Radius: Fillet1 reads it by that name$"):
+        undo.push(RenameParameter(document, "R", "Radius"))
+    with pytest.raises(ExpressionError, match=r"^R cannot be deleted: it is used by Fillet1$"):
+        undo.push(DeleteParameter(document, "R"))
+    assert document.parameters == table and document.waiting == {"Fillet1": ["Spacer1"]}
+    undo.push(SetParameterExpression(document, "Free", "1 mm"))
+    undo.push(DeleteParameter(document, "Free"))  # a parameter nothing reads still goes
+    assert "Free" not in document.parameters
+
+
+def test_values_set_on_a_placeholder_are_saved(registry):
+    """A note of E12's review: SetFeatureParams on a placeholder reported success and the save dropped the values."""
+    data = {"name": "Spacer1", "type": "Spacer", "params": {"length": 1}, "bodies": ["Body1"]}
+    document, undo = Document.deserialize({"features": [data]}), UndoStack()
+    undo.push(SetFeatureParams(document, document.features[0], {"length": 2}))
+    assert document.serialize()["features"][0] == {**data, "params": {"length": 2}}
+    undo.undo()
+    assert document.serialize()["features"][0] == data

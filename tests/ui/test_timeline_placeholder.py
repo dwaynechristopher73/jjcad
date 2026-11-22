@@ -52,3 +52,21 @@ def test_a_placeholder_and_what_is_built_on_it_show_the_amber_warning_in_the_tim
         "and so is Fillet1, which is built on it."
     )
     qtbot.waitUntil(lambda: bar.grab().toImage() != quiet, timeout=1000)  # the words are on the screen
+
+
+def test_a_feature_waiting_on_two_says_both_in_its_tooltip(session):
+    """A note of E12's review: the tooltip said "built on Fillet1, Spacer1, which is not built"."""
+    from jjcad.api import Document
+    from jjcad.plugins.shell.timeline import not_built_words
+
+    document = Document.deserialize(
+        {
+            "features": [
+                {"name": "Box1", "type": "Box", "params": {"length": 1, "width": 1, "height": 1}},
+                {"name": "Box2", "type": "Box", "params": {"length": 1, "width": 1, "height": 1}},
+            ]
+        }
+    )
+    document.waiting = {"Box2": ["Fillet1", "Spacer1"], "Box1": ["Spacer1"]}
+    assert not_built_words(document, document.features[1]) == "not rebuilt: it is built on Fillet1 and Spacer1, which are not built"
+    assert not_built_words(document, document.features[0]) == "not rebuilt: it is built on Spacer1, which is not built"

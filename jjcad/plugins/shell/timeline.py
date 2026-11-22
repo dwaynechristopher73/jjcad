@@ -23,7 +23,8 @@ def not_built_words(document: Document, feature: Feature) -> str:
         return f"needs {feature.needs()}, which is not loaded; kept as it was saved and not rebuilt"
     on = document.waiting.get(feature.name)
     if on:
-        return f"not rebuilt: it is built on {', '.join(on)}, which is not built"
+        names = f"{', '.join(on[:-1])} and {on[-1]}" if len(on) > 1 else on[0]
+        return f"not rebuilt: it is built on {names}, which {'are' if len(on) > 1 else 'is'} not built"
     return ""
 
 
