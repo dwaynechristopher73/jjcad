@@ -47,10 +47,15 @@ def test_a_placeholder_and_what_is_built_on_it_show_the_amber_warning_in_the_tim
         "Spacer1 (Spacer): needs the add-on that provides the feature type Spacer, which is not loaded; kept as it was saved and not rebuilt"
     )
     assert markers["Fillet1"].toolTip() == "Fillet1 (Fillet): not rebuilt: it is built on Spacer1, which is not built"
-    assert bar.currentMessage() == (
+    # The bar shortens a message that does not fit and keeps it whole as its tooltip (KB B15): on the runner's narrow
+    # window the shown text ended "... and so is Fillet1…" (run 1035), so the whole text is read as the sketch tests'
+    # full_status reads it, and the shown text must begin it.
+    shown = bar.currentMessage()
+    assert (bar.toolTip() or shown) == (
         "Spacer1 needs the add-on that provides the feature type Spacer, which is not loaded: it is kept as it was saved and not rebuilt, "
         "and so is Fillet1, which is built on it."
     )
+    assert shown.startswith("Spacer1 needs the add-on"), shown
     qtbot.waitUntil(lambda: bar.grab().toImage() != quiet, timeout=1000)  # the words are on the screen
 
 
