@@ -4562,8 +4562,13 @@
    "chunk": "phase-2-5",
    "title": "The Job class, the STEP import on it",
    "spec": "docs/specs/phase-2-5.md#e11",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP27"
+   ],
+   "started": "2026-11-21",
+   "blocked_by": null
   },
   {
    "id": "E12",

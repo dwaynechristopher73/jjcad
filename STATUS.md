@@ -478,7 +478,7 @@ Build session PP26 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E10: the first survivors (S160) | `7d52b94` | full: 3783 passed in 1522.5 s | 1020 (44957488354), attempt 1, green, 2986 passed in 737.95 s, ui skipped |
 | E10: round 1's five majors (S161) | `7b67c30` | full: 3788 passed in 1528.93 s | 1021 (44962080632), attempt 1, green, 2991 passed in 758.88 s, ui skipped |
 | E10: every mutant's survivors (S162; E10's pass) | `5308472` | full: 3796 passed in 1532.97 s; screen: 797 passed in 1040.32 s | 1022 (44971671304), attempt 1, green, 2999 passed in 725.15 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `ae95537` | full: 3796 passed in 1535.7 s (`.gate/records`, its tree `41e0f71152e5`) | 1023 (44975166931), attempt 1, green, 3778 passed (headless 2999 in 597.74 s, ui 779: shards 262, 262, 255) |
 
 ## Next step
 

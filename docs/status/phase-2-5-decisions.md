@@ -2,7 +2,33 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 367 stand.
+Decisions 1 to 368 stand.
+
+#### Decision 368 (2026-11-21): E10's two readings of its SPEC stand; the SPEC brought to say what was built
+
+The text below is copied verbatim from the planner chat's file for session PP27 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP27 (written 2026-11-21 21:52 ET, the folder free and no session started; replaces PP24's)"): its opening paragraphs, the decision, the edits it lists and its notes. Session PP27's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-21 15:21 ET (Mr. Adams). It numbers decision 368, above 367. Session PP27's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 368 stand.") and makes the edits listed under "Edits"; its message names decision 368. No invariant changes.
+
+**This session:** route F under decision 318, as your prompt's header says: Fable 5.2 at effort medium. E11 alone (a session holds items of one route). Your prompt is the one session PP26 committed (`docs/research/next-session-prompt.md`, body `1d73343e82bc`), unchanged; it was made before this file, so its DECISIONS line says "when it is there": this file is there, and decision 368 is above 367.
+
+## Decisions
+
+368. (the planner chat under decision 295, 2026-11-21; answers session PP26's point for the planner chat) Item E10's two readings of its SPEC stand, and the SPEC is brought to say what was built. (a) S159 (2): an edit is not refused for a sign that the stepped solve itself carries continuously through nought (an angle opened past 180 degrees, an arc swept past a half turn, a floppy chain's corner going straight and over); only a sign that changes by a jump is a flip. (b) S161 (3): the SPEC's list of sides is the kinds of side to keep, not a closed list; a point's side of the line through the two points it is dimensioned from and a curve's end's side on the circle it is held on are kept too. Reason: refusing an edit whose own value takes a corner through straight would refuse edits a user means and Fusion takes (decision 290), and the audit counted as a flip only a change the steps do not make; the two added sides are mirrors the review found that the list could not see, each with its failing test. The guard stays JJ CAD's own design under Confirm row U120; no claim about Fusion is added. Option not taken: the SPEC's sentence held to the letter (every changed sign refused, only the listed sides read).
+
+## Edits (the first docs commit; additions only unless a line says so)
+
+- `docs/status/phase-2-5-decisions.md`: decision 368 verbatim, "Decisions 1 to 368 stand."
+- `docs/specs/phase-2-5.md`, item E10's Behaviour paragraph, two changes of wording:
+  - after "each point's side of a symmetry axis, a loop's signed area" add ", and the sides the review added (S161): a point's side of the line through the two points it is dimensioned from, a curve's end's side on the circle it is held on; the list names the kinds of side kept and is not closed (decision 368)";
+  - replace "if the stepped solve keeps the signs, it is the result" with "if the stepped solve keeps the signs, or changes only a sign its own steps carry continuously through nought (an angle opened past 180 degrees, an arc swept past a half turn; S159, decision 368), it is the result".
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP26** (21:50 ET): `verify_report.py` 43 claims, 0 FAIL, "the counts lowered since 3d5a812: none"; the report staged from the PC is the committed one but for line ends; `phase-2-5` @ `ae95537`, 199 ahead of `main`, 0 behind, level with origin, the PC's tree clean; runs 1017 to 1023 green at attempt 1; logs read for 1022 (44971671304: headless 2999) and 1023 (44975166931: headless 2999, shards 262, 262, 255; 0 "fatal exception"). In `tests/` (9 files, 821 lines added, 8 removed) no test or skip removed; the changed assertions are the API version, 1.33.0 to 1.34.0, with their "Test changed:" line. `tests/rising_counts.txt`: unit 2973, golden 17, regen 9, ui 797, 18 test goldens, 725 hands-on goldens, no lowering. Five new hands-on views (`p25c1` step 13), nothing replaced, `kept.json` empty; read by this chat: `step_13_triangle_back` (the apex above its base at 14.88, fully constrained) and `step_13_tangent_radius_2` (the line still above the axis at radius 2). No M-entry. Not opened: E10's code, the reviewer's report.
+- **The mutation step's minutes** (E17 74.2, E10 82.8): no change. Decision 363 stands: every mutant is run; on E10 the step found 27 real gaps in the tests. Keep reporting the figure.
+- **The 15 s dimension edit beside the 8,000-segment import** is E14's (decisions 349 and 350); the planner chat checks E14's SPEC holds it before E14's prompt.
+- **For Dwayne, not the session:** the desktop task `jjcad-nightly` is still switched on; decision 333 retired it.
 
 #### Decision 367 (2026-11-20): the MCP server's own question to the user is not E8's; a backlog row for Phase 3
 
