@@ -1672,3 +1672,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-21 21:14 gate full: passed, 3796 passed in 1535.7 s, 25.8 min (run 20261121-211425697291-44660)
 - 2026-11-21 21:55 gate quick: passed, 13 passed in 12.05 s, 0.3 min (run 20261121-215529119087-6820)
 - 2026-11-21 21:56 start E11: started in session PP27
+- 2026-11-21 21:56 gate quick: passed, 13 passed in 11.96 s, 0.3 min (run 20261121-215633926675-26256)
+- 2026-11-21 23:05 gate quick: failed, 3299 passed in 1422.76 s, 1 failed, 3283 passed in 1387.62s (0:23:07), 27.4 min (3.3 min of it the idle-input wait) (run 20261121-230541586192-29600)
+- 2026-11-21 23:30 gate quick: passed, 3299 passed in 1422.89 s, 24.2 min (run 20261121-233031499438-41112)
+- 2026-11-21 23:57 gate full: passed, 3820 passed in 1547.65 s, 26.0 min (run 20261121-235711377089-4352)
+- 2026-11-22 01:36 gate full: passed, 3834 passed in 1577.42 s, 26.6 min (run 20261122-013656330388-37468)
+- 2026-11-22 01:37 method M24 (session PP27, 85c8c05): Before: the item routine's mutation step (tools/mutate_lines.py, item M-R9) counted a mutant whose line its mapping saw no test reach as a survivor without a ru

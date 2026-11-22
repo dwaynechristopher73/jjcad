@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from OCP.BRep import BRep_Builder
@@ -241,6 +242,7 @@ def test_a_worker_killed_part_way_gives_a_clean_error_object(boxes_step, monkeyp
     assert until(lambda: read.job.message == step.READING, 30), read.job.snapshot()
     read.job.process.kill()
     assert read.wait(10) and read.job.state == jobs.FAILED
+    assert not Path(read.job.params["out_dir"]).exists()  # the worker's folder goes after a crash too
     assert read.job.error.code == "job.worker_crashed" and "its worker" in read.job.error.message
     with pytest.raises(importers.StepImportError) as info:
         read.finish()
@@ -467,7 +469,9 @@ def box_brep(tmp_path):
 
 
 def test_a_healed_body_and_a_skipped_one_are_named_in_the_import_s_notes(stand_in_import):
-    result = stand_in_import("healed").finish()
+    read = stand_in_import("healed")
+    result = read.finish()
+    assert not Path(read.job.params["out_dir"]).exists()  # the worker's folder goes once the bodies are loaded
     assert [body.id for body in result.bodies] == ["Body1"] and result.bodies[0].created_by == "import:plate.step"
     assert result.notes == ["plate_2: its faces do not close", "plate needed healing to pass the geometry check"]
     assert result.source.endswith("plate.step") and result.seconds > 0
@@ -475,7 +479,9 @@ def test_a_healed_body_and_a_skipped_one_are_named_in_the_import_s_notes(stand_i
 
 def test_a_read_that_gives_no_body_a_worker_s_own_fault_and_a_read_past_its_limit_are_each_said_in_the_import_s_words(stand_in_import):
     with pytest.raises(importers.StepImportError) as empty:
-        stand_in_import("empty").finish()
+        nothing = stand_in_import("empty")
+        assert not Path(nothing.job.params["out_dir"]).exists()  # and on a refusal
+        nothing.finish()
     assert str(empty.value) == "plate.step has no valid geometry" and empty.value.code == "import.step.failed"
     with pytest.raises(importers.StepImportError) as fault:
         stand_in_import("fault").finish()
@@ -541,7 +547,7 @@ from jjcad.core import jobs
 job = jobs.Job("job1", "stand.in", {"mode": "deaf", "mark": ""}, command=[sys.executable, sys.argv[1]]).start()
 while job.message != "a quarter":
     time.sleep(0.01)
-print(job.process.pid, flush=True)
+print(jobs.__file__, job.process.pid, flush=True)
 os._exit(0)  # the app gone at once, as a crash leaves it: nothing is cancelled, no handler runs
 """
 
@@ -553,10 +559,37 @@ def test_a_worker_that_cannot_notice_its_parent_has_gone_ends_with_it(tmp_path):
     script.write_text(STAND_IN, encoding="utf-8")
     parent = tmp_path / "parent.py"
     parent.write_text(PARENT, encoding="utf-8")
-    proc = subprocess.run([sys.executable, str(parent), str(script)], capture_output=True, text=True, timeout=60)
+    # the parent runs the very package under test (a copy of it in the mutation step), not whichever is installed
+    package = str(Path(jobs.__file__).resolve().parents[2])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([package, *filter(None, [os.environ.get("PYTHONPATH")])])}
+    proc = subprocess.run([sys.executable, str(parent), str(script)], capture_output=True, text=True, timeout=60, env=env)
     assert proc.returncode == 0, proc.stderr
+    assert Path(proc.stdout.split()[-2]).resolve() == Path(jobs.__file__).resolve()
     worker = int(proc.stdout.split()[-1])
     assert gone(worker, 5.0), f"the worker {worker} was still running 5 s after its parent had gone"
+
+
+def test_a_worker_is_tied_to_the_app_as_soon_as_it_is_started():
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(30)"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    try:
+        assert jobs.tie_to_this_process(proc) is (sys.platform == "win32")
+    finally:
+        proc.kill()
+        proc.communicate()
+
+
+def test_a_figure_outside_nought_to_one_is_brought_inside_and_what_is_no_number_is_no_figure():
+    job = jobs.Job("job1", "stand.in")
+    for given, kept in ((1.7, 1.0), (-0.5, 0.0), (0.25, 0.25), (1, 1.0), (True, None), ("0.5", None), (None, None)):
+        job._report(given, "a stage")
+        assert job.progress == kept and job.message == "a stage", given
+
+
+def test_the_worker_s_exit_codes_are_its_own():
+    """A killed process's code on Windows is 1 (TerminateProcess's, from Popen.kill): the worker's two are not."""
+    assert (jobs.CANCEL_EXIT, jobs.ORPHAN_EXIT) == (4, 5)
 
 
 def test_a_job_that_fails_in_the_app_leaves_no_worker_running(stand_in):

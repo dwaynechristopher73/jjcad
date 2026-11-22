@@ -151,7 +151,7 @@ class StepImport:
         entries = list(answer.get("bodies", []))
         for n, entry in enumerate(entries, start=1):
             if job.cancel_requested:
-                raise jobs.JobCancelled(f"Import of {name} cancelled")
+                raise jobs.JobCancelled  # the job ends as cancelled; the import's own words for it are finish()'s
             report((n - 1) / len(entries), LOADING.format(n=n, count=len(entries)))
             shape = brep_to_shape((out_dir / BODIES_DIR / f"{entry['index']}.brep").read_bytes())
             label = entry["label"]
