@@ -22,9 +22,8 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenu, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from jjcad.api import Session
+from jjcad.api import PanelItemSpec, PanelSpec, Session
 from jjcad.api.ui import CommandButton, command_action, forget_hover_after, icon, theme
-from jjcad.core.registry import PanelItemSpec, PanelSpec
 
 MENU_ARROW_PX = 10  # the down arrow beside a panel's name
 

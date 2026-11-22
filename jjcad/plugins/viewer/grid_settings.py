@@ -16,10 +16,9 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox, QVBoxLayout, QWidget
 
-from jjcad.api import Session
+from jjcad.api import Session, format_length, parse_length
 from jjcad.core.errors import said
 from jjcad.core.sketch import grid
-from jjcad.core.units import format_length, parse_length
 
 COMMAND = "view.grid_settings"
 TITLE = "Grid Settings"

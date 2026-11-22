@@ -1,5 +1,5 @@
 {
- "api": "1.35.0",
+ "api": "1.36.0",
  "commands": [
   {
    "category": "Profile",
@@ -12393,12 +12393,36 @@
    "meaning": "The MCP server was started read-only: a tool or a command that changes the design or writes a file is refused (decision 301)."
   },
   {
+   "code": "plugin.api_range",
+   "meaning": "An add-on needs API versions this JJ CAD does not provide, so it was not loaded."
+  },
+  {
    "code": "plugin.command.unclassed",
    "meaning": "A plugin left a command without a permission class, so the plugin was not loaded."
   },
   {
+   "code": "plugin.command.unlisted",
+   "meaning": "An add-on's commands and its manifest's list of them differ, so it was not loaded."
+  },
+  {
+   "code": "plugin.import.forbidden",
+   "meaning": "An add-on's source imports a part of JJ CAD other than jjcad.api, so it was not loaded (decision 122)."
+  },
+  {
+   "code": "plugin.license",
+   "meaning": "An add-on's licence contradicts its run mode (GPL or AGPL code inside JJ CAD's process, decision 196), so it was not loaded."
+  },
+  {
    "code": "plugin.load",
    "meaning": "A plugin could not be loaded, or is not loaded."
+  },
+  {
+   "code": "plugin.manifest",
+   "meaning": "An add-on's addon.json is missing, does not read, or does not hold what every add-on declares, so the add-on was not loaded."
+  },
+  {
+   "code": "plugin.permission.undeclared",
+   "meaning": "An add-on registered a command of a permission class its manifest does not declare, so it was not loaded."
   },
   {
    "code": "regen.failed",

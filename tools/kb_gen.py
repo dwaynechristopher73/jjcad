@@ -453,6 +453,27 @@ def render_schema(ctx: Context, param: str = "") -> str:
     return f"`SCHEMA_VERSION` = {fileformat.SCHEMA_VERSION} (`jjcad/core/fileformat.py`).\n\n" + table(["Migration", "Function", "Where", "What it does"], rows)
 
 
+def render_plugin_imports(ctx: Context, param: str = "") -> str:
+    """Each built-in plug-in's import statements of JJ CAD outside ``jjcad.api`` and itself, and of OCP, by module
+    (architecture rule 2, item E12: a built-in may import the core and the UI directly; what it does is listed here,
+    read with ``ast``)."""
+    rows = []
+    for plugin in sorted(p for p in (ctx.repo / "jjcad" / "plugins").iterdir() if (p / "__init__.py").is_file()):
+        counts: dict[str, int] = {}
+        api = 0
+        for path in sorted(plugin.rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                modules = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module else []
+                for module in modules:
+                    if module == "jjcad.api" or module.startswith("jjcad.api."):
+                        api += 1
+                    elif (module.startswith("jjcad.") and not module.startswith("jjcad.plugins")) or module == "OCP" or module.startswith("OCP."):
+                        counts[module] = counts.get(module, 0) + 1
+        listed = ", ".join(f"`{m}` {n}" for m, n in sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+        rows.append([f"`{plugin.name}`", api, sum(counts.values()), listed or "none"])
+    return table(["Plug-in", "Imports of jjcad.api", "Other imports", "Those imports by module (statements)"], rows)
+
+
 def render_api_exports(ctx: Context, param: str = "") -> str:
     """``jjcad.api.__all__`` with where each name comes from."""
     import jjcad.api as api
@@ -853,6 +874,7 @@ BLOCKS: dict[str, Callable[[Context, str], str]] = {
     "api-version": render_api_version,
     "schema": render_schema,
     "api-exports": render_api_exports,
+    "plugin-imports": render_plugin_imports,
     "plugin-context": render_plugin_context,
     "registry-kinds": render_registry_kinds,
     "expression-functions": render_expression_functions,

@@ -1,0 +1,149 @@
+"""A saved feature records its owner, and a file whose add-on is missing opens with a placeholder (Phase 2.5 item E12;
+schema 12, architecture rule 6).
+
+``tests/data/addon_v11.jjcad`` was written by the schema 11 code (``tests/data/make_addon_v11.py``, before the bump):
+Box1, Spacer1 (the feature type of the test add-on ``tests/data/addons/spacers``), Fillet1 on Spacer1's body
+``Body2`` and Box2. Before item E12 a file holding a type no loaded add-on provides failed to open whole."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from jjcad.api import MissingFeature
+from jjcad.core import fileformat
+from jjcad.core.document import Document
+from jjcad.core.plugins import PluginManager
+from jjcad.core.session import Session
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+SAMPLE = DATA / "addon_v11.jjcad"
+
+
+def features_of(path: Path) -> list[dict]:
+    with zipfile.ZipFile(path) as archive:
+        return json.loads(archive.read("history.json"))["features"]
+
+
+def schema_of(path: Path) -> int:
+    with zipfile.ZipFile(path) as archive:
+        return int(json.loads(archive.read("manifest.json"))["schema_version"])
+
+
+@pytest.fixture
+def spacers(registry):
+    """The test add-on loaded from its folder into the global registry, beside the built-in solid plug-in."""
+    manager = PluginManager(registry)
+    loaded = manager.load_folder(DATA / "addons" / "spacers")
+    assert loaded is not None and loaded.name == "spacers"
+    yield manager
+    manager.unload_all()
+
+
+def test_the_sample_is_schema_11_and_holds_the_add_ons_feature():
+    assert schema_of(SAMPLE) == 11 and fileformat.SCHEMA_VERSION == 12
+    assert [(f["name"], f["type"], "owner" in f) for f in features_of(SAMPLE)] == [
+        ("Box1", "Box", False),
+        ("Spacer1", "Spacer", False),
+        ("Fillet1", "Fillet", False),
+        ("Box2", "Box", False),
+    ]
+
+
+def test_a_file_saved_with_an_unknown_feature_type_opens_with_a_placeholder_and_saves_it_back_unchanged(registry, tmp_path):
+    document = fileformat.load(SAMPLE)
+    assert [(f.name, f.type_name, isinstance(f, MissingFeature)) for f in document.features] == [
+        ("Box1", "Box", False),
+        ("Spacer1", "Spacer", True),
+        ("Fillet1", "Fillet", False),
+        ("Box2", "Box", False),
+    ]
+    placeholder = document.features[1]
+    assert isinstance(placeholder, MissingFeature) and document.placeholders() == [placeholder]
+    assert placeholder.needs() == "the add-on that provides the feature type Spacer", "a schema 11 file names no owner: the type it needs"
+    assert sorted(document.bodies) == ["Body1", "Body3"], "the placeholder is skipped by regeneration and Fillet1 waits on its body"
+    assert document.waiting == {"Fillet1": ["Spacer1"]}
+    assert document.open_message == (
+        "Spacer1 needs the add-on that provides the feature type Spacer, which is not loaded: it is kept as it was saved and not rebuilt, "
+        "and so is Fillet1, which is built on it."
+    )
+    saved = fileformat.save(document, tmp_path / "back.jjcad")
+    before, after = features_of(SAMPLE), features_of(saved)
+    assert after[1] == before[1], "the placeholder is written back exactly as it was read"
+    assert {k: v for k, v in after[2].items() if k != "owner"} == before[2], "the waiting fillet is written back unchanged but for its owner"
+    assert after[0]["owner"] == after[2]["owner"] == after[3]["owner"] == {"addon": "solid", "version": "0.1.0"}
+    assert schema_of(saved) == 12
+
+
+def test_the_migration_opens_the_older_sample_with_its_add_on_and_every_feature_comes_back(registry, spacers, tmp_path):
+    document = fileformat.load(SAMPLE)
+    assert [type(f).__name__ for f in document.features] == ["BoxFeature", "SpacerFeature", "FilletFeature", "BoxFeature"]
+    assert document.placeholders() == [] and document.waiting == {} and document.open_message == ""
+    assert sorted(document.bodies) == ["Body1", "Body2", "Body3"]
+    saved = fileformat.save(document, tmp_path / "v12.jjcad")
+    assert [(f["name"], f["owner"]) for f in features_of(saved)] == [
+        ("Box1", {"addon": "solid", "version": "0.1.0"}),
+        ("Spacer1", {"addon": "spacers", "version": "1.0.0"}),
+        ("Fillet1", {"addon": "solid", "version": "0.1.0"}),
+        ("Box2", {"addon": "solid", "version": "0.1.0"}),
+    ]
+
+
+def test_a_feature_saved_with_its_owner_names_that_add_on_and_version_when_it_is_missing(registry, spacers, tmp_path):
+    session = Session(registry)
+    assert session.execute("spacers.add", {"length": 20, "width": 10, "height": 4}).ok
+    path = fileformat.save(session.document, tmp_path / "spacer.jjcad")
+    assert features_of(path)[0]["owner"] == {"addon": "spacers", "version": "1.0.0"}
+    spacers.unload("spacers")
+    document = fileformat.load(path)
+    placeholder = document.features[0]
+    assert isinstance(placeholder, MissingFeature) and placeholder.needs() == "the add-on spacers 1.0.0"
+    assert document.open_message == "Spacer1 needs the add-on spacers 1.0.0, which is not loaded: it is kept as it was saved and not rebuilt."
+    again = fileformat.save(document, tmp_path / "again.jjcad")
+    assert features_of(again) == features_of(path), "saved back unchanged, its owner included"
+
+
+def test_a_failure_that_names_nothing_of_a_placeholder_still_fails_the_rebuild(registry):
+    """Waiting is only for a feature built on a placeholder's result: any other failure is the same refusal as before."""
+    history = {
+        "features": [
+            {"name": "Spacer1", "type": "Spacer", "params": {"length": 1, "width": 1, "height": 1}, "suppressed": False, "bodies": ["Body1"]},
+            {"name": "Box1", "type": "Box", "params": {"length": "missing_parameter", "width": 1, "height": 1}, "suppressed": False},
+        ]
+    }
+    document = Document.deserialize(history)
+    from jjcad.core.document import RegenError
+
+    with pytest.raises(RegenError, match="Box1"):
+        document.regenerate()
+
+
+def test_a_chain_of_features_on_a_placeholder_all_wait_and_the_words_name_each(registry):
+    history = {
+        "features": [
+            {"name": "Spacer1", "type": "Spacer", "params": {}, "suppressed": False, "bodies": ["Body1"], "owner": {"addon": "spacers", "version": "2.1"}},
+            {"name": "Fillet1", "type": "Fillet", "params": {"body": "Body1", "edges": ["E:Spacer1:front|Spacer1:top"], "radius": 1}, "suppressed": False},
+            {"name": "Fillet2", "type": "Fillet", "params": {"body": "Body1", "edges": ["E:Fillet1:x"], "radius": 1}, "suppressed": False},
+            {"name": "Box1", "type": "Box", "params": {"length": 5, "width": 5, "height": 5}, "suppressed": False, "bodies": ["Body2"]},
+        ],
+        "body_counter": 2,
+    }
+    document = Document.deserialize(history)
+    document.regenerate()
+    assert document.waiting == {"Fillet1": ["Spacer1"], "Fillet2": ["Fillet1", "Spacer1"]} and sorted(document.bodies) == ["Body2"]
+    assert document.missing_words() == (
+        "Spacer1 needs the add-on spacers 2.1, which is not loaded: it is kept as it was saved and not rebuilt, and so are Fillet1 and Fillet2, "
+        "which are built on it."
+    )
+
+
+def test_a_suppressed_placeholder_saves_its_new_state_and_nothing_else(registry):
+    data = {"name": "Spacer1", "type": "Spacer", "params": {"length": 1}, "bodies": ["Body1"], "owner": {"addon": "spacers", "version": "1"}}
+    document = Document.deserialize({"features": [data]})
+    placeholder = document.features[0]
+    assert placeholder.serialize() == data, "no suppressed key written that the file did not hold"
+    placeholder.suppressed = True
+    assert placeholder.serialize() == {**data, "suppressed": True}

@@ -616,6 +616,24 @@ Version history:
            read whose worker crashed or ran past its time limit now
            carries ``job.worker_crashed`` or ``job.timed_out`` (each was
            ``import.step.failed``), its sentence unchanged.
+    1.36.0 Phase 2.5 item E12: the add-on manifest. A third-party add-on
+           (a folder in JJ CAD's ``plugins`` folder, or an installed
+           package's entry point) carries ``addon.json``
+           (``jjcad.core.addons``: id, version, an API range such as
+           ``">=1.36, <2"``, type, entry, permissions each with its
+           reason, bundled wheels, an SPDX ``license``, ``run_mode``
+           ``in_process`` or ``external``, and its commands with their
+           help records), read and checked before the add-on is
+           imported; its source may import only ``jjcad.api``. Its id and
+           version name it, and every saved feature records its owner
+           (file schema 12). A feature whose type no loaded add-on
+           provides opens as a ``MissingFeature`` placeholder that names
+           the add-on it needs, is skipped by regeneration and is saved
+           back as it was; a feature built on it waits
+           (``Document.waiting``, ``Document.placeholders``). The codes
+           ``plugin.manifest``, ``plugin.api_range``, ``plugin.license``,
+           ``plugin.import.forbidden``, ``plugin.permission.undeclared``
+           and ``plugin.command.unlisted``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -647,7 +665,7 @@ from jjcad.core.expressions import FUNCTIONS as EXPRESSION_FUNCTIONS
 from jjcad.core.expressions import ExpressionError, Quantity, unit_kind
 from jjcad.core.expressions import evaluate as evaluate_expression
 from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
-from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
+from jjcad.core.document import Body, Document, Feature, MissingFeature, RegenContext, RegenError
 from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
 from jjcad.core.execute import Changed, CommandRefused, ExecuteContext, Result
@@ -700,7 +718,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.35.0"
+API_VERSION = "1.36.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -763,6 +781,7 @@ __all__ = [
     "Plugin",
     "PluginContext",
     "Feature",
+    "MissingFeature",
     "RegenContext",
     "RegenError",
     "CommandError",

@@ -9,6 +9,7 @@ geometry themselves; geometry lives in bodies that the regeneration produces.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from abc import ABC, abstractmethod
@@ -164,6 +165,67 @@ class Feature(ABC):
         return f"<{type(self).__name__} {self.name} {self.params}>"
 
 
+class MissingFeature(Feature):
+    """A saved feature of a type no loaded add-on provides (item E12): a placeholder that names the add-on it needs,
+    is skipped by regeneration and is saved back as it was read, where before the whole open failed. Each type gets a
+    class of its own (``missing_feature``), so ``type_name`` reads as the saved type everywhere."""
+
+    type_name: ClassVar[str] = ""
+
+    def __init__(self, name: str, params: dict[str, Any] | None = None, saved: dict[str, Any] | None = None) -> None:
+        super().__init__(name, params)
+        self.saved: dict[str, Any] = dict(saved or {})
+
+    def execute(self, ctx: RegenContext) -> None:  # never called: ``Document.regenerate`` skips it
+        return None
+
+    def needs(self) -> str:
+        """The add-on it needs, in words: its id and version as the feature was saved with them, or, from a file of
+        schema 11 or before, the type it provides."""
+        owner = self.saved.get("owner")
+        if isinstance(owner, dict) and owner.get("addon"):
+            version = str(owner.get("version", "")).strip()
+            return f"the add-on {owner['addon']}{' ' + version if version else ''}"
+        return f"the add-on that provides the feature type {self.type_name}"
+
+    def serialize(self) -> dict[str, Any]:
+        data = dict(self.saved)  # as it was read: only a change made to it here is written
+        if self.suppressed != bool(data.get("suppressed", False)):
+            data["suppressed"] = self.suppressed
+        return data
+
+    @classmethod
+    def deserialize(cls, data: dict[str, Any]) -> Feature:
+        feature = cls(str(data["name"]), data.get("params", {}), data)
+        feature.suppressed = bool(data.get("suppressed", False))
+        feature.body_ids = [str(body_id) for body_id in data.get("bodies", [])]
+        return feature
+
+
+_MISSING: dict[str, type[MissingFeature]] = {}
+
+
+def missing_feature(data: dict[str, Any]) -> MissingFeature:
+    """The placeholder for a saved feature whose type no loaded add-on provides (item E12)."""
+    type_name = str(data.get("type", ""))
+    cls = _MISSING.get(type_name)
+    if cls is None:
+        cls = _MISSING[type_name] = type(f"Missing{re.sub(r'[^0-9A-Za-z_]', '_', type_name)}Feature", (MissingFeature,), {"type_name": type_name})
+    feature = cls.deserialize(data)
+    assert isinstance(feature, MissingFeature)
+    return feature
+
+
+def _and(names: list[str]) -> str:
+    return f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else names[0]
+
+
+def _mentions(feature: Feature, tokens: set[str]) -> list[str]:
+    """Which of ``tokens`` (feature names, body ids) ``feature``'s values name, as whole words."""
+    text = json.dumps(feature.params, sort_keys=True, default=str)
+    return sorted(token for token in tokens if re.search(rf"(?<![0-9A-Za-z_]){re.escape(token)}(?![0-9A-Za-z_])", text))
+
+
 class Document:
     def __init__(self) -> None:
         self.parameters: ParameterTable = ParameterTable()  # user parameters, v2 records (core.parameters)
@@ -189,6 +251,9 @@ class Document:
         self.base_bodies: dict[str, Body] = {}
         self.source: str | None = None  # the file the bodies came from
         self.open_message: str = ""  # what opening the file changed, for the status bar (decision 176; not saved)
+        # The features the last regeneration left unbuilt because they are built on a placeholder's result (item E12):
+        # name -> the names they wait on. Made again at every regeneration; not saved.
+        self.waiting: dict[str, list[str]] = {}
 
     # -- editing (prefer going through core.commands so it is undoable) -----
     def next_feature_name(self, type_name: str) -> str:
@@ -352,16 +417,31 @@ class Document:
 
     # -- regeneration -----------------------------------------------------
     def regenerate(self) -> None:
+        """Replay the history. A placeholder (``MissingFeature``, item E12) is skipped; a later feature that fails and
+        names a placeholder or its bodies, or a feature already waiting, in its values waits too (``waiting``): it is
+        kept as it is and not built, so the design opens with what can be built. Any other failure raises
+        ``RegenError`` as before."""
         self.note_dimension_ids()
         self.note_ids()
         self.evaluate_parameters()
         ctx = RegenContext(self)
+        absent: dict[str, str] = {}  # a skipped feature's name or body id -> the skipped feature's name
+        self.waiting = {}
         for feature in self.features:
             if feature.suppressed:
+                continue
+            if isinstance(feature, MissingFeature):
+                absent.update({token: feature.name for token in (feature.name, *feature.body_ids)})
                 continue
             try:
                 feature.execute(ctx)
             except Exception as exc:  # noqa: BLE001 - every failure must be reported
+                named = _mentions(feature, set(absent)) if absent else []
+                if named:
+                    self.waiting[feature.name] = sorted({absent[token] for token in named})
+                    absent.update({token: feature.name for token in (feature.name, *feature.body_ids)})
+                    log.info("%s is not rebuilt: it is built on %s, which is not built (%s)", feature.name, ", ".join(self.waiting[feature.name]), exc)
+                    continue
                 log.error("Regeneration failed at %s: %s", feature.name, exc)
                 self.bodies = ctx.bodies
                 self.sketches = ctx.sketches
@@ -369,16 +449,44 @@ class Document:
         self.bodies = ctx.bodies
         self.sketches = ctx.sketches
 
+    def placeholders(self) -> list[MissingFeature]:
+        """The features whose type no loaded add-on provides (item E12), in history order."""
+        return [feature for feature in self.features if isinstance(feature, MissingFeature)]
+
+    def missing_words(self) -> str:
+        """What the status bar says of the placeholders as a file opens (item E12): each, the add-on it needs and the
+        features waiting on it; "" when there are none."""
+        sentences = []
+        for feature in self.placeholders():
+            reached, waiting = {feature.name}, []
+            for name, on in self.waiting.items():  # in history order: a feature waiting on one that waits on it too
+                if reached & set(on):
+                    reached.add(name)
+                    waiting.append(name)
+            one = len(waiting) == 1
+            tail = f", and so {'is' if one else 'are'} {_and(waiting)}, which {'is' if one else 'are'} built on it" if waiting else ""
+            sentences.append(f"{feature.name} needs {feature.needs()}, which is not loaded: it is kept as it was saved and not rebuilt{tail}.")
+        return " ".join(sentences)
+
     # -- serialization ----------------------------------------------------
     def serialize(self) -> dict[str, Any]:
+        from jjcad.core.registry import registry
+
         for feature in self.features:  # a feature put in the list by hand: the counters are read as a load reads them,
             self.note_feature_name(feature)  # so a save of the loaded design is byte for byte the first save
         self.note_ids()
+        features = []
+        for feature in self.features:
+            data = feature.serialize()
+            owner = None if isinstance(feature, MissingFeature) else registry.feature_owner(feature.type_name)
+            if owner is not None:  # the add-on and version that wrote it (schema 12, item E12); a placeholder keeps its own
+                data["owner"] = owner
+            features.append(data)
         return {
             "parameters": {name: dict(record) for name, record in self.parameters.items()},
             "parameter_order": list(self.parameters),  # the file is written with sorted keys (schema 3)
             "dimension_counter": self.dimension_counter,
-            "features": [f.serialize() for f in self.features],
+            "features": features,
             # the counters that never go back (schema 11, item E2)
             "feature_counter": dict(self._feature_counter),
             "body_counter": self.body_counter,
@@ -390,6 +498,8 @@ class Document:
 
     @classmethod
     def deserialize(cls, history: dict[str, Any], settings: dict[str, Any] | None = None) -> Document:
+        """A design from its history. A feature whose type no loaded add-on provides becomes a placeholder
+        (``missing_feature``, item E12) that keeps what was saved, where before the whole open failed."""
         from jjcad.core.registry import registry
 
         doc = cls()
@@ -401,9 +511,12 @@ class Document:
         doc._feature_counter = {str(k): int(v) for k, v in history.get("feature_counter", {}).items()}
         doc.body_counter = int(history.get("body_counter", 0))
         doc.id_marks = {str(name): {str(k): int(v) for k, v in marks.items()} for name, marks in history.get("id_marks", {}).items()}
+        types = set(registry.feature_types())
         for data in history.get("features", []):
-            feature_cls = registry.feature_type(data["type"])
-            doc.features.append(feature_cls.deserialize(data))
+            if data["type"] in types:
+                doc.features.append(registry.feature_type(data["type"]).deserialize(data))
+            else:
+                doc.features.append(missing_feature(data))
             doc.note_feature_name(doc.features[-1])
             for body_id in doc.features[-1].body_ids:  # a file whose counter is behind its bodies' ids
                 if match := _BODY_NUMBER.match(body_id):

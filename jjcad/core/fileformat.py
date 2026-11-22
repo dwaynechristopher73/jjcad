@@ -47,7 +47,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -251,6 +251,18 @@ def migrate_v10_to_v11(manifest: dict[str, Any], history: dict[str, Any]) -> tup
 MIGRATIONS[10] = migrate_v10_to_v11
 
 
+def migrate_v11_to_v12(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 12 (Phase 2.5 item E12): each saved feature records its owner, ``{"addon": id, "version": version}``,
+    the add-on that wrote it, so that a file whose add-on is missing opens with a placeholder naming it. A version 11
+    file holds none and nothing here can know them: a feature of a type a loaded add-on provides takes that add-on as
+    its owner at the next save, and a placeholder from a version 11 file names the type it needs instead. An older
+    reader would take a placeholder's saved owner for nothing and fail on the type, which is why the version moves."""
+    return manifest, history
+
+
+MIGRATIONS[11] = migrate_v11_to_v12
+
+
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     version = int(manifest.get("schema_version", 0))
     if version > SCHEMA_VERSION:
@@ -364,7 +376,7 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
         manifest, history = migrate(manifest, history)
         document = Document.deserialize(history, manifest.get("settings", {}))
         document.path = str(path)
-        document.open_message = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
+        resolved = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
         if regenerate:
             document.regenerate()
         else:
@@ -374,6 +386,8 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
                 except KeyError:
                     continue
                 document.bodies[body_id] = Body(body_id, shape)
+    # a feature of an add-on that is not loaded, and what waits on it (item E12), then the names the file lacks
+    document.open_message = " ".join(words for words in (document.missing_words(), resolved) if words)
     return document
 
 

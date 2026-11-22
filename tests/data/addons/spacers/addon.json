@@ -1,0 +1,30 @@
+{
+  "id": "spacers",
+  "version": "1.0.0",
+  "description": "A test add-on: a Spacer feature and a machine-class stub (Phase 2.5 item E12).",
+  "author": "JJ CAD's tests",
+  "api": ">=1.36, <2",
+  "type": "addon",
+  "entry": "__init__.py",
+  "license": "MIT",
+  "run_mode": "in_process",
+  "wheels": [],
+  "permissions": {
+    "edit": "Spacer adds a block of a given size to the design, which Undo takes back.",
+    "machine": "Home Spindle stands in for a command that moves a machine, which JJ CAD never runs."
+  },
+  "commands": {
+    "spacers.add": {
+      "one_liner": "Adds a spacer, a block of a given size at the origin.",
+      "when_to_use": "Use it to put a plain block in the design from the test add-on. It is a feature of the add-on's own type, saved with the add-on's name.",
+      "fusion_equivalent": "",
+      "synonyms": ["block", "spacer"]
+    },
+    "spacers.home_spindle": {
+      "one_liner": "Sends a machine's spindle home; JJ CAD refuses it, as it moves no machine.",
+      "when_to_use": "It stands in for a command that moves a machine. JJ CAD refuses it on every way in, with its code in the status bar.",
+      "fusion_equivalent": "",
+      "synonyms": ["home"]
+    }
+  }
+}

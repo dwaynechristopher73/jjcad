@@ -665,6 +665,7 @@ class Registry:
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._file_openers: dict[str, FileOpenerSpec] = {}
         self._engines: dict[str, dict[str, tuple[Callable[[], Any], str]]] = {}  # kind -> name -> (factory, owner)
+        self._owner_versions: dict[str, str] = {}  # owner -> its version, as the loader read it (item E12)
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -706,6 +707,19 @@ class Registry:
 
     def feature_types(self) -> list[str]:
         return sorted(self._features)
+
+    def note_owner(self, owner: str, version: str) -> None:
+        """The version of an owner the loader is loading (item E12): a manifest's for an add-on, a ``Plugin``'s own
+        for a built-in. Kept until the owner leaves."""
+        self._owner_versions[owner] = str(version)
+
+    def feature_owner(self, type_name: str) -> dict[str, str] | None:
+        """What a saved feature of ``type_name`` records as its owner (schema 12, item E12): ``{"addon": owner,
+        "version": its version}``; None for a type nothing registered."""
+        found = self._features.get(type_name)
+        if found is None:
+            return None
+        return {"addon": found[1], "version": self._owner_versions.get(found[1], "")}
 
     # -- commands ---------------------------------------------------------
     def register_command(self, spec: CommandSpec) -> None:
@@ -1106,6 +1120,7 @@ class Registry:
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
+        self._owner_versions.pop(owner, None)
         for table in self._owned_tables():
             for key in [k for k, v in table.items() if v.owner == owner]:
                 del table[key]
@@ -1140,6 +1155,7 @@ class Registry:
 
     def clear(self) -> None:
         self._features.clear()
+        self._owner_versions.clear()
         self._panel_items.clear()
         self._close_checks.clear()
         self._file_openers.clear()

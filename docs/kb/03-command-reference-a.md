@@ -294,7 +294,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Grid Settings (`view.grid_settings`)
 
-- Category View; owner `viewer`; callback `grid_settings` (`jjcad/plugins/viewer/grid_settings.py:28`).
+- Category View; owner `viewer`; callback `grid_settings` (`jjcad/plugins/viewer/grid_settings.py:27`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: Adaptive or Fixed grid spacing, Fixed's major spacing and subdivisions

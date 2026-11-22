@@ -64,12 +64,36 @@ def test_load_register_run_unload():
     assert registry.owners() == set()
 
 
+HELLO_MANIFEST = {  # since item E12 a folder add-on carries its addon.json
+    "id": "hello",
+    "version": "1.2.3",
+    "api": ">=1.36, <2",
+    "type": "addon",
+    "entry": "__init__.py",
+    "license": "MIT",
+    "run_mode": "in_process",
+    "permissions": {"read": "Say hello only shows words."},
+    "commands": {
+        "hello.say": {
+            "one_liner": "Says hello.",
+            "when_to_use": "Use it to see that the add-on is loaded. It changes nothing.",
+            "fusion_equivalent": "",
+            "synonyms": ["hello"],
+        }
+    },
+}
+
+
 def test_user_folder_discovery(tmp_path):
+    import json
+
     folder = tmp_path / "plugins"
     (folder / "hello").mkdir(parents=True)
     (folder / "hello" / "__init__.py").write_text(SAMPLE_PLUGIN)
+    (folder / "hello" / "addon.json").write_text(json.dumps(HELLO_MANIFEST))
     (folder / "broken").mkdir()
     (folder / "broken" / "__init__.py").write_text("raise RuntimeError('boom')")
+    (folder / "broken" / "addon.json").write_text(json.dumps({**HELLO_MANIFEST, "id": "broken"}))
 
     registry = Registry()
     manager = PluginManager(registry)
@@ -92,23 +116,24 @@ def test_builtin_discovery_loads_solid():
     assert registry.feature_types() == []
 
 
-def test_entry_point_discovery(monkeypatch):
+def test_entry_point_discovery(monkeypatch, tmp_path):
     import importlib.metadata
+    import json
+    import sys
 
-    module = _module_from_source("ep_plugin", SAMPLE_PLUGIN)
-
-    class FakeEP:
-        name = "hello"
-
-        def load(self):
-            return module
-
-    monkeypatch.setattr(importlib.metadata, "entry_points", lambda group=None: [FakeEP()] if group == "jjcad.plugins" else [])
+    package = tmp_path / "site" / "ep_plugin"  # since item E12 the entry point's package folder holds its addon.json
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text(SAMPLE_PLUGIN)
+    (package / "addon.json").write_text(json.dumps(HELLO_MANIFEST))
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    point = importlib.metadata.EntryPoint(name="hello", value="ep_plugin", group="jjcad.plugins")
+    monkeypatch.setattr(importlib.metadata, "entry_points", lambda group=None: [point] if group == "jjcad.plugins" else [])
     registry = Registry()
     manager = PluginManager(registry)
     loaded = manager.discover_entry_points()
     assert [p.source for p in loaded] == ["entry_point"]
     manager.unload_all()
+    sys.modules.pop("ep_plugin", None)
 
 
 def test_api_version_mismatch_is_refused():

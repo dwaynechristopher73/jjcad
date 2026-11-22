@@ -57,6 +57,24 @@ class MachineStub(Plugin):
         ctx.register_command("stub.jog", "Jog Spindle", lambda session: None, kind="operation", permission="machine",
                              execute=lambda ctx, params: {"moved": True})
 """
+MACHINE_MANIFEST = {  # since item E12 an add-on in the plugins folder carries its addon.json
+    "id": "machine_stub",
+    "version": "0.1.0",
+    "api": ">=1.36, <2",
+    "type": "addon",
+    "entry": "__init__.py",
+    "license": "MIT",
+    "run_mode": "in_process",
+    "permissions": {"machine": "Jog Spindle moves a machine's spindle."},
+    "commands": {
+        "stub.jog": {
+            "one_liner": "Jogs a machine's spindle.",
+            "when_to_use": "It stands in for a command that moves a machine. JJ CAD and its MCP server refuse it.",
+            "fusion_equivalent": "",
+            "synonyms": ["jog"],
+        }
+    },
+}
 
 
 @pytest.fixture
@@ -66,6 +84,7 @@ def place(tmp_path):
     data, work = tmp_path / "data", tmp_path / "work"
     (data / "plugins" / "machine_stub").mkdir(parents=True)
     (data / "plugins" / "machine_stub" / "__init__.py").write_text(MACHINE_ADDON, encoding="utf-8")
+    (data / "plugins" / "machine_stub" / "addon.json").write_text(json.dumps(MACHINE_MANIFEST), encoding="utf-8")
     work.mkdir()
     return tmp_path
 

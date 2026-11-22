@@ -45,8 +45,10 @@ STEPS = [
         3,
         "E4: in a new design S, box, Enter (the design is changed), then Ctrl+N. New is of class destructive: with unsaved changes the class's check "
         "asks first, in JJ CAD's own box (Save, Don't Save, Cancel). Cancel keeps the design: the box is still in the view and the title still marked "
-        "changed. Ctrl+N again and Don't Save: a new, empty design. The step's other half, a machine-class command of a test add-on typed by its alias "
-        "and refused with its code in the status bar, is written by item E12, which brings the add-on.",
+        "changed. Ctrl+N again and Don't Save: a new, empty design. E12: the test add-on (tests/data/addons/spacers, loaded at the launch from the "
+        "run's own plugins folder through its addon.json) brings Home Spindle, a machine-class command typed as HOME; View, Command line, HOME and "
+        "Enter in its field: refused in the status bar with its code, permission.machine_refused, and nothing in the design changes; View, Command "
+        "line again puts the strip away.",
     ),
     (
         4,
@@ -362,13 +364,65 @@ def step_3(run: Run) -> None:
         settle=0.5, mask_status_message=True,
     )
     r.check(design_of(run) == ([], False), f"Don't Save went ahead: the new design is empty and not marked changed ({design_of(run)})")
+    machine_by_alias(run, r)
     r.note(
         "Item E4: a command's permission class is judged on every way in (jjcad/core/permission.py). New and Open are destructive: what is at risk is the "
         "open design's unsaved changes, and their own unsaved-changes box is the question for the person at the window. tests/ui/test_permission_box.py "
         "holds this box, the window's own box for a destructive command with no question of its own (naming who asks) and a machine command's refusal in "
-        "the status bar with its code, on rendered pixels; tests/unit/test_permission_classes.py holds the paths with no window. The machine-class stub of "
-        "a test add-on, typed by its alias, joins this step with item E12."
+        "the status bar with its code, on rendered pixels; tests/unit/test_permission_classes.py holds the paths with no window. Item E12: the test "
+        "add-on's manifest declares the machine class with its reason, without which the add-on is refused at load (tests/unit/test_addon_manifest.py)."
     )
+
+
+TEST_ADDON = REPO / "tests" / "data" / "addons" / "spacers"  # step 3's machine-class stub, typed as HOME (item E12)
+MACHINE_WORDS = "Home Spindle moves a machine, and JJ CAD moves none: it runs from JJ Control's own window. (permission.machine_refused)"
+
+
+def command_line_switch(run: Run, r) -> bool:
+    """View, Command line: the strip shown or put away by its menu entry, as p2c4 step 14 does; False when it could not."""
+    view = (run.app.read().get("app_bar") or {}).get("view.layout_menu")
+    if not view:
+        r.check(False, "no View button on the app bar")
+        return False
+    run.click_rect(view)
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    time.sleep(0.4)
+    if not menu or "action:view.command_line" not in (menu.get("actions") or {}):
+        r.check(False, f"the View menu has no Command line entry ({list(((menu or {}).get('actions') or {}))})")
+        press("esc")
+        return False
+    run.click_rect(menu["actions"]["action:view.command_line"]["rect"])
+    time.sleep(0.8)
+    return True
+
+
+def machine_by_alias(run: Run, r) -> None:
+    """Step 3's E12 half: the test add-on's Home Spindle, typed as HOME on the command line, refused with its code."""
+    if not command_line_switch(run, r):
+        return
+    field = (run.app.read().get("command_line") or {}).get("field")
+    if not field:
+        r.check(False, "the command line strip did not appear")
+        return
+    run.click_rect(field)
+    time.sleep(0.3)
+    pyautogui.typewrite("HOME", interval=0.05)
+    time.sleep(0.15)
+    press("enter")
+    time.sleep(0.6)
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_03_machine",
+        "HOME typed on the command line and Enter: the status bar reads 'Home Spindle moves a machine, and JJ CAD moves none: it runs from JJ "
+        "Control's own window. (permission.machine_refused)'; the command line strip stands above the timeline, its field empty; the view empty.",
+        settle=0.5,
+    )
+    words = run.status_text(shot, origin)
+    r.check(words == MACHINE_WORDS, f"the add-on's machine command is refused in the status bar with its code ('{words}')")
+    r.check(design_of(run) == ([], False), f"nothing in the design changed ({design_of(run)})")
+    if command_line_switch(run, r):
+        r.check(not (run.app.read().get("command_line") or {}).get("field"), "View, Command line again puts the strip away for the steps after")
 
 
 MANY_SOLIDS_MAKER = REPO / "tests" / "data" / "make_many_solids_step.py"  # step 5's large STEP file (item E11)
@@ -1251,7 +1305,7 @@ def main(argv: list[str] | None = None) -> int:
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
     try:
-        app = App([], "new")
+        app = App([], "new", addons=(TEST_ADDON,))  # step 3's test add-on, in the run's own plugins folder (item E12)
         try:
             app.wait_ready()
             start_input(app, notes)  # the input guard on (KB B10)

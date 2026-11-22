@@ -13,6 +13,10 @@ TEXT = "#d8d8d8"
 TEXT_DIM = "#8c8c8c"
 ACCENT = "#2f8fd8"  # Fusion-like blue for selection and the active tab
 ACCENT_HOVER = "#45a0e6"
+# A timeline marker of a feature that is not built because the add-on it needs is not loaded, or because it is built on
+# one that is not (item E12): amber, a warning (a JJ CAD theme choice; Fusion marks a timeline feature that cannot
+# compute with a warning or an error colour)
+FEATURE_NOT_BUILT = "#e8a33d"
 
 # Font sizes are in points, never pixels. A pixel-size font reports
 # pointSize() == -1, and the Windows style derives the dock title font from

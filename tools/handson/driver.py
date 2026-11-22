@@ -592,11 +592,13 @@ PREFERENCES_SCHEMA = 1  # jjcad/core/preferences.py SCHEMA_VERSION: a file of an
 class App:
     """One launch of the real app with the rectangle probe on."""
 
-    def __init__(self, args: list[str], tag: str, preferences: dict | None = None) -> None:
+    def __init__(self, args: list[str], tag: str, preferences: dict | None = None, addons: tuple[Path, ...] = ()) -> None:
         """``preferences`` (``p2c5``): written as ``preferences.json`` into the fresh data folder before the launch,
         so the app starts with them; ``{"show_command_line": True}`` shows the command line strip, as on Dwayne's PC.
         A key left out takes the app's default (``jjcad/core/preferences.py``, ``DEFAULTS``). None, as every other
-        script has it: no file is written and the app starts with its defaults."""
+        script has it: no file is written and the app starts with its defaults. ``addons`` (``p25c1``, item E12): add-on
+        folders copied into the fresh data folder's ``plugins`` before the launch, so the app loads them as it loads
+        the user's own (the copy is the run's; the source folder in the repository is only read)."""
         self.tag = tag
         self.data_dir = Path(tempfile.mkdtemp(prefix="jjcad_handson_"))
         self.rects_path = self.data_dir / "rects.json"
@@ -605,6 +607,8 @@ class App:
         if self.preferences is not None:
             prefs = {"schema_version": PREFERENCES_SCHEMA, **self.preferences}
             (self.data_dir / "preferences.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
+        for addon in addons:
+            shutil.copytree(addon, self.data_dir / "plugins" / Path(addon).name, ignore=shutil.ignore_patterns("__pycache__"))
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
         pause_for_dwayne(f"the {tag} app's launch")  # its window takes the front: the run's start wait comes first (decision 215)
         # Its life tied to the script's (decision 364): a script that dies takes the app and its processes with it.

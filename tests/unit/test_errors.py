@@ -128,11 +128,12 @@ def test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused():
         assert meaning.endswith(".") and "\n" not in meaning and len(meaning) > 20, f"{code}: {meaning!r} is not one plain line"
     # a code is used when a class carries it, a raise site gives it, or the handles' module or the typed run's names
     # it, or the permission classes' (each builds its codes into an error object where it answers, never raised: a
-    # lookup's four, a refused run's, a class's three), or the jobs' (a job's end is an error object it holds: item E11)
+    # lookup's four, a refused run's, a class's three), or the jobs' (a job's end is an error object it holds: item E11),
+    # or the add-on manifest's (``addons.refuse`` builds each refusal with its code: item E12)
     named = {
         node.value
         for file, tree in trees()
-        if file in ("jjcad/core/handles.py", "jjcad/core/execute.py", "jjcad/core/permission.py", "jjcad/core/jobs.py")
+        if file in ("jjcad/core/handles.py", "jjcad/core/execute.py", "jjcad/core/permission.py", "jjcad/core/jobs.py", "jjcad/core/addons.py")
         for node in ast.walk(tree)
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in CATALOGUE
     }

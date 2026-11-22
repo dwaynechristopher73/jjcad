@@ -9,11 +9,22 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QScrollArea, QToolButton, QWidget
 
-from jjcad.api import Session, plain_words
-from jjcad.api.ui import Region, icon
+from jjcad.api import Document, Feature, MissingFeature, Session, plain_words
+from jjcad.api.ui import Region, icon, theme
 
 FEATURE_ICONS = {"Box": "cube", "Fillet": "vector", "Sketch": "sketch"}
 MIN_HEIGHT = 44  # the strip is one row of markers; the dock adds its title bar
+
+
+def not_built_words(document: Document, feature: Feature) -> str:
+    """Why ``feature`` is not built, for its marker's tooltip (item E12): a placeholder needs an add-on that is not
+    loaded; a feature waiting on one is built on it. "" for a feature that is built."""
+    if isinstance(feature, MissingFeature):
+        return f"needs {feature.needs()}, which is not loaded; kept as it was saved and not rebuilt"
+    on = document.waiting.get(feature.name)
+    if on:
+        return f"not rebuilt: it is built on {', '.join(on)}, which is not built"
+    return ""
 
 
 class Timeline(Region):
@@ -65,12 +76,18 @@ class Timeline(Region):
             marker.hide()
             marker.deleteLater()
         self.markers = []
-        features = self.session.document.features
+        document = self.session.document
+        features = document.features
         for index, feature in enumerate(features):
             marker = QToolButton(self.strip)
             marker.setObjectName(f"marker:{feature.name}")
             marker.setIcon(icon(FEATURE_ICONS.get(feature.type_name, "square-rotated")))
             marker.setToolTip(f"{feature.name} ({feature.type_name}){' - suppressed' if feature.suppressed else ''}")
+            not_built = not_built_words(document, feature) if not feature.suppressed else ""
+            if not_built:  # a placeholder, or a feature built on one (item E12): the warning glyph in amber, the words
+                marker.setIcon(icon("alert-triangle", theme.FEATURE_NOT_BUILT))
+                marker.setToolTip(f"{feature.name} ({feature.type_name}): {not_built}")
+            marker.setProperty("not_built", bool(not_built))
             marker.setEnabled(not feature.suppressed)
             marker.setProperty("feature_name", feature.name)
             marker.setProperty("feature_type", feature.type_name)

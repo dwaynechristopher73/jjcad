@@ -342,7 +342,7 @@ def test_the_schema_10_sample_opens_with_every_id_as_it_was_and_nothing_deleted_
     path = fileformat.save(document, tmp_path / "ids_v11.jjcad")
     with zipfile.ZipFile(path) as zf:
         saved_manifest, saved = json.loads(zf.read("manifest.json")), json.loads(zf.read("history.json"))
-    assert saved_manifest["schema_version"] == 11 == fileformat.SCHEMA_VERSION
+    assert saved_manifest["schema_version"] == 12 == fileformat.SCHEMA_VERSION
     assert [f.get("bodies") for f in saved["features"]] == [["Body3"], ["Body1"], ["Body2"], None, None]
     assert (saved["body_counter"], saved["feature_counter"], saved["id_marks"]) == (3, {"Box": 5, "Fillet": 1, "Sketch": 1}, {"Sketch1": {"L": 3, "d": 1}})
     assert fileformat.load(path).allocate_body_id() == "Body4"
