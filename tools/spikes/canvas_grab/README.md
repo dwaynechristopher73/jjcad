@@ -4,7 +4,7 @@ Kept by session 4c (2026-10-22) for the next session, which carries on the two r
 
 | File | What it is |
 |---|---|
-| `trace_diag.py` | pytest plugin: per test, the canvas resizes, painted frames, the projection (where the origin and a 100 mm X point land) at every `at()` call, presses and grabs, the overlay's paints; written only for a failing test, with a fresh grab 500 ms after the failure compared to the test's last grab (both saved as PNG beside the log). |
+| `trace_diag.py` | pytest plugin: per test, the canvas resizes, painted frames, the projection (where the origin and a 100 mm X point land) at every `at()` call, presses and grabs, the overlay's paints, and (decision 373) each move over the canvas with the hovered element before it, the pointer's Enter and Leave and every pick's answer; written only for a failing test, with a fresh grab 500 ms after the failure compared to the test's last grab (both saved as PNG beside the log). |
 | `grab_diag.py` | pytest plugin: every `grab_canvas` compared with a grab 500 ms later; logs any grab whose sketch-blue count differs (a grab taken before the screen caught up). |
 | `stale_diag.py` | pytest plugin: logs an `at()` call, a mouse event or a grab made while the canvas widget's size and the OCCT view's size disagree (the view takes the new size only at the next paint, `scene.render_frame`). |
 | `rep_canvas_grab.py` | The three canvas-grab tests repeated (`REP` times each). Copy it into `tests/ui/sketch/` to run it (it needs the sketch fixtures), then delete it. |

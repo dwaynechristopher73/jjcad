@@ -18,6 +18,7 @@ LOG = os.environ.get("TRACE_DIAG_LOG", "trace_diag.log")
 _trace: list[str] = []
 _t0 = [time.perf_counter()]
 _last_grab: list = []
+_current: list = [None]  # the canvas of the test now running
 
 
 def _blue(image) -> int:
@@ -30,6 +31,10 @@ def _blue(image) -> int:
 
 
 def _note(canvas, what: str) -> None:
+    import shiboken6
+
+    if not shiboken6.isValid(canvas):  # the canvas of a window the test closed: its C++ side is gone (a pick by the next window's)
+        return
     sig = "-"
     scene = getattr(canvas, "scene", None)
     if scene is not None and scene.is_attached:
@@ -53,7 +58,28 @@ class _Watch(QObject):
             _note(self.canvas, f"resize event {event.oldSize().toTuple()} -> {event.size().toTuple()}")
         elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
             _note(self.canvas, f"{kind.name} at {event.position().toPoint().toTuple()}")
+        elif kind == QEvent.Type.MouseMove:  # decision 373: a hover lost leaves its moves, before the canvas handles each
+            _note(self.canvas, f"{kind.name} at {event.position().toPoint().toTuple()} (hovered {getattr(self.canvas, 'hovered', None)!r})")
+        elif kind in (QEvent.Type.Enter, QEvent.Type.Leave):
+            _note(self.canvas, f"{kind.name} (hovered {getattr(self.canvas, 'hovered', None)!r})")
         return False
+
+
+def _wrap_pick() -> None:
+    """The scene's picks noted with their answer (once; the canvas of the running test is ``_current``)."""
+    module = sys.modules.get("jjcad.ui.viewer.scene")
+    if module is None or getattr(module.Scene.pick, "_trace", False):
+        return
+    original = module.Scene.pick
+
+    def pick(self, px, py):
+        found = original(self, px, py)
+        if _current[0] is not None:
+            _note(_current[0], f"pick({px}, {py}) -> {found!r}")
+        return found
+
+    pick._trace = True
+    module.Scene.pick = pick
 
 
 def _wrap_module(module) -> None:
@@ -79,6 +105,7 @@ def _wrap_module(module) -> None:
 def pytest_runtest_setup(item):
     _trace.clear()
     _last_grab.clear()
+    _current[0] = None
     _t0[0] = time.perf_counter()
     for name, module in list(sys.modules.items()):
         if name.startswith("tests.ui") and module is not None:
@@ -99,6 +126,8 @@ class _OverlayWatch(QObject):
 def pytest_runtest_call(item):
     canvas = item.funcargs.get("canvas") if hasattr(item, "funcargs") else None
     if canvas is not None:
+        _current[0] = canvas
+        _wrap_pick()
         watch = _Watch(canvas)
         canvas.installEventFilter(watch)
         overlay = getattr(canvas.window(), "canvas_overlay", None)

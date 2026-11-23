@@ -61,12 +61,16 @@ def test_a_key_sent_while_a_list_is_open_fails_at_once_naming_the_list(window, c
 
 
 def test_a_failed_tests_trace_says_which_pop_up_was_open_and_whose_window_was_in_front(tmp_path):
-    """A child pytest run under the trace plugin whose only test fails with a combo box's list open: the trace's block
-    for it names the pop-up and its box, the focus, and Windows' foreground window."""
+    """A child pytest run under the trace plugin whose two tests fail: one with a combo box's list open (its block names
+    the pop-up and its box, the focus, and Windows' foreground window), one whose canvas loses its hover (decision 373:
+    its block has the moves over the canvas, the element hovered before each, and the pointer leaving)."""
     (tmp_path / "test_list_left_open.py").write_text(
         textwrap.dedent(
             """
-            from PySide6.QtWidgets import QComboBox
+            import pytest
+            from PySide6.QtCore import QEvent, QPointF, Qt, Signal
+            from PySide6.QtGui import QMouseEvent
+            from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 
             def test_fails_with_a_list_open(qtbot):
                 box = QComboBox()
@@ -79,6 +83,32 @@ def test_a_failed_tests_trace_says_which_pop_up_was_open_and_whose_window_was_in
                 box.showPopup()
                 qtbot.waitUntil(lambda: box.view().isVisible(), timeout=3000)
                 assert box.count() == 3, "failed on purpose"
+
+
+            class Canvas(QWidget):
+                frame_painted = Signal()
+
+                def __init__(self):
+                    super().__init__()
+                    self.frame_count, self.hovered, self.scene = 0, None, None
+
+
+            @pytest.fixture
+            def canvas(qtbot):
+                made = Canvas()
+                made.resize(100, 100)
+                made.setMouseTracking(True)
+                qtbot.addWidget(made)
+                return made
+
+
+            def test_fails_when_the_hover_is_lost(canvas, qtbot):
+                where = QPointF(12, 34)
+                move = QMouseEvent(QEvent.Type.MouseMove, where, where, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+                QApplication.sendEvent(canvas, move)
+                canvas.hovered = "F:Box1:top"
+                QApplication.sendEvent(canvas, QEvent(QEvent.Type.Leave))
+                assert False, "failed on purpose"
             """
         ),
         encoding="utf-8",
@@ -109,5 +139,6 @@ def test_a_failed_tests_trace_says_which_pop_up_was_open_and_whose_window_was_in
     trace = log.read_text(encoding="utf-8")
     print(f"\n{trace}")
     assert "at the failure: pop-up QFrame '' of QComboBox 'the_box'; focus QListView" in trace, trace
+    assert "MouseMove at (12, 34) (hovered None)" in trace and "Leave (hovered 'F:Box1:top')" in trace, trace
     if sys.platform == "win32":
         assert "Windows' foreground window" in trace, trace
