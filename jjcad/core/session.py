@@ -439,24 +439,49 @@ class Session:
         """Execute an undoable command and tell the UI the history changed. With the switch on (``JJCAD_CHECKS``,
         item E25) a step that leaves the design wrong inside is taken back, as if never made, and refused with
         ``design.check``."""
-        far_before = reach_failures(self.document.sketches)
-        self.undo.push(command)
-        far = {name: words for name, words in reach_failures(self.document.sketches).items() if far_before.get(name) != words}
-        if far:  # decision 365 (item E25): a step whose rebuild leaves a sketch past its reach (a dimension another sketch's
-            # expression names, a parameter, a feature's values set through the API) is taken back and refused, as if never made
-            self.undo.withdraw(command)
-            name, words = next(iter(far.items()))
-            raise coded(SketchError(f"{command.label or 'The step'} was not done, so nothing changed: in {name}, {words[:1].lower()}{words[1:]}"), REACH, ids=[name])
-        if checks_on():
-            wrong = self.document.check()
-            if wrong:
-                self.undo.withdraw(command)
-                raise design_wrong(command.label or "the step", wrong)
+        far_before = reach_failures(self.document)
+        held = [(feature, feature.params) for feature in self.document.features], self.document.parameters.copy()
+        self.undo.hold()  # a step refused below drops no older one for the limit: it was never made (its release trims)
+        try:
+            self.undo.push(command)
+            far = {key: found for key, found in reach_failures(self.document).items() if far_before.get(key, ("", ""))[1] != found[1]}
+            if far:  # decision 365 (item E25): a step whose rebuild leaves a sketch past its reach (a dimension another sketch's
+                # expression names, a parameter, a feature's values set through the API) is taken back and refused, as if never made
+                self._take_back(command, held)
+                name, words = next(iter(far.values()))
+                raise coded(SketchError(f"{command.label or 'The step'} was not done, so nothing changed: in {name}, {words}"), REACH, ids=[name])
+            if checks_on():
+                wrong = self.document.check()
+                if wrong:
+                    self._take_back(command, held)
+                    raise design_wrong(command.label or "the step", wrong)
+        finally:
+            self.undo.release()
         self._mark_dirty()
         if command.provisional:
             self._provisional[command] = None
         self.journal.step(command, self.undo.depth)  # inside a command's execute it is part of that command's line
         self._history_changed()
+
+    def _take_back(self, command: Command, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
+        """``command``, the last step, undone and forgotten, and what the step's own rebuild wrote put back: the undo
+        restores what the command changed and evaluates again, and an expression that does not evaluate in that state
+        keeps the value of the state before it, the refused step's (item E25's review round 2, major 2). ``held`` is
+        each feature's values and the parameter table as they stood before the step."""
+        try:
+            self.undo.withdraw(command)
+        except Exception:
+            self._mark_dirty()  # its undo failed and the step stays, as in ``withdraw``: the design holds what it may not
+            self._history_changed()
+            raise
+        values, table = held
+        before = [(feature, params) for feature, params in values if feature.params is not params]
+        if before or self.document.parameters != table:
+            for feature, params in before:
+                feature.params = params
+            if self.document.parameters != table:
+                self.document.parameters = table
+            self.document.regenerate()
 
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
         """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step, or was

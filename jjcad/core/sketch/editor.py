@@ -47,6 +47,7 @@ from jjcad.core.errors import Fix, carry, coded, worded
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
 from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words, sketch_type_name
+from jjcad.core.sketch.check import refusal_code
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
@@ -1132,7 +1133,8 @@ class SketchEditor:
             # the commit put the sketch back, so the refusal is said in the constraint's own words
             if committed.conflicting or committed.degenerate:
                 self.message = self._cannot_add(label, committed, constraint.id, refs)
-            else:  # the commit's own sentence (a result that would not solve again, a rebuild that raised), coded as it
+            elif not refusal_code(self.message, ""):  # the commit's own sentence (a result that would not solve again, a
+                # rebuild that raised), coded as it; another sketch past its reach and the switch's finding keep their own
                 self.message = error_codes.said(self.message, "sketch.edit.unsolved")
             self.notify("message")
             return False
@@ -1536,6 +1538,8 @@ class SketchEditor:
         if committed.reach:  # another sketch's dimension names this one and would lie past its reach (item E25)
             self.message = error_codes.said(f"{name} cannot be {text}: {committed.message}", "sketch.reach", params=("value",), ids=(dimension_id,))
             self.notify("message")
+            return False
+        if committed.status in ("failed", "degenerate"):  # the commit's own refusal (the switch's, a rebuild that raised): never "done"
             return False
         return True
 

@@ -158,7 +158,7 @@ def _refused(editor: SketchEditor, label: str) -> Exception:
     code = getattr(words, "code", "")  # by its code: since item E9 the words name the constraints
     if code == "sketch.constraint.redundant":
         return coded(SketchError(words), code, params=("refs",), ids=getattr(words, "error_ids", ()))
-    if code in ("sketch.edit.unsolved", REACH):  # a commit's own refusal keeps its code (item E9), the reach's too (E25)
+    if code in ("sketch.edit.unsolved", REACH, "design.check"):  # a commit's own refusal keeps its code (item E9), the reach's and the switch's too (E25)
         return coded(SketchError(words), code, params=("refs",))
     # the item it conflicts with, and the fix the editor found for it (item E6b)
     return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",), ids=getattr(words, "error_ids", ()), fixes=fixes_of(words))

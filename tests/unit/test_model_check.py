@@ -27,7 +27,7 @@ from jjcad.core.commands import Command, SetFeatureParams
 from jjcad.core.document import Document, missing_feature
 from jjcad.core.errors import code_of
 from jjcad.core.session import CHECKS, Session
-from jjcad.core.sketch.check import REACH_WORDS, past_reach, refuse_past_reach
+from jjcad.core.sketch.check import REACH_WORDS, past_reach, refusal_code, refuse_past_reach
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.model import Constraint, Dimension, Line, Sketch, SketchError
 
@@ -451,6 +451,53 @@ REACH_ASKS: list[tuple[str, list[list[Any]], str, dict[str, Any]]] = [
         {"dimension": "d1", "value": "2000"},
     ),
     (
+        "a parameter that drives a suppressed sketch's dimension past it",
+        [
+            *SKETCH,
+            LINE,
+            DIMENSION,
+            ["parameters.set", {"name": "W", "expression": "20 mm"}],
+            ["sketch.dimension.set", {"dimension": "d1", "value": "W"}],
+            ["sketch.finish", {}],
+            ["feature.suppress", {"name": "Sketch1", "suppressed": True}],
+        ],
+        "parameters.set",
+        {"name": "W", "expression": "200000000 mm"},
+    ),
+    (
+        "a parameter whose rebuild solves a line past it",
+        [
+            *SKETCH,
+            ["sketch.line", {"points": [{"at": [9e7, 0.0]}, {"at": [9e7 + 20.0, 0.0]}]}],
+            ["sketch.constraint.fix", {"refs": ["L1.start"]}],
+            DIMENSION,
+            ["parameters.set", {"name": "W", "expression": "20 mm"}],
+            ["sketch.dimension.set", {"dimension": "d1", "value": "W"}],
+            ["sketch.finish", {}],
+        ],
+        "parameters.set",
+        {"name": "W", "expression": "50000000 mm"},
+    ),
+    (
+        "an Equal that makes a driven dimension drive another sketch past it",
+        [
+            *SKETCH,
+            LINE,
+            ["sketch.line", {"points": [{"at": [0.0, 10.0]}, {"at": [2000.0, 10.0]}]}],
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"], "driven": True}],
+            ["sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"]}],
+            ["sketch.finish", {}],
+            ["sketch.create", {"plane": "XZ"}],
+            LINE,
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+            ["sketch.dimension.set", {"dimension": "d3", "value": "d1 * 100000"}],
+            ["sketch.finish", {}],
+            ["sketch.edit", {"sketch": "Sketch1"}],
+        ],
+        "sketch.constraint.equal",
+        {"refs": ["L1", "L2"]},
+    ),
+    (
         "an SVG inserted at a scale past it",
         [*SKETCH, LINE, ["sketch.finish", {}], ["sketch.export_svg", {"sketch": "Sketch1", "path": "{tmp}/line.svg"}]],
         "sketch.insert_svg",
@@ -510,8 +557,14 @@ FAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><line 
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])
-def test_a_drawing_opened_past_the_reach_is_refused_and_the_design_open_stays(tmp_path, kind):
-    """File > Open of a DXF or an SVG whose places lie past the reach opens nothing (the review's blocker 2)."""
+def test_file_open_of_a_drawing_past_the_reach_warns_and_leaves_the_design_open(builtins, monkeypatch, tmp_path, kind):
+    """File > Open of a DXF or an SVG whose places lie past the reach opens nothing (the review's blocker 2): its box
+    says so in the reach's sentence, and the design open is the one it was. The openers ask nothing, so a headless
+    run calls them as the window does."""
+    from types import SimpleNamespace
+
+    from jjcad.plugins.sketch import insert_svg_tools, insert_tools
+
     path = tmp_path / f"far.{kind}"
     if kind == "dxf":
         import ezdxf
@@ -521,38 +574,147 @@ def test_a_drawing_opened_past_the_reach_is_refused_and_the_design_open_stays(tm
         drawing.saveas(path)
     else:
         path.write_text(FAR_SVG, encoding="utf-8")
-    from jjcad.core.sketch.dxf import read_dxf
-    from jjcad.core.sketch.imported import UNIT_MM, place
+    boxes: list[tuple[Any, ...]] = []
+    opener_module = insert_tools if kind == "dxf" else insert_svg_tools
+    monkeypatch.setattr(opener_module, "QMessageBox", SimpleNamespace(warning=lambda *args, **_kwargs: boxes.append(args)))  # no display here
+    session = Session(builtins, made_design(builtins))
+    document, features = session.document, list(session.document.features)
+    (opener_module.open_dxf if kind == "dxf" else opener_module.open_svg)(session, str(path))
+    assert session.document is document and list(document.features) == features
+    assert len(boxes) == 1 and boxes[0][1] == f"Cannot open {kind.upper()} file", boxes
+    words = str(boxes[0][2])
+    assert words.startswith(f"far.{kind} was not opened: L1's ") and "past the 100 km (1e8 mm) from its origin a sketch holds" in words, words
+    assert f"Insert {kind.upper()} at a nearer place" in words and "smaller scale" in words, words
+
+
+def test_the_code_of_a_drawing_past_the_reach_is_sketch_reach(builtins, tmp_path):
+    """``refuse_past_reach``'s error object: its code and its sentence, the first place named."""
+    path = tmp_path / "far.svg"
+    path.write_text(FAR_SVG, encoding="utf-8")
+    from jjcad.core.sketch.imported import place
     from jjcad.core.sketch.svg import read_svg
     from jjcad.core.sketch.transform import Similarity
 
-    # the window's opener places the drawing at its own places (File > Open hands it the file, and its units dialog
-    # needs the window), then calls ``refuse_past_reach`` before it opens anything: the next test holds that call
-    drawing = read_dxf(str(path)) if kind == "dxf" else read_svg(str(path))
+    drawing = read_svg(str(path))
     sketch = Sketch()
-    place(sketch, drawing, Similarity(UNIT_MM["mm"]) if kind == "dxf" else Similarity(), None)
+    place(sketch, drawing, Similarity(), None)
     with pytest.raises(SketchError) as caught:
-        refuse_past_reach(sketch, drawing.name, kind.upper())
-    words = str(caught.value)
-    assert (
-        code_of(caught.value) == "sketch.reach"
-        and words.startswith(f"far.{kind} was not opened: L1's ")
-        and f"Insert {kind.upper()} at a nearer place" in words
-    ), words
+        refuse_past_reach(sketch, drawing.name, "SVG")
+    assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("far.svg was not opened: L1's "), caught.value
 
 
-def test_each_drawing_opener_refuses_past_the_reach_before_it_opens_anything():
-    """File > Open's two openers call `refuse_past_reach` on the placed sketch before `set_document` (read from their
-    source: the openers ask their units in the window)."""
-    import ast
+def test_a_refused_step_leaves_no_value_behind_where_an_expression_does_not_evaluate(builtins, tmp_path):
+    """The review's round 2, major 2: Sketch2's ``d2`` divides by ``d1 - 20 mm``, so with ``d1`` at 20 it keeps its last
+    value; a step refused for the reach is taken back with the values as they were, not the refused step's."""
+    from tests import hostile
 
-    for rel, name in (("jjcad/plugins/sketch/insert_tools.py", "open_dxf"), ("jjcad/plugins/sketch/insert_svg_tools.py", "open_svg")):
-        tree = ast.parse((Path(__file__).resolve().parents[2] / rel).read_text(encoding="utf-8"))
-        opener = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == name)
-        calls = [(node.lineno, getattr(node.func, "id", getattr(node.func, "attr", ""))) for node in ast.walk(opener) if isinstance(node, ast.Call)]
-        refused = [line for line, called in calls if called == "refuse_past_reach"]
-        opened = [line for line, called in calls if called == "set_document"]
-        assert refused and opened and max(refused) < min(opened), (name, calls)
+    session = run_start(
+        builtins,
+        [
+            *SKETCH,
+            ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [21.0, 0.0]}]}],
+            DIMENSION,
+            ["sketch.finish", {}],
+            ["sketch.create", {"plane": "XZ"}],
+            LINE,
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+            ["sketch.dimension.set", {"dimension": "d2", "value": "20 mm * (1 mm / (d1 - 20 mm))"}],
+            ["sketch.finish", {}],
+            ["sketch.edit", {"sketch": "Sketch1"}],
+            ["sketch.dimension.set", {"dimension": "d1", "value": "20"}],
+        ],
+        tmp_path,
+    )
+    before = hostile.snapshot(session)
+    result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": "20.0000001"})
+    assert not result.ok and result.error.code == "sketch.reach", result.error
+    assert hostile.snapshot(session) == before
+    assert session.execute("sketch.finish", {}).ok
+    session.save(tmp_path / "after.jjcad")
+    assert Session(builtins).open(tmp_path / "after.jjcad").check() == []
+
+
+def test_a_sketch_that_is_not_rebuilt_is_refused_past_the_reach_as_a_built_one_is(builtins):
+    """The review's round 2, blocker 1: a sketch waiting on a missing add-on's feature (item E12) is not built, so its
+    values are judged as the save would hold them; an add-on's direct write of them past the reach is refused."""
+    sketch = base()
+    sketch.dimensions.clear()
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 20.0, dimension_id="d1")
+    params = {**sketch.to_params(), "plane": {"kind": "face", "id": "F:Spacer1:top"}}
+    document = Document.deserialize(
+        {
+            "features": [
+                {"name": "Spacer1", "type": "Spacer", "params": {"gap": 2.0}, "bodies": ["Body1"]},
+                {"name": "Sketch1", "type": "Sketch", "params": params},
+            ],
+            "body_counter": 1,
+            "dimension_counter": 1,
+        }
+    )
+    document.regenerate()
+    assert document.waiting == {"Sketch1": ["Spacer1"]} and "Sketch1" not in document.sketches
+    session = Session(builtins, document)
+    feature = document.features[1]
+    held, depth = feature.params, session.undo.depth
+    far = {**held, "dimensions": [{**d, "expr": "200000000", "value": 2e8} for d in held["dimensions"]]}
+    with pytest.raises(SketchError) as caught:
+        session.push(SetFeatureParams(document, feature, far))
+    assert code_of(caught.value) == "sketch.reach" and "in Sketch1, d1's value of 200,000,000 mm is past" in str(caught.value), caught.value
+    assert feature.params == held and session.undo.depth == depth and document.waiting == {"Sketch1": ["Spacer1"]}
+
+
+def test_renaming_a_sketch_that_lies_past_the_reach_is_not_refused_for_it(builtins):
+    """The reach is compared by the sketch, not its name: a step that puts no place past the reach is kept though the
+    design holds one (an older file's), as a rename would."""
+    document = made_design(builtins)
+    feature = document.features[1]
+    feature.params = sketch_params(document, lambda s: setattr(s.entities["L1"], "end", (2e8, 0.0)))  # a file older than the reach
+    document.regenerate()
+    session = Session(builtins, document)
+
+    class Rename(Command):
+        label = "Rename Sketch1"
+
+        def do(self) -> None:
+            feature.name = "Outline"
+            document.regenerate()
+
+        def undo(self) -> None:
+            feature.name = "Sketch1"
+            document.regenerate()
+
+    session.push(Rename())
+    assert feature.name == "Outline" and session.undo.depth == 1
+
+
+def test_a_step_refused_at_the_undo_limit_keeps_the_oldest_step(builtins):
+    """A push outside a transaction at the undo list's limit does not drop the oldest step for a step that is refused."""
+    session = Session(builtins, made_design(builtins))
+    session.undo.limit = 1
+    feature = session.document.features[1]
+    session.push(SetFeatureParams(session.document, feature, {**feature.params}))
+    (kept,) = session.undo._undo
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    with pytest.raises(SketchError):
+        session.push(SetFeatureParams(session.document, feature, far))
+    assert session.undo._undo == [kept]
+    session.push(SetFeatureParams(session.document, feature, {**feature.params}))
+    assert len(session.undo._undo) == 1 and session.undo._undo != [kept], "the limit still holds for a step that stands"
+
+
+def test_a_rebuild_whose_solve_ends_past_the_reach_builds_the_stored_geometry(builtins, tmp_path):
+    """The rebuild of a sketch whose solve puts a place past the reach builds the geometry the sketch stores, not the
+    far places: a file whose stored values hold a value the geometry does not (a parameter changed by hand)."""
+    session = run_start(
+        builtins,
+        [*SKETCH, ["sketch.line", {"points": [{"at": [9e7, 0.0]}, {"at": [9e7 + 20.0, 0.0]}]}], ["sketch.constraint.fix", {"refs": ["L1.start"]}], DIMENSION, ["sketch.finish", {}]],
+        tmp_path,
+    )
+    feature = session.document.features[0]
+    feature.params = {**feature.params, "dimensions": [{**d, "expr": "50000000", "value": 5e7} for d in feature.params["dimensions"]]}
+    session.document.regenerate()
+    result = session.document.sketches["Sketch1"]
+    assert result.report.reach and result.sketch.entities["L1"].end == pytest.approx((9e7 + 20.0, 0.0))
 
 
 def test_a_circle_just_inside_the_reach_is_drawn(builtins, tmp_path):
@@ -562,6 +724,35 @@ def test_a_circle_just_inside_the_reach_is_drawn(builtins, tmp_path):
 
 
 # -- the switch -----------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command, params",
+    [("sketch.dimension.set", {"dimension": "d1", "value": "25"}), ("sketch.constraint.equal", {"refs": ["L1", "L2"]})],
+    ids=["a dimension set", "a constraint added"],
+)
+def test_the_switch_s_refusal_of_a_sketch_edit_keeps_its_code_and_is_never_reported_done(builtins, tmp_path, monkeypatch, command, params):
+    """The switch finds the design wrong after a commit: the typed edit is refused with ``design.check``, not reported
+    done (a commit refused otherwise than by the reach answered True, the review's round 2 note), the design as it was."""
+    from tests import hostile
+
+    session = run_start(builtins, [*SKETCH, LINE, ["sketch.line", {"points": [{"at": [0.0, 10.0]}, {"at": [20.0, 14.0]}]}], DIMENSION], tmp_path)
+    before = hostile.snapshot(session)
+    monkeypatch.setenv(CHECKS, "1")
+    monkeypatch.setattr(session.document, "check", lambda built=True: ["Sketch1 is wrong inside."])
+    result = session.execute(command, params)
+    monkeypatch.delenv(CHECKS)
+    assert not result.ok and result.error.code == "design.check" and "Sketch1 is wrong inside" in result.error.message, result.error
+    assert hostile.snapshot(session) == before
+
+
+def test_a_refusal_keeps_the_codes_of_the_reach_and_the_switch_and_no_other():
+    from jjcad.core.errors import said
+
+    assert refusal_code(said("x", "sketch.reach"), "sketch.edit.unsolved") == "sketch.reach"
+    assert refusal_code(said("x", "design.check"), "sketch.edit.unsolved") == "design.check"
+    assert refusal_code(said("x", "sketch.dimension.flips"), "sketch.edit.unsolved") == "sketch.edit.unsolved"
+    assert refusal_code("x", "sketch.edit.unsolved") == "sketch.edit.unsolved"
 
 
 def broken_params(document: Document) -> dict[str, Any]:

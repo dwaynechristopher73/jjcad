@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, NamedTuple
 
 from jjcad.core.errors import said
-from jjcad.core.sketch.check import REACH, past_reach
+from jjcad.core.sketch.check import REACH, past_reach, reach_words
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
@@ -292,8 +292,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
 def _past_reach(sketch: Sketch, previous: SolveReport | None, far: list[str]) -> SolveReport:
     """The failed report of a sketch past its reach: the dof and the flags as they were, the first place named."""
-    more = f" (and {len(far) - 1} more past it)" if len(far) > 1 else ""
-    words = said(f"{far[0][:-1]}{more}.", REACH, ids=[far[0].split("'", 1)[0]])
+    words = said(reach_words(far), REACH, ids=[far[0].split("'", 1)[0]])
     dof = previous.dof if previous is not None else 0
     constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
     return SolveReport("failed", dof, constrained=constrained, message=words, reach=words)

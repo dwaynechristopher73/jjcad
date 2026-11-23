@@ -42,9 +42,33 @@ DIMENSION_COUNTS: dict[str, tuple[int, ...]] = {
 }  # fmt: skip
 
 
-def reach_failures(sketches: dict[str, Any]) -> dict[str, str]:
-    """The built sketches (``Document.sketches``) whose last solve refused the reach: name -> the words."""
-    return {name: str(report.reach) for name, result in sketches.items() if (report := getattr(result, "report", None)) is not None and getattr(report, "reach", "")}
+def reach_words(far: list[str]) -> str:
+    """``past_reach``'s sentences as one: the first place named, the rest counted."""
+    more = f" (and {len(far) - 1} more past it)" if len(far) > 1 else ""
+    return f"{far[0][:-1]}{more}." if far else ""
+
+
+def reach_failures(document: Any) -> dict[int, tuple[str, str]]:
+    """The sketches of ``document`` that hold a place or a size past the reach, as a save would hold them: the feature
+    (its identity, which a rename keeps) -> its name and the words. A built sketch answers by its last solve's report; a
+    sketch with no built result (suppressed, or waiting on a missing add-on's feature) is judged by its stored values
+    (item E25's review round 2, blocker 1). A value of a sketch that does not read is the open's to refuse, not this."""
+    out: dict[int, tuple[str, str]] = {}
+    for feature in document.features:
+        if feature.type_name != "Sketch" or not hasattr(feature, "sketch"):
+            continue
+        result = document.sketches.get(feature.name)
+        report = getattr(result, "report", None)
+        if report is not None:
+            words = str(getattr(report, "reach", "") or "")
+        else:
+            try:
+                words = reach_words(past_reach(Sketch.from_params(feature.params)))
+            except (SketchError, KeyError, TypeError, ValueError):
+                words = ""
+        if words:
+            out[id(feature)] = (feature.name, words)
+    return out
 
 
 def refuse_past_reach(sketch: Sketch, name: str, kind: str) -> None:
@@ -55,13 +79,15 @@ def refuse_past_reach(sketch: Sketch, name: str, kind: str) -> None:
 
     far = past_reach(sketch)
     if far:
-        raise coded(SketchError(f"{name} was not opened: {far[0]} Insert it into a sketch with Insert {kind} at a nearer place."), REACH)
+        raise coded(SketchError(f"{name} was not opened: {far[0]} Insert it into a sketch with Insert {kind} at a nearer place or at a smaller scale."), REACH)
 
 
 def refusal_code(words: object, default: str) -> str:
     """The code a refused sketch edit is given: ``sketch.reach`` when the words are the reach's (the solve refused the
-    edit for a place or a size past it), else ``default``, the caller's own."""
-    return REACH if getattr(words, "code", None) == REACH else default
+    edit for a place or a size past it, or the step that moved a sketch past it was taken back), ``design.check`` when
+    the switch's, else ``default``, the caller's own."""
+    code = getattr(words, "code", None)
+    return code if code in (REACH, "design.check") else default
 
 
 def _a(kind: str) -> str:
