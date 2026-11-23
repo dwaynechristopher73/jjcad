@@ -388,6 +388,18 @@ REACH_ASKS: list[tuple[str, list[list[Any]], str, dict[str, Any]]] = [
     ),
     ("a point dragged past it", [*SKETCH, LINE], "sketch.drag", {"item": "L1.end", "start": [20.0, 0.0], "path": [[3e8, 0.0]]}),
     (
+        "a point let go on a point, its join stretching a line past it",
+        [
+            *SKETCH,
+            ["sketch.line", {"points": [{"at": [-9e7, 0.0]}, {"at": [-9e7 + 20.0, 0.0]}]}],
+            ["sketch.line", {"points": [{"at": [9e7, 5.0]}, {"at": [9e7 + 10.0, 5.0]}]}],
+            ["sketch.constraint.fix", {"refs": ["L1.start"]}],
+            ["sketch.constraint.fix", {"refs": ["L2"]}],
+        ],
+        "sketch.drag",
+        {"item": "L1.end", "start": [-9e7 + 20.0, 0.0], "path": [[0.0, 2.0], [9e7, 5.0]], "scale": 0.5},
+    ),
+    (
         "a coincident that stretches a line past it",
         [
             *SKETCH,
