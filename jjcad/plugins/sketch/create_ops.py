@@ -37,6 +37,7 @@ from typing import Any
 
 from jjcad.api import ExecuteContext, Session, coded
 from jjcad.core.errors import carry, code_of
+from jjcad.core.sketch.check import refusal_code
 from jjcad.core.sketch.model import TEXT_DEFAULTS, SketchError
 from jjcad.core.sketch.snaps import Snap
 from jjcad.plugins.sketch.tools import ANCHOR, GIVEN_SCALE
@@ -265,7 +266,7 @@ def operation(command_id: str) -> Callable[[ExecuteContext, dict[str, Any]], dic
             raise coded(SketchError(words), "command.params.invalid", params=("points",))
         report = editor.commit(built if isinstance(built, str) else label)
         if report.status in ("failed", "degenerate"):
-            raise coded(SketchError(report.message), "sketch.edit.unsolved")
+            raise coded(SketchError(report.message), refusal_code(report.message, "sketch.edit.unsolved"))
         return {"sketch": editor.name, "added": [i for i in editor.sketch.entities if i not in before], "message": report.message}
 
     execute.__name__ = f"execute_{command_id.replace('.', '_')}"

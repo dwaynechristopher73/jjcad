@@ -634,6 +634,19 @@ Version history:
            ``plugin.manifest``, ``plugin.api_range``, ``plugin.license``,
            ``plugin.import.forbidden``, ``plugin.permission.undeclared``
            and ``plugin.command.unlisted``.
+    1.37.0 Phase 2.5 item E25: the model checks itself.
+           ``Sketch.check()`` and ``Document.check(built=True)`` return
+           what is wrong inside, one plain sentence each (a reference that
+           names nothing, an id past its counter or given twice, a number
+           that is not finite, a constraint or a dimension with the wrong
+           count of members, a body the rebuild did not make); the open
+           refuses a design that is wrong inside with ``file.check``. No
+           place or size in a sketch lies past 100 km (``REACH_MM``, 1e8
+           mm) from its origin (decision 365): the solve refuses such a
+           sketch (``SolveReport.reach``) and a command that would make one
+           is refused before anything changes with ``sketch.reach``. With
+           ``JJCAD_CHECKS=1`` the session checks the design after each
+           commit, undo and redo, a finding refused as ``design.check``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -668,6 +681,7 @@ from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, MissingFeature, RegenContext, RegenError
 from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
+from jjcad.core.sketch.check import REACH_MM
 from jjcad.core.execute import Changed, CommandRefused, ExecuteContext, Result
 from jjcad.core.handles import Handle, Resolution, resolve
 from jjcad.core.permission import overwrites
@@ -718,7 +732,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.36.0"
+API_VERSION = "1.37.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -758,6 +772,7 @@ def state_dump(session: Session, model: bool = False) -> dict[str, Any]:
 __all__ = [
     "API_VERSION",
     "API_MAJOR",
+    "REACH_MM",
     "state_dump",
     "state_diff",
     "STATE_SCHEMA",

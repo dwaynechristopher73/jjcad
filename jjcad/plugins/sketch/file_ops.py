@@ -29,7 +29,8 @@ from typing import Any
 
 from jjcad.api import AddFeatures, ExecuteContext, coded
 from jjcad.core.document import Document
-from jjcad.core.errors import KERNEL, code_of, plain_words
+from jjcad.core.errors import plain_words
+from jjcad.core.sketch.check import REACH, past_reach, refusal_code
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
@@ -257,21 +258,17 @@ def _open_sketch(session: Any, label: str) -> Any:
 
 
 def _refused(editor: Any, label: str) -> Exception:
-    return coded(SketchError(editor.message or f"The sketch refused {label}"), "sketch.refused")
+    return coded(SketchError(editor.message or f"The sketch refused {label}"), refusal_code(editor.message, "sketch.refused"))
 
 
-TOO_FAR = "{}: the geometry kernel could not build the drawing at that size or place; give {}"
-FAR_MM = 1e15  # item E23: the walk found every command sound with places and sizes up to 1e15 mm, the kernel failing from 1e50
-
-
-def _far(drawing: ImportedDrawing, sim: Any) -> bool:
-    """Whether the drawing, placed, reaches past ``FAR_MM`` from the origin: only then is a kernel failure of its
-    rebuild the insert's refusal (the review's major 3); a kernel fault nearer in stays a fault, to be found."""
-    box = drawing_box(drawing)
-    if box is None:
-        return False
-    corners = [sim.point((x, y)) for x in (box[0], box[2]) for y in (box[1], box[3])]
-    return any(not abs(c) < FAR_MM for corner in corners for c in corner)
+def _within_reach(features: list[Any], label: str, names: tuple[str, ...]) -> None:
+    """A drawing placed or scaled so that a new sketch would hold a place or a size past the sketch's reach is refused
+    before anything changes (item E25, decision 365; it took the place of E23's refusal of a rebuild the kernel failed
+    on past 1e15 mm, which the reach now refuses up front)."""
+    for feature in features:
+        far = past_reach(Sketch.from_params(feature.params))
+        if far:
+            raise coded(SketchError(f"{label} was not done, so nothing changed: {far[0]}"), REACH, params=names)
 
 
 def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
@@ -310,12 +307,8 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
         features = sketch_features(document, drawing, sim, layers, plane, per_layer, options=params.get("options"))
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("layers",)) from None
-    try:
-        session.push(AddFeatures(document, features, "Insert DXF"))
-    except Exception as exc:  # a rebuild the kernel fails, the drawing placed far beyond any size it makes (item E23)
-        if code_of(exc) != KERNEL or not _far(drawing, sim):
-            raise
-        raise coded(SketchError(TOO_FAR.format("Insert DXF", "a nearer place")), "command.params.invalid", params=("x", "y")) from exc
+    _within_reach(features, "Insert DXF", ("x", "y"))
+    session.push(AddFeatures(document, features, "Insert DXF"))
     count = sum(len(f.params.get("entities", [])) for f in features)
     return {"sketches": [f.name for f in features], "entities": count, "message": summary(drawing, count, read_in)}
 
@@ -349,12 +342,8 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("file",)) from None
     feature = SketchFeature(document.next_feature_name("Sketch"), sketch.to_params())
-    try:
-        session.push(AddFeatures(document, [feature], "Insert SVG"))
-    except Exception as exc:  # a rebuild the kernel fails, the drawing scaled or placed far beyond any size it makes (item E23)
-        if code_of(exc) != KERNEL or not _far(drawing, sim):
-            raise
-        raise coded(SketchError(TOO_FAR.format("Insert SVG", "a smaller scale or a nearer place")), "command.params.invalid", params=("scale", "x", "y")) from exc
+    _within_reach([feature], "Insert SVG", ("scale", "x", "y"))
+    session.push(AddFeatures(document, [feature], "Insert SVG"))
     return {"sketches": [feature.name], "entities": len(made), "message": summary(drawing, len(made), units_note=False)}
 
 

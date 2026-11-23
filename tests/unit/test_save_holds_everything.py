@@ -30,6 +30,7 @@ import pytest
 
 from jjcad.core import fileformat
 from jjcad.core.document import Document, Feature, missing_feature
+from jjcad.core.sketch.check import CONSTRAINT_COUNTS, DIMENSION_COUNTS
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.entity_types import known_types
 from jjcad.core.sketch.model import DIMENSION_TYPES, LINETYPES, Entity, Sketch
@@ -72,10 +73,12 @@ def changed(value: Any, key: str = "") -> Any:
     """``value`` changed so that it can be told from what it was and from its default, the way its key reads it: a
     flag turned over, a number moved, a text lengthened (an expression put in brackets, so it names nothing new), a
     point moved, each member of a list or a mapping changed, an empty mapping given a key, a choice moved to the next."""
-    if key == "refs":  # references must name what the sketch holds: the same ones the other way round
-        return list(reversed(value))
+    if key == "refs":  # references must name what the sketch holds: the same ones the other way round, or the other line
+        return list(reversed(value)) if len(value) > 1 else [value[0].replace("L1", "L2") if "L1" in value[0] else value[0].replace("L2", "L1")]
     if key == "expr":
         return f"({value})"
+    if key == "params" and isinstance(value, dict):  # a feature's or a constraint's settings, kept whole: given a key
+        return {**value, "e24": [1.5, "two", True]}  # (a changed kind or count would make a design E25's check refuses)
     if key == "saved":  # a placeholder's record as read: what its add-on wrote and no loaded type reads must come back
         return {**value, "from_its_addon_e24": [1, "two"]}  # (its name, params, flag and bodies are fields of their own)
     if value is None:  # a field the made object leaves unset (a design's path before its first save): given a text
@@ -172,6 +175,16 @@ def two_lines() -> Sketch:
     sketch.add_line((0.0, 0.0), (20.0, 0.0))
     sketch.add_line((0.0, 5.0), (20.0, 15.0))
     return sketch
+
+
+def constraint_members(kind: str) -> tuple[list[str], dict[str, Any]]:
+    """Members of ``two_lines`` for a constraint of ``kind``, as many as the kind takes (``Sketch.check``'s counts,
+    item E25), and the settings a pattern needs."""
+    if kind == "pattern":  # a circular pattern of L1 round L2's end, one copy (L2)
+        return ["L1", "L2", "L2.end"], {"kind": "circular", "seeds": 1, "instances": [1], "center": "L2.end"}
+    pool = ["L1.start", "L2.end", "L1", "L2", "L1.end"]
+    count = 4 if kind == "polygon" else CONSTRAINT_COUNTS.get(kind, (2,))[0]
+    return pool[:count], {}
 
 
 def made_feature(kind: str) -> Feature:
@@ -328,14 +341,16 @@ def _member_probes() -> list[Probe]:
 
         def constraint(kind=kind):
             sketch = two_lines()
-            return sketch, sketch.add_constraint(kind, ["L1.start", "L2.end"])
+            refs, params = constraint_members(kind)
+            return sketch, sketch.add_constraint(kind, refs, params=params)
 
         member_probes("constraint", kind, constraint, "constraints")
     for kind in DIMENSION_TYPES:
 
         def dimension(kind=kind):
             sketch = two_lines()
-            return sketch, sketch.add_dimension(kind, ["L1.start", "L2.end"], 12.5, expr="12.5", comment="made")
+            refs = ["L1"] if DIMENSION_COUNTS[kind][0] == 1 else ["L1.start", "L2.end"]
+            return sketch, sketch.add_dimension(kind, refs, 12.5, expr="12.5", comment="made")
 
         member_probes("dimension", kind, dimension, "dimensions")
     return probes

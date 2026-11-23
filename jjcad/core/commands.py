@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.document import Document, Feature, RegenError
-from jjcad.core.errors import carry, coded, error_of
+from jjcad.core.errors import carry, code_of, coded, error_of
 from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, number_text, parse, pin_units, rename_in_expression, unit_kind
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
@@ -468,6 +468,8 @@ def _check_sketches(document: Document, before: dict[str, str], what: str) -> No
         if name not in before:
             if getattr(getattr(document.sketches.get(name), "report", None), "flipped", False):
                 raise coded(ExpressionError(f"{what}: the new value would flip {name} over"), "sketch.dimension.flips")
+            if code_of(message) == "sketch.reach":  # a value that would put a place or a size past the reach (item E25)
+                raise coded(ExpressionError(f"{what}: {message}"), "sketch.reach")
             raise ExpressionError(f"{what}: {name} cannot be solved with it: {message}")
 
 

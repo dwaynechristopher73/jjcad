@@ -19,7 +19,8 @@ from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import place
 from jjcad.core.sketch.model import Sketch, SketchError
-from jjcad.core.sketch.profiles import _needle
+from jjcad.core.sketch.profiles import _needle, build_result, plane_from_params
+from jjcad.core.sketch.solve import SolveReport
 from jjcad.core.sketch.transform import Similarity
 
 DATA = Path(__file__).resolve().parents[2] / "data"
@@ -34,22 +35,31 @@ def registry():
     manager.unload_all()
 
 
-def test_a_needle_thin_ellipse_leaves_its_own_profile_out_and_keeps_the_others(registry, caplog):
+def test_a_needle_thin_ellipse_leaves_its_own_profile_out_and_keeps_the_others(caplog):
     """An ellipse 1e10 mm by 2e-6 mm is a line to the kernel (its shorter half-axis under the floating-point spacing
     at the longer's size); OCCT's face maker never returned on one 10 by 1e40 (item E23), so its region's face is not
     asked for, with a log line naming it. Its area, some 6e4 mm2, is under the circle's beside it, and regions are
-    taken smallest first, so the circle's region comes after the needle's and keeps its profile."""
+    taken smallest first, so the circle's region comes after the needle's and keeps its profile. No command makes one
+    since item E25 (it lies past the sketch's reach, the next test), so the guard is held here on the model itself."""
+    sketch = Sketch()
+    ellipse = sketch.add_ellipse((0.0, 0.0), 1e10, 2e-6, 0.0)
+    sketch.add_circle((0.0, 500.0), 200.0)
+    with caplog.at_level(logging.WARNING, logger="jjcad.core.sketch.profiles"):
+        result = build_result("Sketch1", sketch, plane_from_params(sketch.plane, {}, "Sketch1"), SolveReport("ok", 0))
+    assert result.profile_loops == [["C1"]], result.profile_loops
+    said = f"Sketch1: the profile made of {ellipse.id} is left out: {ellipse.id} is an ellipse too thin for the geometry kernel to fill"
+    assert said in [record.getMessage() for record in caplog.records], caplog.text
+
+
+def test_a_needle_thin_ellipse_past_the_sketch_s_reach_is_refused_before_anything_changes(registry):
+    """Item E25 (decision 365): the needle above is 1e10 mm long, past the 1e8 mm a sketch holds, so the Ellipse
+    command refuses it up front with ``sketch.reach``, the sketch as it was."""
     session = Session(registry)
     assert session.execute("sketch.create", {"plane": "XY"}).ok
-    with caplog.at_level(logging.WARNING, logger="jjcad.core.sketch.profiles"):
-        made = session.execute("sketch.ellipse", {"points": [{"at": [0.0, 0.0]}, {"at": [1e10, 0.0]}, {"at": [0.0, 2e-6]}]})
-        assert made.ok, made.error
-        assert session.execute("sketch.circle", {"points": [{"at": [0.0, 500.0]}, {"at": [200.0, 500.0]}]}).ok
-    ellipse = next(i for i in made.value["added"] if i.startswith("E"))
-    loops = session.document.sketches["Sketch1"].profile_loops
-    assert loops == [["C1"]], loops
-    said = f"Sketch1: the profile made of {ellipse} is left out: {ellipse} is an ellipse too thin for the geometry kernel to fill"
-    assert said in [record.getMessage() for record in caplog.records], caplog.text
+    made = session.execute("sketch.ellipse", {"points": [{"at": [0.0, 0.0]}, {"at": [1e10, 0.0]}, {"at": [0.0, 2e-6]}]})
+    assert not made.ok and made.error.code == "sketch.reach", made
+    assert made.error.message.startswith("E1's major radius of 10,000,000,000 mm is past the 100 km (1e8 mm)"), made.error.message
+    assert session.active_sketch.sketch.entities == {} and session.document.features[0].params["entities"] == []
 
 
 def test_an_ellipse_is_a_needle_from_the_floating_point_spacing_at_its_size_and_not_before():
@@ -114,13 +124,14 @@ def test_the_region_splits_node_grid_keeps_its_cells_so_a_tie_goes_as_before():
 
 def test_a_scale_factor_that_takes_the_geometry_past_a_float_is_refused_in_words(registry):
     """Item E23's round 1: a factor that would write infinity into the design is refused before the scale. The line
-    lies 1e90 mm out and the point is its own start, so the selection's own numbers decide (the point's alone do not:
-    the mutation step's survivor at the number reader)."""
+    lies 1e7 mm out (inside the sketch's reach, item E25; it lay 1e90 mm out before the reach) and the point is the
+    origin, so the selection's own numbers decide (the point's alone do not: the mutation step's survivor at the number
+    reader)."""
     session = Session(registry)
     assert session.execute("sketch.create", {"plane": "XY"}).ok
-    assert session.execute("sketch.line", {"points": [{"at": [1e90, 0.0]}, {"at": [2e90, 0.0]}]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [1e7, 0.0]}, {"at": [2e7, 0.0]}]}).ok
     assert session.execute("sketch.point", {"points": [{"at": [0.0, 0.0]}]}).ok
-    refused = session.execute("sketch.scale", {"items": ["L1"], "point": "P1", "factor": 1e250})
+    refused = session.execute("sketch.scale", {"items": ["L1"], "point": "P1", "factor": 1e302})
     assert not refused.ok and refused.error.code == "sketch.scale.invalid", refused.error
     assert refused.error.message == "The scale factor takes the geometry beyond the numbers a sketch can hold"
 

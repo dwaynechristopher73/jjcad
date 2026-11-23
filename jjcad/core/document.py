@@ -489,6 +489,70 @@ class Document:
             sentences.append(f"{feature.name} needs {feature.needs()}, which is not loaded: it is kept as it was saved and not rebuilt{tail}.")
         return " ".join(sentences)
 
+    # -- the design's own check (item E25) ------------------------------------------------------------------------------
+    def check(self, built: bool = True) -> list[str]:
+        """What is wrong inside the design, one plain sentence each; empty when nothing is (item E25, decision 358):
+        each sketch's own check (``Sketch.check``, its sentences after the sketch's name), a feature name given twice,
+        a body id or a d-number given twice or numbered past the counter it is given from (a sketch's own counts past the
+        design's marks for it too), a number that is not finite among the
+        parameters and the features' values, and, with ``built`` (after a regeneration), a feature that made a body
+        the rebuilt design does not have. It changes nothing. The open calls it after its migrations, before the
+        regeneration with ``built`` False and after it (``fileformat.load``); the property and deep tests after every
+        step; the switch ``JJCAD_CHECKS`` after each commit, undo and redo (``Session``)."""
+        from jjcad.core.sketch.check import not_finite
+        from jjcad.core.sketch.model import Sketch, SketchError
+
+        out: list[str] = []
+        names: set[str] = set()
+        bodies: dict[str, str] = {}
+        d_numbers: dict[str, str] = {}
+        for feature in self.features:
+            if feature.name in names:
+                out.append(f"Two features are named {feature.name}.")
+            names.add(feature.name)  # (a name past its type's counter is no fault: ``next_feature_name`` skips the names in use)
+            for body_id in feature.body_ids:
+                if body_id in bodies:
+                    out.append(f"{body_id} is made by both {bodies[body_id]} and {feature.name}.")
+                bodies.setdefault(body_id, feature.name)
+                number = _BODY_NUMBER.match(body_id)
+                if number and int(number.group(1)) > self.body_counter:
+                    out.append(f"{feature.name}'s {body_id} is numbered past the highest body number the design has given ({self.body_counter}).")
+            if isinstance(feature, MissingFeature):
+                continue  # a placeholder's values are its add-on's: kept as read, never read here
+            if feature.type_name != "Sketch":
+                out += not_finite(feature.name, feature.params)
+                continue
+            try:
+                sketch = Sketch.from_params(feature.params)
+            except (SketchError, KeyError, TypeError, ValueError) as exc:
+                out.append(f"{feature.name} does not read: {exc}")
+                continue
+            out += [f"{feature.name}: {words}" for words in sketch.check()]
+            marks = self.id_marks.get(feature.name, {})
+            for prefix, number in sketch.next_ids.items():
+                if int(number) > int(marks.get(prefix, 0)):
+                    out.append(f"{feature.name} has given {prefix} numbers up to {int(number)}, past the design's mark for it ({int(marks.get(prefix, 0))}), which an undo could then give again.")
+            for dimension_id in sketch.dimensions:
+                number = _D_NUMBER.match(dimension_id)
+                if number is None:
+                    continue
+                if dimension_id in d_numbers:
+                    out.append(f"{dimension_id} is a dimension of both {d_numbers[dimension_id]} and {feature.name}.")
+                d_numbers.setdefault(dimension_id, feature.name)
+                if int(number.group(1)) > self.dimension_counter:
+                    out.append(f"{feature.name}'s {dimension_id} is numbered past the highest d-number the design has given ({self.dimension_counter}).")
+        for name, record in self.parameters.items():
+            if record.get("unit") != TEXT:
+                out += not_finite(f"The parameter {name}", {"value": record.get("value")})
+        if built:
+            for feature in self.features:
+                if feature.suppressed or isinstance(feature, MissingFeature) or feature.name in self.waiting:
+                    continue
+                for body_id in feature.body_ids:
+                    if body_id not in self.bodies:
+                        out.append(f"{feature.name} makes {body_id}, which the rebuilt design does not have.")
+        return out
+
     # -- serialization ----------------------------------------------------
     def serialize(self) -> dict[str, Any]:
         from jjcad.core.registry import registry

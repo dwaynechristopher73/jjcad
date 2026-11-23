@@ -30,6 +30,8 @@ import copy
 from dataclasses import dataclass, field
 from typing import Iterable, NamedTuple
 
+from jjcad.core.errors import said
+from jjcad.core.sketch.check import REACH, past_reach
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
@@ -54,6 +56,7 @@ class SolveReport:
     message: str = ""  # plain English: what is wrong, naming the culprits in words (core.sketch.describe)
     conflict_words: str = ""  # the conflicting constraints in words, for the status label
     flipped: bool = False  # failed because the new values are reached only by flipping the sketch over (item E10)
+    reach: str = ""  # failed because a place or a size would lie past the sketch's reach: the words, coded (item E25)
 
     @property
     def ok(self) -> bool:
@@ -90,6 +93,9 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
     the editor calls this again with what it knows."""
     if report.flipped:  # the solve found the values, on the sketch's mirror side only (item E10)
         report.message, report.conflict_words = FLIP_WORDS, ""
+        return report
+    if report.reach:  # a place or a size past the sketch's reach (item E25, decision 365): its own coded words
+        report.message, report.conflict_words = report.reach, ""
         return report
     report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length)
     report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
@@ -264,12 +270,31 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     over is not taken (item E10, ``core.sketch.orientation``): when the direct solve changed a side the geometry
     had, the edit is solved again in steps from the values the geometry held; when no stepped solve keeps the sides
     the report is ``failed`` and ``flipped``, its message "the new value would flip the sketch over", and the
-    geometry is left as it was."""
+    geometry is left as it was.
+
+    The sketch's reach (item E25, decision 365): a sketch holding a place or a size past ``REACH_MM`` from its
+    origin (a point, a radius, a line's length, a length dimension's value) is not solved, and one the solve put
+    there is not taken: the report is ``failed`` with ``reach``, its message the plain sentence coded
+    ``sketch.reach``, so the commit that asked for it is refused before anything changes."""
+    far = past_reach(sketch)
+    if far:
+        return _past_reach(sketch, previous, far)
     if keep_sides and write and sketch.entities:
         values = changing(sketch)
-        if values:
-            return _solve_keeping_sides(sketch, probe, previous, values)
-    return _solve(sketch, write, probe, previous)
+        report = _solve_keeping_sides(sketch, probe, previous, values) if values else _solve(sketch, write, probe, previous)
+    else:
+        report = _solve(sketch, write, probe, previous)
+    far = past_reach(sketch) if write and report.ok else []
+    return _past_reach(sketch, previous or report, far) if far else report
+
+
+def _past_reach(sketch: Sketch, previous: SolveReport | None, far: list[str]) -> SolveReport:
+    """The failed report of a sketch past its reach: the dof and the flags as they were, the first place named."""
+    more = f" (and {len(far) - 1} more past it)" if len(far) > 1 else ""
+    words = said(f"{far[0][:-1]}{more}.", REACH, ids=[far[0].split("'", 1)[0]])
+    dof = previous.dof if previous is not None else 0
+    constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
+    return SolveReport("failed", dof, constrained=constrained, message=words, reach=words)
 
 
 def _step(sketch: Sketch) -> bool:

@@ -315,6 +315,7 @@ class SketchEditorMachine(RuleBasedStateMachine):
     @invariant()
     def every_reference_names_something(self):
         problems = dangling(self.editor.sketch) + dangling(Sketch.from_params(self.feature.params))
+        problems += self.session.document.check()  # the design's own check after every rule (item E25)
         assert not problems, problems
 
 

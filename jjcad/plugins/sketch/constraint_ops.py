@@ -26,6 +26,7 @@ from typing import Any
 
 from jjcad.api import ExecuteContext, coded
 from jjcad.core.errors import INTERNAL, KERNEL, Fix, error_of, fixes_of
+from jjcad.core.sketch.check import REACH, refusal_code
 from jjcad.core.sketch.constraints import kind_of
 from jjcad.core.sketch.dimension_display import anchor_for
 from jjcad.core.sketch.dimensions import order_refs_for_extent
@@ -157,8 +158,8 @@ def _refused(editor: SketchEditor, label: str) -> Exception:
     code = getattr(words, "code", "")  # by its code: since item E9 the words name the constraints
     if code == "sketch.constraint.redundant":
         return coded(SketchError(words), code, params=("refs",), ids=getattr(words, "error_ids", ()))
-    if code == "sketch.edit.unsolved":  # a commit's own refusal keeps its code (item E9)
-        return coded(SketchError(words), "sketch.edit.unsolved", params=("refs",))
+    if code in ("sketch.edit.unsolved", REACH):  # a commit's own refusal keeps its code (item E9), the reach's too (E25)
+        return coded(SketchError(words), code, params=("refs",))
     # the item it conflicts with, and the fix the editor found for it (item E6b)
     return coded(SketchError(words), "sketch.constraint.conflict", params=("refs",), ids=getattr(words, "error_ids", ()), fixes=fixes_of(words))
 
@@ -279,7 +280,7 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
             by = tuple(editor.over_constrained_by)  # item E9: what already sets the measure, named
             words = OVER_CONSTRAINED.replace("the other constraints and dimensions", editor.words_for(by, refs)) if by else OVER_CONSTRAINED
             raise coded(SketchError(words), "sketch.dimension.over_constrained", params=("refs",), ids=by, fixes=(driven_one,))
-        raise coded(SketchError(editor.message or "The dimension could not be added"), "sketch.edit.unsolved")
+        raise coded(SketchError(editor.message or "The dimension could not be added"), refusal_code(editor.message, "sketch.edit.unsolved"))
     words = editor.message  # a dimension made driven says so
     if params.get("value") is not None:  # the value typed, as the value box's Enter sets it; one made driven refuses it
         set_words = str(execute_set(ctx, {"dimension": dimension.id, "value": str(params["value"])})["message"])
@@ -338,7 +339,7 @@ def execute_set(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
             raise coded(SketchError(str(exc)), "expression.invalid", params=("value",)) from None
         if not done:
             words = editor.message or f"{dimension_id} could not be set"
-            code = "sketch.dimension.flips" if getattr(words, "code", "") == "sketch.dimension.flips" else "sketch.edit.unsolved"  # item E10
+            code = "sketch.dimension.flips" if getattr(words, "code", "") == "sketch.dimension.flips" else refusal_code(words, "sketch.edit.unsolved")  # E10, E25
             raise coded(SketchError(words), code, params=("value",), ids=(dimension_id,))
         made = editor.sketch.dimensions[dimension_id]
         return {"sketch": editor.name, "dimension": dimension_id, "driven": bool(made.driven), "message": editor.message}
@@ -367,7 +368,7 @@ def execute_move(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     _working_copy_way_back(ctx.session, editor)
     editor.set_dimension_offset(dimension_id, offset)
     if tuple(editor.sketch.dimensions[dimension_id].text_offset or ()) != offset:  # the commit was refused
-        raise coded(SketchError(editor.message or f"{dimension_id}'s text could not be moved"), "sketch.edit.unsolved", ids=(dimension_id,))
+        raise coded(SketchError(editor.message or f"{dimension_id}'s text could not be moved"), refusal_code(editor.message, "sketch.edit.unsolved"), ids=(dimension_id,))
     made = editor.sketch.dimensions[dimension_id]
     return {"sketch": editor.name, "dimension": dimension_id, "driven": bool(made.driven), "message": editor.message}
 

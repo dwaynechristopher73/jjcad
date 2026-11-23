@@ -1701,3 +1701,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-22 17:24 gate quick: passed, 13 passed in 13.17 s, 0.4 min (run 20261122-172433452255-3644)
 - 2026-11-22 13:43 nightly 2026-11-22 (night 20261122-134012): property, the deep profile: 4 passed in 185.76s (0:03:05) (passed, 187.2 s); 0 defect(s)
 - 2026-11-22 17:25 start E24: started in session PP29
+- 2026-11-22 17:25 gate quick: passed, 13 passed in 12.7 s, 0.3 min (run 20261122-172543593518-10688)
+- 2026-11-22 17:40 gate quick: passed, 392 passed in 216.27 s, 4.1 min (run 20261122-174002274880-28032)
+- 2026-11-22 18:06 gate full: passed, 4004 passed in 1575.97 s, 26.5 min (run 20261122-180653778743-16796)
+- 2026-11-22 18:24 gate quick: passed, 50 passed in 43.31 s, 1.1 min (run 20261122-182412766090-16612)
+- 2026-11-22 18:51 gate full: passed, 4004 passed in 1574.27 s, 26.5 min (run 20261122-185104511601-23316)
+- 2026-11-22 18:51 pass E24: f554d67, 70a3371; full 4004 passed in 1574.27 s at 70a3371; reviewer: round 1: PASS, 0 blockers, 0 majors, 7 notes: 4 taken in 70a3371 (one creation time for made designs, a typed comparison, part (b) judged by state.diff, a listed field held to its reason), 3 answered (MissingFeature compares its name with the raw record: a non-text name is no record JJ CAD writes; vars() of a made object misses a field set only later: none exists today; the helper tests' fail-first: stub runs recorded in 70a3371)
+- 2026-11-22 18:51 start E25: started in session PP29

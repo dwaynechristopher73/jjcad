@@ -26,6 +26,7 @@ from typing import Any
 
 from jjcad.api import ExecuteContext, coded
 from jjcad.core.errors import code_of
+from jjcad.core.sketch.check import refusal_code
 from jjcad.core.sketch.model import LINETYPES, SketchError
 from jjcad.plugins.sketch.create_ops import _working_copy_way_back
 
@@ -170,7 +171,7 @@ def execute_drag(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     if report is None:
         return {"sketch": editor.name, "item": item, "moved": False, "joined": "", "message": editor.message}
     if report.status in ("failed", "degenerate"):
-        raise coded(SketchError(report.message or editor.message or "The sketch refused the drag"), "sketch.edit.unsolved", ids=(item,))
+        raise coded(SketchError(report.message or editor.message or "The sketch refused the drag"), refusal_code(report.message, "sketch.edit.unsolved"), ids=(item,))
     return {"sketch": editor.name, "item": item, "moved": True, "joined": drop, "message": report.message or ""}
 
 
@@ -186,7 +187,7 @@ def execute_linetype(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, A
     changed = [e for e in entities if editor.sketch.entities[e].linetype != linetype]
     report = editor.set_linetype(linetype, entities)
     if report is not None and report.status in ("failed", "degenerate"):
-        raise coded(SketchError(report.message or "The sketch refused the linetype"), "sketch.edit.unsolved", ids=tuple(changed))
+        raise coded(SketchError(report.message or "The sketch refused the linetype"), refusal_code(report.message, "sketch.edit.unsolved"), ids=tuple(changed))
     return {"sketch": editor.name, "linetype": linetype, "changed": changed}
 
 

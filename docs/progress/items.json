@@ -4629,6 +4629,34 @@
    "chunk": "phase-2-5",
    "title": "Nothing in the design is left out of the save",
    "spec": "docs/specs/phase-2-5.md#e24",
+   "status": "passed",
+   "route": "B",
+   "sessions": [
+    "PP29"
+   ],
+   "started": "2026-11-22",
+   "blocked_by": null,
+   "commits": [
+    "f554d67",
+    "70a3371"
+   ],
+   "gate": {
+    "tree": "b5b796df2aacb84d7b0aa5201344a40e53fa3abd",
+    "full": {
+     "count": 4004,
+     "seconds": 1574.27,
+     "head": "70a3371",
+     "date": "2026-11-22T18:51:04"
+    }
+   },
+   "reviewer": "round 1: PASS, 0 blockers, 0 majors, 7 notes: 4 taken in 70a3371 (one creation time for made designs, a typed comparison, part (b) judged by state.diff, a listed field held to its reason), 3 answered (MissingFeature compares its name with the raw record: a non-text name is no record JJ CAD writes; vars() of a made object misses a field set only later: none exists today; the helper tests' fail-first: stub runs recorded in 70a3371)",
+   "passed": "2026-11-22"
+  },
+  {
+   "id": "E25",
+   "chunk": "phase-2-5",
+   "title": "The model checks itself",
+   "spec": "docs/specs/phase-2-5.md#e25",
    "status": "in-progress",
    "route": "B",
    "sessions": [
@@ -4636,14 +4664,6 @@
    ],
    "started": "2026-11-22",
    "blocked_by": null
-  },
-  {
-   "id": "E25",
-   "chunk": "phase-2-5",
-   "title": "The model checks itself",
-   "spec": "docs/specs/phase-2-5.md#e25",
-   "status": "todo",
-   "route": "B"
   },
   {
    "id": "M-R12",

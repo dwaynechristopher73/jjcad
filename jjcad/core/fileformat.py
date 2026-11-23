@@ -43,6 +43,7 @@ from OCP.TopoDS import TopoDS_Shape
 
 from jjcad import __version__
 from jjcad.core.document import Body, Document
+from jjcad.core.errors import coded
 from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
@@ -361,6 +362,19 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
 # ---------------------------------------------------------------------------
 
 
+WRONG_SHOWN = 5  # the sentences a refused file's message names; the rest are counted
+
+
+def _refuse_wrong(path: Path, wrong: list[str]) -> None:
+    """A design that is wrong inside is not opened (item E25): a coded refusal naming what is wrong, its sentences in
+    the error's detail too. The open writes nothing, so the file is as it was."""
+    if not wrong:
+        return
+    more = f" And {len(wrong) - WRONG_SHOWN} more." if len(wrong) > WRONG_SHOWN else ""
+    words = f"{path.name} was not opened: the design in it is wrong inside. {' '.join(wrong[:WRONG_SHOWN])}{more}"
+    raise coded(FileFormatError(words), "file.check", detail="\n".join(wrong))
+
+
 def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
     path = Path(path)
     try:
@@ -375,10 +389,12 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
             raise FileFormatError(f"{path} is missing {exc}") from None
         manifest, history = migrate(manifest, history)
         document = Document.deserialize(history, manifest.get("settings", {}))
+        _refuse_wrong(path, document.check(built=False))  # what the file holds, before anything is built from it (item E25)
         document.path = str(path)
         resolved = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
         if regenerate:
             document.regenerate()
+            _refuse_wrong(path, document.check())  # and what the rebuild made of it: a body for every feature that makes one
         else:
             for body_id in manifest.get("bodies", []):
                 try:

@@ -20,6 +20,7 @@ from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overw
 from jjcad.core.errors import INTERNAL, KERNEL, worded_error
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImport, StepImportCancelled, StepImportError
+from jjcad.core.sketch.check import refusal_code
 from jjcad.kernel.step import is_step_path
 
 log = logging.getLogger(__name__)
@@ -531,7 +532,7 @@ def execute_delete(ctx, params: dict) -> dict:
     except SketchError as exc:
         raise coded(exc, "sketch.refused", params=("items",)) from None
     if editor.feature.params is saved:  # the commit was refused: the solve would not take it
-        raise coded(SketchError(editor.message or "The delete was refused"), "sketch.edit.unsolved")
+        raise coded(SketchError(editor.message or "The delete was refused"), refusal_code(editor.message, "sketch.edit.unsolved"))
     after = editor.sketch
     kept = {*after.entities, *after.constraints, *after.dimensions}
     return {"sketch": editor.name, "removed": [i for i in before if i not in kept], "message": editor.message}

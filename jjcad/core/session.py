@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 from jjcad.core import execute, fileformat, importers, logging_setup, permission, state
 from jjcad.core.jobs import Jobs
 from jjcad.core.commands import Command, UndoStack
-from jjcad.core.errors import CommandError, error_of
+from jjcad.core.errors import CommandError, coded, error_of
 from jjcad.core.execute import Changed, Result
 from jjcad.core.journal import LEAVE, NOTHING, Journal
 from jjcad.core.document import Body, Document
@@ -42,6 +42,23 @@ if TYPE_CHECKING:
     from jjcad.core.registry import Registry
 
 log = logging.getLogger(__name__)
+# "1": the design checks itself after each commit, undo and redo (item E25, decision 358): ``Document.check``, a
+# finding refused as ``design.check``. Off in the user's session until its cost is measured and reported (the
+# planner chat; ``tests/unit/test_model_check.py`` prints it at 50 and 400 entities).
+CHECKS = "JJCAD_CHECKS"
+CHECK_WORDS_SHOWN = 5
+
+
+def checks_on() -> bool:
+    """Whether the switch is on: ``JJCAD_CHECKS=1`` in the environment."""
+    return os.environ.get(CHECKS, "") == "1"
+
+
+def design_wrong(after: str, wrong: list[str]) -> RuntimeError:
+    """The switch's finding as an error: JJ CAD's own fault, named in plain sentences (the first few; all in its
+    detail)."""
+    more = f" And {len(wrong) - CHECK_WORDS_SHOWN} more." if len(wrong) > CHECK_WORDS_SHOWN else ""
+    return coded(RuntimeError(f"After {after} the design is wrong inside: {' '.join(wrong[:CHECK_WORDS_SHOWN])}{more}"), "design.check", detail="\n".join(wrong))
 
 
 class CommandDisabled(RuntimeError):
@@ -417,8 +434,15 @@ class Session:
         return Result(label, step.ok, [result.to_dict() for result in results], step.changed, step.error)
 
     def push(self, command: Command) -> None:
-        """Execute an undoable command and tell the UI the history changed."""
+        """Execute an undoable command and tell the UI the history changed. With the switch on (``JJCAD_CHECKS``,
+        item E25) a step that leaves the design wrong inside is taken back, as if never made, and refused with
+        ``design.check``."""
         self.undo.push(command)
+        if checks_on():
+            wrong = self.document.check()
+            if wrong:
+                self.undo.withdraw(command)
+                raise design_wrong(command.label or "the step", wrong)
         self._mark_dirty()
         if command.provisional:
             self._provisional[command] = None
@@ -484,6 +508,7 @@ class Session:
                 self._provisional[command] = self._changes
             self.journal.undone(command, self.undo.depth, source=source)
             self._moved()
+            self._checked(f"the undo of {command.label or 'the step'}")
         return command
 
     def do_redo(self, source: str | None = None) -> Command | None:
@@ -492,7 +517,15 @@ class Session:
             self._mark_dirty()
             self.journal.undone(command, self.undo.depth, redo=True, source=source)
             self._moved()
+            self._checked(f"the redo of {command.label or 'the step'}")
         return command
+
+    def _checked(self, after: str) -> None:
+        """With the switch on (item E25): the design after an undo or a redo, which stands; a finding is raised."""
+        if checks_on():
+            wrong = self.document.check()
+            if wrong:
+                raise design_wrong(after, wrong)
 
     def _moved(self) -> None:
         """An undo or a redo moved: its listeners told, and a sketch whose feature it took away left, as the window's

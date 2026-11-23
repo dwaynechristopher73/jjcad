@@ -1516,6 +1516,8 @@ class SketchEditor:
             self.message = f"{name} cannot be {text}: {report.message}"
             if report.flipped:
                 self.message = error_codes.said(self.message, "sketch.dimension.flips", params=("value",), ids=(dimension_id,))
+            elif report.reach:  # a value past the sketch's reach keeps its own code (item E25)
+                self.message = error_codes.said(self.message, "sketch.reach", params=("value",), ids=(dimension_id,))
             self.notify("sketch")
             self.notify("message")
             return False

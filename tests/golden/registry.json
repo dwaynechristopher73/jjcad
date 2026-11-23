@@ -1,5 +1,5 @@
 {
- "api": "1.36.0",
+ "api": "1.37.0",
  "commands": [
   {
    "category": "Profile",
@@ -12225,6 +12225,10 @@
    "meaning": "What was typed on the command line cannot be used."
   },
   {
+   "code": "design.check",
+   "meaning": "The design was found wrong inside after a change (the checks the JJCAD_CHECKS switch runs after each commit, undo and redo): a fault of JJ CAD's own; its sentences say what is wrong."
+  },
+  {
    "code": "export.curve.unwritable",
    "meaning": "A curve could not be written in the file's format."
   },
@@ -12259,6 +12263,10 @@
   {
    "code": "feature.refused",
    "meaning": "A feature could not be built from its values."
+  },
+  {
+   "code": "file.check",
+   "meaning": "A design file reads but holds a design that is wrong inside (a reference that names nothing, an id past its counter, a number that is not finite, a place past a sketch's reach...): it was not opened and the file is as it was; its sentences say what is wrong."
   },
   {
    "code": "file.format",
@@ -12491,6 +12499,10 @@
   {
    "code": "sketch.pick.invalid",
    "meaning": "A pick is missing or is not what the tool takes (a point where a curve is needed, the same curve twice); its sentence says what to pick."
+  },
+  {
+   "code": "sketch.reach",
+   "meaning": "An edit was not made: it would put a place or a size of the sketch past 100 km (1e8 mm) from its origin, the most a sketch holds (decision 365); nothing changed."
   },
   {
    "code": "sketch.refused",

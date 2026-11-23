@@ -275,7 +275,11 @@ def judge(registry: Any, command_id: str, params: Any, tmp: str) -> dict[str, An
         return {"verdict": "fault", "words": f"execute raised {type(exc).__name__}: {str(exc)[:300]}"}
     if result.ok:  # done: and no number the design holds is other than finite (E20's "bad", the review's note)
         bad = next((n for n in _numbers(session.document.serialize()) if not math.isfinite(n)), None)
-        return {"verdict": "done"} if bad is None else {"verdict": "fault", "words": f"it was done and the design holds the number {bad!r}"}
+        if bad is not None:
+            return {"verdict": "fault", "words": f"it was done and the design holds the number {bad!r}"}
+        editor = session.active_sketch  # and the model's own checks (item E25): the design, the open sketch's working copy
+        wrong = session.document.check() + (editor.sketch.check() if editor is not None and hasattr(editor, "sketch") else [])
+        return {"verdict": "done"} if not wrong else {"verdict": "fault", "words": f"it was done and the design is wrong inside: {wrong[0]}"}
     error = result.error
     code = getattr(error, "code", "")
     if code in (INTERNAL, KERNEL) or code not in CATALOGUE or not getattr(error, "message", ""):

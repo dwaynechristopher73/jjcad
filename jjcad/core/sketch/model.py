@@ -750,6 +750,15 @@ class Sketch:
         if self.plane.get("kind") not in ("origin", "face"):
             raise SketchError(f"The sketch plane {self.plane!r} is neither an origin plane nor a face")
 
+    def check(self) -> list[str]:
+        """What is wrong inside the sketch, one plain sentence each, empty when nothing is (item E25): a reference
+        that names nothing, an id past its counter or given twice, a number that is not finite, a constraint or a
+        dimension with the wrong count of members, a place or a size past the sketch's reach (``core.sketch.check``).
+        It changes nothing."""
+        from jjcad.core.sketch.check import problems
+
+        return problems(self)
+
     # -- coincidence groups ------------------------------------------------------
     def joined_points(self) -> dict[str, int]:
         """Point reference -> group number for every point joined to another

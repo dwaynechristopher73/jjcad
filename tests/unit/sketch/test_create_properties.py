@@ -264,7 +264,7 @@ def check_one(session: Session, command: str, drawn: dict) -> bool:
     assert (fresh.status, fresh.dof) == (report.status, report.dof), (
         f"a fresh solve of the committed sketch reads {fresh.status} {fresh.dof}, the editor {report.status} {report.dof}: {asked}"
     )
-    problems = [p for p in dangling(sketch) if not p.endswith((" names axis:x", " names axis:y"))]  # the sketch's own axes are always there
+    problems = dangling(sketch) + session.document.check()  # the model's own checks (item E25)
     assert not problems, f"{problems}: {asked}"
     assert session.do_undo() is not None and editor.feature.params == committed, f"undo did not give back the sketch it replaced: {asked}"
     assert session.do_redo() is not None and editor.feature.params == made, f"redo did not make the same sketch, ids and all: {asked}"

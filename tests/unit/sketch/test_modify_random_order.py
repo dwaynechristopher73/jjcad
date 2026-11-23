@@ -42,7 +42,7 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.move import MOVE_TYPES, MoveSpec
-from jjcad.core.sketch.pattern import default_params, extras_of, members
+from jjcad.core.sketch.pattern import default_params
 from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 
@@ -74,29 +74,11 @@ class SafetyNetCatches(logging.Handler):
             self.messages.append(record.getMessage())
 
 
-def resolvable(sketch: Sketch, ref: str) -> bool:
-    if sketch.is_origin(ref) or ref in sketch.entities or ref in sketch.constraints:
-        return True
-    try:
-        sketch.point(ref)
-    except (KeyError, SketchError, ValueError, AttributeError, IndexError):
-        return False
-    return True
-
-
 def dangling(sketch: Sketch) -> list[str]:
-    """Every reference that names nothing, in words."""
-    out = []
-    for c in sketch.constraints.values():
-        out += [f"{c.id} ({c.type}) names {r}" for r in c.refs if not resolvable(sketch, r)]
-        if c.type == "pattern":
-            seeds, copies, extras = members(c)
-            if len(c.refs) != len(seeds) + len(seeds) * len(copies) + len(extras_of(c.params)):
-                out.append(f"{c.id} (pattern) has {len(c.refs)} references for {len(seeds)} seeds and {len(copies)} instances")
-            out += [f"{c.id} (pattern) param names {r}" for r in extras_of(c.params) if not resolvable(sketch, r)]
-    for d in sketch.dimensions.values():
-        out += [f"{d.id} ({d.type} dimension) names {r}" for r in d.refs if not resolvable(sketch, r)]
-    return out
+    """What is wrong inside the sketch, in words: ``Sketch.check()`` (item E25, decision 358), so the tests and the code
+    hold one list. It took the place of this test's own list (every reference that names nothing, a pattern's count
+    of members), which the check holds with the rest: ids, numbers that are not finite, member counts, the reach."""
+    return sketch.check()
 
 
 def solved_points(params: dict) -> dict[str, tuple[float, float]]:
@@ -463,6 +445,7 @@ class Sequence:
         editor = self.editor
         problems = [f"working copy: {p}" for p in dangling(editor.sketch)]
         problems += [f"committed: {p}" for p in dangling(Sketch.from_params(self.feature.params))]
+        problems += [f"the design: {p}" for p in self.session.document.check()]  # the model checks itself (item E25)
         if editor.report.status in ("failed", "degenerate"):
             problems.append(f"the working copy's solve is {editor.report.status}: {editor.report.message}")
         problems += [f"the commit safety net caught a fault: {m}" for m in self.catches.messages]
