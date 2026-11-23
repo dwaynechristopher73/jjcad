@@ -676,7 +676,10 @@ def test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece(
                 assert apex[1] > up, f"the apex {apex} came back below its base"
     plain, kept = min(timings[False]), min(timings[True])
     added = kept - plain
-    limit = 2.0 if RUNNER else 0.5
+    # on this PC, half the direct solve measured in the same run, never under 500 ms (S172): the full gate's process
+    # reads +532 to +544 ms where every other run reads +186 to +421, the regression guarded (each step solving the
+    # whole sketch) adds seconds
+    limit = 2.0 if RUNNER else max(0.5, 0.5 * plain)
     words = (
         f"E10 stepped edit beside 8000 imported segments: it adds {added * 1000:.0f} ms ({plain * 1000:.0f} ms without "
         f"the guard, {kept * 1000:.0f} ms with it), the faster of 2; the slower {max(timings[True]) * 1000:.0f} ms; "
