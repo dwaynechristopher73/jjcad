@@ -724,6 +724,8 @@ Amended 2026-11-18 (decision 349): a third cost: one typed step's cost at 50, 10
 
 Amended 2026-11-19 (decision 350): a fourth cost: a parameter change's cost at 50, 100, 200 and 400 entities, and a cheaper check than the full diagnosis only where it is shown sound (the full diagnosis's count on every case of the deep property step and of its own test); else the figure stands and is reported.
 
+Amended 2026-11-23 (decision 372): a fifth cost: a dimension edit on a sketch that holds an 8,000-segment import (about 15 s today; E10's report), measured, its growth explained root cause first and bounded where our own code is the cause, the solver's own share reported to the planner chat with options; what lifts E10's stepped-edit timing in the full gate alone (S172), found or reported with what was tried; and `Document.check`'s cost at 8,000 segments, for the planner chat's decision on decision 358's switch.
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.

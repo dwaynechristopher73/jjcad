@@ -1708,3 +1708,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-22 18:51 gate full: passed, 4004 passed in 1574.27 s, 26.5 min (run 20261122-185104511601-23316)
 - 2026-11-22 18:51 pass E24: f554d67, 70a3371; full 4004 passed in 1574.27 s at 70a3371; reviewer: round 1: PASS, 0 blockers, 0 majors, 7 notes: 4 taken in 70a3371 (one creation time for made designs, a typed comparison, part (b) judged by state.diff, a listed field held to its reason), 3 answered (MissingFeature compares its name with the raw record: a non-text name is no record JJ CAD writes; vars() of a made object misses a field set only later: none exists today; the helper tests' fail-first: stub runs recorded in 70a3371)
 - 2026-11-22 18:51 start E25: started in session PP29
+- 2026-11-22 19:38 gate quick: passed, 3439 passed in 1378.85 s, 23.5 min (run 20261122-193840474527-16928)
+- 2026-11-22 20:05 gate full: failed, 4066 passed in 1573.87 s, 1 failed, 4066 passed in 1573.87s (0:26:13), 26.5 min (run 20261122-200534133642-27984)
+- 2026-11-22 20:33 gate full: failed, 4066 passed in 1577.84 s, 1 failed, 4066 passed in 1577.84s (0:26:17), 26.6 min (run 20261122-203350493496-5880)
+- 2026-11-23 04:49 gate quick: passed, 3434 passed in 1373.05 s, 23.4 min (run 20261123-044908547562-9932)
+- 2026-11-23 05:16 gate full: passed, 4067 passed in 1576.07 s, 26.5 min (run 20261123-051601801873-32504)
+- 2026-11-23 05:45 gate quick: passed, 937 passed in 401.16 s, 7.1 min (run 20261123-054555268502-31484)
+- 2026-11-23 06:32 gate quick: passed, 2205 passed in 1211.15 s, 20.6 min (run 20261123-063245884451-2300)
+- 2026-11-23 07:12 gate full: passed, 4090 passed in 1574.84 s, 26.5 min (run 20261123-071231285139-7576)
+- 2026-11-23 10:35 gate quick: passed, 13 passed in 13.08 s, 0.3 min (run 20261123-103549851180-21360)
+- 2026-11-23 10:36 start E25: continued in session PP30

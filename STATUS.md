@@ -522,7 +522,7 @@ Build session PP29 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E25: the stepped-edit limit from its run's baseline (S172) | `5088291` | quick: 3434 passed in 1373.05 s; full: 4067 passed in 1576.07 s | 1042 (45150480250), attempt 1, green, 3264 passed in 570.55 s, ui skipped |
 | E25: the first mutation pass's survivors | `193035f` | quick: 937 passed in 401.16 s | 1043 (45159097102), attempt 1, green, 3272 passed in 848.84 s, ui skipped |
 | E25: review round 1's blockers and majors (S173) | `f28e3cb` | quick: 2205 passed in 1211.15 s | 1044 (45166221827), attempt 1, green, 3287 passed in 574.34 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `e887ba0` | full on its tree before the commit: 4090 passed in 1574.84 s (`.gate/records`, its tree `4d13fcdadbbc`) | 1045 (45172210213), attempt 1, green, 4072 passed (headless 3287 in 615.42 s, ui 785: shard 1 264 in 805.81 s, shard 2 264 in 847.38 s, shard 3 257 in 548.86 s); read by session PP30 |
 
 ## Next step
 
