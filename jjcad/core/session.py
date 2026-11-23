@@ -477,25 +477,53 @@ class Session:
 
     def _take_back(self, command: Command, mark: Any, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
         """``command``, the last step, undone and forgotten with nothing to show it was made (``UndoStack.rollback``),
-        and the values its rebuild wrote put back (``_restore``). A step whose undo fails stays, with its line."""
+        and the values its rebuild wrote put back (``_restore``). The undo rebuilds with what the step's own rebuild left
+        (a parameter whose expression no longer evaluates keeps the step's value), which may be a state the design cannot
+        be rebuilt in: the values as they were before the step are then written and the undo tried once more (the review's
+        round 4, major 1). A step that still cannot be undone stays, recorded as a step is; one whose undo and the do
+        after it both failed came off the history (``UndoStack._take_back``), and nothing is recorded for it."""
         try:
             self.undo.rollback(mark)
-        except Exception:
-            self._stands(command)  # its undo failed and the step stays, as in ``withdraw``: the design holds what it may not
-            raise
+        except Exception as first:
+            if self.undo.last is not command:
+                self.undo.reset(mark)
+                self._restore(held)
+                self._mark_dirty()
+                self._history_changed()
+                raise
+            self._write_values(held)
+            try:
+                self.undo.rollback(mark)
+            except Exception:
+                self._stands(command)  # the step stays, as in ``withdraw``: the design holds what it may not
+                raise first from None
         self._restore(held)
+
+    def _write_values(self, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
+        """Each user parameter's value and each sketch dimension's value (by its id) as ``held`` has them, the names and
+        the expressions as they stand now: what the undo's own rebuild would otherwise start from."""
+        values, table = held
+        for name, record in self.document.parameters.items():
+            if name in table:
+                record["value"] = table[name]["value"]
+        for feature, params in values:
+            before = {d.get("id"): d.get("value") for d in params.get("dimensions", []) if isinstance(d, dict)}
+            now = feature.params.get("dimensions", [])
+            if before and isinstance(now, list):
+                feature.params = {**feature.params, "dimensions": [{**d, "value": before[d["id"]]} if isinstance(d, dict) and d.get("id") in before else d for d in now]}
 
     def _restore(self, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
         """Each feature's values and the parameter table as ``held`` has them, and the design rebuilt with them where
         they differ: the undo restores what the command changed and evaluates again, and an expression that does not
         evaluate in that state keeps the refused step's value (item E25's review, rounds 2 and 3)."""
         values, table = held
-        before = [(feature, params) for feature, params in values if feature.params is not params]
-        if not before and self.document.parameters == table:
+        before = [(feature, params) for feature, params in values if feature.params is not params and feature.params != params]
+        same_table = list(self.document.parameters.items()) == list(table.items())  # its rows in their places too
+        if not before and same_table:
             return
         for feature, params in before:
             feature.params = params
-        if self.document.parameters != table:
+        if not same_table:
             self.document.parameters = table
         try:
             self.document.regenerate()

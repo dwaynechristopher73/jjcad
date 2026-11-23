@@ -500,7 +500,7 @@ class Document:
         regeneration with ``built`` False and after it (``fileformat.load``); the property and deep tests after every
         step; the switch ``JJCAD_CHECKS`` after each commit, undo and redo (``Session``)."""
         from jjcad.core.sketch.check import not_finite
-        from jjcad.core.sketch.model import Sketch, SketchError
+        from jjcad.core.sketch.model import Sketch
 
         out: list[str] = []
         names: set[str] = set()
@@ -524,10 +524,11 @@ class Document:
                 continue
             try:
                 sketch = Sketch.from_params(feature.params)
-            except (SketchError, KeyError, TypeError, ValueError) as exc:
+                said = [f"{feature.name}: {words}" for words in sketch.check()]
+            except Exception as exc:  # noqa: BLE001 - whatever a malformed value raises: the sketch is named, not the design lost
                 out.append(f"{feature.name} does not read: {exc}")
                 continue
-            out += [f"{feature.name}: {words}" for words in sketch.check()]
+            out += said
             marks = self.id_marks.get(feature.name, {})
             for prefix, number in sketch.next_ids.items():
                 if int(number) > int(marks.get(prefix, 0)):

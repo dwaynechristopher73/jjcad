@@ -19,11 +19,14 @@ apart up to 1e8 mm (its spacing there 1.5e-8 mm) and no longer at 1e9 mm (1.2e-7
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from typing import Any
 
 from jjcad.core.sketch.model import DIMENSION_TYPES, Line, Sketch, SketchError
+
+log = logging.getLogger(__name__)
 
 REACH_MM = 1e8  # decision 365: no place or size in a sketch past 100 km from its origin
 REACH = "sketch.reach"
@@ -65,6 +68,7 @@ def reach_failures(document: Any) -> dict[int, tuple[str, str]]:
             try:
                 words = reach_words(past_reach(Sketch.from_params(feature.params)))
             except Exception:  # noqa: BLE001 - whatever a malformed value raises: what it holds is the open's to refuse
+                log.warning("%s was not read while its reach was judged; the open refuses it", feature.name, exc_info=True)
                 words = ""
         if words:
             out[id(feature)] = (feature.name, words)

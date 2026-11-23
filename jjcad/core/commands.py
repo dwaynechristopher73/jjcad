@@ -133,6 +133,11 @@ class UndoStack:
         stays, with every step under it (``_take_back``), and the failure goes on to the caller."""
         while len(self._undo) > mark[0]:
             self._take_back(self._undo[-1], keep=False)
+        self.reset(mark)
+
+    def reset(self, mark: tuple[int, list[Command], Any]) -> None:
+        """The redo list and what the last push cleared as they were at the mark, with no step undone (the steps since
+        it are off the list already)."""
         self._redo = list(mark[1])
         self._cleared = mark[2]
 

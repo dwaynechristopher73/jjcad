@@ -24,7 +24,7 @@ import pytest
 
 from jjcad.core import fileformat
 from jjcad.core.commands import Command, SetFeatureParams
-from jjcad.core.document import Document, missing_feature
+from jjcad.core.document import Document, RegenError, missing_feature
 from jjcad.core.errors import code_of
 from jjcad.core.session import CHECKS, Session
 from jjcad.core.sketch.check import REACH_WORDS, past_reach, refusal_code, refuse_past_reach
@@ -688,7 +688,7 @@ def test_a_sketch_that_is_not_rebuilt_is_refused_past_the_reach_as_a_built_one_i
         {"entities": [{"id": "A1", "type": "arc", "center": [5.0]}]},
     ],
 )
-def test_a_suppressed_sketch_s_values_that_do_not_read_never_stop_a_push(builtins, values):
+def test_a_suppressed_sketch_s_values_that_do_not_read_never_stop_a_push(builtins, tmp_path, values):
     """The reach is judged on what a save would hold of a sketch the rebuild does not build; a value that does not read
     there is the open's to refuse, and a push goes on, as does the next one (the review's round 3, major 2)."""
     session = Session(builtins, made_design(builtins))
@@ -699,6 +699,142 @@ def test_a_suppressed_sketch_s_values_that_do_not_read_never_stop_a_push(builtin
     assert session.undo.depth == 1
     session.push(SetFeatureParams(session.document, feature, {**feature.params, **values}))
     assert session.undo.depth == 2
+    path = tmp_path / "broken.jjcad"
+    session.save(path)
+    with pytest.raises(fileformat.FileFormatError) as caught:
+        Session(builtins).open(path)
+    assert code_of(caught.value) == "file.check" and "Sketch1 does not read" in str(caught.value), caught.value
+
+
+def test_a_refused_step_is_taken_back_where_its_undo_cannot_rebuild_with_the_values_the_step_left(builtins, tmp_path):
+    """The review's round 4, major 1: ``P`` fails at ``d1`` 20 and keeps its 9 mm; with ``d1`` 2000 the box and its fillet
+    (radius 600) build and Sketch2's ``d2`` lies past the reach. The undo rebuilds with ``d1`` 20 but ``P`` still at 600,
+    a fillet no 60 mm box takes, so it is done again with the values as they were, then taken back."""
+    from tests import hostile
+
+    session = run_start(
+        builtins,
+        [
+            *SKETCH,
+            ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [30.0, 0.0]}]}],
+            DIMENSION,
+            ["sketch.finish", {}],
+            ["parameters.set", {"name": "P", "expression": "0.3 mm * ((d1 - 20 mm) / (d1 - 20 mm)) * (d1 / (1 mm))"}],
+            ["parameters.set", {"name": "L", "expression": "3 * d1"}],
+            ["solid.box", {"length": "L", "width": "L", "height": "L"}],
+            ["solid.fillet", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": "P"}],
+            ["sketch.create", {"plane": "XZ"}],
+            LINE,
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+            ["sketch.dimension.set", {"dimension": "d2", "value": "d1 * 100000"}],
+            ["sketch.finish", {}],
+            ["sketch.edit", {"sketch": "Sketch1"}],
+            ["sketch.dimension.set", {"dimension": "d1", "value": "20"}],
+        ],
+        tmp_path,
+    )
+    before = hostile.snapshot(session)
+    result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": "2000"})
+    assert not result.ok and result.error.code == "sketch.reach", result.error
+    assert hostile.snapshot(session) == before
+    assert session.execute("sketch.finish", {}).ok
+    session.save(tmp_path / "after.jjcad")
+    assert Session(builtins).open(tmp_path / "after.jjcad").check() == []
+
+
+def test_a_step_whose_undo_and_the_do_after_it_both_fail_leaves_no_step_and_no_line(builtins):
+    """Round 4, major 2: such a step comes off the history (``UndoStack._take_back``), so nothing is recorded for it and
+    the design's values are put back, the failure going on to the caller."""
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    held = feature.params
+    calls: list[str] = []
+
+    class Broken(SetFeatureParams):
+        label = "Edit Sketch1"
+
+        def do(self) -> None:
+            calls.append("do")
+            if len(calls) > 1:
+                raise RuntimeError("the redo failed")
+            super().do()
+
+        def undo(self) -> None:
+            calls.append("undo")
+            raise RuntimeError("the undo failed")
+
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    session.dirty = False
+    heard: list[str] = []
+    session.subscribe(heard.append)
+    lines = session.journal.lines()
+    with pytest.raises(RuntimeError, match="the undo failed"):
+        session.push(Broken(session.document, feature, far))
+    assert calls == ["do", "undo", "do"] and session.undo.depth == 0 and session.undo.redo() is None
+    assert session.journal.lines() == lines and session.dirty and "history" in heard
+    assert feature.params == held and session.document.check() == []
+
+
+def test_the_switch_takes_back_a_step_that_puts_a_value_that_does_not_read_in_a_suppressed_sketch(builtins, monkeypatch):
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    feature.suppressed = True
+    session.document.regenerate()
+    monkeypatch.setenv(CHECKS, "1")
+    with pytest.raises(RuntimeError) as caught:
+        session.push(SetFeatureParams(session.document, feature, {**feature.params, "constraints": [{"id": "K1", "type": "parallel", "refs": [1, 2]}]}))
+    assert code_of(caught.value) == "design.check" and "Sketch1 does not read" in str(caught.value)
+    assert session.undo.depth == 0
+
+
+class Refusing(Command):
+    """A command that changes what it should not and then refuses itself, as a real one's put-back leaves it."""
+
+    label = "Refusing"
+
+    def __init__(self, change: Callable[[], None]) -> None:
+        self.change = change
+
+    def do(self) -> None:
+        self.change()
+        raise ValueError("the command refuses itself")
+
+    def undo(self) -> None:
+        raise AssertionError("never made")
+
+
+def test_a_refused_step_leaves_the_parameter_table_s_rows_in_their_places(builtins):
+    """A row put back at the bottom is a change (a rename's undo leaves it so): the table's order is the design's."""
+    session = Session(builtins, made_design(builtins))
+    document = session.document
+    document.parameters["V"] = {"expr": "5 mm", "value": 5.0, "unit": "mm", "comment": ""}
+
+    def to_the_bottom() -> None:
+        record = document.parameters.pop("W")
+        document.parameters["W"] = record
+
+    with pytest.raises(ValueError, match="refuses itself"):
+        session.push(Refusing(to_the_bottom))
+    assert list(document.parameters) == ["W", "V"] and session.undo.depth == 0
+
+
+def test_a_design_that_fails_already_fails_as_it_did_when_a_refused_step_is_put_back(builtins, monkeypatch):
+    """S22's case at the push's door: the rebuild of what was put back fails too, and the refusal heard is the
+    command's own."""
+    session = Session(builtins, made_design(builtins))
+    document = session.document
+    feature = document.features[1]
+
+    def change() -> None:
+        feature.params = {**feature.params, "extra": 1}
+
+    def failing() -> None:
+        raise RegenError(feature, ValueError("the design fails"))
+
+    monkeypatch.setattr(document, "regenerate", failing)
+    with pytest.raises(ValueError, match="refuses itself"):
+        session.push(Refusing(change))
+    assert "extra" not in feature.params
 
 
 def test_a_step_whose_undo_fails_stands_with_its_mark_its_line_and_its_listeners_told(builtins):
