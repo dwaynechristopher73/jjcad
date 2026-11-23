@@ -2,7 +2,19 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 372 stand.
+Decisions 1 to 373 stand.
+
+#### Decision 373 (2026-11-23): the canvas-grab stop rule met in session PP30: one bounded root-cause pass, then E25 goes on; every gate that reaches a UI test loads the trace plugin
+
+The text below is copied verbatim from the planner chat's message (Mr. Adams) that Dwayne gave session PP30 in its chat on 2026-11-23 15:19 ET, in answer to its stop-rule question, with the decision, its facts and its lead (decision 218's file was not used: the message itself is the source). Session PP30's docs commit made the listed edits.
+
+373. (Dwayne, 2026-11-23, on the planner chat's recommendation; the canvas-grab stop rule, invariant 9) The end-to-end test's hover failure of 2026-11-23 12:40 ET in session PP30 gets one bounded root-cause pass on its lead before anything is committed: the hover step run while a Windows Defender signature update is forced and under CPU and disk load, with the trace plugin loaded, and up to three read-only investigators under decision 336. Reproduced: root cause first, the fix in its own commit with its failing test, then E25 goes on. Not reproduced in that pass: the quick gate is run again on E25's round 4 fixes and, if it passes, they are committed and the session goes on, the failure written into the report and STATUS.md as unexplained with what was tried; a rerun is not evidence that the fault is fixed, and the stop rule stays open. From now on every gate that reaches a UI test loads the trace plugin, as the full gate does, so a next failure leaves its trace (a method change, its M-entry). Reason: the rule asks for the root cause first and the lead can be tested in under an hour; an unreproducible fault with its lead tested does not hold E25, whose changes touch neither hovering nor the canvas. Options not taken: a rerun at once with the lead untested; the session ended with E25's fixes uncommitted for a separate fault session.
+
+Facts, with their times: your quick gate ended 12:48 ET with 1 failed, 3253 passed (.gate/runs.jsonl); it does not load tools/spikes/canvas_grab/trace_diag.py, so the failure left no trace.
+
+A lead, not a finding: the Defender signature update at 12:40:00 to 12:40:17 beside the failing step at about 12:40:05. Forcing one (MpCmdRun.exe -SignatureUpdate) changes nothing in the repository or Dwayne's files; if it needs rights you do not have, say so and use load alone. Keep the pass to about an hour and mind your context line.
+
+If the pass shows a fault in the app itself (hover lost after a stall) rather than in the test's wait, that is a product fault: fix it as the rule says and name it for the planner chat.
 
 #### Decision 372 (2026-11-23): S172 stands; item E14 gains a fifth cost (the 8,000-segment import's dimension edit) and Document.check's cost there; decision 358's switch stays off through Phase 2.5
 
