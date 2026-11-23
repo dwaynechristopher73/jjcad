@@ -56,6 +56,7 @@ from jjcad.core.errors import plain_words
 from jjcad.core.expressions import Quantity, evaluate
 from jjcad.core.session import Held
 from jjcad.core.sketch.dimension_display import value_text
+from jjcad.core.sketch.check import refuse_past_reach
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, place
 from jjcad.core.sketch.model import Sketch, SketchError
@@ -118,6 +119,7 @@ def open_dxf(session, path: str) -> None:
         made = place(sketch, drawing, Similarity(UNIT_MM[unit]), None)
         if not made:
             raise SketchError(f"{drawing.name} has no geometry a sketch can hold")
+        refuse_past_reach(sketch, drawing.name, "DXF")  # item E25, decision 365: a drawing past the reach opens nothing
         document.add_feature(SketchFeature("Sketch1", sketch.to_params()))
         document.regenerate()
     except SketchError as exc:  # ImportFileError is one

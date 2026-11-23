@@ -27,9 +27,9 @@ from jjcad.core.commands import Command, SetFeatureParams
 from jjcad.core.document import Document, missing_feature
 from jjcad.core.errors import code_of
 from jjcad.core.session import CHECKS, Session
-from jjcad.core.sketch.check import REACH_WORDS, past_reach
+from jjcad.core.sketch.check import REACH_WORDS, past_reach, refuse_past_reach
 from jjcad.core.sketch.curve_types import make_spline
-from jjcad.core.sketch.model import Constraint, Dimension, Line, Point, Sketch
+from jjcad.core.sketch.model import Constraint, Dimension, Line, Sketch, SketchError
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 NAN, INF = float("nan"), float("inf")
@@ -72,7 +72,7 @@ def pattern(refs: list[str], centre: str) -> Constraint:
 
 def far_beacon(sketch: Sketch) -> None:
     """A point of a kind no add-on loaded names, far out: its place named plainly though its kind's spec is unknown."""
-    beacon = Point("P1", at=(2e8, 0.0))
+    beacon = Line("L3", start=(0.0, 0.0), end=(2e8, 0.0))
     beacon.type = "beacon"
     put(sketch, beacon)
 
@@ -153,10 +153,17 @@ SKETCH_RULES: list[tuple[str, Callable[[Sketch], None], str]] = [
     ),
     ("a spline's control point past the reach", far_spline, f"S1's control point 2 lies 300,000,000 mm from the sketch's origin, {REACH_WORDS}."),
     ("an ellipse's half-axis past the reach", lambda s: s.add_ellipse((0.0, 0.0), 2e8, 1.0, 0.0), f"E1's major radius of 200,000,000 mm is {REACH_WORDS}."),
-    ("a far point of a kind no add-on loaded names", far_beacon, f"P1's place lies 200,000,000 mm from the sketch's origin, {REACH_WORDS}."),
-    ("an offset link's settings that do not read", lambda s: put(s, Constraint("K2", "offset", ["L1", "L2"], params={"sources": "two"})),
-     "The settings of K2 (an offset) do not read."),
-    ("a pattern's settings that do not read", lambda s: put(s, Constraint("K2", "pattern", ["L1", "L2", "L2.end"])), "The settings of K2 (a pattern) do not read."),
+    ("a far point of a kind no add-on loaded names", far_beacon, f"L3's end lies 200,000,000 mm from the sketch's origin, {REACH_WORDS}."),
+    (
+        "an offset link's settings that do not read",
+        lambda s: put(s, Constraint("K2", "offset", ["L1", "L2"], params={"sources": "two"})),
+        "The settings of K2 (an offset) do not read.",
+    ),
+    (
+        "a pattern's settings that do not read",
+        lambda s: put(s, Constraint("K2", "pattern", ["L1", "L2", "L2.end"])),
+        "The settings of K2 (a pattern) do not read.",
+    ),
 ]
 
 
@@ -249,10 +256,18 @@ DESIGN_RULES: list[tuple[str, Callable[[Document, Any], None], str, bool]] = [
     ("a body the rebuild did not make", lambda d, r: d.features[0].body_ids.append("Body2"), "Box1 makes Body2, which the rebuilt design does not have.", True),
     ("a fault after a placeholder", lambda d, r: placeholder_first(d), "Sketch1: L1 holds a number that is not finite in its end (nan).", False),
     ("a fault after a sketch that does not read", lambda d, r: unreadable_then_box(d, r), "Box2 holds a number that is not finite in its length (nan).", False),
-    ("a d-number past its counter after another name", lambda d, r: another_name_first(d),
-     "Sketch1's d1 is numbered past the highest d-number the design has given (0).", False),
-    ("a sketch with no mark at all", lambda d, r: d.id_marks.pop("Sketch1"),
-     "Sketch1 has given L numbers up to 2, past the design's mark for it (0), which an undo could then give again.", False),
+    (
+        "a d-number past its counter after another name",
+        lambda d, r: another_name_first(d),
+        "Sketch1's d1 is numbered past the highest d-number the design has given (0).",
+        False,
+    ),
+    (
+        "a sketch with no mark at all",
+        lambda d, r: d.id_marks.pop("Sketch1"),
+        "Sketch1 has given L numbers up to 2, past the design's mark for it (0), which an undo could then give again.",
+        False,
+    ),
     ("a body missing after a suppressed feature", lambda d, r: suppressed_first(d, r), "Box1 makes Body2, which the rebuilt design does not have.", True),
 ]
 
@@ -373,6 +388,57 @@ REACH_ASKS: list[tuple[str, list[list[Any]], str, dict[str, Any]]] = [
     ),
     ("a point dragged past it", [*SKETCH, LINE], "sketch.drag", {"item": "L1.end", "start": [20.0, 0.0], "path": [[3e8, 0.0]]}),
     (
+        "a coincident that stretches a line past it",
+        [
+            *SKETCH,
+            ["sketch.line", {"points": [{"at": [-9e7, 0.0]}, {"at": [-9e7 + 20.0, 0.0]}]}],
+            ["sketch.line", {"points": [{"at": [9e7, 5.0]}, {"at": [9e7 + 10.0, 5.0]}]}],
+            ["sketch.constraint.fix", {"refs": ["L1.start"]}],
+            ["sketch.constraint.fix", {"refs": ["L2"]}],
+        ],
+        "sketch.constraint.coincident",
+        {"refs": ["L1.end", "L2.start"]},
+    ),
+    ("a dimension whose value is past it", [*SKETCH, LINE], "sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"], "value": "150000000"}),
+    (
+        "a dimension measuring a distance past it",
+        [*SKETCH, ["sketch.point", {"points": [{"at": [-9e7, 0.0]}]}], ["sketch.point", {"points": [{"at": [9e7, 0.0]}]}]],
+        "sketch.dimension",
+        {"type": "distance", "refs": ["P1", "P2"]},
+    ),
+    ("a move past it", [*SKETCH, LINE], "sketch.move", {"items": ["L1"], "type": "translate", "dx": 2e8, "dy": 0}),
+    ("a scale past it", [*SKETCH, LINE], "sketch.scale", {"items": ["L1"], "point": "L1.start", "factor": 1e7}),
+    (
+        "a pattern past it",
+        [*SKETCH, ["sketch.circle", {"points": [{"at": [0.0, 0.0]}, {"at": [5.0, 0.0]}]}]],
+        "sketch.pattern.rectangular",
+        {"items": ["C1"], "direction1": {"quantity": 3, "distance": 3e8}},
+    ),
+    ("an offset past it", [*SKETCH, LINE], "sketch.offset", {"curve": "L1", "distance": 2e8}),
+    (
+        "a DXF inserted into the open sketch past it",
+        [*SKETCH, LINE, ["sketch.finish", {}], ["sketch.export_dxf", {"sketch": "Sketch1", "path": "{tmp}/line.dxf"}], ["sketch.create", {"plane": "XZ"}]],
+        "sketch.insert_dxf",
+        {"file": "{tmp}/line.dxf", "x": 5e8, "y": 0},
+    ),
+    (
+        "another sketch's dimension driven past it by an expression",
+        [
+            *SKETCH,
+            LINE,
+            DIMENSION,
+            ["sketch.finish", {}],
+            ["sketch.create", {"plane": "XZ"}],
+            LINE,
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+            ["sketch.dimension.set", {"dimension": "d2", "value": "d1 * 100000"}],
+            ["sketch.finish", {}],
+            ["sketch.edit", {"sketch": "Sketch1"}],
+        ],
+        "sketch.dimension.set",
+        {"dimension": "d1", "value": "2000"},
+    ),
+    (
         "an SVG inserted at a scale past it",
         [*SKETCH, LINE, ["sketch.finish", {}], ["sketch.export_svg", {"sketch": "Sketch1", "path": "{tmp}/line.svg"}]],
         "sketch.insert_svg",
@@ -401,6 +467,80 @@ def test_a_command_that_would_put_a_place_or_a_size_past_the_reach_is_refused_be
     assert "100 km (1e8 mm)" in result.error.message, result.error.message
     assert re.search(r"a sketch holds( \(and \d+ more past it\))?\.$", result.error.message), result.error.message  # its words whole
     assert hostile.snapshot(session) == before, f"{words}: something changed"
+    if session.active_sketch is not None:
+        assert session.execute("sketch.finish", {}).ok
+    session.save(tmp_path / "after.jjcad")
+    assert Session(builtins).open(tmp_path / "after.jjcad").check() == [], f"{words}: the design saved after the refusal does not open clean"
+
+
+def test_a_refusal_names_the_first_place_and_counts_the_rest(builtins, tmp_path):
+    session = run_start(builtins, SKETCH, tmp_path)
+    result = session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [2e8, 0.0]}]})
+    assert result.error.message == (
+        "L1's end lies 200,000,000 mm from the sketch's origin, past the 100 km (1e8 mm) from its origin a sketch holds (and 1 more past it)."
+    ), result.error.message
+
+
+def test_a_feature_s_values_set_past_the_reach_are_taken_back(builtins):
+    """An add-on's direct write of a sketch's values (``SetFeatureParams``): the rebuild solves it past the reach, so
+    the step is taken back and refused with ``sketch.reach``, the design as it was (the review's blocker 1 (c))."""
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    held, depth = feature.params, session.undo.depth
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    with pytest.raises(SketchError) as caught:
+        session.push(SetFeatureParams(session.document, feature, far))
+    assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("Edit Sketch1 was not done, so nothing changed: in Sketch1, ")
+    assert feature.params == held and session.undo.depth == depth and session.document.check() == []
+
+
+FAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><line x1="2e9" y1="0" x2="2.1e9" y2="0" stroke="black"/></svg>'
+
+
+@pytest.mark.parametrize("kind", ["dxf", "svg"])
+def test_a_drawing_opened_past_the_reach_is_refused_and_the_design_open_stays(tmp_path, kind):
+    """File > Open of a DXF or an SVG whose places lie past the reach opens nothing (the review's blocker 2)."""
+    path = tmp_path / f"far.{kind}"
+    if kind == "dxf":
+        import ezdxf
+
+        drawing = ezdxf.new()
+        drawing.modelspace().add_line((5e8, 0.0), (5e8 + 10.0, 0.0))
+        drawing.saveas(path)
+    else:
+        path.write_text(FAR_SVG, encoding="utf-8")
+    from jjcad.core.sketch.dxf import read_dxf
+    from jjcad.core.sketch.imported import UNIT_MM, place
+    from jjcad.core.sketch.svg import read_svg
+    from jjcad.core.sketch.transform import Similarity
+
+    # the window's opener places the drawing at its own places (File > Open hands it the file, and its units dialog
+    # needs the window), then calls ``refuse_past_reach`` before it opens anything: the next test holds that call
+    drawing = read_dxf(str(path)) if kind == "dxf" else read_svg(str(path))
+    sketch = Sketch()
+    place(sketch, drawing, Similarity(UNIT_MM["mm"]) if kind == "dxf" else Similarity(), None)
+    with pytest.raises(SketchError) as caught:
+        refuse_past_reach(sketch, drawing.name, kind.upper())
+    words = str(caught.value)
+    assert (
+        code_of(caught.value) == "sketch.reach"
+        and words.startswith(f"far.{kind} was not opened: L1's ")
+        and f"Insert {kind.upper()} at a nearer place" in words
+    ), words
+
+
+def test_each_drawing_opener_refuses_past_the_reach_before_it_opens_anything():
+    """File > Open's two openers call `refuse_past_reach` on the placed sketch before `set_document` (read from their
+    source: the openers ask their units in the window)."""
+    import ast
+
+    for rel, name in (("jjcad/plugins/sketch/insert_tools.py", "open_dxf"), ("jjcad/plugins/sketch/insert_svg_tools.py", "open_svg")):
+        tree = ast.parse((Path(__file__).resolve().parents[2] / rel).read_text(encoding="utf-8"))
+        opener = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == name)
+        calls = [(node.lineno, getattr(node.func, "id", getattr(node.func, "attr", ""))) for node in ast.walk(opener) if isinstance(node, ast.Call)]
+        refused = [line for line, called in calls if called == "refuse_past_reach"]
+        opened = [line for line, called in calls if called == "set_document"]
+        assert refused and opened and max(refused) < min(opened), (name, calls)
 
 
 def test_a_circle_just_inside_the_reach_is_drawn(builtins, tmp_path):
@@ -457,6 +597,32 @@ def test_the_switch_names_a_design_an_undo_or_a_redo_leaves_wrong(builtins, monk
     with pytest.raises(RuntimeError) as caught:
         session.do_undo()
     assert code_of(caught.value) == "design.check" and str(caught.value).startswith("After the undo of Break on undo the design is wrong inside: ")
+
+
+class BreaksOnRedo(Command):
+    """A step done well the first time and wrong when it is done again (a redo)."""
+
+    def __init__(self, document: Document) -> None:
+        self.document, self.label, self.done = document, "Break on redo", 0
+        self.feature = document.features[1]
+        self.good, self.bad = self.feature.params, broken_params(document)
+
+    def do(self) -> None:
+        self.done += 1
+        self.feature.params = self.good if self.done == 1 else self.bad
+
+    def undo(self) -> None:
+        self.feature.params = self.good
+
+
+def test_the_switch_names_a_design_a_redo_leaves_wrong(builtins, monkeypatch):
+    session = Session(builtins, made_design(builtins))
+    monkeypatch.setenv(CHECKS, "1")
+    session.push(BreaksOnRedo(session.document))
+    session.do_undo()
+    with pytest.raises(RuntimeError) as caught:
+        session.do_redo()
+    assert code_of(caught.value) == "design.check" and str(caught.value).startswith("After the redo of Break on redo the design is wrong inside: ")
 
 
 def long_sketch(count: int) -> Sketch:

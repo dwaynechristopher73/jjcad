@@ -40,6 +40,7 @@ from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
 from jjcad.core.sketch.transform import Similarity
 from jjcad.core.values import angle_deg, length_mm
+from jjcad.plugins.sketch.create_ops import _working_copy_way_back
 from jjcad.plugins.sketch.feature import SketchFeature
 
 SINGLE, PER_LAYER = "single", "per_layer"
@@ -296,6 +297,7 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     per_layer = params.get("mode", SINGLE) == PER_LAYER
     if params.get("plane") is None and not per_layer:
         editor = _open_sketch(session, "Insert DXF")
+        _working_copy_way_back(session, editor)  # a refusal leaves the open sketch and its message as they were
         made = editor.insert_drawing(drawing, sim, layers, "Insert DXF")
         if made is None:
             raise _refused(editor, "Insert DXF")
@@ -331,6 +333,7 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     sim = centred_map(box, x, y, math.radians(angle), bool(params.get("h_flip")), bool(params.get("v_flip")), scale)
     if params.get("plane") is None:
         editor = _open_sketch(session, "Insert SVG")
+        _working_copy_way_back(session, editor)
         made = editor.insert_drawing(drawing, sim, None, "Insert SVG")
         if made is None:
             raise _refused(editor, "Insert SVG")

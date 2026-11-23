@@ -36,6 +36,8 @@ from jjcad.core.journal import LEAVE, NOTHING, Journal
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
+from jjcad.core.sketch.check import REACH, reach_failures
+from jjcad.core.sketch.model import SketchError
 from jjcad.core.units import Unit
 
 if TYPE_CHECKING:
@@ -437,7 +439,14 @@ class Session:
         """Execute an undoable command and tell the UI the history changed. With the switch on (``JJCAD_CHECKS``,
         item E25) a step that leaves the design wrong inside is taken back, as if never made, and refused with
         ``design.check``."""
+        far_before = reach_failures(self.document.sketches)
         self.undo.push(command)
+        far = {name: words for name, words in reach_failures(self.document.sketches).items() if far_before.get(name) != words}
+        if far:  # decision 365 (item E25): a step whose rebuild leaves a sketch past its reach (a dimension another sketch's
+            # expression names, a parameter, a feature's values set through the API) is taken back and refused, as if never made
+            self.undo.withdraw(command)
+            name, words = next(iter(far.items()))
+            raise coded(SketchError(f"{command.label or 'The step'} was not done, so nothing changed: in {name}, {words[:1].lower()}{words[1:]}"), REACH, ids=[name])
         if checks_on():
             wrong = self.document.check()
             if wrong:

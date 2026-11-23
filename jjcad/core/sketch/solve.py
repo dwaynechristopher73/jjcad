@@ -274,8 +274,10 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
     The sketch's reach (item E25, decision 365): a sketch holding a place or a size past ``REACH_MM`` from its
     origin (a point, a radius, a line's length, a length dimension's value) is not solved, and one the solve put
-    there is not taken: the report is ``failed`` with ``reach``, its message the plain sentence coded
-    ``sketch.reach``, so the commit that asked for it is refused before anything changes."""
+    there is refused: the report is ``failed`` with ``reach``, its message the plain sentence coded ``sketch.reach``,
+    so the commit that asked for it is refused before anything changes. The solved places stay in ``sketch`` (no copy
+    is kept on the way): the editor's refusal reads its working copy again, the rebuild builds the stored geometry,
+    and ``Session.push`` takes back a step whose rebuild left a sketch past it."""
     far = past_reach(sketch)
     if far:
         return _past_reach(sketch, previous, far)

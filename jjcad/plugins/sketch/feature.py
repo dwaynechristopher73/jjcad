@@ -66,6 +66,8 @@ class SketchFeature(Feature):
         report = solve_sketch(sketch, previous=previous, keep_sides=True)
         self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
+        if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
+            sketch = self.sketch()
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
 
     def id_counters(self) -> dict[str, int]:

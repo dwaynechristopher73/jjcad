@@ -36,6 +36,7 @@ from jjcad.core.errors import plain_words
 from jjcad.core.expressions import PLAIN, number_text
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.session import Held
+from jjcad.core.sketch.check import refuse_past_reach
 from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError, centred_map, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.svg import read_svg
@@ -97,6 +98,7 @@ def open_svg(session, path: str) -> None:
         made = place(sketch, drawing, Similarity(), None)
         if not made:
             raise SketchError(f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip())
+        refuse_past_reach(sketch, drawing.name, "SVG")  # item E25, decision 365: a drawing past the reach opens nothing
         document.add_feature(SketchFeature("Sketch1", sketch.to_params()))
         document.regenerate()
     except SketchError as exc:  # ImportFileError is one

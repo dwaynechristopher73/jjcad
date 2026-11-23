@@ -42,6 +42,22 @@ DIMENSION_COUNTS: dict[str, tuple[int, ...]] = {
 }  # fmt: skip
 
 
+def reach_failures(sketches: dict[str, Any]) -> dict[str, str]:
+    """The built sketches (``Document.sketches``) whose last solve refused the reach: name -> the words."""
+    return {name: str(report.reach) for name, result in sketches.items() if (report := getattr(result, "report", None)) is not None and getattr(report, "reach", "")}
+
+
+def refuse_past_reach(sketch: Sketch, name: str, kind: str) -> None:
+    """File > Open of a drawing (``kind`` DXF or SVG, the file ``name``) whose sketch would hold a place or a size past
+    the reach opens nothing (item E25's review, blocker 2): refused with ``sketch.reach``, the first place named, and
+    Insert at a nearer place offered."""
+    from jjcad.core.errors import coded
+
+    far = past_reach(sketch)
+    if far:
+        raise coded(SketchError(f"{name} was not opened: {far[0]} Insert it into a sketch with Insert {kind} at a nearer place."), REACH)
+
+
 def refusal_code(words: object, default: str) -> str:
     """The code a refused sketch edit is given: ``sketch.reach`` when the words are the reach's (the solve refused the
     edit for a place or a size past it), else ``default``, the caller's own."""

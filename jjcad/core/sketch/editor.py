@@ -265,6 +265,9 @@ class SketchEditor:
             except Exception as exc:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
                 if error_codes.code_of(exc) == "sketch.dimension.flips":  # another sketch would turn over (item E10)
                     return self._refuse(SolveReport("failed", report.dof, flipped=True), error_codes.said(str(exc), "sketch.dimension.flips"), said=True)
+                if error_codes.code_of(exc) in ("sketch.reach", "design.check"):  # another sketch past its reach; the switch's finding (E25)
+                    words = error_codes.said(str(exc), str(error_codes.code_of(exc)))
+                    return self._refuse(SolveReport("failed", report.dof, reach=words if error_codes.code_of(exc) == "sketch.reach" else ""), words, said=True)
                 log.exception("The commit safety net refused %s: the regeneration raised", label)
                 return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the model could not be rebuilt with the result.", said=True)
         self._keep_ids()  # what the design keeps now: a later refusal puts the ids back no further than this
@@ -1104,7 +1107,8 @@ class SketchEditor:
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            self.message = self._cannot_add(label, report, constraint.id, refs)
+            self.message = (error_codes.said(f"{label} cannot be added: {report.reach}", "sketch.reach", ids=[constraint.id]) if report.reach
+                            else self._cannot_add(label, report, constraint.id, refs))
             self.notify("sketch")
             self.notify("message")
             return False
@@ -1404,7 +1408,8 @@ class SketchEditor:
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            self.message = f"{dimension.id} cannot be added: the sketch cannot be solved with it"
+            self.message = (error_codes.said(f"{dimension.id} cannot be added: {report.reach}", "sketch.reach") if report.reach
+                            else f"{dimension.id} cannot be added: the sketch cannot be solved with it")
             self.notify("sketch")
             self.notify("message")
             return None
@@ -1526,6 +1531,10 @@ class SketchEditor:
         committed = self.commit(f"Set {name}", structural=False)
         if committed.flipped:  # another sketch's dimension names this one and would turn over (item E10)
             self.message = error_codes.said(f"{name} cannot be {text}: {committed.message}", "sketch.dimension.flips", params=("value",), ids=(dimension_id,))
+            self.notify("message")
+            return False
+        if committed.reach:  # another sketch's dimension names this one and would lie past its reach (item E25)
+            self.message = error_codes.said(f"{name} cannot be {text}: {committed.message}", "sketch.reach", params=("value",), ids=(dimension_id,))
             self.notify("message")
             return False
         return True
@@ -1917,6 +1926,8 @@ class SketchEditor:
                 why = f"the join would collapse {describe_entities(sketch, report.degenerate, [drag.item, target])} to nothing"
             else:
                 why = "the sketch cannot be solved with the two points joined"
+            if report.reach:  # item E25: the join would put a place past the sketch's reach
+                return self._refuse(report, error_codes.said(f"{mine} was not joined and went back: {report.reach}", "sketch.reach"), said=True)
             return self._refuse(report, f"{mine} was not joined and went back: {why}", said=True)
         return self.commit("Drag")
 
