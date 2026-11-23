@@ -551,6 +551,10 @@ def test_a_feature_s_values_set_past_the_reach_are_taken_back(builtins):
         session.push(SetFeatureParams(session.document, feature, far))
     assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("Edit Sketch1 was not done, so nothing changed: in Sketch1, ")
     assert feature.params == held and session.undo.depth == depth and session.document.check() == []
+    longer = sketch_params(session.document, lambda s: setattr(s.entities["L1"], "end", (2e8, 0.0)))
+    with pytest.raises(SketchError) as caught:
+        session.push(SetFeatureParams(session.document, feature, longer))
+    assert "in Sketch1, L1's end lies 200,000,000 mm from the sketch's origin" in str(caught.value), caught.value  # its words as they are
 
 
 FAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><line x1="2e9" y1="0" x2="2.1e9" y2="0" stroke="black"/></svg>'
@@ -603,35 +607,47 @@ def test_the_code_of_a_drawing_past_the_reach_is_sketch_reach(builtins, tmp_path
     assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("far.svg was not opened: L1's "), caught.value
 
 
-def test_a_refused_step_leaves_no_value_behind_where_an_expression_does_not_evaluate(builtins, tmp_path):
-    """The review's round 2, major 2: Sketch2's ``d2`` divides by ``d1 - 20 mm``, so with ``d1`` at 20 it keeps its last
-    value; a step refused for the reach is taken back with the values as they were, not the refused step's."""
+@pytest.mark.parametrize("route", ["a dimension set in the open sketch", "a model parameter", "a user parameter"])
+def test_a_refused_step_leaves_no_value_behind_where_an_expression_does_not_evaluate(builtins, tmp_path, route):
+    """The review's rounds 2 and 3: Sketch2's ``d2`` divides by ``d1 - 20 mm``, so with ``d1`` at 20 it keeps its last
+    value; a step refused for the reach is taken back with the values as they were, not the refused step's: whether the
+    push takes the step back (the sketch's edit) or the command refuses itself (the parameters table's edits)."""
     from tests import hostile
 
-    session = run_start(
-        builtins,
-        [
-            *SKETCH,
-            ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [21.0, 0.0]}]}],
-            DIMENSION,
-            ["sketch.finish", {}],
-            ["sketch.create", {"plane": "XZ"}],
-            LINE,
-            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
-            ["sketch.dimension.set", {"dimension": "d2", "value": "20 mm * (1 mm / (d1 - 20 mm))"}],
-            ["sketch.finish", {}],
-            ["sketch.edit", {"sketch": "Sketch1"}],
-            ["sketch.dimension.set", {"dimension": "d1", "value": "20"}],
-        ],
-        tmp_path,
-    )
+    sketch2 = [
+        ["sketch.create", {"plane": "XZ"}],
+        LINE,
+        ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+        ["sketch.dimension.set", {"dimension": "d2", "value": "20 mm * (1 mm / (d1 - 20 mm))"}],
+        ["sketch.finish", {}],
+    ]
+    first = [
+        *SKETCH,
+        ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [21.0, 0.0]}]}],
+        DIMENSION,
+    ]
+    session = run_start(builtins, [*first, ["sketch.finish", {}], *sketch2], tmp_path)
+    assert session.execute("sketch.edit", {"sketch": "Sketch1"}).ok
+    assert session.execute("sketch.dimension.set", {"dimension": "d1", "value": "20"}).ok  # accepted: d2 fails and keeps its value
+    if route == "a user parameter":
+        assert session.execute("parameters.set", {"name": "W", "expression": "20 mm"}).ok
+        assert session.execute("sketch.dimension.set", {"dimension": "d1", "value": "W"}).ok
+    if route != "a dimension set in the open sketch":
+        assert session.execute("sketch.finish", {}).ok
+    if route == "a dimension set in the open sketch":
+        command, params = "sketch.dimension.set", {"dimension": "d1", "value": "20.0000001"}
+    elif route == "a model parameter":
+        command, params = "parameters.set", {"name": "d1", "expression": "20.0000001"}
+    else:
+        command, params = "parameters.set", {"name": "W", "expression": "20.0000001 mm"}
     before = hostile.snapshot(session)
-    result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": "20.0000001"})
-    assert not result.ok and result.error.code == "sketch.reach", result.error
-    assert hostile.snapshot(session) == before
-    assert session.execute("sketch.finish", {}).ok
+    result = session.execute(command, params)
+    assert not result.ok and result.error.code == "sketch.reach", (route, result.error)
+    assert hostile.snapshot(session) == before, f"{route}: something changed"
+    if session.active_sketch is not None:
+        assert session.execute("sketch.finish", {}).ok
     session.save(tmp_path / "after.jjcad")
-    assert Session(builtins).open(tmp_path / "after.jjcad").check() == []
+    assert Session(builtins).open(tmp_path / "after.jjcad").check() == [], route
 
 
 def test_a_sketch_that_is_not_rebuilt_is_refused_past_the_reach_as_a_built_one_is(builtins):
@@ -661,6 +677,68 @@ def test_a_sketch_that_is_not_rebuilt_is_refused_past_the_reach_as_a_built_one_i
         session.push(SetFeatureParams(document, feature, far))
     assert code_of(caught.value) == "sketch.reach" and "in Sketch1, d1's value of 200,000,000 mm is past" in str(caught.value), caught.value
     assert feature.params == held and session.undo.depth == depth and document.waiting == {"Sketch1": ["Spacer1"]}
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"constraints": [{"id": "K1", "type": "parallel", "refs": [1, 2]}]},
+        {"constraints": ["K1"]},
+        {"entities": ["L1"]},
+        {"entities": [{"id": "A1", "type": "arc", "center": [5.0]}]},
+    ],
+)
+def test_a_suppressed_sketch_s_values_that_do_not_read_never_stop_a_push(builtins, values):
+    """The reach is judged on what a save would hold of a sketch the rebuild does not build; a value that does not read
+    there is the open's to refuse, and a push goes on, as does the next one (the review's round 3, major 2)."""
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    feature.suppressed = True
+    session.document.regenerate()
+    session.push(SetFeatureParams(session.document, feature, {**feature.params, **values}))
+    assert session.undo.depth == 1
+    session.push(SetFeatureParams(session.document, feature, {**feature.params, **values}))
+    assert session.undo.depth == 2
+
+
+def test_a_step_whose_undo_fails_stands_with_its_mark_its_line_and_its_listeners_told(builtins):
+    """Round 3, major 3: a step refused for the reach whose own undo fails stays in the history (its design holds it),
+    so it is recorded as a step is: the design changed, the history told, its line in the record."""
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    heard: list[str] = []
+
+    class Stuck(SetFeatureParams):
+        label = "Edit Sketch1"
+
+        def undo(self) -> None:
+            raise RuntimeError("the undo failed")
+
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    session.dirty = False
+    session.subscribe(heard.append)
+    lines = len(session.journal.lines())
+    with pytest.raises(RuntimeError, match="the undo failed"):
+        session.push(Stuck(session.document, feature, far))
+    assert session.undo.depth == 1 and session.dirty and "history" in heard
+    assert len(session.journal.lines()) > lines and session.journal.lines()[-1]["label"] == "Edit Sketch1"
+
+
+def test_a_refused_step_leaves_the_redo_list_a_held_step_s_push_cleared_as_it_was(builtins):
+    """Nothing shows a refused step was ever made: the redo list, and what an earlier step's push cleared, which a
+    withdrawal of that step brings back (X17, F19)."""
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    first, held_step = SetFeatureParams(session.document, feature, {**feature.params}), SetFeatureParams(session.document, feature, {**feature.params})
+    session.push(first)
+    assert session.do_undo() is first
+    session.push(held_step)  # clears the redo list, which its withdrawal brings back
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    with pytest.raises(SketchError):
+        session.push(SetFeatureParams(session.document, feature, far))
+    assert session.undo.last is held_step
+    assert session.undo.withdraw(held_step)
+    assert session.undo.redo() is first
 
 
 def test_renaming_a_sketch_that_lies_past_the_reach_is_not_refused_for_it(builtins):

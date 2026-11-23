@@ -33,7 +33,7 @@ from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, coded, error_of
 from jjcad.core.execute import Changed, Result
 from jjcad.core.journal import LEAVE, NOTHING, Journal
-from jjcad.core.document import Body, Document
+from jjcad.core.document import Body, Document, RegenError
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
 from jjcad.core.sketch.check import REACH, reach_failures
@@ -436,52 +436,71 @@ class Session:
         return Result(label, step.ok, [result.to_dict() for result in results], step.changed, step.error)
 
     def push(self, command: Command) -> None:
-        """Execute an undoable command and tell the UI the history changed. With the switch on (``JJCAD_CHECKS``,
-        item E25) a step that leaves the design wrong inside is taken back, as if never made, and refused with
-        ``design.check``."""
+        """Execute an undoable command and tell the UI the history changed. A step whose rebuild leaves a sketch past
+        its reach (decision 365: a dimension another sketch's expression names, a parameter, a feature's values set
+        through the API) is refused with ``sketch.reach``; with the switch on (``JJCAD_CHECKS``, item E25) one that
+        leaves the design wrong inside is refused with ``design.check``. Either is taken back, as if never made, with
+        each feature's values and the parameter table as they stood before it: a rebuild writes values into other
+        features than the command's own, and the command's undo (or its own refusal) puts back its own alone."""
         far_before = reach_failures(self.document)
         held = [(feature, feature.params) for feature in self.document.features], self.document.parameters.copy()
+        mark = self.undo.mark()
         self.undo.hold()  # a step refused below drops no older one for the limit: it was never made (its release trims)
         try:
-            self.undo.push(command)
+            try:
+                self.undo.push(command)
+            except Exception:
+                self._restore(held)  # the command refused itself: what the rebuild wrote elsewhere (the review's round 3)
+                raise
             far = {key: found for key, found in reach_failures(self.document).items() if far_before.get(key, ("", ""))[1] != found[1]}
             if far:  # decision 365 (item E25): a step whose rebuild leaves a sketch past its reach (a dimension another sketch's
                 # expression names, a parameter, a feature's values set through the API) is taken back and refused, as if never made
-                self._take_back(command, held)
+                self._take_back(command, mark, held)
                 name, words = next(iter(far.values()))
                 raise coded(SketchError(f"{command.label or 'The step'} was not done, so nothing changed: in {name}, {words}"), REACH, ids=[name])
             if checks_on():
                 wrong = self.document.check()
                 if wrong:
-                    self._take_back(command, held)
+                    self._take_back(command, mark, held)
                     raise design_wrong(command.label or "the step", wrong)
         finally:
             self.undo.release()
+        self._stands(command)
+
+    def _stands(self, command: Command) -> None:
+        """The design holds ``command``'s step from here on: marked changed, its line written, its listeners told."""
         self._mark_dirty()
         if command.provisional:
             self._provisional[command] = None
         self.journal.step(command, self.undo.depth)  # inside a command's execute it is part of that command's line
         self._history_changed()
 
-    def _take_back(self, command: Command, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
-        """``command``, the last step, undone and forgotten, and what the step's own rebuild wrote put back: the undo
-        restores what the command changed and evaluates again, and an expression that does not evaluate in that state
-        keeps the value of the state before it, the refused step's (item E25's review round 2, major 2). ``held`` is
-        each feature's values and the parameter table as they stood before the step."""
+    def _take_back(self, command: Command, mark: Any, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
+        """``command``, the last step, undone and forgotten with nothing to show it was made (``UndoStack.rollback``),
+        and the values its rebuild wrote put back (``_restore``). A step whose undo fails stays, with its line."""
         try:
-            self.undo.withdraw(command)
+            self.undo.rollback(mark)
         except Exception:
-            self._mark_dirty()  # its undo failed and the step stays, as in ``withdraw``: the design holds what it may not
-            self._history_changed()
+            self._stands(command)  # its undo failed and the step stays, as in ``withdraw``: the design holds what it may not
             raise
+        self._restore(held)
+
+    def _restore(self, held: tuple[list[tuple[Any, dict[str, Any]]], Any]) -> None:
+        """Each feature's values and the parameter table as ``held`` has them, and the design rebuilt with them where
+        they differ: the undo restores what the command changed and evaluates again, and an expression that does not
+        evaluate in that state keeps the refused step's value (item E25's review, rounds 2 and 3)."""
         values, table = held
         before = [(feature, params) for feature, params in values if feature.params is not params]
-        if before or self.document.parameters != table:
-            for feature, params in before:
-                feature.params = params
-            if self.document.parameters != table:
-                self.document.parameters = table
+        if not before and self.document.parameters == table:
+            return
+        for feature, params in before:
+            feature.params = params
+        if self.document.parameters != table:
+            self.document.parameters = table
+        try:
             self.document.regenerate()
+        except RegenError:  # the design failed before the step as it fails now (``commands._put_back``)
+            pass
 
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
         """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step, or was

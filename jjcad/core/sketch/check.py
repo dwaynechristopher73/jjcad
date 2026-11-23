@@ -64,7 +64,7 @@ def reach_failures(document: Any) -> dict[int, tuple[str, str]]:
         else:
             try:
                 words = reach_words(past_reach(Sketch.from_params(feature.params)))
-            except (SketchError, KeyError, TypeError, ValueError):
+            except Exception:  # noqa: BLE001 - whatever a malformed value raises: what it holds is the open's to refuse
                 words = ""
         if words:
             out[id(feature)] = (feature.name, words)
