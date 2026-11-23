@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 import time
 import zipfile
@@ -23,12 +24,12 @@ import pytest
 
 from jjcad.core import fileformat
 from jjcad.core.commands import Command, SetFeatureParams
-from jjcad.core.document import Document
+from jjcad.core.document import Document, missing_feature
 from jjcad.core.errors import code_of
 from jjcad.core.session import CHECKS, Session
 from jjcad.core.sketch.check import REACH_WORDS, past_reach
 from jjcad.core.sketch.curve_types import make_spline
-from jjcad.core.sketch.model import Constraint, Dimension, Line, Sketch
+from jjcad.core.sketch.model import Constraint, Dimension, Line, Point, Sketch
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 NAN, INF = float("nan"), float("inf")
@@ -67,6 +68,13 @@ def put(sketch: Sketch, item: Any) -> None:
 
 def pattern(refs: list[str], centre: str) -> Constraint:
     return Constraint("K2", "pattern", refs, params={"kind": "circular", "seeds": 1, "instances": [1], "center": centre})
+
+
+def far_beacon(sketch: Sketch) -> None:
+    """A point of a kind no add-on loaded names, far out: its place named plainly though its kind's spec is unknown."""
+    beacon = Point("P1", at=(2e8, 0.0))
+    beacon.type = "beacon"
+    put(sketch, beacon)
 
 
 def far_spline(sketch: Sketch) -> None:
@@ -145,6 +153,10 @@ SKETCH_RULES: list[tuple[str, Callable[[Sketch], None], str]] = [
     ),
     ("a spline's control point past the reach", far_spline, f"S1's control point 2 lies 300,000,000 mm from the sketch's origin, {REACH_WORDS}."),
     ("an ellipse's half-axis past the reach", lambda s: s.add_ellipse((0.0, 0.0), 2e8, 1.0, 0.0), f"E1's major radius of 200,000,000 mm is {REACH_WORDS}."),
+    ("a far point of a kind no add-on loaded names", far_beacon, f"P1's place lies 200,000,000 mm from the sketch's origin, {REACH_WORDS}."),
+    ("an offset link's settings that do not read", lambda s: put(s, Constraint("K2", "offset", ["L1", "L2"], params={"sources": "two"})),
+     "The settings of K2 (an offset) do not read."),
+    ("a pattern's settings that do not read", lambda s: put(s, Constraint("K2", "pattern", ["L1", "L2", "L2.end"])), "The settings of K2 (a pattern) do not read."),
 ]
 
 
@@ -172,8 +184,8 @@ def made_design(builtins: Any) -> Document:
     return document
 
 
-def sketch_params(document: Document, change: Callable[[Sketch], None]) -> dict[str, Any]:
-    sketch = Sketch.from_params(document.features[1].params)
+def sketch_params(document: Document, change: Callable[[Sketch], None], index: int = 1) -> dict[str, Any]:
+    sketch = Sketch.from_params(document.features[index].params)
     change(sketch)
     return sketch.to_params()
 
@@ -235,7 +247,46 @@ DESIGN_RULES: list[tuple[str, Callable[[Document, Any], None], str, bool]] = [
         False,
     ),
     ("a body the rebuild did not make", lambda d, r: d.features[0].body_ids.append("Body2"), "Box1 makes Body2, which the rebuilt design does not have.", True),
+    ("a fault after a placeholder", lambda d, r: placeholder_first(d), "Sketch1: L1 holds a number that is not finite in its end (nan).", False),
+    ("a fault after a sketch that does not read", lambda d, r: unreadable_then_box(d, r), "Box2 holds a number that is not finite in its length (nan).", False),
+    ("a d-number past its counter after another name", lambda d, r: another_name_first(d),
+     "Sketch1's d1 is numbered past the highest d-number the design has given (0).", False),
+    ("a sketch with no mark at all", lambda d, r: d.id_marks.pop("Sketch1"),
+     "Sketch1 has given L numbers up to 2, past the design's mark for it (0), which an undo could then give again.", False),
+    ("a body missing after a suppressed feature", lambda d, r: suppressed_first(d, r), "Box1 makes Body2, which the rebuilt design does not have.", True),
 ]
+
+
+def placeholder_first(document: Document) -> None:
+    """A placeholder ahead of the rest, then a fault after it: the placeholder is passed over, the rest still checked."""
+    document.features.insert(0, missing_feature({"type": "Spacer", "name": "Spacer1", "params": {"gap": 2.0}}))
+    document.features[2].params = sketch_params(document, lambda s: setattr(s.entities["L1"], "end", (NAN, 0.0)), index=2)
+
+
+def unreadable_then_box(document: Document, registry: Any) -> None:
+    """A sketch that does not read, then a box whose value is not finite: both named."""
+    document.features[1].params["entities"][0]["type"] = "bogus"
+    document.features.append(registry.feature_type("Box")("Box2", {"length": NAN, "width": 1.0, "height": 1.0}))
+
+
+def another_name_first(document: Document) -> None:
+    """A dimension whose id is no d-number, ahead of a d-number past the design's counter."""
+
+    def change(sketch: Sketch) -> None:
+        sketch.dimensions.clear()
+        sketch.add_dimension("distance", ["L1.start", "L1.end"], 20.0, dimension_id="w1")
+        sketch.add_dimension("distance", ["L2.start", "L2.end"], 10.0, dimension_id="d1")
+
+    document.features[1].params = sketch_params(document, change)
+    document.dimension_counter = 0
+
+
+def suppressed_first(document: Document, registry: Any) -> None:
+    """A suppressed box ahead of a box missing a body: the suppressed one passed over, the other named."""
+    hidden = registry.feature_type("Box")("Box9", {"length": 1.0, "width": 1.0, "height": 1.0})
+    hidden.suppressed = True
+    document.features.insert(0, hidden)
+    document.features[1].body_ids.append("Body2")
 
 
 def test_a_design_with_nothing_wrong_has_no_sentence(builtins):
@@ -348,6 +399,7 @@ def test_a_command_that_would_put_a_place_or_a_size_past_the_reach_is_refused_be
     assert not result.ok, f"{words}: done"
     assert result.error.code == "sketch.reach", (words, result.error)
     assert "100 km (1e8 mm)" in result.error.message, result.error.message
+    assert re.search(r"a sketch holds( \(and \d+ more past it\))?\.$", result.error.message), result.error.message  # its words whole
     assert hostile.snapshot(session) == before, f"{words}: something changed"
 
 

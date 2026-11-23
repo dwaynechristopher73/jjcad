@@ -541,9 +541,8 @@ class Document:
                 d_numbers.setdefault(dimension_id, feature.name)
                 if int(number.group(1)) > self.dimension_counter:
                     out.append(f"{feature.name}'s {dimension_id} is numbered past the highest d-number the design has given ({self.dimension_counter}).")
-        for name, record in self.parameters.items():
-            if record.get("unit") != TEXT:
-                out += not_finite(f"The parameter {name}", {"value": record.get("value")})
+        for name, record in self.parameters.items():  # (a Text parameter's value is text, which holds no number)
+            out += not_finite(f"The parameter {name}", {"value": record.get("value")})
         if built:
             for feature in self.features:
                 if feature.suppressed or isinstance(feature, MissingFeature) or feature.name in self.waiting:
