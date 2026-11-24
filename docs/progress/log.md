@@ -1739,3 +1739,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-23 21:54 gate full: passed, 4138 passed in 1574.83 s, 26.5 min (run 20261123-215402735407-31100)
 - 2026-11-24 04:20 gate quick: passed, 13 passed in 13.13 s, 0.4 min (run 20261124-042004070568-12428)
 - 2026-11-24 04:23 start M-R12: started in session PP31
+- 2026-11-24 04:24 gate quick: passed, 13 passed in 12.89 s, 0.3 min (run 20261124-042405524693-7480)
+- 2026-11-24 08:15 gate quick: passed, 13 passed in 13.14 s, 0.3 min (run 20261124-081517012199-30628)
+- 2026-11-24 09:05 gate quick: passed, 127 passed in 148.57 s, 2.9 min (run 20261124-090527841363-27608)
+- 2026-11-24 09:33 gate full: passed, 4148 passed in 1616.78 s, 27.2 min (run 20261124-093301538837-21856)
+- 2026-11-24 10:20 gate quick: passed, 70 passed in 128.05 s, 2.6 min (run 20261124-102046239206-20128)
+- 2026-11-24 10:48 gate full: passed, 4152 passed in 1630.45 s, 27.4 min (run 20261124-104823618605-30020)
+- 2026-11-24 11:44 pass M-R12: ed84f8e, e702800; full 4152 passed in 1630.45 s at e702800; reviewer: one round (decision 138) on 1298375..ed84f8e: 0 blockers, 3 majors, each fixed in e702800, test first (S180): a file not collected under the load asked by itself with its left-out tests; the budget's two sides with no test; decision 380's figure leaving out the runs made alone. Its notes taken or answered (S180). No second round (no blocker). Proof (SPEC): E12's mutants, 4d48f18 to 0764053, in a plain clone: 390 mutants, one at a time (the tool before the item) 7175.8 s, 8 workers (the tool at e702800) 3302.4 s, the same killed 337, survived 50, timed out 1, error 2 sets, 0 differences in outcome, words or number of judging tests; one verdict changed when judged again alone (plugins.py:56, killed beside other workers by the timing test test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece, survived alone as one at a time). E25's 229 mutants (tool at ed84f8e) against PP30's one-at-a-time table: 2671.2 s against 9560.8 s, 0 differences. Mutation step: no jjcad/core line changed, so nothing ran
+- 2026-11-24 11:44 method M26 (session PP31, e702800): Before: the item routine's mutation step (tools/mutate_lines.py, item M-R9, M13, M24) ran an item's mutants one at a time, each against the tests that reach its
