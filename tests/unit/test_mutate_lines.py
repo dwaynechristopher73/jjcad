@@ -1,4 +1,5 @@
-"""Item M-R9 (decisions 330 and 333): mutation on an item's changed core lines, one mutant a line.
+"""Item M-R9 (decisions 330 and 333): mutation on an item's changed core lines, one mutant a line; item M-R12 (decision
+371): on several workers, each mutant with the verdict it gets one at a time.
 
 The tool is run on a small git repository made in the test's folder: a module under ``jjcad/core`` and a headless test,
 then a commit that changes two lines of the module, one that the test reaches and one that no test reaches.
@@ -8,7 +9,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -200,3 +204,153 @@ def test_a_line_run_only_in_a_worker_process_is_judged_by_the_files_named_for_su
     assert {(m.line, m.outcome, m.why) for m in passed.mutants} == {(2, "killed", ""), (6, "survived", why)}
     assert mutate_lines.main(["--base", base, "--item", "X1", "--unreached-tests", WORKER_TEST], tmp_path) == 0
     assert "2 killed, 0 survived" in (tmp_path / ".gate" / "review" / "X1-mutants.md").read_text(encoding="utf-8")
+
+
+TABLE_TEST = "tests/unit/test_table.py"
+TABLE_AFTER = BEFORE + (
+    "\n\ndef quiet(x):\n    return x + 100\n\n\ndef add(a, b):\n    return a + b\n\n\ndef loud(x):\n    return x - 1\n\n\n"
+    "def twice(x):\n    return x * 2\n\n\ndef faint(x):\n    return x + 7\n\n\ndef low(x):\n    return x - 1\n"
+)
+TABLE_TEST_TEXT = (
+    "from jjcad.core.scale import add, faint, loud, low, quiet, scale, twice\n\n\n"
+    "def test_quiet():\n    assert quiet(1) is not None\n\n\n"
+    "def test_add():\n    assert add(2, 3) == 5\n\n\n"
+    "def test_loud():\n    assert loud(5) is not None\n\n\n"
+    "def test_twice():\n    assert twice(4) == 8\n\n\n"
+    "def test_faint():\n    assert faint(1) is not None\n\n\n"
+    "def test_low():\n    assert low(5) == 4\n\n\n"
+    "def test_scale():\n    assert scale(2, 3) == 6\n"
+)
+
+
+def test_several_workers_give_the_verdict_table_one_worker_gives(tmp_path):
+    """Item M-R12 (decision 371): the mutants of a made tree judged by one worker and by three, each in a copy of its
+    own, give one table, mutant for mutant (with the copies shared a worker's tests import the mutant another wrote)."""
+    base = repo_with_a_change(tmp_path, {MODULE: TABLE_AFTER, TABLE_TEST: TABLE_TEST_TEXT})
+    alone = mutate_lines.run(tmp_path, base, item="X11", tests=[TABLE_TEST], budget=600, workers=1)
+    several = mutate_lines.run(tmp_path, base, item="X12", tests=[TABLE_TEST], budget=600, workers=3)
+    table = [(m.file, m.line, m.before, m.after, m.outcome, m.why, m.tests) for m in alone.mutants]
+    assert [(m.file, m.line, m.before, m.after, m.outcome, m.why, m.tests) for m in several.mutants] == table
+    assert [m.outcome for m in alone.mutants] == ["survived", "killed", "survived", "killed", "survived", "killed"]
+    assert "; 1 worker(s), 0 verdict(s) changed" in alone.summary and "; 3 worker(s), 0 verdict(s) changed" in several.summary
+    assert (tmp_path / MODULE).read_text(encoding="utf-8") == TABLE_AFTER  # the checkout is never touched
+    assert [p.name for p in (tmp_path / ".gate" / "nightly" / "mutation").glob("item-X12*")] == ["item-X12"]  # the workers' copies go
+
+
+BOTH_TEST = "tests/unit/test_both.py"
+BOTH_TEXT = (
+    "from jjcad.core.scale import scale, unused\n\n\n"
+    "def test_both():\n    assert scale(2, 3) == 6 and unused(3) == 2\n\n\ndef test_again():\n    assert scale(2, 3) == 6 and unused(3) == 2\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("beside", "alone", "outcome", "runs_alone"),
+    [(1, 0, "survived", ["one", "all"]), (1, 1, "killed", ["one"]), ("time", 0, "survived", ["all"]), (3, 1, "killed", ["all"])],
+    ids=["a kill that does not stand alone", "a kill that stands alone", "past its time under the load", "an error under the load"],
+)
+def test_what_the_workers_load_does_to_a_mutant_is_judged_again_alone(tmp_path, beside, alone, outcome, runs_alone):
+    """Item M-R12: two mutants run at once, and what a timing test does beside another run (it fails, the run passes its
+    time, pytest itself fails) is not the mutant's doing: the verdict that counts is the one given with nothing else
+    running. A kill is first asked of the test that failed, alone; where that passes, of every test of the mutant."""
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, BOTH_TEST: BOTH_TEXT})
+    lock, together, runs = threading.Lock(), threading.Barrier(2), []
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" in args:
+            return mutate_lines.run_pytest(args, cwd, env, timeout)
+        with lock:
+            runs.append((cwd / mutate_lines.LISTING).read_text(encoding="utf-8").split())
+            loaded = len(runs) <= 2
+        if loaded:
+            together.wait(60)
+        code = beside if loaded else alone
+        if code == "time":
+            raise subprocess.TimeoutExpired("pytest", timeout)
+        if code == 1:
+            (cwd / mutate_lines.OUTPUT).write_text(f"FAILED {BOTH_TEST}::test_both - assert 12 < 10\n", encoding="utf-8")
+        return code
+
+    result = mutate_lines.run(tmp_path, base, item="X13", tests=[BOTH_TEST], budget=600, workers=2, runner=runner)
+    every = [f"{BOTH_TEST}::test_again", f"{BOTH_TEST}::test_both"]
+    assert [m.outcome for m in result.mutants] == [outcome, outcome], result.mutants
+    assert [sorted(tests) for tests in runs] == [every, every] + 2 * [every[1:] if which == "one" else every for which in runs_alone]
+    changed = beside == "time" or beside != alone
+    assert f"2 worker(s), {2 if changed else 0} verdict(s) changed when judged again alone" in result.summary
+    report = (tmp_path / ".gate" / "review" / "X13-mutants.md").read_text(encoding="utf-8")
+    assert ("Judged differently with nothing else running" in report) == changed and (f"- `{MODULE}:2`: {outcome} alone; beside other workers: " in report) == changed
+
+
+def test_a_file_a_mutants_run_leaves_in_the_copy_is_gone_before_the_next_mutant(tmp_path):
+    """Item M-R12: a fuzz test keeps the input that showed a fault under ``tests/data/fuzz`` (items E20 and E23), where
+    it would judge every later mutant run in that copy: which mutants those are would depend on the workers."""
+    keeps = "tests/unit/test_keeps.py"
+    text = (
+        "from pathlib import Path\n\nfrom jjcad.core.scale import scale\n\nKEPT = Path(__file__).parent / 'kept.txt'\n\n\n"
+        "def test_a_fault_is_kept():\n    if scale(2, 3) != 6:\n        KEPT.write_text('2 3')\n        raise AssertionError\n\n\n"
+        "def test_nothing_kept_faults():\n    assert not KEPT.exists()\n"
+    )
+    base = repo_with_a_change(tmp_path, {MODULE: "def scale(x, k):\n    return k * x\n\n\nNAME = 'scale'\n", keeps: text})
+    result = mutate_lines.run(tmp_path, base, item="X14", tests=[keeps], budget=600, workers=1)
+    assert [(m.line, m.outcome) for m in result.mutants] == [(2, "killed"), (5, "survived")], result.mutants  # no test reads NAME
+
+
+def test_a_worker_that_cannot_run_a_mutant_ends_the_step_and_no_verdicts_are_written(tmp_path):
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, BOTH_TEST: BOTH_TEXT})
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" in args:
+            return mutate_lines.run_pytest(args, cwd, env, timeout)
+        raise OSError("no process could be started")
+
+    with pytest.raises(OSError, match="no process could be started"):
+        mutate_lines.run(tmp_path, base, item="X15", tests=[BOTH_TEST], budget=600, workers=2, runner=runner)
+    assert not (tmp_path / ".gate" / "review").exists()
+
+
+def test_the_workers_a_run_starts_with_are_never_all_of_the_machines_cores(capsys):
+    assert [mutate_lines.default_workers(threads) for threads in (1, 2, 4, 8, 16, 24, 64)] == [1, 1, 1, 3, 7, mutate_lines.WORKERS, mutate_lines.WORKERS]
+    assert all(mutate_lines.default_workers(threads) < threads // 2 for threads in range(4, 64, 2))  # a core has two threads
+    with pytest.raises(SystemExit):
+        mutate_lines.main(["--base", "HEAD", "--workers", "0"])
+    assert "--workers is 1 or more" in capsys.readouterr().err
+
+
+def test_the_report_says_what_the_runs_spent_starting_and_in_tests_and_how_many_tests_ran_on_a_mutant(tmp_path):
+    """Decision 380: for each mutant's run and for the step, the seconds in tests against the rest (starting pytest and
+    importing), and the tests that ran on a mutant until one failed, the least, the middle and the most."""
+    slow = "tests/unit/test_slow.py"
+    text = "import time\n\nfrom jjcad.core.scale import scale\n\n\ndef test_first():\n    time.sleep(0.6)\n\n\ndef test_second():\n    assert scale(2, 3) is not None\n"
+    base = repo_with_a_change(tmp_path, {MODULE: "def scale(x, k):\n    return k * x\n\n\nNAME = 'scale'\n", slow: text})
+    result = mutate_lines.run(tmp_path, base, item="X16", tests=[A_TEST, slow], budget=600, workers=1)
+    product, name = result.mutants
+    assert [(m.line, m.outcome, m.tests, m.ran) for m in (product, name)] == [(2, "killed", 2, 1), (5, "survived", 2, 3)], result.mutants
+    assert product.in_tests is not None and product.in_tests < 0.5 and name.in_tests is not None and 0.6 <= name.in_tests < name.seconds
+    starting, in_tests = product.seconds + name.seconds - product.in_tests - name.in_tests, product.in_tests + name.in_tests
+    words = f"the mutants' runs spent {starting:.0f} s starting pytest and importing and {in_tests:.0f} s in tests (2 run(s) told apart, 0 not)"
+    assert f"{words}; tests that ran on a mutant: 1 the least, 1 the middle, 3 the most; " in result.summary
+    report = (tmp_path / ".gate" / "review" / "X16-mutants.md").read_text(encoding="utf-8")
+    assert f"| 2 | {name.seconds} | {name.in_tests} | 3 | 2 test(s) or file(s) reach the line and pass |" in report
+
+
+def test_a_kill_is_asked_again_of_the_test_that_failed_and_not_of_a_line_of_its_log(tmp_path):
+    """A failed test's captured log has rows that start with ERROR too (``ERROR    jjcad.core.plugins:plugins.py:274 ...``
+    in E12's run): read as a test's name, the kill was asked of a test that is not there and fell back on every test of
+    the mutant, 136 s in place of 2."""
+    noisy = "tests/unit/test_noisy.py"
+    text = (
+        "import logging\n\nfrom jjcad.core.scale import scale, unused\n\n\n"
+        "def test_noisy():\n    logging.getLogger('jjcad').error('could not load it')\n    assert scale(2, 3) == 6 and unused(3) == 2\n\n\n"
+        "def test_quiet():\n    assert scale(2, 3) and unused(3)\n"
+    )
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, noisy: text})
+    runs = []
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" not in args:
+            runs.append((cwd / mutate_lines.LISTING).read_text(encoding="utf-8").split())
+        return mutate_lines.run_pytest(args, cwd, env, timeout)
+
+    result = mutate_lines.run(tmp_path, base, item="X17", tests=[noisy], budget=600, workers=2, runner=runner)
+    assert [m.outcome for m in result.mutants] == ["killed", "killed"], result.mutants
+    assert [len(tests) for tests in runs] == [2, 2, 1, 1] and runs[2:] == [[f"{noisy}::test_noisy"]] * 2

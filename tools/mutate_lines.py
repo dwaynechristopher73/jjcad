@@ -1,6 +1,6 @@
 """Mutation on an item's changed core lines (item M-R9, decisions 330 and 333): the tests shown able to fail.
 
-    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--unreached-tests FILE ...]
+    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--workers N] [--unreached-tests FILE ...]
     python tools/nightly.py --only mutation --lines-since <commit> [--item <id>]      (the same step, by event)
 
 Run by the item routine (``.claude/skills/item-done/SKILL.md``, step 2a) after the full gate and before the reviewer,
@@ -8,16 +8,31 @@ for an item that changed lines under ``jjcad/core``. It takes the lines ``git di
 and on each the first mutant mutmut 2.5.1 makes of it (one mutant a line; mutmut's own mutation rules, through its
 ``Context``, ``list_mutations`` and ``mutate``). The work is done in a throwaway copy of the package and the headless
 tests (``nightly.mutation_copy``; the checkout is never touched): one pytest run maps each line to the tests that run
-it (``tools/line_hits.py``, Python 3.12's ``sys.monitoring``), then each mutant is written into the copy and only the
+it (``tools/line_hits.py``, Python 3.12's ``sys.monitoring``), then each mutant is written into a copy and only the
 tests that reach its line run, stopping at the first failure. A mutant no test reaches survives without a run,
 unless ``--unreached-tests`` names test files for it: the mapping follows the test process alone, so a line that runs
 only in a worker process the tests start (``python -m jjcad --job ...``, item E11) is reached by no test it can see,
 and the named files, the tests that start that worker, judge its mutant instead (method change M24).
 
+Several workers run the mutants at once (item M-R12, decision 371; ``--workers``, 1 for one at a time), and each mutant
+gets the verdict it gets one at a time:
+
+- each worker writes its mutants into a copy of its own (``worker_copies``), so none sees another's mutant, and a file a
+  mutant's run leaves there (an input a fuzz test keeps when it fails) is taken away before the next mutant;
+- a test that depends on time can fail on a loaded machine with no mutant at all, so once the workers have ended, every
+  verdict they gave but a survivor's is judged again with nothing else running (``judge_alone``): a kill stands when the
+  test that failed fails on the mutant by itself; any other verdict, and a kill that did not stand, is what all of the
+  mutant's tests give alone. That is done whatever the time budget, which holds back only mutants not yet started. A
+  mutant judged differently alone is listed at the report's end.
+
+Which tests judge a mutant, the time each run of it is given and the words of a verdict do not depend on the workers.
+The step runs beside no gate and no real-input run.
+
 Each survivor is a finding for the item's reviewer: a test that kills it, or one line saying why the mutant changes
 nothing (an equivalent mutant). The survivors and every other mutant go to ``.gate/review/<item>-mutants.md``, the file
-the reviewer's brief reads first; the summary line is printed for the report. An item that changed no core line runs
-nothing and says so. The step stops at its time budget, the mutants left counted as not run. It fails (exit 1) only
+the reviewer's brief reads first; the summary line is printed for the report, with what the mutants' runs spent
+starting pytest and importing against what they spent in tests, and how many tests ran on a mutant until one failed
+(decision 380). An item that changed no core line runs nothing and says so. The step stops at its time budget, the mutants left counted as not run. It fails (exit 1) only
 when it cannot judge: the tree differs from HEAD under ``jjcad/core``, the tests fail before any mutation, or the copy's
 own package was not the one the tests imported.
 """
@@ -28,12 +43,18 @@ import argparse
 import json
 import os
 import re
+import shutil
+import statistics
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -48,6 +69,11 @@ DEFAULT_BUDGET_S = 1200.0  # item M-R9's budget: over about 5 minutes an item is
 MAP_TIMEOUT_S = 1800.0  # the mapping pass runs every reaching headless test once, under sys.monitoring
 MUTANT_TIMEOUT_S = 300.0  # a mutant that loops forever is a timed-out mutant, not a hung step
 OUTPUT = ".pytest_output.txt"  # the last pytest run's output, in the copy
+HITS = ".line_hits.json"  # the mapping run's result, in the copy
+LISTING = ".mutant_tests.txt"  # the tests of the mutant being run, in the copy
+JUNIT = ".mutant_junit.xml"  # what each test of the mutant's run took, in the copy
+TREES = ("jjcad", "tests", ".gate", "test-output")  # the copy's folders a run may leave a file in, pytest's own apart
+WORKERS = 8  # the workers a run starts with on the RTX PC, where they were measured (item M-R12, STATUS.md)
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 Runner = Callable[[list[str], Path, dict, float], int]  # pytest's arguments, the folder, the environment, the time limit
@@ -68,6 +94,19 @@ class Mutant:
     why: str = ""
     tests: int = 0
     seconds: float = 0.0
+    ran: int = 0  # the tests that ran on it, up to the one that failed
+    in_tests: float | None = None  # of ``seconds``, those spent in tests; None where the run ended before it could say
+    failed: tuple[str, ...] = field(default=(), repr=False)  # the tests the run that killed it names as failed
+    loaded: str = ""  # the verdict it got beside other workers, when that did not stand alone
+
+
+@dataclass
+class Task:
+    """A mutant to run and the tests that judge it; ``named``: the files named for a line the mapping saw no test run."""
+
+    mutant: Mutant
+    tests: list[str]
+    named: bool = False
 
 
 @dataclass
@@ -76,6 +115,13 @@ class Result:
     mutants: list[Mutant]
     report: Path | None
     seconds: float
+
+
+def default_workers(threads: int | None = None) -> int:
+    """The workers a run starts with: ``WORKERS`` or fewer, and never all of the machine's cores (``os.cpu_count`` counts
+    a core's two threads, so the cores are half of it, and one of them is left free)."""
+    threads = threads if threads is not None else (os.cpu_count() or 2)
+    return max(1, min(WORKERS, threads // 2 - 1))
 
 
 def run_pytest(args: list[str], cwd: Path, env: dict, timeout: float) -> int:
@@ -125,7 +171,7 @@ def one_mutant_a_line(path: Path, rel: str, lines: list[int]) -> list[Mutant]:
 def map_lines(copy: Path, files: list[str], tests: list[str], runner: Runner, broken: list[str]) -> dict[tuple[str, int], list[str]]:
     """Each line of ``files`` (in the copy) mapped to the tests that run it, by one pytest run under ``line_hits``; the
     tests that fail there with no mutant go into ``broken`` and reach no line."""
-    out = copy / ".line_hits.json"
+    out = copy / HITS
     env = {**test_env(), line_hits.ENV_FILES: os.pathsep.join(str(copy / f) for f in files), line_hits.ENV_OUT: str(out)}
     code = runner(["-q", "-p", "no:cacheprovider", "--continue-on-collection-errors", "-p", "line_hits", *tests], copy, env, MAP_TIMEOUT_S)
     output = copy / OUTPUT
@@ -133,8 +179,7 @@ def map_lines(copy: Path, files: list[str], tests: list[str], runner: Runner, br
         raise MutateError(f"mutation: the mapping run in the copy ended with pytest exit {code}, so nothing can be judged (the output: {output.as_posix()})")
     # A test that fails in the copy with no mutant (it reads a file the copy does not hold, or a timing test slowed by
     # the mapping) can judge no mutant: it is left out, and named in the report.
-    rows = output.read_text(encoding="utf-8").splitlines() if output.is_file() else []
-    broken.extend(sorted({row.split(" ", 1)[1].split(" - ", 1)[0] for row in rows if row.startswith(("FAILED ", "ERROR "))}))
+    broken.extend(failed_tests(copy))
     if code == 1 and not broken:
         raise MutateError(f"mutation: the mapping run failed with no test named, so nothing can be judged (the output: {output.as_posix()})")
     data = json.loads(out.read_text(encoding="utf-8"))
@@ -167,28 +212,151 @@ def test_env() -> dict[str, str]:
     return {**os.environ, "PYTHONPATH": os.pathsep.join(path), "PYTHONDONTWRITEBYTECODE": "1"}
 
 
+def failed_tests(copy: Path) -> tuple[str, ...]:
+    """What the copy's last run names as failed or as an error (``-rfE``'s rows): a test, or a file not collected. A row
+    that names no file of the copy is a line of a failed test's log (``ERROR    jjcad.core.plugins:plugins.py:274 ...``)."""
+    output = copy / OUTPUT
+    rows = output.read_text(encoding="utf-8").splitlines() if output.is_file() else []
+    names = {row.split(" ", 1)[1].split(" - ", 1)[0] for row in rows if row.startswith(("FAILED ", "ERROR "))}
+    return tuple(sorted(name for name in names if (copy / name.split("::", 1)[0]).is_file()))
+
+
+def files_of(copy: Path) -> set[Path]:
+    return {path for tree in TREES for path in (copy / tree).rglob("*") if path.is_file()}
+
+
+def put_back(copy: Path, files: set[Path]) -> None:
+    """What a run left in the copy's folders beside ``files`` taken away (a file still held by a process that has not
+    ended yet is taken away after the next run)."""
+    for left in files_of(copy) - files:
+        with suppress(OSError):
+            left.unlink()
+
+
+def worker_copies(copy: Path, workers: int) -> list[Path]:
+    """A copy of the tree for each worker: the mapping's, and copies of that one (never of the checkout, which may have
+    been edited since)."""
+    copies = [copy]
+    for number in range(1, workers):
+        copies.append(copy.with_name(f"{copy.name}-w{number}"))
+        shutil.rmtree(copies[-1], ignore_errors=True)
+        shutil.copytree(copy, copies[-1], ignore=shutil.ignore_patterns(".pytest_tmp", "test-output", OUTPUT, HITS, LISTING))
+    return copies
+
+
 def run_mutant(copy: Path, mutant: Mutant, tests: list[str], runner: Runner, timeout: float) -> None:
     """The mutant written into the copy, the tests that reach its line run (``-x``), the file put back."""
     target = copy / mutant.file
     original = target.read_bytes()
-    listing = copy / ".mutant_tests.txt"
+    listing = copy / LISTING
     listing.write_text("\n".join(tests) + "\n", encoding="utf-8")
+    for earlier in (OUTPUT, JUNIT):  # what this run says is never an earlier run's
+        (copy / earlier).unlink(missing_ok=True)
     start = time.perf_counter()
     named = len([t for t in tests if not t.startswith("--")])
     try:
         target.write_text(mutant.source, encoding="utf-8", newline="")
-        code = runner(["-x", "-q", "-p", "no:cacheprovider", f"@{listing}"], copy, test_env(), timeout)
+        code = runner(["-x", "-q", "-p", "no:cacheprovider", f"--junitxml={copy / JUNIT}", f"@{listing}"], copy, test_env(), timeout)
         mutant.outcome, mutant.why = {
             0: ("survived", f"{named} test(s) or file(s) reach the line and pass"),
             1: ("killed", ""),
             2: ("killed", "the tests could not be collected"),
         }.get(code, ("error", f"pytest exit {code}"))
+        mutant.failed = failed_tests(copy) if mutant.outcome == "killed" else ()
     except subprocess.TimeoutExpired:
         mutant.outcome, mutant.why = "timed out", f"past {timeout:g} s"
     finally:
         target.write_bytes(original)
         mutant.seconds = round(time.perf_counter() - start, 1)
         mutant.tests = named
+        mutant.ran, mutant.in_tests = time_in_tests(copy)
+
+
+def time_in_tests(copy: Path) -> tuple[int, float | None]:
+    """How many tests the copy's last run ran and the seconds they took (their set-up and tear-down with them); None for
+    the seconds where the run ended before pytest wrote them (it passed its time, or could not start)."""
+    path = copy / JUNIT
+    if not path.is_file():
+        return 0, None
+    try:
+        cases = [case for case in ElementTree.parse(path).iter("testcase") if case.get("classname")]  # a file not collected has no class
+    except ElementTree.ParseError:  # cut short as it was written
+        return 0, None
+    return len(cases), round(sum(float(case.get("time", "0")) for case in cases), 1)
+
+
+def spent(mutants: list[Mutant]) -> str:
+    """Decision 380's figure: what the mutants' runs spent starting pytest and importing against what they spent in tests,
+    and the tests that ran on a mutant."""
+    runs = [m for m in mutants if m.tests and m.outcome != "not run"]
+    told = [(m.seconds, m.in_tests, m.ran) for m in runs if m.in_tests is not None]
+    if not told:
+        return ""
+    in_tests = sum(seconds for _whole, seconds, _ran in told)
+    starting = max(0.0, sum(whole for whole, _seconds, _ran in told) - in_tests)
+    ran = [count for _whole, _seconds, count in told]
+    return (
+        f"the mutants' runs spent {starting:.0f} s starting pytest and importing and {in_tests:.0f} s in tests "
+        f"({len(told)} run(s) told apart, {len(runs) - len(told)} not); tests that ran on a mutant: "
+        f"{min(ran)} the least, {statistics.median_low(ran)} the middle, {max(ran)} the most; "
+    )
+
+
+def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float, not_run: Callable[[], str]) -> None:
+    """Each task's mutant judged: a worker for each copy, taking the tasks in order; ``not_run`` is asked before each, and
+    its answer, when it has one, is why that mutant is not run. Then, with more than one worker, what they judged is
+    judged again alone (``judge_alone``)."""
+    waiting, lock, stop = iter(tasks), threading.Lock(), threading.Event()
+    files = {copy: files_of(copy) for copy in copies}
+
+    def run_one(copy: Path, mutant: Mutant, tests: list[str]) -> None:
+        run_mutant(copy, mutant, tests, runner, timeout)
+        put_back(copy, files[copy])
+
+    def settle(task: Task) -> None:
+        if task.named and task.mutant.outcome == "survived":
+            task.mutant.why = f"no test reaches the line in the test process, and the {len(task.tests)} file(s) named for such lines pass"
+
+    def work(copy: Path) -> None:
+        while not stop.is_set():
+            with lock:
+                task = next(waiting, None)
+            if task is None:
+                return
+            if why := not_run():
+                task.mutant.why = why
+            else:
+                run_one(copy, task.mutant, task.tests)
+                settle(task)
+
+    with ThreadPoolExecutor(len(copies), thread_name_prefix="mutants") as pool:
+        workers = [pool.submit(work, copy) for copy in copies]
+        try:
+            for worker in as_completed(workers):
+                worker.result()  # a worker's own failure ends the step: it is never lost with its thread
+        finally:
+            stop.set()
+    if len(copies) > 1:
+        for task in tasks:
+            judge_alone(task, lambda mutant, tests: run_one(copies[0], mutant, tests))
+            settle(task)
+
+
+def judge_alone(task: Task, run_alone: Callable[[Mutant, list[str]], None]) -> None:
+    """A verdict given while other workers ran, judged again with nothing else running: a kill stands when the test that
+    failed fails on the mutant by itself; any other verdict but a survivor's is what all its tests give alone."""
+    mutant = task.mutant
+    if mutant.outcome in ("survived", "not run"):
+        return
+    outcome, why, failed = mutant.outcome, mutant.why, mutant.failed
+    if outcome == "killed" and failed:
+        alone = replace(mutant)
+        run_alone(alone, list(failed))
+        if alone.outcome == "killed":
+            return
+    run_alone(mutant, task.tests)
+    if mutant.outcome != outcome:
+        mutant.loaded = ", ".join(part for part in (outcome, why, *failed) if part)
 
 
 def run(
@@ -200,6 +368,7 @@ def run(
     runner: Runner = run_pytest,
     scope: str = SCOPE,
     unreached_tests: list[str] | None = None,
+    workers: int | None = None,
 ) -> Result:
     start = time.perf_counter()
     try:
@@ -214,6 +383,7 @@ def run(
     files = list(lines)
     tests = nightly.mutation_tests(repo, files) if tests is None else tests
     copy = nightly.mutation_copy(repo, f"item-{item}")
+    copied = files_of(copy)
     mutants = [m for f in files for m in one_mutant_a_line(copy / f, f, lines[f])]
     counted = sum(len(v) for v in lines.values())
     broken: list[str] = []
@@ -221,19 +391,23 @@ def run(
         reach = map_lines(copy, files, tests, runner, broken) if mutants and tests else {}
     except subprocess.TimeoutExpired as exc:
         raise MutateError(f"mutation: the mapping run passed its {MAP_TIMEOUT_S:g} s, so nothing can be judged") from exc
+    put_back(copy, copied)
+    tasks: list[Task] = []
     for mutant in mutants:
         hitting = reach.get((mutant.file, mutant.line), [])
         named = not hitting and bool(unreached_tests)  # a line the mapping saw no test run: the files named for such lines
         if named:
             hitting = list(unreached_tests or [])
-        if not hitting:
-            mutant.outcome, mutant.why = "survived", "no test reaches the line"
-        elif time.perf_counter() - start > budget:
-            mutant.why = f"the {budget:g} s budget was spent"
+        if hitting:
+            tasks.append(Task(mutant, hitting, named))
         else:
-            run_mutant(copy, mutant, hitting, runner, MUTANT_TIMEOUT_S)
-            if named and mutant.outcome == "survived":
-                mutant.why = f"no test reaches the line in the test process, and the {len(hitting)} file(s) named for such lines pass"
+            mutant.outcome, mutant.why = "survived", "no test reaches the line"
+    copies = worker_copies(copy, max(1, min(workers if workers is not None else default_workers(), len(tasks))))
+    try:
+        judge(tasks, copies, runner, MUTANT_TIMEOUT_S, lambda: f"the {budget:g} s budget was spent" if time.perf_counter() - start > budget else "")
+    finally:
+        for other in copies[1:]:
+            shutil.rmtree(other, ignore_errors=True)
     seconds = round(time.perf_counter() - start, 1)
     tally = {k: sum(1 for m in mutants if m.outcome == k) for k in ("killed", "survived", "timed out", "error", "not run")}
     report = repo / REVIEW / f"{item}-mutants.md"
@@ -241,7 +415,8 @@ def run(
         f"mutation on {counted} changed line(s) of {len(files)} file(s) under {scope} since {base}: {len(mutants)} mutant(s), one a line "
         f"({counted - len(mutants)} line(s) give none): {tally['killed']} killed, {tally['survived']} survived, {tally['timed out']} timed out, "
         f"{tally['error']} error(s), {tally['not run']} not run; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
-        f"in the copy with no mutant; {seconds} s ({seconds / 60:.1f} min); survivors: {(REVIEW / report.name).as_posix()}"
+        f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}"
+        f"{seconds} s ({seconds / 60:.1f} min); survivors: {(REVIEW / report.name).as_posix()}"
     )
     write_report(report, item, base, summary, mutants, broken)
     return Result(summary, mutants, report, seconds)
@@ -255,15 +430,16 @@ def cell(text: str) -> str:
 def write_report(path: Path, item: str, base: str, summary: str, mutants: list[Mutant], broken: list[str] = ()) -> None:
     order = {"survived": 0, "error": 1, "not run": 2, "timed out": 3, "killed": 4}
     rows = [
-        f"| {m.outcome} | `{m.file}:{m.line}` | `{cell(m.before)}` | `{cell(m.after)}` | {m.tests} | {m.seconds} | {m.why} |"
+        f"| {m.outcome} | `{m.file}:{m.line}` | `{cell(m.before)}` | `{cell(m.after)}` | {m.tests} | {m.seconds} | {'-' if m.in_tests is None else m.in_tests} | {m.ran} | {m.why} |"
         for m in sorted(mutants, key=lambda m: (order[m.outcome], m.file, m.line))
     ]
+    changed = [f"- `{m.file}:{m.line}`: {m.outcome} alone; beside other workers: {m.loaded}" for m in mutants if m.loaded]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"# Mutants of {item}'s changed core lines (since {base})\n\n{summary}\n\n"
         "Each survivor is a finding (item M-R9, decision 330): a test that kills it, or one line saying why the mutant "
         "changes nothing (an equivalent mutant).\n\n"
-        "| Outcome | Place | The line | The mutant | Tests run | Seconds | Why |\n|---|---|---|---|---|---|---|\n"
+        "| Outcome | Place | The line | The mutant | Tests chosen | Seconds | Of them in tests | Tests that ran | Why |\n|---|---|---|---|---|---|---|---|---|\n"
         + "\n".join(rows)
         + "\n"
         + (
@@ -272,7 +448,8 @@ def write_report(path: Path, item: str, base: str, summary: str, mutants: list[M
             + "\n"
             if broken
             else ""
-        ),
+        )
+        + ("\nJudged differently with nothing else running (the load's doing, not the mutant's):\n\n" + "\n".join(changed) + "\n" if changed else ""),
         encoding="utf-8",
     )
 
@@ -286,9 +463,15 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         "--unreached-tests", nargs="*", default=None, metavar="FILE",
         help="test files run against a mutant whose line the mapping saw no test reach (a line run only in a worker process the tests start)",
     )
+    parser.add_argument(
+        "--workers", type=int, default=default_workers(), metavar="N",
+        help="how many mutants run at once, each worker in a copy of its own (default here: %(default)s; 1: one at a time)",
+    )
     args = parser.parse_args(argv)
+    if args.workers < 1:
+        parser.error("--workers is 1 or more")
     try:
-        result = run(repo, args.base, args.item, budget=args.budget, unreached_tests=args.unreached_tests)
+        result = run(repo, args.base, args.item, budget=args.budget, unreached_tests=args.unreached_tests, workers=args.workers)
     except MutateError as exc:
         print(exc)
         return 1
