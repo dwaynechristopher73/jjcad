@@ -57,12 +57,12 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/plugins.py` | 278 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 152 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/query.py` | 93 | The query API's two own answers (Phase 2.5 item E7): a design's summary and a measure. Both only read; the commands ``query.summary`` and ``query.measure`` (the built-in ``query`` plugin) call them, as ``query.snapshot`` and ``query.diff`` call ``jjcad.core.state``. Lengths are millimetres (architecture rule 9), areas square millimetres, volumes cubic millimetres. |
-| `jjcad/core/recovery.py` | 332 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
+| `jjcad/core/recovery.py` | 373 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
 | `jjcad/core/registry.py` | 1176 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/schema.py` | 170 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
 | `jjcad/core/selection.py` | 118 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 835 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 842 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 487 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/check.py` | 280 | What is wrong inside a sketch, in plain words, and the sketch's reach (Phase 2.5 item E25; decisions 358 and 365). |
@@ -138,7 +138,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/preference_ops.py` | 36 | JJ CAD's preferences as a typed operation (Phase 2.5 item E5e; API 1.30). |
 | `jjcad/plugins/shell/preferences_dialog.py` | 203 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
 | `jjcad/plugins/shell/records.py` | 200 | The typed records of the shell plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
-| `jjcad/plugins/shell/recover_documents.py` | 230 | Recover Documents (Phase 2.5 item E13): the recovery copies JJ CAD keeps of designs that were never saved, listed with Open and Delete, as Fusion's File > Recover Documents lists them ("The recovered design opens in a document tab."; "The recovery file is removed from the cache."; https://help.autodesk.com/cloudhelp/ENU/Fusion-Designs/files/ASM-RECOVER-DESIGN.htm). What a copy is, and how long it stays, is ``jjcad.core.recovery``. |
+| `jjcad/plugins/shell/recover_documents.py` | 232 | Recover Documents (Phase 2.5 item E13): the recovery copies JJ CAD keeps of designs that were never saved, listed with Open and Delete, as Fusion's File > Recover Documents lists them ("The recovered design opens in a document tab."; "The recovery file is removed from the cache."; https://help.autodesk.com/cloudhelp/ENU/Fusion-Designs/files/ASM-RECOVER-DESIGN.htm). What a copy is, and how long it stays, is ``jjcad.core.recovery``. |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
 | `jjcad/plugins/shell/timeline.py` | 135 | Timeline strip: one marker per feature, in history order. |
 | `jjcad/plugins/shell/toolbar.py` | 141 | Toolbar: tabs for the active workspace, each tab a row of panels. |
@@ -202,9 +202,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/help_card.py` | 431 | The two-stage tooltip card (Phase 2.5 item E17, decision 239). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 193 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1522 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1523 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
-| `jjcad/ui/recovery_timer.py` | 121 | The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is and whose). |
+| `jjcad/ui/recovery_timer.py` | 122 | The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is and whose). |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
 | `jjcad/ui/state_writer.py` | 79 | Test-only: the state dump kept current in the file ``JJCAD_STATE_DUMP`` names (Phase 2 chunk 6 item T1). |
@@ -217,7 +217,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-186 modules, 60335 lines.
+186 modules, 60387 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

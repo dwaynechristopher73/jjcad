@@ -59,12 +59,14 @@ def execute_delete(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any
 
 
 def delete_at_risk(session: Session, params: dict[str, Any] | None) -> str:
-    """What Delete destroys: the copy named, or nothing when there is none by that name (the run says so)."""
-    wanted = (params or {}).get("copy")
+    """What Delete destroys: the copy named, or nothing when there is none by that name (the run says so). A copy the
+    list does not name at this moment (another JJ CAD holds it) is asked about too."""
+    wanted = str((params or {}).get("copy") or "")
     for copy in recovery.copies():
         if copy.id == wanted:
             return f"the recovery copy of {copy.name} of {when(copy.at)} would be gone, and the changes in it with it"
-    return ""
+    file = recovery.file_of(wanted)
+    return "a recovery copy would be gone, and the changes in it with it" if file is not None and file.exists() else ""
 
 
 delete_at_risk.param = "copy"  # type: ignore[attr-defined]  # the parameter at fault, named in the refusal

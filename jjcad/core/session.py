@@ -20,6 +20,7 @@ Events (passed to subscribers as a string):
 from __future__ import annotations
 
 import contextlib
+import errno
 import inspect
 import logging
 import os
@@ -725,7 +726,7 @@ class Session:
         self._set_document(document, "given")
         self.recovered_from = (copy.id, *copy.came_from)
         self._mark_dirty()
-        self.recovery.opened()
+        self.recovery.opened(copy.file)
         return document
 
     def set_document(self, document: Document) -> Document:
@@ -758,9 +759,15 @@ class Session:
         if target is None:
             raise ValueError("No path to save to")
         standing = self.undo.provisional_steps()
-        self.previous_problem = recovery.keep_previous(target)  # the file as it was, in JJ CAD's own folder (item E13)
+        kept = recovery.keep_previous(target)  # the file as it was, in JJ CAD's own folder (item E13)
         with self.as_saved() as document:
-            saved = fileformat.save(document, target, thumbnail)
+            try:
+                saved = fileformat.save(document, target, thumbnail)
+            except OSError as exc:
+                if exc.errno != errno.ENOSPC or not kept.give_up():
+                    raise
+                saved = fileformat.save(document, target, thumbnail)  # with the room the version just kept took
+        self.previous_problem = kept.problem
         # which provisional steps stood at this save, and the changes so far: a withdraw compares (a step kept or
         # undone since its push is forgotten here)
         self._provisional = {command: self._changes for command in standing}

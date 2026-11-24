@@ -7,6 +7,8 @@ writes only under the test's own folders (``tests/conftest.py``, invariant 7).
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import os
 import re
 import signal
@@ -129,6 +131,9 @@ def test_a_copy_is_the_design_without_its_body_cache_in_jj_cads_own_folder_and_l
     assert copy.parent == Path(os.environ["JJCAD_DATA_DIR"]) / "recovery"
     with zipfile.ZipFile(copy) as zf:
         assert zf.namelist() == ["manifest.json", "history.json"]  # no bodies/Body1.brep and no thumbnail
+        assert "recovery" in json.loads(zf.read("manifest.json"))  # the key a later JJ CAD finds it by
+        history = zf.read("history.json").decode("utf-8")
+    assert history == json.dumps(json.loads(history), sort_keys=True)  # the same design gives the same bytes
     assert fileformat.load(copy).serialize() == session.document.serialize()
     about = fileformat.read_copy(copy)
     assert (about["name"], about["path"], about["from"]) == ("bracket.jjcad", str(target), [])
@@ -158,15 +163,18 @@ def test_a_provisional_steps_feature_is_left_out_of_a_copy_as_a_save_leaves_it_o
     held.withdraw()
 
 
-def test_a_copy_that_cannot_be_written_stops_nothing_and_says_why_and_the_next_write_tries_again(session, monkeypatch):
+def test_a_copy_that_cannot_be_written_stops_nothing_and_says_why_and_the_next_write_tries_again(session, monkeypatch, caplog):
+    assert session.recovery.problem == "" and session.previous_problem == ""
     box(session)
 
     def full(*_args):
-        raise OSError(28, "No space left on device")
+        raise OSError(28, "No space left on device.")
 
     with monkeypatch.context() as fault:
         fault.setattr(fileformat, "write_copy", full)
-        assert session.recovery.write() is None
+        for _ in range(3):  # said in the log once, not at every look of a full disk's afternoon
+            assert session.recovery.write() is None
+    assert [r.getMessage() for r in caplog.records if r.name == "jjcad.core.recovery"] == ["The recovery copy could not be written"]
     assert session.recovery.problem == "The recovery copy could not be written: No space left on device."
     assert session.recovery.file is None and session.dirty
     assert session.recovery.write() is not None and session.recovery.problem == ""
@@ -187,6 +195,27 @@ def test_the_designs_copy_goes_when_it_is_saved_when_another_takes_its_place_and
     session.recovery.write()
     session.recovery.close()
     assert not files(folder)  # the lock file too
+
+
+def test_each_design_of_a_session_has_a_copy_of_its_own_name(session):
+    names = []
+    for _ in range(3):
+        box(session)
+        names.append(session.recovery.write().name)
+        session.new_document()
+    assert [re.search(r"-(\d+)\.jjcad$", name)[1] for name in names] == ["1", "2", "3"], names
+
+
+def test_a_copy_that_cannot_be_taken_away_is_said_in_the_log_and_stays_listed(session, tmp_path, caplog):
+    box(session)
+    copy = session.recovery.write()
+    with open(copy, "rb"):  # another program has it open: Windows does not let it go
+        session.save(tmp_path / "a.jjcad")
+    assert copy.exists() and [r.getMessage() for r in caplog.records if "could not be removed" in r.getMessage()][0].startswith(
+        f"{copy} could not be removed: "
+    )
+    session.recovery.close(keep=True)
+    assert [c.file for c in recovery.copies()] == [copy]
 
 
 def test_a_close_nobody_was_asked_about_keeps_the_copy(session):
@@ -292,6 +321,55 @@ def test_a_copy_opened_and_not_saved_stays_and_the_copy_made_since_goes_with_don
     assert not own.exists() and [c.id for c in recovery.copies()] == [copy.id]  # decision 296
 
 
+def test_an_open_designs_copy_taken_away_from_outside_is_written_again(session, registry):
+    """The review's major 2: the crash's copy stays in the list while the design opened from it is open, so it can be
+    deleted (by the person, or by another JJ CAD that saved it); the design then has no copy and has not changed."""
+    copy = left_copy(registry)
+    session.open_recovered(copy.id)
+    recovery.delete(copy.id)
+    own = session.recovery.write()
+    assert own is not None and [f.params["length"] for f in fileformat.load(own).features] == [40.0, 55.0]
+    own.unlink()
+    assert session.recovery.write() == own and own.exists()
+
+
+def test_a_save_is_done_though_what_it_came_from_cannot_be_looked_for(session, registry, tmp_path, monkeypatch):
+    copy = left_copy(registry)
+    session.open_recovered(copy.id)
+
+    def gone():
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(logging_setup, "recovery_dir", gone)
+        session.save(tmp_path / "a.jjcad")
+    assert not session.dirty and (tmp_path / "a.jjcad").is_file()
+
+
+def test_a_lock_another_jj_cad_only_looks_at_is_not_taken_for_a_running_processs(session, registry, monkeypatch):
+    copy = left_copy(registry)
+    (copy.file.parent / f"{copy.id.rsplit('-', 1)[0]}.lock").write_bytes(b"")  # a crash leaves its lock file, not held
+    real, refused = recovery._take, []
+
+    def take(fd):
+        if len(refused) < 2:  # another launch holds it for the moment it looks
+            refused.append(fd)
+            raise PermissionError(13, "Permission denied")
+        real(fd)
+
+    monkeypatch.setattr(recovery, "_take", take)
+    assert [c.id for c in recovery.copies()] == [copy.id]
+
+
+def test_delete_asks_though_the_list_did_not_name_the_copy_that_moment(session, registry, monkeypatch):
+    copy = left_copy(registry)
+    session.ui = AnsweringWindow(False)
+    with monkeypatch.context() as fault:
+        fault.setattr(recovery, "copies", lambda: [])
+        assert session.execute("recovery.delete", {"copy": copy.id}).error.code == "permission.declined"
+    assert session.ui.asked == ["a recovery copy would be gone, and the changes in it with it"] and copy.file.exists()
+
+
 def test_a_copy_of_a_recovered_design_that_is_saved_takes_the_one_it_came_from_with_it(session, registry, tmp_path):
     older = left_copy(registry)
     second = Session(registry)
@@ -304,6 +382,61 @@ def test_a_copy_of_a_recovered_design_that_is_saved_takes_the_one_it_came_from_w
     assert [f.params["length"] for f in session.document.features] == [40.0, 55.0, 70.0]
     session.save(tmp_path / "both.jjcad")
     assert recovery.copies() == []
+
+
+def test_the_list_passes_over_what_is_not_a_copy_and_a_running_processs_and_lists_the_rest(session, registry, monkeypatch):
+    folder = logging_setup.recovery_dir()
+    dead = [left_copy(registry).file for _ in range(3)]
+    box(session)
+    session.recovery.write()
+    for file, number in zip(dead, (1, 2, 4)):  # names in order: a stray file, a running process's, then the dead ones round a gone one
+        file.rename(folder / f"20991231-235959-9-{number}-1.jjcad")
+    (folder / "00 a note.txt").write_text("not a copy", encoding="utf-8")
+    (folder / "20991231-235959-9-3-1.jjcad").write_bytes(b"gone before it is read")
+    unreadable = folder / "20991231-235959-9-4-1.jjcad"
+    real_running, real_stat, real_read = recovery.running, Path.stat, fileformat.read_copy
+
+    def running(place, instance):
+        if instance.endswith("-9-3"):
+            (place / f"{instance}-1.jjcad").unlink()
+        return real_running(place, instance)
+
+    def stat(path, **kwargs):
+        if path == unreadable:
+            raise PermissionError(13, "Permission denied")
+        return real_stat(path, **kwargs)
+
+    def read_copy(path):
+        if Path(path) == unreadable:
+            raise PermissionError(13, "Permission denied")
+        return real_read(path)
+
+    monkeypatch.setattr(recovery, "running", running)
+    monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(fileformat, "read_copy", read_copy)
+    found = recovery.copies()
+    assert sorted(c.id[-5:] for c in found) == ["9-1-1", "9-2-1", "9-4-1"]
+    last = found[-1]  # one whose date may not be read is listed all the same, as the oldest
+    assert (last.file, last.name, last.path, last.came_from) == (unreadable, unreadable.name, "", ())
+    assert last.problem == f"{unreadable.name} could not be read (Permission denied)"
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        last.name = "another"
+
+
+def test_a_design_saved_under_a_copys_name_is_listed_and_opens_with_no_file_of_its_own(session, registry):
+    copy = left_copy(registry)
+    fileformat.save(fileformat.load(copy.file), copy.file)  # no longer a copy: its manifest names no design
+    (found,) = recovery.copies()
+    assert (found.name, found.path, found.problem) == (copy.file.name, "", "")
+    session.open_recovered(found.id)
+    assert session.document.path is None and session.dirty
+
+
+def test_forgetting_a_copy_that_is_gone_already_is_nothing_to_say(registry, caplog):
+    copy = left_copy(registry)
+    copy.file.unlink()
+    recovery.forget((copy.id,))
+    assert [r for r in caplog.records if r.name == "jjcad.core.recovery"] == []
 
 
 def test_a_copys_list_of_where_it_came_from_takes_away_nothing_but_recovery_copies(registry, tmp_path):
@@ -323,7 +456,7 @@ def test_a_copy_with_a_date_the_clock_does_not_take_is_listed_all_the_same(regis
     assert found.id == copy.id and found.at == ""
 
 
-def test_a_damaged_copy_is_listed_with_why_and_is_refused_when_it_is_opened_and_nothing_changes(session, registry):
+def test_a_damaged_copy_is_listed_with_why_and_is_refused_when_it_is_opened_and_nothing_changes(session, registry, caplog):
     copy = left_copy(registry)
     with zipfile.ZipFile(copy.file, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", b'{"recovery": {"name": "x"}}' * 40)
@@ -332,9 +465,11 @@ def test_a_damaged_copy_is_listed_with_why_and_is_refused_when_it_is_opened_and_
     for damaged in (b"not an archive", bytes(held)):
         copy.file.write_bytes(damaged)
         (found,) = recovery.copies()
-        assert found.problem == f"{copy.file.name} could not be read"
+        assert found.problem == f"{copy.file.name} could not be read" and (found.name, found.path) == (copy.file.name, "")
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", found.at)  # the file's own date
     copy.file.write_bytes(b"not an archive")
     box(session)
+    assert f"The recovery copy {copy.file} could not be read" in [r.getMessage() for r in caplog.records]
     with pytest.raises(fileformat.FileFormatError):
         session.open_recovered(copy.id)
     assert session.title == "Untitled*" and copy.file.exists()
@@ -376,6 +511,19 @@ def test_delete_asks_first_and_a_no_keeps_the_copy(session, registry):
     session.ui = AnsweringWindow(True)
     assert session.execute("recovery.delete", {"copy": copy.id}).value == {"copy": copy.id, "name": "Untitled"}
     assert not copy.file.exists()
+
+
+def test_a_copy_that_cannot_be_deleted_is_said_so_and_one_gone_meanwhile_too(session, registry, monkeypatch):
+    copy = left_copy(registry)
+    session.ui = AnsweringWindow(True)
+    with open(copy.file, "rb"):
+        refused = session.execute("recovery.delete", {"copy": copy.id}).error
+    words = "The recovery copy of Untitled could not be deleted: The process cannot access the file because it is being used by another process."
+    assert (refused.code, refused.message, refused.params) == ("file.format", words, ("copy",)) and copy.file.exists()
+    copy.file.unlink()
+    monkeypatch.setattr(recovery, "find", lambda _id: copy)  # listed a moment ago, gone as it is deleted
+    gone = session.execute("recovery.delete", {"copy": copy.id}).error
+    assert (gone.code, gone.message, gone.params) == ("recovery.gone", "That recovery copy is not kept any more.", ("copy",))
 
 
 @pytest.mark.parametrize("command", ["recovery.open", "recovery.delete"])
@@ -435,9 +583,91 @@ def test_the_last_five_versions_of_a_design_are_kept_and_saving_it_unchanged_pus
         session.save()
     for _ in range(4):
         session.save()
+        assert session.previous_problem == ""  # the same file again: nothing to keep, nothing to say
     kept = [len(fileformat.load(p).features) for p in recovery.previous(target)]
     assert kept == [8, 7, 6, 5, 4]  # the seven boxes' file is there once; the oldest went
     assert recovery.KEEP_PREVIOUS == 5
+
+
+def test_a_version_kept_after_the_clock_went_back_is_the_newest_and_is_not_the_one_pushed_out(session, tmp_path):
+    """The review's major 4: the order is the one they were kept in, whatever the PC's clock said (the autumn's repeated
+    hour, a clock that was ahead and is corrected)."""
+    target = tmp_path / "bracket.jjcad"
+    box(session)
+    session.save(target)
+    for length in range(50, 55):
+        box(session, float(length))
+        session.save()
+    for kept in recovery.previous(target):
+        kept.rename(kept.with_name(re.sub(r"2\d{7}-\d{6}", "29991231-235959", kept.name)))
+    last = target.read_bytes()
+    box(session, 60.0)
+    session.save()
+    assert recovery.previous(target)[0].read_bytes() == last and len(recovery.previous(target)) == 5
+    assert [len(fileformat.load(p).features) for p in recovery.previous(target)] == [6, 5, 4, 3, 2]
+
+
+def test_a_full_disk_while_the_version_is_copied_leaves_no_part_and_the_save_its_room(session, tmp_path, monkeypatch):
+    target = tmp_path / "bracket.jjcad"
+    box(session)
+    session.save(target)
+    box(session, 55.0)
+
+    def full(source, part):
+        part.write(b"as much as went in")
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(recovery.shutil, "copyfileobj", full)
+        session.save()
+    assert files(recovery.previous_folder(target)) == [] and design(target) == session.document.serialize()
+    assert session.previous_problem == "its previous version could not be kept (No space left on device)"
+
+
+def test_a_save_with_no_room_beside_the_version_just_kept_gives_it_up_and_is_tried_once_more(session, tmp_path, monkeypatch):
+    """The review's major 3: the version kept took the room the save needs; the save is what keeps the work."""
+    target = tmp_path / "bracket.jjcad"
+    box(session)
+    session.save(target)
+    box(session, 55.0)
+    real, tries = fileformat.save, []
+
+    def save(*args):
+        tries.append(len(recovery.previous(target)))
+        if len(tries) == 1:
+            raise OSError(28, "No space left on device")
+        return real(*args)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(fileformat, "save", save)
+        session.save()
+    assert tries == [1, 0] and not session.dirty and design(target) == session.document.serialize()
+    assert session.previous_problem == "its previous version could not be kept (the disk is full)"
+    box(session, 60.0)
+    held = target.read_bytes()
+    for error in (OSError(28, "No space left on device"), PermissionError(13, "Permission denied")):
+
+        def refused(*_args, error=error):
+            raise error
+
+        with monkeypatch.context() as fault:
+            fault.setattr(fileformat, "save", refused)
+            with pytest.raises(OSError):
+                session.save()
+        assert session.dirty and target.read_bytes() == held
+
+
+def test_what_a_save_stopped_in_the_middle_left_in_the_backup_goes_with_the_next(session, tmp_path):
+    target = tmp_path / "bracket.jjcad"
+    box(session)
+    session.save(target)
+    box(session, 55.0)
+    session.save()
+    (folder,) = {p.parent for p in recovery.previous(target)}
+    (folder / "20261124-120400-000000 bracket.jjcad.tmp").write_bytes(b"half a file")
+    box(session, 60.0)
+    session.save()
+    assert files(folder, "*.tmp") == [] and len(recovery.previous(target)) == 2
 
 
 def test_two_designs_of_one_name_keep_their_versions_apart_and_save_as_keeps_what_it_writes_over(session, tmp_path):
@@ -454,7 +684,7 @@ def test_two_designs_of_one_name_keep_their_versions_apart_and_save_as_keeps_wha
     assert [p.read_bytes() for p in recovery.previous(one)] == [first] and recovery.previous(other) == []
 
 
-def test_a_version_that_cannot_be_kept_never_stops_the_save_and_the_save_says_so(session, tmp_path, monkeypatch):
+def test_a_version_that_cannot_be_kept_never_stops_the_save_and_the_save_says_so(session, tmp_path, monkeypatch, caplog):
     target = tmp_path / "bracket.jjcad"
     box(session)
     session.save(target)
@@ -468,6 +698,7 @@ def test_a_version_that_cannot_be_kept_never_stops_the_save_and_the_save_says_so
         value = session.execute("file.save", {}).value
     assert value == {"path": str(target), "problem": "its previous version could not be kept (No space left on device)"}
     assert design(target) == session.document.serialize() and not session.dirty
+    assert f"The previous version of {target} could not be kept: [Errno 28] No space left on device" in [r.getMessage() for r in caplog.records]
     box(session, 60.0)
     assert session.execute("file.save", {}).value["problem"] == ""
 
@@ -489,6 +720,7 @@ def test_the_crash_report_names_the_recovery_copy(session, tmp_path):
 
 CRASH = (
     "import ctypes\nfrom tests.unit import test_recovery as t\nfrom jjcad.core import logging_setup\n"
+    "import threading; threading.Thread(target=threading.Event().wait, name='other', daemon=True).start()\n"
     "session = t.child_session()\nlogging_setup.install_native_crash_report()\nt.box(session)\nprint(session.recovery.write(), flush=True)\n{end}\n"
 )
 FAULT = "ctypes.windll.kernel32.SetErrorMode(0x8003); ctypes.c_int.from_address(0).value"  # no Windows error box; a read of address 0
@@ -508,7 +740,9 @@ def test_a_native_crash_leaves_a_report_with_the_traceback_the_design_and_its_re
     assert files(folder) == [report.name] and re.fullmatch(r"crash-\d{8}-\d{6}\.txt", report.name)
     text = report.read_text(encoding="utf-8")
     assert f"recovery copy: {copy}\n" in text and "document: (none)\n" in text and "OCP: " in text
-    assert "Windows fatal exception: access violation" in text and 'File "<string>", line 8 in <module>' in text
+    assert text.startswith(f"JJ CAD crash report {report.stem[len('crash-') :]}\n\njjcad: ") and "document: (none)\n" in text
+    assert "Windows fatal exception: access violation" in text and 'File "<string>", line 9 in <module>' in text
+    assert "in wait\n" in text  # the other thread's traceback too
     assert [str(c.file) for c in recovery.copies()] == [copy]
     assert logging_setup.collect_native_crashes() == []
 
@@ -521,19 +755,38 @@ def test_a_process_that_did_not_crash_leaves_no_report(end):
     assert logging_setup.collect_native_crashes() == [] and files(logging_setup.crashes_dir()) == []
 
 
-def test_a_report_a_running_process_holds_is_left_to_it_and_a_passing_exception_is_no_crash():
+def test_the_report_is_opened_again_after_a_normal_end_and_one_that_cannot_be_opened_is_said_in_the_log(monkeypatch, caplog):
+    program = "from jjcad.core import logging_setup as l; first = l.install_native_crash_report(); l.close_native_crash_report(); print(first.exists(), l.install_native_crash_report().exists())"
+    done = subprocess.run([sys.executable, "-c", program], cwd=str(REPO), capture_output=True, text=True, timeout=120)
+    assert done.stdout.split() == ["False", "True"], done.stderr
+
+    def denied():
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(logging_setup, "_NativeReport", denied)
+    assert logging_setup.install_native_crash_report() is None
+    assert [r.getMessage() for r in caplog.records] == ["No report is kept for a native crash: [Errno 13] Permission denied"]
+
+
+def test_a_report_a_running_process_holds_is_left_to_it_and_a_passing_exception_is_no_crash(caplog):
     folder = logging_setup.crashes_dir()
     held = folder / "native-20261124-120400-1.txt"
     with open(held, "w", encoding="utf-8") as handle:
         handle.write("Windows fatal exception: access violation\n")
         handle.flush()
         assert logging_setup.collect_native_crashes() == [] and held.exists()
-    passing = folder / "native-20261124-120500-2.txt"
+    (folder / "native-0.txt").write_text("Fatal Python error: Aborted\n", encoding="utf-8")  # not a name of ours: left alone
+    passing = folder / "native-20261124-115900-2.txt"
     passing.write_text("Traceback:\nWindows fatal exception: code 0x8001010d\n\nThread 0x1 (most recent call first):\n", encoding="utf-8")
     other = folder / "native-20261124-120400-3.txt"
     other.write_text("Traceback:\nFatal Python error: Aborted\n", encoding="utf-8")
-    kept = logging_setup.collect_native_crashes()
-    assert [p.name for p in kept] == ["crash-20261124-120400.txt", "crash-20261124-120400-2.txt"] and files(folder) == sorted(p.name for p in kept)
+    with open(folder / "native-20261124-120000-4.txt", "w", encoding="utf-8") as handle:  # a running one's, before the two
+        handle.write("Fatal Python error: Aborted\n")
+        handle.flush()
+        kept = logging_setup.collect_native_crashes()
+    assert [p.name for p in kept] == ["crash-20261124-120400.txt", "crash-20261124-120400-2.txt"]
+    assert files(folder) == sorted([*(p.name for p in kept), "native-0.txt", "native-20261124-120000-4.txt"])
+    assert [r.getMessage() for r in caplog.records] == [f"The last run ended in a native crash, report at {p}" for p in kept]
 
 
 # -- the preference, and what could stall -------------------------------------------------------------------------------

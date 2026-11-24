@@ -290,6 +290,11 @@ def guard_input(app_pid: int) -> None:
         _GUARDED["handle"] = handle
 
 
+def guarded() -> bool:
+    """Whether the input guard is on: with it off nothing checks where a key or a click goes."""
+    return bool(_GUARDED)
+
+
 def unguard_input() -> None:
     handle = _GUARDED.get("handle")
     if handle:

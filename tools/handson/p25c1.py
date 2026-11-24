@@ -25,7 +25,7 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, guarded, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import draw_line, press, typed
 from handson.p2c6 import GateRun, canvas_count, clear_steps, dimension_at, earlier_run, merged, new_document, sketch_on_xy
@@ -932,6 +932,18 @@ def files_in(folder: Path, pattern: str) -> list[str]:
     return sorted(p.name for p in folder.glob(pattern)) if folder.is_dir() else []
 
 
+def relaunch(run: Run) -> None:
+    """The run's app ended from outside, and the next launch on its data folder. The guard stays on over both, refusing
+    every input since its app is gone, until just before the new app's own start, whose click on the title bar it
+    would refuse too."""
+    data_dir = run.app.kill()
+    run.app = App([], "recovered", data_dir=data_dir, recovery_minute_s=RECOVERY_MINUTE_S)
+    run._uia = None  # the controls are read from the new app's window
+    run.app.wait_ready()
+    unguard_input()
+    start_input(run.app, RELAUNCH_NOTES)
+
+
 def step_9(run: Run) -> None:
     r = run.begin("9", "S; box; Enter; the app ended from outside; the next launch; Open in the recovery list; Ctrl+S and a name", STEP_TEXT[9])
     folder = run.app.data_dir / "recovery"
@@ -952,14 +964,9 @@ def step_9(run: Run) -> None:
     r.check(design_of(run) == (["Box1"], True) and len(copies) == 1, f"the design holds Box1, unsaved, and its recovery copy is there ({design_of(run)}, {copies})")
     r.check(files_in(folder, "*.tmp") == [] and files_in(run.app.data_dir / "backup", "**/*") == [], "nothing is half written, and no save has kept a previous version")
     before = canvas_count(run, shot, origin, is_model)
-    unguard_input()  # the guarded window goes with the app; the next launch's is guarded by its own start_input
-    data_dir = run.app.kill()
-    r.check(files_in(folder, COPIES) == copies and run.app.proc.poll() is not None, "the app was ended and its copy is left")
-
-    run.app = App([], "recovered", data_dir=data_dir, recovery_minute_s=RECOVERY_MINUTE_S)
-    run._uia = None  # the controls are read from the new app's window
-    run.app.wait_ready()
-    start_input(run.app, RELAUNCH_NOTES)
+    ended = run.app.proc
+    relaunch(run)
+    r.check(files_in(folder, COPIES) == copies and ended.poll() is not None, "the app was ended and its copy is left")
     run.park()
     listed = run.control("recover_list", timeout=5.0)
     if listed is None:
@@ -980,7 +987,7 @@ def step_9(run: Run) -> None:
     drawn = sum(1 for level in crop.getdata() if level > 150)
     r.check(drawn > 60, f"the list's text is drawn ({drawn} light pixels)")
     empty = canvas_count(run, shot, origin, is_model)
-    r.check(empty < before / 4, f"the view holds no box before Open ({empty} model pixels; with the box {before})")
+    r.check(empty < 0.6 * before, f"the view holds no box before Open ({empty} model pixels, the ViewCube's; with the box {before})")
     open_button = run.control("recover_open")
     if open_button is None:
         run.fail(r, "no_open_button", "the list has no Open button")
@@ -999,7 +1006,7 @@ def step_9(run: Run) -> None:
     )
     back = canvas_count(run, shot, origin, is_model)
     r.check(design_of(run) == (["Box1"], True), f"the edit is back, unsaved ({design_of(run)})")
-    r.check(back > before / 2, f"the box is drawn ({back} model pixels; before the app was ended {before})")
+    r.check(back > 0.9 * before, f"the box is drawn ({back} model pixels; before the app was ended {before})")
     r.check(files_in(folder, COPIES) == copies, "the copy is kept until the design is saved (decision 296)")
     r.check(run.control("recover_list", timeout=0.5) is None, "the list closed as the design opened")
     place = run.app.data_dir / "designs"
@@ -1437,6 +1444,8 @@ def main(argv: list[str] | None = None) -> int:
                         r = run.current if run.current is not None and run.current.step == str(number) else run.begin(str(number), "", STEP_TEXT[number])
                         r.end_views()
                         r.check(False, f"the step could not be completed by the script: {exc!r} ({traceback.format_exc(limit=3).splitlines()[-3].strip()})")
+                        if not guarded():  # step 9's next launch did not start: no key goes to whatever is in front
+                            raise RuntimeError(f"step {number}: {exc}") from exc
                         pyautogui.press("esc")
             finally:
                 run.app.close()  # step 9's is its second launch's

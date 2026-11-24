@@ -123,6 +123,10 @@ class Scripts:
             def read(self) -> dict:
                 return {}
 
+            def kill(self) -> Path:
+                scripts.events.append(("kill", self.tag, driver._GUARDED.get("pid")))
+                return self.data_dir
+
             def close(self) -> None:
                 scripts.events.append(("close", self.tag, driver._GUARDED.get("pid")))
 
@@ -1216,3 +1220,35 @@ def test_p2c5_s_finalized_report_shows_an_unread_view_that_matches_its_golden_as
     assert "Screenshots: 2: 1 PASS, 0 FAIL, 1 not read" in text
     unread = text.split("## Screenshots with no reading", 1)[1].split("##", 1)[0]
     assert "b.png" in unread and "a.png" not in unread, unread
+
+
+@pytest.mark.parametrize("fault", ["", "recovered", "start"], ids=["the relaunch works", "the second app never ready", "its start refused"])
+def test_the_relaunch_after_a_killed_app_sends_nothing_with_the_guard_off(scripts, monkeypatch, fault):
+    """Item E13's step 9 (its review's blocker): the guard stays on over the kill and the next launch, until the new
+    app's own start; where that launch or start fails, no key goes to whatever is in front, and every app is closed."""
+    module, driver = scripts.modules["p25c1"], scripts.driver
+    monkeypatch.setattr(module, "SAMPLE_STEPS", {9: module.relaunch})
+    scripts.never_ready = fault if fault == "recovered" else ""
+    if fault == "start":
+        real, starts = module.start_input, []
+
+        def start_input(app, notes):
+            starts.append(app.tag)
+            if len(starts) == 2:
+                raise RuntimeError("Windows gave no process list")
+            return real(app, notes)
+
+        monkeypatch.setattr(module, "start_input", start_input)
+    module.main(["--steps", "9"])
+    assert all(scripts.sent_guarded), (scripts.sent, scripts.sent_guarded)
+    killed = [e for e in scripts.events if e[0] == "kill"]
+    assert killed == [("kill", "recovery", APP_PID)] and scripts.opened == [None, APP_PID]  # the second launch is inside the first's guard
+    assert [e[1] for e in scripts.events if e[0] == "close"] == ["recovered"] and driver._GUARDED == {}
+    if fault == "start":
+        assert "STOPPED: " in json.dumps(json.loads((module.OUT_DIR / "summary.json").read_text(encoding="utf-8")))
+
+
+def test_no_app_is_launched_on_a_folder_a_launch_did_not_make(scripts, tmp_path):
+    for folder in (tmp_path, Path.home(), tmp_path / "jjcad_handson_x"):
+        with pytest.raises(RuntimeError, match="not a data folder a hands-on launch made"):
+            scripts.driver.App([], "recovered", data_dir=folder)

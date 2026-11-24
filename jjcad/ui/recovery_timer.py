@@ -36,6 +36,7 @@ log = logging.getLogger(__name__)
 
 LOOK_MS = 1000  # how often it looks, while something is unsaved
 MINUTE_S = 60.0  # the preference's unit; the tests and the hands-on check shorten it
+RETRY_S = 30.0  # a copy that could not be written is tried again after this, not after the whole interval
 PROBLEM_MS = 8000  # how long "could not be written" stays in the status bar
 OFFER_COMMAND = "file.recover"
 
@@ -93,8 +94,8 @@ class RecoveryTimer(QObject):
         if time.monotonic() - self._since < self.interval_s or self.waits():
             return
         self.session.recovery.write()
-        self._since = time.monotonic()
         problem, self._problem = self._problem, self.session.recovery.problem
+        self._since = time.monotonic() - (max(0.0, self.interval_s - RETRY_S) if self._problem else 0.0)
         if self._problem and self._problem != problem:
             self.window.statusBar().showMessage(self._problem, PROBLEM_MS)
 

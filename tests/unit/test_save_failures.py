@@ -109,7 +109,7 @@ def arm(step: str, act, patch) -> None:
 
 
 def fail():
-    raise OSError(28, "No space left on device")
+    raise OSError(5, "Input/output error")  # a lost drive; a full disk gives up the version just kept and is tried again (test_recovery.py)
 
 
 def beside(path: Path) -> list[str]:
@@ -141,7 +141,7 @@ def test_a_save_that_fails_at_any_step_leaves_the_old_file_whole(registry, tmp_p
     session.dirty = True
     with monkeypatch.context() as fault:  # its own patcher: undoing the shared one would also take the test's app data folder away
         arm(step, fail, lambda owner, name, value: fault.setattr(owner, name, value, raising=False))
-        with pytest.raises(OSError, match="No space left"):
+        with pytest.raises(OSError, match="Input/output error"):
             session.save(target)
     assert target.read_bytes() == old, f"a save that failed at '{step}' changed the design file on disk"
     assert fileformat.load(target).serialize() == the_old(registry).serialize(), (
@@ -169,7 +169,7 @@ def test_a_recovery_copy_that_fails_at_any_step_leaves_the_earlier_copy_whole_an
     with monkeypatch.context() as fault:
         arm(step, fail, lambda owner, name, value: fault.setattr(owner, name, value, raising=False))
         assert session.recovery.write() is None
-    assert session.recovery.problem == "The recovery copy could not be written: No space left on device." and session.dirty
+    assert session.recovery.problem == "The recovery copy could not be written: Input/output error." and session.dirty
     assert copy.read_bytes() == old, f"a copy that failed at '{step}' changed the earlier copy"
     assert beside(copy) == [copy.name, f"{copy.name[: copy.name.rindex('-')]}.lock"]  # nothing left of the failed write
     assert session.recovery.write() == copy and fileformat.load(copy).parameters["L"]["value"] == 55.0  # and the next write makes it

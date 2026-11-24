@@ -1491,8 +1491,9 @@ class MainWindow(QMainWindow):
 
     def may_close(self) -> bool:
         """Ask every registered close check (the unsaved-changes prompt)."""
-        self._close_unasked = False
-        for spec in self.registry.close_checks():
+        checks = self.registry.close_checks()
+        self._close_unasked = not checks  # with no question there is (the shell did not load) nobody is asked
+        for spec in checks:
             try:
                 if not spec.callback(self.session):
                     return False

@@ -14,6 +14,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -113,7 +114,10 @@ def listed(window, qtbot):
 # -- a killed app -------------------------------------------------------------------------------------------------------
 def test_a_killed_apps_edit_is_offered_at_the_next_launch_and_open_gives_it_back(window, canvas, session, qtbot, tmp_path, monkeypatch):
     proc = subprocess.Popen([sys.executable, str(SCRIPT)], env=dict(os.environ), stdout=subprocess.PIPE, text=True, cwd=SCRIPT.parents[2])
+    watchdog = threading.Timer(120, proc.kill)  # a fault inside the launch shows a box nobody answers: fail, not hang
+    watchdog.start()
     line = proc.stdout.readline()
+    watchdog.cancel()
     assert line, f"the app ended before its copy was written (exit code {proc.wait(30)})"
     result = json.loads(line)
     os.kill(result["pid"], signal.SIGTERM)  # TerminateProcess: no close, no question, nothing saved
@@ -230,6 +234,54 @@ def test_a_held_mouse_button_and_an_open_box_are_waited_for(timer, window, canva
     qtbot.waitUntil(lambda: len(fileformat.load(copy).features) == 2, timeout=3000)
 
 
+def test_an_open_transaction_is_waited_for(timer, session, qtbot):
+    add_box(session)
+    qtbot.waitUntil(lambda: session.recovery.file is not None, timeout=3000)
+    copy = session.recovery.file
+    with session.transaction("Two boxes"):
+        add_box(session, "Box2", (15, 15, 15))  # half of the step: the timer runs, its interval passed
+        QTest.qWait(400)
+        assert len(fileformat.load(copy).features) == 1
+        add_box(session, "Box3", (5, 5, 5))
+    qtbot.waitUntil(lambda: len(fileformat.load(copy).features) == 3, timeout=3000)
+
+
+def test_a_copy_that_cannot_be_written_is_said_on_the_status_bar_and_tried_again_soon(timer, window, session, qtbot, monkeypatch):
+    timer.minute_s = 60.0
+    monkeypatch.setattr(recovery_timer, "RETRY_S", 0.2)
+    tries: list[int] = []
+
+    def full(*_args):
+        tries.append(1)
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(fileformat, "write_copy", full)
+        add_box(session)
+        timer._since -= 301.0  # the five minutes have passed
+        bar = window.statusBar()
+        qtbot.waitUntil(lambda: bar.currentMessage() == "The recovery copy could not be written: No space left on device.", timeout=3000)
+        assert ink(window, bar) > 300  # drawn on the bar
+        qtbot.waitUntil(lambda: len(tries) >= 2, timeout=3000)  # not five minutes later
+    qtbot.waitUntil(lambda: session.recovery.file is not None, timeout=3000)
+
+
+def test_a_save_that_could_not_keep_the_previous_version_says_so_on_the_status_bar(window, canvas, session, qtbot, tmp_path, monkeypatch):
+    add_box(session)
+    session.save(tmp_path / "bracket.jjcad")
+    add_box(session, "Box2", (15, 15, 15))
+
+    def full():
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(logging_setup, "backup_dir", full)
+    QTest.keyClick(window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    bar = window.statusBar()
+    words = "Saved bracket.jjcad; its previous version could not be kept (No space left on device)"
+    qtbot.waitUntil(lambda: bar.currentMessage() == words, timeout=3000)
+    assert ink(window, bar) > 300 and not session.dirty
+
+
 # -- what becomes of a copy ---------------------------------------------------------------------------------------------
 def test_dont_save_takes_the_designs_own_copy_and_a_crashs_copy_survives_the_close(timer, window, session, qtbot):
     crashed = left_copy(session)
@@ -257,6 +309,15 @@ def test_a_close_whose_question_failed_keeps_the_copy(timer, window, session, qt
     real = session.registry.close_checks()
     monkeypatch.setattr(session.registry, "close_checks", lambda: [dataclasses.replace(spec, callback=broken) for spec in real])
     assert window.close() and own.exists() and [c.file for c in recovery.copies()] == [own]
+    discard_changes(window)
+
+
+def test_a_close_with_no_question_to_ask_keeps_the_copy(timer, window, session, qtbot, monkeypatch):
+    add_box(session)
+    qtbot.waitUntil(lambda: session.recovery.file is not None, timeout=3000)
+    own = session.recovery.file
+    monkeypatch.setattr(session.registry, "close_checks", lambda: [])  # a JJ CAD whose shell did not load
+    assert window.close() and own.exists()
     discard_changes(window)
 
 

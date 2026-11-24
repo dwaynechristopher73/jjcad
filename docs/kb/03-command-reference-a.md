@@ -115,7 +115,7 @@ What they do, with the evidence:
 
 #### Recover Documents (`file.recover`)
 
-- Category File; owner `shell`; callback `recover_documents` (`jjcad/plugins/shell/recover_documents.py:85`).
+- Category File; owner `shell`; callback `recover_documents` (`jjcad/plugins/shell/recover_documents.py:87`).
 - Reached from: App bar > File: the Save button's menu; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: Open or delete the recovery copies of designs whose last changes were not saved
@@ -171,7 +171,7 @@ What they do, with the evidence:
 
 #### Delete Recovery Copy (`recovery.delete`)
 
-- Category File; owner `shell`; callback `delete_copy` (`jjcad/plugins/shell/recover_documents.py:81`).
+- Category File; owner `shell`; callback `delete_copy` (`jjcad/plugins/shell/recover_documents.py:83`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: Recover Documents > Delete; it asks first (Confirm row U126)
@@ -179,7 +179,7 @@ What they do, with the evidence:
 
 #### List Recovery Copies (`recovery.list`)
 
-- Category File; owner `shell`; callback `list_copies` (`jjcad/plugins/shell/recover_documents.py:73`).
+- Category File; owner `shell`; callback `list_copies` (`jjcad/plugins/shell/recover_documents.py:75`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: none: the recovery copies as data (Phase 2.5 item E13); in the window, Recover Documents
@@ -187,7 +187,7 @@ What they do, with the evidence:
 
 #### Open Recovery Copy (`recovery.open`)
 
-- Category File; owner `shell`; callback `open_copy` (`jjcad/plugins/shell/recover_documents.py:77`).
+- Category File; owner `shell`; callback `open_copy` (`jjcad/plugins/shell/recover_documents.py:79`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: Recover Documents > Open

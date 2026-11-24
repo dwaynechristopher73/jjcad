@@ -18,9 +18,10 @@ the timer made of the design since (S181).
 a copy first holds a file of its own name open with a lock on it (``<instance>.lock``), which Windows releases however
 the process ends; a copy whose lock is held is a running JJ CAD's and is not listed (``copies``).
 
-**Previous versions.** ``<data folder>/backup/<name>-<key>/<name> <stamp>.jjcad``: each save keeps the file as it was
-before it (``keep_previous``), the last ``KEEP_PREVIOUS`` of each design file. A previous version that cannot be kept
-(a full disk) never stops the save, which is what keeps the work; the reason is said beside "Saved".
+**Previous versions.** ``<data folder>/backup/<name>-<key>/<number> <stamp> <name>.jjcad``: each save keeps the file as
+it was before it (``keep_previous``), the last ``KEEP_PREVIOUS`` of each design file by their number, which the PC's
+clock has no part in. A previous version that cannot be kept (a full disk) never stops the save, which is what keeps
+the work: one that took the room the save then lacks is given up (``Kept.give_up``). The reason is said beside "Saved".
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import weakref
 from dataclasses import dataclass
 from datetime import datetime
@@ -55,7 +57,9 @@ _INSTANCE = r"\d{8}-\d{6}-\d+-\d+"  # a process's stamp, its id and a number of 
 _COPY = re.compile(rf"^({_INSTANCE})-\d+{re.escape(fileformat.FILE_EXTENSION)}$")
 _PART = re.compile(rf"^({_INSTANCE})-\d+{re.escape(fileformat.FILE_EXTENSION)}\.tmp$")  # a write cut short
 _LOCK = re.compile(rf"^({_INSTANCE})\.lock$")
+_VERSION = re.compile(rf"^(\d{{6}}) .*{re.escape(fileformat.FILE_EXTENSION)}$")
 _numbers = itertools.count(1)
+LOOKS, LOOK_S = 3, 0.02  # another launch looking at the same lock holds it for a moment; a running process holds it on
 
 
 if sys.platform == "win32":
@@ -98,9 +102,13 @@ def running(folder: Path, instance: str) -> bool:
     except OSError:
         return True
     try:
-        _take(fd)
-        return False
-    except OSError:
+        for look in range(LOOKS):
+            try:
+                _take(fd)
+                return False
+            except OSError:
+                if look + 1 < LOOKS:
+                    time.sleep(LOOK_S)
         return True
     finally:
         os.close(fd)  # the lock just taken goes with it
@@ -164,6 +172,13 @@ def find(copy_id: str) -> Copy:
     raise coded(ValueError(GONE), "recovery.gone", params=("copy",))
 
 
+def file_of(copy_id: str) -> Path | None:
+    """The file a copy of that id has, or would have; None for text that is no copy's id, which is never a way out of
+    the folder (an id is read from a copy's manifest too)."""
+    name = f"{copy_id}{fileformat.FILE_EXTENSION}"
+    return logging_setup.recovery_dir() / name if _COPY.match(name) else None
+
+
 def delete(copy_id: str) -> Copy:
     """Take a copy away for good (File > Recover Documents' Delete, which asks first)."""
     copy = find(copy_id)
@@ -178,13 +193,14 @@ def delete(copy_id: str) -> Copy:
 
 def forget(copy_ids: tuple[str, ...]) -> None:
     """The copies a design just saved had been opened from: the design is in its file now."""
-    if not copy_ids:
-        return
-    folder = logging_setup.recovery_dir()
     for copy_id in copy_ids:
-        name = f"{copy_id}{fileformat.FILE_EXTENSION}"
-        if _COPY.match(name):  # a name read from a copy's manifest is never a way out of the folder
-            _remove(folder / name)
+        try:
+            file = file_of(copy_id)
+        except OSError as exc:  # the folder itself: the design is saved all the same
+            log.warning("The recovery copy %s could not be looked for: %s", copy_id, exc)
+            continue
+        if file is not None:
+            _remove(file)
 
 
 def _remove(file: Path) -> None:
@@ -211,7 +227,8 @@ class Recovery:
         self._session = weakref.ref(session)  # the session holds this
         self.file: Path | None = None  # the open design's copy
         self.problem = ""  # why the last write did not make one; "" once one does
-        self._at: int | None = None  # the session's count of changes the copy (or the copy it was opened from) holds
+        self._at: int | None = None  # the session's count of changes that ``_holder`` holds
+        self._holder: Path | None = None  # the copy that holds the open design: its own, or the one it was opened from
         self._design = 0  # how many designs of this session have had a copy
         self._folder: Path | None = None
         self._instance = ""
@@ -221,8 +238,10 @@ class Recovery:
         """Write the open design's copy, when it has unsaved changes the copy does not hold; None when there was
         nothing to write or it could not be written (``problem`` says why: it never stops the work)."""
         session = self._session()
-        if session is None or not session.dirty or not session.can_save or self._at == session.changes:
+        if session is None or not session.dirty or not session.can_save:
             return None
+        if self._at == session.changes and self._holder is not None and self._holder.exists():
+            return None  # unchanged, and its copy is still there: one deleted from the list is written again
         try:
             folder = self._claim()
             file = self.file or folder / f"{self._instance}-{self._design + 1}{fileformat.FILE_EXTENSION}"
@@ -243,7 +262,7 @@ class Recovery:
             return None
         if self.file is None:
             self._design += 1
-        self.file, self._at, self.problem = file, session.changes, ""
+        self.file, self._holder, self._at, self.problem = file, file, session.changes, ""
         logging_setup.note_recovery(str(file))
         return file
 
@@ -254,12 +273,13 @@ class Recovery:
             _remove(self.file)
             self.file = None
             logging_setup.note_recovery(None)
-        self._at = None
+        self._holder = self._at = None
 
-    def opened(self) -> None:
-        """The open design was just opened from a copy, which holds it as it is: the next write waits for a change."""
+    def opened(self, file: Path) -> None:
+        """The open design was just opened from the copy ``file``, which holds it as it is: the next write waits for a
+        change, as long as that copy is there."""
         session = self._session()
-        self._at = session.changes if session is not None else None
+        self._holder, self._at = file, session.changes if session is not None else None
 
     def close(self, keep: bool = False) -> None:
         """The window closes: the design's copy goes (its changes were saved or the person chose Don't Save), unless
@@ -297,25 +317,44 @@ def previous_folder(target: str | os.PathLike[str]) -> Path:
 
 
 def previous(target: str | os.PathLike[str]) -> list[Path]:
-    """The previous versions kept of ``target``, the newest first."""
+    """The previous versions kept of ``target``, the last kept first."""
     folder = previous_folder(target)
-    return sorted((p for p in folder.glob(f"*{fileformat.FILE_EXTENSION}") if p.is_file()), key=lambda p: p.name, reverse=True) if folder.is_dir() else []
+    found = [(int(match[1]), p) for p in folder.iterdir() if (match := _VERSION.match(p.name))] if folder.is_dir() else []
+    return [p for _number, p in sorted(found, key=lambda pair: pair[0], reverse=True)]
 
 
-def keep_previous(target: str | os.PathLike[str]) -> str:
+@dataclass
+class Kept:
+    """What ``keep_previous`` did: the version's ``file`` (None when none was kept by this call), and ``problem``, why one
+    could not be kept, or ""."""
+
+    file: Path | None = None
+    problem: str = ""
+
+    def give_up(self) -> bool:
+        """The version just kept goes, for the room the save needs; False when there is none to give up."""
+        if self.file is None:
+            return False
+        _remove(self.file)
+        self.file, self.problem = None, "its previous version could not be kept (the disk is full)"
+        return True
+
+
+def keep_previous(target: str | os.PathLike[str]) -> Kept:
     """Keep the file a save is about to write over, as it is, the oldest past ``KEEP_PREVIOUS`` going; a file that is
-    the same as the newest kept already is not kept twice, so saving again and again never pushes out what differs.
-    Answers "" or why it could not be kept."""
-    path = Path(target)
+    the same as the last kept already is not kept twice, so saving again and again never pushes out what differs. It
+    never raises: a save is not stopped for it."""
+    path, part = Path(target), None
     try:
         if not path.is_file():
-            return ""  # nothing is written over
+            return Kept()  # nothing is written over
         kept = previous(path)
         if kept and filecmp.cmp(path, kept[0], shallow=False):
-            return ""
+            return Kept()
         folder = previous_folder(path)
         folder.mkdir(parents=True, exist_ok=True)
-        place = folder / f"{datetime.now():%Y%m%d-%H%M%S-%f} {path.stem[:60].rstrip(' .')}{fileformat.FILE_EXTENSION}"
+        number = int(kept[0].name[:6]) + 1 if kept else 1
+        place = folder / f"{number:06d} {datetime.now():%Y%m%d-%H%M%S} {path.stem[:60].rstrip(' .')}{fileformat.FILE_EXTENSION}"
         for left in folder.glob("*.tmp"):  # what a process stopped in the middle of this left
             _remove(left)
         part = place.with_name(place.name + ".tmp")
@@ -328,5 +367,7 @@ def keep_previous(target: str | os.PathLike[str]) -> str:
             _remove(old)
     except OSError as exc:
         log.warning("The previous version of %s could not be kept: %s", path, exc)
-        return f"its previous version could not be kept ({exc.strerror or exc})"
-    return ""
+        if part is not None:
+            _remove(part)  # what it took of a full disk is the save's
+        return Kept(None, f"its previous version could not be kept ({exc.strerror or exc})")
+    return Kept(place)
