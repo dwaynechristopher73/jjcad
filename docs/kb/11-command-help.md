@@ -12,7 +12,7 @@ Back to [INDEX.md](INDEX.md). One entry per registered command, written by `pyth
 
 Opens Preferences: the settings JJ CAD keeps between starts.
 
-Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in and the tooltips. Apply keeps the dialog open; OK keeps the settings and closes it.
+Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in, the tooltips and how often a recovery copy of unsaved work is written. Apply keeps the dialog open; OK keeps the settings and closes it.
 
 - In Fusion: Preferences.
 - Also found as: settings, options.
@@ -137,6 +137,17 @@ Use it to go on with a saved design or to bring in a model from another program.
 
 - In Fusion: Open.
 - Also found as: load, import.
+
+<a id="cmd-file-recover"></a>
+
+### Recover Documents (`file.recover`)
+
+Lists the recovery copies of designs whose last changes were not saved.
+
+Use it after JJ CAD or the PC stopped with unsaved work: Open brings a copy back and Save makes it the design; Delete takes one away for good. A copy is kept until you do one or the other.
+
+- In Fusion: Recover Documents.
+- Also found as: recovery, autosave, backup, crash, restore.
 
 <a id="cmd-file-save"></a>
 
@@ -313,6 +324,39 @@ Use it first from a script or an AI assistant to see what the design holds. It i
 
 - In Fusion: none (a JJ CAD addition).
 - Also found as: inspect design, overview.
+
+<a id="cmd-recovery-delete"></a>
+
+### Delete Recovery Copy (`recovery.delete`)
+
+Deletes a recovery copy for good.
+
+Use it through Recover Documents' Delete, which asks first. The changes in the copy are gone with it.
+
+- In Fusion: Recover Documents.
+- Also found as: recovery, discard.
+
+<a id="cmd-recovery-list"></a>
+
+### List Recovery Copies (`recovery.list`)
+
+Lists the recovery copies JJ CAD keeps, as data.
+
+Use it from a script or an AI assistant to see which designs have unsaved work that can be brought back. A copy a running JJ CAD is still writing is not listed.
+
+- In Fusion: Recover Documents.
+- Also found as: recovery, autosave.
+
+<a id="cmd-recovery-open"></a>
+
+### Open Recovery Copy (`recovery.open`)
+
+Opens a recovery copy as the open design, unsaved.
+
+Use it through Recover Documents' Open. The copy is kept until the design is saved.
+
+- In Fusion: Recover Documents.
+- Also found as: recovery, restore.
 
 <a id="cmd-select-clear"></a>
 

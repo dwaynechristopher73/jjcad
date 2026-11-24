@@ -706,6 +706,14 @@ def hide_text_caret(app: QApplication) -> None:
         app.setStyle(_NoCaretStyle())
 
 
+def shorten_recovery(window) -> None:
+    """``JJCAD_HANDSON_RECOVERY_MINUTE_S`` (with ``JJCAD_HANDSON_RECTS``): the seconds a minute of the recovery timer
+    takes in this launch (item E13's hands-on step, whose copy is not waited five minutes for)."""
+    seconds = os.environ.get("JJCAD_HANDSON_RECOVERY_MINUTE_S")
+    if os.environ.get(ENV_VAR) and seconds:
+        window.recovery_timer.minute_s = float(seconds)
+
+
 def install(window) -> HandsOnProbe | None:
     """Start the probe when ``JJCAD_HANDSON_RECTS`` is set; else nothing."""
     path = os.environ.get(ENV_VAR)

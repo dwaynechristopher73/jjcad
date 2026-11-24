@@ -260,6 +260,8 @@ GROUPS: dict[str, tuple[int, str]] = {
 }
 SAVE = "Save"  # the label of the record's line for a save made outside execute (Session.save)
 OPEN = "file.open"  # the line that opened (or imported) a design is that design's first
+RECOVER = "recovery.open"  # as is the line that opened a recovery copy, whose design begins unsaved (item E13)
+RECOVERY_DELETE = "recovery.delete"  # takes a recovery copy away: nothing of a design, and nothing a replay may do again
 
 
 def _changed_nothing(changed: Any) -> bool:
@@ -278,11 +280,17 @@ def _writes_a_file(line: dict[str, Any], registry: Any) -> bool:
     return isinstance(command, str) and registry.has_command(command) and registry.command(command).permission == "external"
 
 
+def _deletes_a_copy(line: dict[str, Any]) -> bool:
+    """A line that deleted a recovery copy and changed no design, which a replay passes over (item E13)."""
+    return "journal" not in line and line.get("ok") is not False and line.get("command") == RECOVERY_DELETE and _changed_nothing(line.get("changed"))
+
+
 def _judge(session: Any, mark: Mark | None) -> str:
     if mark is None or not isinstance(session, Session):
         return "no session"
     lines = session.journal.lines()
     steps = lines  # the test began another design: that design's whole record, its header first
+    recovered = False
     if session.journal.design == mark.design:
         steps = [line for line in lines if "journal" not in line and line.get("seq", 0) > mark.seq]
     else:
@@ -290,8 +298,11 @@ def _judge(session: Any, mark: Mark | None) -> str:
         if start is not None and start.how in ("open", "import"):
             # Open's own line, the design's first: the replay starts from the design it opened
             steps = [line for line in steps if not (line.get("seq") == 1 and line.get("command") == OPEN)]
+        elif start is not None and start.how == "given":
+            recovered = any(line.get("seq") == 1 and line.get("command") == RECOVER for line in steps)
+            steps = [line for line in steps if not (line.get("seq") == 1 and line.get("command") == RECOVER)]
     written = [line for line in steps if _writes_a_file(line, session.registry)]
-    steps = [line for line in steps if not any(line is wrote for wrote in written)]
+    steps = [line for line in steps if not any(line is wrote for wrote in written) and not _deletes_a_copy(line)]
     why = journal_module.why_not(steps, session.registry)
     if why == "file":  # the command, in the run's report: the group's reason does not name it
         mark.detail = next(
@@ -311,6 +322,7 @@ def _judge(session: Any, mark: Mark | None) -> str:
     replica = _replica(session, mark, lines)
     if replica is None:
         return "start"
+    replica.dirty = replica.dirty or recovered
     try:
         journal_module.replay(replica, steps)
     except journal_module.JournalError as exc:

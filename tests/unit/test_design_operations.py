@@ -255,11 +255,11 @@ def test_new_open_save_and_save_as_run_with_no_window(session, tmp_path):
     assert not no_file.ok and no_file.error.code == "file.no_path" and [fix.command for fix in no_file.error.fixes] == ["file.save_as"]
     refused = session.execute("file.new", {})
     assert not refused.ok and refused.error.code == "permission.needs_person", "unsaved changes, and nobody at the window"
-    assert ok(session.execute("file.save_as", {"path": str(tmp_path / "part")})) == {"path": str(tmp_path / "part.jjcad")}
+    assert ok(session.execute("file.save_as", {"path": str(tmp_path / "part")})) == {"path": str(tmp_path / "part.jjcad"), "problem": ""}
     assert session.document.path == str(tmp_path / "part.jjcad") and not session.dirty
     assert load(tmp_path / "part.jjcad").parameters["w"]["expr"] == "12 mm"
     ok(session.execute("parameters.set", {"name": "w", "expression": "14 mm"}))
-    assert ok(session.execute("file.save", {})) == {"path": str(tmp_path / "part.jjcad")}
+    assert ok(session.execute("file.save", {})) == {"path": str(tmp_path / "part.jjcad"), "problem": ""}
     save(Document(), tmp_path / "other.jjcad")
     over = session.execute("file.save_as", {"path": str(tmp_path / "other")})
     assert not over.ok and over.error.code == "permission.needs_person" and over.error.params == ("path",)

@@ -31,7 +31,7 @@ What they do, with the evidence:
 <!-- kb:generated start:commands/shell -->
 #### Preferences (`app.preferences`)
 
-- Category Profile; owner `shell`; callback `preferences` (`jjcad/plugins/shell/preferences_dialog.py:35`).
+- Category Profile; owner `shell`; callback `preferences` (`jjcad/plugins/shell/preferences_dialog.py:38`).
 - Reached from: App bar (right) > Profile: the Profile button's menu; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: The unit new designs start in (Default Units > Design)
@@ -49,7 +49,7 @@ What they do, with the evidence:
 
 #### Profile (`app.profile_menu`)
 
-- Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:31`).
+- Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:34`).
 - Reached from: App bar (right) > Profile: the menu button (opens its menu only).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Preferences
@@ -67,7 +67,7 @@ What they do, with the evidence:
 
 #### Delete (`edit.delete`)
 
-- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:480`).
+- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:481`).
 - Reached from: key Del; marking menu S (bottom) wedge, outside a sketch; marking menu context list, a sketch open, no tool running; marking menu context list, a sketch tool running.
 - Not repeated by Repeat Last; available when `can_delete_given` says so.
 - Tooltip: Delete the selection
@@ -76,7 +76,7 @@ What they do, with the evidence:
 
 #### Redo (`edit.redo`)
 
-- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:410`).
+- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:411`).
 - Reached from: App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_redo` says so.
 - Fusion equivalent: Redo, Ctrl+Y; the E wedge (§11, §12)
@@ -84,7 +84,7 @@ What they do, with the evidence:
 
 #### Repeat Last (`edit.repeat`)
 
-- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:453`).
+- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:454`).
 - Reached from: marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_repeat` says so; label changes with the state (`repeat_label`).
 - Tooltip: Run the last command again
@@ -93,7 +93,7 @@ What they do, with the evidence:
 
 #### Undo (`edit.undo`)
 
-- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:405`).
+- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:406`).
 - Reached from: App bar > Edit: a button; key Ctrl+Z; marking menu W (left) wedge, a sketch open, no tool running; marking menu W (left) wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `can_undo` says so.
 - Fusion equivalent: Undo, Ctrl+Z; the W wedge of the marking menu (§11, §12)
@@ -113,23 +113,32 @@ What they do, with the evidence:
 - Fusion equivalent: File > Open, Ctrl+O (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
+#### Recover Documents (`file.recover`)
+
+- Category File; owner `shell`; callback `recover_documents` (`jjcad/plugins/shell/recover_documents.py:85`).
+- Reached from: App bar > File: the Save button's menu; a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last.
+- Tooltip: Open or delete the recovery copies of designs whose last changes were not saved
+- Fusion equivalent: File > Recover Documents (ASM-RECOVER-DESIGN.htm: Open, Delete); in JJ CAD under the arrow beside Save, its app bar having no File menu, and offered at a launch that finds a copy (Confirm row U122)
+- Label: **BUILT**
+
 #### Save (`file.save`)
 
-- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:368`).
+- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:369`).
 - Reached from: App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S.
 - Fusion equivalent: Save, Ctrl+S (outside the sketcher reference)
 - Label: **UNCONFIRMED**
 
 #### Save As (`file.save_as`)
 
-- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:380`).
+- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:381`).
 - Reached from: App bar > File: the Save button's menu; key Ctrl+Shift+S.
 - Fusion equivalent: Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment)
 - Label: **UNCONFIRMED**
 
 #### Command search (`help.search`)
 
-- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:541`).
+- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:542`).
 - Reached from: key S.
 - Not repeated by Repeat Last.
 - Tooltip: Find and run a command by typing its name
@@ -138,7 +147,7 @@ What they do, with the evidence:
 
 #### Keyboard shortcuts (`help.shortcuts`)
 
-- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:395`).
+- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:396`).
 - Reached from: App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/.
 - Tooltip: List every keyboard shortcut
 - Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it)
@@ -159,6 +168,30 @@ What they do, with the evidence:
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: none: the jobs running in worker processes with their progress (Phase 2.5 item E11); Fusion's own display of an import's progress was not read (Confirm row U125)
 - Label: **BUILT (JJ CAD addition)**
+
+#### Delete Recovery Copy (`recovery.delete`)
+
+- Category File; owner `shell`; callback `delete_copy` (`jjcad/plugins/shell/recover_documents.py:81`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: Recover Documents > Delete; it asks first (Confirm row U126)
+- Label: **BUILT**
+
+#### List Recovery Copies (`recovery.list`)
+
+- Category File; owner `shell`; callback `list_copies` (`jjcad/plugins/shell/recover_documents.py:73`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: none: the recovery copies as data (Phase 2.5 item E13); in the window, Recover Documents
+- Label: **BUILT (JJ CAD addition)**
+
+#### Open Recovery Copy (`recovery.open`)
+
+- Category File; owner `shell`; callback `open_copy` (`jjcad/plugins/shell/recover_documents.py:77`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: Recover Documents > Open
+- Label: **BUILT**
 
 #### Command line (`view.command_line`)
 

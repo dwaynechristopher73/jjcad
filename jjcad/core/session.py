@@ -23,11 +23,11 @@ import contextlib
 import inspect
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import execute, fileformat, importers, logging_setup, permission, state
+from jjcad.core import execute, fileformat, importers, logging_setup, permission, recovery, state
 from jjcad.core.jobs import Jobs
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, coded, error_of
@@ -246,6 +246,9 @@ class Session:
         self.journal = Journal()
         self.journal.start("new" if document is None else "given", self.document)
         self.jobs = Jobs()  # the heavy work run in worker processes (item E11): ``jobs.list`` and ``jobs.cancel`` read it
+        self.recovery = recovery.Recovery(self)  # the open design's recovery copy, in JJ CAD's own folder (item E13)
+        self.recovered_from: tuple[str, ...] = ()  # the recovery copies the open design came from, kept until it is saved
+        self.previous_problem = ""  # why the last save could not keep the file's previous version; "" when it did
         self._held_events: list[str] | None = None  # the events kept back while a transaction is open
         # the command a collector said the person was asked about already (``invoke``'s ``asked``; item E5a), while it runs,
         # and, from ``run``, the values that question was about (None: any, the risk reading none of them)
@@ -554,6 +557,7 @@ class Session:
             self._mark_dirty()
         elif self.dirty:
             self.dirty = False
+            self.recovery.saved()  # the design is as its file has it again: nothing to recover
             self.notify("dirty")
         self.journal.withdrawn(command, self.undo.depth, undid)
         self._history_changed()
@@ -711,6 +715,19 @@ class Session:
         self._set_document(fileformat.load(path), "open")
         return self.document
 
+    def open_recovered(self, copy_id: str) -> Document:
+        """Open a recovery copy (item E13; ``recovery.find``): the design in it is the open design, unsaved, its file
+        the one it was a copy of, so Save makes it that design and the copy goes then; until it is saved the copy
+        stays (decision 296). A copy that does not read is refused and nothing changes."""
+        copy = recovery.find(copy_id)
+        document = fileformat.load(copy.file)
+        document.path = copy.path or None
+        self._set_document(document, "given")
+        self.recovered_from = (copy.id, *copy.came_from)
+        self._mark_dirty()
+        self.recovery.opened()
+        return document
+
     def set_document(self, document: Document) -> Document:
         """Make ``document`` the open document (clears undo and selection)."""
         self._set_document(document)
@@ -740,27 +757,37 @@ class Session:
         target = path or self.document.path
         if target is None:
             raise ValueError("No path to save to")
-        # A provisional step's feature is not the design's yet (the sketch that holds Insert DXF's or Insert SVG's
-        # display while the dialog is open, F19): the file is written without it.
-        features = self.document.features
         standing = self.undo.provisional_steps()
-        held = {id(getattr(command, "feature", None)) for command in standing}
-        self.document.features = [feature for feature in features if id(feature) not in held]
-        try:
-            saved = fileformat.save(self.document, target, thumbnail)
-        finally:
-            self.document.features = features
+        self.previous_problem = recovery.keep_previous(target)  # the file as it was, in JJ CAD's own folder (item E13)
+        with self.as_saved() as document:
+            saved = fileformat.save(document, target, thumbnail)
         # which provisional steps stood at this save, and the changes so far: a withdraw compares (a step kept or
         # undone since its push is forgotten here)
         self._provisional = {command: self._changes for command in standing}
-        logging_setup.current_document_path = str(saved)
+        logging_setup.note_document(str(saved))
         self.dirty = False
+        recovery.forget(self.recovered_from)  # a copy opened and saved is the design now (decision 296)
+        self.recovered_from = ()
+        self.recovery.saved()
         self.journal.note("Save", self.undo.depth, NOTHING)  # a save outside ``execute`` (file.save's own is its line); the ids are as they were
         # Only "dirty": the title and path listeners refresh on it, and the
         # same document stays open, so the viewer must not refit (a save
         # must not move or flicker the view).
         self.notify("dirty")
         return saved
+
+    @contextlib.contextmanager
+    def as_saved(self) -> Iterator[Document]:
+        """The open design as a save writes it, for the length of the block: a provisional step's feature is not the
+        design's yet (the sketch that holds Insert DXF's or Insert SVG's display while the dialog is open, F19), so it
+        is left out."""
+        features = self.document.features
+        held = {id(getattr(command, "feature", None)) for command in self.undo.provisional_steps()}
+        self.document.features = [feature for feature in features if id(feature) not in held]
+        try:
+            yield self.document
+        finally:
+            self.document.features = features
 
     def _set_document(self, document: Document, how: str = "given") -> None:
         if self.mode:
@@ -773,7 +800,9 @@ class Session:
         self._provisional = {}
         self.selection = []
         self.dirty = False
-        logging_setup.current_document_path = document.path
+        self.recovery.saved()  # the design that was open is saved, or the person chose Don't Save: its own copy goes
+        self.recovered_from = ()  # (a copy it was opened from stays until it is opened and saved, or deleted)
+        logging_setup.note_document(document.path)
         self.journal.start(how, document)  # another design: its record of commands is a file of its own
         self.notify("document")
 
@@ -787,6 +816,11 @@ class Session:
         if not self.dirty:
             self.dirty = True
             self.notify("dirty")
+
+    @property
+    def changes(self) -> int:
+        """How many times the design was marked changed: a recovery copy is written again only once this has moved."""
+        return self._changes
 
     @property
     def can_save(self) -> bool:

@@ -135,6 +135,10 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "history.diff": ("none: the ids changed between two points of the record of commands (Phase 2.5 item E3b)", "BUILT (JJ CAD addition)"),
     # jobs (Phase 2.5 item E11): the work in worker processes, read and stopped through Session.execute
     "jobs.list": ("none: the jobs running in worker processes with their progress (Phase 2.5 item E11); Fusion's own display of an import's progress was not read (Confirm row U125)", "BUILT (JJ CAD addition)"),
+    "file.recover": ("File > Recover Documents (ASM-RECOVER-DESIGN.htm: Open, Delete); in JJ CAD under the arrow beside Save, its app bar having no File menu, and offered at a launch that finds a copy (Confirm row U122)", "BUILT"),
+    "recovery.list": ("none: the recovery copies as data (Phase 2.5 item E13); in the window, Recover Documents", "BUILT (JJ CAD addition)"),
+    "recovery.open": ("Recover Documents > Open", "BUILT"),
+    "recovery.delete": ("Recover Documents > Delete; it asks first (Confirm row U126)", "BUILT"),
     "jobs.cancel": ("none: stops a running job (Phase 2.5 item E11); in the window, the status bar's Cancel beside the progress (Confirm row U125)", "BUILT (JJ CAD addition)"),
     # sketch: entering and leaving
     "sketch.create": ("Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),

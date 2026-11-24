@@ -70,7 +70,7 @@ The strip across the top (`AppBar`, `jjcad/plugins/shell/app_bar.py:23`): the br
 |---|---|---|---|---|---|
 | New | `file.new` | button | Ctrl+N |  |  |
 | Open | `file.open` | button | Ctrl+O |  |  |
-| Save | `file.save` | button | Ctrl+S | Save Ctrl+S; Save As Ctrl+Shift+S |  |
+| Save | `file.save` | button | Ctrl+S | Save Ctrl+S; Save As Ctrl+Shift+S; Recover Documents |  |
 | Export DXF | `sketch.export_dxf` | button |  |  | Export a sketch's curves as a DXF file |
 | Export SVG | `sketch.export_svg` | button |  |  | Export a sketch's curves as an SVG file in millimetres, at its true size |
 
@@ -426,8 +426,9 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 <!-- kb:generated start:command-dialogs -->
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
-| Preferences | `app.preferences` | shell | `preferences_dialog` (`jjcad/plugins/shell/preferences_dialog.py:182`) |
+| Preferences | `app.preferences` | shell | `preferences_dialog` (`jjcad/plugins/shell/preferences_dialog.py:202`) |
 | Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:133`) |
+| Recover Documents | `file.recover` | shell | `recover_dialog` (`jjcad/plugins/shell/recover_documents.py:229`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:232`) |
 | Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:347`) |

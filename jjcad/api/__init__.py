@@ -647,6 +647,14 @@ Version history:
            is refused before anything changes with ``sketch.reach``. With
            ``JJCAD_CHECKS=1`` the session checks the design after each
            commit, undo and redo, a finding refused as ``design.check``.
+    1.38.0 Phase 2.5 item E13: recovery copies of unsaved work and the
+           previous versions of saved files, both in JJ CAD's own folder
+           (``jjcad.core.recovery``). The commands ``file.recover``,
+           ``recovery.list``, ``recovery.open`` and ``recovery.delete``,
+           the preference ``recovery_minutes``, ``Session.open_recovered``
+           and the code ``recovery.gone``. Save and Save As answer with
+           ``problem`` too: why the file's previous version could not be
+           kept, or empty.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -732,7 +740,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.37.0"
+API_VERSION = "1.38.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

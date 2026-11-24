@@ -44,6 +44,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Suppress Feature | `feature.suppress` | no on-screen control | Fusion's timeline Suppress Features; here a typed command for scripts (Phase 2.5 item E5a), its window control with Phase 4's timeline | PLANNED: Phase 4 (the window's control) |
 | New | `file.new` | App bar > File: a button; key Ctrl+N | File > New Design, Ctrl+N (outside the sketcher reference) | UNCONFIRMED |
 | Open | `file.open` | App bar > File: a button; key Ctrl+O | File > Open, Ctrl+O (outside the sketcher reference) | UNCONFIRMED |
+| Recover Documents | `file.recover` | App bar > File: the Save button's menu; a command dialog in the Command panel (right dock) | File > Recover Documents (ASM-RECOVER-DESIGN.htm: Open, Delete); in JJ CAD under the arrow beside Save, its app bar having no File menu, and offered at a launch that finds a copy (Confirm row U122) | BUILT |
 | Save | `file.save` | App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S | Save, Ctrl+S (outside the sketcher reference) | UNCONFIRMED |
 | Save As | `file.save_as` | App bar > File: the Save button's menu; key Ctrl+Shift+S | Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment) | UNCONFIRMED |
 | Command search | `help.search` | key S | S: the command search, Fusion's shortcuts toolbox (§11) | FUSION-REFERENCE §11 |
@@ -60,6 +61,9 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Measure | `query.measure` | no on-screen control | the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated | BUILT (JJ CAD addition) |
 | State Snapshot | `query.snapshot` | no on-screen control | none: the state dump as a typed command (Phase 2.5 item E7) | BUILT (JJ CAD addition) |
 | Design Summary | `query.summary` | no on-screen control | none: a typed command for scripts, tests and the MCP add-on (Phase 2.5 item E7); it answers with data and has no window | BUILT (JJ CAD addition) |
+| Delete Recovery Copy | `recovery.delete` | no on-screen control | Recover Documents > Delete; it asks first (Confirm row U126) | BUILT |
+| List Recovery Copies | `recovery.list` | no on-screen control | none: the recovery copies as data (Phase 2.5 item E13); in the window, Recover Documents | BUILT (JJ CAD addition) |
+| Open Recovery Copy | `recovery.open` | no on-screen control | Recover Documents > Open | BUILT |
 | Clear selection | `select.clear` | key Esc | Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1) | FUSION-REFERENCE §11 |
 | Select | `select.select` | Sketch > Select: an icon on the row and the panel's drop-down | the SELECT panel's Select, its icon lit while no tool runs (Autodesk's "Selection in Fusion": "Selection is always active"; decision 268); a click while a tool runs ends the tool as Esc does (Confirm row U102) | UNCONFIRMED (U102) |
 | Window Selection | `select.window` | Sketch > Select: the panel's drop-down | Select > Window Selection, the default selection mode (Autodesk's "Selection in Fusion"; decision 268); Freeform and Paint selection are backlog P10 | UNCONFIRMED (U102) |
@@ -179,7 +183,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-146 commands: 18 BUILT, 93 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
+150 commands: 22 BUILT, 93 FUSION-REFERENCE, 4 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

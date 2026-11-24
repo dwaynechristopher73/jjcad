@@ -44,10 +44,18 @@ DEFAULTS: dict[str, Any] = {
     "tooltip_delay_s": 0.5,
     "show_second_level_tooltips": True,
     "second_level_tooltip_delay_s": 1.5,
+    # the minutes between recovery copies of unsaved work (item E13, Confirm row U121): 5 is Fusion's default
+    "recovery_minutes": 5,
 }
 TOOLTIP_DELAY_RANGE_S = (0.0, 10.0)  # what Preferences takes for either delay (S149: no Autodesk page states a range)
+# "Valid values are from 5 through 120." (Autodesk's API, GeneralPreferences.automaticRecoveryBackupInterval, read 2026-11-24)
+RECOVERY_RANGE_MIN = (5, 120)
 # a saved value outside its range is not used (a hand-edited 1e7 overflowed the card's timer, NaN raised; S150's note)
-RANGES: dict[str, tuple[float, float]] = {"tooltip_delay_s": TOOLTIP_DELAY_RANGE_S, "second_level_tooltip_delay_s": TOOLTIP_DELAY_RANGE_S}
+RANGES: dict[str, tuple[float, float]] = {
+    "tooltip_delay_s": TOOLTIP_DELAY_RANGE_S,
+    "second_level_tooltip_delay_s": TOOLTIP_DELAY_RANGE_S,
+    "recovery_minutes": RECOVERY_RANGE_MIN,
+}
 
 
 def outside_range(key: str, value: Any) -> bool:

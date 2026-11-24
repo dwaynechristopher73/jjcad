@@ -19,7 +19,7 @@ HELP = help_table(
     {
         "app.preferences": (
             "Opens Preferences: the settings JJ CAD keeps between starts.",
-            "Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in and the tooltips. Apply keeps the dialog open; OK keeps the settings and closes it.",
+            "Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in, the tooltips and how often a recovery copy of unsaved work is written. Apply keeps the dialog open; OK keeps the settings and closes it.",
             "Preferences",
             ("settings", "options"),
         ),
@@ -40,6 +40,30 @@ HELP = help_table(
             "Use it when a design is drawn in inches but shown in millimetres, or the other way round. Lengths are stored in millimetres, so nothing moves; only the numbers shown change.",
             "Change Active Units",
             ("units", "inches", "millimetres"),
+        ),
+        "file.recover": (
+            "Lists the recovery copies of designs whose last changes were not saved.",
+            "Use it after JJ CAD or the PC stopped with unsaved work: Open brings a copy back and Save makes it the design; Delete takes one away for good. A copy is kept until you do one or the other.",
+            "Recover Documents",
+            ("recovery", "autosave", "backup", "crash", "restore"),
+        ),
+        "recovery.list": (
+            "Lists the recovery copies JJ CAD keeps, as data.",
+            "Use it from a script or an AI assistant to see which designs have unsaved work that can be brought back. A copy a running JJ CAD is still writing is not listed.",
+            "Recover Documents",
+            ("recovery", "autosave"),
+        ),
+        "recovery.open": (
+            "Opens a recovery copy as the open design, unsaved.",
+            "Use it through Recover Documents' Open. The copy is kept until the design is saved.",
+            "Recover Documents",
+            ("recovery", "restore"),
+        ),
+        "recovery.delete": (
+            "Deletes a recovery copy for good.",
+            "Use it through Recover Documents' Delete, which asks first. The changes in the copy are gone with it.",
+            "Recover Documents",
+            ("recovery", "discard"),
         ),
         "edit.delete": (
             "Deletes the selection.",

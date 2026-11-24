@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from jjcad.api import AddFeature
+from jjcad.api import AddFeature, PluginContext
+from jjcad.core import recovery
 from jjcad.core.document import Document
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -18,7 +20,7 @@ from jjcad.plugins.solid.features import BoxFeature
 from tests import replay_parity
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOOR = 753  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared), 489 at item E5f's first part (Insert and Export typed, add_box typed, a new design replayed from its start), 589 with the shared setups typed, 676 with the tests' own setups typed and a sketch an undo takes away left by the undo itself (item E5f's end, S106 and S107), 673 with the three spike-scale timing tests' setups put back after run 943 (S112), 745 at item E21 (a save or an export passed over, a design opened, imported or handed in set up as it began), 752 at item M-R11 (the six Insert display tests and the refusal offer's, compared since E5f and E6b), 753 at item E8 (the MCP screenshot's test, compared since E8)
+FLOOR = 763  # how many UI tests are compared: raised with the list, never lowered (the SPEC's "may only rise"); 73 at item E3b, 164 at item E5a, 261 at item E5b, 290 at item E5c, 330 at item E5d, 352 at item E5e (PP12 test replaced by its opposite under decision 337: the old name goes, the new one is compared), 489 at item E5f's first part (Insert and Export typed, add_box typed, a new design replayed from its start), 589 with the shared setups typed, 676 with the tests' own setups typed and a sketch an undo takes away left by the undo itself (item E5f's end, S106 and S107), 673 with the three spike-scale timing tests' setups put back after run 943 (S112), 745 at item E21 (a save or an export passed over, a design opened, imported or handed in set up as it began), 752 at item M-R11 (the six Insert display tests and the refusal offer's, compared since E5f and E6b), 753 at item E8 (the MCP screenshot's test, compared since E8), 763 at item E13 (its ten window tests)
 
 
 @pytest.fixture
@@ -161,6 +163,34 @@ def test_a_design_handed_in_during_the_test_starts_from_its_form_as_it_was_hande
     by_hand.document.parameters["L"] = {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}  # by hand: no step, no line
     with pytest.raises(replay_parity.ParityError, match=r"Only the window has: \['document/parameters/L'\]"):
         replay_parity.end(by_hand, mark, "tests/ui/test_x.py::test_handed_in_by_hand", known=set())
+
+
+def test_a_recovered_design_starts_unsaved_from_its_copy_and_a_copys_delete_is_passed_over(session):
+    """Item E13: ``recovery.open``'s line is the design's first and the design begins unsaved; ``recovery.delete`` changes
+    nothing of a design. Both are destructive, which a replay runs neither of."""
+    from jjcad.plugins.shell import ShellPlugin
+
+    ShellPlugin().activate(PluginContext(session.registry, "shell"))
+    for _ in range(2):  # two copies left as a crash leaves them
+        other = Session(session.registry)
+        assert other.execute("solid.box", {"length": 5}).ok
+        other.recovery.write()
+        other.recovery.close(keep=True)
+    kept, gone = (copy.id for copy in recovery.copies())
+    session.ui = SimpleNamespace(confirm_command=lambda spec, risk, who: True)
+    mark = replay_parity.begin(session)
+    assert session.execute("recovery.delete", {"copy": gone}).ok and session.execute("solid.box", {"length": 7}).ok
+    assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_deletes", known=set()) == "compared"
+    session.new_document()
+    mark = replay_parity.begin(session)
+    assert session.execute("recovery.open", {"copy": kept}).ok and session.dirty
+    assert replay_parity.end(session, mark, "tests/ui/test_x.py::test_recovers", known=set()) == "compared"
+    session.new_document()
+    mark = replay_parity.begin(session)
+    assert session.execute("recovery.open", {"copy": kept}).ok and session.execute("solid.box", {"length": 9}).ok
+    session.dirty = False  # a mark that differs with nothing said is still found
+    with pytest.raises(replay_parity.ParityError, match=r"they differ at: \['document/modified'\]"):
+        replay_parity.end(session, mark, "tests/ui/test_x.py::test_forgot", known=set())
 
 
 def test_a_design_changed_with_no_line_in_the_record_fails_the_test_and_names_the_place(session):

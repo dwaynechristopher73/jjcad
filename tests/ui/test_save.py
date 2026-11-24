@@ -62,7 +62,7 @@ def _stub_save_dialog(monkeypatch, answer: str):
 def test_save_button_has_a_dropdown_with_save_and_save_as(window):
     button = _save_button(window)
     assert button is not None and button.menu() is not None
-    assert [a.objectName() for a in button.menu().actions()] == ["action:file.save", "action:file.save_as"]
+    assert [a.objectName() for a in button.menu().actions()] == ["action:file.save", "action:file.save_as", "action:file.recover"]  # item E13
     assert button.arrow_rect().width() > 6
 
 

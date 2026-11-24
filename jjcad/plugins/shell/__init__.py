@@ -11,7 +11,7 @@ and navigation bar.
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
-from jjcad.plugins.shell import document_settings, file_commands, layout_commands, preference_ops, preferences_dialog
+from jjcad.plugins.shell import document_settings, file_commands, layout_commands, preference_ops, preferences_dialog, recover_documents
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_line import CommandLine
@@ -111,14 +111,30 @@ class ShellPlugin(Plugin):
         # control is the status bar's readout and its Cancel. Hidden from the search: each answers with data.
         ctx.register_command("jobs.list", "Running Jobs", file_commands.jobs_list, "File", hidden=True, repeatable=False, execute=file_commands.execute_jobs_list)
         ctx.register_command("jobs.cancel", "Cancel Job", file_commands.jobs_cancel, "File", hidden=True, repeatable=False, execute=file_commands.execute_jobs_cancel)
+        # Item E13: the recovery copies, listed in the Command panel; the three typed operations behind the list.
+        ctx.register_command(
+            recover_documents.COMMAND, "Recover Documents", recover_documents.recover_documents, "File", icon="history",
+            tooltip="Open or delete the recovery copies of designs whose last changes were not saved", repeatable=False,
+        )
+        ctx.register_command_dialog(recover_documents.COMMAND, recover_documents.recover_dialog)
+        ctx.register_command(recover_documents.LIST, "List Recovery Copies", recover_documents.list_copies, "File", hidden=True, repeatable=False, execute=recover_documents.execute_list)
+        ctx.register_command(
+            recover_documents.OPEN, "Open Recovery Copy", recover_documents.open_copy, "File", hidden=True, repeatable=False,
+            execute=recover_documents.execute_open, at_risk=file_commands.unsaved_at_risk, confirm=file_commands.confirm_close,
+        )
+        ctx.register_command(
+            recover_documents.DELETE, "Delete Recovery Copy", recover_documents.delete_copy, "File", hidden=True, repeatable=False,
+            execute=recover_documents.execute_delete, at_risk=recover_documents.delete_at_risk,
+        )
         ctx.register_marking_menu_item("n", "edit.repeat")
         ctx.register_marking_menu_item("e", "edit.redo")
         ctx.register_marking_menu_item("s", "edit.delete")
         ctx.register_marking_menu_item("w", "edit.undo")
         ctx.add_to_panel("app.file", "file.new", 0)
         ctx.add_to_panel("app.file", "file.open", 1)
-        # Save with an arrow beside it offering Save and Save As, as in Fusion.
-        ctx.add_to_panel("app.file", "file.save", 2, dropdown=("file.save", "file.save_as"))
+        # Save with an arrow beside it offering Save and Save As, as in Fusion; Recover Documents, which Fusion's File
+        # menu holds beside them, is there too: the File panel has no other menu (item E13).
+        ctx.add_to_panel("app.file", "file.save", 2, dropdown=("file.save", "file.save_as", recover_documents.COMMAND))
         for order, command_id in enumerate(("edit.undo", "edit.redo")):
             ctx.add_to_panel("app.edit", command_id, order)
 

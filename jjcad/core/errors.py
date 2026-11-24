@@ -90,6 +90,7 @@ CATALOGUE: dict[str, str] = {
     "plugin.import.forbidden": "An add-on's source imports a part of JJ CAD other than jjcad.api, so it was not loaded (decision 122).",
     "plugin.permission.undeclared": "An add-on registered a command of a permission class its manifest does not declare, so it was not loaded.",
     "plugin.command.unlisted": "An add-on's commands and its manifest's list of them differ, so it was not loaded.",
+    "recovery.gone": "A recovery copy was asked for that is not kept any more, or by a name no copy has.",
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",

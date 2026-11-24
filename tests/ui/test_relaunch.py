@@ -19,6 +19,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 
+from jjcad.core import fileformat
+from jjcad.core.document import Document
 from tests.conftest import platform_noise
 
 SCRIPT = Path(__file__).with_name("_relaunch_app.py")
@@ -64,10 +66,17 @@ def test_the_launchs_empty_design_starts_in_the_default_unit():
     the unit Set as Default or Preferences wrote (``default_design_unit`` in preferences.json), and the Browser's row
     shows it on screen; with no preference it launches in millimetres."""
     data_dir = Path(os.environ["JJCAD_DATA_DIR"])
-    plain = _run("units")["units"]
+    launched = _run("units")
+    plain = launched["units"]
+    assert launched["offered"] is None
     assert plain["document"] == "mm" and plain["row"] == "Units: mm" and any(plain["ink"])
     data_dir.mkdir(parents=True, exist_ok=True)
     (data_dir / "preferences.json").write_text(json.dumps({"schema_version": 1, "default_design_unit": "ft"}), encoding="utf-8")
-    feet = _run("units")["units"]
+    # and a recovery copy a crash left is offered by the launch itself (item E13; ``test_recovery.py`` opens one)
+    left = data_dir / "recovery" / "20261124-120400-1-1-1.jjcad"
+    fileformat.write_copy(Document(), left, {"name": "bracket.jjcad", "path": "", "at": "2026-11-24T12:04:00-05:00", "from": []})
+    launched = _run("units")
+    feet = launched["units"]
+    assert launched["offered"] == "file.recover" and left.is_file()  # and the window's normal close leaves it
     assert feet["document"] == "ft" and feet["row"] == "Units: ft"
     assert any(feet["ink"]) and feet["ink"] != plain["ink"]  # "Units: ft" drawn where "Units: mm" was

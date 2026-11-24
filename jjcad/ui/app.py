@@ -12,7 +12,7 @@ from jjcad.core.plugins import plugin_manager
 from jjcad.core.preferences import Preferences
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
-from jjcad.ui import handson_probe, state_writer
+from jjcad.ui import handson_probe, recovery_timer, state_writer
 from jjcad.ui.layout_store import layout_path
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
@@ -88,6 +88,8 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     window.show()
     handson_probe.install(window)  # test-only: writes widget screen rects when JJCAD_HANDSON_RECTS is set
     state_writer.install(window, session)  # test-only: keeps the state dump in the file JJCAD_STATE_DUMP names
+    recovery_timer.install(window)  # recovery copies while there is something unsaved; a crash's copies offered (item E13)
+    handson_probe.shorten_recovery(window)  # test-only: the hands-on check's shorter minute
     if files:
         open_path(session, files[0])
     if benchmark:

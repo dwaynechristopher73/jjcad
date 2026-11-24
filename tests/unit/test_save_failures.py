@@ -9,8 +9,8 @@ there (``os._exit``, as a crash or the power does), before the step or just afte
 process through ``Session.save``; the stops in a process of their own, which writes only under the test's temporary
 folder (invariant 7).
 
-There is one writer of a design file today, ``fileformat.save``; item E13's recovery copies go through the same
-check when they are built (``WRITERS``).
+A design file has two writers (``WRITERS``): ``fileformat.save`` and, since item E13, ``fileformat.write_copy``, a
+recovery copy's, which holds no bodies' cache and no thumbnail; both go through the same steps and the same check.
 """
 
 from __future__ import annotations
@@ -28,10 +28,27 @@ from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
 
 REPO = Path(__file__).resolve().parents[2]
-ENTRIES = 4  # the sample design's archive: manifest.json, history.json, bodies/Body1.brep, thumbnail.png
-STEPS = ["open", *(f"entry {k} {when}" for k in range(ENTRIES) for when in ("before", "after")), "close", "sync", "replace"]
-STOPS = [*STEPS, "done"]  # a process can also stop once the new file is in place
-WRITERS = [fileformat.save]  # every function that writes a design file: E13 adds the recovery copy's
+ABOUT = {"name": "plate.jjcad", "path": "", "at": "2026-11-24T12:04:00-05:00", "from": []}
+
+
+def write_copy(document, path):
+    return fileformat.write_copy(document, path, ABOUT)
+
+
+# every function that writes a design file, with the entries of the sample design's archive
+WRITERS = {
+    "save": (fileformat.save, ["manifest.json", "history.json", "bodies/Body1.brep", "thumbnail.png"]),
+    "recovery copy": (write_copy, ["manifest.json", "history.json"]),
+}
+
+
+def steps_of(writer: str) -> list[str]:
+    entries = len(WRITERS[writer][1])
+    return ["open", *(f"entry {k} {when}" for k in range(entries) for when in ("before", "after")), "close", "sync", "replace"]
+
+
+STEPS = steps_of("save")
+STOPS = [(writer, step) for writer in WRITERS for step in (*steps_of(writer), "done")]  # a process can also stop once the new file is in place
 
 
 def the_old(registry):
@@ -99,18 +116,19 @@ def beside(path: Path) -> list[str]:
     return sorted(p.name for p in path.parent.iterdir())
 
 
-@pytest.mark.parametrize("writer", WRITERS, ids=lambda w: f"{w.__module__.split('.')[-1]}.{w.__name__}")
+@pytest.mark.parametrize("writer", WRITERS)
 def test_the_save_has_the_steps_this_file_fails(registry, tmp_path, monkeypatch, writer):
-    """The steps above are the save's own: a save of the sample design opens one file, writes four entries, flushes
-    once and replaces once, in that order (a step added to the save and not to this file fails here)."""
+    """The steps above are the writer's own: one file opened, its entries written, one flush and one replace, in that
+    order (a step added to a writer and not to this file fails here)."""
+    write, entries = WRITERS[writer]
     seen: list[str] = []
     real_open, real_entry, real_sync, real_replace = open, fileformat._write_entry, os.fsync, os.replace
     monkeypatch.setattr(fileformat, "open", lambda *a, **k: (seen.append("open"), real_open(*a, **k))[1], raising=False)
     monkeypatch.setattr(fileformat, "_write_entry", lambda zf, name, data: (seen.append(f"entry {name}"), real_entry(zf, name, data))[1])
     monkeypatch.setattr(os, "fsync", lambda fd: (seen.append("sync"), real_sync(fd))[1])
     monkeypatch.setattr(os, "replace", lambda a, b: (seen.append("replace"), real_replace(a, b))[1])
-    writer(the_old(registry), tmp_path / "plate.jjcad")
-    assert seen == ["open", "entry manifest.json", "entry history.json", "entry bodies/Body1.brep", "entry thumbnail.png", "sync", "replace"]
+    write(the_old(registry), tmp_path / "plate.jjcad")
+    assert seen == ["open", *(f"entry {name}" for name in entries), "sync", "replace"]
 
 
 @pytest.mark.parametrize("step", STEPS)
@@ -139,8 +157,27 @@ def test_a_save_that_fails_at_any_step_leaves_the_old_file_whole(registry, tmp_p
     assert tmp_path.parent in session.journal.path.parents, f"the record of commands was written outside the tests' temporary folder: {session.journal.path}"
 
 
-def stopped_save(target: str, step: str) -> None:
-    """The process a stop is tried in (``python -c``): the new design saved over ``target``, stopped dead at ``step``."""
+@pytest.mark.parametrize("step", steps_of("recovery copy"))
+def test_a_recovery_copy_that_fails_at_any_step_leaves_the_earlier_copy_whole_and_says_why(registry, monkeypatch, step):
+    session = Session(registry)
+    session.set_document(the_old(registry))
+    session._mark_dirty()
+    copy = session.recovery.write()
+    old = copy.read_bytes()
+    session.document.parameters["L"] = {**session.document.parameters["L"], "expr": "55", "value": 55.0}
+    session._mark_dirty()
+    with monkeypatch.context() as fault:
+        arm(step, fail, lambda owner, name, value: fault.setattr(owner, name, value, raising=False))
+        assert session.recovery.write() is None
+    assert session.recovery.problem == "The recovery copy could not be written: No space left on device." and session.dirty
+    assert copy.read_bytes() == old, f"a copy that failed at '{step}' changed the earlier copy"
+    assert beside(copy) == [copy.name, f"{copy.name[: copy.name.rindex('-')]}.lock"]  # nothing left of the failed write
+    assert session.recovery.write() == copy and fileformat.load(copy).parameters["L"]["value"] == 55.0  # and the next write makes it
+    session.recovery.close()
+
+
+def stopped_save(target: str, writer: str, step: str) -> None:
+    """The process a stop is tried in (``python -c``): the new design written over ``target``, stopped dead at ``step``."""
     from jjcad.core.plugins import PluginManager
     from jjcad.core.registry import Registry
 
@@ -148,16 +185,16 @@ def stopped_save(target: str, step: str) -> None:
     PluginManager(registry).discover_builtin()
     document = the_new(registry)
     arm(step, lambda: os._exit(7), lambda owner, name, value: setattr(owner, name, value))
-    fileformat.save(document, target)
+    WRITERS[writer][0](document, target)
     os._exit(0)  # not reached: every step of STOPS is met
 
 
-@pytest.mark.parametrize("step", STOPS)
-def test_a_save_whose_process_stops_at_any_step_leaves_the_old_file_or_the_new_one(registry, tmp_path, step):
-    target = tmp_path / "plate.jjcad"
-    fileformat.save(the_old(registry), target)
+@pytest.mark.parametrize(("writer", "step"), STOPS)
+def test_a_save_whose_process_stops_at_any_step_leaves_the_old_file_or_the_new_one(registry, tmp_path, writer, step):
+    target, write = tmp_path / "plate.jjcad", WRITERS[writer][0]
+    write(the_old(registry), target)
     old = target.read_bytes()
-    program = f"from tests.unit.test_save_failures import stopped_save; stopped_save({str(target)!r}, {step!r})"
+    program = f"from tests.unit.test_save_failures import stopped_save; stopped_save({str(target)!r}, {writer!r}, {step!r})"
     done = subprocess.run([sys.executable, "-c", program], cwd=str(REPO), capture_output=True, text=True, timeout=120)
     assert done.returncode == 7, f"the saving process did not stop at '{step}' (exit code {done.returncode}):\n{done.stderr[-2000:]}"
     loaded = fileformat.load(target).serialize()  # it opens
@@ -166,6 +203,6 @@ def test_a_save_whose_process_stops_at_any_step_leaves_the_old_file_or_the_new_o
     else:
         assert target.read_bytes() == old, f"a save whose process stopped at '{step}' changed the design file on disk"
         assert loaded == the_old(registry).serialize()
-    # whatever the stopped save left beside the design, the next save takes away
-    fileformat.save(the_new(registry), target)
+    # whatever the stopped write left beside the file, the next write takes away
+    write(the_new(registry), target)
     assert fileformat.load(target).serialize() == the_new(registry).serialize() and beside(target) == ["plate.jjcad"]

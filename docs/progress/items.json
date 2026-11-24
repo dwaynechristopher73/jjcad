@@ -4727,8 +4727,13 @@
    "chunk": "phase-2-5",
    "title": "Autosave and recovery",
    "spec": "docs/specs/phase-2-5.md#e13",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP32"
+   ],
+   "started": "2026-11-24",
+   "blocked_by": null
   },
   {
    "id": "E19",

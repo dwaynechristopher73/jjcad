@@ -58,9 +58,14 @@ def main(argv: list[str] | None = None) -> int:
     from jjcad.core import logging_setup
 
     logging_setup.setup_logging()
+    logging_setup.collect_native_crashes()
+    logging_setup.install_native_crash_report()  # kept open while the app runs, for a crash no Python hook sees (item E13)
     from jjcad.ui.app import run
 
-    return run(argv)
+    try:
+        return run(argv)
+    finally:
+        logging_setup.close_native_crash_report()
 
 
 if __name__ == "__main__":

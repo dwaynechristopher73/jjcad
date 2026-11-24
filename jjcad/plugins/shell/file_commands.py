@@ -323,7 +323,7 @@ def _save(ctx: ExecuteContext, path: str | None) -> dict:
         saved = session.save(target, thumbnail=_thumbnail(session))
     except Exception as exc:  # the folder, the disk or another program: the plain words the window shows
         raise coded(OSError(save_failure_text(str(target), exc)), "file.format", params=("path",) if path else ()) from exc
-    return {"path": str(saved)}
+    return {"path": str(saved), "problem": session.previous_problem}
 
 
 def execute_save(ctx: ExecuteContext, params: dict) -> dict:
@@ -361,7 +361,8 @@ def _save_to(session: Session, command_id: str, params: dict, asked: bool = Fals
         return False
     if value is None:  # the person said no to writing over another file
         return False
-    _status(session, f"Saved {Path(value['path']).name}", SAVED_MESSAGE_MS)
+    saved, problem = f"Saved {Path(value['path']).name}", value["problem"]
+    _status(session, f"{saved}; {problem}" if problem else saved, SAVED_MESSAGE_MS * (2 if problem else 1))
     return True
 
 

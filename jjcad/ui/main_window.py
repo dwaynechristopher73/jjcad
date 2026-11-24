@@ -38,7 +38,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
@@ -74,6 +74,9 @@ from jjcad.ui.marking_menu import MarkingMenu
 from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
 from jjcad.ui.shortcuts import ShortcutBinder
 from jjcad.ui.viewer.sketch_overlay import CanvasOverlay
+
+if TYPE_CHECKING:
+    from jjcad.ui.recovery_timer import RecoveryTimer
 
 log = logging.getLogger(__name__)
 
@@ -480,6 +483,8 @@ class MainWindow(QMainWindow):
         # command line runs one, else the canvas), and where the keyboard goes back to when the open dialog closes
         self._command_from = ""
         self._dialog_home = "canvas"
+        self.recovery_timer: RecoveryTimer | None = None  # set by the launch (``recovery_timer.install``, item E13)
+        self._close_unasked = False  # a close check failed at the last close, so nobody was asked
         self._keyboard_placed = False
         self._slots: dict[str, list[str]] = {}
         self._rebuild_pending = False
@@ -982,6 +987,15 @@ class MainWindow(QMainWindow):
     def command_dialog_open(self) -> bool:
         return any(getattr(self.regions.get(rid), "active_widget", None) is not None for rid in self._slots.get("right_dock", []))
 
+    def design_dialog_open(self) -> bool:
+        """Whether the dialog open in the Command panel is of a command that works on the design or a sketch, so that
+        something may be half done; the Preferences, the shortcut list or the recovery list hold nothing."""
+        for region_id in self._slots.get("right_dock", []):
+            command_id = getattr(self.regions.get(region_id), "active_command", None)
+            if isinstance(command_id, str) and self.registry.has_command(command_id):
+                return any(need in ("design", "sketch") for need in self.registry.command(command_id).needs)
+        return False
+
     def cancel_command_dialog(self) -> bool:
         """Esc with a command's dialog open (X17): the dialog's Cancel, as the panel's close button gives it (decision
         62); False with no dialog open."""
@@ -1477,12 +1491,14 @@ class MainWindow(QMainWindow):
 
     def may_close(self) -> bool:
         """Ask every registered close check (the unsaved-changes prompt)."""
+        self._close_unasked = False
         for spec in self.registry.close_checks():
             try:
                 if not spec.callback(self.session):
                     return False
             except Exception:  # noqa: BLE001 - a broken check must not trap the user in the app
                 log.exception("Close check of %s failed; closing anyway", spec.owner)
+                self._close_unasked = True  # nobody chose to lose anything: the design's recovery copy stays (item E13)
         return True
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
@@ -1494,6 +1510,8 @@ class MainWindow(QMainWindow):
         jobs = getattr(getattr(self, "session", None), "jobs", None)
         if jobs is not None:  # no worker is left reading for a window that has gone (item E11)
             jobs.cancel_all()
+        if self.recovery_timer is not None:
+            self.recovery_timer.close(keep=self._close_unasked)
         # Regions release what they hold (the viewer its OpenGL view) while
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.

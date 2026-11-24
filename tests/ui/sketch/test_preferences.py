@@ -105,6 +105,32 @@ def test_apply_keeps_the_dialog_and_a_new_design_starts_in_the_unit_cancel_keeps
         session.preferences.set("default_design_unit", "mm")
 
 
+def test_the_recovery_interval_is_drawn_under_general_and_ok_writes_it(window, canvas, session, qtbot):
+    """Item E13 (Confirm row U121): Fusion's words, its range of 5 to 120 minutes, its steps of 5; Cancel keeps it."""
+    settle(qtbot, canvas)
+    dialogs, dialog = open_preferences(qtbot, window)
+    spin = dialog.recovery_minutes
+    assert dialog.recovery_label.text() == "Automatic recovery backup interval (minutes)" and spin.value() == 5
+    for widget in (dialog.recovery_label, spin):
+        assert widget.isVisible() and row_or_widget_ink(window, widget) > 0, widget.objectName()
+        assert widget.mapTo(window, QPoint(0, widget.height())).y() <= window.height()
+    QTest.keyClick(spin, Qt.Key.Key_Up)
+    QTest.keyClick(spin, Qt.Key.Key_Up)
+    assert spin.value() == 15
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    assert session.preferences.get("recovery_minutes") == 5
+    dialogs, dialog = open_preferences(qtbot, window)
+    QTest.keyClick(dialog.recovery_minutes, Qt.Key.Key_Up)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert dialogs.active_command is None and session.preferences.get("recovery_minutes") == 10
+    for value, kept in (("1", 10), ("900", 90)):  # under the range: back to what it was; past it: the digit is not taken
+        dialogs, dialog = open_preferences(qtbot, window)
+        dialog.recovery_minutes.selectAll()
+        QTest.keyClicks(dialog.recovery_minutes, value)
+        qtbot.mouseClick(dialog.ok, LEFT)
+        assert session.preferences.get("recovery_minutes") == kept
+
+
 def test_a_default_unit_the_file_refuses_is_said_on_the_status_bar_and_ok_keeps_the_dialog(window, canvas, session, qtbot, tmp_path):
     """The preferences file cannot be written (its path is a folder): Apply and OK say so in plain words on the
     status bar and the dialog stays, so the choice is not lost without a word at the next launch (N26's review)."""

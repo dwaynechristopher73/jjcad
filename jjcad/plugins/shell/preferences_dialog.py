@@ -7,7 +7,7 @@ Design under Default Units. Change the Default units for a new design to the des
 The button opens a menu that holds Preferences alone: JJ CAD has no account (scope S3), so the menu has none of
 Fusion's account entries, a labelled difference. The dialog opens in the Command panel and holds two sections:
 General (Phase 2.5 item E17: Show Tooltips, Fusion's one switch, and Inventor's Show second-level Tooltips and its two
-Seconds to delay, decisions 239 and 302) and Default Units > Design: the unit a new design starts in, the preference ``default_design_unit`` that Change Active
+Seconds to delay, decisions 239 and 302; item E13: the recovery interval, in Fusion's words and range, Confirm row U121) and Default Units > Design: the unit a new design starts in, the preference ``default_design_unit`` that Change Active
 Units' Set as Default writes too. Apply writes it and leaves the dialog open, OK writes it and closes, Cancel and Esc
 close and leave what was last applied; a write the file refuses is said on the status bar and keeps the dialog open. Other pages join as their items are built (backlog A1); what Autodesk's words
 do not say about the dialog's look is a Confirm row (S136).
@@ -16,15 +16,18 @@ do not say about the dialog's look is a Confirm row (S136).
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from jjcad.api import Session, Unit, plain_words
-from jjcad.core.preferences import DEFAULTS, TOOLTIP_DELAY_RANGE_S
+from jjcad.core.preferences import DEFAULTS, RECOVERY_RANGE_MIN, TOOLTIP_DELAY_RANGE_S
 from jjcad.plugins.shell.document_settings import UNIT_TYPES
 
 MENU_COMMAND = "app.profile_menu"
 COMMAND = "app.preferences"
 PREFERENCE = "default_design_unit"
+RECOVERY_PREFERENCE = "recovery_minutes"
+RECOVERY_LABEL = "Automatic recovery backup interval (minutes)"  # Autodesk's words (its November 2021 post, read 2026-11-24)
+RECOVERY_STEP_MIN = 5
 TOOLTIP_PREFERENCES = ("show_tooltips", "tooltip_delay_s", "show_second_level_tooltips", "second_level_tooltip_delay_s")
 
 
@@ -68,6 +71,22 @@ class PreferencesDialog(QWidget):
         self.show_tooltips.toggled.connect(self._enable_tooltip_rows)
         self.show_second.toggled.connect(self._enable_tooltip_rows)
         self._enable_tooltip_rows()
+        self.recovery_row = QWidget(self)
+        self.recovery_row.setObjectName("preferences_recovery_row")
+        recovery_line = QHBoxLayout(self.recovery_row)
+        recovery_line.setContentsMargins(0, 0, 0, 0)
+        self.recovery_label = QLabel(RECOVERY_LABEL, self.recovery_row)
+        self.recovery_label.setObjectName("preferences_recovery_label")
+        self.recovery_label.setWordWrap(True)
+        self.recovery_minutes = QSpinBox(self.recovery_row)
+        self.recovery_minutes.setObjectName("preferences_recovery_minutes")
+        self.recovery_minutes.setRange(*RECOVERY_RANGE_MIN)
+        self.recovery_minutes.setSingleStep(RECOVERY_STEP_MIN)
+        self.recovery_minutes.setValue(int(self._preference(RECOVERY_PREFERENCE)))  # type: ignore[call-overload]
+        self.recovery_minutes.setToolTip("How often a recovery copy of unsaved changes is written to JJ CAD's own folder")
+        recovery_line.addWidget(self.recovery_label, 1)
+        recovery_line.addWidget(self.recovery_minutes)
+        column.addWidget(self.recovery_row)
         self.page_title = QLabel("Default Units: Design", self)
         self.page_title.setObjectName("preferences_page")
         self.page_title.setStyleSheet("font-weight: bold;")
@@ -146,10 +165,11 @@ class PreferencesDialog(QWidget):
             "tooltip_delay_s": round(self.tooltip_delay.value(), 1),
             "show_second_level_tooltips": self.show_second.isChecked(),
             "second_level_tooltip_delay_s": round(self.second_delay.value(), 1),
+            RECOVERY_PREFERENCE: self.recovery_minutes.value(),
             PREFERENCE: Unit(self.default_units.currentData()).value,
         }
         try:
-            done = self.session.invoke("app.preferences.set", values)  # item E5e; the tooltips' four with it (item E17)
+            done = self.session.invoke("app.preferences.set", values)  # item E5e; the tooltips' four (E17) and the recovery interval (E13) with it
             problem = done.get("problem", "") if isinstance(done, dict) else ""  # the file could not be written: kept for this run only
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             problem = plain_words(exc)

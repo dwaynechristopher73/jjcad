@@ -89,6 +89,7 @@ def main(argv: list[str]) -> int:
         app.processEvents()
         top_left = row.mapTo(window, QPoint(0, 0))
         image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), row.width(), row.height()).toImage()
+        result["offered"] = window.region("command_dialogs").active_command  # a recovery copy left by a crash (item E13)
         result["units"] = {
             "document": session.document.display_unit.value,
             "row": row.label.text(),

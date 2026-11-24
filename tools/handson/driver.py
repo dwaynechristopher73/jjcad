@@ -586,23 +586,33 @@ def region_diff(a: Image.Image, b: Image.Image) -> float:
 # ---------------------------------------------------------------------------
 
 
+DATA_PREFIX = "jjcad_handson_"  # a launch's data folder, in the user's temporary folder: never JJ CAD's own
 PREFERENCES_SCHEMA = 1  # jjcad/core/preferences.py SCHEMA_VERSION: a file of another schema is ignored (the defaults used)
 
 
 class App:
     """One launch of the real app with the rectangle probe on."""
 
-    def __init__(self, args: list[str], tag: str, preferences: dict | None = None, addons: tuple[Path, ...] = ()) -> None:
+    def __init__(
+        self, args: list[str], tag: str, preferences: dict | None = None, addons: tuple[Path, ...] = (), data_dir: Path | None = None, recovery_minute_s: float | None = None
+    ) -> None:
         """``preferences`` (``p2c5``): written as ``preferences.json`` into the fresh data folder before the launch,
         so the app starts with them; ``{"show_command_line": True}`` shows the command line strip, as on Dwayne's PC.
         A key left out takes the app's default (``jjcad/core/preferences.py``, ``DEFAULTS``). None, as every other
         script has it: no file is written and the app starts with its defaults. ``addons`` (``p25c1``, item E12): add-on
         folders copied into the fresh data folder's ``plugins`` before the launch, so the app loads them as it loads
-        the user's own (the copy is the run's; the source folder in the repository is only read)."""
+        the user's own (the copy is the run's; the source folder in the repository is only read). ``data_dir``
+        (``p25c1`` step 9, item E13): the data folder a killed app of this run left (``kill``), for the launch after a
+        crash; only a folder an ``App`` made is taken. ``recovery_minute_s``: the seconds a minute of the recovery timer
+        takes in this launch (``jjcad/ui/handson_probe.py``)."""
         self.tag = tag
-        self.data_dir = Path(tempfile.mkdtemp(prefix="jjcad_handson_"))
+        if data_dir is not None and not (data_dir.name.startswith(DATA_PREFIX) and data_dir.parent == Path(tempfile.gettempdir()) and data_dir.is_dir()):
+            raise RuntimeError(f"{data_dir} is not a data folder a hands-on launch made, so no app is launched on it")
+        self.data_dir = data_dir if data_dir is not None else Path(tempfile.mkdtemp(prefix=DATA_PREFIX))
         self.rects_path = self.data_dir / "rects.json"
         self.state_path = self.data_dir / "state.json"  # the state dump (T1), kept current by jjcad/ui/state_writer.py
+        for stale in (self.rects_path, self.state_path):  # a killed app's: never read as this one's
+            stale.unlink(missing_ok=True)
         self.preferences = dict(preferences) if preferences is not None else None
         if self.preferences is not None:
             prefs = {"schema_version": PREFERENCES_SCHEMA, **self.preferences}
@@ -610,6 +620,9 @@ class App:
         for addon in addons:
             shutil.copytree(addon, self.data_dir / "plugins" / Path(addon).name, ignore=shutil.ignore_patterns("__pycache__"))
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
+        env.pop("JJCAD_HANDSON_RECOVERY_MINUTE_S", None)
+        if recovery_minute_s is not None:
+            env["JJCAD_HANDSON_RECOVERY_MINUTE_S"] = str(recovery_minute_s)
         pause_for_dwayne(f"the {tag} app's launch")  # its window takes the front: the run's start wait comes first (decision 215)
         # Its life tied to the script's (decision 364): a script that dies takes the app and its processes with it.
         try:
@@ -786,6 +799,13 @@ class App:
                 self.end()
         tied.release(self.proc)  # the app is closed: any process of it still running ends with its job (decision 364)
         shutil.rmtree(self.data_dir, ignore_errors=True)
+
+    def kill(self) -> Path:
+        """The app ended as a crash or the power ends it: nothing in it runs again (``end``), and its data folder is kept
+        for the launch after it (``App(data_dir=...)``), whose own ``close`` removes it."""
+        self.end()
+        tied.release(self.proc)
+        return self.data_dir
 
     def end(self) -> None:
         """End exactly this app's processes, never a tree Windows builds from recorded parent ids (the focused review of

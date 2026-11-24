@@ -75,6 +75,14 @@ STEPS = [
         "picture has them.",
     ),
     (
+        9,
+        "E13: an app of the step's own, its recovery timer's minute shortened to 0.4 s. S, box, Enter; within a few seconds a recovery copy is in the "
+        "run's own data folder, recovery, and nothing else was written. The app is ended from outside, as a crash ends it: no close, no question. The "
+        "next launch on the same folder: the Recover Documents list in the Command panel, one row, Untitled and the time of the copy, with Open, "
+        "Delete and Close; the view empty. A click on Open: the box is in the view, the title Untitled*, the list gone. Ctrl+S and a name in a folder "
+        "of the step's: the design file is there and nothing beside it, and the copy is gone.",
+    ),
+    (
         10,
         "E17: in a sketch the pointer rests on Line: after about half a second a card below the button, 300 pixels wide in the dark theme, with "
         "Line, its key L and its one-liner; about a second and a half later the card grows with when to use it and a Learn more link in blue. "
@@ -113,6 +121,7 @@ STEP_TITLES = {
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     5: "E11: a large STEP file read as a job: the readout and Cancel; a ViewCube click answered meanwhile; Cancel keeps the design",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
+    9: "E13: the app killed during an edit; the next launch offers its recovery copy; Open gives the edit back; a save ends the copy",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
     13: "E10: a dimension edit keeps the sketch's side: the triangle there and back, the tangent line's radius from 40 to 2",
@@ -913,6 +922,109 @@ def step_6(run: Run) -> None:
     )
 
 
+COPIES = "*.jjcad"  # the recovery copies in step 9's recovery folder
+RECOVERY_MINUTE_S = 0.4  # step 9's minute: the preference's five are two seconds
+RECOVERY_LAUNCH: dict = {"tag": "recovery", "recovery_minute_s": RECOVERY_MINUTE_S}
+RELAUNCH_NOTES: list[str] = []  # the notes of step 9's second launch (the guard's own line), added to the run's
+
+
+def files_in(folder: Path, pattern: str) -> list[str]:
+    return sorted(p.name for p in folder.glob(pattern)) if folder.is_dir() else []
+
+
+def step_9(run: Run) -> None:
+    r = run.begin("9", "S; box; Enter; the app ended from outside; the next launch; Open in the recovery list; Ctrl+S and a name", STEP_TEXT[9])
+    folder = run.app.data_dir / "recovery"
+    r.check(files_in(folder, COPIES) == [], "there is no recovery copy before the edit")
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    typed("box")
+    time.sleep(0.4)
+    press("enter")
+    deadline = time.time() + 12
+    while time.time() < deadline and not files_in(folder, COPIES):
+        time.sleep(0.1)
+    run.park()
+    shot, origin = run.view(r, "step_09_edit", "The edit, before the app is ended: the box in the view; the timeline holds Box1; the document name reads Untitled*.")
+    copies = files_in(folder, COPIES)
+    r.check(design_of(run) == (["Box1"], True) and len(copies) == 1, f"the design holds Box1, unsaved, and its recovery copy is there ({design_of(run)}, {copies})")
+    r.check(files_in(folder, "*.tmp") == [] and files_in(run.app.data_dir / "backup", "**/*") == [], "nothing is half written, and no save has kept a previous version")
+    before = canvas_count(run, shot, origin, is_model)
+    unguard_input()  # the guarded window goes with the app; the next launch's is guarded by its own start_input
+    data_dir = run.app.kill()
+    r.check(files_in(folder, COPIES) == copies and run.app.proc.poll() is not None, "the app was ended and its copy is left")
+
+    run.app = App([], "recovered", data_dir=data_dir, recovery_minute_s=RECOVERY_MINUTE_S)
+    run._uia = None  # the controls are read from the new app's window
+    run.app.wait_ready()
+    start_input(run.app, RELAUNCH_NOTES)
+    run.park()
+    listed = run.control("recover_list", timeout=5.0)
+    if listed is None:
+        run.fail(r, "no_list", "the launch after the app was ended did not show the recovery list")
+        return
+    shot, origin = run.view_screen(
+        r,
+        "step_09_offered",
+        "The launch after the app was ended: in the Command panel, titled Recover Documents, one row that reads Untitled and the copy's date and time, "
+        "lit; under the list 'Never saved to a file' and where to find the list again; Open, Delete and Close at the panel's foot. The view empty.",
+        settle=0.5,
+        not_compared="the list shows the time of this run's copy",
+    )
+    rows = [c.name for c in run.controls_named("recover_list") if c.type in ("TreeItem", "DataItem")]
+    r.check(any(name.startswith("Untitled") for name in rows), f"the list's row names the design ({rows})")
+    x, y, w, h = listed.rect
+    crop = shot.crop((x - origin[0], y - origin[1], x - origin[0] + w, y - origin[1] + h)).convert("L")
+    drawn = sum(1 for level in crop.getdata() if level > 150)
+    r.check(drawn > 60, f"the list's text is drawn ({drawn} light pixels)")
+    empty = canvas_count(run, shot, origin, is_model)
+    r.check(empty < before / 4, f"the view holds no box before Open ({empty} model pixels; with the box {before})")
+    open_button = run.control("recover_open")
+    if open_button is None:
+        run.fail(r, "no_open_button", "the list has no Open button")
+        return
+    run.click_control(open_button)
+    deadline = time.time() + 6
+    while time.time() < deadline and design_of(run) != (["Box1"], True):
+        time.sleep(0.1)
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_09_recovered",
+        "After Open: the box back in the view as it was; the timeline holds Box1; the document name reads Untitled*; the status bar says the copy's "
+        "time (it changes from run to run, so its words are not compared).",
+        mask_status_message=True,
+    )
+    back = canvas_count(run, shot, origin, is_model)
+    r.check(design_of(run) == (["Box1"], True), f"the edit is back, unsaved ({design_of(run)})")
+    r.check(back > before / 2, f"the box is drawn ({back} model pixels; before the app was ended {before})")
+    r.check(files_in(folder, COPIES) == copies, "the copy is kept until the design is saved (decision 296)")
+    r.check(run.control("recover_list", timeout=0.5) is None, "the list closed as the design opened")
+    place = run.app.data_dir / "designs"
+    place.mkdir()
+    pyautogui.hotkey("ctrl", "s")
+    if _find_dialog("Save project as", timeout=5.0) is None:
+        run.fail(r, "no_save_as", "Ctrl+S did not ask for a name")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(place / "bracket"), interval=0.01)
+    pyautogui.press("enter")
+    deadline = time.time() + 6
+    while time.time() < deadline and design_of(run) != (["Box1"], False):
+        time.sleep(0.1)
+    time.sleep(0.5)
+    saved = files_in(place, "*")
+    r.check(design_of(run) == (["Box1"], False) and saved == ["bracket.jjcad"], f"the design is saved and nothing is beside it ({saved})")
+    r.check(files_in(folder, COPIES) == [], f"the copy is gone with the save ({files_in(folder, '*')})")
+    r.note(
+        "Item E13: what a copy is and how long it stays is jjcad/core/recovery.py's; tests/unit/test_recovery.py holds the copies, the killed write, the "
+        "previous versions and the crash reports, tests/ui/test_recovery.py the list, the timer and Don't Save by QTest. Fusion's interval is 5 to 120 "
+        "minutes and its dialog shows at startup when there is something to recover (Confirm rows U121 and U122)."
+    )
+
+
 def card_state(run: Run) -> dict:
     return run.app.read().get("help_card") or {}
 
@@ -1282,7 +1394,7 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 9: step_9, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1304,25 +1416,33 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
+    # step 9 kills its app and launches another on its folder, so it has launches of its own; the rest share one, with
+    # step 3's test add-on in the run's own plugins folder (item E12)
+    launches = [({"tag": "new", "addons": (TEST_ADDON,)}, [n for n in wanted if n != 9]), (RECOVERY_LAUNCH, [n for n in wanted if n == 9])]
     try:
-        app = App([], "new", addons=(TEST_ADDON,))  # step 3's test add-on, in the run's own plugins folder (item E12)
-        try:
-            app.wait_ready()
-            start_input(app, notes)  # the input guard on (KB B10)
+        for launch, numbers in launches:
+            if not numbers:
+                continue
+            app = App([], **launch)
             run = Run(app, results)
-            for number in wanted:
-                try:
-                    SAMPLE_STEPS[number](run)
-                except pyautogui.FailSafeException:
-                    raise
-                except Exception as exc:  # noqa: BLE001 - one broken step must not stop the report
-                    r = run.current if run.current is not None and run.current.step == str(number) else run.begin(str(number), "", STEP_TEXT[number])
-                    r.end_views()
-                    r.check(False, f"the step could not be completed by the script: {exc!r} ({traceback.format_exc(limit=3).splitlines()[-3].strip()})")
-                    pyautogui.press("esc")
-        finally:
-            app.close()
-            unguard_input()
+            try:
+                app.wait_ready()
+                start_input(app, notes)  # the input guard on (KB B10)
+                for number in numbers:
+                    try:
+                        SAMPLE_STEPS[number](run)
+                    except pyautogui.FailSafeException:
+                        raise
+                    except Exception as exc:  # noqa: BLE001 - one broken step must not stop the report
+                        r = run.current if run.current is not None and run.current.step == str(number) else run.begin(str(number), "", STEP_TEXT[number])
+                        r.end_views()
+                        r.check(False, f"the step could not be completed by the script: {exc!r} ({traceback.format_exc(limit=3).splitlines()[-3].strip()})")
+                        pyautogui.press("esc")
+            finally:
+                run.app.close()  # step 9's is its second launch's
+                unguard_input()
+                notes.extend(RELAUNCH_NOTES)
+                RELAUNCH_NOTES.clear()
     except RuntimeError as exc:  # an app that did not start: the steps run so far still get their report
         notes.append(f"STOPPED: {exc}.")
     except OutsideApp as exc:

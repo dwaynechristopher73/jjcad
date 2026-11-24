@@ -97,7 +97,7 @@ class Scripts:
         monkeypatch.setattr(time, "sleep", lambda seconds: None)
 
         class FakeApp:
-            def __init__(self, args, tag, preferences=None, addons=()) -> None:  # addons: p25c1's test add-on (item E12)
+            def __init__(self, args, tag, preferences=None, addons=(), data_dir=None, recovery_minute_s=None) -> None:  # addons: p25c1's test add-on (item E12); the last two its step 9's (E13)
                 self.tag, self.rects, self.guarded_pid = tag, {}, 0
                 self.data_dir = tmp_path / f"app_{len(scripts.apps)}"
                 self.data_dir.mkdir()

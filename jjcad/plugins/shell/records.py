@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.api import command_record as record
-from jjcad.core.preferences import TOOLTIP_DELAY_RANGE_S
+from jjcad.core.preferences import RECOVERY_RANGE_MIN, TOOLTIP_DELAY_RANGE_S
 from jjcad.core.sketch import grid
 
 _TEXT = {"type": "string"}
@@ -39,7 +39,13 @@ SAVE_AS_PARAMS = _object(
     {"path": {**PATH, "description": "Where to write the design; .jjcad is put in place of any other suffix. A file already there that is not this design's own is asked about first."}},
     ["path"],
 )
-SAVED = _object({"path": {**_TEXT, "description": "The file written."}}, ["path"])
+SAVED = _object(
+    {
+        "path": {**_TEXT, "description": "The file written."},
+        "problem": {**_TEXT, "description": "Why the file's previous version could not be kept in JJ CAD's own folder (the design was saved), or empty."},
+    },
+    ["path", "problem"],
+)
 UNITS_PARAMS = _object(
     {
         "unit": {"type": "string", "enum": UNIT_NAMES, "description": "The unit every length in the design is shown in and a plain number is read in: cm, mm, m, in or ft."},
@@ -81,6 +87,7 @@ PREFERENCES_PARAMS: dict[str, Any] = {
         "tooltip_delay_s": {"type": "number", "minimum": TOOLTIP_DELAY_RANGE_S[0], "maximum": TOOLTIP_DELAY_RANGE_S[1], "description": f"Seconds the pointer rests before the card's first stage shows, {TOOLTIP_DELAY_RANGE_S[0]:g} to {TOOLTIP_DELAY_RANGE_S[1]:g}."},
         "show_second_level_tooltips": {"type": "boolean", "description": "Show the card's second stage: when to use the command and its Learn more link (Preferences > General > Show second-level Tooltips)."},
         "second_level_tooltip_delay_s": {"type": "number", "minimum": TOOLTIP_DELAY_RANGE_S[0], "maximum": TOOLTIP_DELAY_RANGE_S[1], "description": f"Seconds after the first stage before the second shows, {TOOLTIP_DELAY_RANGE_S[0]:g} to {TOOLTIP_DELAY_RANGE_S[1]:g}."},
+        "recovery_minutes": {"type": "integer", "minimum": RECOVERY_RANGE_MIN[0], "maximum": RECOVERY_RANGE_MIN[1], "description": f"Minutes between recovery copies of unsaved work, {RECOVERY_RANGE_MIN[0]} to {RECOVERY_RANGE_MIN[1]} (Preferences > General > Automatic recovery backup interval)."},
     },
     "required": [],
     "additionalProperties": False,
@@ -109,6 +116,28 @@ JOBS_LIST_RESULT = _object({"jobs": {"type": "array", "items": JOB, "description
 JOBS_CANCEL_PARAMS = _object({"job": {**_TEXT, "description": "The id of the job to stop (jobs.list names them); every running job when left out."}}, [])
 JOBS_CANCEL_RESULT = _object({"cancelled": {"type": "array", "items": _TEXT, "description": "The ids of the jobs told to stop; each ends as cancelled within a second (one whose work had just finished ends as done)."}}, ["cancelled"])
 
+RECOVERY_COPY = _object(
+    {
+        "copy": {**_TEXT, "description": "The copy's id, for recovery.open and recovery.delete."},
+        "name": {**_TEXT, "description": "The design's name."},
+        "path": {**_TEXT, "description": "The design's own file; empty when it was never saved to one."},
+        "at": {**_TEXT, "description": "When the copy was written: local time with its offset."},
+        "problem": {**_TEXT, "description": "Why the copy does not read, or empty."},
+    },
+    ["copy", "name", "path", "at", "problem"],
+)
+RECOVERY_LIST_RESULT = _object({"copies": {"type": "array", "items": RECOVERY_COPY, "description": "The recovery copies no running JJ CAD holds, the newest first."}}, ["copies"])
+RECOVERY_PARAMS = _object({"copy": {**_TEXT, "description": "The copy's id (recovery.list names them)."}}, ["copy"])
+RECOVERY_OPEN_RESULT = _object(
+    {
+        "path": {**_TEXT, "description": "The file a Save writes: the design's own; empty when it never had one."},
+        "unit": {**_TEXT, "description": "The design's unit."},
+        "message": {**_TEXT, "description": "What opening changed, in words, or empty."},
+    },
+    ["path", "unit", "message"],
+)
+RECOVERY_DELETE_RESULT = _object({"copy": {**_TEXT, "description": "The copy taken away."}, "name": {**_TEXT, "description": "The design it was a copy of."}}, ["copy", "name"])
+
 RECORDS: dict[str, dict[str, Any]] = {
     "app.preferences": record("ui", "edit", "window"),  # the Preferences dialog: what it saves is JJ CAD's own
     # item E5e: what the palette, Grid Settings and the Preferences dialog set; JJ CAD's own, no design needed
@@ -125,6 +154,11 @@ RECORDS: dict[str, dict[str, Any]] = {
     "file.open": record("operation", "destructive", params=OPEN_PARAMS, result=OPEN_RESULT, collects="window"),
     "file.save": record("operation", "external", "design", idempotent=True, result=SAVED, collects="window"),
     "file.save_as": record("operation", "external", "design", params=SAVE_AS_PARAMS, result=SAVED, collects="window"),
+    "file.recover": record("ui", "read", "window"),  # item E13: the list; what it opens and deletes is the three below
+    # with no window nobody is there to choose what to recover or lose: a copy is a design file, so File > Open reads it
+    "recovery.list": record("operation", "read", result=RECOVERY_LIST_RESULT),
+    "recovery.open": record("operation", "destructive", "window", params=RECOVERY_PARAMS, result=RECOVERY_OPEN_RESULT),
+    "recovery.delete": record("operation", "destructive", "window", params=RECOVERY_PARAMS, result=RECOVERY_DELETE_RESULT),
     # item E11: a job's work is not the design's until it has ended, so stopping one changes nothing the design,
     # a file or the window holds: both are of class read
     "jobs.cancel": record("operation", "read", idempotent=True, params=JOBS_CANCEL_PARAMS, result=JOBS_CANCEL_RESULT),
@@ -160,4 +194,7 @@ _with_examples(RECORDS, {
     "file.open": {"start": SAVED, "params": {"path": "{tmp}/example.jjcad"}},
     "file.save": {"start": SAVED, "params": {}},
     "file.save_as": {"start": BOX, "params": {"path": "{tmp}/example.jjcad"}},
+    "recovery.list": {"start": [], "params": {}},
+    "recovery.open": {"start": [], "params": {"copy": "20261124-120400-1234-1-1"}},
+    "recovery.delete": {"start": [], "params": {"copy": "20261124-120400-1234-1-1"}},
 })  # fmt: skip

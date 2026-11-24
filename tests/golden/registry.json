@@ -1,5 +1,5 @@
 {
- "api": "1.37.0",
+ "api": "1.38.0",
  "commands": [
   {
    "category": "Profile",
@@ -14,7 +14,7 @@
      "settings",
      "options"
     ],
-    "when_to_use": "Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in and the tooltips. Apply keeps the dialog open; OK keeps the settings and closes it."
+    "when_to_use": "Use it to set how JJ CAD behaves for every design, such as the unit a new design starts in, the tooltips and how often a recovery copy of unsaved work is written. Apply keeps the dialog open; OK keeps the settings and closes it."
    },
    "hidden": false,
    "id": "app.preferences",
@@ -103,6 +103,12 @@
       "description": "Grid Settings: a fixed grid's subdivisions between major lines.",
       "maximum": 100,
       "minimum": 1,
+      "type": "integer"
+     },
+     "recovery_minutes": {
+      "description": "Minutes between recovery copies of unsaved work, 5 to 120 (Preferences > General > Automatic recovery backup interval).",
+      "maximum": 120,
+      "minimum": 5,
       "type": "integer"
      },
      "second_level_tooltip_delay_s": {
@@ -721,6 +727,49 @@
    "category": "File",
    "destructive": false,
    "help": {
+    "fusion_equivalent": "Recover Documents",
+    "kb_link": "docs/kb/11-command-help.md#cmd-file-recover",
+    "media": "",
+    "one_liner": "Lists the recovery copies of designs whose last changes were not saved.",
+    "shortcut": "",
+    "synonyms": [
+     "recovery",
+     "autosave",
+     "backup",
+     "crash",
+     "restore"
+    ],
+    "when_to_use": "Use it after JJ CAD or the PC stopped with unsaved work: Open brings a copy back and Save makes it the design; Delete takes one away for good. A copy is kept until you do one or the other."
+   },
+   "hidden": false,
+   "id": "file.recover",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Recover Documents",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "help": {
     "fusion_equivalent": "Save",
     "kb_link": "docs/kb/11-command-help.md#cmd-file-save",
     "media": "",
@@ -755,10 +804,15 @@
      "path": {
       "description": "The file written.",
       "type": "string"
+     },
+     "problem": {
+      "description": "Why the file's previous version could not be kept in JJ CAD's own folder (the design was saved), or empty.",
+      "type": "string"
      }
     },
     "required": [
-     "path"
+     "path",
+     "problem"
     ],
     "type": "object"
    },
@@ -812,10 +866,15 @@
      "path": {
       "description": "The file written.",
       "type": "string"
+     },
+     "problem": {
+      "description": "Why the file's previous version could not be kept in JJ CAD's own folder (the design was saved), or empty.",
+      "type": "string"
      }
     },
     "required": [
-     "path"
+     "path",
+     "problem"
     ],
     "type": "object"
    },
@@ -1964,6 +2023,212 @@
      "bodies",
      "sketches",
      "parameters"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": true,
+   "help": {
+    "fusion_equivalent": "Recover Documents",
+    "kb_link": "docs/kb/11-command-help.md#cmd-recovery-delete",
+    "media": "",
+    "one_liner": "Deletes a recovery copy for good.",
+    "shortcut": "",
+    "synonyms": [
+     "recovery",
+     "discard"
+    ],
+    "when_to_use": "Use it through Recover Documents' Delete, which asks first. The changes in the copy are gone with it."
+   },
+   "hidden": true,
+   "id": "recovery.delete",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Delete Recovery Copy",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "copy": {
+      "description": "The copy's id (recovery.list names them).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "copy"
+    ],
+    "type": "object"
+   },
+   "permission": "destructive",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "copy": {
+      "description": "The copy taken away.",
+      "type": "string"
+     },
+     "name": {
+      "description": "The design it was a copy of.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "copy",
+     "name"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "help": {
+    "fusion_equivalent": "Recover Documents",
+    "kb_link": "docs/kb/11-command-help.md#cmd-recovery-list",
+    "media": "",
+    "one_liner": "Lists the recovery copies JJ CAD keeps, as data.",
+    "shortcut": "",
+    "synonyms": [
+     "recovery",
+     "autosave"
+    ],
+    "when_to_use": "Use it from a script or an AI assistant to see which designs have unsaved work that can be brought back. A copy a running JJ CAD is still writing is not listed."
+   },
+   "hidden": true,
+   "id": "recovery.list",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "List Recovery Copies",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "copies": {
+      "description": "The recovery copies no running JJ CAD holds, the newest first.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "at": {
+         "description": "When the copy was written: local time with its offset.",
+         "type": "string"
+        },
+        "copy": {
+         "description": "The copy's id, for recovery.open and recovery.delete.",
+         "type": "string"
+        },
+        "name": {
+         "description": "The design's name.",
+         "type": "string"
+        },
+        "path": {
+         "description": "The design's own file; empty when it was never saved to one.",
+         "type": "string"
+        },
+        "problem": {
+         "description": "Why the copy does not read, or empty.",
+         "type": "string"
+        }
+       },
+       "required": [
+        "copy",
+        "name",
+        "path",
+        "at",
+        "problem"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "copies"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": true,
+   "help": {
+    "fusion_equivalent": "Recover Documents",
+    "kb_link": "docs/kb/11-command-help.md#cmd-recovery-open",
+    "media": "",
+    "one_liner": "Opens a recovery copy as the open design, unsaved.",
+    "shortcut": "",
+    "synonyms": [
+     "recovery",
+     "restore"
+    ],
+    "when_to_use": "Use it through Recover Documents' Open. The copy is kept until the design is saved."
+   },
+   "hidden": true,
+   "id": "recovery.open",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Open Recovery Copy",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "copy": {
+      "description": "The copy's id (recovery.list names them).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "copy"
+    ],
+    "type": "object"
+   },
+   "permission": "destructive",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "message": {
+      "description": "What opening changed, in words, or empty.",
+      "type": "string"
+     },
+     "path": {
+      "description": "The file a Save writes: the design's own; empty when it never had one.",
+      "type": "string"
+     },
+     "unit": {
+      "description": "The design's unit.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "unit",
+     "message"
     ],
     "type": "object"
    },
@@ -12431,6 +12696,10 @@
   {
    "code": "plugin.permission.undeclared",
    "meaning": "An add-on registered a command of a permission class its manifest does not declare, so it was not loaded."
+  },
+  {
+   "code": "recovery.gone",
+   "meaning": "A recovery copy was asked for that is not kept any more, or by a name no copy has."
   },
   {
    "code": "regen.failed",
