@@ -4657,14 +4657,42 @@
    "chunk": "phase-2-5",
    "title": "The model checks itself",
    "spec": "docs/specs/phase-2-5.md#e25",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP29",
     "PP30"
    ],
    "started": "2026-11-22",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "14409cb",
+    "5088291",
+    "193035f",
+    "f28e3cb",
+    "15fd386",
+    "86870e6",
+    "3e9f6b9",
+    "6f86a8c",
+    "498e2de"
+   ],
+   "gate": {
+    "tree": "501d16432ee252132b5c389650649374e7babe92",
+    "full": {
+     "count": 4138,
+     "seconds": 1570.28,
+     "head": "498e2de",
+     "date": "2026-11-23T20:46:38"
+    },
+    "screen": {
+     "count": 803,
+     "seconds": 1048.18,
+     "head": "498e2de",
+     "date": "2026-11-23T21:23:23"
+    }
+   },
+   "reviewer": "four rounds (decision 323). Round 1 on 70a3371..193035f: 2 blockers, 2 majors, fixed in f28e3cb (S173). Round 2 on f28e3cb and 15fd386: 1 blocker, 4 majors, fixed in 86870e6 (S174). Round 3 on 86870e6: 1 blocker, 2 majors, fixed in 3e9f6b9 (S175). Round 4 on 3e9f6b9: 0 blockers, 3 majors, fixed in 6f86a8c (S176), so no further round. Mutation, every mutant: 229, 180 killed, 47 survived, 1 timed out, 1 error in 159.3 min: 37 killed by 498e2de's tests, 10 answered (S178). E23's walk run whole (fuzz: 169 passed). Full gate 4138 passed in 1570.28 s at 498e2de, screen 803 passed",
+   "passed": "2026-11-23"
   },
   {
    "id": "M-R12",
