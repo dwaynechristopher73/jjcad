@@ -551,7 +551,7 @@ Build session PP31 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | Decision 380 recorded | `1298375` | quick (docs): 13 passed in 13.14 s | 1057 (45401580399), attempt 1, green, 3335 passed in 668.72 s, ui skipped |
 | M-R12: the mutation step on several workers; decision 380's figure | `ed84f8e` | quick: 127 passed in 148.57 s; full: 4148 passed in 1616.78 s | 1058 (45410297638), attempt 1, green, 3345 passed in 833.90 s, ui skipped |
 | M-R12: the review's three majors (S180) | `e702800` | quick: 70 passed in 128.05 s; full: 4152 passed in 1630.45 s | 1059 (45424463586), attempt 1, green, 3349 passed in 652.13 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `7faa81c` | full: 4152 passed in 1634.78 s (`.gate/records`, its tree `c055795448d3`) | 1060 (45446288684), attempt 1, green, 4134 passed (headless 3349 in 516.01 s, ui 785: shard 1 264 in 853.3 s, shard 2 264 in 836.32 s, shard 3 257 in 811.22 s) |
 
 ## Next step
 
