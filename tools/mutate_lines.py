@@ -34,7 +34,7 @@ Each survivor is a finding for the item's reviewer: a test that kills it, or one
 nothing (an equivalent mutant). The survivors and every other mutant go to ``.gate/review/<item>-mutants.md``, the file
 the reviewer's brief reads first; the summary line is printed for the report, with what the mutants' runs, those made
 alone too, spent starting pytest and importing against what they spent in tests, and how many tests ran on a mutant
-until one failed (decision 380). An item that changed no core line runs nothing and says so. The step stops at its time
+until one failed (decision 380), and the longest run made alone (decision 385). An item that changed no core line runs nothing and says so. The step stops at its time
 budget, the mutants left counted as not run. It fails (exit 1) only when it cannot judge: the tree differs from HEAD
 under ``jjcad/core``, the tests fail before any mutation, the copy's own package was not the one the tests imported, or
 a worker's copy cannot be made.
@@ -70,7 +70,7 @@ SCOPE = "jjcad/core"
 REVIEW = Path(".gate") / "review"
 DEFAULT_BUDGET_S = 1200.0  # item M-R9's budget: over about 5 minutes an item is reported to the planner chat
 MAP_TIMEOUT_S = 1800.0  # the mapping pass runs every reaching headless test once, under sys.monitoring
-MUTANT_TIMEOUT_S = 300.0  # a mutant that loops forever is a timed-out mutant, not a hung step
+MUTANT_TIMEOUT_S = 600.0  # a mutant that loops forever is a timed-out mutant, not a hung step (decision 385: the honest runs reached 297 s)
 OUTPUT = ".pytest_output.txt"  # the last pytest run's output, in the copy
 HITS = ".line_hits.json"  # the mapping run's result, in the copy
 LISTING = ".mutant_tests.txt"  # the tests of the mutant being run, in the copy
@@ -101,6 +101,7 @@ class Mutant:
     in_tests: float | None = None  # of ``seconds``, those spent in tests; None where the run ended before it could say
     runs: list[tuple[float, float | None]] = field(default_factory=list, repr=False)  # both, for every run made for it
     failed: tuple[str, ...] = field(default=(), repr=False)  # the tests the run that killed it names as failed
+    alone: list[float] = field(default_factory=list, repr=False)  # what each run made with no other mutant running took
     loaded: str = ""  # the verdict it got beside other workers, when that did not stand alone
 
 
@@ -310,6 +311,13 @@ def spent(mutants: list[Mutant]) -> str:
     )
 
 
+def longest_alone(mutants: list[Mutant]) -> str:
+    """Decision 385's figure: the longest run made with no other mutant running, against the limit of one run; over 450 s
+    it goes to the planner chat before the limit moves again."""
+    alone = [seconds for mutant in mutants for seconds in mutant.alone]
+    return f"the longest run alone {max(alone):g} s of its {MUTANT_TIMEOUT_S:g} s; " if alone else ""
+
+
 def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float, not_run: Callable[[], str]) -> None:
     """Each task's mutant judged: a worker for each copy, taking the tasks in order; ``not_run`` is asked before each, and
     its answer, when it has one, is why that mutant is not run. Then, with more than one worker, what they judged is
@@ -317,8 +325,10 @@ def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float,
     waiting, lock, stop = iter(tasks), threading.Lock(), threading.Event()
     files = {copy: files_of(copy) for copy in copies}
 
-    def run_one(copy: Path, mutant: Mutant, tests: list[str]) -> None:
+    def run_one(copy: Path, mutant: Mutant, tests: list[str], alone: bool) -> None:
         run_mutant(copy, mutant, tests, runner, timeout)
+        if alone:
+            mutant.alone.append(mutant.seconds)
         put_back(copy, files[copy])
 
     def settle(task: Task) -> None:
@@ -334,7 +344,7 @@ def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float,
             if why := not_run():
                 task.mutant.why = why
             else:
-                run_one(copy, task.mutant, task.tests)
+                run_one(copy, task.mutant, task.tests, len(copies) == 1)
                 settle(task)
 
     with ThreadPoolExecutor(len(copies), thread_name_prefix="mutants") as pool:
@@ -351,12 +361,12 @@ def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float,
     def passes_clean(mutant: Mutant) -> bool:
         if mutant.failed not in clean:
             unchanged = replace(mutant, source=(copies[0] / mutant.file).read_bytes().decode("utf-8"))
-            run_one(copies[0], unchanged, list(mutant.failed))
+            run_one(copies[0], unchanged, list(mutant.failed), True)
             clean[mutant.failed] = unchanged.outcome == "survived"
         return clean[mutant.failed]
 
     for task in tasks:
-        judge_alone(task, lambda mutant, tests: run_one(copies[0], mutant, tests), passes_clean)
+        judge_alone(task, lambda mutant, tests: run_one(copies[0], mutant, tests, True), passes_clean)
         settle(task)
 
 
@@ -435,7 +445,7 @@ def run(
         f"mutation on {counted} changed line(s) of {len(files)} file(s) under {scope} since {base}: {len(mutants)} mutant(s), one a line "
         f"({counted - len(mutants)} line(s) give none): {tally['killed']} killed, {tally['survived']} survived, {tally['timed out']} timed out, "
         f"{tally['error']} error(s), {tally['not run']} not run; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
-        f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}"
+        f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}{longest_alone(mutants)}"
         f"{seconds} s ({seconds / 60:.1f} min); survivors: {(REVIEW / report.name).as_posix()}"
     )
     write_report(report, item, base, summary, mutants, broken)

@@ -326,6 +326,32 @@ def test_a_spent_budget_holds_back_the_mutants_not_started_and_never_the_judging
     assert len(runs) == 6 and "0 killed, 2 survived, 0 timed out, 0 error(s), 1 not run" in result.summary
 
 
+def test_a_run_of_a_mutant_has_600_s_beside_workers_and_alone_and_the_longest_alone_is_named(tmp_path, monkeypatch):
+    """Decision 385: the honest runs reached 240 s alone and 297 s beside seven workers, so 600 s is the limit of both. The
+    step names the longest run it made alone: the clock is the test's own, 700 s beside the other worker, 90 s and 450 s
+    alone."""
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, BOTH_TEST: BOTH_TEXT})
+    now, together, lock, limits = [0.0], threading.Barrier(2, action=lambda: now.__setitem__(0, 700.0)), threading.Lock(), []
+    monkeypatch.setattr(mutate_lines, "time", SimpleNamespace(perf_counter=lambda: now[0]))
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" in args:
+            return mutate_lines.run_pytest(args, cwd, env, timeout)
+        with lock:
+            limits.append(timeout)
+            loaded = len(limits) <= 2
+        if loaded:
+            together.wait(60)
+            raise subprocess.TimeoutExpired("pytest", timeout)
+        now[0] += 90.0 if len(limits) == 3 else 450.0
+        return 0
+
+    result = mutate_lines.run(tmp_path, base, item="X20", tests=[BOTH_TEST], budget=1200, workers=2, runner=runner)
+    assert limits == [600.0, 600.0, 600.0, 600.0]  # two beside each other, two alone
+    assert [m.loaded for m in result.mutants] == ["timed out, past 600 s"] * 2
+    assert "the longest run alone 450 s of its 600 s; " in result.summary
+
+
 def test_a_mutant_no_test_reaches_keeps_the_named_files_words_when_it_survives_alone(tmp_path):
     base = repo_with_a_change(tmp_path, {MODULE: AFTER + "\n\ndef third(x):\n    return x + 5\n"})
     lock, together, runs = threading.Lock(), threading.Barrier(3), []
