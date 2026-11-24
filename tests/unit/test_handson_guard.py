@@ -1248,7 +1248,40 @@ def test_the_relaunch_after_a_killed_app_sends_nothing_with_the_guard_off(script
         assert "STOPPED: " in json.dumps(json.loads((module.OUT_DIR / "summary.json").read_text(encoding="utf-8")))
 
 
-def test_no_app_is_launched_on_a_folder_a_launch_did_not_make(scripts, tmp_path):
-    for folder in (tmp_path, Path.home(), tmp_path / "jjcad_handson_x"):
+def test_no_app_is_launched_on_a_folder_a_launch_did_not_make(scripts, tmp_path, monkeypatch):
+    """No process is started here whatever the driver does, and no folder of anyone's is handed to it but the test's
+    own (E13's review, round 2): a launch reads, writes and, when it is refused, clears the folder it made."""
+    launched: list = []
+    monkeypatch.setattr(scripts.driver.tied, "launch", lambda *args, **kwargs: launched.append(args))
+    temp = tmp_path / "temp"
+    (temp / "someone").mkdir(parents=True)
+    monkeypatch.setattr(scripts.driver.tempfile, "gettempdir", lambda: str(temp))
+    (tmp_path / "jjcad_handson_x").mkdir()
+    for folder in (temp / "someone", tmp_path / "jjcad_handson_x", temp / "jjcad_handson_absent"):
         with pytest.raises(RuntimeError, match="not a data folder a hands-on launch made"):
             scripts.driver.App([], "recovered", data_dir=folder)
+    assert launched == []
+
+
+def test_a_refused_launch_keeps_the_folder_it_was_given_and_clears_the_one_it_made(scripts, tmp_path, monkeypatch):
+    temp = tmp_path / "temp"
+    given = temp / "jjcad_handson_left"
+    given.mkdir(parents=True)
+    (given / "copy.jjcad").write_text("what the crash left", encoding="utf-8")
+    (given / "rects.json").write_text("{}", encoding="utf-8")
+    made = temp / "jjcad_handson_made"
+
+    def refused(*_args, **_kwargs):
+        raise OSError("the app could not be started")
+
+    def mkdtemp(prefix):
+        made.mkdir()
+        return str(made)
+
+    monkeypatch.setattr(scripts.driver.tied, "launch", refused)
+    monkeypatch.setattr(scripts.driver.tempfile, "gettempdir", lambda: str(temp))
+    monkeypatch.setattr(scripts.driver.tempfile, "mkdtemp", mkdtemp)
+    for folder in (given, None):
+        with pytest.raises(OSError, match="could not be started"):
+            scripts.driver.App([], "recovered", data_dir=folder)
+    assert (given / "copy.jjcad").is_file() and not (given / "rects.json").exists() and not made.exists()

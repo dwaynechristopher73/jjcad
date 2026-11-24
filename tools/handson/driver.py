@@ -633,7 +633,8 @@ class App:
         try:
             self.proc = tied.launch([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         except BaseException:
-            shutil.rmtree(self.data_dir, ignore_errors=True)  # a refused launch leaves no data folder behind
+            if data_dir is None:
+                shutil.rmtree(self.data_dir, ignore_errors=True)  # a refused launch leaves no data folder behind; one it was given is the killed app's to clear
             raise
         self.rects: dict = {}
         self.guarded_pid = 0  # the app's window process once start_input has switched the input guard on
