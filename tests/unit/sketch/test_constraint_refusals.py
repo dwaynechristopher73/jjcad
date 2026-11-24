@@ -226,7 +226,9 @@ def test_the_names_come_from_the_new_constraint_s_piece_on_a_sketch_of_many_piec
 def test_a_redundant_refusal_on_a_long_chain_is_bounded_by_its_budget():
     """Round 1's major 3: Equal from the first of 150 lines to the last, set by the 149 Equals of the chain between
     them; the filter cannot try every one within its budget, so the refusal says the approved words alone, in about
-    the budget's time."""
+    the budget's time. Judged against the same edit accepted, measured in this run (run 1061: a hosted runner slow for
+    its whole job took 3.711 s for the fixed 3.0): the refusal is that edit's work, the budget and at most one pair of
+    solves past it. With no budget it took 30.3 s beside 0.37 s for the edit (2026-11-24)."""
 
     def chain() -> Sketch:
         sketch = Sketch()
@@ -238,7 +240,15 @@ def test_a_redundant_refusal_on_a_long_chain_is_bounded_by_its_budget():
 
     seconds, words = timed(chain, "equal", ["L1", "L150"])
     assert words == SketchEditor.REDUNDANT_MESSAGE, words
-    assert seconds < (3.0 if ON_CI else 1.0), f"the refusal took {seconds:.3f} s, past its budget"
+    accepted = []
+    for _ in range(2):
+        editor, _session = make(chain())
+        start = time.perf_counter()
+        assert editor.add_constraint(spec_by_type("parallel"), ["L1", "L150"]), editor.message
+        accepted.append(time.perf_counter() - start)
+    limit = max(3.0 if ON_CI else 1.0, SketchEditor.NAMING_BUDGET_S + 4 * min(accepted))
+    print(f"the same edit accepted took {min(accepted):.3f} s (the slower {max(accepted):.3f} s); the refusal's limit {limit:.3f} s")
+    assert seconds < limit, f"the refusal took {seconds:.3f} s, past its budget"
 
 
 def test_a_constraint_the_sketch_cannot_be_solved_with_is_refused_in_words(monkeypatch):
