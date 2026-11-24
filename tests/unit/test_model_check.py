@@ -164,7 +164,133 @@ SKETCH_RULES: list[tuple[str, Callable[[Sketch], None], str]] = [
         lambda s: put(s, Constraint("K2", "pattern", ["L1", "L2", "L2.end"])),
         "The settings of K2 (a pattern) do not read.",
     ),
+    (
+        "a constraint whose kind is two words with too many members",
+        lambda s: put(s, Constraint("K2", "ellipse_major", ["L1", "L2", "L1.start"])),
+        "K2 (an ellipse major constraint) has 3 members where it takes 2.",
+    ),
+    (
+        "a constraint that takes one member or two with three",
+        lambda s: put(s, Constraint("K2", "horizontal", ["L1", "L2", "L1.start"])),
+        "K2 (a horizontal constraint) has 3 members where it takes 1 or 2.",
+    ),
+    (
+        "a constraint whose kind is two words naming nothing",
+        lambda s: put(s, Constraint("K2", "ellipse_major", ["L1", "L9"])),
+        "K2 (an ellipse major constraint) names L9, which is not in the sketch.",
+    ),
+    (
+        "a dimension whose kind is two words naming nothing",
+        lambda s: put(s, Dimension("d2", "distance_x", ["L1.start", "L9.end"], 5.0)),
+        "d2 (a distance x dimension) names L9.end, which is not in the sketch.",
+    ),
+    (
+        "a sketch that has given no number of a kind",
+        lambda s: s.next_ids.pop("L"),
+        "L1 is numbered past the highest L number the sketch has given (0), so a new one could be given an id in use.",
+    ),
+    (
+        "a radius dimension past the reach",
+        lambda s: (s.add_circle((0.0, 0.0), 5.0), s.add_dimension("radius", ["C1"], 2e8)),
+        f"d2's value of 200,000,000 mm is {REACH_WORDS}.",
+    ),
+    (
+        "a diameter dimension past the reach (twice its radius)",
+        lambda s: (s.add_circle((0.0, 0.0), 5.0), s.add_dimension("diameter", ["C1"], 2.2e8)),
+        f"d2's value of 220,000,000 mm is {REACH_WORDS}.",
+    ),
 ]
+
+
+def test_each_kind_of_constraint_and_dimension_the_solver_has_a_count_for_is_held_to_it():
+    """The member counts are the solver's own (its builders): a kind with no count would let any number through, so each
+    kind is in its table (the kinds with a rule of their own in ``_composite_counts`` aside)."""
+    from jjcad.core.sketch.check import CONSTRAINT_COUNTS, DIMENSION_COUNTS
+    from jjcad.core.sketch.model import DIMENSION_TYPES
+    from jjcad.solver.backend import GEOMETRIC_TYPES
+
+    composite = {"polygon", "offset", "pattern"}
+    assert set(GEOMETRIC_TYPES) - set(CONSTRAINT_COUNTS) <= composite, set(GEOMETRIC_TYPES) - set(CONSTRAINT_COUNTS)
+    assert set(CONSTRAINT_COUNTS) <= set(GEOMETRIC_TYPES)
+    assert set(DIMENSION_COUNTS) <= set(DIMENSION_TYPES)
+    sketch = base()
+    for kind, allowed in CONSTRAINT_COUNTS.items():
+        for count in range(1, 6):
+            refs = (["L1", "L2", "L1.start", "L1.end", "L2.end", "L2.start"])[:count]
+            words = Constraint("K2", kind, refs)
+            sketch.constraints["K2"] = words
+            said = [s for s in sketch.check() if s.startswith("K2 (") and "members where" in s or s.startswith("K2 (") and "member where" in s]
+            assert bool(said) == (count not in allowed), (kind, count, said)
+    sketch.constraints.pop("K2")
+
+
+def test_a_circle_a_point_and_a_spline_pole_exactly_at_the_reach_are_inside_it():
+    """``past``: at 1e8 mm exactly is no further than the reach holds."""
+    sketch = base()
+    sketch.add_circle((0.0, 0.0), 1e8)
+    sketch.add_point((1e8, 0.0))
+    spline = make_spline(sketch, [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0)])
+    spline.poles[1] = (0.0, 1e8)
+    sketch.add_dimension("radius", ["C1"], 1e8)
+    assert past_reach(sketch) == []
+    assert past_reach(Sketch()) == []
+
+
+def test_a_diameter_is_judged_by_the_radius_it_gives_and_a_diametral_distance_by_its_half():
+    sketch = base()
+    sketch.add_circle((0.0, 0.0), 5.0)
+    sketch.add_dimension("diameter", ["C1"], 1.9e8)  # a radius of 0.95e8, inside
+    assert past_reach(sketch) == []
+    sketch.dimensions["d2"].value = 2.1e8
+    assert len(past_reach(sketch)) == 1
+
+
+def test_a_spline_with_two_far_poles_is_named_once():
+    sketch = base()
+    spline = make_spline(sketch, [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0)])
+    spline.poles[1], spline.poles[2] = (3e8, 0.0), (4e8, 0.0)
+    assert [s for s in past_reach(sketch) if "control point" in s] == [f"S1's control point 2 lies 300,000,000 mm from the sketch's origin, {REACH_WORDS}."]
+
+
+def test_a_number_that_is_not_finite_is_named_by_its_key_in_words():
+    from jjcad.core.sketch.check import not_finite
+
+    assert not_finite("T1", {"text_height": NAN, "size": 1.0}) == ["T1 holds a number that is not finite in its text height (nan)."]
+
+
+def test_a_sketch_point_far_out_is_named_by_its_place():
+    sketch = base()
+    sketch.add_point((0.0, 2e8))
+    assert any(s.startswith("P1's place lies 200,000,000 mm from the sketch's origin") for s in past_reach(sketch)), past_reach(sketch)
+
+
+def test_each_fault_is_said_though_an_earlier_one_of_its_kind_is_of_no_known_kind():
+    sketch = base()
+    put(sketch, Constraint("K2", "glued", ["L1"]))
+    put(sketch, Constraint("K3", "parallel", ["L1", "L9"]))
+    put(sketch, Dimension("d2", "weight", ["L1"], 1.0))
+    put(sketch, Dimension("d3", "radius", ["L9"], 5.0))
+    said = sketch.check()
+    assert "K3 (a parallel constraint) names L9, which is not in the sketch." in said, said
+    assert "d3 (a radius dimension) names L9, which is not in the sketch." in said, said
+
+
+def test_a_sketch_solved_past_the_reach_is_refused_with_its_words_its_dof_and_no_conflict():
+    """The solve's own report (with no earlier one to read): its words are the reach's, no conflict is named and the
+    degrees of freedom are the sketch's."""
+    from jjcad.core.sketch.solve import solve_sketch
+
+    sketch = Sketch()
+    sketch.add_line((9e7, 0.0), (9e7 + 20.0, 0.0))
+    sketch.add_constraint("fix", ["L1.start"])
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 5e7)
+    report = solve_sketch(sketch)
+    assert report.status == "failed" and report.reach and report.message == report.reach and report.conflict_words == ""
+    assert report.dof == 1
+    from jjcad.core.sketch.solve import word_report
+
+    worded = word_report(report, sketch)
+    assert worded.message == report.reach and worded.conflict_words == ""
 
 
 def test_a_sketch_with_nothing_wrong_has_no_sentence():
@@ -587,7 +713,7 @@ def test_file_open_of_a_drawing_past_the_reach_warns_and_leaves_the_design_open(
     assert session.document is document and list(document.features) == features
     assert len(boxes) == 1 and boxes[0][1] == f"Cannot open {kind.upper()} file", boxes
     words = str(boxes[0][2])
-    assert words.startswith(f"far.{kind} was not opened: L1's ") and "past the 100 km (1e8 mm) from its origin a sketch holds" in words, words
+    assert words.startswith(f"far.{kind} was not opened: L1's start lies ") and "past the 100 km (1e8 mm) from its origin a sketch holds" in words, words
     assert f"Insert {kind.upper()} at a nearer place" in words and "smaller scale" in words, words
 
 
@@ -604,7 +730,7 @@ def test_the_code_of_a_drawing_past_the_reach_is_sketch_reach(builtins, tmp_path
     place(sketch, drawing, Similarity(), None)
     with pytest.raises(SketchError) as caught:
         refuse_past_reach(sketch, drawing.name, "SVG")
-    assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("far.svg was not opened: L1's "), caught.value
+    assert code_of(caught.value) == "sketch.reach" and str(caught.value).startswith("far.svg was not opened: L1's start lies "), caught.value
 
 
 @pytest.mark.parametrize("route", ["a dimension set in the open sketch", "a model parameter", "a user parameter"])
@@ -706,12 +832,23 @@ def test_a_suppressed_sketch_s_values_that_do_not_read_never_stop_a_push(builtin
     assert code_of(caught.value) == "file.check" and "Sketch1 does not read" in str(caught.value), caught.value
 
 
-def test_a_refused_step_is_taken_back_where_its_undo_cannot_rebuild_with_the_values_the_step_left(builtins, tmp_path):
-    """The review's round 4, major 1: ``P`` fails at ``d1`` 20 and keeps its 9 mm; with ``d1`` 2000 the box and its fillet
-    (radius 600) build and Sketch2's ``d2`` lies past the reach. The undo rebuilds with ``d1`` 20 but ``P`` still at 600,
-    a fillet no 60 mm box takes, so it is done again with the values as they were, then taken back."""
+@pytest.mark.parametrize("kept", ["a user parameter", "a sketch's dimension"])
+def test_a_refused_step_is_taken_back_where_its_undo_cannot_rebuild_with_the_values_the_step_left(builtins, tmp_path, kept):
+    """The review's round 4, major 1: the fillet's radius is ``P`` (or Sketch3's ``d3``), 0.3 mm a millimetre of ``d1``
+    through an expression that does not evaluate at ``d1`` 20, where it keeps its 9 mm; with ``d1`` 2000 the box and its
+    fillet of radius 600 build and Sketch2's ``d2`` lies past the reach. The undo rebuilds with ``d1`` 20 but the radius
+    still at 600, a fillet no 60 mm box takes, so it is done again with the values as they were, then taken back."""
     from tests import hostile
 
+    radius = [["parameters.set", {"name": "P", "expression": "0.3 mm * ((d1 - 20 mm) / (d1 - 20 mm)) * (d1 / (1 mm))"}]]
+    if kept != "a user parameter":
+        radius = [
+            ["sketch.create", {"plane": "YZ"}],
+            ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [9.0, 0.0]}]}],
+            ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
+            ["sketch.dimension.set", {"dimension": "d2", "value": "0.3 mm * ((d1 - 20 mm) / (d1 - 20 mm)) * (d1 / (1 mm))"}],
+            ["sketch.finish", {}],
+        ]
     session = run_start(
         builtins,
         [
@@ -719,14 +856,14 @@ def test_a_refused_step_is_taken_back_where_its_undo_cannot_rebuild_with_the_val
             ["sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [30.0, 0.0]}]}],
             DIMENSION,
             ["sketch.finish", {}],
-            ["parameters.set", {"name": "P", "expression": "0.3 mm * ((d1 - 20 mm) / (d1 - 20 mm)) * (d1 / (1 mm))"}],
+            *radius,
             ["parameters.set", {"name": "L", "expression": "3 * d1"}],
             ["solid.box", {"length": "L", "width": "L", "height": "L"}],
-            ["solid.fillet", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": "P"}],
+            ["solid.fillet", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": "P" if kept == "a user parameter" else "d2"}],
             ["sketch.create", {"plane": "XZ"}],
             LINE,
             ["sketch.dimension", {"type": "distance", "refs": ["L1.start", "L1.end"]}],
-            ["sketch.dimension.set", {"dimension": "d2", "value": "d1 * 100000"}],
+            ["sketch.dimension.set", {"dimension": "d2" if kept == "a user parameter" else "d3", "value": "d1 * 100000"}],
             ["sketch.finish", {}],
             ["sketch.edit", {"sketch": "Sketch1"}],
             ["sketch.dimension.set", {"dimension": "d1", "value": "20"}],
@@ -740,6 +877,24 @@ def test_a_refused_step_is_taken_back_where_its_undo_cannot_rebuild_with_the_val
     assert session.execute("sketch.finish", {}).ok
     session.save(tmp_path / "after.jjcad")
     assert Session(builtins).open(tmp_path / "after.jjcad").check() == []
+
+
+def test_the_values_written_before_a_second_undo_are_each_sketch_dimension_s_by_its_id_and_the_parameters_by_name(builtins):
+    """``Session._write_values``: the values held before the step are put back into what stands now, the names and the
+    expressions as they are (a rename's undo needs the new name); a dimension the step added is left alone."""
+    session = Session(builtins, made_design(builtins))
+    document = session.document
+    feature = document.features[1]
+    held = [(feature, feature.params)], document.parameters.copy()
+    first, second = feature.params["dimensions"][0]["id"], "d9"
+    dims = [{**d, "value": 99.0, "expr": "99", "name": "renamed"} for d in feature.params["dimensions"]]
+    feature.params = {**feature.params, "dimensions": [*dims, {"id": second, "type": "distance", "refs": ["L2.start", "L2.end"], "value": 7.0, "expr": "7"}]}
+    document.parameters["W"]["value"] = 77.0
+    document.parameters["V"] = {"expr": "5 mm", "value": 5.0, "unit": "mm", "comment": ""}
+    session._write_values(held)
+    values = {d["id"]: (d["value"], d["expr"]) for d in feature.params["dimensions"]}
+    assert values == {first: (20.0, "99"), second: (7.0, "7")}, values
+    assert document.parameters["W"]["value"] == 20.0 and document.parameters["V"]["value"] == 5.0
 
 
 def test_a_step_whose_undo_and_the_do_after_it_both_fail_leaves_no_step_and_no_line(builtins):
@@ -916,6 +1071,23 @@ def test_a_step_refused_at_the_undo_limit_keeps_the_oldest_step(builtins):
     assert len(session.undo._undo) == 1 and session.undo._undo != [kept], "the limit still holds for a step that stands"
 
 
+def test_a_push_whose_rebuild_solves_a_sketch_past_the_reach_is_refused_though_its_stored_geometry_is_inside(builtins, tmp_path):
+    """The built sketch's own report says it, not what it stores: the values its dimensions store lie inside the reach,
+    the solve lands a point past it."""
+    session = run_start(
+        builtins,
+        [*SKETCH, ["sketch.line", {"points": [{"at": [9e7, 0.0]}, {"at": [9e7 + 20.0, 0.0]}]}], ["sketch.constraint.fix", {"refs": ["L1.start"]}], DIMENSION, ["sketch.finish", {}]],
+        tmp_path,
+    )
+    feature = session.document.features[0]
+    held = feature.params
+    far = {**held, "dimensions": [{**d, "expr": "50000000", "value": 5e7} for d in held["dimensions"]]}
+    with pytest.raises(SketchError) as caught:
+        session.push(SetFeatureParams(session.document, feature, far))
+    assert code_of(caught.value) == "sketch.reach" and "L1's end lies 140,000,000 mm" in str(caught.value)
+    assert feature.params == held
+
+
 def test_a_rebuild_whose_solve_ends_past_the_reach_builds_the_stored_geometry(builtins, tmp_path):
     """The rebuild of a sketch whose solve puts a place past the reach builds the geometry the sketch stores, not the
     far places: a file whose stored values hold a value the geometry does not (a parameter changed by hand)."""
@@ -1005,6 +1177,56 @@ class BreaksOnUndo(Command):
 
     def undo(self) -> None:
         self.feature.params = self.bad
+
+
+SEVEN = [f"W{i}." for i in range(1, 8)]
+
+
+@pytest.mark.parametrize("count, more", [(7, " And 2 more."), (5, "")])
+def test_a_refused_file_names_five_sentences_and_counts_the_rest(builtins, tmp_path, monkeypatch, count, more):
+    path = tmp_path / "many.jjcad"
+    fileformat.save(made_design(builtins), path)
+    monkeypatch.setattr(Document, "check", lambda self, built=True: SEVEN[:count])
+    with pytest.raises(fileformat.FileFormatError) as caught:
+        fileformat.load(path)
+    assert str(caught.value) == f"many.jjcad was not opened: the design in it is wrong inside. W1. W2. W3. W4. W5.{more}"
+
+
+class Unlabelled(SetFeatureParams):
+    """A step with no label, as an add-on's own can be: its refusals name "the step"."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.label = ""
+
+
+@pytest.mark.parametrize("command, label", [(SetFeatureParams, "Edit Sketch1"), (Unlabelled, "the step")])
+def test_the_switch_names_the_step_five_sentences_and_the_rest_counted(builtins, monkeypatch, command, label):
+    assert CHECKS == "JJCAD_CHECKS"
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    session.push(command(session.document, feature, {**feature.params}))
+    monkeypatch.setenv(CHECKS, "1")
+    monkeypatch.setattr(session.document, "check", lambda built=True: SEVEN)
+    end = "the design is wrong inside: W1. W2. W3. W4. W5. And 2 more."
+    with pytest.raises(RuntimeError) as caught:
+        session.push(command(session.document, feature, {**feature.params}))
+    assert str(caught.value) == f"After {label} {end}"
+    with pytest.raises(RuntimeError) as caught:
+        session.do_undo()
+    assert str(caught.value) == f"After the undo of {label} {end}"
+    with pytest.raises(RuntimeError) as caught:
+        session.do_redo()
+    assert str(caught.value) == f"After the redo of {label} {end}"
+
+
+def test_a_step_with_no_label_past_the_reach_is_named_as_the_step(builtins):
+    session = Session(builtins, made_design(builtins))
+    feature = session.document.features[1]
+    far = sketch_params(session.document, lambda s: setattr(s.dimensions["d1"], "expr", "200000000"))
+    with pytest.raises(SketchError) as caught:
+        session.push(Unlabelled(session.document, feature, far))
+    assert str(caught.value).startswith("The step was not done, so nothing changed: in Sketch1, d1's value of 200,000,000 mm"), caught.value
 
 
 def test_the_switch_names_a_design_an_undo_or_a_redo_leaves_wrong(builtins, monkeypatch):

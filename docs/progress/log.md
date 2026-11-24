@@ -1718,3 +1718,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-23 07:12 gate full: passed, 4090 passed in 1574.84 s, 26.5 min (run 20261123-071231285139-7576)
 - 2026-11-23 10:35 gate quick: passed, 13 passed in 13.08 s, 0.3 min (run 20261123-103549851180-21360)
 - 2026-11-23 10:36 start E25: continued in session PP30
+- 2026-11-23 10:37 gate quick: passed, 13 passed in 12.75 s, 0.3 min (run 20261123-103712009755-31204)
+- 2026-11-23 10:39 gate quick: passed, 131 passed in 41.36 s, 1.1 min (run 20261123-103956034445-13452)
+- 2026-11-23 11:18 gate quick: failed, 2104 passed in 1276.23 s, 1 failed, 2104 passed in 1276.23s (0:21:16), 21.7 min (run 20261123-111845274095-8760)
+- 2026-11-23 11:41 gate quick: passed, 2105 passed in 1278.79 s, 21.8 min (run 20261123-114118092218-31232)
+- 2026-11-23 12:13 gate quick: passed, 2113 passed in 1280.5 s, 21.8 min (run 20261123-121326074858-26556)
+- 2026-11-23 12:48 gate quick: failed, 3253 passed in 1340.55 s, 1 failed, 3253 passed in 1340.55s (0:22:20), 22.8 min (run 20261123-124802424435-25668)
+- 2026-11-23 15:54 gate quick: passed, 3254 passed in 1329.03 s, 22.7 min (run 20261123-155429842821-30632)
+- 2026-11-23 15:55 gate quick: passed, 13 passed in 14.61 s, 0.3 min (run 20261123-155532648786-32404)
+- 2026-11-23 16:18 gate quick: failed, 3257 passed in 1334.55 s, 2 failed, 3253 passed in 1326.58s (0:22:06), 22.7 min (run 20261123-161855554050-28892)
+- 2026-11-23 16:42 gate quick: failed, 3258 passed in 1333.44 s, 1 failed, 3254 passed in 1325.85s (0:22:05), 22.6 min (run 20261123-164237801788-32576)
+- 2026-11-23 17:06 gate quick: passed, 3257 passed in 1344.82 s, 22.9 min (run 20261123-170624050900-22960)
+- 2026-11-23 17:06 method M25 (session PP30, f15deb5): Before: the trace plugin (tools/spikes/canvas_grab/trace_diag.py), loaded by the quick, screen and full gates (tools/gate.py:484 and :545), noted resizes, frame
