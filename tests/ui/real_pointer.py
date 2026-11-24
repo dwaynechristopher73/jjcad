@@ -15,7 +15,6 @@ from ctypes import wintypes
 
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QCursor
-from PySide6.QtTest import QTest
 
 GA_ROOT = 2  # GetAncestor: the top-level window a child window belongs to
 _user32 = None
@@ -71,33 +70,41 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 def hover_with_real_cursor(canvas, point: QPoint, qtbot, until: Callable[[], bool] | None = None, what: str = "", timeout: int = 3000) -> QPoint:
     """Move the real pointer onto ``point`` (canvas coordinates), wait for
-    the canvas to see it and then, if given, for ``until`` (``what`` names
-    it in the failure). A wait that runs out fails with the reason. Returns
-    where the pointer was put (global), for ``check_still_seen``."""
-    QCursor.setPos(canvas.mapToGlobal(point))
-    QTest.qWait(50)
+    the canvas to see it, move it one pixel on and then wait, if given, for
+    ``until`` (``what`` names it in the failure). A wait that runs out fails
+    with the reason. Returns where the pointer was put (global), for
+    ``check_still_seen``.
+
+    The pixel comes only once the canvas has the pointer's Enter: Qt's
+    Windows plugin keeps the first move into a window for the Enter and
+    gives the widget no move for it, and Windows keeps one move in the
+    queue, so two placements made before it is taken arrive as one, an
+    Enter with no move after it, and nothing is hovered (decision 373's
+    fault of 2026-11-23, its trace of 2026-11-24; the two were 50 ms apart)."""
+    place = canvas.mapToGlobal(point)
+    QCursor.setPos(place)
+    _wait(canvas, place, qtbot, lambda: canvas.underMouse() or canvas.hovered is not None, "", timeout)
     target = canvas.mapToGlobal(point + QPoint(1, 0))
     QCursor.setPos(target)
+    if until is not None:
+        _wait(canvas, target, qtbot, until, what or "what the test waited for", timeout)
+    return target
+
+
+def _wait(canvas, target: QPoint, qtbot, condition: Callable[[], bool], name: str, timeout: int) -> None:
+    """Wait for ``condition`` with the pointer at ``target`` (global); a wait that runs out says why (``why_not_seen``)."""
     moved: list[QPoint] = []
 
-    def watching(condition: Callable[[], bool]) -> Callable[[], bool]:
-        def check() -> bool:
-            pos = QCursor.pos()
-            if not moved and (pos - target).manhattanLength() > 1:
-                moved.append(pos)
-            return condition()
+    def check() -> bool:
+        pos = QCursor.pos()
+        if not moved and (pos - target).manhattanLength() > 1:
+            moved.append(pos)
+        return condition()
 
-        return check
-
-    stages = [(lambda: canvas.underMouse() or canvas.hovered is not None, "")]
-    if until is not None:
-        stages.append((until, what or "what the test waited for"))
-    for condition, name in stages:
-        try:
-            qtbot.waitUntil(watching(condition), timeout=timeout)
-        except qtbot.TimeoutError:
-            raise AssertionError(why_not_seen(canvas, target, moved[0] if moved else None, name)) from None
-    return target
+    try:
+        qtbot.waitUntil(check, timeout=timeout)
+    except qtbot.TimeoutError:
+        raise AssertionError(why_not_seen(canvas, target, moved[0] if moved else None, name)) from None
 
 
 def check_still_seen(canvas, target: QPoint, condition: Callable[[], bool], what: str) -> None:
