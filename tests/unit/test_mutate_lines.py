@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -246,47 +247,113 @@ BOTH_TEXT = (
 
 @pytest.mark.parametrize(
     ("beside", "alone", "outcome", "runs_alone"),
-    [(1, 0, "survived", ["one", "all"]), (1, 1, "killed", ["one"]), ("time", 0, "survived", ["all"]), (3, 1, "killed", ["all"])],
-    ids=["a kill that does not stand alone", "a kill that stands alone", "past its time under the load", "an error under the load"],
+    [
+        (1, {"one": 0, "all": 0}, "survived", ["one", "all", "one", "all"]),
+        (1, {"one": 1, "clean": 0}, "killed", ["one", "clean", "one"]),
+        (1, {"one": 1, "clean": 1, "all": 0}, "survived", ["one", "clean", "all", "one", "all"]),
+        ("file", {"all": 0}, "survived", ["all", "all"]),
+        ("time", {"all": 0}, "survived", ["all", "all"]),
+        (3, {"all": 1}, "killed", ["all", "all"]),
+    ],
+    ids=[
+        "a kill that does not stand alone",
+        "a kill that stands alone",
+        "a kill by a test that fails alone with no mutant either",
+        "a file that could not be collected under the load",
+        "past its time under the load",
+        "an error under the load",
+    ],
 )
 def test_what_the_workers_load_does_to_a_mutant_is_judged_again_alone(tmp_path, beside, alone, outcome, runs_alone):
-    """Item M-R12: two mutants run at once, and what a timing test does beside another run (it fails, the run passes its
-    time, pytest itself fails) is not the mutant's doing: the verdict that counts is the one given with nothing else
-    running. A kill is first asked of the test that failed, alone; where that passes, of every test of the mutant."""
+    """Item M-R12: two mutants run at once, and what a timing test does beside another run (it fails, its file cannot be
+    collected, the run passes its time, pytest itself fails) is not the mutant's doing: the verdict that counts is the one
+    given with nothing else running. A kill is first asked of the test that failed, alone, and that test once of the copy
+    with no mutant; where either says it is not the mutant's doing, of every test of the mutant."""
     base = repo_with_a_change(tmp_path, {MODULE: AFTER, BOTH_TEST: BOTH_TEXT})
     lock, together, runs = threading.Lock(), threading.Barrier(2), []
+    every = [f"{BOTH_TEST}::test_again", f"{BOTH_TEST}::test_both"]
 
     def runner(args, cwd, env, timeout):
         if "line_hits" in args:
             return mutate_lines.run_pytest(args, cwd, env, timeout)
+        tests = sorted((cwd / mutate_lines.LISTING).read_text(encoding="utf-8").split())
+        mutated = (cwd / MODULE).read_text(encoding="utf-8") != AFTER
         with lock:
-            runs.append((cwd / mutate_lines.LISTING).read_text(encoding="utf-8").split())
+            runs.append("all" if tests == every else "one" if mutated else "clean")
             loaded = len(runs) <= 2
         if loaded:
             together.wait(60)
-        code = beside if loaded else alone
+        code = beside if loaded else alone[runs[-1]]
         if code == "time":
             raise subprocess.TimeoutExpired("pytest", timeout)
-        if code == 1:
-            (cwd / mutate_lines.OUTPUT).write_text(f"FAILED {BOTH_TEST}::test_both - assert 12 < 10\n", encoding="utf-8")
-        return code
+        if code in (1, "file"):
+            row = f"FAILED {BOTH_TEST}::test_both - assert 12 < 10" if code == 1 else f"ERROR {BOTH_TEST} - ImportError"
+            (cwd / mutate_lines.OUTPUT).write_text(row + "\n", encoding="utf-8")
+        return 1 if code == "file" else code
 
     result = mutate_lines.run(tmp_path, base, item="X13", tests=[BOTH_TEST], budget=600, workers=2, runner=runner)
-    every = [f"{BOTH_TEST}::test_again", f"{BOTH_TEST}::test_both"]
     assert [m.outcome for m in result.mutants] == [outcome, outcome], result.mutants
-    assert [sorted(tests) for tests in runs] == [every, every] + 2 * [every[1:] if which == "one" else every for which in runs_alone]
-    changed = beside == "time" or beside != alone
+    assert runs == ["all", "all", *runs_alone]
+    changed = {1: "killed", "file": "killed", "time": "timed out", 3: "error"}[beside] != outcome
     assert f"2 worker(s), {2 if changed else 0} verdict(s) changed when judged again alone" in result.summary
     report = (tmp_path / ".gate" / "review" / "X13-mutants.md").read_text(encoding="utf-8")
     assert ("Judged differently with nothing else running" in report) == changed and (f"- `{MODULE}:2`: {outcome} alone; beside other workers: " in report) == changed
 
 
+def test_a_spent_budget_holds_back_the_mutants_not_started_and_never_the_judging_alone(tmp_path, monkeypatch):
+    """The budget is spent once two workers have started two of three mutants: both kills of the load are still judged
+    alone (they do not stand), and the third mutant is not run, with the budget's sentence."""
+    third = AFTER + "\n\ndef third(x):\n    return x + 5\n"
+    text = "from jjcad.core.scale import scale, third, unused\n\n\ndef test_all():\n    assert scale(2, 3) == 6 and unused(3) == 2 and third(1) == 6\n"
+    base = repo_with_a_change(tmp_path, {MODULE: third, BOTH_TEST: text})
+    now, together, lock, runs = [0.0], threading.Barrier(2, action=lambda: now.__setitem__(0, 601.0)), threading.Lock(), []
+    monkeypatch.setattr(mutate_lines, "time", SimpleNamespace(perf_counter=lambda: now[0]))
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" in args:
+            return mutate_lines.run_pytest(args, cwd, env, timeout)
+        with lock:
+            runs.append(cwd.name)
+            loaded = len(runs) <= 2
+        if loaded:
+            together.wait(60)
+            (cwd / mutate_lines.OUTPUT).write_text(f"FAILED {BOTH_TEST}::test_all - assert 12 < 10\n", encoding="utf-8")
+        return 1 if loaded else 0
+
+    result = mutate_lines.run(tmp_path, base, item="X18", tests=[BOTH_TEST], budget=600, workers=2, runner=runner)
+    passes = "1 test(s) or file(s) reach the line and pass"
+    assert [(m.line, m.outcome, m.why) for m in result.mutants] == [(2, "survived", passes), (6, "survived", passes), (10, "not run", "the 600 s budget was spent")]
+    assert len(runs) == 6 and "0 killed, 2 survived, 0 timed out, 0 error(s), 1 not run" in result.summary
+
+
+def test_a_mutant_no_test_reaches_keeps_the_named_files_words_when_it_survives_alone(tmp_path):
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER + "\n\ndef third(x):\n    return x + 5\n"})
+    lock, together, runs = threading.Lock(), threading.Barrier(3), []
+
+    def runner(args, cwd, env, timeout):
+        if "line_hits" in args:
+            return mutate_lines.run_pytest(args, cwd, env, timeout)
+        with lock:
+            runs.append(cwd.name)
+            loaded = len(runs) <= 3
+        if loaded:
+            together.wait(60)
+            raise subprocess.TimeoutExpired("pytest", timeout)
+        return 0
+
+    result = mutate_lines.run(tmp_path, base, item="X19", tests=[A_TEST], budget=600, workers=3, runner=runner, unreached_tests=[A_TEST])
+    why = "no test reaches the line in the test process, and the 1 file(s) named for such lines pass"
+    assert [(m.line, m.outcome, m.why) for m in result.mutants] == [(2, "survived", "1 test(s) or file(s) reach the line and pass"), (6, "survived", why), (10, "survived", why)]
+
+
 def test_a_file_a_mutants_run_leaves_in_the_copy_is_gone_before_the_next_mutant(tmp_path):
     """Item M-R12: a fuzz test keeps the input that showed a fault under ``tests/data/fuzz`` (items E20 and E23), where
-    it would judge every later mutant run in that copy: which mutants those are would depend on the workers."""
+    it would judge every later mutant run in that copy: which mutants those are would depend on the workers. So is
+    what the mapping run left."""
     keeps = "tests/unit/test_keeps.py"
     text = (
-        "from pathlib import Path\n\nfrom jjcad.core.scale import scale\n\nKEPT = Path(__file__).parent / 'kept.txt'\n\n\n"
+        "from pathlib import Path\n\nfrom jjcad.core.scale import scale\n\nKEPT = Path(__file__).parent / 'kept.txt'\nLEFT = Path(__file__).parent / 'left.txt'\n\n\n"
+        "def test_nothing_is_left():\n    assert not LEFT.exists()\n    LEFT.write_text('by this very run')\n\n\n"
         "def test_a_fault_is_kept():\n    if scale(2, 3) != 6:\n        KEPT.write_text('2 3')\n        raise AssertionError\n\n\n"
         "def test_nothing_kept_faults():\n    assert not KEPT.exists()\n"
     )
@@ -327,8 +394,8 @@ def test_the_report_says_what_the_runs_spent_starting_and_in_tests_and_how_many_
     assert [(m.line, m.outcome, m.tests, m.ran) for m in (product, name)] == [(2, "killed", 2, 1), (5, "survived", 2, 3)], result.mutants
     assert product.in_tests is not None and product.in_tests < 0.5 and name.in_tests is not None and 0.6 <= name.in_tests < name.seconds
     starting, in_tests = product.seconds + name.seconds - product.in_tests - name.in_tests, product.in_tests + name.in_tests
-    words = f"the mutants' runs spent {starting:.0f} s starting pytest and importing and {in_tests:.0f} s in tests (2 run(s) told apart, 0 not)"
-    assert f"{words}; tests that ran on a mutant: 1 the least, 1 the middle, 3 the most; " in result.summary
+    words = f"the mutants' 2 run(s), 0 of them judging again alone, spent {starting:.0f} s starting pytest and importing and {in_tests:.0f} s in tests (0 not told apart)"
+    assert f"{words}; tests that ran on a mutant until one failed: 1 the least, 1 the middle, 3 the most; " in result.summary
     report = (tmp_path / ".gate" / "review" / "X16-mutants.md").read_text(encoding="utf-8")
     assert f"| 2 | {name.seconds} | {name.in_tests} | 3 | 2 test(s) or file(s) reach the line and pass |" in report
 
@@ -353,4 +420,6 @@ def test_a_kill_is_asked_again_of_the_test_that_failed_and_not_of_a_line_of_its_
 
     result = mutate_lines.run(tmp_path, base, item="X17", tests=[noisy], budget=600, workers=2, runner=runner)
     assert [m.outcome for m in result.mutants] == ["killed", "killed"], result.mutants
-    assert [len(tests) for tests in runs] == [2, 2, 1, 1] and runs[2:] == [[f"{noisy}::test_noisy"]] * 2
+    assert [len(tests) for tests in runs] == [2, 2, 1, 1, 1] and runs[2:] == [[f"{noisy}::test_noisy"]] * 3  # the third: the copy with no mutant
+    seconds = [whole for m in result.mutants for whole, _in_tests in m.runs]  # every run is counted, those made alone too (decision 380)
+    assert len(seconds) == 5 and "the mutants' 5 run(s), 3 of them judging again alone, spent " in result.summary

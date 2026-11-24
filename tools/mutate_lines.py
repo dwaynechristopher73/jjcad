@@ -14,27 +14,30 @@ unless ``--unreached-tests`` names test files for it: the mapping follows the te
 only in a worker process the tests start (``python -m jjcad --job ...``, item E11) is reached by no test it can see,
 and the named files, the tests that start that worker, judge its mutant instead (method change M24).
 
-Several workers run the mutants at once (item M-R12, decision 371; ``--workers``, 1 for one at a time), and each mutant
-gets the verdict it gets one at a time:
+Several workers run the mutants at once (item M-R12, decision 371; ``--workers``, 1 for one at a time), and a kill, a
+timed-out mutant and an error are what they are one at a time:
 
 - each worker writes its mutants into a copy of its own (``worker_copies``), so none sees another's mutant, and a file a
   mutant's run leaves there (an input a fuzz test keeps when it fails) is taken away before the next mutant;
 - a test that depends on time can fail on a loaded machine with no mutant at all, so once the workers have ended, every
-  verdict they gave but a survivor's is judged again with nothing else running (``judge_alone``): a kill stands when the
-  test that failed fails on the mutant by itself; any other verdict, and a kill that did not stand, is what all of the
-  mutant's tests give alone. That is done whatever the time budget, which holds back only mutants not yet started. A
-  mutant judged differently alone is listed at the report's end.
+  verdict they gave but a survivor's is judged again with no other mutant running (``judge_alone``): a kill stands when
+  the test that failed fails on the mutant by itself and passes by itself with no mutant; any other verdict, and a kill
+  that did not stand, is what all of the mutant's tests give alone. A mutant judged differently alone is listed at the
+  report's end. A survivor is not judged again: a test may pass only because of the load (one that expects a limit to be
+  reached), which costs a reading and is never a false kill;
+- the time budget holds back only mutants not yet started, never the judging alone.
 
 Which tests judge a mutant, the time each run of it is given and the words of a verdict do not depend on the workers.
 The step runs beside no gate and no real-input run.
 
 Each survivor is a finding for the item's reviewer: a test that kills it, or one line saying why the mutant changes
 nothing (an equivalent mutant). The survivors and every other mutant go to ``.gate/review/<item>-mutants.md``, the file
-the reviewer's brief reads first; the summary line is printed for the report, with what the mutants' runs spent
-starting pytest and importing against what they spent in tests, and how many tests ran on a mutant until one failed
-(decision 380). An item that changed no core line runs nothing and says so. The step stops at its time budget, the mutants left counted as not run. It fails (exit 1) only
-when it cannot judge: the tree differs from HEAD under ``jjcad/core``, the tests fail before any mutation, or the copy's
-own package was not the one the tests imported.
+the reviewer's brief reads first; the summary line is printed for the report, with what the mutants' runs, those made
+alone too, spent starting pytest and importing against what they spent in tests, and how many tests ran on a mutant
+until one failed (decision 380). An item that changed no core line runs nothing and says so. The step stops at its time
+budget, the mutants left counted as not run. It fails (exit 1) only when it cannot judge: the tree differs from HEAD
+under ``jjcad/core``, the tests fail before any mutation, the copy's own package was not the one the tests imported, or
+a worker's copy cannot be made.
 """
 
 from __future__ import annotations
@@ -73,7 +76,7 @@ HITS = ".line_hits.json"  # the mapping run's result, in the copy
 LISTING = ".mutant_tests.txt"  # the tests of the mutant being run, in the copy
 JUNIT = ".mutant_junit.xml"  # what each test of the mutant's run took, in the copy
 TREES = ("jjcad", "tests", ".gate", "test-output")  # the copy's folders a run may leave a file in, pytest's own apart
-WORKERS = 8  # the workers a run starts with on the RTX PC, where they were measured (item M-R12, STATUS.md)
+WORKERS = 8  # the workers a run starts with on the RTX PC, where they were measured (S179 of docs/status/phase-2-5-decisions.md)
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 Runner = Callable[[list[str], Path, dict, float], int]  # pytest's arguments, the folder, the environment, the time limit
@@ -96,6 +99,7 @@ class Mutant:
     seconds: float = 0.0
     ran: int = 0  # the tests that ran on it, up to the one that failed
     in_tests: float | None = None  # of ``seconds``, those spent in tests; None where the run ended before it could say
+    runs: list[tuple[float, float | None]] = field(default_factory=list, repr=False)  # both, for every run made for it
     failed: tuple[str, ...] = field(default=(), repr=False)  # the tests the run that killed it names as failed
     loaded: str = ""  # the verdict it got beside other workers, when that did not stand alone
 
@@ -240,6 +244,8 @@ def worker_copies(copy: Path, workers: int) -> list[Path]:
     for number in range(1, workers):
         copies.append(copy.with_name(f"{copy.name}-w{number}"))
         shutil.rmtree(copies[-1], ignore_errors=True)
+        if copies[-1].exists():
+            raise MutateError(f"mutation: an earlier run's copy {copies[-1].as_posix()} could not be cleared (a process still holds a file there), so nothing can be judged")
         shutil.copytree(copy, copies[-1], ignore=shutil.ignore_patterns(".pytest_tmp", "test-output", OUTPUT, HITS, LISTING))
     return copies
 
@@ -269,7 +275,8 @@ def run_mutant(copy: Path, mutant: Mutant, tests: list[str], runner: Runner, tim
         target.write_bytes(original)
         mutant.seconds = round(time.perf_counter() - start, 1)
         mutant.tests = named
-        mutant.ran, mutant.in_tests = time_in_tests(copy)
+    mutant.ran, mutant.in_tests = time_in_tests(copy)
+    mutant.runs.append((mutant.seconds, mutant.in_tests))
 
 
 def time_in_tests(copy: Path) -> tuple[int, float | None]:
@@ -286,18 +293,19 @@ def time_in_tests(copy: Path) -> tuple[int, float | None]:
 
 
 def spent(mutants: list[Mutant]) -> str:
-    """Decision 380's figure: what the mutants' runs spent starting pytest and importing against what they spent in tests,
-    and the tests that ran on a mutant."""
-    runs = [m for m in mutants if m.tests and m.outcome != "not run"]
-    told = [(m.seconds, m.in_tests, m.ran) for m in runs if m.in_tests is not None]
-    if not told:
+    """Decision 380's figure: what the mutants' runs, those made alone too, spent starting pytest and importing against
+    what they spent in tests, and the tests that ran on a mutant until one failed."""
+    runs = [run for mutant in mutants for run in mutant.runs]
+    told = [(whole, in_tests) for whole, in_tests in runs if in_tests is not None]
+    ran = [mutant.ran for mutant in mutants if mutant.runs and mutant.in_tests is not None]
+    if not ran:
         return ""
-    in_tests = sum(seconds for _whole, seconds, _ran in told)
-    starting = max(0.0, sum(whole for whole, _seconds, _ran in told) - in_tests)
-    ran = [count for _whole, _seconds, count in told]
+    again = len(runs) - sum(1 for mutant in mutants if mutant.runs)
+    in_tests = sum(seconds for _whole, seconds in told)
+    starting = max(0.0, sum(whole for whole, _seconds in told) - in_tests)
     return (
-        f"the mutants' runs spent {starting:.0f} s starting pytest and importing and {in_tests:.0f} s in tests "
-        f"({len(told)} run(s) told apart, {len(runs) - len(told)} not); tests that ran on a mutant: "
+        f"the mutants' {len(runs)} run(s), {again} of them judging again alone, spent {starting:.0f} s starting pytest and importing and "
+        f"{in_tests:.0f} s in tests ({len(runs) - len(told)} not told apart); tests that ran on a mutant until one failed: "
         f"{min(ran)} the least, {statistics.median_low(ran)} the middle, {max(ran)} the most; "
     )
 
@@ -336,23 +344,35 @@ def judge(tasks: list[Task], copies: list[Path], runner: Runner, timeout: float,
                 worker.result()  # a worker's own failure ends the step: it is never lost with its thread
         finally:
             stop.set()
-    if len(copies) > 1:
-        for task in tasks:
-            judge_alone(task, lambda mutant, tests: run_one(copies[0], mutant, tests))
-            settle(task)
+    if len(copies) == 1:
+        return
+    clean: dict[tuple[str, ...], bool] = {}
+
+    def passes_clean(mutant: Mutant) -> bool:
+        if mutant.failed not in clean:
+            unchanged = replace(mutant, source=(copies[0] / mutant.file).read_bytes().decode("utf-8"))
+            run_one(copies[0], unchanged, list(mutant.failed))
+            clean[mutant.failed] = unchanged.outcome == "survived"
+        return clean[mutant.failed]
+
+    for task in tasks:
+        judge_alone(task, lambda mutant, tests: run_one(copies[0], mutant, tests), passes_clean)
+        settle(task)
 
 
-def judge_alone(task: Task, run_alone: Callable[[Mutant, list[str]], None]) -> None:
-    """A verdict given while other workers ran, judged again with nothing else running: a kill stands when the test that
-    failed fails on the mutant by itself; any other verdict but a survivor's is what all its tests give alone."""
+def judge_alone(task: Task, run_alone: Callable[[Mutant, list[str]], None], passes_clean: Callable[[Mutant], bool]) -> None:
+    """A verdict given while other workers ran, judged again with no other mutant running: a kill stands when the test
+    that failed fails on the mutant by itself and passes by itself on the copy with no mutant (``passes_clean``, asked
+    once of each test); any other verdict but a survivor's, a file that could not be collected among them (it may hold a
+    test left out as failing with no mutant), is what all the mutant's tests give alone."""
     mutant = task.mutant
     if mutant.outcome in ("survived", "not run"):
         return
     outcome, why, failed = mutant.outcome, mutant.why, mutant.failed
-    if outcome == "killed" and failed:
+    if outcome == "killed" and failed and all("::" in name for name in failed):
         alone = replace(mutant)
         run_alone(alone, list(failed))
-        if alone.outcome == "killed":
+        if alone.outcome == "killed" and passes_clean(mutant):
             return
     run_alone(mutant, task.tests)
     if mutant.outcome != outcome:
