@@ -538,7 +538,7 @@ Build session PP30 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | Decision 373 recorded; the hover failure not reproduced | `a308c6e` | quick (docs): 13 passed in 14.61 s | 1051 (45264411029), attempt 1, green, 3312 passed in 752.19 s, ui skipped |
 | The trace plugin's moves, hover and picks (M25, S177) | `f15deb5` | quick: 2 failed, 3253 passed in 1326.58 s (the plugin on a closed canvas); quick: 1 failed, 3254 passed in 1325.85 s (the test group's count); quick: 3257 passed in 1344.82 s | 1052 (45276434573), attempt 1, green, 3312 passed in 787.66 s, ui skipped |
 | E25: the mutation step's survivors killed or answered (S178); M25 recorded | `498e2de` | quick: 3277 passed in 1320.73 s; full: 4138 passed in 1570.28 s; screen: 5 failed, 798 passed in 1050.48 s (Google Drive's window took the front, then the Claude window); screen: 803 passed in 1048.18 s | 1054 (45304005013), attempt 1, green, 3335 passed in 807.75 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `b16a0d7` | full: 4138 passed in 1574.83 s (`.gate/records`, its tree `fdf6a5df223f`) | 1055 (45315727368), attempt 1, green, 4120 passed (headless 3335 in 794.76 s, ui 785: shard 1 264 in 571.59 s, shard 2 264 in 850.78 s, shard 3 257 in 804.79 s), read by session PP31 with `python tools/run_count.py 45315727368` |
 
 
 ## Next step

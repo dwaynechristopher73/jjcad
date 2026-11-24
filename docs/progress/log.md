@@ -1736,3 +1736,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-23 21:23 gate screen: passed, 803 passed in 1048.18 s, 17.7 min (run 20261123-212323129152-31848)
 - 2026-11-23 20:20 nightly 2026-11-23 (night 20261123-201802): importer fuzz, 3 test file(s): 169 passed in 118.81s (0:01:58) (passed, 119.7 s); 0 defect(s)
 - 2026-11-23 21:23 pass E25: 14409cb, 5088291, 193035f, f28e3cb, 15fd386, 86870e6, 3e9f6b9, 6f86a8c, 498e2de; full 4138 passed in 1570.28 s at 498e2de; reviewer: four rounds (decision 323). Round 1 on 70a3371..193035f: 2 blockers, 2 majors, fixed in f28e3cb (S173). Round 2 on f28e3cb and 15fd386: 1 blocker, 4 majors, fixed in 86870e6 (S174). Round 3 on 86870e6: 1 blocker, 2 majors, fixed in 3e9f6b9 (S175). Round 4 on 3e9f6b9: 0 blockers, 3 majors, fixed in 6f86a8c (S176), so no further round. Mutation, every mutant: 229, 180 killed, 47 survived, 1 timed out, 1 error in 159.3 min: 37 killed by 498e2de's tests, 10 answered (S178). E23's walk run whole (fuzz: 169 passed). Full gate 4138 passed in 1570.28 s at 498e2de, screen 803 passed
+- 2026-11-23 21:54 gate full: passed, 4138 passed in 1574.83 s, 26.5 min (run 20261123-215402735407-31100)
+- 2026-11-24 04:20 gate quick: passed, 13 passed in 13.13 s, 0.4 min (run 20261124-042004070568-12428)
+- 2026-11-24 04:23 start M-R12: started in session PP31
