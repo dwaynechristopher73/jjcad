@@ -64,7 +64,7 @@ def test_kernel_reads_the_hand_written_inch_box_in_millimetres():
     body = result.bodies[0]
     assert body.label == "inch_box" and not body.healed
     assert volume(body.shape) == pytest.approx(1 * 2 * 0.5 * INCH**3, rel=1e-6)
-    assert result.unit == "MM"
+    assert result.unit == "inch"  # the file's own unit since item E19; the shape is in millimetres all the same
 
 
 def test_occt_written_inch_file_is_scaled_to_mm(tmp_path):
@@ -201,16 +201,19 @@ def test_uppercase_step_suffix_counts_as_step():
     assert is_step_path("PART.STEP") and is_step_path("Part.Stp") and not is_step_path("part.jjcad")
 
 
-def test_session_opens_step_view_only(box_step, registry, tmp_path):
+def test_session_opens_step_as_a_design_with_no_file_yet(box_step, registry, tmp_path):
+    """Since item E19 an opened STEP model is a design: named after the file until it is saved, and it saves."""
     session = Session(registry)
     doc = session.open_step(box_step)
-    assert doc.view_only and doc.source == str(box_step) and doc.path is None
-    assert list(doc.bodies) == ["Body1"] and doc.features == []
-    assert session.title == "box.step (view only)" and not session.can_save
-    with pytest.raises(ValueError, match="view only"):
-        session.save(tmp_path / "x.jjcad")
+    assert doc.source == str(box_step) and doc.path is None and not session.dirty
+    assert list(doc.bodies) == ["Body1"] and list(doc.base_bodies) == ["Body1"] and doc.features == []
+    assert session.title == "box.step"
+    with pytest.raises(ValueError, match="No path to save to"):
+        session.save()
+    session.save(tmp_path / "x.jjcad")
+    assert session.title == "x.jjcad" and doc.path == str(tmp_path / "x.jjcad")
     session.new_document()
-    assert session.can_save and session.title == "Untitled"
+    assert session.title == "Untitled"
 
 
 def test_entry_point_dispatches_the_worker_flag(box_step, tmp_path):

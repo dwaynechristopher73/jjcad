@@ -52,7 +52,6 @@ CATALOGUE: dict[str, str] = {
     "file.no_path": "The design has no file yet, so Save needs Save As and a path.",
     "export.nothing": "A sketch has nothing an export can write, or a curve in it cannot be drawn in the file; its sentence says which.",
     "file.write": "A file could not be written where it was asked for (an exported drawing); its sentence says why.",
-    "file.view_only": "The open model was opened for viewing only and cannot be saved as a design.",
     "handle.gone": "A handle names something the design no longer holds.",
     "handle.invalid": "A handle does not read: its kind is unknown or its id is malformed.",
     "handle.several": "A handle now names several things (first answered in Phase 4).",

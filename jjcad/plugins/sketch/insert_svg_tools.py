@@ -41,6 +41,7 @@ from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError, centred
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.transform import Similarity, transformed
+from jjcad.core.units import file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
@@ -89,11 +90,14 @@ def summary(drawing: ImportedDrawing, count: int) -> str:
 
 
 def open_svg(session, path: str) -> None:
-    """File > Open of an ``.svg``: a new document with one sketch on XY, the file's page origin on the sketch origin (DX22)."""
+    """File > Open of an ``.svg``: a new document with one sketch on XY, the file's page origin on the sketch origin
+    (DX22). The design takes the unit the file's size is given in when JJ CAD offers it, else the default unit for new
+    designs (item E19, decision 298, Confirm row U124); the drawing is at its true size either way."""
     parent = session.ui if hasattr(session.ui, "isVisible") else None
     try:
         drawing = read_svg(path)
         document = Document()
+        document.display_unit = file_unit(drawing.stated_unit) or session.default_design_unit()
         sketch = Sketch(dict(XY))
         made = place(sketch, drawing, Similarity(), None)
         if not made:

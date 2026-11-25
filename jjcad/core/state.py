@@ -78,7 +78,7 @@ def _document(session: Any) -> dict[str, Any]:
         "modified": bool(session.dirty),
         "display_unit": document.display_unit.value,
         "file_schema": fileformat.SCHEMA_VERSION,
-        "view_only": bool(document.view_only),
+        "view_only": False,  # no design is view only since item E19 (an opened STEP model is a design); the key stays until API 2
         "features": [{"name": f.name, "type": type(f).type_name, "suppressed": bool(f.suppressed)} for f in document.features],
         "parameters": [{"name": name, "expression": r["expr"], "value": r["value"], "unit": r["unit"], "comment": r["comment"]}
                        for name, r in document.parameters.items()],
@@ -132,7 +132,7 @@ def revision(session: Any) -> tuple:
         sketch = (editor.name, _report_key(editor.report), len(model.entities), len(model.constraints), len(model.dimensions), editor.message,
                   editor.tool_id if editor.tool is not None else None, tuple(editor.selection), len(_regions(editor)))
     labels, redo_labels = session.undo.labels()
-    return (document.path, document.view_only, session.dirty, document.display_unit, len(document.features),
+    return (document.path, document.source, session.dirty, document.display_unit, len(document.features),
             len(document.parameters), tuple(labels), tuple(redo_labels), session.mode, tuple(session.selection), sketch)
 
 

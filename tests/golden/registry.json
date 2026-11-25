@@ -1,5 +1,5 @@
 {
- "api": "1.38.0",
+ "api": "1.39.0",
  "commands": [
   {
    "category": "Profile",
@@ -680,7 +680,7 @@
     "additionalProperties": false,
     "properties": {
      "path": {
-      "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens for viewing only.",
+      "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens as a new design holding the file's bodies.",
       "format": "path",
       "type": "string"
      }
@@ -708,7 +708,7 @@
       "type": "string"
      },
      "view_only": {
-      "description": "True for a STEP file, which opens for viewing only.",
+      "description": "Always false since API 1.39 (an opened STEP file is a design that saves); removed at API 2.",
       "type": "boolean"
      }
     },
@@ -2010,7 +2010,7 @@
       "type": "string"
      },
      "view_only": {
-      "description": "An imported model open for viewing.",
+      "description": "Always false since API 1.39 (an opened STEP file is a design that saves); removed at API 2.",
       "type": "boolean"
      }
     },
@@ -12540,10 +12540,6 @@
   {
    "code": "file.no_path",
    "meaning": "The design has no file yet, so Save needs Save As and a path."
-  },
-  {
-   "code": "file.view_only",
-   "meaning": "The open model was opened for viewing only and cannot be saved as a design."
   },
   {
    "code": "file.write",

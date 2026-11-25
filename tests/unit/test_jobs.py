@@ -387,7 +387,7 @@ def test_jobs_cancel_of_an_id_no_job_has_is_refused_in_words(session):
 
 def test_the_session_s_open_of_a_step_file_is_a_job_in_its_list(boxes_step, session):
     document = session.open_step(boxes_step)
-    assert document.view_only and len(document.bodies) == 12
+    assert len(document.base_bodies) == 12 and len(document.bodies) == 12
     assert [(job.kind, job.state) for job in session.jobs.all()] == [("import.step", "done")]
 
 

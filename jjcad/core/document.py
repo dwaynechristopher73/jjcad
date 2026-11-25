@@ -13,6 +13,7 @@ import json
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, ClassVar
@@ -59,6 +60,19 @@ class Body:
     shape: TopoDS_Shape
     names: NameMap = field(default_factory=NameMap)
     created_by: str = ""
+    # A base body's alone (item E19): the label its faces are named under (``naming.name_imported_body``), which the
+    # save keeps so the open names them the same again, and whether the import healed it to pass the geometry check.
+    label: str = ""
+    healed: bool = False
+
+
+@dataclass
+class BaseGroup:
+    """The bodies one opened file gave the design (item E19, Confirm row U123: a STEP file with several bodies is one
+    group holding them all): the file's name and the ids of its bodies, which are in ``Document.base_bodies``."""
+
+    source: str
+    body_ids: list[str] = field(default_factory=list)
 
 
 class RegenContext:
@@ -248,14 +262,15 @@ class Document:
         # The highest number each sketch has given to an id, by prefix (``{"Sketch1": {"L": 4}}``): kept here, outside the
         # params an undo puts back, and saved, so an id is never used twice in a design's life (item E2).
         self.id_marks: dict[str, dict[str, int]] = {}
-        # A view-only document shows imported bodies that are not in the
-        # history (a STEP opened for viewing). It cannot be saved: its
-        # bodies would not survive a reload, which regenerates the history.
-        self.view_only: bool = False
-        # Those bodies: every regeneration starts from them (``RegenContext``), so a sketch on the model, its undo
-        # or any other step keeps the model (chunk 6b item F9, decision 217 rule 1).
+        # The bodies no feature makes (an opened STEP model's): every regeneration starts from them (``RegenContext``),
+        # so a sketch on the model, its undo or any other step keeps the model (chunk 6b item F9, decision 217 rule
+        # 1). They are saved as members of their own with their record in the history, and are the truth for those
+        # bodies, as a Fusion base feature's contents are not parametric (item E19, schema 13).
         self.base_bodies: dict[str, Body] = {}
-        self.source: str | None = None  # the file the bodies came from
+        self.base_groups: list[BaseGroup] = []  # which opened file gave which of them, in the order they came
+        # The file an unsaved design was made from by opening it (a STEP file): its name is the title until the
+        # design has a file of its own. Not saved: a saved design's name is its file's.
+        self.source: str | None = None
         self.open_message: str = ""  # what opening the file changed, for the status bar (decision 176; not saved)
         # The features the last regeneration left unbuilt because they are built on a placeholder's result (item E12):
         # name -> the names they wait on. Made again at every regeneration; not saved.
@@ -542,6 +557,14 @@ class Document:
                 d_numbers.setdefault(dimension_id, feature.name)
                 if int(number.group(1)) > self.dimension_counter:
                     out.append(f"{feature.name}'s {dimension_id} is numbered past the highest d-number the design has given ({self.dimension_counter}).")
+        grouped = [body_id for group in self.base_groups for body_id in group.body_ids]  # the base bodies (item E19)
+        for body_id in sorted(set(grouped)):
+            if grouped.count(body_id) > 1:
+                out.append(f"{body_id} is recorded twice among the bodies of the opened model.")
+            if body_id in bodies:
+                out.append(f"{body_id} is both a body of the opened model and made by {bodies[body_id]}.")
+        if set(grouped) != set(self.base_bodies):
+            out.append("The record of the opened model's bodies does not name the bodies the design holds.")
         for name, record in self.parameters.items():  # (a Text parameter's value is text, which holds no number)
             out += not_finite(f"The parameter {name}", {"value": record.get("value")})
         if built:
@@ -572,6 +595,12 @@ class Document:
             "parameter_order": list(self.parameters),  # the file is written with sorted keys (schema 3)
             "dimension_counter": self.dimension_counter,
             "features": features,
+            # the bodies no feature makes, by the file that gave them (schema 13, item E19); their shapes are the
+            # file's ``base/<id>.brep`` members
+            "base": [
+                {"source": group.source, "bodies": [{"id": body_id, "label": self.base_bodies[body_id].label, "healed": self.base_bodies[body_id].healed} for body_id in group.body_ids]}
+                for group in self.base_groups
+            ],
             # the counters that never go back (schema 11, item E2)
             "feature_counter": dict(self._feature_counter),
             "body_counter": self.body_counter,
@@ -581,13 +610,29 @@ class Document:
     def settings(self) -> dict[str, Any]:
         return {"display_unit": self.display_unit.value, "created": self.created}
 
+    def add_base_group(self, source: str, bodies: list[Body]) -> BaseGroup:
+        """The bodies an opened file gave, as one group of base bodies (item E19). Each carries its label."""
+        group = BaseGroup(str(source), [body.id for body in bodies])
+        for body in bodies:
+            self.base_bodies[body.id] = body
+        self.base_groups.append(group)
+        return group
+
     @classmethod
-    def deserialize(cls, history: dict[str, Any], settings: dict[str, Any] | None = None) -> Document:
+    def deserialize(cls, history: dict[str, Any], settings: dict[str, Any] | None = None, base: Callable[[str, str, str, bool], Body] | None = None) -> Document:
         """A design from its history. A feature whose type no loaded add-on provides becomes a placeholder
-        (``missing_feature``, item E12) that keeps what was saved, where before the whole open failed."""
+        (``missing_feature``, item E12) that keeps what was saved, where before the whole open failed. ``base``
+        gives a base body from its record (the source's name, the id, the label, healed): the file's reader, which
+        holds the shapes (``fileformat.load``); without it a history that records base bodies is refused, since
+        nothing here can make them."""
         from jjcad.core.registry import registry
 
         doc = cls()
+        for group in history.get("base", []):
+            if base is None:
+                raise coded(ValueError("This design holds the bodies of an opened model, which are read from its file."), "file.format")
+            source = str(group.get("source", ""))
+            doc.add_base_group(source, [base(source, str(record["id"]), str(record.get("label", "")), bool(record.get("healed", False))) for record in group.get("bodies", [])])
         records = history.get("parameters", {})
         order = [name for name in history.get("parameter_order", []) if name in records]
         for name in order + [name for name in records if name not in order]:  # creation order, then anything the order list misses

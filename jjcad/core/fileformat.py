@@ -6,11 +6,17 @@ A ``.jjcad`` file is a ZIP archive:
     history.json       parameters, the feature list (each feature with the ids of the bodies it makes) and the
                        counters that never go back: feature names, body ids, each sketch's id marks
     bodies/<id>.brep   BREP cache of each body (for fast open and preview)
+    base/<id>.brep     each base body: a body no feature makes (an opened STEP model's, item E19)
     thumbnail.png
 
 The history is the source of truth. BREP caches are reloaded if present but
 ``load()`` regenerates the history when asked, so a file is never dependent on
-the cache being valid.
+the cache being valid. The base bodies are no cache: no feature makes them, so
+their members are their truth, recorded in the history (``base``: the file
+that gave them, each body's id, label and whether the import healed it) and
+read at every open; a design whose record names a body its file does not hold
+is refused. Their faces are named again from the label, in the same
+deterministic order as at the import (``naming.name_imported_body``).
 
 Writing is deterministic: fixed ZIP timestamps and sorted JSON keys, so
 saving an unchanged document produces a byte-identical file.
@@ -20,8 +26,9 @@ beside the design, flushes it to the disk and only then gives it the design's
 name in one step, so a write that fails or a process that stops at any step
 leaves the old file or the new one (``tests/unit/test_save_failures.py``); a
 failed save removes its temporary file. A recovery copy (``write_copy``; item
-E13) is the same archive without the bodies' cache and the thumbnail, written
-the same way, its manifest saying what it is a copy of.
+E13) is the same archive without the bodies' cache and the thumbnail (the base
+bodies are in it: they are no cache), written the same way, its manifest saying
+what it is a copy of.
 
 Schema changes bump ``SCHEMA_VERSION`` and add a ``migrate_vN_to_vN+1`` entry
 in ``MIGRATIONS`` (rule 6).
@@ -46,12 +53,14 @@ from OCP.TopoDS import TopoDS_Shape
 from jjcad import __version__
 from jjcad.core.document import Body, Document
 from jjcad.core.errors import coded
+from jjcad.core.naming import name_imported_body
 from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 FILE_EXTENSION = ".jjcad"
+BASE_DIR = "base"  # the members that hold the base bodies
 RECOVERY = "recovery"  # the manifest's key in a recovery copy: what it is a copy of (``jjcad.core.recovery``)
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -267,6 +276,20 @@ def migrate_v11_to_v12(manifest: dict[str, Any], history: dict[str, Any]) -> tup
 MIGRATIONS[11] = migrate_v11_to_v12
 
 
+def migrate_v12_to_v13(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 13 (Phase 2.5 item E19, decision 250): a design may hold base bodies, the bodies no feature makes (an
+    opened STEP model's): the history gains ``base``, the groups of them by the file that gave them, and the archive
+    their ``base/<id>.brep`` members. An older reader would open such a design without its model and fail on the
+    sketch made on it, which is why the version moves. A version 12 file holds none (an opened STEP model could not
+    be saved), so its record is empty."""
+    history = dict(history)
+    history.setdefault("base", [])
+    return manifest, history
+
+
+MIGRATIONS[12] = migrate_v12_to_v13
+
+
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     version = int(manifest.get("schema_version", 0))
     if version > SCHEMA_VERSION:
@@ -340,6 +363,7 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
     # Everything the file holds is made before anything is written, so a design that cannot be written out (a body
     # OCCT will not serialize) touches no file.
     entries = [("manifest.json", _dump_json(_manifest(document, sorted(document.bodies)))), ("history.json", _dump_json(document.serialize()))]
+    entries += _base_entries(document)
     entries += [(f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape)) for body_id in sorted(document.bodies)]
     entries.append(("thumbnail.png", thumbnail or placeholder_png()))
     _write_whole(path, entries)
@@ -347,15 +371,21 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
     return path
 
 
+def _base_entries(document: Document) -> list[tuple[str, bytes]]:
+    """The base bodies' members (item E19), by id: a design's own truth for the bodies no feature makes."""
+    return [(f"{BASE_DIR}/{body_id}.brep", shape_to_brep(document.base_bodies[body_id].shape)) for body_id in sorted(document.base_bodies)]
+
+
 def write_copy(document: Document, path: str | os.PathLike[str], about: dict[str, Any]) -> Path:
     """A recovery copy of ``document`` (item E13): the design as ``save`` writes it, without the bodies' cache, which an
-    open never reads, and without the thumbnail, ``about`` saying in its manifest what it is a copy of. The document's
+    open never reads, and without the thumbnail, ``about`` saying in its manifest what it is a copy of; the base
+    bodies are in it, being no cache (item E19). The document's
     own path is not touched. Its history is on one line: a copy is written while the person works, and an indented
     8,000-segment sketch takes 40 ms to put into words where this takes 7."""
     path = Path(path)
     manifest = {**_manifest(document, []), RECOVERY: dict(about)}
     history = json.dumps(document.serialize(), sort_keys=True).encode("utf-8")
-    _write_whole(path, [("manifest.json", _dump_json(manifest)), ("history.json", history)])
+    _write_whole(path, [("manifest.json", _dump_json(manifest)), ("history.json", history), *_base_entries(document)])
     return path
 
 
@@ -420,7 +450,16 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
         except KeyError as exc:
             raise FileFormatError(f"{path} is missing {exc}") from None
         manifest, history = migrate(manifest, history)
-        document = Document.deserialize(history, manifest.get("settings", {}))
+
+        def base_body(source: str, body_id: str, label: str, healed: bool) -> Body:
+            """A base body from its member (item E19), its faces named from its label as the import named them."""
+            try:
+                shape = brep_to_shape(zf.read(f"{BASE_DIR}/{body_id}.brep"))
+            except KeyError:
+                raise coded(FileFormatError(f"{path.name} was not opened: it does not hold {body_id}, a body of the model from {source}. The file is damaged or was cut short."), "file.check") from None
+            return Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{source}", label=label, healed=healed)
+
+        document = Document.deserialize(history, manifest.get("settings", {}), base_body)
         _refuse_wrong(path, document.check(built=False))  # what the file holds, before anything is built from it (item E25)
         document.path = str(path)
         resolved = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)

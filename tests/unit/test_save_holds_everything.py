@@ -29,11 +29,13 @@ from typing import Any
 import pytest
 
 from jjcad.core import fileformat
-from jjcad.core.document import Document, Feature, missing_feature
+from jjcad.core.document import BaseGroup, Body, Document, Feature, missing_feature
+from jjcad.core.naming import name_imported_body
 from jjcad.core.sketch.check import CONSTRAINT_COUNTS, DIMENSION_COUNTS
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.entity_types import known_types
 from jjcad.core.sketch.model import DIMENSION_TYPES, LINETYPES, Entity, Sketch
+from jjcad.kernel.topo import volume
 from jjcad.solver.backend import GEOMETRIC_TYPES
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -50,9 +52,7 @@ NOT_SAVED: dict[tuple, str] = {
     ("document", "waiting"): "the features a placeholder keeps unbuilt: made again by the regeneration the open runs (item E12)",
     ("document", "bodies"): "the built bodies: made again by the regeneration the open runs; the BREP members are only their cache",
     ("document", "sketches"): "each sketch's built result: made again by the regeneration the open runs",
-    ("document", "view_only"): "an opened STEP model shown for viewing, which Save refuses (file.view_only): item E19 saves it (schema 13)",
-    ("document", "base_bodies"): "an opened STEP model's bodies, which Save refuses (file.view_only): item E19 saves them as base/<id>.brep",
-    ("document", "source"): "the STEP file an opened model came from, which Save refuses (file.view_only): item E19 saves it with the base bodies",
+    ("document", "source"): "the file an unsaved design was made from by opening it, its title until it has a file of its own: a saved design's name is its file's (item E19)",
     ("feature:Sketch", "_solve_cache"): "the last good solve, kept to skip the probe on a value-only change: a cache, made again at the first solve",
     ("feature:Sketch", "last_solve_was_value_only"): "how the last solve ran, for its tests: made again at every solve",
     ("sketch", "length_unit"): "the design's unit while the sketch is edited: the editor sets it from the design's own, which is saved",
@@ -83,6 +83,10 @@ def changed(value: Any, key: str = "") -> Any:
         return {**value, "from_its_addon_e24": [1, "two"]}  # (its name, params, flag and bodies are fields of their own)
     if value is None:  # a field the made object leaves unset (a design's path before its first save): given a text
         return "e24"
+    if isinstance(value, BaseGroup):  # the file that gave the base bodies (item E19): another name, the same bodies
+        return BaseGroup(value.source + SUFFIX, list(value.body_ids))
+    if isinstance(value, Body):  # a base body: another shape under another label, healed turned over
+        return base_body(value.id, 7.0, value.label + SUFFIX, not value.healed, value.created_by)
     if isinstance(value, bool):
         return not value
     if isinstance(value, enum.Enum):
@@ -111,6 +115,14 @@ def changed(value: Any, key: str = "") -> Any:
     raise AssertionError(f"{key} holds a {type(value).__name__}, which this test cannot change: teach changed() its kind")
 
 
+def base_body(body_id: str, side: float, label: str, healed: bool, created_by: str) -> Body:
+    """A base body as an opened STEP model's is made (item E19): a box, its faces named from its label."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+
+    shape = BRepPrimAPI_MakeBox(side, 2 * side, 3 * side).Shape()
+    return Body(body_id, shape, name_imported_body(label, shape), created_by=created_by, label=label, healed=healed)
+
+
 MADE_AT = "2026-11-22T12:00:00+00:00"  # every made design's creation time: two made a second apart save alike
 
 
@@ -137,6 +149,10 @@ def plain(value: Any) -> Any:
     """A value as JSON would hold it, for comparing what was made with what was read back."""
     if isinstance(value, enum.Enum):
         return value.value
+    if isinstance(value, BaseGroup):
+        return {"source": value.source, "body_ids": list(value.body_ids)}
+    if isinstance(value, Body):  # what a base body is: its shape (by its volume and its faces' names) and its record
+        return {"id": value.id, "label": value.label, "healed": value.healed, "created_by": value.created_by, "volume": round(volume(value.shape), 6), "faces": value.names.ids("face")}
     if isinstance(value, dict):
         return {str(k): plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -215,8 +231,10 @@ def made_feature(kind: str) -> Feature:
 
 
 def made_document() -> Document:
-    """A design with a parameter, a box, a sketch and each counter moved off its start."""
+    """A design with a parameter, a box, a sketch, a base body (an opened STEP model's, item E19) and each counter moved
+    off its start."""
     document = new_document()
+    document.add_base_group("plate.step", [base_body("Body9", 5.0, "plate", False, "import:plate.step")])
     document.parameters["W"] = {"expr": "20 mm", "value": 20.0, "unit": "mm", "comment": "width"}
     document.add_feature(made_feature("Box"))
     sketch = made_feature("Sketch")
@@ -357,8 +375,9 @@ def _member_probes() -> list[Probe]:
 
 
 def _written(document: Document) -> str:
-    """What the save writes of a design's history and settings, as text."""
-    return json.dumps({"history": document.serialize(), "settings": document.settings()}, sort_keys=True, default=repr)
+    """What the save writes of a design's history and settings, as text, and of its base bodies (their members)."""
+    base = {body_id: fileformat.shape_to_brep(body.shape).hex() for body_id, body in document.base_bodies.items()}
+    return json.dumps({"history": document.serialize(), "settings": document.settings(), "base": base}, sort_keys=True, default=repr)
 
 
 def _listed(probe: Probe) -> str | None:

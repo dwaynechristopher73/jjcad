@@ -1,11 +1,17 @@
 """File and edit commands for the app bar. Each takes the session.
 
-Open accepts a ``.jjcad`` project or a STEP file. A STEP file opens for
-viewing only: its bodies are read and validated by a job in a worker process
-(``core.importers`` on ``core.jobs``, Phase 2.5 item E11) while the window
-keeps responding; the status bar shows the job's progress beside a Cancel
-button, and the result (or the error) arrives through a timer on the UI
-thread. ``jobs.list`` and ``jobs.cancel`` read and stop the session's jobs.
+Open accepts a ``.jjcad`` project or a STEP file. A STEP file opens as a new
+design holding the file's bodies as its base bodies, in the file's own unit
+(Phase 2.5 item E19): Save asks for a name and writes a design. Its bodies
+are read and validated by a job in a worker process (``core.importers`` on
+``core.jobs``, Phase 2.5 item E11) while the window keeps responding; the
+status bar shows the job's progress beside a Cancel button, and the result
+(or the error) arrives through a timer on the UI thread. The window stays
+live while the file is read, so the design can be changed after Open's
+unsaved-changes question was answered: when the read ends on a design changed
+since then, the question is asked again before the model replaces it
+(decision 394). ``jobs.list`` and ``jobs.cancel`` read and stop the session's
+jobs.
 """
 
 from __future__ import annotations
@@ -88,7 +94,7 @@ def execute_new(ctx: ExecuteContext, params: dict) -> dict:
 
 
 def execute_open(ctx: ExecuteContext, params: dict) -> dict:
-    """Open (item E5a): a ``.jjcad`` design, or a STEP file for viewing only. With no window a STEP file is read in
+    """Open (item E5a): a ``.jjcad`` design, or a STEP file as a new design (item E19). With no window a STEP file is read in
     the worker process and waited for; the window's Open hands a STEP file to the same worker on a background
     thread instead (``open_step``), so the window keeps responding (architecture rule 12). A DXF or an SVG opens as
     a sketch from the window's Open (the file openers), not here (S57)."""
@@ -107,7 +113,8 @@ def execute_open(ctx: ExecuteContext, params: dict) -> dict:
         except OSError as exc:  # the file, not the design in it: said in plain words with what is at fault
             raise coded(OSError(open_failure_text(path, exc)), "file.format", params=("path",)) from exc
     document = session.document
-    return {"path": path, "view_only": bool(document.view_only), "unit": document.display_unit.value, "message": document.open_message or ""}
+    # ``view_only`` is always false since item E19 (API 1.39): the key stays until API 2 (architecture rule 7)
+    return {"path": path, "view_only": False, "unit": document.display_unit.value, "message": document.open_message or ""}
 
 
 def open_failure_text(path: str, exc: OSError) -> str:
@@ -196,12 +203,15 @@ def import_readout(name: str, progress: float | None, message: str) -> str:
 
 def open_step(session: Session, path: str) -> StepImport:
     """Start reading ``path`` as a job in a worker process; the UI stays live. The status bar shows the job's progress
-    and a Cancel button while it runs. When the worker is done the bodies appear in a new view-only document."""
+    and a Cancel button while it runs. When the worker is done the bodies appear as a new design's base bodies (item
+    E19), unless the open design was changed since Open asked about it and the person, asked again, keeps it
+    (decision 394)."""
     if import_running(session):
         QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
         return _jobs[id(session)][0]
     name = Path(path).name
     read = StepImport(path, jobs_list=session.jobs)
+    asked_of = (session.document, session.changes)  # the design Open's unsaved-changes question was answered for
     try:
         read.start()
     except StepImportError as exc:  # no such file: nothing was started
@@ -237,9 +247,14 @@ def open_step(session: Session, path: str) -> StepImport:
             log.warning("STEP import failed: %s", exc)
             QMessageBox.warning(_parent(session), "Cannot open STEP file", str(exc))
             return
-        session.show_imported(result.source, result.bodies)
+        if session.dirty and (session.document, session.changes) != asked_of and not confirm_close(session):
+            # changed since the question was answered, and kept: work is never replaced unasked (decision 394)
+            _status(session, f"{name} was not opened: {session.title.rstrip('*')} was kept as it is.")
+            log.info("STEP import of %s given up: the open design was changed while it was read, and kept", name)
+            return
+        session.show_imported(result.source, result.bodies, result.unit)
         bodies = len(result.bodies)
-        text = f"{name}: {bodies} {'body' if bodies == 1 else 'bodies'} in {result.seconds:.1f} s (view only)"
+        text = f"{name}: {bodies} {'body' if bodies == 1 else 'bodies'} in {result.seconds:.1f} s"
         if result.notes:
             text += "; " + "; ".join(result.notes)
         _status(session, text)
@@ -275,16 +290,6 @@ def _thumbnail(session: Session) -> bytes | None:
     return render() if callable(render) else None
 
 
-def _refuse_view_only(session: Session) -> bool:
-    if session.can_save:
-        return False
-    QMessageBox.information(
-        _parent(session), "View only",
-        f"{session.title} was opened for viewing. Import it into a design (Phase 4) to save it.",
-    )
-    return True
-
-
 def save_failure_text(path: str, exc: BaseException) -> str:
     """Plain-English explanation of a failed save."""
     name = Path(path).name
@@ -310,8 +315,6 @@ def with_extension(path: str) -> str:
 
 def _save(ctx: ExecuteContext, path: str | None) -> dict:
     session = ctx.session
-    if session.document.view_only:
-        raise coded(ValueError(f"{session.title} was opened for viewing. Import it into a design (Phase 4) to save it."), "file.view_only")
     target = path or session.document.path
     if target is None:
         raise coded(
@@ -368,9 +371,8 @@ def _save_to(session: Session, command_id: str, params: dict, asked: bool = Fals
 
 def save_document(session: Session, path: str | None = None) -> bool:
     """Save's collector (item E5a): the typed ``file.save``; a document that has never been saved goes through Save
-    As's dialog. With ``path`` (``Session.run``'s old form), Save As to that path."""
-    if _refuse_view_only(session):
-        return False
+    As's dialog, an opened STEP model among them (item E19). With ``path`` (``Session.run``'s old form), Save As to
+    that path."""
     if path is not None:
         return _save_to(session, "file.save_as", {"path": path})
     if session.document.path is None:
@@ -382,15 +384,21 @@ def save_document_as(session: Session, path: str | None = None) -> bool:
     """Save As's collector (item E5a): the file dialog, then the typed ``file.save_as`` with the path. The dialog
     asked "replace it?" about the very name it handed back, so when ``.jjcad`` adds nothing to it the typed run is
     told the person was asked (decision 307 (b)); a name the extension changes is judged again, so a file the
-    dialog never named is not written over unasked (S54, notes 4 and 6)."""
-    if _refuse_view_only(session):
-        return False
+    dialog never named is not written over unasked (S54, notes 4 and 6). For a design made by opening a file (a STEP
+    model, item E19) the dialog starts at that file's folder with its name offered as the design's."""
     chosen = path
     if path is None:
-        chosen, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", "", FILTER)
+        chosen, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", offered_name(session), FILTER)
     if not chosen:
         return False
     return _save_to(session, "file.save_as", {"path": chosen}, asked=path is None and with_extension(chosen) == chosen)
+
+
+def offered_name(session: Session) -> str:
+    """The name Save As's dialog offers: for a design with no file yet that was made by opening a file, that file's
+    own with ``.jjcad`` (bracket.step gives bracket.jjcad beside it); else none, the dialog's own start."""
+    document = session.document
+    return str(Path(document.source).with_suffix(FILE_EXTENSION)) if document.path is None and document.source else ""
 
 
 def show_shortcuts(session: Session) -> None:

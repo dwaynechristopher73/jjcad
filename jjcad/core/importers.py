@@ -46,6 +46,7 @@ from jjcad.core.document import Body
 from jjcad.core.errors import coded
 from jjcad.core.fileformat import brep_to_shape
 from jjcad.core.naming import name_imported_body
+from jjcad.core.units import Unit, file_unit
 from jjcad.kernel.step_worker import BODIES_DIR
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class ImportResult:
     source: str
     notes: list[str] = field(default_factory=list)  # healed bodies, skipped bodies
     seconds: float = 0.0
+    unit: Unit | None = None  # the file's own length unit, when it states one JJ CAD offers for a design (item E19)
 
 
 class StepImport:
@@ -156,12 +158,12 @@ class StepImport:
             shape = brep_to_shape((out_dir / BODIES_DIR / f"{entry['index']}.brep").read_bytes())
             label = entry["label"]
             body_id = f"Body{entry['index']}"
-            bodies.append(Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{name}"))
+            bodies.append(Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{name}", label=label, healed=bool(entry.get("healed"))))
             if entry.get("healed"):
                 notes.append(f"{label} needed healing to pass the geometry check")
         if not bodies:
             raise StepImportError(f"{name} has no valid geometry")
-        return ImportResult(bodies, str(self.path), notes, time.perf_counter() - self._started)
+        return ImportResult(bodies, str(self.path), notes, time.perf_counter() - self._started, file_unit(str(answer.get("unit", ""))))
 
     def _failure(self, job: jobs.Job) -> StepImportError:
         """A failed job as the import's own sentence; the job's code stays with it where the job gave the cause."""

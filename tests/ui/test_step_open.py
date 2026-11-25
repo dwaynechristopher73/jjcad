@@ -1,6 +1,7 @@
 """Opening a STEP file from the app: the bodies show in the canvas with
-pickable faces, the browser lists them, the title says view only, Save is
-disabled, and the window keeps responding while the worker reads the file.
+pickable faces, the browser lists them, the title is the file's name, Save is
+live (the model is a design since Phase 2.5 item E19: Save asks for a name),
+and the window keeps responding while the worker reads the file.
 
 The Open button's native file dialog cannot be driven by test input, so
 ``file.open`` is run with the path (the same command the button runs after
@@ -35,17 +36,16 @@ def test_open_step_shows_bodies_view_only(canvas, window, session, qtbot):
     assert file_commands.import_running(session)
     _wait_import(session, qtbot)
     doc = session.document
-    assert doc.view_only and list(doc.bodies) == ["Body1"]
+    assert list(doc.base_bodies) == ["Body1"] and list(doc.bodies) == ["Body1"]
     assert canvas.scene.body_count() == 1
-    assert window.windowTitle().startswith("inch_box.step (view only)")
+    assert window.windowTitle().startswith("inch_box.step") and "view only" not in window.windowTitle()
     app_bar = window.region("app_bar")
-    assert app_bar.title.text() == "inch_box.step (view only)"
+    assert app_bar.title.text() == "inch_box.step"
     save = app_bar.panels.button("file.save")
-    assert not save.isEnabled()
-    assert not save.action("file.save").isEnabled() and not save.action("file.save_as").isEnabled()
+    assert save.isEnabled() and save.action("file.save").isEnabled() and save.action("file.save_as").isEnabled()
     assert [i.text(0) for i in window.region("browser").body_items()] == ["Body1"]
     message = window.statusBar().currentMessage()
-    assert message.startswith("inch_box.step: 1 body in") and message.endswith("(view only)")
+    assert message.startswith("inch_box.step: 1 body in") and message.endswith(" s")
     # the body is 1 x 2 x 0.5 inch in mm, fitted: hover its top face and select it
     session.run("view.top")
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
@@ -58,9 +58,9 @@ def test_open_step_shows_bodies_view_only(canvas, window, session, qtbot):
     xs = sorted(c[0] for c in corners)
     ys = sorted(c[1] for c in corners)
     assert (ys[-1] - ys[0]) / (xs[-1] - xs[0]) == pytest.approx(2.0, abs=0.05)
-    # new document leaves view-only mode and re-enables Save
+    # a new document is no longer the model's
     session.run("file.new")
-    assert save.isEnabled() and save.action("file.save_as").isEnabled() and not session.document.view_only
+    assert save.isEnabled() and not session.document.base_bodies and app_bar.title.text() == "Untitled"
 
 
 def test_window_responds_while_the_worker_reads(canvas, window, session, qtbot, monkeypatch):
@@ -80,7 +80,7 @@ def test_window_responds_while_the_worker_reads(canvas, window, session, qtbot, 
     assert canvas.scene.camera_direction() != pytest.approx(before)
     assert file_commands.import_running(session)  # still reading, still responsive
     _wait_import(session, qtbot)
-    assert session.document.view_only and canvas.scene.body_count() == 1
+    assert session.document.base_bodies and canvas.scene.body_count() == 1
 
 
 def test_bad_step_file_shows_a_message_and_keeps_the_document(canvas, window, session, qtbot, tmp_path, monkeypatch):
@@ -96,7 +96,7 @@ def test_bad_step_file_shows_a_message_and_keeps_the_document(canvas, window, se
     _wait_import(session, qtbot)
     assert shown and "bad.step" in shown[0]
     assert "IFSelect" not in shown[0] and "status" not in shown[0], shown[0]  # plain English only
-    assert not session.document.view_only and canvas.scene.body_count() == 1
+    assert not session.document.base_bodies and canvas.scene.body_count() == 1
     assert window.statusBar().currentMessage() == ""
 
 
@@ -132,12 +132,12 @@ def test_cancel_button_stops_a_long_read(canvas, window, session, qtbot, monkeyp
     assert window.statusBar().currentMessage() == "Import of inch_box.step cancelled"
     assert window.findChild(QToolButton, "status_button:import_cancel") is None
     assert shown == []  # no error box for a cancel
-    assert not session.document.view_only and canvas.scene.body_count() == 1  # the document is untouched
+    assert not session.document.base_bodies and canvas.scene.body_count() == 1  # the document is untouched
     # a normal read still works afterwards
     monkeypatch.delenv("JJCAD_STEP_WORKER_FAULT")
     session.run("file.open", str(INCH_BOX))
     _wait_import(session, qtbot)
-    assert session.document.view_only and canvas.scene.body_count() == 1
+    assert session.document.base_bodies and canvas.scene.body_count() == 1
 
 
 def test_capital_step_extension_opens_like_lowercase(canvas, window, session, qtbot, tmp_path):
@@ -148,13 +148,13 @@ def test_capital_step_extension_opens_like_lowercase(canvas, window, session, qt
     shutil.copy(INCH_BOX, upper)
     session.run("file.open", str(upper))
     _wait_import(session, qtbot)
-    assert session.document.view_only and canvas.scene.body_count() == 1
-    assert window.windowTitle().startswith("BOX.STEP (view only)")
+    assert session.document.base_bodies and canvas.scene.body_count() == 1
+    assert window.windowTitle().startswith("BOX.STEP")
     stp = tmp_path / "box.STP"
     shutil.copy(INCH_BOX, stp)
     session.run("file.new")
     open_path(session, str(stp))  # the launch path: python -m jjcad box.STP
-    assert session.document.view_only and session.document.source == str(stp)
+    assert session.document.base_bodies and session.document.source == str(stp)
     assert "*.STEP" in file_commands.OPEN_FILTER and "*.STP" in file_commands.OPEN_FILTER
 
 
@@ -236,7 +236,7 @@ def test_the_bar_follows_the_worker_s_stages_to_the_bodies(canvas, window, sessi
     for text in reading[1:]:
         counted = "checking body" in text or "loading body" in text
         assert text.endswith("%)") if counted else text.endswith("(no progress figure for this stage)"), text
-    assert shown[-1].startswith("boxes.step: 12 bodies in") and shown[-1].endswith("(view only)")
+    assert shown[-1].startswith("boxes.step: 12 bodies in") and shown[-1].endswith(" s")
 
 
 CLICK_LIMIT_S = 1.0  # ROADMAP's pass criterion, on a GPU
@@ -299,7 +299,7 @@ def test_the_window_answers_a_viewcube_click_within_a_second_while_a_file_is_rea
     assert min(took) < limit, f"a click set for after Open was answered {min(took):.2f} s after it was due"
     assert file_commands.import_running(session)  # and the file is still being read
     _wait_import(session, qtbot)
-    assert session.document.view_only and canvas.scene.body_count() == 1
+    assert session.document.base_bodies and canvas.scene.body_count() == 1
 
 
 def test_closing_the_window_stops_a_running_read(canvas, window, session, qtbot, monkeypatch):

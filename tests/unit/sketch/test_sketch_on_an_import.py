@@ -44,7 +44,7 @@ def test_a_sketch_on_the_models_face_and_on_a_plane_keep_the_model_through_undo(
     assert list(document.bodies) == ["Body1"] and document.sketches == {} and document.features == []
     session.do_redo()
     assert list(document.bodies) == ["Body1"] and document.sketches["Sketch1"].plane.origin[2] == pytest.approx(12.7)
-    assert document.view_only and not session.can_save  # saving the model is Phase 4's Import into a design
+    assert list(document.base_bodies) == ["Body1"] and document.path is None  # a design with no file yet (item E19: it saves)
 
 
 def test_a_body_a_step_makes_is_numbered_after_the_models(sketch_registry):

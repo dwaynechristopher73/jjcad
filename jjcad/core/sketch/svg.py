@@ -184,6 +184,18 @@ def length_mm(text: str | None) -> float | None:
     return float(match.group(1)) * UNIT_MM[unit]
 
 
+def stated_unit(*sizes: str | None) -> str | None:
+    """The unit a root's ``width``, else its ``height``, is given in (``mm``, ``in``, ``pt``...), for the design made
+    by opening the file (item E19, decision 298); None when neither names a unit of length: a bare number and ``px``
+    are pixels, which state no size in the world."""
+    for text in sizes:
+        match = _LENGTH.match(text) if text else None
+        unit = match.group(2).lower() if match else ""
+        if unit in UNIT_MM and unit not in ("", "px"):
+            return unit
+    return None
+
+
 def numbers(text: str | None) -> list[float]:
     return [float(x) for x in _NUMBER.findall(text or "")]
 
@@ -653,6 +665,7 @@ def read_svg(path) -> ImportedDrawing:
     else:  # no viewBox: user units are pixels, the viewport the root's size in them
         whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
     reader = _Reader(path.name, root, whole)
+    reader.drawing.stated_unit = stated_unit(root.get("width"), root.get("height"))
     try:
         for child in root:
             reader.walk(child, top, "0")

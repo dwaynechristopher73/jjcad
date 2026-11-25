@@ -356,7 +356,7 @@ def read_dxf(path) -> ImportedDrawing:
     reader = _Reader(path.name)
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
-        reader.drawing.unit = INSUNITS.get(code)
+        reader.drawing.unit = reader.drawing.stated_unit = INSUNITS.get(code)
         for entity in doc.modelspace():
             reader.whole(entity)
     except ImportFileError:

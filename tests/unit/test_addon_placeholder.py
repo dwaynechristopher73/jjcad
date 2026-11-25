@@ -47,7 +47,7 @@ def spacers(registry):
 
 
 def test_the_sample_is_schema_11_and_holds_the_add_ons_feature():
-    assert schema_of(SAMPLE) == 11 and fileformat.SCHEMA_VERSION == 12
+    assert schema_of(SAMPLE) == 11 and fileformat.SCHEMA_VERSION == 13
     assert [(f["name"], f["type"], "owner" in f) for f in features_of(SAMPLE)] == [
         ("Box1", "Box", False),
         ("Spacer1", "Spacer", False),
@@ -78,7 +78,7 @@ def test_a_file_saved_with_an_unknown_feature_type_opens_with_a_placeholder_and_
     assert after[1] == before[1], "the placeholder is written back exactly as it was read"
     assert {k: v for k, v in after[2].items() if k != "owner"} == before[2], "the waiting fillet is written back unchanged but for its owner"
     assert after[0]["owner"] == after[2]["owner"] == after[3]["owner"] == {"addon": "solid", "version": "0.1.0"}
-    assert schema_of(saved) == 12
+    assert schema_of(saved) == 13
 
 
 def test_the_migration_opens_the_older_sample_with_its_add_on_and_every_feature_comes_back(registry, spacers, tmp_path):

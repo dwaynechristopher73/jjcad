@@ -98,6 +98,15 @@ STEPS = [
         "as if it had been added).",
     ),
     (
+        12,
+        "E19: Ctrl+N, then Ctrl+O on bracket.step, a copy of the hand-written inch box in the run's own folder. The model opens as a design: the "
+        "title reads bracket.step, with no 'view only', and the design is in inches, the file's own unit. Create Sketch, a click on the model's top "
+        "face, L and one line, Finish Sketch: the title bracket.step*. Ctrl+S: the design has no file yet, so Save asks for a name, offering "
+        "bracket.jjcad beside the STEP file; Enter takes it. The title reads bracket.jjcad. The STEP file is then deleted, Ctrl+N, and Ctrl+O on "
+        "bracket.jjcad: the model and the line on its top face are back, the design still in inches (before E19 Save was refused: 'opened for "
+        "viewing').",
+    ),
+    (
         13,
         "E10: Ctrl+O on tests/data/flip_recipes.jjcad (tests/data/make_flip_recipes.py writes it), double-click Sketch1 in the Browser, F6: a triangle "
         "on a fixed base 30 long from (0, 60), its apex above the base, d1 14.88 and d2 43. Double-click d1's text, type 72.70, Enter: the apex far "
@@ -124,6 +133,7 @@ STEP_TITLES = {
     9: "E13: the app killed during an edit; the next launch offers its recovery copy; Open gives the edit back; a save ends the copy",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
+    12: "E19: an opened STEP model saved as a design with the sketch on its face; reopened with the STEP file gone; the file's own unit",
     13: "E10: a dimension edit keeps the sketch's side: the triangle there and back, the tangent line's radius from 40 to 2",
     15: "E3a: Box picked in the S search makes a box",
 }
@@ -1401,7 +1411,177 @@ def lines_named(lines: dict, a, b, tol: float = 1e-6) -> str | None:
     return None
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 9: step_9, 10: step_10, 11: step_11, 13: step_13, 15: step_15}
+def open_by_dialog(run: Run, r: Result, path: Path) -> bool:
+    """Ctrl+O and the path typed into the Open dialog."""
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Open", timeout=5.0) is None:
+        run.fail(r, "no_open", "the Open dialog did not appear")
+        return False
+    time.sleep(0.5)
+    pyautogui.typewrite(str(path), interval=0.01)
+    pyautogui.press("enter")
+    return True
+
+
+def design_unit(run: Run) -> str | None:
+    return (run.app.state().get("document") or {}).get("display_unit")
+
+
+def step_12(run: Run) -> None:
+    import shutil
+
+    from handson.p2c1 import is_sketch_blue
+    from handson.p2c6b import INCH_BOX, model_drawn
+
+    r = run.begin(
+        "12",
+        "Ctrl+N; Ctrl+O bracket.step; Create Sketch, the top face; L, two clicks; Finish Sketch; Ctrl+S, Enter; the STEP file deleted; Ctrl+N; Ctrl+O bracket.jjcad",
+        STEP_TEXT[12],
+    )
+    place = run.app.data_dir / "models"
+    place.mkdir(exist_ok=True)
+    source, saved = place / "bracket.step", place / "bracket.jjcad"
+    saved.unlink(missing_ok=True)
+    shutil.copy(INCH_BOX, source)
+    if not new_document(run, r) or not open_by_dialog(run, r, source):
+        return
+    run.app.wait_bodies(1, timeout=60.0)
+    time.sleep(1.0)
+    run.app.activate()
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_12_opened",
+        "bracket.step opened: the 1 x 2 x 0.5 inch block fitted in the canvas; the document name reads bracket.step, with no star and no 'view only'; "
+        "Body1 in the Browser; the Save button live.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    seen, said = model_drawn(run, shot, origin)
+    _pid, title = foreground_owner()
+    r.check(seen, f"the model is drawn ({said})")
+    r.check(title.startswith("bracket.step") and "view only" not in title and design_of(run) == ([], False), f"the model is a design with no file yet, unchanged (title '{title}', {design_of(run)})")
+    r.check(design_unit(run) == "in", f"the design is in the STEP file's own unit, inches ({design_unit(run)})")
+    model_only = canvas_count(run, shot, origin, is_sketch_blue)
+    if not run.click_toolbar_button("sketch.create"):
+        return
+    run.app.wait_for("origin_planes", True, timeout=4.0)
+    top = None
+    for _ in range(12):  # the camera turns to show the planes: the face's centre read again once it has held still
+        time.sleep(0.25)
+        again = ((run.app.read().get("projected") or {}).get("Body1") or {}).get("top_centre")
+        if again is not None and again == top:
+            break
+        top = again
+    cx, cy, cw, ch = run.canvas()
+    if top is None or not (cx < top[0] < cx + cw and cy < top[1] < cy + ch):
+        run.fail(r, "face_off_canvas", f"the model's top face is not on the canvas while the plane is picked (its centre at {top}; the canvas {(cx, cy, cw, ch)})")
+        return
+    run.click_at(top)
+    if run.wait_sketch(True) is None:
+        run.fail(r, "no_sketch", f"no sketch started on the top face (clicked at {top})")
+        return
+    # The line across the face's middle, by screen places round the face's centre once the view has turned square on
+    # to it and holds still (the sketch's origin is the model's, at a corner of the face: a place given in the
+    # sketch's millimetres round it fell off the canvas in the first run, where the input guard refused the click).
+    middle = None
+    for _ in range(16):
+        time.sleep(0.25)
+        again = ((run.app.read().get("projected") or {}).get("Body1") or {}).get("top_centre")
+        if again is not None and again == middle:
+            break
+        middle = again
+    ends = [(middle[0] - 50, middle[1] - 70), (middle[0] + 50, middle[1] + 70)] if middle is not None else []
+    if not ends or not all(cx + 20 < x < cx + cw - 20 and cy + 20 < y < cy + ch - 60 for x, y in ends):
+        run.fail(r, "line_off_canvas", f"the line's ends are not on the canvas (the face's centre at {middle}; the canvas {(cx, cy, cw, ch)})")
+        return
+    press("l")
+    time.sleep(0.4)
+    for end in ends:
+        run.click_at(end)
+    press("esc")
+    time.sleep(0.4)
+    lines = mm_lines(run)
+    finish = run.toolbar().get("finish")
+    if not finish:
+        r.check(False, "no Finish Sketch button")
+        return
+    run.click_rect(finish)
+    run.wait_sketch(False)
+    time.sleep(0.8)
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_12_sketched",
+        "Finish Sketch: the model as it stood, one sketch line across its top face; Body1 and Sketch1 in the Browser; the document name reads bracket.step*.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    with_line = canvas_count(run, shot, origin, is_sketch_blue)
+    _pid, title = foreground_owner()
+    r.check(len(lines) == 1 and design_of(run) == (["Sketch1"], True) and title.startswith("bracket.step*"), f"the sketch holds one line and the design is marked changed ({len(lines)} line(s), {design_of(run)}, title '{title}')")
+    r.check(with_line > model_only + 30, f"the line is drawn on the model ({with_line} sketch-blue pixels sampled; {model_only} before the sketch)")
+    run.canvas_keyboard()
+    pyautogui.hotkey("ctrl", "s")
+    if _find_dialog("Save project as", timeout=5.0) is None:
+        run.fail(r, "no_save_as", "Ctrl+S did not ask for a name (before E19: a box saying the model was opened for viewing)")
+        return
+    time.sleep(0.6)
+    pyautogui.press("enter")  # the name the dialog offers: bracket.jjcad, beside the STEP file
+    deadline = time.time() + 8
+    while time.time() < deadline and design_of(run) != (["Sketch1"], False):
+        time.sleep(0.1)
+    time.sleep(0.5)
+    run.app.activate()
+    run.park()
+    run.view(
+        r,
+        "step_12_saved",
+        "After Ctrl+S and Enter on the offered name: the same view; the document name reads bracket.jjcad, no star; Body1 and Sketch1 still in the Browser, "
+        "its first row bracket.jjcad; the status bar says Saved bracket.jjcad.",
+        settle=0.4,
+    )
+    _pid, title = foreground_owner()
+    r.check(files_in(place, "*") == ["bracket.jjcad", "bracket.step"], f"the design was saved under the offered name beside the STEP file, and nothing else was written ({files_in(place, '*')})")
+    r.check(design_of(run) == (["Sketch1"], False) and title.startswith("bracket.jjcad"), f"the design is saved and named after its file ({design_of(run)}, title '{title}')")
+    source.unlink()
+    if not new_document(run, r):
+        return
+    time.sleep(0.6)
+    run.park()
+    shot, origin = run.view(r, "step_12_new", "Ctrl+N: an empty design: the document name reads Untitled; no model and no line in the view; the Browser lists Bodies (0) and Sketches (0).", settle=0.4, mask_status_message=True)
+    r.check(canvas_count(run, shot, origin, is_sketch_blue) < model_only + 30 and design_of(run) == ([], False), f"the view holds no sketch line and the design is empty ({design_of(run)})")
+    if not open_by_dialog(run, r, saved):
+        return
+    run.app.wait_bodies(1, timeout=30.0)
+    time.sleep(1.0)
+    run.app.activate()
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_12_reopened",
+        "bracket.jjcad opened with the STEP file gone: the model back, fitted in the canvas, the sketch's line across its top face; Body1 and Sketch1 in "
+        "the Browser; the document name reads bracket.jjcad.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    seen, said = model_drawn(run, shot, origin)
+    back = canvas_count(run, shot, origin, is_sketch_blue)
+    _pid, title = foreground_owner()
+    r.check(not source.exists() and seen, f"the model is drawn again, its STEP file gone ({said})")
+    r.check(back > model_only + 30, f"the sketch's line is drawn again ({back} sketch-blue pixels sampled; {model_only} with the model alone)")
+    r.check(design_of(run) == (["Sketch1"], False) and title.startswith("bracket.jjcad") and "Sketch1" in (run.app.read().get("browser_sketches") or {}), f"the design holds Sketch1, unchanged, under its file's name ({design_of(run)}, title '{title}')")
+    r.check(design_unit(run) == "in", f"the reopened design is still in inches ({design_unit(run)})")
+    r.note(
+        "Item E19: an opened STEP model's bodies are the design's base bodies, saved as members of their own (base/<id>.brep, file schema 13) with their "
+        "record in the history; tests/unit/sketch/test_step_design.py holds the save and the reload, the names of the faces, the migration and the units "
+        "of STEP, DXF and SVG files; tests/ui/sketch/test_step_design_window.py the name Save's dialog offers and the question asked again when a design "
+        "is changed while a STEP file is read (decision 394). Fusion converts an opened STEP file to its own format (backlog P61) and an inch STEP file "
+        "opens in inches (decision 298); a STEP file with several bodies as one base group and a DXF's or SVG's own unit are Confirm rows U123 and U124."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:

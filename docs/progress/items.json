@@ -4758,8 +4758,13 @@
    "chunk": "phase-2-5",
    "title": "An opened STEP model saved as a design; the opened file's unit",
    "spec": "docs/specs/phase-2-5.md#e19",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP33"
+   ],
+   "started": "2026-11-25",
+   "blocked_by": null
   },
   {
    "id": "E22",

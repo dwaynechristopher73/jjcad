@@ -44,7 +44,7 @@ def summary(session: Any) -> dict[str, Any]:
         "unit": document.display_unit.value,
         "path": document.path or "",
         "modified": bool(session.dirty),
-        "view_only": bool(document.view_only),
+        "view_only": False,  # no design is view only since item E19; the key stays until API 2 (rule 7)
         "features": [{"name": f.name, "type": type(f).type_name, "suppressed": bool(f.suppressed)} for f in document.features],
         "bodies": [{"id": body.id, "created_by": body.created_by} for body in document.bodies.values()],
         "sketches": sketches,

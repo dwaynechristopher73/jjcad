@@ -61,6 +61,7 @@ from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.transform import Similarity, transformed
+from jjcad.core.units import file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.file_ops import MISSING_UNITS, PER_LAYER, SINGLE, sketch_features, summary, unique_name  # noqa: F401 - unique_name kept importable here
@@ -109,11 +110,14 @@ def document_quantity(session, text: str) -> Quantity:
 
 
 def open_dxf(session, path: str) -> None:
-    """File > Open of a ``.dxf``: a new document with one sketch on XY holding every layer (DX1's second half)."""
+    """File > Open of a ``.dxf``: a new document with one sketch on XY holding every layer (DX1's second half). The
+    design takes the file's own unit when ``$INSUNITS`` names one JJ CAD offers, else the default unit for new designs
+    (item E19, decision 298, Confirm row U124); a file that names none is read in that unit, as before."""
     parent = session.ui if hasattr(session.ui, "isVisible") else None
     try:
         drawing = read_dxf(path)
         document = Document()
+        document.display_unit = file_unit(drawing.stated_unit) or session.default_design_unit()
         unit = drawing.unit or document.display_unit.value
         sketch = Sketch(dict(XY))
         made = place(sketch, drawing, Similarity(UNIT_MM[unit]), None)

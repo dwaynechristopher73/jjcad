@@ -238,7 +238,7 @@ class Recovery:
         """Write the open design's copy, when it has unsaved changes the copy does not hold; None when there was
         nothing to write or it could not be written (``problem`` says why: it never stops the work)."""
         session = self._session()
-        if session is None or not session.dirty or not session.can_save:
+        if session is None or not session.dirty:
             return None
         if self._at == session.changes and self._holder is not None and self._holder.exists():
             return None  # unchanged, and its copy is still there: one deleted from the list is written again

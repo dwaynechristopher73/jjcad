@@ -735,26 +735,27 @@ class Session:
         return self.document
 
     def open_step(self, path: str | os.PathLike[str]) -> Document:
-        """Open a STEP file for viewing (blocking: the read is a job in a worker process, waited for; the window
+        """Open a STEP file as a new design (blocking: the read is a job in a worker process, waited for; the window
         polls the same job, ``importers.StepImport``, and then calls ``show_imported``)."""
         result = importers.read_step_validated(path, jobs_list=self.jobs)
-        return self.show_imported(result.source, result.bodies)
+        return self.show_imported(result.source, result.bodies, result.unit)
 
-    def show_imported(self, source: str, bodies: list[Body]) -> Document:
-        """A new view-only document holding ``bodies`` from ``source``: the ground every step's regeneration starts
-        from (F9), so a sketch can be made on the model's planes and faces as Fusion makes one on an inserted body."""
+    def show_imported(self, source: str, bodies: list[Body], unit: Unit | None = None) -> Document:
+        """A new design holding ``bodies`` from ``source`` as its base bodies, one group (item E19, Confirm row U123):
+        the ground every step's regeneration starts from (F9), so a sketch can be made on the model's planes and
+        faces as Fusion makes one on an inserted body. It has no file yet: Save asks for a name, and the design saved
+        holds the model (Fusion converts an opened STEP file to its own format, backlog P61). Its unit is the file's
+        own, ``unit``, when the file states one JJ CAD offers, else the default unit for new designs (decision
+        298); the bodies are at their true size either way."""
         document = Document()
-        document.view_only = True
+        document.display_unit = unit or self.default_design_unit()
         document.source = str(source)
-        for body in bodies:
-            document.base_bodies[body.id] = body
+        document.add_base_group(Path(source).name, bodies)
         document.bodies = dict(document.base_bodies)
         self._set_document(document, "import")
         return document
 
     def save(self, path: str | os.PathLike[str] | None = None, thumbnail: bytes | None = None) -> Path:
-        if self.document.view_only:
-            raise ValueError(f"{self.title} is open for viewing only and cannot be saved")
         target = path or self.document.path
         if target is None:
             raise ValueError("No path to save to")
@@ -830,13 +831,9 @@ class Session:
         return self._changes
 
     @property
-    def can_save(self) -> bool:
-        return not self.document.view_only
-
-    @property
     def title(self) -> str:
-        if self.document.view_only:
-            source = Path(self.document.source).name if self.document.source else "Import"
-            return f"{source} (view only)"
-        name = Path(self.document.path).name if self.document.path else "Untitled"
+        """The design's file's name; for a design with no file yet, the name of the file it was made from by opening
+        it (a STEP file, item E19), else Untitled. A star follows while it has unsaved changes."""
+        document = self.document
+        name = Path(document.path).name if document.path else Path(document.source).name if document.source else "Untitled"
         return f"{name}*" if self.dirty else name

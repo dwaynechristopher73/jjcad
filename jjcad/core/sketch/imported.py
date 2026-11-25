@@ -113,6 +113,9 @@ class ImportedDrawing:
     entities: list[Entity] = field(default_factory=list)  # in the file's units, placeholder IDs
     layers: list[str] = field(default_factory=list)  # the layer of each entity
     unit: str | None = None  # a key of UNIT_MM; None when the file names no unit
+    # The unit the file itself states its lengths in, for the design made by opening it (item E19, decision 298): a
+    # DXF's ``$INSUNITS``, the unit an SVG's size is given in; None when it states none (an SVG sized in pixels).
+    stated_unit: str | None = None
     skipped: Counter = field(default_factory=Counter)  # kind -> count (SKIPPED_NOUNS, or an entity's own type name)
     notes: list[str] = field(default_factory=list)  # what was changed to read it (a repaired file, an approximated spline)
     noun: tuple[str, str] = ("entity", "entities")  # what the file's items are called: a DXF's entities, an SVG's elements

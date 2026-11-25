@@ -31,7 +31,7 @@ def opened(canvas, session, qtbot):
     session.new_document()
     session.run("file.open", str(INCH_BOX))
     qtbot.waitUntil(lambda: not file_commands.import_running(session), timeout=60000)
-    assert session.document.view_only and list(session.document.bodies) == ["Body1"]
+    assert list(session.document.base_bodies) == ["Body1"] and list(session.document.bodies) == ["Body1"]
     session.run("view.iso")
     settle(qtbot, canvas, 3)
 

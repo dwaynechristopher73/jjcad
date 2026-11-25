@@ -1768,3 +1768,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-24 20:28 gate full: passed, 4252 passed in 1677.43 s, 28.2 min (run 20261124-202818718615-32744)
 - 2026-11-25 06:17 gate quick: passed, 13 passed in 13.27 s, 0.4 min (run 20261125-061708992342-36164)
 - 2026-11-25 06:17 answer Q22: decision 393: its own item, E26, root cause first, after E22 and before the close-out (option 1), answered 2026-11-25 04:59
+- 2026-11-25 06:18 gate quick: passed, 13 passed in 13.02 s, 0.3 min (run 20261125-061801997603-16588)
+- 2026-11-25 06:19 start E19: started in session PP33

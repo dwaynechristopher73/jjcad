@@ -655,6 +655,23 @@ Version history:
            and the code ``recovery.gone``. Save and Save As answer with
            ``problem`` too: why the file's previous version could not be
            kept, or empty.
+    1.39.0 Phase 2.5 item E19: an opened STEP model is a design. Its
+           bodies are the design's base bodies
+           (``Document.base_bodies``, grouped by the file that gave them
+           in ``Document.base_groups``; ``Body.label`` and
+           ``Body.healed``), saved with the design (file schema 13:
+           ``base/<id>.brep`` and the history's ``base`` record), so
+           ``file.save`` and ``file.save_as`` write it where they refused.
+           ``Session.show_imported(source, bodies, unit)``. A design made
+           by opening a STEP, DXF or SVG file takes the file's own unit
+           when it states one JJ CAD offers, else the default unit for new
+           designs (``jjcad.core.units.file_unit``). Deprecated, removed
+           at API 2: ``view_only`` in ``file.open``'s result, the design
+           summary and the state dump, always false from here on. The
+           code ``file.view_only`` is gone from the catalogue with its one
+           refusal (the catalogue holds no code nothing gives), and
+           ``Document.view_only`` and ``Session.can_save`` with it: once a
+           STEP model saves they could only read false and true.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -740,7 +757,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.38.0"
+API_VERSION = "1.39.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

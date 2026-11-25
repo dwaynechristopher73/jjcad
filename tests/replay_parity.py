@@ -67,6 +67,7 @@ class Start:
     digest: str = ""
     source: str | None = None
     why_not: str = ""
+    base: dict[str, Any] = field(default_factory=dict)  # the design's base bodies as it began (item E19): never changed
 
 
 @dataclass
@@ -94,14 +95,13 @@ def _digest(path: str | None) -> str:
 
 def _start_of(how: str, document: Document) -> Start:
     """A design as it begins: its form as a save holds it and, for one opened or imported, the file it came from."""
-    path = document.path if not document.view_only else None
-    source = str(document.source) if document.view_only and getattr(document, "source", None) else None
+    path = document.path
+    source = str(document.source) if path is None and document.source else None  # a model opened and not yet saved
     try:
         saved = json.dumps(document.serialize(), sort_keys=True)
     except Exception as exc:  # noqa: BLE001 - whatever the design holds: the test is then counted, not failed here
         return Start(how, "", {}, path, why_not=f"its form at its start could not be read ({type(exc).__name__}: {exc})")
-    why = "" if source or not document.view_only else "a model opened for viewing with no file named to import again"
-    return Start(how, saved, document.settings(), path, _digest(path), source, why)
+    return Start(how, saved, document.settings(), path, _digest(path), source, "", dict(document.base_bodies))
 
 
 def _watch(session: Session, mark: Mark) -> None:
@@ -185,7 +185,7 @@ def _set_up(registry: Any, start: Start) -> Session:
         replica = Session(registry)
         replica.open(start.path)
         return replica
-    document = Document.deserialize(json.loads(start.saved), start.settings)
+    document = Document.deserialize(json.loads(start.saved), start.settings, lambda source, body_id, label, healed: start.base[body_id])
     document.path = start.path  # a file written since the design began: the design is set up as it began
     document.regenerate()
     return Session(registry, document)

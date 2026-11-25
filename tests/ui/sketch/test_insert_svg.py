@@ -421,6 +421,6 @@ def test_open_takes_an_svg_as_a_new_document_with_the_file_s_origin_on_the_sketc
     assert sketch.name == "Sketch1" and sketch.params["plane"] == {"kind": "origin", "name": "XY"} and len(sketch.params["entities"]) == 5
     top = next(e for e in sketch.params["entities"] if e["type"] == "line")
     assert top["start"] == pytest.approx([0.0, 0.0]) and top["end"] == pytest.approx([40.0, 0.0])  # the page's top left on the sketch origin (S137)
-    assert not session.document.view_only and session.document.path is None
+    assert not session.document.base_bodies and session.document.path is None
     assert (window.statusBar().currentMessage() or "").startswith("Inserted 5 entities from insert_flag.svg.")
     qtbot.waitUntil(lambda: green_pixels(window, canvas) > 100, timeout=2000)  # the flag drawn in the Fix green, the view fitted

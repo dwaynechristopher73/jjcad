@@ -30,7 +30,7 @@ SUMMARY_RESULT = _object(
         "unit": {**_TEXT, "description": "The unit the design shows lengths in (mm, in, cm, m or ft); every answer of a query is in mm."},
         "path": {**_TEXT, "description": "The design's file, empty when it has not been saved."},
         "modified": {**_FLAG, "description": "The design has changes its file does not hold."},
-        "view_only": {**_FLAG, "description": "An imported model open for viewing."},
+        "view_only": {**_FLAG, "description": "Always false since API 1.39 (an opened STEP file is a design that saves); removed at API 2."},
         "features": _list(
             _object({"name": _TEXT, "type": _TEXT, "suppressed": _FLAG}, ("name", "type", "suppressed")),
             "The history, oldest first.",

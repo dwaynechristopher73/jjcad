@@ -67,6 +67,17 @@ class Unit(str, Enum):
             raise ValueError(f"Unknown unit: {text!r}") from None
 
 
+def file_unit(name: str | None) -> Unit | None:
+    """The design unit a file's own unit names (Phase 2.5 item E19, decision 298): a STEP file's length unit as the
+    file spells it (``inch``, ``millimetre``, ``foot``), a DXF's or an SVG's by its short name. None for a file that
+    states none, or one JJ CAD does not offer for a design (a mile, a point): the design made by opening the file
+    then takes the default unit for new designs."""
+    try:
+        return Unit.parse(name) if name else None
+    except ValueError:
+        return None
+
+
 def to_mm(value: float, unit: Unit) -> float:
     """Convert a length expressed in ``unit`` to millimetres."""
     return float(value) * unit.to_mm_factor

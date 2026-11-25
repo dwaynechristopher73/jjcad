@@ -5,7 +5,13 @@ the transferred roots into bodies (one per solid; a shell or face root is
 kept as one body) and validates each with ``kernel.validate`` (checker,
 then healing retries, then a clear error). Lengths are converted to
 millimetres by the reader: ``xstep.cascade.unit`` is ``MM``, so an inch
-file comes in at 25.4 mm per inch.
+file comes in at 25.4 mm per inch. The result's ``unit`` is the file's own
+length unit as the file names it, in lower case (``inch``, ``millimetre``,
+``foot``; Phase 2.5 item E19, decision 298): the design made from the file
+takes it. OCCT's ``STEPControl_Reader.FileUnits`` gives the names (measured
+at item E19: ``INCH`` for the hand-written inch file, ``millimetre``,
+``centimetre``, ``metre``, ``FOOT`` and ``MILE`` for OCCT's own); a file
+that names none, or two that differ, states no unit (``""``).
 
 This runs in the import worker process (see ``kernel.step_worker``): the
 OCCT reader and checker can crash on a malformed file, so the app never
@@ -32,6 +38,7 @@ from pathlib import Path
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Interface import Interface_Static
 from OCP.STEPControl import STEPControl_Reader
+from OCP.TColStd import TColStd_SequenceOfAsciiString
 from OCP.TopAbs import TopAbs_COMPOUND, TopAbs_COMPSOLID, TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS_Shape
@@ -69,7 +76,7 @@ class StepBody:
 class StepResult:
     bodies: list[StepBody] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)  # bodies that failed validation, with the reason
-    unit: str = "MM"
+    unit: str = ""  # the file's own length unit as it names it, in lower case; "" when it states none, or two
 
 
 def is_step_path(path: str | Path) -> bool:
@@ -86,6 +93,14 @@ def _solids(shape: TopoDS_Shape) -> list[TopoDS_Shape]:
             explorer.Next()
         return out or [shape]  # a compound of shells or faces stays one body
     return [shape]
+
+
+def file_unit(reader: STEPControl_Reader) -> str:
+    """The length unit the file states (the module's note): its one name in lower case, else ""."""
+    lengths, angles, solid_angles = TColStd_SequenceOfAsciiString(), TColStd_SequenceOfAsciiString(), TColStd_SequenceOfAsciiString()
+    reader.FileUnits(lengths, angles, solid_angles)
+    names = {lengths.Value(i).ToCString().strip().lower() for i in range(1, lengths.Length() + 1)}
+    return names.pop() if len(names) == 1 else ""
 
 
 def _silent(fraction: float | None, message: str) -> None:
@@ -110,7 +125,7 @@ def read_step(path: str | Path, progress: Callable[[float | None, str], None] = 
         raise StepReadError(f"{path.name} contains no 3D shapes.", detail="no roots for transfer")
     progress(None, TRANSLATING)  # as the read: OCCT's own progress cannot be heard through OCP
     reader.TransferRoots()
-    result = StepResult(unit=Interface_Static.CVal_s("xstep.cascade.unit"))
+    result = StepResult(unit=file_unit(reader))
     stem = path.stem
     roots = [reader.Shape(i) for i in range(1, reader.NbShapes() + 1)]
     solids = [solid for root in roots if not root.IsNull() for solid in _solids(root)]

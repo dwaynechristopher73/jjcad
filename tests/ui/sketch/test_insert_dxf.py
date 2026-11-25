@@ -232,7 +232,7 @@ def test_open_takes_a_dxf_as_a_new_document_with_one_sketch_on_xy(window, canvas
     assert len(calls) == 1 and "*.dxf" in calls[0][3] and "DXF (*.dxf)" in calls[0][3]
     (sketch,) = [f for f in session.document.features if f.type_name == "Sketch"]
     assert sketch.name == "Sketch1" and sketch.params["plane"] == {"kind": "origin", "name": "XY"} and len(sketch.params["entities"]) == 11
-    assert not session.document.view_only and session.document.path is None
+    assert not session.document.base_bodies and session.document.path is None
     bar = window.statusBar()
     assert bar.currentMessage().startswith("Inserted 11 entities from r12_bracket.dxf.")
     assert MISSING_UNITS in (bar.toolTip() or bar.currentMessage())  # a message the bar shortens keeps its whole text as the tooltip (B15)

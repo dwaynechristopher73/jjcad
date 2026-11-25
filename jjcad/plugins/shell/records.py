@@ -25,11 +25,11 @@ def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
 
 
 PATH = {"type": "string", "format": "path"}
-OPEN_PARAMS = _object({"path": {**PATH, "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens for viewing only."}}, ["path"])
+OPEN_PARAMS = _object({"path": {**PATH, "description": "The file to open: a .jjcad design, or a .step or .stp file, which opens as a new design holding the file's bodies."}}, ["path"])
 OPEN_RESULT = _object(
     {
         "path": _TEXT,
-        "view_only": {**_FLAG, "description": "True for a STEP file, which opens for viewing only."},
+        "view_only": {**_FLAG, "description": "Always false since API 1.39 (an opened STEP file is a design that saves); removed at API 2."},
         "unit": {**_TEXT, "description": "The design's unit."},
         "message": {**_TEXT, "description": "What opening changed, in words (an expression naming a missing dimension), or empty."},
     },

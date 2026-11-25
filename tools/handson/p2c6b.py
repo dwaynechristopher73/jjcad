@@ -1252,7 +1252,7 @@ def step_18(run: Run) -> None:
     time.sleep(1.0)
     run.app.activate()
     run.park()
-    shot, origin = run.view(r, "step_18_opened", "inch_box.step opened: the 1 x 2 x 0.5 inch block fitted in the canvas, the title reading inch_box.step (view only), Body1 in the Browser.", settle=0.5, mask_status_message=True)
+    shot, origin = run.view(r, "step_18_opened", "inch_box.step opened: the 1 x 2 x 0.5 inch block fitted in the canvas, the title reading inch_box.step, Body1 in the Browser.", settle=0.5, mask_status_message=True)
     seen, said = model_drawn(run, shot, origin)
     r.check(seen, f"the model is drawn ({said})")
     if not run.click_toolbar_button("sketch.create"):
@@ -1301,7 +1301,7 @@ def step_18(run: Run) -> None:
     seen, said = model_drawn(run, shot, origin)
     r.check(seen, f"the model is still drawn after the undo ({said})")
     r.check(not (run.app.read().get("browser_sketches") or {}), "no sketch is left in the Browser")
-    r.note("Saving the model with its sketches stays refused (view only): Phase 4's Import into a design. tests/ui/sketch/test_chunk6b_step_model.py holds F9 on pixels, the XY plane too.")
+    r.note("Since Phase 2.5 item E19 the model is a design that saves with its sketches (p25c1 step 12); it was view only when F9 was built. tests/ui/sketch/test_chunk6b_step_model.py holds F9 on pixels, the XY plane too.")
 
 
 def planes_drawn(run: Run, shot, origin) -> tuple[int, float, float]:

@@ -499,7 +499,7 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "open",
-        "Open a .jjcad design (or a .step file, for viewing) from the server's folders in place of the open one.",
+        "Open a .jjcad design (or a .step file, as a new design holding its bodies) from the server's folders in place of the open one.",
         _object({"path": _PATH}, ("path",)),
         open_design,
         ("file.open",),

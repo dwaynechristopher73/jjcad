@@ -100,7 +100,7 @@ def test_every_unit_of_the_list_comes_back_from_a_file_at_the_current_schema(tmp
         expr = "'hello'" if unit == TEXT else "1 rad" if unit_kind(unit) == "deg" else "3" if not unit else "4 mm"
         put(doc, f"p{number}", expr, unit=unit)
     path = fileformat.save(doc, tmp_path / "units.jjcad")
-    assert fileformat.SCHEMA_VERSION == 12
+    assert fileformat.SCHEMA_VERSION == 13
     loaded = fileformat.load(path)
     assert [r["unit"] for r in loaded.parameters.values()] == list(OWN_UNITS) and dict(loaded.parameters) == dict(doc.parameters)
     assert loaded.parameters["p11"]["value"] == "hello"

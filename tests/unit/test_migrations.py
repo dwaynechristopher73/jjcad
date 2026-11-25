@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_12_and_every_older_one_has_its_migration():
-    assert fileformat.SCHEMA_VERSION == 12  # the owner of each saved feature (Phase 2.5 item E12)
-    assert set(fileformat.MIGRATIONS) == set(range(1, 12))
+def test_schema_is_13_and_every_older_one_has_its_migration():
+    assert fileformat.SCHEMA_VERSION == 13  # the base bodies (Phase 2.5 item E19); 12: the owner of each saved feature (item E12)
+    assert set(fileformat.MIGRATIONS) == set(range(1, 13))
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 12  # the chain runs on to schema 12 (the owner of each saved feature, item E12; the ids of Phase 2.5 item E2; before it: chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type, a parameter's own unit and a design's unit in cm, m or ft)
+    assert manifest["schema_version"] == 13  # the chain runs on to schema 13 (the base bodies, item E19; the owner of each saved feature, item E12; the ids of Phase 2.5 item E2; before it: chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type, a parameter's own unit and a design's unit in cm, m or ft)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
