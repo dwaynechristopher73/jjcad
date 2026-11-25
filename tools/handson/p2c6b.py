@@ -195,7 +195,7 @@ STEPS = [
     ),
     (
         18,
-        "F9: Ctrl+N; Ctrl+O, tests/data/inch_box.step typed, Enter: the model, a 1 x 2 x 0.5 inch block, open for viewing; Create Sketch, its top face clicked: a sketch on the face, seen square on, the model drawn under the grid; "
+        "F9: Ctrl+N; Ctrl+O, tests/data/inch_box.step typed, Enter: the model, a 1 x 2 x 0.5 inch block, opened; Create Sketch, its top face clicked: a sketch on the face, seen square on, the model drawn under the grid; "
         "Finish Sketch: the model where it was, Sketch1 in the Browser; Ctrl+Z: Sketch1 gone, the model still there (before F9 the step emptied the view and the face could not be found).",
     ),
     (

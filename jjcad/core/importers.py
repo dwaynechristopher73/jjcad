@@ -155,10 +155,11 @@ class StepImport:
             if job.cancel_requested:
                 raise jobs.JobCancelled  # the job ends as cancelled; the import's own words for it are finish()'s
             report((n - 1) / len(entries), LOADING.format(n=n, count=len(entries)))
-            shape = brep_to_shape((out_dir / BODIES_DIR / f"{entry['index']}.brep").read_bytes())
+            data = (out_dir / BODIES_DIR / f"{entry['index']}.brep").read_bytes()
+            shape = brep_to_shape(data)
             label = entry["label"]
             body_id = f"Body{entry['index']}"
-            bodies.append(Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{name}", label=label, healed=bool(entry.get("healed"))))
+            bodies.append(Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{name}", label=label, healed=bool(entry.get("healed")), brep=data))
             if entry.get("healed"):
                 notes.append(f"{label} needed healing to pass the geometry check")
         if not bodies:

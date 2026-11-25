@@ -139,6 +139,12 @@ def test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused():
     }
     used = {code for _file, code in error_classes().values()} | codes_given() | named | {errors.KERNEL, errors.INTERNAL}
     assert codes_given() <= set(CATALOGUE), f"given at a raise site and not in the catalogue: {sorted(codes_given() - set(CATALOGUE))}"
+    # a code no longer given stays for a major version before it goes (architecture rule 7), each named here with its
+    # line saying so: ``file.view_only`` since API 1.39 (item E19: an opened STEP model saves)
+    deprecated = {"file.view_only"}
+    assert all("Deprecated since API" in CATALOGUE[code] and "removed at API 2" in CATALOGUE[code] for code in deprecated)
+    assert not deprecated & used, f"listed as deprecated and still given: {sorted(deprecated & used)}"
+    used |= deprecated
     assert set(CATALOGUE) == used, f"in the catalogue and given nowhere: {sorted(set(CATALOGUE) - used)}"
     assert errors.catalogue() == [{"code": code, "meaning": CATALOGUE[code]} for code in sorted(CATALOGUE)]
 

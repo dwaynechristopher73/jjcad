@@ -667,11 +667,14 @@ Version history:
            when it states one JJ CAD offers, else the default unit for new
            designs (``jjcad.core.units.file_unit``). Deprecated, removed
            at API 2: ``view_only`` in ``file.open``'s result, the design
-           summary and the state dump, always false from here on. The
-           code ``file.view_only`` is gone from the catalogue with its one
-           refusal (the catalogue holds no code nothing gives), and
-           ``Document.view_only`` and ``Session.can_save`` with it: once a
-           STEP model saves they could only read false and true.
+           summary and the state dump, ``Document.view_only`` (read
+           only) and ``Session.can_save``, which answer false, false and
+           true from here on, and the code ``file.view_only``, which
+           stays in the catalogue and is no longer given.
+           ``Document.deserialize(history, settings, base)``: a history
+           that records base bodies needs ``base``, which gives each body
+           from its record (``fileformat.load`` reads them from the
+           file); without it such a history is refused.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

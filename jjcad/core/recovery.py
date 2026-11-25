@@ -245,9 +245,10 @@ class Recovery:
         try:
             folder = self._claim()
             file = self.file or folder / f"{self._instance}-{self._design + 1}{fileformat.FILE_EXTENSION}"
-            path = session.document.path
+            path, source = session.document.path, session.document.source
             about: dict[str, Any] = {
-                "name": Path(path).name if path else UNTITLED,
+                # a design with no file yet made by opening one (a STEP model) is listed under that file's name
+                "name": Path(path).name if path else Path(source).name if source else UNTITLED,
                 "path": path or "",
                 "at": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "from": list(session.recovered_from),

@@ -831,6 +831,12 @@ class Session:
         return self._changes
 
     @property
+    def can_save(self) -> bool:
+        """Deprecated since API 1.39, removed at API 2 (architecture rule 7): always True. It was False for a STEP
+        file opened for viewing; since item E19 an opened STEP model is a design that saves."""
+        return True
+
+    @property
     def title(self) -> str:
         """The design's file's name; for a design with no file yet, the name of the file it was made from by opening
         it (a STEP file, item E19), else Untitled. A star follows while it has unsaved changes."""

@@ -42,6 +42,7 @@ import os
 import re
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -362,9 +363,11 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
     path = Path(path)
     # Everything the file holds is made before anything is written, so a design that cannot be written out (a body
     # OCCT will not serialize) touches no file.
-    entries = [("manifest.json", _dump_json(_manifest(document, sorted(document.bodies)))), ("history.json", _dump_json(document.serialize()))]
+    # The cache holds the bodies a feature made or changed; a base body as it came is in ``base/`` already (item E19).
+    cached = [body_id for body_id in sorted(document.bodies) if document.bodies[body_id] is not document.base_bodies.get(body_id)]
+    entries = [("manifest.json", _dump_json(_manifest(document, cached))), ("history.json", _dump_json(document.serialize()))]
     entries += _base_entries(document)
-    entries += [(f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape)) for body_id in sorted(document.bodies)]
+    entries += [(f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape)) for body_id in cached]
     entries.append(("thumbnail.png", thumbnail or placeholder_png()))
     _write_whole(path, entries)
     document.path = str(path)
@@ -372,8 +375,9 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
 
 
 def _base_entries(document: Document) -> list[tuple[str, bytes]]:
-    """The base bodies' members (item E19), by id: a design's own truth for the bodies no feature makes."""
-    return [(f"{BASE_DIR}/{body_id}.brep", shape_to_brep(document.base_bodies[body_id].shape)) for body_id in sorted(document.base_bodies)]
+    """The base bodies' members (item E19), by id: a design's own truth for the bodies no feature makes. Each is the
+    body's BREP as it was read, where it was kept (``Body.brep``): nothing is serialized again on the window's thread."""
+    return [(f"{BASE_DIR}/{body_id}.brep", body.brep or shape_to_brep(body.shape)) for body_id, body in sorted(document.base_bodies.items())]
 
 
 def write_copy(document: Document, path: str | os.PathLike[str], about: dict[str, Any]) -> Path:
@@ -454,12 +458,23 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
         def base_body(source: str, body_id: str, label: str, healed: bool) -> Body:
             """A base body from its member (item E19), its faces named from its label as the import named them."""
             try:
-                shape = brep_to_shape(zf.read(f"{BASE_DIR}/{body_id}.brep"))
+                data = zf.read(f"{BASE_DIR}/{body_id}.brep")
             except KeyError:
                 raise coded(FileFormatError(f"{path.name} was not opened: it does not hold {body_id}, a body of the model from {source}. The file is damaged or was cut short."), "file.check") from None
-            return Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{source}", label=label, healed=healed)
+            except (zipfile.BadZipFile, zlib.error, OSError) as exc:  # a member whose bytes are not what the archive says
+                raise coded(FileFormatError(f"{path.name} was not opened: {body_id}, a body of the model from {source}, does not read. The file is damaged."), "file.check", detail=str(exc)) from None
+            try:
+                shape = brep_to_shape(data)
+            except FileFormatError:
+                raise coded(FileFormatError(f"{path.name} was not opened: {body_id}, a body of the model from {source}, does not read. The file is damaged."), "file.check") from None
+            return Body(body_id, shape, name_imported_body(label, shape), created_by=f"import:{source}", label=label, healed=healed, brep=data)
 
-        document = Document.deserialize(history, manifest.get("settings", {}), base_body)
+        try:
+            document = Document.deserialize(history, manifest.get("settings", {}), base_body)
+        except ValueError as exc:
+            if getattr(exc, "code", "") != "file.check" or isinstance(exc, FileFormatError):
+                raise
+            raise coded(FileFormatError(f"{path.name} was not opened: its record of the opened model's bodies does not read. The file is damaged."), "file.check") from None
         _refuse_wrong(path, document.check(built=False))  # what the file holds, before anything is built from it (item E25)
         document.path = str(path)
         resolved = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
@@ -467,6 +482,7 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
             document.regenerate()
             _refuse_wrong(path, document.check())  # and what the rebuild made of it: a body for every feature that makes one
         else:
+            document.bodies = dict(document.base_bodies)  # as they came; the cache holds those a feature changed
             for body_id in manifest.get("bodies", []):
                 try:
                     shape = brep_to_shape(zf.read(f"bodies/{body_id}.brep"))

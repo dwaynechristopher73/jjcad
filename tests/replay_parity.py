@@ -175,7 +175,7 @@ def begin(session: Any) -> Mark | None:
 
 
 def _set_up(registry: Any, start: Start) -> Session:
-    """A session with no window whose design is as ``start`` began: a model imported again from its file; a design
+    """A session with no window whose design is as ``start`` began: a model opened and not yet saved imported again from its file; a design
     opened again from its file, when the file is as it was then; else its form as a save held it then, with its path."""
     if start.source:
         replica = Session(registry)

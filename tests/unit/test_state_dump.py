@@ -149,7 +149,7 @@ def test_the_writer_s_key_changes_whenever_the_dump_does(session):
     key does too (else the writer would leave the file stale)."""
     session.new_document()
     steps = [
-        ("a STEP opened for viewing", lambda: session.show_imported("two_boxes.step", [])),
+        ("a STEP model opened", lambda: session.show_imported("two_boxes.step", [])),
         ("a new document", session.new_document),
         ("a user parameter", lambda: box_session(session)),
         ("a face selected", lambda: session.set_selection(["F:Box1:top"])),

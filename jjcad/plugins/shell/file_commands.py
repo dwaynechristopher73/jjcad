@@ -19,8 +19,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overwrites, plain_words
 from jjcad.core.errors import INTERNAL, KERNEL, worded_error
@@ -60,7 +60,9 @@ def confirm_close(session: Session) -> bool:
     box.setObjectName("unsaved_changes")
     box.setIcon(QMessageBox.Icon.Warning)
     box.setWindowTitle(UNSAVED_TITLE)
-    box.setText(f"Save changes to {name}?")
+    # a design with no file yet made by opening a file (a STEP model): Save writes a design, never that file
+    made_from = session.document.path is None and bool(session.document.source)
+    box.setText(f"Save changes to the design made from {name}?" if made_from else f"Save changes to {name}?")
     box.setInformativeText("Your changes will be lost if you don't save them.")
     box.setStandardButtons(
         QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
@@ -233,6 +235,8 @@ def open_step(session: Session, path: str) -> StepImport:
                 shown = text
                 _status(session, text)
             return
+        if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+            return  # a drag is held: the read's end, and any question it brings, waits for the button to come up
         timer.stop()
         _jobs.pop(id(session), None)
         _status_button(session, CANCEL_BUTTON, None)

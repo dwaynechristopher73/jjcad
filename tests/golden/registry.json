@@ -12542,6 +12542,10 @@
    "meaning": "The design has no file yet, so Save needs Save As and a path."
   },
   {
+   "code": "file.view_only",
+   "meaning": "Deprecated since API 1.39 and no longer given; removed at API 2. It was the refusal to save a STEP model opened for viewing only, which is a design that saves since item E19."
+  },
+  {
    "code": "file.write",
    "meaning": "A file could not be written where it was asked for (an exported drawing); its sentence says why."
   },

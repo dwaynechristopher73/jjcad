@@ -64,6 +64,10 @@ class Body:
     # save keeps so the open names them the same again, and whether the import healed it to pass the geometry check.
     label: str = ""
     healed: bool = False
+    # Its BREP as it was read (the import worker's file, the design's ``base/<id>.brep`` member): a base body never
+    # changes, so a save and a recovery copy, which run on the window's thread, write these bytes again and ask the
+    # kernel for none (item E19's review). Empty for a body made any other way, which is serialized when written.
+    brep: bytes = field(default=b"", repr=False, compare=False)
 
 
 @dataclass
@@ -275,6 +279,12 @@ class Document:
         # The features the last regeneration left unbuilt because they are built on a placeholder's result (item E12):
         # name -> the names they wait on. Made again at every regeneration; not saved.
         self.waiting: dict[str, list[str]] = {}
+
+    @property
+    def view_only(self) -> bool:
+        """Deprecated since API 1.39, removed at API 2 (architecture rule 7): always False. It was True for a STEP
+        file opened for viewing, which could not be saved; since item E19 an opened STEP model is a design."""
+        return False
 
     # -- editing (prefer going through core.commands so it is undoable) -----
     def next_feature_name(self, type_name: str) -> str:
@@ -628,11 +638,19 @@ class Document:
         from jjcad.core.registry import registry
 
         doc = cls()
-        for group in history.get("base", []):
-            if base is None:
-                raise coded(ValueError("This design holds the bodies of an opened model, which are read from its file."), "file.format")
+        groups = history.get("base", [])
+        if groups and base is None:
+            raise coded(ValueError("This design holds the bodies of an opened model, which are read from its file."), "file.format")
+        unread = coded(ValueError("The record of the opened model's bodies does not read."), "file.check")  # a damaged file's, said plainly
+        if not isinstance(groups, list):
+            raise unread
+        for group in groups:
+            assert base is not None  # refused above when there is a group to read
+            records = group.get("bodies", []) if isinstance(group, dict) else None
+            if not isinstance(records, list) or not all(isinstance(record, dict) and isinstance(record.get("id"), str) for record in records):
+                raise unread
             source = str(group.get("source", ""))
-            doc.add_base_group(source, [base(source, str(record["id"]), str(record.get("label", "")), bool(record.get("healed", False))) for record in group.get("bodies", [])])
+            doc.add_base_group(source, [base(source, record["id"], str(record.get("label", "")), bool(record.get("healed", False))) for record in records])
         records = history.get("parameters", {})
         order = [name for name in history.get("parameter_order", []) if name in records]
         for name in order + [name for name in records if name not in order]:  # creation order, then anything the order list misses
