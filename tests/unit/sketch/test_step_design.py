@@ -297,6 +297,7 @@ def test_the_names_e19_retired_still_answer_until_api_2(sketch_registry):
     from jjcad import api
     from jjcad.core.errors import coded
 
+    assert api.API_MAJOR == 1, "API 2 is where the deprecated names go: remove can_save, view_only and file.view_only, and this test"
     session = Session(sketch_registry)
     assert session.can_save is True and session.document.view_only is False
     document = session.open_step(DATA / "inch_box.step")
@@ -421,6 +422,27 @@ def test_a_base_record_that_does_not_read_or_a_member_that_is_damaged_is_refused
         fileformat.load(rewritten("garbage.jjcad", member=b"not a shape at all"))
     assert str(refused.value) == "garbage.jjcad was not opened: Body1, a body of the model from inch_box.step, does not read. The file is damaged."
     assert refused.value.code == "file.check"
+    # a member whose bytes are not the ones the archive's own checksum was made from (a disk fault, a cut transfer)
+    marker = b"JJCAD-E19-MEMBER-" * 8
+    flipped = tmp_path / "flipped.jjcad"
+    with zipfile.ZipFile(saved) as whole, zipfile.ZipFile(flipped, "w", zipfile.ZIP_STORED) as part:
+        for item in whole.namelist():
+            part.writestr(item, marker if item == "base/Body1.brep" else whole.read(item))
+    data = flipped.read_bytes()
+    assert data.count(marker) == 1
+    flipped.write_bytes(data.replace(marker, b"X" + marker[1:]))
+    with pytest.raises(fileformat.FileFormatError) as refused:
+        fileformat.load(flipped)
+    assert str(refused.value) == "flipped.jjcad was not opened: Body1, a body of the model from inch_box.step, does not read. The file is damaged."
+    assert refused.value.code == "file.check" and "CRC" in error_of(refused.value).detail
+    # the history's own reader says the same of a record that does not read, in its own words (the file's reader names the file)
+    from jjcad.core.document import Document
+
+    history = session.document.serialize()
+    history["base"][0]["bodies"] = "Body1"
+    with pytest.raises(ValueError) as unread:
+        Document.deserialize(history, None, lambda *record: None)
+    assert str(unread.value) == "The record of the opened model's bodies does not read." and unread.value.code == "file.check"
 
 
 def test_the_recovery_copy_of_an_opened_step_model_is_named_after_its_file(sketch_registry):

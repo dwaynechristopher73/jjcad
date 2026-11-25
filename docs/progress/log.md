@@ -1770,3 +1770,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-25 06:17 answer Q22: decision 393: its own item, E26, root cause first, after E22 and before the close-out (option 1), answered 2026-11-25 04:59
 - 2026-11-25 06:18 gate quick: passed, 13 passed in 13.02 s, 0.3 min (run 20261125-061801997603-16588)
 - 2026-11-25 06:19 start E19: started in session PP33
+- 2026-11-25 07:42 gate full: passed, 4268 passed in 1686.69 s, 31.9 min (3.5 min of it the idle-input wait) (run 20261125-074249442260-22132)
+- 2026-11-25 08:53 gate full: passed, 4274 passed in 1702.98 s, 28.7 min (run 20261125-085333159357-9404)
+- 2026-11-25 09:36 gate full: passed, 4274 passed in 1702.56 s, 28.6 min (run 20261125-093650853703-33364)
+- 2026-11-25 09:55 gate screen: passed, 819 passed in 1083.65 s, 18.3 min (run 20261125-095510508611-18904)
+- 2026-11-25 10:25 gate full for quick: failed, 4273 passed in 1703.97 s, 1 failed, 4273 passed in 1703.97s (0:28:23), 28.8 min (run 20261125-102508101684-21836)
+- 2026-11-25 10:54 gate full for quick: passed, 4274 passed in 1701.96 s, 28.8 min (run 20261125-105433963740-33132)
+- 2026-11-25 08:05 nightly 2026-11-25 (night 20261125-080312): property, the deep profile: 1 failed, 3 passed in 9.82s (failed, 11.3 s); importer fuzz, 3 test file(s): 173 passed in 120.91s (0:02:00) (passed, 121.8 s); 1 defect(s) (Q23 in the queue)
+- 2026-11-25 10:54 method M28 (session PP33, c436736): Before: the hosted headless step of .github/workflows/tests.yml had a limit of 15 minutes, set when the headless suite took under ten on the runner. After: 30 m
+- 2026-11-25 10:55 answer Q23: decision 393: the same failing example as Q22 (the 16 steps replayed from the example database, S187): item E26's, answered 2026-11-25 10:56

@@ -671,6 +671,10 @@ Version history:
            only) and ``Session.can_save``, which answer false, false and
            true from here on, and the code ``file.view_only``, which
            stays in the catalogue and is no longer given.
+           ``Body.brep``: a base body's BREP bytes as read, written
+           again as they are by a save; leave it empty for a body built
+           any other way (bytes that are not the shape's would be saved in
+           its place).
            ``Document.deserialize(history, settings, base)``: a history
            that records base bodies needs ``base``, which gives each body
            from its record (``fileformat.load`` reads them from the
