@@ -1753,3 +1753,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-24 12:59 gate quick: passed, 132 passed in 166.75 s, 3.3 min (run 20261124-125928093330-21036)
 - 2026-11-24 13:00 method M27 (session PP32, 906655f): Before: one run of a mutant had 300 s in the mutation step (`MUTANT_TIMEOUT_S`, tools/mutate_lines.py), and the report did not name the longest run. After: 600 
 - 2026-11-24 13:00 start E13: started in session PP32
+- 2026-11-24 14:17 gate full for quick: failed, 4221 passed in 1659.14 s, 2 failed, 4221 passed in 1659.14s (0:27:39), 28.1 min (run 20261124-141700999447-12480)
+- 2026-11-24 14:45 gate full: passed, 4223 passed in 1659.22 s, 27.9 min (run 20261124-144540258977-12480)
+- 2026-11-24 14:50 gate quick: passed, 56 passed in 42.59 s, 1.1 min (run 20261124-145050698794-24628)
+- 2026-11-24 15:19 gate full: failed, 4222 passed in 1659.54 s, 1 failed, 4222 passed in 1659.54s (0:27:39), 27.9 min (run 20261124-151911656607-13092)
+- 2026-11-24 15:32 gate quick: passed, 474 passed in 582.43 s, 10.1 min (run 20261124-153238018888-27608)
+- 2026-11-24 16:01 gate full: passed, 4228 passed in 1663.23 s, 28.0 min (run 20261124-160114011398-7696)
+- 2026-11-24 17:18 gate full: passed, 4251 passed in 1677.25 s, 28.2 min (run 20261124-171854662432-27724)
+- 2026-11-24 17:53 gate quick: passed, 2872 passed in 1365.32 s, 23.2 min (run 20261124-175336277409-580)
+- 2026-11-24 18:54 gate screen: passed, 817 passed in 1064.19 s, 18.0 min (run 20261124-185432168559-16928)
+- 2026-11-24 19:40 gate full: passed, 4252 passed in 1674.91 s, 32.2 min (4.1 min of it the idle-input wait) (run 20261124-194028818116-32720)
+- 2026-11-24 19:46 nightly 2026-11-24 (night 20261124-194044): property, the deep profile: 1 failed, 3 passed in 324.99s (0:05:24) (failed, 326.5 s); 1 defect(s) (Q22 in the queue)
+- 2026-11-24 19:46 pass E13: 25cba7d, 2722798, 113faec, 9bb1fe1; full 4252 passed in 1674.91 s at 9bb1fe1; reviewer: Round 1 (c266189..25cba7d): FINDINGS, 1 blocker, 4 majors, each fixed test first in 2722798 (S183); round 2 on the blocker's fix alone: PASS, its notes taken in 113faec (S184). Mutation: 226 mutants, 196 killed, 26 survived (5 killed in 9bb1fe1, 21 answered in S184), 4 no Python, 0 not run, 41.9 min

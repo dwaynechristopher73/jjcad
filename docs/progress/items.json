@@ -4727,13 +4727,31 @@
    "chunk": "phase-2-5",
    "title": "Autosave and recovery",
    "spec": "docs/specs/phase-2-5.md#e13",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP32"
    ],
    "started": "2026-11-24",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "25cba7d",
+    "2722798",
+    "113faec",
+    "9bb1fe1"
+   ],
+   "gate": {
+    "tree": "f1e63e9113b43df0f541172adbdd65dadecf014e",
+    "full": {
+     "count": 4252,
+     "seconds": 1674.91,
+     "head": "9bb1fe1",
+     "date": "2026-11-24T19:40:28"
+    }
+   },
+   "reviewer": "Round 1 (c266189..25cba7d): FINDINGS, 1 blocker, 4 majors, each fixed test first in 2722798 (S183); round 2 on the blocker's fix alone: PASS, its notes taken in 113faec (S184). Mutation: 226 mutants, 196 killed, 26 survived (5 killed in 9bb1fe1, 21 answered in S184), 4 no Python, 0 not run, 41.9 min",
+   "explore": "p25c1 step 9 by real input: PASS at its first run; step_09_offered, step_09_edit and step_09_recovered read at full size, the last two promoted; p25c1.step_10_preferences read and promoted, step 10 run again: PASS; p2c6b step 29's two Preferences views moved by E13's row, left for a whole run (S184)",
+   "passed": "2026-11-24"
   },
   {
    "id": "E19",

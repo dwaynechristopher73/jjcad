@@ -1,18 +1,19 @@
-# Hand-off note: build session PP31 (Phase 2.5: M-R12 passed), 2026-11-24
+# Hand-off note: build session PP32 (Phase 2.5: E13 passed), 2026-11-24
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 380 and S1 to S180 of `docs/status/phase-2-5-decisions.md` in force; M1 to M26. Decisions 374 to 379 (the benchmark registry, the research files, P85 to P89) and 380 recorded.
-- The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh, route B under decision 318, as `get_session` read it. No summary of the context.
-- M-R12 passed (S179, S180, M26): the mutation step on 8 workers, every verdict but a survivor's judged again alone; E12's 390 mutants 119.6 min one at a time, 55.0 min on the workers, 0 differences; E25's 229, 159.3 and 44.5 min, 0 differences; full gate 4152 passed.
-- The step runs beside no gate and no real-input run; its report lists any verdict judged differently alone and decision 380's figure.
+- Branch `phase-2-5`; decisions 1 to 385 and S1 to S185 of `docs/status/phase-2-5-decisions.md` in force; M1 to M27. Decisions 381 to 385 recorded.
+- The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it, where the header named Fable 5.2 at medium: Dwayne told before the first item. No summary of the context.
+- E13 passed (S181, S183, S184): recovery copies, previous versions, Recover Documents, the native crash report, API 1.38; full: 4252 passed in 1674.91 s; deep property: 1 failed, 3 passed, an older fault (Q22, S185).
+- Run 1061 red (a timing test on a slow runner), fixed in `a3af59b`; the end-to-end test's hover (decision 373) root-caused and fixed in `c266189` (S182).
+- `p2c6b` step 29's two Preferences views are moved by E13's row and not promoted: from a whole run of p2c6b, at the next `--all`.
 ## Items left
-- 6 items, in `docs/progress/items.json`'s order: E13, E19, E22 (F); E14 (B); E15 (F); E16 (B) in the close-out.
+- 5 items, in `docs/progress/items.json`'s order: E19, E22 (F); E14 (B); E15 (F); E16 (B) in the close-out.
 ## Open points for Dwayne
-- For the planner chat: E12's mutants took 55.0 min on 8 workers (decision 341's 40), 430 of 779 runs judging again alone.
-- For the planner chat: the mutation step's longest runs (239.6 s alone, 297.0 s beside others) near its 300 s; 600 recommended.
-- For the planner chat: the canvas-grab stop rule stays open (decision 373); S172's timing test fails under load (a lead for E14).
-- For Dwayne: the scheduled task jjcad-nightly is still switched on; .gate/sessions and pin/pillow-12.3.0 are yours; the side branch docs/benchmark-reference-2026-11 can go at your yes (decision 379).
+- For Dwayne: the canvas-grab stop rule's hover fault has its cause and fix (S182, `c266189`): yours to close.
+- For the planner chat: E13's mutants took 41.9 min (226, 8 workers); PP32 ran on Opus 5.5 xhigh where route F names Fable 5.2 at medium.
+- For the planner chat: the deep property step found an older fault of the sketch's Offset (Q22, S185: the same on `7faa81c`); a STEP read that ends replaces a design edited since its question (S183); row P90.
+- For Dwayne: the scheduled task jjcad-nightly is still switched on; .gate/sessions and pin/pillow-12.3.0 are yours; p2c6b's two Preferences views wait for a whole run.
 ## Minors decided
-- M-R12: the review's nine notes, each taken or answered (S180).
+- E13: the review's 13 notes and round 2's five, each taken or answered (S183, S184).
 ## Method changes
-- M26: the item routine's mutation step runs on several workers (item M-R12, decisions 371 and 380).
+- M27: one run of a mutant has 600 s and the mutation step names the longest run alone (decision 385).
