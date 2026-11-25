@@ -2,7 +2,34 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 397 stand.
+Decisions 1 to 398 stand.
+
+#### Decision 398 (2026-11-25): File > Open of a design moves onto the Job class, its BREP members read and checked in a worker process, as one item among Phase 4's first; a backlog row until then, not built in Phase 2.5
+
+The text below is copied verbatim from the planner chat's file for session PP34 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP34 (written 2026-11-25 13:24 ET, the folder free and no session at work; replaces PP33's)"). Session PP34's first docs commit made the listed edits.
+
+By the planner chat started 2026-11-25 06:03 ET (Mr. Adams). It numbers decision 398, above 397. Session PP34's first docs commit records it verbatim in `docs/status/phase-2-5-decisions.md` ("Decisions 1 to 398 stand.") and makes the edits listed under "Edits"; its message names decision 398. No invariant changes. Phase 2.5's order is unchanged and no item is added to it.
+
+**This session:** route F under decision 318, as your prompt's header says: Fable 5.2 at effort medium. E22, then E26. Your prompt is the one session PP33 committed (`docs/research/next-session-prompt.md`, body `7cca13ac70cb`), unchanged; its DECISIONS line reads this file "when it is there": it is there.
+
+## Decisions
+
+398. (the planner chat under decisions 295 and 328, 2026-11-25; session PP33's S187 (2) and (n5), its two open points) File > Open of a `.jjcad` design moves onto the Job class, its BREP members (`base/` and the bodies' cache) read and checked in a worker process before a shape reaches the app's process, as a STEP file's are (architecture rules 10 and 12). It is one item, placed among Phase 4's first items, where regeneration itself moves to workers and a design's bodies become many; it is a parity backlog row until Phase 4's planning places it. It is not built in Phase 2.5 and E15 is not widened for it. Reason: the two points have one answer (the read off the window's thread, in a process that can fail without the app), and half of it built now would be built again when Phase 4 moves the regeneration; until then a design file is one JJ CAD itself wrote on Dwayne's PC, a member whose bytes fail the archive's checksum or that OCCT does not read is already refused naming the file and the body (S187 (n5), S188), and 1.68 s for 200 bodies is under what any design made before Phase 4 holds. Options not taken: an item in Phase 2.5 now; the geometry check alone added to E15.
+
+## Edits (the first docs commit; additions only)
+
+- `docs/status/phase-2-5-decisions.md`: decision 398 verbatim, "Decisions 1 to 398 stand.".
+- `docs/research/fusion-parity-backlog.md`: one row, the next free P number, in the table's own form: "File > Open of a design on the Job class: the `.jjcad`'s BREP members read and checked in a worker process (architecture rules 10 and 12; decision 398; S187 (2), (n5)); 1.68 s for 200 base bodies on the window's thread today", placed at Phase 4's first items, not a Fusion behaviour (a JJ CAD engine item).
+- Nothing else.
+
+## Notes (not decisions)
+
+- **The planner chat's check of PP33** (13:22 to 13:24 ET, GitHub and the PC): `verify_report.py` on the committed report, the same bytes as `.gate\session-pp33-report.md`: 39 claims, 38 PASS; the one FAIL in the planner's short clone is `071676b`, which is a tree and not a commit, found in the PC's `.gate/records` as the report says. `phase-2-5` @ `b95b8ef`, 250 ahead of `main`, 0 behind, the PC at the same sha with a clean tree. Runs 1070 to 1075 at attempt 1, logs read, 0 "fatal exception" in each: 1070 headless 3435; 1071 headless 3449; 1072 red, "The action 'Run the headless tests' has timed out after 15 minutes" at 3324 passed in 893.93 s, no test failed; 1073 headless 3455, shards 267, 265, 269; 1074 headless 3455; 1075 (45661066925) headless 3455, shards 267, 265, 269 (4256). Decisions 386 to 397 in the decisions file and E26's SPEC section: the same words as the planner file, by script; Q22 answered with decision 393. In `tests/` no file removed and no skip added; `rising_counts.txt` unit 3409 to 3429, ui 817 to 819, handson_goldens 731 to 736. M28 audited: its five parts are there and it touches no invariant (a step's time limit, 15 to 30 minutes; no test changed). S186 to S188 read. The five views of `p25c1` step 12: `step_12_opened`, `step_12_sketched` and `step_12_reopened` read at full size (the model, "Units: in", the line on the top face, the title `bracket.step`, then `bracket.jjcad` with the body and Sketch1 back); `step_12_saved` and `step_12_new` checked by their state files. Not opened: the reviewer's two reports, E19's code line by line.
+- **For E22:** nothing beyond the SPEC and decision 353's amendment. The deep property step fails today on Q22's own example (S187): for E22's "the deep random and property steps pass whole" read "pass whole but for Q22's example, named", until E26 has passed; do not narrow the test to get there.
+- **For E26:** its SPEC section is the one you recorded this morning; the example is in the property test's example database and in `.gate/nightly/20261124-194044-property.txt`. If E22 has taken most of your context, hand off and leave E26 whole for the next session: a root cause half found is worth less than one written down.
+- **Decision 383's reading, made:** PP32 and PP33 each passed one item (E13, E19), their mutation steps 41.9 and 29.0 minutes. The mutation step no longer holds a session; the context does (E19 took 45 points with its review). No change is proposed: the items left are the phase's largest, and decision 309's three a session was read for the smaller ones.
+- **`p2c6b`'s six moved views** (step 18's four, step 29's two) still wait for a whole run of p2c6b; the close-out's `--all` run takes them.
+- **For Dwayne, not the session:** the canvas-grab stop rule is his to close; the desktop task `jjcad-nightly` is still switched on.
 
 #### Decisions 386 to 397 (2026-11-25): the conversion to a Linux build at Phase 2.5's merge, its chunk, its sandbox, Ubuntu 24.04 and Qt's xcb platform (386 to 392, 396, 397; 395 withdrawn); the Offset fault's own item, E26 (393); work edited since a question is never replaced unasked (394)
 

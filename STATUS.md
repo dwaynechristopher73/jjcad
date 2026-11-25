@@ -581,7 +581,7 @@ Build session PP33 (Fable 5.2: `claude-fable-5-2`, at effort medium, as `get_ses
 | E19: the review's blocker and three majors (S187) | `7aa7855` | full: 4274 passed in 1702.98 s | 1072 (45628268990), attempt 1, RED: the headless step cut at 15 minutes, 3324 passed in 893.93 s of 3455 collected, no test failed (its fix is `c436736`), ui skipped |
 | Fix of run 1072: the headless step's limit, 30 minutes (M28) | `c436736` | quick, the whole suite for a workflow change: 4274 passed in 1701.96 s | 1073 (45649656898), attempt 1, green, 4256 passed (headless 3455 in 746.2 s, ui 801: shard 1 267 in 853.53 s, shard 2 265 in 884.47 s, shard 3 269 in 671.96 s) |
 | E19: round 2's notes; the last two survivors (S188) | `130ba4c` | full: 4274 passed in 1704.85 s; screen, on the tree before the workflow fix: 819 passed in 1083.65 s | 1074 (45653489546), attempt 1, green, 3455 passed in 600.63 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `b95b8ef` | full: 4274 passed in 1708.43 s (`.gate/records`, its tree `b7e3140f05c1`); quick on the closing tree: 13 passed in 13.44 s (session PP34's setup) | 1075 (45661066925), attempt 1, green, 4256 passed (headless 3455 in 685.89 s, ui 801: shard 1 267 in 689.76 s, shard 2 265 in 621.91 s, shard 3 269 in 552.22 s), read by session PP34 with `python tools/run_count.py 45661066925` |
 
 ## Next step
 
