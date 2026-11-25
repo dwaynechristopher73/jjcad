@@ -4758,13 +4758,30 @@
    "chunk": "phase-2-5",
    "title": "An opened STEP model saved as a design; the opened file's unit",
    "spec": "docs/specs/phase-2-5.md#e19",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP33"
    ],
    "started": "2026-11-25",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5c44707",
+    "7aa7855",
+    "130ba4c"
+   ],
+   "gate": {
+    "tree": "872a01902a9c92f93234fcdf7eb9869840e3d209",
+    "full": {
+     "count": 4274,
+     "seconds": 1704.85,
+     "head": "c436736",
+     "date": "2026-11-25T11:23:52"
+    }
+   },
+   "reviewer": "Round 1 on 6618279..5c44707: FINDINGS, 1 blocker, 3 majors, 12 notes: the blocker (three API names removed in a minor version) and the majors (base bodies serialized on the window's thread; the unitless DXF's size untested; the status sentence judged on widget text) each fixed test first in 7aa7855, ten notes taken there and two answered (S187). Round 2 on the blocker's fix alone: PASS, no finding, five notes: two taken in 130ba4c, three answered (S188). Mutation: every mutant, 49 + 33 = 82 on 8 workers, 29.0 min, 14 survivors: 12 killed by tests, 2 annotation mutants that change nothing; fuzz 173 passed; the property step's one failure is Q22's (item E26).",
+   "explore": "p25c1 step 12 by real input: PASS, 12 checks ok, 5 new views each read at full size (opened, sketched, saved, new, reopened) and promoted; two earlier runs stopped by the input guard on the script's own click place, fixed (S186 (8)); gate.py screen: 819 passed in 1083.65 s",
+   "passed": "2026-11-25"
   },
   {
    "id": "E22",
