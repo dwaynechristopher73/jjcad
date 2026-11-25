@@ -20,7 +20,9 @@ import pytest
 
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core import errors
 from jjcad.core.sketch.drag import DragSession
+from jjcad.core.sketch.move import MoveSpec
 from jjcad.core.sketch.solve import solve_sketch
 from jjcad.solver import planegcs_backend
 from jjcad.solver.backend import SolverError
@@ -375,3 +377,70 @@ def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_regi
     assert "The commit safety net refused Dimension: its params could not be read back" in logged, f"the log keeps what the user is spared: {logged}"
     monkeypatch.setattr(editor_module, "solve_sketch", real)
     assert editor.feature.params == kept and editor.sketch.to_params() == kept
+
+
+@pytest.mark.parametrize("moved", ["S1", "L1"])
+@pytest.mark.parametrize("how", ["translate", "rotate", "scale"])
+def test_moving_one_curve_of_a_touching_tangent_alone_is_refused_with_its_reason_and_its_fix(sketch_registry, moved, how):
+    # Move/Copy, Rotate and Scale rewrite the picked curve before their solve, so the ends a Tangent holds touching
+    # are apart by the time the solver reads them: an internal error before (E22's review, round 1), a refusal now
+    # (Confirm row U132's second arm: "the edit that parts the ends is refused with a coded reason and its fix")
+    sketch, end, _far = spline_and("line")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    kept = dict(editor.feature.params)
+    if how == "scale":
+        done = editor.scale([moved], "origin", 1.5)
+    else:
+        done = editor.move([moved], MoveSpec("translate", dx=5.0, dy=3.0) if how == "translate" else MoveSpec("rotate", angle=0.3))
+    assert done is False, f"{how} of {moved} alone was accepted"
+    assert editor.message == (
+        "The Tangent constraint between the line and the spline holds only where their two ends meet, and this edit would part "
+        "them, so nothing changed. Move the two curves together, or delete the constraint first."
+    )
+    assert errors.code_of(editor.message) == "sketch.edit.unsolved"
+    assert [(fix.command, fix.params) for fix in errors.fixes_of(editor.message)] == [("edit.delete", {"items": ["K2"]})]
+    assert editor.feature.params == kept and editor.sketch.to_params() == kept, "nothing changed"
+    assert_kept_and_reads_back(editor, end, f"after the refused {how}")
+
+
+def test_a_direct_edit_that_parts_a_touching_tangents_ends_is_refused_at_the_commit(sketch_registry):
+    sketch, end, _far = spline_and("line")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    kept = dict(editor.feature.params)
+    editor.sketch.entities["L1"].set_point("end", 8.0, 2.0)  # as a tool that writes a point and commits does
+    report = editor.commit("Edit")
+    assert report.status == "failed" and "would part them" in report.message, report.message
+    assert errors.code_of(editor.message) == "sketch.edit.unsolved"
+    assert editor.feature.params == kept and editor.sketch.to_params() == kept
+
+
+def test_a_failed_solve_with_an_offset_link_makes_no_second_try(sketch_registry, monkeypatch):
+    # an offset link's equations are read from the geometry at the load, so a solution another algorithm reaches a
+    # long step away is not shown sound for it (the random-order run's seed 189094, S190)
+    from jjcad.core.session import Session
+    from jjcad.core.sketch.editor import SketchEditor
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    session = Session()
+    feature = SketchFeature("Sketch1", sketch.to_params())
+    session.document.features.append(feature)
+    session.document.regenerate()
+    editor = SketchEditor(session, feature)
+    session.set_mode("sketch", editor)
+    assert editor.offset("L1", 2.0, 1, "one"), editor.message
+    params = editor.feature.params
+    assert any(c.type == "offset" for c in Sketch.from_params(params).constraints.values()), "the case: a sketch with an offset link"
+    seen: list[str] = []
+
+    def run(self, algorithm):
+        seen.append(algorithm)
+        return planegcs.SolveStatus.Failed
+
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", run)
+    report = solve_sketch(Sketch.from_params(params), write=False)
+    assert report.status == "failed"
+    assert set(seen) == {"dogleg"}, f"a sketch with an offset link was tried again with {seen}"

@@ -38,7 +38,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
-GENERAL_SITES = 362  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes); 363 since item E6b (the modify tools' refusals and the editor's trim and extend given their own codes); 362 since item E11 (the STEP import's own sentences for a crash and a time limit carry the job's finer codes)
+GENERAL_SITES = 360  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes); 363 since item E6b (the modify tools' refusals and the editor's trim and extend given their own codes); 362 since item E11 (the STEP import's own sentences for a crash and a time limit carry the job's finer codes; 360 since item E22 (the solver's two 'join them at a point first' sites raise through ``ends_apart``, which names their constraint; the solver's general code is still theirs))
 UNCODED_SITES = 96  # 97 since item E5f (the viewer's missing view coded needs.view); 96 since item E19 (the session's refusal to save a model opened for viewing is gone: it saves)
 
 

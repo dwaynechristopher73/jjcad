@@ -128,6 +128,20 @@ class SolverError(ValueError):
     code = "sketch.solver.failed"
 
 
+def ends_apart(message: str, constraint_id: str) -> SolverError:
+    """The error of a Tangent or a Curvature between two kinds that are tangent only at a point both pass through (a
+    spline's end and a line or an arc), whose ends do not meet: an edit parted them, or they were never joined. Its
+    ``ends_apart`` names the constraint, for the caller's own words (``apart_of``; item E22 (b), Confirm row U132)."""
+    error = SolverError(message)
+    error.ends_apart = constraint_id  # type: ignore[attr-defined]
+    return error
+
+
+def apart_of(exc: BaseException) -> str | None:
+    """The constraint whose ends a ``SolverError`` found apart (``ends_apart``); None for any other error."""
+    return getattr(exc, "ends_apart", None) if isinstance(exc, SolverError) else None
+
+
 @dataclass
 class SolveResult:
     status: str  # "ok", "failed", "degenerate"

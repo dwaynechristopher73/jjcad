@@ -75,7 +75,7 @@ from typing import Any
 
 import planegcs
 
-from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, ORIGIN, SolveResult, SolverError
+from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, ORIGIN, SolveResult, SolverError, ends_apart
 
 CURVE_KINDS = ("line", "circle", "arc", "ellipse", "ellipse_arc", "spline", "bspline")
 MIRRORED_KINDS = ("ellipse", "ellipse_arc", "spline", "bspline", "text")  # Symmetry's forms for Mirror's copies (chunk 5 item 6)
@@ -1569,7 +1569,7 @@ class PlaneGCSBackend:
             spline_id, other = refs if self._curves[refs[0]][0] == "spline" else refs[::-1]
             found = self._spline_end_at(spline_id, other)
             if found is None:
-                raise SolverError(f"{cid}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first")
+                raise ends_apart(f"{cid}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first", cid)
             end, touching = found
             data = self._splines[spline_id]
             poles = data["poles"] if end == 0 else data["poles"][::-1]
@@ -1637,7 +1637,7 @@ class PlaneGCSBackend:
                 arc_id = next(e for e, (k, sid) in self._curves.items() if k == "ellipse_arc" and sid == other)
                 other = self._ellipses[arc_id]["carrier"]
             return self._sketch.tangent_line_ellipse(line, other, driving=driving)
-        raise SolverError(f"{cid}: a {ka} and a {kb} can be made tangent only where they meet; join them at a point first")
+        raise ends_apart(f"{cid}: a {ka} and a {kb} can be made tangent only where they meet; join them at a point first", cid)
 
     # -- solving --------------------------------------------------------------
     def _ids(self, tags) -> list[str]:

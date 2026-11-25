@@ -51,7 +51,7 @@ from jjcad.core.sketch.check import refusal_code
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
-from jjcad.solver.backend import DEGENERATE_LENGTH
+from jjcad.solver.backend import DEGENERATE_LENGTH, SolverError, apart_of
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.entity_types import entity_spec
@@ -248,7 +248,12 @@ class SketchEditor:
         and a reload start from them) or whose regeneration raises is refused
         the same way, the document and the undo stack as they were, with a
         plain-English message and never the crash dialog."""
-        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
+        try:
+            report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
+        except SolverError as exc:
+            if apart_of(exc) is None:
+                raise
+            return self._refuse(SolveReport("failed", self.report.dof), self._ends_apart(exc), said=True)
         if report.status in ("failed", "degenerate"):
             return self._refuse(report, report.message)
         resolved_text, resolved = self._resolve_removed()
@@ -629,6 +634,19 @@ class SketchEditor:
         named = [i for i in dict.fromkeys(removed) if i in before.dimensions or (i in before.constraints and (every or before.constraints[i].type in ("offset", "pattern")))]
         return describe_constraints(before, named, picked, self._length) if named else ""
 
+    def _ends_apart(self, exc: SolverError) -> str:
+        """The refusal of an edit that parts the ends a Tangent or a Curvature holds touching (item E22 (b), Confirm row
+        U132: two kinds with no grazing form are tangent only at a point both pass through): its reason and its fix,
+        coded. Worded from the design's own sketch, where the constraint stands as it was before the edit."""
+        cid = str(apart_of(exc))
+        kept = Sketch.from_params(self.feature.params)
+        named = describe_constraints(kept, [cid]) if cid in kept.constraints else "a Tangent constraint"
+        words = (
+            f"{named[0].upper()}{named[1:]} holds only where their two ends meet, and this edit would part them, so nothing "
+            "changed. Move the two curves together, or delete the constraint first."
+        )
+        return error_codes.said(words, "sketch.edit.unsolved", ids=[cid], fixes=[Fix("edit.delete", {"items": [cid]}, "delete the constraint")])
+
     def _refused(self, text: str) -> None:
         """A refusal while a tool or a dialog runs: said, and gone when it ends (P38, U88)."""
         self.message = self.tool_words = text
@@ -649,6 +667,13 @@ class SketchEditor:
         except SketchError as exc:
             self.revert()
             self._refused(worded(exc))  # its words, with its code and its fixes (item E6b)
+            return False
+        except SolverError as exc:  # the tool rewrote one of two curves a Tangent holds touching, and its solve read them apart
+            if apart_of(exc) is None:
+                raise
+            words = self._ends_apart(exc)
+            self.revert()
+            self._refused(words)
             return False
         report = self.commit(label)
         if report.status in ("failed", "degenerate"):
