@@ -333,17 +333,24 @@ def test_an_open_designs_copy_taken_away_from_outside_is_written_again(session, 
     assert session.recovery.write() == own and own.exists()
 
 
-def test_a_save_is_done_though_what_it_came_from_cannot_be_looked_for(session, registry, tmp_path, monkeypatch):
-    copy = left_copy(registry)
-    session.open_recovered(copy.id)
+def test_a_save_is_done_though_what_it_came_from_cannot_be_looked_for(session, registry, tmp_path, monkeypatch, caplog):
+    first, second = left_copy(registry), left_copy(registry)
+    session.open_recovered(first.id)
+    session.recovered_from = (first.id, second.id)
+    real, asked = logging_setup.recovery_dir, []
 
-    def gone():
-        raise PermissionError(13, "Permission denied")
+    def gone_once():
+        asked.append(1)
+        if len(asked) == 1:
+            raise PermissionError(13, "Permission denied")
+        return real()
 
     with monkeypatch.context() as fault:
-        fault.setattr(logging_setup, "recovery_dir", gone)
+        fault.setattr(logging_setup, "recovery_dir", gone_once)
         session.save(tmp_path / "a.jjcad")
     assert not session.dirty and (tmp_path / "a.jjcad").is_file()
+    assert first.file.exists() and not second.file.exists()  # one that could not be looked for holds back no other
+    assert f"The recovery copy {first.id} could not be looked for: [Errno 13] Permission denied" in [r.getMessage() for r in caplog.records]
 
 
 def test_a_lock_another_jj_cad_only_looks_at_is_not_taken_for_a_running_processs(session, registry, monkeypatch):
@@ -644,6 +651,17 @@ def test_a_save_with_no_room_beside_the_version_just_kept_gives_it_up_and_is_tri
     assert tries == [1, 0] and not session.dirty and design(target) == session.document.serialize()
     assert session.previous_problem == "its previous version could not be kept (the disk is full)"
     box(session, 60.0)
+    tries.clear()
+
+    def never(*_args):
+        tries.append(1)
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as fault:  # a file that was not there keeps no version, so there is nothing to give up
+        fault.setattr(fileformat, "save", never)
+        with pytest.raises(OSError):
+            session.save(tmp_path / "new.jjcad")
+    assert tries == [1]
     held = target.read_bytes()
     for error in (OSError(28, "No space left on device"), PermissionError(13, "Permission denied")):
 
@@ -713,7 +731,8 @@ def test_the_crash_report_names_the_recovery_copy(session, tmp_path):
 
     box(session)
     copy = session.recovery.write()
-    assert f"recovery copy: {copy}\n" in report()
+    text = report()
+    assert f"recovery copy: {copy}\n" in text and re.match(r"JJ CAD crash report \d{8}-\d{6}\n\njjcad: ", text)
     session.save(tmp_path / "a.jjcad")
     assert "recovery copy: (none)\n" in report() and f"document: {tmp_path / 'a.jjcad'}\n" in report()
 
