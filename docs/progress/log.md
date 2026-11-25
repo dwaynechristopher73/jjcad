@@ -1781,3 +1781,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-25 10:55 answer Q23: decision 393: the same failing example as Q22 (the 16 steps replayed from the example database, S187): item E26's, answered 2026-11-25 10:56
 - 2026-11-25 11:23 gate full: passed, 4274 passed in 1704.85 s, 28.7 min (run 20261125-112352978762-31272)
 - 2026-11-25 11:24 pass E19: 5c44707, 7aa7855, 130ba4c; full 4274 passed in 1704.85 s at c436736; reviewer: Round 1 on 6618279..5c44707: FINDINGS, 1 blocker, 3 majors, 12 notes: the blocker (three API names removed in a minor version) and the majors (base bodies serialized on the window's thread; the unitless DXF's size untested; the status sentence judged on widget text) each fixed test first in 7aa7855, ten notes taken there and two answered (S187). Round 2 on the blocker's fix alone: PASS, no finding, five notes: two taken in 130ba4c, three answered (S188). Mutation: every mutant, 49 + 33 = 82 on 8 workers, 29.0 min, 14 survivors: 12 killed by tests, 2 annotation mutants that change nothing; fuzz 173 passed; the property step's one failure is Q22's (item E26).
+- 2026-11-25 12:05 gate full: passed, 4274 passed in 1708.43 s, 28.7 min (run 20261125-120540929994-23316)
+- 2026-11-25 14:40 gate quick: passed, 13 passed in 13.44 s, 0.4 min (run 20261125-144024148602-25504)
+- 2026-11-25 14:41 gate quick: passed, 13 passed in 13.12 s, 0.3 min (run 20261125-144117496951-37016)
+- 2026-11-25 14:41 start E22: started in session PP34

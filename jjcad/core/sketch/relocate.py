@@ -211,9 +211,10 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
             return SettleResult("ok", dropped, rounds)
         # A solve that says "ok" with a constraint unmet: PlaneGCS skips a constraint whose parameters are all held
         # when nothing else is free (KB A5, A6), so a Horizontal on a turned line reads "ok" with nothing named when
-        # the selection is the whole sketch (item 9's smoke run); the residuals judge an "ok" solve too.
+        # the selection is the whole sketch (item 9's smoke run); the residuals judge an "ok" solve too. Since item
+        # E22 the backend judges every solve so and calls that one failed, ``unmet``: the same case, the same word here.
         if not drop:
-            return SettleResult(result.status if result.status != "ok" else "unmet", dropped, rounds)
+            return SettleResult("unmet" if result.status == "ok" or result.unmet else result.status, dropped, rounds)
         named = [cid for cid in result.conflicting if cid in known]
         crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
         if not crossing:  # the second judge: each constraint's residual after the held solve

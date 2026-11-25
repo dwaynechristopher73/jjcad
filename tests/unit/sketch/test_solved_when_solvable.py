@@ -1,0 +1,350 @@
+"""Phase 2.5 item E22 (decisions 351 and 353): a sketch that can be solved is solved.
+
+(a) A solve that starts at a singular point is not refused for it: the conflict the diagnosis names at the start
+is judged again at the solution, and a solve that fails is tried again with PlaneGCS's other algorithms from the
+same start, a result taken only on ``Success`` with every equation met (S118 (a): a Tangent at ends that only
+touch, a dimension pulling the touching end straight out along the radius).
+
+(b) No edit the editor accepts leaves a sketch its own read-back refuses (S118 (b), Confirm row U132): a Tangent
+or a Curvature at a spline's end that only touches a line or an arc holds the touch itself, so no edit parts the
+ends while it stands, and a read-back that raises is a refusal, never an exception."""
+
+from __future__ import annotations
+
+import math
+import time
+from pathlib import Path
+
+import planegcs
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core.sketch.drag import DragSession
+from jjcad.core.sketch.solve import solve_sketch
+from jjcad.solver import planegcs_backend
+from jjcad.solver.backend import SolverError
+from tests.unit.sketch.test_constraints import make
+
+OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
+
+
+def touching_tangent(pull: float | None, axis: str = "distance_y") -> Sketch:
+    """An arc fixed, a line whose start lies on the arc's start with no joint, tangent; ``pull`` moves the touching
+    end out along the radius there (S118 (a))."""
+    sketch = Sketch()
+    sketch.add_arc((0.0, 0.0), 5.0, math.pi / 2, math.pi)  # A1, its start at (0, 5)
+    sketch.add_line((0.0, 5.0), (10.0, 5.0))  # L1, its start on the arc's start: touching
+    sketch.add_constraint("fix", ["A1"])
+    sketch.add_constraint("tangent", ["L1", "A1"])
+    if pull is not None:
+        sketch.add_dimension(axis, ["A1.center", "L1.start"], pull)
+    return sketch
+
+
+def centre_to_line(sketch: Sketch) -> float:
+    (x0, y0), (x1, y1) = sketch.entities["L1"].start, sketch.entities["L1"].end
+    return abs((x1 - x0) * y0 - (y1 - y0) * x0) / math.hypot(x1 - x0, y1 - y0)
+
+
+# -- (a) the singular start ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("pull", [5.5, 7.0, 12.0])
+def test_a_tangent_at_ends_that_only_touch_solves_when_a_dimension_pulls_the_end_straight_out_along_the_radius(pull):
+    # at the start the Tangent and the dimension both move with the line's touching end alone, to first order, so
+    # the diagnosis there reads a conflict; the solve itself meets every equation (S118 (a))
+    sketch = touching_tangent(pull)
+    report = solve_sketch(sketch)
+    assert report.status == "ok", report.message
+    assert not report.conflicting, f"a solved sketch names no conflict, this one names {report.conflicting}"
+    assert sketch.entities["L1"].start[1] == pytest.approx(pull, abs=1e-6), "the dimension is met: the end stands at its height"
+    assert centre_to_line(sketch) == pytest.approx(5.0, abs=1e-6), f"the line stands {centre_to_line(sketch)} mm from the arc's centre, not grazing its circle"
+    again = solve_sketch(Sketch.from_params(sketch.to_params()), write=False)  # and its params solve again
+    assert again.status == "ok", again.message
+
+
+def test_the_same_edit_made_in_the_editor_is_kept_and_reads_back(sketch_registry):
+    editor, _session = make(touching_tangent(None))
+    editor.sketch.add_dimension("distance_y", ["A1.center", "L1.start"], 7.0)
+    report = editor.commit("Dimension")
+    assert report.status == "ok", report.message
+    assert centre_to_line(editor.sketch) == pytest.approx(5.0, abs=1e-6)
+    assert solve_sketch(Sketch.from_params(editor.feature.params), write=False).status == "ok"
+
+
+def test_a_tangent_no_line_can_meet_is_still_refused_and_nothing_is_written():
+    # the touching end held inside the circle: no line through it grazes the circle, so no answer is shown as solved
+    sketch = touching_tangent(2.0)
+    sketch.add_dimension("distance_x", ["A1.center", "L1.start"], 1.0)
+    before = sketch.to_params()
+    report = solve_sketch(sketch)
+    assert report.status == "failed", f"an end 2.2 mm from the centre of a 5 mm circle was reported {report.status}"
+    assert report.message, "a refused solve says why"
+    assert sketch.to_params() == before, "a failed solve writes nothing"
+
+
+# -- (a) the second tries -----------------------------------------------------------------------------------------
+def stretched_line() -> Sketch:
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    sketch.add_constraint("fix", ["L1.start"])
+    sketch.add_constraint("horizontal", ["L1"])
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 20.0)
+    return sketch
+
+
+def test_a_solve_that_fails_is_tried_again_with_the_other_algorithms_each_from_the_same_start(monkeypatch):
+    real = planegcs_backend.PlaneGCSBackend._run
+    seen: list[tuple[str, float]] = []
+
+    def run(self, algorithm):
+        seen.append((algorithm, self.point("L1.end")[0]))
+        if algorithm in ("dogleg", "levenberg_marquardt"):
+            self.set_point("L1.end", 13.0, 4.0)  # a failed solve leaves the parameters wherever it stopped
+            return planegcs.SolveStatus.Failed
+        return real(self, algorithm)
+
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", run)
+    sketch = stretched_line()
+    report = solve_sketch(sketch)
+    assert [name for name, _x in seen] == ["dogleg", "levenberg_marquardt", "bfgs"], f"the tries, in turn: {seen}"
+    assert all(x == pytest.approx(10.0) for _name, x in seen), f"each try starts where the first did, not where a failed one stopped: {seen}"
+    assert report.status == "ok", report.message
+    assert sketch.entities["L1"].end == pytest.approx((20.0, 0.0), abs=1e-6)
+
+
+@pytest.mark.parametrize("lie", ["Success", "Converged"])
+def test_a_second_try_is_taken_only_on_success_with_every_equation_met(monkeypatch, lie):
+    real = planegcs_backend.PlaneGCSBackend._run
+
+    def run(self, algorithm):
+        if algorithm == "dogleg":
+            return planegcs.SolveStatus.Failed
+        if lie == "Success":  # says solved, and solved nothing: the line is still 10 mm long
+            return planegcs.SolveStatus.Success
+        real(self, algorithm)  # solves, and says only that it stopped at a least error
+        return planegcs.SolveStatus.Converged
+
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", run)
+    sketch = stretched_line()
+    before = sketch.to_params()
+    report = solve_sketch(sketch)
+    assert report.status == "failed", f"a second try that said {lie} was shown as solved"
+    assert sketch.to_params() == before, "a failed solve writes nothing"
+
+
+def test_a_first_solve_that_says_solved_with_an_equation_unmet_is_not_shown_as_solved(monkeypatch):
+    # PlaneGCS leaves out of a solve what its diagnosis at the start read as redundant, and says Success without it
+    monkeypatch.setattr(planegcs_backend, "SECOND_TRIES", ())
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", lambda self, algorithm: planegcs.SolveStatus.Success)
+    sketch = stretched_line()
+    before = sketch.to_params()
+    report = solve_sketch(sketch)
+    assert report.status == "failed", "a line 10 mm long with a 20 mm dimension was shown as solved"
+    assert sketch.to_params() == before
+
+
+def test_a_first_solve_that_succeeds_makes_no_second_try(monkeypatch):
+    real = planegcs_backend.PlaneGCSBackend._run
+    seen: list[str] = []
+
+    def run(self, algorithm):
+        seen.append(algorithm)
+        return real(self, algorithm)
+
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", run)
+    assert solve_sketch(stretched_line(), probe=False).status == "ok"
+    assert set(seen) == {"dogleg"}, f"a solved sketch was solved again with {seen}"
+
+
+def _conflicting_chain(n: int) -> Sketch:
+    sketch = Sketch()
+    previous = None
+    for i in range(n):
+        line = sketch.add_line((i * 2.0, (i % 2) * 10.0), ((i + 1) * 2.0, ((i + 1) % 2) * 10.0))
+        if previous is not None:
+            sketch.add_constraint("coincident", [f"{previous.id}.end", f"{line.id}.start"], badge=False)
+        previous = line
+    sketch.add_constraint("fix", ["L1.start"])
+    assert solve_sketch(sketch, probe=False).status == "ok"
+    sketch.add_constraint("fix", [f"L{n}.start"])
+    sketch.add_constraint("fix", [f"L{n}.end"])
+    sketch.add_dimension("distance", [f"L{n}.start", f"L{n}.end"], 3.0)  # the two fixed ends stand 10.2 mm apart
+    return sketch
+
+
+@pytest.mark.parametrize("n", [50, 400])
+def test_what_a_failed_solve_costs_with_its_second_tries(n, monkeypatch):
+    # the same failed solve timed twice with the second tries and twice without (the cost before item E22), the
+    # faster of each kept (decision 168); judged against the one-algorithm cost measured in this run
+    def cost(tries: tuple[str, ...]) -> tuple[float, float]:
+        monkeypatch.setattr(planegcs_backend, "SECOND_TRIES", tries)
+        times = []
+        for _attempt in range(2):
+            sketch = _conflicting_chain(n)
+            t0 = time.perf_counter()
+            report = solve_sketch(sketch, write=False)
+            times.append(time.perf_counter() - t0)
+            assert report.status == "failed" and "d1" in report.conflicting, report.message
+        return min(times), max(times)
+
+    tries = planegcs_backend.SECOND_TRIES
+    assert tries == ("levenberg_marquardt", "bfgs")
+    (before, before_slowest), (after, after_slowest) = cost(()), cost(tries)
+    line = (
+        f"a failed solve at {n} lines: {before * 1000:.2f} ms with one algorithm, {after * 1000:.2f} ms with the second tries "
+        f"({after / before:.2f} times), each the faster of 2 (the slowest single solve {max(before_slowest, after_slowest) * 1000:.2f} ms)"
+    )
+    print(line)
+    OUTPUT.parent.mkdir(exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+    assert after <= 4.0 * before + 0.010, line
+
+
+# -- (b) a spline's end that only touches -------------------------------------------------------------------------
+def spline_and(other: str, constraint: str = "tangent") -> tuple[Sketch, str, str]:
+    """A line or an arc whose end is joined to a spline's first fit point, with a Tangent or a Curvature there.
+    Returns the sketch, the other curve's joined end and its far end."""
+    sketch = Sketch()
+    if other == "line":
+        sketch.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+        end, far = "L1.end", "L1.start"
+    else:
+        sketch.add_arc((10.0, 5.0), 5.0, math.pi, 1.5 * math.pi)  # A1, from (5, 5) round to (10, 0)
+        end, far = "A1.end", "A1.start"
+    make_spline(sketch, [(10.0, 0.0), (15.0, 3.0), (20.0, 0.0)])  # S1, leaving the joint at 50 degrees to the other curve
+    sketch.add_constraint("coincident", [end, "S1.p0"], badge=False)
+    sketch.add_constraint(constraint, [end.split(".")[0], "S1"])
+    return sketch, end, far
+
+
+def ends_apart(sketch: Sketch, end: str) -> float:
+    return math.dist(sketch.point(end), sketch.point("S1.p0"))
+
+
+def turn_at_the_touch(sketch: Sketch, end: str) -> float:
+    """The sine of the angle between the spline's end direction and the other curve's direction at ``end``."""
+    poles = sketch.entities["S1"].poles
+    sx, sy = poles[1][0] - poles[0][0], poles[1][1] - poles[0][1]
+    other = sketch.entities[end.split(".")[0]]
+    if other.type == "line":
+        ox, oy = other.end[0] - other.start[0], other.end[1] - other.start[1]
+    else:  # an arc's direction at a point is square to its radius there
+        px, py = sketch.point(end)
+        ox, oy = -(py - other.center[1]), px - other.center[0]
+    return abs(sx * oy - sy * ox) / (math.hypot(sx, sy) * math.hypot(ox, oy))
+
+
+def assert_kept_and_reads_back(editor, end: str, what: str) -> None:
+    read_back = Sketch.from_params(editor.feature.params)
+    again = solve_sketch(read_back, write=False)  # raises today: "can be made tangent only where they meet"
+    assert again.status == "ok", f"{what}: the kept sketch does not solve again: {again.message}"
+    assert ends_apart(editor.sketch, end) <= 1e-6, f"{what}: the Tangent's ends stand {ends_apart(editor.sketch, end)} mm apart"
+    assert turn_at_the_touch(editor.sketch, end) <= 1e-6, f"{what}: the curves meet at an angle, not tangent"
+
+
+def test_a_tangent_at_a_splines_end_joined_to_an_arcs_end_is_met_and_not_read_as_redundant():
+    # an arc's end is computed from its angle and stands a last bit off the spline's end it is joined to
+    # (9.999999999999998 for 10): PlaneGCS, which tells a spline's end by its two values exactly, gave the Tangent
+    # no direction there, read it redundant and the solve was shown as solved with the curves meeting at 50 degrees
+    sketch, end, _far = spline_and("arc")
+    assert sketch.point(end) != sketch.point("S1.p0"), "the case: the arc's end a last bit off the spline's"
+    report = solve_sketch(sketch)
+    assert report.status == "ok", report.message
+    assert not report.redundant, f"the Tangent is read as already met by the other constraints: {report.message}"
+    assert turn_at_the_touch(sketch, end) <= 1e-6, (
+        f"shown as solved with the curves meeting at {math.degrees(math.asin(turn_at_the_touch(sketch, end))):.1f} degrees"
+    )
+
+
+@pytest.mark.parametrize("other", ["line", "arc"])
+def test_a_tangent_at_a_splines_touching_end_holds_through_an_edit_that_would_part_the_ends(sketch_registry, other):
+    sketch, end, far = spline_and(other)
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    assert [c.type for c in editor.sketch.constraints.values()] == ["tangent"], "the Tangent is kept after Delete Coincident (U132)"
+    assert_kept_and_reads_back(editor, end, "after Delete Coincident")
+    # an edit that moved the other curve's end alone before: a length the line can take, a radius the arc can
+    editor.sketch.add_constraint("fix", [far])
+    assert editor.commit("Fix").status == "ok"
+    if other == "line":
+        editor.sketch.add_dimension("distance", ["L1.start", "L1.end"], 8.0)
+    else:
+        editor.sketch.add_dimension("radius", ["A1"], 4.0)
+    report = editor.commit("Dimension")
+    assert report.status == "ok", report.message
+    assert_kept_and_reads_back(editor, end, "after the dimension")
+    assert math.dist(editor.sketch.point(end), (10.0, 0.0)) > 0.5, "the end moved, and the spline's end went with it"
+
+
+def test_an_edit_the_touching_tangent_cannot_follow_is_refused_in_words_and_nothing_changes(sketch_registry):
+    sketch, end, far = spline_and("line")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    editor.sketch.add_constraint("fix", [far])
+    editor.sketch.add_constraint("fix", ["S1"])
+    assert editor.commit("Fix").status == "ok"
+    kept = dict(editor.feature.params)
+    editor.sketch.add_dimension("distance", ["L1.start", "L1.end"], 8.0)  # the spline is fixed: its end cannot follow
+    report = editor.commit("Dimension")
+    assert report.status == "failed", "a dimension that would part a Tangent's touching ends was accepted"
+    assert "Tangent" in report.message, f"the refusal names the Tangent: {report.message!r}"
+    assert editor.feature.params == kept and editor.sketch.to_params() == kept, "nothing changed"
+    assert_kept_and_reads_back(editor, end, "after the refusal")
+
+
+def test_a_drag_of_the_touching_end_takes_the_splines_end_with_it(sketch_registry):
+    sketch, end, _far = spline_and("line")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    drag = DragSession(editor.sketch, end, editor.sketch.point(end))
+    drag.move_to((8.0, 1.5))
+    assert drag.moved and drag.last_status == "ok"
+    assert editor.commit("Drag").status == "ok"
+    assert_kept_and_reads_back(editor, end, "after the drag")
+
+
+def test_a_curvature_at_a_splines_touching_end_holds_through_an_edit_that_would_part_the_ends(sketch_registry):
+    sketch, end, far = spline_and("line", "curvature")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    editor.sketch.add_constraint("fix", [far])
+    assert editor.commit("Fix").status == "ok"
+    editor.sketch.add_dimension("distance", ["L1.start", "L1.end"], 8.0)
+    report = editor.commit("Dimension")
+    assert report.status == "ok", report.message
+    assert_kept_and_reads_back(editor, end, "after the dimension")
+
+
+def test_delete_coincident_says_that_a_tangent_still_holds_the_ends(sketch_registry):
+    sketch, end, _far = spline_and("line")
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    assert "Tangent" in editor.message and "still holds" in editor.message, f"Delete Coincident said {editor.message!r}"
+    plain, plain_end, _ = spline_and("line")
+    plain.remove_constraint("K2")  # no Tangent: the joint alone
+    editor, _session = make(plain)
+    editor.delete_coincident(plain_end)
+    assert "still holds" not in editor.message
+
+
+def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch):
+    from jjcad.core.sketch import editor as editor_module
+
+    editor, _session = make(stretched_line())
+    kept = dict(editor.feature.params)
+    real = editor_module.solve_sketch
+
+    def solve(sketch, *args, **kwargs):
+        if kwargs.get("write") is False:  # the commit's read-back
+            raise SolverError("K9: a line and a spline can be made tangent only where they meet; join them at a point first")
+        return real(sketch, *args, **kwargs)
+
+    monkeypatch.setattr(editor_module, "solve_sketch", solve)
+    editor.sketch.dimensions["d1"].value = 25.0
+    editor.sketch.dimensions["d1"].expr = ""
+    report = editor.commit("Dimension")
+    assert report.status == "failed"
+    assert "nothing changed" in report.message and "K9" not in report.message, f"the refusal in plain words: {report.message!r}"
+    monkeypatch.setattr(editor_module, "solve_sketch", real)
+    assert editor.feature.params == kept and editor.sketch.to_params() == kept

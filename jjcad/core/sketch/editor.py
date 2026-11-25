@@ -257,7 +257,11 @@ class SketchEditor:
         new_params = self.sketch.to_params()
         if new_params != self.feature.params:
             read_back = Sketch.from_params(new_params)
-            again = word_report(solve_sketch(read_back, write=False, probe=False, previous=report), read_back, (), self._length)
+            try:
+                again = word_report(solve_sketch(read_back, write=False, probe=False, previous=report), read_back, (), self._length)
+            except Exception:  # noqa: BLE001 - the safety net: params the solver cannot even load are refused like any other (item E22 (b))
+                log.exception("The commit safety net refused %s: its params could not be read back", label)
+                return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the result could not be read back after an undo, a redo or a reload.", said=True)
             if again.status in ("failed", "degenerate"):
                 log.warning("The commit safety net refused %s: its params do not solve again: %s", label, again.message)
                 return self._refuse(again, f"{label} was not done, so nothing changed: the result would not solve again after an undo, a redo or a reload. {again.message}", said=True)
@@ -1350,10 +1354,23 @@ class SketchEditor:
         ids = self.coincident_at(point_ref)
         if not ids:
             raise SketchError(f"{describe_ref(self.sketch, point_ref, [point_ref]).capitalize()} is not joined to another point")
+        joined = sorted({self.sketch.entity_of(r) for cid in ids for r in self.sketch.constraints[cid].refs if "." in r})
         for cid in ids:
             self.sketch.remove_constraint(cid)
         self.set_selection([])
-        self.commit("Delete Coincident")
+        report = self.commit("Delete Coincident")
+        # a Tangent or a Curvature between two kinds with no grazing form (a spline's end and a line or an arc) is
+        # met only at a point both pass through, so it holds these ends together itself (item E22 (b), Confirm row
+        # U132): said, since the ends show as free and do not come apart
+        holding = [
+            c.id for c in self.sketch.constraints.values()
+            if report.ok and c.type in ("tangent", "curvature") and set(c.refs) <= set(joined) and any(self.sketch.entities[r].type in ("spline", "bspline") for r in c.refs)
+        ]
+        if holding:
+            words = describe_constraints(self.sketch, holding)
+            still = f"{words[0].upper()}{words[1:]} still holds these ends together; delete it to part them."
+            self.message = report.message = f"{report.message} {still}" if report.message else still
+            self.notify("message")
         return ids
 
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------

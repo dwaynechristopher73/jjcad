@@ -17,7 +17,11 @@ here:
    them together, so an angle held there let the solve part the curves
    (session PP19, the random-order run's seed 187728). Only for two kinds
    with no distance form (a spline's end) do touching endpoints still count
-   as one point (``_shared_point``'s ``touching``).
+   as one point, and there the Tangent (or the Curvature) holds the touch
+   itself, since the two are tangent only at a point both pass through
+   (``_touching_points``; item E22 (b), Confirm row U132). The angle is held
+   at the spline's own end point, the only point PlaneGCS knows a B-spline's
+   direction at (``_via_point``).
 2. **Values derived from the geometry are computed, never assumed**, and
    the solved result is checked for degeneracy (zero-length lines,
    zero-radius circles, zero-sweep arcs) before anything is written back.
@@ -83,6 +87,10 @@ EDGE_TANGENT_KINDS = frozenset(
 )
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
+# PlaneGCS's algorithms by the names the backend takes (``solve``'s ``algorithm``): the first is every solve's, the
+# others a failed solve's second tries, in FreeCAD's order (``Sketch::internalSolve``; item E22, decision 353)
+ALGORITHMS = {"dogleg": planegcs.Algorithm.DogLeg, "levenberg_marquardt": planegcs.Algorithm.LevenbergMarquardt, "bfgs": planegcs.Algorithm.BFGS}
+SECOND_TRIES: tuple[str, ...] = ("levenberg_marquardt", "bfgs")
 
 
 class PlaneGCSBackend:
@@ -1468,6 +1476,33 @@ class PlaneGCSBackend:
             out[ref] = roots.setdefault(root, len(roots))
         return out
 
+    def _touching_points(self, a: str, b: str) -> tuple[str, str] | None:
+        """A point of curve ``a`` and a point of curve ``b`` that lie on top of each other, joined by nothing."""
+        for pa in self._curve_points(a):
+            if pa.endswith(".center"):
+                continue
+            for pb in self._curve_points(b):
+                if not pb.endswith(".center") and math.dist(self.point(pa), self.point(pb)) <= SHARED_POINT_TOLERANCE:
+                    return pa, pb
+        return None
+
+    def _via_point(self, shared: str, a: str, b: str) -> int:
+        """The solver point an angle between ``a`` and ``b`` is held at, for their shared point ``shared``: a
+        spline's own start or end point where the shared point is that end. PlaneGCS knows a B-spline's direction
+        only at its two ends and tells them by comparing the point's two values with the end's exactly
+        (``BSpline::CalculateNormal``); a joined point that differs in the last bit (an arc's end, computed from its
+        angle: 9.999999999999998 for 10) got no direction, the Tangent read redundant and the solve was shown as
+        solved with the curves meeting at 50 degrees (item E22, S189). The spline's own point is the end itself."""
+        here = self.point(shared)
+        for curve in (a, b):
+            data = self._splines.get(curve)
+            if data is None or data["periodic"]:
+                continue
+            for end in ("start", "end"):
+                if math.dist(tuple(map(float, self._sketch.get_point(data[end])))[:2], here) <= SHARED_POINT_TOLERANCE:
+                    return data[end]
+        return self._point_id(shared)
+
     def _realise_tangents(self) -> None:
         pending, self._pending_tangents = self._pending_tangents, []
         for cid, refs, driving in pending:
@@ -1477,17 +1512,29 @@ class PlaneGCSBackend:
             # so the curves graze where their kinds have that form (a tangent held as an angle at a point that only
             # touches let the solve part the curves, the line off the arc's circle, and the read-back, the ends apart
             # by then, held them grazing, which that geometry did not meet: the random-order run's seed 187728)
-            shared = self._shared_point(a, b, touching=frozenset((ka, kb)) not in EDGE_TANGENT_KINDS)
+            shared = self._shared_point(a, b, touching=False)
+            touch = None
+            if shared is None and frozenset((ka, kb)) not in EDGE_TANGENT_KINDS:
+                # two kinds with no grazing form (a spline's end and a line or an arc) are tangent only at a point
+                # both pass through, so the Tangent itself holds the touching points together: held as an angle
+                # alone, an edit parted the ends and the read-back, finding no point to hold the angle at, refused
+                # the sketch the editor had kept (item E22 (b), Confirm row U132; S118 (b))
+                touch = self._touching_points(a, b)
+                shared = touch[0] if touch is not None else None
             if shared is not None:
-                angle = self._sketch.calculate_angle_via_point(sa, sb, self._point_id(shared))
+                via = self._via_point(shared, a, b)
+                angle = self._sketch.calculate_angle_via_point(sa, sb, via)
                 snapped = 0.0 if abs(angle) < math.pi / 2 else math.pi
-                tags = [self._sketch.set_angle_via_point(sa, sb, self._point_id(shared), snapped, driving=driving)]
+                tags = [self._sketch.set_angle_via_point(sa, sb, via, snapped, driving=driving)]
+                if touch is not None:
+                    tags.append(self._sketch.coincident(self._point_id(touch[0]), self._point_id(touch[1]), driving=driving))
             else:
                 tags = [self._distance_tangent(cid, ka, sa, kb, sb, driving)]
             self._record(cid, tags)
 
-    def _spline_end_at(self, spline_id: str, other: str) -> int | None:
-        """Which end of an open spline (0 start, 1 end) is joined to a point of ``other``."""
+    def _spline_end_at(self, spline_id: str, other: str) -> tuple[int, str | None] | None:
+        """Which end of an open spline (0 start, 1 end) is joined to a point of ``other``, and, when the two only
+        lie on top of each other with nothing joining them, the point of ``other`` it touches (else None)."""
         data = self._splines[spline_id]
         if data["periodic"]:
             return None
@@ -1496,12 +1543,13 @@ class PlaneGCSBackend:
         others = [r for r in self._curve_points(other) if not r.endswith(".center")]
         for index, end in enumerate(ends):
             if any(groups.get(end) is not None and groups.get(end) == groups.get(r) for r in others):
-                return index
+                return index, None
             if any((end, other) == pair for pair in self._points_on_curves):
-                return index
+                return index, None
         for index, end in enumerate(ends):
-            if any(math.dist(self.point(end), self.point(r)) <= SHARED_POINT_TOLERANCE for r in others):
-                return index
+            for r in others:
+                if math.dist(self.point(end), self.point(r)) <= SHARED_POINT_TOLERANCE:
+                    return index, r
         return None
 
     def _realise_curvatures(self) -> None:
@@ -1519,9 +1567,10 @@ class PlaneGCSBackend:
         s = self._sketch
         for cid, refs, driving in pending:
             spline_id, other = refs if self._curves[refs[0]][0] == "spline" else refs[::-1]
-            end = self._spline_end_at(spline_id, other)
-            if end is None:
+            found = self._spline_end_at(spline_id, other)
+            if found is None:
                 raise SolverError(f"{cid}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first")
+            end, touching = found
             data = self._splines[spline_id]
             poles = data["poles"] if end == 0 else data["poles"][::-1]
             p0, p1, p2 = poles[0], poles[1], poles[2]
@@ -1530,6 +1579,8 @@ class PlaneGCSBackend:
             sid = self._curves[spline_id][1]
             angle = s.calculate_angle_via_point(sid, other_sid, joint)
             tags = [s.set_angle_via_point(sid, other_sid, joint, 0.0 if abs(angle) < math.pi / 2 else math.pi, driving=driving)]
+            if touching is not None:  # ends that only touch: the Curvature holds the touch, as a Tangent there does (E22 (b))
+                tags.append(s.coincident(joint, self._point_id(touching), driving=driving))
             if kind == "line":
                 tags.append(s.point_on_line(p2, other_sid, driving=driving))
                 self._record(cid, tags)
@@ -1731,39 +1782,71 @@ class PlaneGCSBackend:
                 self.set_point(f"{entity_id}.start", x + r * math.cos(b0), y + r * math.sin(b0))
                 self.set_point(f"{entity_id}.end", x + r * math.cos(b1), y + r * math.sin(b1))
 
-    def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult:
+    def second_tries(self) -> tuple[str, ...]:
+        """The algorithms a failed solve is tried again with, in turn, each on a fresh backend loaded from the same
+        start (``core.sketch.solve``; item E22)."""
+        return SECOND_TRIES
+
+    def _run(self, algorithm: str):
+        return self._sketch.solve(ALGORITHMS[algorithm])
+
+    def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S, algorithm: str = "dogleg") -> SolveResult:
+        """With ``algorithm`` another than the first (a failed solve's second try, item E22, decision 353), the
+        result is taken only when PlaneGCS says ``Success`` (never ``Converged``, a least error that is not zero),
+        every equation is met within ``RESIDUAL_TOLERANCE`` and the diagnosis at the solution names no conflict:
+        nothing is diagnosed before it, so a try that fails costs its solve alone."""
         self._realise_tangents()
         self._realise_curvatures()
         self._hold_fixed_as_constants()
         self._seat_slots()
         t0 = time.perf_counter()
-        if diagnose:
+        second = algorithm != "dogleg"
+        if diagnose and not second:
             diag = self._sketch.diagnose()
             self._last_dof = int(diag.dof)
             conflicting, redundant, partial = self._ids(diag.conflicting), self._ids(diag.redundant), self._ids(diag.partially_redundant)
         else:
             conflicting, redundant, partial = [], [], []
-        status = self._sketch.solve()
+        status = self._run(algorithm)
         met = status in _OK and not conflicting
-        if met and not diagnose:
+        left_out = False
+        if met:
             # Without a diagnosis a constraint whose parameters are all pinned has no unknowns
             # and is skipped rather than violated (the solve still says Success), so the
             # residuals decide: every constraint must be met (a drag's pinned point that the
-            # constraints forbid shows up here).
+            # constraints forbid shows up here). With one, PlaneGCS leaves out of the solve what
+            # the diagnosis at the start read as redundant, and a reading made at a singular start
+            # can be wrong: a solve is ok only with every equation met (item E22).
             met = self.worst_residual() <= RESIDUAL_TOLERANCE
+            left_out = diagnose and not met
+        after = None
+        if second or (conflicting and status in _OK):
+            # A conflict named before the solve is the start's: where two equations move with one parameter alone,
+            # to first order, the diagnosis reads them as conflicting though a solution lies a finite step away (a
+            # Tangent at ends that only touch, a dimension pulling the touching end straight out along the radius:
+            # S118 (a)). So is a second try's result, which nothing diagnosed. Both are judged at the solution: the
+            # solver's own Success, every equation met, and no conflict in the diagnosis there (item E22 (a)).
+            met = status == planegcs.SolveStatus.Success and self.worst_residual() <= RESIDUAL_TOLERANCE
+            if met and diagnose:
+                after = self._sketch.diagnose()
+                met = not after.conflicting
+                if met:
+                    self._last_dof = int(after.dof)
+                    conflicting, redundant, partial = [], self._ids(after.redundant), self._ids(after.partially_redundant)
         result = SolveResult(
             status="ok" if met else "failed",
             dof=self._last_dof,
             conflicting=conflicting,
             redundant=redundant,
             partially_redundant=partial,
+            unmet=left_out,
         )
-        if diagnose:
+        if diagnose and not (second and not met):
             # Redundancy (and the dof it hides) often shows only at the solution: before the
             # solve, "collinear twice" or "parallel on two horizontal lines" count as independent
             # equations (chunk 2 spike). A failed solve is re-diagnosed where it stopped, which
             # can name the conflicting set the first pass could not.
-            after = self._sketch.diagnose()
+            after = after if after is not None else self._sketch.diagnose()
             if result.status == "ok":
                 self._last_dof = int(after.dof)
                 result.dof = self._last_dof
@@ -1805,6 +1888,8 @@ class PlaneGCSBackend:
         params = self._point_params.get(ref, self._handle_params.get(ref))
         if params is None:
             raise SolverError(f"{ref} is not a point of this sketch")
+        self._realise_tangents()  # read from the geometry as loaded, before a drag moves a point of it (item E22)
+        self._realise_curvatures()
         if pinned:
             self._pinned.add(ref)  # first: a pinned entity keeps its equations, as before any constant was held
         else:

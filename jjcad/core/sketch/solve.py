@@ -234,6 +234,19 @@ def _merge(results: list[SolveResult]) -> SolveResult:
     )
 
 
+def _try_again(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, failed: SolveResult, probe: bool, budget: float) -> tuple[SketchSolverBackend, SolveResult]:
+    """A piece's failed solve tried again with the backend's other algorithms in turn (item E22, decision 353:
+    FreeCAD's practice in ``Sketch::internalSolve``): each on a fresh backend loaded from the sketch, which a failed
+    solve never writes to, so each starts where the first did. The first that solves is taken, the backend judging
+    it by every equation; when none does, the first solve's failure stands with its own conflict named."""
+    for algorithm in backend.second_tries():
+        other = _load(create_backend(), sketch, *piece)
+        again = other.solve(probe=probe, probe_budget_s=budget, algorithm=algorithm)
+        if again.status == "ok":
+            return other, again
+    return backend, failed
+
+
 def _seat_again(sketch: Sketch) -> None:
     """A re-fitted offset copy moved: one more solve, without a diagnosis, seats the joints on it."""
     backend = build_backend(sketch)
@@ -388,7 +401,11 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         # one probe budget for the whole sketch, spent by the probes alone: the pieces' loads and solves before
         # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
         spent = sum(r.probe_seconds for r in results)
-        results.append(backend.solve(probe=probe, probe_budget_s=max(0.0, DEFAULT_PROBE_BUDGET_S - spent)))
+        budget = max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
+        result = backend.solve(probe=probe, probe_budget_s=budget)
+        if result.status == "failed":
+            backend, result = _try_again(sketch, piece, backend, result, probe, budget)
+        results.append(result)
         solved.append((piece, backend))
     result = _merge(results)
     redundant = list(result.redundant)
