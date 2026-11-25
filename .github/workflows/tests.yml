@@ -64,9 +64,11 @@ jobs:
 
       # The error mode is cleared for the same reason as in the ui job's step. --durations=20 prints pytest's 20
       # slowest phases in the log, as each ui shard and the local gate do (item M-R8; tools/gate_durations.py --log).
+      # The limit is 30 minutes since run 1072 (M28): set at 15 when the suite took under 10, it cut that run off at 96
+      # per cent (3324 of 3455 passed, 893.93 s) with no test failed; the green runs before it took 706 to 883 s.
       - name: Run the headless tests
         shell: pwsh
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
