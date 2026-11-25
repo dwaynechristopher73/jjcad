@@ -1765,3 +1765,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-24 19:40 gate full: passed, 4252 passed in 1674.91 s, 32.2 min (4.1 min of it the idle-input wait) (run 20261124-194028818116-32720)
 - 2026-11-24 19:46 nightly 2026-11-24 (night 20261124-194044): property, the deep profile: 1 failed, 3 passed in 324.99s (0:05:24) (failed, 326.5 s); 1 defect(s) (Q22 in the queue)
 - 2026-11-24 19:46 pass E13: 25cba7d, 2722798, 113faec, 9bb1fe1; full 4252 passed in 1674.91 s at 9bb1fe1; reviewer: Round 1 (c266189..25cba7d): FINDINGS, 1 blocker, 4 majors, each fixed test first in 2722798 (S183); round 2 on the blocker's fix alone: PASS, its notes taken in 113faec (S184). Mutation: 226 mutants, 196 killed, 26 survived (5 killed in 9bb1fe1, 21 answered in S184), 4 no Python, 0 not run, 41.9 min
+- 2026-11-24 20:28 gate full: passed, 4252 passed in 1677.43 s, 28.2 min (run 20261124-202818718615-32744)
+- 2026-11-25 06:17 gate quick: passed, 13 passed in 13.27 s, 0.4 min (run 20261125-061708992342-36164)
+- 2026-11-25 06:17 answer Q22: decision 393: its own item, E26, root cause first, after E22 and before the close-out (option 1), answered 2026-11-25 04:59

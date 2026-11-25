@@ -567,7 +567,7 @@ Build session PP32 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E13: the review's blocker and four majors (S183) | `2722798` | full: 4251 passed in 1677.25 s | 1066 (45505138787), attempt 1, green, 3434 passed in 549.82 s, ui skipped |
 | E13: round 2's notes | `113faec` | quick: 2872 passed in 1365.32 s; screen: 817 passed in 1064.19 s | 1067 (45505147641), attempt 1, green, 3435 passed in 584.76 s, ui skipped |
 | E13: the last survivors; step 9's views (S184) | `9bb1fe1` | full: 4252 passed in 1674.91 s | 1068 (45519939833), attempt 1, green, 3435 passed in 883.41 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `4134989` | full: 4252 passed in 1677.43 s (`.gate/records`, its tree `48cdfa75f50a`); quick on the closing tree: 13 passed in 13.27 s (session PP33's setup) | 1069 (45526015738), attempt 1, green, 4234 passed (headless 3435 in 706.69 s, ui 799: shard 1 268 in 864.94 s, shard 2 268 in 650.23 s, shard 3 263 in 838.57 s), read by session PP33 with `python tools/run_count.py 45526015738` |
 
 ## Next step
 

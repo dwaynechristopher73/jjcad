@@ -703,6 +703,16 @@ Amended 2026-11-20 (decision 365): no place or size in a sketch past 1e8 mm from
 
 Amended 2026-11-19 (decision 353): the item's reason is decision 351's alone, with no claim about Fusion; (a)'s second try is the other PlaneGCS algorithms in turn from the same start, taken on `Success` only, a moved start only if they do not solve the failing test; (b) is a Confirm row built to the least mechanism, and the session does not stop for Dwayne on it.
 
+### E26. An accepted Offset leaves a sketch that solves (route F)
+
+**ITEM E26:** The sketch Offset fault of queue row Q22 is found at its root and fixed: an Offset the editor accepts leaves a working copy that solves, after a save and a reload as before one, or the edit is refused with a coded reason and its fix.
+
+**E26. An accepted Offset leaves a sketch that solves.** Added 2026-11-25 (decision 393). Outcome: root cause first, stated in an S-entry before any fix. The failing example is S185's: the 16 steps in `.gate/nightly/20261124-194044-property.txt` (git-ignored, on the PC), whose last is an Offset (5 mm, the other side) of a line of a filleted, part fixed rectangle after a save and a reload; the edit is accepted and the working copy's solve reads 'failed' ("d4 (5 mm) conflicts with the Coincident constraints ..."), the same on `7faa81c` and `9bb1fe1`. Those steps become a fixed test, seen failing on the session's own tree before anything is changed. No cause is assumed: whether the fault is in what Offset writes, in what the reload reads back or in where the solve starts is shown by the evidence (decision 336's investigators if one pass does not find it). What Fusion's Offset does with a fixed or constrained source is read in Autodesk's own words before the fix; a point no source settles is a Confirm row built to the least mechanism, and the session does not stop for Dwayne on it. The fix either leaves a sketch that solves or refuses the edit with a coded reason and its fix (E6b's form); it loosens no tolerance and narrows no generator of the property test. If E22's change alone makes the example pass, the root cause is still stated and the fixed test kept.
+
+**Tests.** The fixed test above, failing first. The deep property and random steps pass whole after the change (decision 333). E22's rule holds: no edit the editor accepts leaves a sketch its own read-back refuses.
+
+**Depends on.** E22.
+
 ### E14. The sketch's two costs (route B)
 
 **ITEM E14:** A 10 x 10 pattern of a rectangle solves and diagnoses within its tier's budget with its copies coloured truly, and a large free outline's diagnosis is bounded: above a measured size it is deferred with a plain message and run on demand.

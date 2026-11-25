@@ -4770,6 +4770,14 @@
    "route": "F"
   },
   {
+   "id": "E26",
+   "chunk": "phase-2-5",
+   "title": "An accepted Offset leaves a sketch that solves",
+   "spec": "docs/specs/phase-2-5.md#e26",
+   "status": "todo",
+   "route": "F"
+  },
+  {
    "id": "E14",
    "chunk": "phase-2-5",
    "title": "The sketch's two costs",
