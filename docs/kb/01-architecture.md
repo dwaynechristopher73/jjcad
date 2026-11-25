@@ -83,7 +83,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/imported.py` | 277 | Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3, X6 and X7; no Qt). |
 | `jjcad/core/sketch/mirror.py` | 99 | The sketch Mirror: the model operation (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.13; U36, U37; decision 1 of 2026-10-24; no Qt). |
 | `jjcad/core/sketch/model.py` | 831 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
-| `jjcad/core/sketch/modify.py` | 1052 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
+| `jjcad/core/sketch/modify.py` | 1056 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
 | `jjcad/core/sketch/move.py` | 329 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
 | `jjcad/core/sketch/offset.py` | 1179 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/orientation.py` | 467 | Which way round a sketch is, and a dimension edit that keeps it (Phase 2.5 item E10). |
@@ -193,7 +193,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 180 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 2133 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 2142 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
@@ -217,7 +217,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-186 modules, 60715 lines.
+186 modules, 60728 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

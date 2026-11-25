@@ -495,7 +495,7 @@ class Sequence:
             raise StepFailed(f"seed {self.seed}: the reloaded sketch regenerates differently at {moved[:6]}")
 
 
-FOUND = (187655, 187728)  # seeds a deep random-order run found a fault with, each run whole here once its fault is fixed
+FOUND = (187655, 187728, 189028, 189071, 189094)  # seeds a deep random-order run found a fault with, each run whole here once its fault is fixed
 
 
 @pytest.mark.usefixtures("sketch_registry")
@@ -504,7 +504,14 @@ def test_the_seeds_the_deep_run_found_faults_with_run_clean(seed, tmp_path):
     # session PP19, item E5f's deep step, the block 187613 to 187812: 187655's step 17, an Offset caught by the commit
     # safety net (the read-back failed on a pattern leg's angle a whole turn from its line's); 187728's step 25, an
     # Extend that left the working copy unsolved (a fillet's Tangent kept after its joint was deleted, held at ends
-    # that only touched)
+    # that only touched). Session PP34, item E22's deep step, the block 189013 to 189212: 189028's step 43, a Break of
+    # the circle a circular pattern turns about, which moved the pattern's reference to the first piece's centre
+    # and left its stored centre naming the circle that was gone ("C9.center is not a point of this sketch"); 189094's
+    # step 24, a Scale whose held solve, its start reading a conflict, was taken at a solution 57 mm away along an
+    # offset link, which the read-back, reading the link from that geometry, could not solve (item E22's own first
+    # form: with an offset link a start's conflict stays a refusal); 189071's step 39, a Rectangular Pattern whose
+    # solve slid an arc's two ends, each held on a small arc, onto one place: an arc of one whole turn, which the
+    # solver's collapse check passed and OCCT could not build ("GC_MakeArcOfCircle::Value() - no result")
     Sequence(seed, tmp_path).run()
 
 

@@ -1785,7 +1785,7 @@ class PlaneGCSBackend:
     def second_tries(self) -> tuple[str, ...]:
         """The algorithms a failed solve is tried again with, in turn, each on a fresh backend loaded from the same
         start (``core.sketch.solve``; item E22)."""
-        return SECOND_TRIES
+        return () if self._offsets else SECOND_TRIES
 
     def _run(self, algorithm: str):
         return self._sketch.solve(ALGORITHMS[algorithm])
@@ -1820,12 +1820,17 @@ class PlaneGCSBackend:
             met = self.worst_residual() <= RESIDUAL_TOLERANCE
             left_out = diagnose and not met
         after = None
-        if second or (conflicting and status in _OK):
+        if second or (conflicting and status in _OK and not self._offsets):
             # A conflict named before the solve is the start's: where two equations move with one parameter alone,
             # to first order, the diagnosis reads them as conflicting though a solution lies a finite step away (a
             # Tangent at ends that only touch, a dimension pulling the touching end straight out along the radius:
             # S118 (a)). So is a second try's result, which nothing diagnosed. Both are judged at the solution: the
             # solver's own Success, every equation met, and no conflict in the diagnosis there (item E22 (a)).
+            # Not with an offset link: its equations are read from the geometry at the load (which end stands at
+            # which, on which side), so a solution a long step from the start meets this backend's equations and
+            # not those the same params give when read back (the random-order run's seed 189094, a Scale's held
+            # solve taken 57 mm away; S190). There a start's conflict stays a refusal and no second try is made,
+            # until item E26 has the Offset's own fault at its root.
             met = status == planegcs.SolveStatus.Success and self.worst_residual() <= RESIDUAL_TOLERANCE
             if met and diagnose:
                 after = self._sketch.diagnose()
@@ -1923,6 +1928,10 @@ class PlaneGCSBackend:
             elif kind == "arc":
                 _cx, _cy, r, a0, a1 = self.arc(entity_id)
                 if r < DEGENERATE_LENGTH or abs(a1 - a0) < DEGENERATE_LENGTH:
+                    out.append(entity_id)
+                elif math.dist(self.point(f"{entity_id}.start"), self.point(f"{entity_id}.end")) < DEGENERATE_LENGTH:
+                    # its two ends on one place: an arc of a whole turn, which no edge can be built from (the
+                    # random-order run's seed 189071: both ends held on a small arc slid together, S190)
                     out.append(entity_id)
             elif kind == "ellipse":
                 if self.ellipse(entity_id)[3] < DEGENERATE_LENGTH:

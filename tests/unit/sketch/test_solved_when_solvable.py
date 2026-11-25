@@ -156,6 +156,20 @@ def test_a_first_solve_that_succeeds_makes_no_second_try(monkeypatch):
     assert set(seen) == {"dogleg"}, f"a solved sketch was solved again with {seen}"
 
 
+def test_the_pieces_probes_still_share_one_budget(monkeypatch):
+    # the budget each piece's solve is given is what the pieces before it left (chunk 6 item X1): with none to give,
+    # no piece's probe runs to its end
+    from jjcad.core.sketch import solve as solve_module
+
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    sketch = Sketch()
+    for i in range(3):  # three pieces, each half held: a probe has something to find
+        sketch.add_line((i * 20.0, 0.0), (i * 20.0 + 10.0, 5.0))
+        sketch.add_constraint("fix", [f"L{i + 1}.start"])
+    report = solve_sketch(sketch)
+    assert report.status == "ok" and not report.probe_complete, "with no budget left a piece's probe was still run to its end"
+
+
 def _conflicting_chain(n: int) -> Sketch:
     sketch = Sketch()
     previous = None
@@ -319,8 +333,19 @@ def test_a_curvature_at_a_splines_touching_end_holds_through_an_edit_that_would_
 def test_delete_coincident_says_that_a_tangent_still_holds_the_ends(sketch_registry):
     sketch, end, _far = spline_and("line")
     editor, _session = make(sketch)
+    heard: list[str] = []
+    editor.subscribe(heard.append)
     editor.delete_coincident(end)
-    assert "Tangent" in editor.message and "still holds" in editor.message, f"Delete Coincident said {editor.message!r}"
+    assert editor.message == "The Tangent constraint between the line and the spline still holds these ends together; delete it to part them."
+    assert "message" in heard, f"the message is said, not only kept: the editor's listeners heard {heard}"
+    twice, twice_end, _ = spline_and("line")  # a report with words of its own: they stay, the Tangent's follow
+    twice.add_constraint("horizontal", ["L1"])
+    twice.add_constraint("horizontal", ["L1"])
+    editor, _session = make(twice)
+    own = editor.report.message
+    assert own, "the case: a redundant Horizontal the report speaks of"
+    editor.delete_coincident(twice_end)
+    assert editor.message == f"{own} The Tangent constraint between the line and the spline still holds these ends together; delete it to part them."
     plain, plain_end, _ = spline_and("line")
     plain.remove_constraint("K2")  # no Tangent: the joint alone
     editor, _session = make(plain)
@@ -328,7 +353,7 @@ def test_delete_coincident_says_that_a_tangent_still_holds_the_ends(sketch_regis
     assert "still holds" not in editor.message
 
 
-def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch):
+def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch, caplog):
     from jjcad.core.sketch import editor as editor_module
 
     editor, _session = make(stretched_line())
@@ -346,5 +371,7 @@ def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_regi
     report = editor.commit("Dimension")
     assert report.status == "failed"
     assert "nothing changed" in report.message and "K9" not in report.message, f"the refusal in plain words: {report.message!r}"
+    logged = [record.getMessage() for record in caplog.records]
+    assert "The commit safety net refused Dimension: its params could not be read back" in logged, f"the log keeps what the user is spared: {logged}"
     monkeypatch.setattr(editor_module, "solve_sketch", real)
     assert editor.feature.params == kept and editor.sketch.to_params() == kept

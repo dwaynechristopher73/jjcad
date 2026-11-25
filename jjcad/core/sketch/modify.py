@@ -286,6 +286,10 @@ def _reattach(sketch: Sketch, original: Entity, pieces: list[Entity], point_map:
             pass
         elif oid not in c.refs:
             c.refs = [remap(r) for r in c.refs]
+            if c.type == "pattern" and c.params.get("center"):
+                # a circular pattern keeps the point it turns about in its params too: it follows the reference, or
+                # the pattern names a curve that is gone (the random-order run's seed 189028, S190)
+                c.params = {**c.params, "center": remap(c.params["center"])}
             continue
         elif c.type == "coincident":  # a point held on the curve: the piece it lies on
             point = remap(next(r for r in c.refs if r != oid))
