@@ -206,16 +206,20 @@ def assert_close(a, b, where: str) -> None:
 def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
     """The same report (status, dof, conflicts, redundancies, collapses, every entity's colour) as every copy solved
     with its ties, once from the drawn places and once again from the solved ones; the placed geometry is where the
-    ties hold it (the full form solved from it moves nothing), and, from a drawn state that is a solution, the same."""
+    ties hold it (the full form solved from it moves nothing), and, from a drawn state that is a solution, the same.
+    The full form's probe has all the time it needs, so its colours are the true ones: within its 50 ms a slow machine's
+    probe of the ties gave up and coloured copies free (run 1099, the case beside a free line; 38 ms of 50 on this PC)."""
     params = CASES[name]().to_params()
     placed = Sketch.from_params(params)
     assert bool(solve_module._placing(placed).copies) is (name not in HELD), name
     first = solve_sketch(placed)
     again = solve_sketch(placed)
     monkeypatch.setattr(solve_module, "PLACE_COPIES", False)
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 60.0)
     full = Sketch.from_params(params)
     full_first = solve_sketch(full)
     full_again = solve_sketch(full)
+    assert full_first.probe_complete and full_again.probe_complete, name
     assert report_of(first) == report_of(full_first), name
     assert report_of(again) == report_of(full_again), name
     check = Sketch.from_params(placed.to_params())
