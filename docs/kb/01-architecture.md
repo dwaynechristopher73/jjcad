@@ -75,7 +75,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 146 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 379 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 2098 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 2103 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 770 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/grid.py` | 105 | The sketch grid's spacing and its snap step (reference 2.2; chunk 6b item N20, backlog P14; no Qt). |
@@ -192,8 +192,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/records.py` | 42 | The typed records of the viewer plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). Item E5f gave every ``operation`` here its ``execute``: none takes values (Look At and Isolate read the selection, as the window's do); Benchmark answers the triangle count under ``value``. |
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
-| `jjcad/solver/backend.py` | 200 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 2158 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/backend.py` | 201 | The sketch solver behind a small protocol, so the backend can be swapped. |
+| `jjcad/solver/planegcs_backend.py` | 2159 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
@@ -217,7 +217,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-186 modules, 60907 lines.
+186 modules, 60914 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

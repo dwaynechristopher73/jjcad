@@ -57,7 +57,7 @@ from jjcad.solver.backend import DEGENERATE_LENGTH, SolverError, apart_of
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.entity_types import entity_spec, spec_of
-from jjcad.core.sketch.model import Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
+from jjcad.core.sketch.model import Circle, Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import Snap, SnapContext, find_drop_point
 from jjcad.core.sketch.snaps import build_context as build_snap_context
@@ -1246,9 +1246,11 @@ class SketchEditor:
         if endless:
             (round_,) = endless
             (other,) = [c for c in curves if c != round_]
-            samples = spec_of(sketch.entities[round_]).sample(sketch.entities[round_])
-            end = min(ends[other], key=lambda ref: min(math.dist(sketch.point(ref), q) for q in samples))
-            fixes = [Fix("sketch.constraint.coincident", {"refs": [end, round_]}, "put the end on the curve")] if sketch.entities[round_].type == "circle" else []
+            circle = sketch.entities[round_]
+            fixes = []
+            if isinstance(circle, Circle):  # the Coincident tool takes a point and a circle, not an ellipse
+                end = min(ends[other], key=lambda ref: abs(math.dist(sketch.point(ref), circle.center) - circle.radius))
+                fixes = [Fix("sketch.constraint.coincident", {"refs": [end, round_]}, "put the end on the curve")]
             move = f"Put an end of {describe_entities(sketch, [other], refs)} on {describe_entities(sketch, [round_], refs)} first."
             return error_codes.said(f"{words}, and none is. {move}", conflict, ids=curves, fixes=fixes)
         first, second = curves  # a Tangent's and a Curvature's two curves
@@ -1475,7 +1477,8 @@ class SketchEditor:
         ids = self.coincident_at(point_ref)
         if not ids:
             raise SketchError(f"{describe_ref(self.sketch, point_ref, [point_ref]).capitalize()} is not joined to another point")
-        joined = sorted({self.sketch.entity_of(r) for cid in ids for r in self.sketch.constraints[cid].refs if "." in r})
+        parted = {r for cid in ids for r in self.sketch.constraints[cid].refs if "." in r}
+        joined = sorted({self.sketch.entity_of(r) for r in parted})
         for cid in ids:
             self.sketch.remove_constraint(cid)
         self.set_selection([])
@@ -1485,9 +1488,11 @@ class SketchEditor:
         # U132): said, since the ends show as free and do not come apart. Only those the solver holds so: two curves
         # still joined at another point (a joint, a point on the other curve, a Symmetry's apex) are tangent there,
         # and these ends part (item E27 (c), S191 (n1); the review's major 2)
+        # and the two points it holds are two of these (a hold at another touching pair of the same curves is not these
+        # ends: the review's round 2)
         holding = [
             c.id for c in self.sketch.constraints.values()
-            if report.ok and c.id in report.holding and set(c.refs) <= set(joined)
+            if report.ok and c.id in report.holding and set(report.holding[c.id]) <= parted and set(c.refs) <= set(joined)
         ]
         if holding:
             words = describe_constraints(self.sketch, holding)

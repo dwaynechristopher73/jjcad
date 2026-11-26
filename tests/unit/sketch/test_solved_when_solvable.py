@@ -383,12 +383,21 @@ def test_delete_coincident_names_only_a_tangent_held_at_these_ends_and_two_in_th
     editor, _session = make(third)
     editor.delete_coincident(end)
     assert editor.message == HELD.replace("the line", "the first line"), editor.message
+    two, end, _far = spline_and("line")
+    make_spline(two, [(10.0, 0.0), (15.0, -3.0), (20.0, -1.0)])  # S2, from the same end
+    two.add_constraint("coincident", [end, "S2.p0"], badge=False)
+    two.add_constraint("tangent", ["L1", "S2"])
+    editor, _session = make(two)
+    editor.delete_coincident(end)
+    assert editor.message == (
+        "These ends stay together: the Tangent constraints between the line and the first spline and between the line and the second "
+        "spline hold them. Delete them to part the ends."
+    ), editor.message
 
 
-def test_delete_coincident_names_what_the_solver_holds_not_a_guess_from_the_joints(sketch_registry):
-    # the review's major 2: the solver holds a Tangent at a curve's end put on the other curve too, so the ends parted
-    # here are held by nothing; and a Curvature holds the touching ends though the spline's inner point is joined to the
-    # line, since a Curvature is held at a spline's end alone
+def test_delete_coincident_names_no_tangent_held_where_the_splines_end_lies_on_the_line(sketch_registry):
+    # the review's round 1, major 2: the solver holds a Tangent at a curve's end put on the other curve too, so the
+    # ends parted here are held by nothing
     on_line = Sketch()
     on_line.add_line((0.0, 0.0), (10.0, 0.0))  # L1
     make_spline(on_line, [(10.0, 0.0), (7.0, 4.0), (4.0, 0.0)])  # S1, from the line's end back down onto the line
@@ -399,6 +408,11 @@ def test_delete_coincident_names_what_the_solver_holds_not_a_guess_from_the_join
     assert editor.report.ok, editor.report.message
     editor.delete_coincident("L1.end")
     assert "stay together" not in editor.message, f"a Tangent held where the spline's end lies on the line was named: {editor.message!r}"
+
+
+def test_delete_coincident_names_a_curvature_held_at_the_splines_end_though_its_inner_point_is_joined(sketch_registry):
+    # the review's round 1, major 2: a Curvature is held at a spline's end alone, so it holds the touching ends though
+    # the spline's inner fit point is joined to the line
     inner = Sketch()
     inner.add_line((0.0, 0.0), (10.0, 0.0))  # L1
     make_spline(inner, [(10.0, 0.0), (0.0, 0.0), (-5.0, 5.0)])  # S1, its middle fit point on the line's start
@@ -410,16 +424,23 @@ def test_delete_coincident_names_what_the_solver_holds_not_a_guess_from_the_join
     editor.delete_coincident("L1.end")
     held = HELD.replace("Tangent", "Curvature").replace("the line and the spline", "the spline and the line")
     assert editor.message.endswith(held), editor.message  # after the report's own words, if any
-    two, end, _far = spline_and("line")
-    make_spline(two, [(10.0, 0.0), (15.0, -3.0), (20.0, -1.0)])  # S2, from the same end
-    two.add_constraint("coincident", [end, "S2.p0"], badge=False)
-    two.add_constraint("tangent", ["L1", "S2"])
-    editor, _session = make(two)
-    editor.delete_coincident(end)
-    assert editor.message == (
-        "These ends stay together: the Tangent constraints between the line and the first spline and between the line and the second "
-        "spline hold them. Delete them to part the ends."
-    ), editor.message
+
+
+def test_delete_coincident_names_no_tangent_held_at_another_touching_pair_of_the_same_curves(sketch_registry):
+    # the review's round 2: the solver holds the first touching pair it finds, here the line's start and the spline's
+    # last fit point, both fixed on one place with no joint; the ends parted at the line's end are held by nothing
+    other = Sketch()
+    other.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    make_spline(other, [(10.0, 0.0), (5.0, 6.0), (0.0, 0.0)])  # S1, its last fit point on the line's start
+    other.add_constraint("coincident", ["L1.end", "S1.p0"], badge=False)
+    other.add_constraint("fix", ["L1.start"])
+    other.add_constraint("fix", ["S1.p2"])
+    other.add_constraint("tangent", ["L1", "S1"])
+    editor, _session = make(other)
+    assert editor.report.ok, editor.report.message
+    editor.delete_coincident("L1.end")
+    assert editor.report.ok and "K4" in editor.report.holding, (editor.report.message, editor.report.holding)  # held, but there
+    assert "stay together" not in editor.message, f"a Tangent held at another pair of the same curves was named: {editor.message!r}"
 
 
 def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch, caplog):

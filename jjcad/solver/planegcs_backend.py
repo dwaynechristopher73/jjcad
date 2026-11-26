@@ -110,7 +110,8 @@ class PlaneGCSBackend:
         self._values: dict[str, int] = {}  # constraint id -> value param id
         self._pending_tangents: list[tuple[str, list[str], bool]] = []
         self._pending_curvatures: list[tuple[str, list[str], bool]] = []  # G2, realised at the first solve like Tangent
-        self._holding: list[str] = []  # the Tangents and Curvatures realised as holding two touching points together (E27)
+        # the Tangents and Curvatures realised as holding two touching points together, each with the two points (E27)
+        self._holding: dict[str, tuple[str, str]] = {}
         self._handles: dict[str, int] = {}  # "<spline>.pole<i>" -> pole point id: a handle drag moves it (reference 5.8)
         self._handle_params: dict[str, tuple[int, int]] = {}
         self._coincident_pairs: list[tuple[str, str]] = []
@@ -1539,7 +1540,7 @@ class PlaneGCSBackend:
                 tags = [self._sketch.set_angle_via_point(sa, sb, via, snapped, driving=driving)]
                 if touch is not None:
                     tags.append(self._sketch.coincident(self._point_id(touch[0]), self._point_id(touch[1]), driving=driving))
-                    self._holding.append(cid)
+                    self._holding[cid] = (touch[0], touch[1])
             else:
                 tags = [self._distance_tangent(cid, ka, sa, kb, sb, driving)]
             self._record(cid, tags)
@@ -1593,7 +1594,7 @@ class PlaneGCSBackend:
             tags = [s.set_angle_via_point(sid, other_sid, joint, 0.0 if abs(angle) < math.pi / 2 else math.pi, driving=driving)]
             if touching is not None:  # ends that only touch: the Curvature holds the touch, as a Tangent there does (E22 (b))
                 tags.append(s.coincident(joint, self._point_id(touching), driving=driving))
-                self._holding.append(cid)
+                self._holding[cid] = (data["fit"][0] if end == 0 else data["fit"][-1], touching)
             if kind == "line":
                 tags.append(s.point_on_line(p2, other_sid, driving=driving))
                 self._record(cid, tags)
@@ -1857,7 +1858,7 @@ class PlaneGCSBackend:
             redundant=redundant,
             partially_redundant=partial,
             unmet=left_out,
-            holding=list(self._holding),
+            holding=dict(self._holding),
         )
         if diagnose and not (second and not met):
             # Redundancy (and the dof it hides) often shows only at the solution: before the

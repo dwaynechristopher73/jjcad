@@ -58,7 +58,7 @@ class SolveReport:
     flipped: bool = False  # failed because the new values are reached only by flipping the sketch over (item E10)
     reach: str = ""  # failed because a place or a size would lie past the sketch's reach: the words, coded (item E25)
     closed: list[str] = field(default_factory=list)  # the arcs among ``degenerate`` the solution closes into a full circle (item E27)
-    holding: list[str] = field(default_factory=list)  # the Tangents and Curvatures holding touching ends together (``SolveResult.holding``)
+    holding: dict[str, tuple[str, str]] = field(default_factory=dict)  # each Tangent and Curvature holding two touching points: the points (``SolveResult.holding``)
 
     @property
     def ok(self) -> bool:
@@ -233,7 +233,7 @@ def _merge(results: list[SolveResult]) -> SolveResult:
         [c for r in results for c in r.partially_redundant], [e for r in results for e in r.degenerate],
         {k: v for r in results for k, v in r.constrained.items()} if status == "ok" else {},
         all(r.probe_complete for r in results), sum(r.seconds for r in results), sum(r.probe_seconds for r in results),
-        closed=[e for r in results for e in r.closed], holding=[c for r in results for c in r.holding],
+        closed=[e for r in results for e in r.closed], holding={c: points for r in results for c, points in r.holding.items()},
     )
 
 
@@ -393,7 +393,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             report = SolveReport(
                 "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
                 dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,
-                holding=list(quick.holding),
+                holding=dict(quick.holding),
             )
             if write and write_back(sketch, backend):
                 _seat_again(sketch)
@@ -417,7 +417,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         result.status, result.dof, list(result.conflicting), redundant,
         list(result.partially_redundant), list(result.degenerate),
         {eid: result.constrained.get(eid, False) for eid in sketch.entities},
-        result.probe_complete, result.seconds, result.probe_seconds, closed=list(result.closed), holding=list(result.holding),
+        result.probe_complete, result.seconds, result.probe_seconds, closed=list(result.closed), holding=dict(result.holding),
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)

@@ -159,8 +159,9 @@ class SolveResult:
     # collapsed to nothing (item E27, S190 (2))
     closed: list[str] = field(default_factory=list)
     # the Tangents and Curvatures that hold two touching points together, no joint between their curves (item E22 (b),
-    # Confirm row U132): what Delete Coincident names as still holding the ends it took apart (item E27 (c))
-    holding: list[str] = field(default_factory=list)
+    # Confirm row U132), each with the two points: what Delete Coincident names as still holding the ends it took apart
+    # (item E27 (c); a hold at another touching pair of the same curves is not these ends: the review's round 2)
+    holding: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
