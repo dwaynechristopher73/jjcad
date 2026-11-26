@@ -288,6 +288,30 @@ def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_not
     assert (again.status, again.dof, again.constrained) == ("ok", dof, editor.report.constrained)
 
 
+def test_a_cut_down_results_dimension_moves_its_pieces_and_they_still_meet_and_read_back():
+    """E26's review, a note: the link of a cut-down result keeps its dimension (Confirm row U135), and a new value
+    moves the pieces (``offset.seat``'s branch for a result not one copy a source), the solver finishing the
+    crossings: the pieces meet, and the params solve the same when read back."""
+    from jjcad.core.sketch.solve import build_backend
+
+    editor, _session = make(rounded_loop())
+    assert editor.offset("L2", 5.0, -1), editor.message
+    dof = editor.report.dof
+    (dimension,) = editor.sketch.dimensions.values()
+    assert editor.set_dimension_expression(dimension.id, "4"), editor.message
+    s = editor.sketch
+    link = the_link(s)
+    left, bottom, arc = (s.entities[c] for c in link.refs[5:])
+    assert link.params["distance"] == 4.0 and editor.report.status == "ok" and editor.report.dof == dof
+    assert left.start[0] == pytest.approx(4.0, abs=1e-9) and bottom.start[1] == pytest.approx(4.0, abs=1e-9)  # 4 mm in from the left and the bottom
+    assert left.end == pytest.approx(bottom.start, abs=1e-9) and bottom.end == pytest.approx(arc.points()["start"], abs=1e-9)
+    assert arc.points()["end"] == pytest.approx(left.start, abs=1e-9)
+    read_back = Sketch.from_params(editor.feature.params)
+    assert build_backend(read_back).worst_residual() <= 1e-9
+    again = solve_sketch(read_back)
+    assert (again.status, again.dof) == ("ok", dof)
+
+
 def test_a_whole_links_smooth_joint_keeps_its_form_when_a_copy_end_was_moved_before_the_solve():
     """E26's mutation step: a link with one copy a source is read from the model, as before E26 (X15's review: Scale
     and Move/Copy move part of a chain before the solve). A copy end 0.01 mm along its line is brought back onto the
@@ -322,6 +346,29 @@ def test_a_cut_down_links_own_smooth_joint_keeps_the_smooth_joints_form():
     assert not off.one_to_one(link)
     report = solve_sketch(cut)
     assert report.status == "ok" and report.dof == 3 and link.id not in report.redundant, (report.dof, report.redundant)
+
+
+def test_two_arcs_of_one_circle_keep_each_smooth_joint_on_its_own_pair_of_source_ends_once_the_sources_part():
+    """E26's review, round 1: two arcs of one circle meet twice and are tangent at both meetings (Break leaves them
+    where a line crosses a circle twice), so two model joints lie between the same two sources and each of the copies'
+    joints must be read with its own: the pair nearest, each source's end against its own copy's end. One arc and its
+    copy carried off together, the model's joints still there (a held solve's first round): read from one source's end
+    alone, a joint took the other meeting's pair and held the copy's end on a radius it never stood on."""
+    from jjcad.core.sketch.solve import build_backend
+
+    s = Sketch()
+    s.add_arc((0, 0), 10.0, 0.0, math.radians(100))
+    s.add_arc((0, 0), 10.0, math.radians(100), 2 * math.pi)
+    s.add_constraint("coincident", ["A1.end", "A2.start"], badge=False)
+    s.add_constraint("coincident", ["A2.end", "A1.start"], badge=False)
+    editor, _session = make(s)
+    assert editor.offset("A1", 1.0, 1), editor.message
+    parted = Sketch.from_params(editor.feature.params)
+    link = the_link(parted)
+    assert link.refs == ["A1", "A2", "A3", "A4"] and off.one_to_one(link)
+    for arc in (parted.entities["A1"], parted.entities["A3"]):  # the first arc and its copy carried off together
+        arc.center = (arc.center[0] + 11.910, arc.center[1] - 10.833)
+    assert build_backend(parted).residuals()[link.id] <= 1e-9, "a copy's end is held on the normal through the other meeting's source end"
 
 
 def test_a_smooth_joints_source_ends_are_read_from_each_copys_own_end_once_the_sources_have_parted():

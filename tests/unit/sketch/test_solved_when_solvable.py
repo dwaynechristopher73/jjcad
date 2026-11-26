@@ -541,3 +541,21 @@ def test_a_curvature_between_ends_that_never_met_is_refused_in_the_solver_s_word
         build_backend(sketch).solve()
     assert str(caught.value) == f"{curvature.id}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first"
     assert apart_of(caught.value) == curvature.id
+
+
+# -- item E26: S191 (n5), a held solve that starts at a conflict (the planner chat's note) -------------------------
+def test_a_held_solve_keeps_the_constraints_a_singular_start_read_as_conflicting():
+    # Scale's and Move's held solve (``relocate.settle``) used to drop the crossing constraints a start's diagnosis
+    # named; since E22 a start's conflict is judged at the solution, so S118 (a)'s case, the arc held and the line
+    # free, keeps its Tangent and its dimension, both crossing to the held arc, and solves. The evidence that keeping
+    # is right: every equation is met at the solution, and the params read back to the same solve
+    from jjcad.core.sketch import relocate
+
+    sketch = touching_tangent(7.0)
+    kept = (set(sketch.constraints), set(sketch.dimensions))
+    result = relocate.settle(sketch, ["A1"])
+    assert (result.status, result.dropped) == ("ok", []), result
+    assert (set(sketch.constraints), set(sketch.dimensions)) == kept
+    assert centre_to_line(sketch) == pytest.approx(5.0, abs=1e-6) and sketch.entities["L1"].start[1] == pytest.approx(7.0, abs=1e-6)
+    again = solve_sketch(Sketch.from_params(sketch.to_params()))
+    assert again.status == "ok" and not again.conflicting

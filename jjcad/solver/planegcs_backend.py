@@ -1836,9 +1836,10 @@ class PlaneGCSBackend:
             # Tangent at ends that only touch, a dimension pulling the touching end straight out along the radius:
             # S118 (a)). So is a second try's result, which nothing diagnosed. Both are judged at the solution: the
             # solver's own Success, every equation met, and no conflict in the diagnosis there (item E22 (a)).
-            # With an offset link as without one (item E26): a link's joints are read from the model and from each
-            # copy beside its own source (``_c_offset``, ``_source_joint``), so the params a far solution writes
-            # give the same equations when read back (seed 189094 of the random-order run, S190, S196).
+            # With an offset link as without one (item E26): a link's joints are read from the model where it says
+            # (a whole link, a model joint between the sources) and else from each copy beside its own source, never
+            # from one place for both (``_c_offset``, ``_source_joint``), so the params a far solution writes give
+            # the same equations when read back (seed 189094 of the random-order run, S190, S196).
             met = status == planegcs.SolveStatus.Success and self.worst_residual() <= RESIDUAL_TOLERANCE
             if met and diagnose:
                 after = self._sketch.diagnose()
