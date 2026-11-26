@@ -462,8 +462,12 @@ def test_a_constraint_whose_own_move_parts_a_touching_tangents_ends_is_refused_w
     editor.delete_coincident(end)
     kept = dict(editor.feature.params)
     refs = ["L2", "L1"] if kind == "equal" else ["L2.end", end]
+    heard: list[str] = []
+    editor.subscribe(heard.append)
     assert editor.add_constraint(spec_by_type(kind), refs) is False, f"{kind} was added"
     assert editor.message == PARTED.replace("the line", "the first line")  # two lines in this sketch
+    assert editor.report is not None and editor.report.status == "ok", "the sketch put back is solved again, its report with it"
+    assert "sketch" in heard and "message" in heard, f"the sketch put back is drawn and the refusal said: the listeners heard {heard}"
     assert errors.code_of(editor.message) == "sketch.edit.unsolved"
     assert [(fix.command, fix.params) for fix in errors.fixes_of(editor.message)] == [("edit.delete", {"items": ["K2"]})]
     assert editor.feature.params == kept and editor.sketch.to_params() == kept, "nothing changed"
