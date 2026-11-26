@@ -1236,8 +1236,9 @@ class SketchEditor:
         closed = [c for c in curves if not ends[c] and sketch.entities[c].type in ("spline", "bspline")]
         conflict = "sketch.constraint.conflict"
         if closed:
-            name = describe_entities(sketch, closed[:1], refs)
-            return error_codes.said(f"{label} cannot be added: {name} is closed, so it has no end where {label} can hold it.", conflict, ids=curves)
+            name = describe_entities(sketch, closed, refs)
+            shut = "is closed, so it has no end" if len(closed) == 1 else "are closed, so neither has an end"
+            return error_codes.said(f"{label} cannot be added: {name} {shut} where {label} can hold it.", conflict, ids=curves)
         words = f"{label} cannot be added: {describe_entities(sketch, curves, refs)} can be tangent only where an end of one is joined to the other"
         endless = [c for c in curves if not ends[c]]  # a circle or an ellipse
         if len(endless) == 2:

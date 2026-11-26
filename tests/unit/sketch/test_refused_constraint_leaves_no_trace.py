@@ -266,6 +266,9 @@ def test_an_ellipse_a_closed_spline_and_two_curves_with_no_end_are_said_as_they_
     assert editor.add_constraint(ANY_TANGENT, ["C1", "S2"]) is False  # a closed spline's fit point gives no direction (P94)
     assert editor.message == "Tangent cannot be added: this spline is closed, so it has no end where Tangent can hold it.", editor.message
     assert errors.fixes_of(editor.message) == () and editor.message.error_ids == ("C1", "S2")
+    make_spline(editor.sketch, [(50.0, 40.0), (60.0, 50.0), (70.0, 40.0), (60.0, 30.0)], closed=True)  # S3, closed too
+    assert editor.add_constraint(ANY_TANGENT, ["S2", "S3"]) is False
+    assert editor.message == "Tangent cannot be added: the first spline and the second spline are closed, so neither has an end where Tangent can hold it."
 
 
 @pytest.mark.parametrize("broken", ["a solver fault", "the commit refuses"])
