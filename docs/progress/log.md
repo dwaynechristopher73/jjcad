@@ -1785,3 +1785,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-25 14:40 gate quick: passed, 13 passed in 13.44 s, 0.4 min (run 20261125-144024148602-25504)
 - 2026-11-25 14:41 gate quick: passed, 13 passed in 13.12 s, 0.3 min (run 20261125-144117496951-37016)
 - 2026-11-25 14:41 start E22: started in session PP34
+- 2026-11-25 15:30 gate full: failed, 4293 passed in 1702.91 s, 1 failed, 4293 passed in 1702.91s (0:28:22), 28.7 min (run 20261125-153014172146-36860)
+- 2026-11-25 15:59 gate full: passed, 4294 passed in 1698.95 s, 28.6 min (run 20261125-155956670602-33820)
+- 2026-11-25 17:13 gate full: passed, 4298 passed in 1717.94 s, 28.9 min (run 20261125-171355044893-3104)
+- 2026-11-25 18:29 gate full: passed, 4306 passed in 1704.86 s, 30.6 min (1.9 min of it the idle-input wait) (run 20261125-182920052770-33596)
+- 2026-11-25 19:15 gate full: passed, 4309 passed in 1704.18 s, 28.7 min (run 20261125-191534897082-32844)
+- 2026-11-25 19:59 gate full: passed, 4309 passed in 1701.63 s, 31.6 min (2.9 min of it the idle-input wait) (run 20261125-195929453323-37288)
+- 2026-11-25 16:22 nightly 2026-11-25 (night 20261125-161455): property, the deep profile: 1 failed, 3 passed in 352.01s (0:05:52) (failed, 353.4 s); random order, seeds 189013 to 189212: 1 failed, 2 passed in 78.49s (0:01:18) (failed, 79.8 s); 2 defect(s) (Q24, Q25 in the queue)
+- 2026-11-25 17:38 nightly 2026-11-25 (night 20261125-172123): property, the deep profile: 1 failed, 3 passed in 312.19s (0:05:12) (failed, 313.5 s); random order, seeds 189013 to 189212: 6 passed in 685.24s (0:11:25) (passed, 686.6 s); 1 defect(s) (Q26 in the queue)
+- 2026-11-25 19:59 pass E22: 8cd5cad, 3c035e8, 76e572a, c1e8040, d54498a; full 4309 passed in 1701.63 s at c1e8040; reviewer: Three rounds. Round 1 on 5db3e24..3c035e8: FINDINGS, 1 blocker (Move, Rotate or Scale of one curve of a touching Tangent alone raised an internal error) and 1 major (no test held no second try with an offset link), both fixed test first in 76e572a, 7 notes decided (S191). Round 2 on that fix: FINDINGS, 1 blocker (the same fault through add_constraint's own move), fixed test first in c1e8040, 7 notes decided (S192). Round 3 on that fix: PASS, 5 notes decided (S193). Mutation: every mutant of the changed core lines run, 46 in four steps, each survivor killed by a test or a line that holds no code (S190, S192, S193)
+- 2026-11-25 20:00 answer Q24: decision 333 and 393: the state of item E22's first commit, gone with 3c035e8 (with an offset link a start's conflict stays a refusal, S190); the same 28 steps now fail at their step 27, Q22's Offset: item E26's, answered 2026-11-25 20:00
+- 2026-11-25 20:00 answer Q25: decision 333: fixed in the item that ran the step, a failing test first (3c035e8, S190: seed 189028 in the random-order test's FOUND) (option 1), answered 2026-11-25 20:00
+- 2026-11-25 20:00 answer Q26: decision 393: the same Offset as Q22 (5 mm, the other side, the same pick, on the same construction; S190): item E26's, answered 2026-11-25 20:00

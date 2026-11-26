@@ -4788,13 +4788,31 @@
    "chunk": "phase-2-5",
    "title": "A sketch that can be solved is solved",
    "spec": "docs/specs/phase-2-5.md#e22",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP34"
    ],
    "started": "2026-11-25",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "8cd5cad",
+    "3c035e8",
+    "76e572a",
+    "c1e8040",
+    "d54498a"
+   ],
+   "gate": {
+    "tree": "5541f10918a0db3bb8506e63b0ef24bab9b2dc46",
+    "full": {
+     "count": 4309,
+     "seconds": 1701.63,
+     "head": "c1e8040",
+     "date": "2026-11-25T19:59:29"
+    }
+   },
+   "reviewer": "Three rounds. Round 1 on 5db3e24..3c035e8: FINDINGS, 1 blocker (Move, Rotate or Scale of one curve of a touching Tangent alone raised an internal error) and 1 major (no test held no second try with an offset link), both fixed test first in 76e572a, 7 notes decided (S191). Round 2 on that fix: FINDINGS, 1 blocker (the same fault through add_constraint's own move), fixed test first in c1e8040, 7 notes decided (S192). Round 3 on that fix: PASS, 5 notes decided (S193). Mutation: every mutant of the changed core lines run, 46 in four steps, each survivor killed by a test or a line that holds no code (S190, S192, S193)",
+   "passed": "2026-11-25"
   },
   {
    "id": "E26",
