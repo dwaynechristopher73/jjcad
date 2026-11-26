@@ -383,6 +383,33 @@ def test_delete_coincident_names_only_a_tangent_held_at_these_ends_and_two_in_th
     editor, _session = make(third)
     editor.delete_coincident(end)
     assert editor.message == HELD.replace("the line", "the first line"), editor.message
+
+
+def test_delete_coincident_names_what_the_solver_holds_not_a_guess_from_the_joints(sketch_registry):
+    # the review's major 2: the solver holds a Tangent at a curve's end put on the other curve too, so the ends parted
+    # here are held by nothing; and a Curvature holds the touching ends though the spline's inner point is joined to the
+    # line, since a Curvature is held at a spline's end alone
+    on_line = Sketch()
+    on_line.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    make_spline(on_line, [(10.0, 0.0), (7.0, 4.0), (4.0, 0.0)])  # S1, from the line's end back down onto the line
+    on_line.add_constraint("coincident", ["L1.end", "S1.p0"], badge=False)
+    on_line.add_constraint("coincident", ["S1.p2", "L1"])  # its other end on the line
+    on_line.add_constraint("tangent", ["L1", "S1"])
+    editor, _session = make(on_line)
+    assert editor.report.ok, editor.report.message
+    editor.delete_coincident("L1.end")
+    assert "stay together" not in editor.message, f"a Tangent held where the spline's end lies on the line was named: {editor.message!r}"
+    inner = Sketch()
+    inner.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    make_spline(inner, [(10.0, 0.0), (0.0, 0.0), (-5.0, 5.0)])  # S1, its middle fit point on the line's start
+    inner.add_constraint("coincident", ["L1.end", "S1.p0"], badge=False)
+    inner.add_constraint("coincident", ["L1.start", "S1.p1"], badge=False)
+    inner.add_constraint("curvature", ["S1", "L1"])
+    editor, _session = make(inner)
+    assert editor.report.ok, editor.report.message
+    editor.delete_coincident("L1.end")
+    held = HELD.replace("Tangent", "Curvature").replace("the line and the spline", "the spline and the line")
+    assert editor.message.endswith(held), editor.message  # after the report's own words, if any
     two, end, _far = spline_and("line")
     make_spline(two, [(10.0, 0.0), (15.0, -3.0), (20.0, -1.0)])  # S2, from the same end
     two.add_constraint("coincident", [end, "S2.p0"], badge=False)
@@ -514,7 +541,7 @@ def test_a_tangent_between_curves_that_never_met_is_not_said_as_a_parting(sketch
     make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])
     editor, _session = make(sketch)
     assert editor.add_constraint(spec_by_type("tangent"), ["L1", "S1"]) is False
-    assert editor.message != PARTED and "share none" in editor.message, editor.message
+    assert editor.message != PARTED and "and none is" in editor.message, editor.message
 
 
 # -- the mutation step's survivors on E22's solver lines (decision 399: the step reaches jjcad/solver) ------------

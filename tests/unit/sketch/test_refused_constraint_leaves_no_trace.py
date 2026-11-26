@@ -43,7 +43,8 @@ from tests.unit.sketch.test_solved_when_solvable import spline_and
 KINDS = ("line", "circle", "arc", "spline")
 ANY_TANGENT = replace(spec_by_type("tangent"), steps=(KINDS, KINDS))  # an add-on's Tangent that takes a spline too
 NO_SHARED_END = (
-    "Tangent cannot be added: this line and this spline can be tangent only at an end they share, and they share none. Join their ends with Coincident first."
+    "Tangent cannot be added: this line and this spline can be tangent only where an end of one is joined to the other, "
+    "and none is. Join their nearest ends with Coincident first."
 )
 
 
@@ -89,6 +90,11 @@ def test_a_batch_whose_second_proposal_the_solver_refuses_takes_the_first_and_th
     kinds = sorted((c.type, tuple(c.refs)) for c in editor.sketch.constraints.values())
     assert kinds == [("horizontal", (a,)), ("parallel", (a, b))], f"the working copy holds a trace of the refused Tangent: {kinds}"
     assert editor.sketch.to_params() == editor.feature.params, "the working copy and the design differ after the batch"
+    # its fix, run as the command it names (what an add-on is given), joins the ends, and the Tangent is then taken
+    (fix,) = [errors.Fix.from_dict(f) for f in error["fixes"]]
+    assert session.execute(fix.command, fix.params).ok
+    again = session.execute("sketch.constraints.apply", {"constraints": [proposals[1]]})
+    assert again.ok and [t["index"] for t in again.value["taken"]] == [0], again.value
 
 
 # -- (a) every refusing path of add_constraint -----------------------------------------------------------------------
@@ -180,6 +186,7 @@ def test_each_refusing_path_of_add_constraint_leaves_the_working_copy_whole(sket
         failing_solve(monkeypatch, 0, SolverError("K9: unreadable"), read_back=True)
     elif isinstance(broken, tuple):
         failing_solve(monkeypatch, broken[1], broken[2], read_back=broken[0] == "read_back")
+    editor.message = "Words shown before"
     whole, kept, report = editor.sketch.to_params(), editor.feature.params, editor.report
     heard: list[str] = []
     editor.subscribe(heard.append)
@@ -190,6 +197,7 @@ def test_each_refusing_path_of_add_constraint_leaves_the_working_copy_whole(sket
         with pytest.raises(answer):
             editor.add_constraint(spec, refs)
         assert "sketch" in heard, f"{path}: the working copy put back was not drawn again: the listeners heard {heard}"
+        assert editor.message == "Words shown before", f"{path}: a fault took the sketch's words: {editor.message!r}"
     assert editor.feature.params is kept or editor.feature.params == kept, f"{path}: the design changed"
     assert editor.sketch.to_params() == whole, (
         f"{path}: the working copy is not as it was: {sorted(editor.sketch.constraints)} against {[c['id'] for c in whole['constraints']]}"
@@ -218,18 +226,67 @@ def test_a_tangent_between_curves_that_share_no_end_is_refused_in_plain_words_wi
     assert editor.add_constraint(ANY_TANGENT, ["L1", "S1"]) is True, editor.message
 
 
-def test_a_tangent_to_a_curve_with_no_end_says_so_and_offers_no_fix(sketch_registry):
+WITH_ELLIPSE = replace(ANY_TANGENT, steps=((*KINDS, "ellipse"), (*KINDS, "ellipse")))
+
+
+def test_a_tangent_to_a_circle_says_to_put_an_end_on_it_and_its_fix_does(sketch_registry):
+    # the solver takes a Tangent where an end of one curve is put on the other (the review's blocker: the refusal said
+    # the circle "has no end" and offered nothing)
     sketch = Sketch()
     sketch.add_circle((0.0, 0.0), 5.0)
     make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])
     editor, _session = make(sketch)
     assert editor.add_constraint(ANY_TANGENT, ["C1", "S1"]) is False
-    assert editor.message == "Tangent cannot be added: this circle and this spline can be tangent only at an end they share, and this circle has no end."
-    assert errors.fixes_of(editor.message) == () and editor.message.error_ids == ("C1", "S1")
-    sketch.add_ellipse((60.0, 0.0), 8.0, 4.0, 0.0)  # E1: a circle and an ellipse, neither with an end
+    assert editor.message == (
+        "Tangent cannot be added: this circle and this spline can be tangent only where an end of one is joined to the other, and none is. "
+        "Put an end of this spline on this circle first."
+    ), editor.message
+    (fix,) = errors.fixes_of(editor.message)
+    assert (fix.command, fix.params) == ("sketch.constraint.coincident", {"refs": ["S1.p0", "C1"]}), fix  # the end nearer the circle
+    coincident = spec_by_type("coincident")
+    assert editor.add_constraint(coincident, coincident.refs_for(editor.sketch, fix.params["refs"])) is True, editor.message
+    assert editor.add_constraint(ANY_TANGENT, ["C1", "S1"]) is True, editor.message
+
+
+def test_an_ellipse_a_closed_spline_and_two_curves_with_no_end_are_said_as_they_are(sketch_registry):
+    sketch = Sketch()
+    sketch.add_circle((0.0, 0.0), 5.0)  # C1
+    make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])  # S1
+    sketch.add_ellipse((60.0, 0.0), 8.0, 4.0, 0.0)  # E1
+    make_spline(sketch, [(0.0, 40.0), (10.0, 50.0), (20.0, 40.0), (10.0, 30.0)], closed=True)  # S2, closed
     editor, _session = make(sketch)
-    assert editor.add_constraint(replace(ANY_TANGENT, steps=((*KINDS, "ellipse"), (*KINDS, "ellipse"))), ["C1", "E1"]) is False
-    assert editor.message == "Tangent cannot be added: this circle and this ellipse can be tangent only at an end they share, and neither has an end."
+    assert editor.add_constraint(WITH_ELLIPSE, ["E1", "S1"]) is False  # the Coincident tool puts no point on an ellipse: no fix
+    assert editor.message == (
+        "Tangent cannot be added: this ellipse and this spline can be tangent only where an end of one is joined to the other, and none is. "
+        "Put an end of this spline on this ellipse first."
+    ), editor.message
+    assert errors.fixes_of(editor.message) == ()
+    assert editor.add_constraint(WITH_ELLIPSE, ["C1", "E1"]) is False
+    assert editor.message == "Tangent cannot be added: this circle and this ellipse can be tangent only where an end of one is joined to the other, and neither has an end."
+    assert editor.add_constraint(ANY_TANGENT, ["C1", "S2"]) is False  # a closed spline's fit point gives no direction (P94)
+    assert editor.message == "Tangent cannot be added: this spline is closed, so it has no end where Tangent can hold it.", editor.message
+    assert errors.fixes_of(editor.message) == () and editor.message.error_ids == ("C1", "S2")
+
+
+@pytest.mark.parametrize("broken", ["a solver fault", "the commit refuses"])
+def test_fix_on_several_items_faulted_or_refused_leaves_the_working_copy_whole(sketch_registry, monkeypatch, broken):
+    # the typed batch reaches Fix on several items as well as add_constraint (the review's major 3)
+    editor, _session = make(lines_and_a_spline())
+    if broken == "a solver fault":
+        failing_solve(monkeypatch, 1, SolverError("Entity L1 was added twice"))
+    else:
+        failing_solve(monkeypatch, 0, SolverError("K9: unreadable"), read_back=True)
+    whole, kept = editor.sketch.to_params(), editor.feature.params
+    heard: list[str] = []
+    editor.subscribe(heard.append)
+    if broken == "a solver fault":
+        with pytest.raises(SolverError):
+            editor.fix_items(["L1", "L2"])
+        assert "sketch" in heard, heard
+    else:
+        assert editor.fix_items(["L1", "L2"]) is False, "a refused commit answered True"
+        assert errors.code_of(editor.message) == "sketch.edit.unsolved" and "message" in heard, (editor.message, heard)
+    assert editor.feature.params == kept and editor.sketch.to_params() == whole, sorted(editor.sketch.constraints)
 
 
 def test_fix_and_unfix_on_several_items_keep_their_own_labels(sketch_registry):

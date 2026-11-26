@@ -1146,13 +1146,14 @@ class SketchEditor:
         they were and is raised again, unless a commit inside kept the change (item E27). A batch reports a coded fault
         as a refusal and goes on (``sketch.constraints.apply``), so a working copy left holding it refused every
         proposal after it."""
-        before, snapshot, kept = self.report, self.sketch.to_params(), self.feature.params
+        before, snapshot, kept, words = self.report, self.sketch.to_params(), self.feature.params, self.message
         try:
             yield snapshot
         except Exception:
-            if self.feature.params is kept:  # nothing reached the design
+            # nothing reached the design (a push refused puts back an equal copy, not the same dict: the review's note)
+            if self.feature.params == kept:
                 self.sketch = Sketch.from_params(snapshot)
-                self.report = before
+                self.report, self.message = before, words
                 self.notify("sketch")
             raise
 
@@ -1223,24 +1224,36 @@ class SketchEditor:
             self.message = error_codes.said(self.message, "sketch.edit.unsolved")
 
     def _no_shared_end(self, label: str, constraint: Constraint, refs: Sequence[str]) -> str:
-        """The refusal of a Tangent or a Curvature between two curves of kinds that are tangent only at an end they share
-        (a spline and a line, an arc or a spline; Confirm row U132), which share none (item E27 (b), S193 (n3)): the
-        two curves named as the user sees them, what to do, and the fix that joins their nearest ends with Coincident
-        when each has an end; said of the working copy put back. The solver's own sentence, its id in it, is never
-        shown."""
+        """The refusal of a Tangent or a Curvature between two curves of kinds that are tangent only where an end of one
+        is joined to the other (a spline and a line, an arc, a circle or a spline; Confirm row U132), where none is
+        (item E27 (b), S193 (n3)): the two curves named as the user sees them, what to do, and the Coincident that does
+        it where the Coincident tool takes it (two ends joined; an end put on a circle); said of the working copy put
+        back. A closed spline has no end a Tangent can hold (backlog row P94). The solver's own sentence, its id in
+        it, is never shown."""
         sketch = self.sketch
         curves = [r for r in constraint.refs if r in sketch.entities]
-        both = describe_entities(sketch, curves, refs)
         ends = {c: [f"{c}.{role}" for role in spec_of(sketch.entities[c]).end_roles_of(sketch.entities[c])] for c in curves}
-        endless = [c for c in curves if not ends[c]]
-        words = f"{label} cannot be added: {both} can be tangent only at an end they share"
-        if endless:  # a circle, an ellipse or a closed spline: joining cannot help
-            none = f"{describe_entities(sketch, endless, refs)} has no end" if len(endless) == 1 else "neither has an end"
-            return error_codes.said(f"{words}, and {none}.", "sketch.constraint.conflict", ids=curves)
+        closed = [c for c in curves if not ends[c] and sketch.entities[c].type in ("spline", "bspline")]
+        conflict = "sketch.constraint.conflict"
+        if closed:
+            name = describe_entities(sketch, closed[:1], refs)
+            return error_codes.said(f"{label} cannot be added: {name} is closed, so it has no end where {label} can hold it.", conflict, ids=curves)
+        words = f"{label} cannot be added: {describe_entities(sketch, curves, refs)} can be tangent only where an end of one is joined to the other"
+        endless = [c for c in curves if not ends[c]]  # a circle or an ellipse
+        if len(endless) == 2:
+            return error_codes.said(f"{words}, and neither has an end.", conflict, ids=curves)
+        if endless:
+            (round_,) = endless
+            (other,) = [c for c in curves if c != round_]
+            samples = spec_of(sketch.entities[round_]).sample(sketch.entities[round_])
+            end = min(ends[other], key=lambda ref: min(math.dist(sketch.point(ref), q) for q in samples))
+            fixes = [Fix("sketch.constraint.coincident", {"refs": [end, round_]}, "put the end on the curve")] if sketch.entities[round_].type == "circle" else []
+            move = f"Put an end of {describe_entities(sketch, [other], refs)} on {describe_entities(sketch, [round_], refs)} first."
+            return error_codes.said(f"{words}, and none is. {move}", conflict, ids=curves, fixes=fixes)
         first, second = curves  # a Tangent's and a Curvature's two curves
         pair = min(((a, b) for a in ends[first] for b in ends[second]), key=lambda ab: math.dist(sketch.point(ab[0]), sketch.point(ab[1])))
         fix = Fix("sketch.constraint.coincident", {"refs": list(pair)}, "join the nearest ends")
-        return error_codes.said(f"{words}, and they share none. Join their ends with Coincident first.", "sketch.constraint.conflict", ids=curves, fixes=[fix])
+        return error_codes.said(f"{words}, and none is. Join their nearest ends with Coincident first.", conflict, ids=curves, fixes=[fix])
 
     def _cannot_add(self, label: str, report: SolveReport, new_id: str, refs: Sequence[str]) -> str:
         """A constraint refused because the sketch would conflict, collapse a curve or not solve with it: the words
@@ -1468,13 +1481,12 @@ class SketchEditor:
         report = self.commit("Delete Coincident")
         # a Tangent or a Curvature between two kinds with no grazing form (a spline's end and a line or an arc) is
         # met only at a point both pass through, so it holds these ends together itself (item E22 (b), Confirm row
-        # U132): said, since the ends show as free and do not come apart. Only one held here: two curves still joined
-        # at another point are tangent there, and these ends part (item E27 (c), S191 (n1))
-        groups = self.sketch.joined_points()
+        # U132): said, since the ends show as free and do not come apart. Only those the solver holds so: two curves
+        # still joined at another point (a joint, a point on the other curve, a Symmetry's apex) are tangent there,
+        # and these ends part (item E27 (c), S191 (n1); the review's major 2)
         holding = [
             c.id for c in self.sketch.constraints.values()
-            if report.ok and c.type in ("tangent", "curvature") and set(c.refs) <= set(joined) and any(self.sketch.entities[r].type in ("spline", "bspline") for r in c.refs)
-            and not self._joined_elsewhere(c.refs, groups)
+            if report.ok and c.id in report.holding and set(c.refs) <= set(joined)
         ]
         if holding:
             words = describe_constraints(self.sketch, holding)
@@ -1483,16 +1495,6 @@ class SketchEditor:
             self.message = report.message = f"{report.message} {still}" if report.message else still
             self.notify("message")
         return ids
-
-    def _joined_elsewhere(self, curves: Sequence[str], groups: dict[str, int]) -> bool:
-        """Whether two curves (a Tangent's or a Curvature's two) are still joined at a point of each, their centres
-        aside (``groups``: the sketch's ``joined_points``)."""
-        a, b = curves
-
-        def points(curve: str) -> set[int]:
-            return {group for ref, group in groups.items() if self.sketch.entity_of(ref) == curve and not ref.endswith(".center")}
-
-        return bool(points(a) & points(b))
 
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
     # -- dimensions (reference 10.1 to 10.4, chunk 3 item 4) ----------------------------------

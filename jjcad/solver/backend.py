@@ -158,6 +158,9 @@ class SolveResult:
     # the arcs among ``degenerate`` whose two ends met with a radius and a sweep: closed into a full circle, not
     # collapsed to nothing (item E27, S190 (2))
     closed: list[str] = field(default_factory=list)
+    # the Tangents and Curvatures that hold two touching points together, no joint between their curves (item E22 (b),
+    # Confirm row U132): what Delete Coincident names as still holding the ends it took apart (item E27 (c))
+    holding: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:

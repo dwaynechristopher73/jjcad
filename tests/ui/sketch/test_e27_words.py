@@ -82,8 +82,9 @@ def test_the_sentence_of_a_coincident_that_would_close_an_arc_is_on_the_status_b
     settle(qtbot, canvas, 3)
     end = editor(session).sketch.point("A1.end")
     click(qtbot, canvas, at(canvas, session, *AWAY))
-    empty = lit(message_area(window))
     toolbar_run(qtbot, window, "sketch.constraint.coincident", "sketch")
+    settle(qtbot, canvas, 3)
+    empty = lit(message_area(window))  # the bar as the Coincident tool shows it (the review's note: the tool's own prompt)
     click(qtbot, canvas, at(canvas, session, *end))  # the arc's end, 10 mm short of its start
     click(qtbot, canvas, at(canvas, session, 20.0, 0.0))  # the joint: the line's start is moved onto the arc's end
     settle(qtbot, canvas, 3)
