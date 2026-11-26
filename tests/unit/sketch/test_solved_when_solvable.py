@@ -441,6 +441,20 @@ def test_delete_coincident_names_no_tangent_held_at_another_touching_pair_of_the
     editor.delete_coincident("L1.end")
     assert editor.report.ok and "K4" in editor.report.holding, (editor.report.message, editor.report.holding)  # held, but there
     assert "stay together" not in editor.message, f"a Tangent held at another pair of the same curves was named: {editor.message!r}"
+    # a spline looping back to the joint: after the delete the Tangent holds the line's end to the spline's start, which
+    # lies there unjoined, so the line's end and the spline's last fit point, the two parted, can part
+    loop = Sketch()
+    loop.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    make_spline(loop, [(10.0, 0.0), (15.0, 5.0), (5.0, 5.0), (10.0, 0.0)])  # S1, its start and its end on the line's end
+    loop.add_constraint("coincident", ["L1.end", "S1.p3"], badge=False)
+    loop.add_constraint("fix", ["L1"])
+    loop.add_constraint("fix", ["S1.p0"])  # so the spline's start stays on the joint
+    loop.add_constraint("tangent", ["S1", "L1"])
+    editor, _session = make(loop)
+    assert editor.report.ok, editor.report.message
+    editor.delete_coincident("L1.end")
+    assert editor.report.ok and editor.report.holding.get("K4") == ("S1.p0", "L1.end"), (editor.report.message, editor.report.holding)
+    assert "stay together" not in editor.message, f"a Tangent held at the spline's start was named for its end: {editor.message!r}"
 
 
 def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch, caplog):

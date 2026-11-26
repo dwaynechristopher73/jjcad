@@ -246,6 +246,12 @@ def test_a_tangent_to_a_circle_says_to_put_an_end_on_it_and_its_fix_does(sketch_
     coincident = spec_by_type("coincident")
     assert editor.add_constraint(coincident, coincident.refs_for(editor.sketch, fix.params["refs"])) is True, editor.message
     assert editor.add_constraint(ANY_TANGENT, ["C1", "S1"]) is True, editor.message
+    inside = Sketch()
+    inside.add_circle((0.0, 0.0), 10.0)
+    make_spline(inside, [(1.0, 0.0), (6.0, 3.0), (11.0, 0.0)])  # its start beside the centre, its end 1 mm outside the circle
+    editor, _session = make(inside)
+    assert editor.add_constraint(ANY_TANGENT, ["C1", "S1"]) is False
+    assert [fix.params["refs"] for fix in errors.fixes_of(editor.message)] == [["S1.p2", "C1"]], "the end nearer the circle, not its centre"
 
 
 def test_an_ellipse_a_closed_spline_and_two_curves_with_no_end_are_said_as_they_are(sketch_registry):
