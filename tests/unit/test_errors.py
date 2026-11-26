@@ -38,7 +38,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
-GENERAL_SITES = 360  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes); 363 since item E6b (the modify tools' refusals and the editor's trim and extend given their own codes); 362 since item E11 (the STEP import's own sentences for a crash and a time limit carry the job's finer codes; 360 since item E22 (the solver's two 'join them at a point first' sites raise through ``ends_apart``, which names their constraint; the solver's general code is still theirs))
+GENERAL_SITES = 362  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review; 380 since item E5a (the missing sketch and the controller's Show Dimensions given finer codes); 363 since item E6b (the modify tools' refusals and the editor's trim and extend given their own codes); 362 since item E11 (the STEP import's own sentences for a crash and a time limit carry the job's finer codes; still 362 with item E22, whose ``ends_apart`` makes the solver's two 'join them at a point first' errors and is counted as the plain raise of the solver's class it is (``GENERAL_MAKERS``))
 UNCODED_SITES = 96  # 97 since item E5f (the viewer's missing view coded needs.view); 96 since item E19 (the session's refusal to save a model opened for viewing is gone: it saves)
 
 
@@ -74,6 +74,9 @@ def error_classes() -> dict[str, tuple[str, str | None]]:
     return found
 
 
+GENERAL_MAKERS = ("ends_apart",)  # helpers that make one of JJ CAD's errors with its class's general code alone (``jjcad.solver.backend``)
+
+
 def raise_sites() -> dict[str, list[str]]:
     """Every ``raise`` of a call, sorted into ``general`` (one of JJ CAD's classes with no finer code named at the
     site: a plain raise, ``coded`` with the class's own code, or ``carry``, whose code is its source's and may be a
@@ -94,7 +97,7 @@ def raise_sites() -> dict[str, list[str]]:
                 inner = called(node.exc.args[0]) if node.exc.args else ""
                 code = node.exc.args[1].value if len(node.exc.args) > 1 and isinstance(node.exc.args[1], ast.Constant) else None
                 out["general" if inner in codes and code == codes[inner] else "finer"].append(where)
-            elif name in codes:
+            elif name in codes or name in GENERAL_MAKERS:
                 out["general"].append(where)
             elif name in BUILTIN_ERRORS:
                 out["uncoded"].append(where)

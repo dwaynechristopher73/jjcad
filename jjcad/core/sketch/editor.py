@@ -635,15 +635,16 @@ class SketchEditor:
         return describe_constraints(before, named, picked, self._length) if named else ""
 
     def _ends_apart(self, exc: SolverError) -> str:
-        """The refusal of an edit that parts the ends a Tangent or a Curvature holds touching (item E22 (b), Confirm row
-        U132: two kinds with no grazing form are tangent only at a point both pass through): its reason and its fix,
-        coded. Worded from the design's own sketch, where the constraint stands as it was before the edit."""
+        """The refusal of an edit after which the ends a Tangent or a Curvature holds touching would not meet (item E22
+        (b), Confirm row U132: two kinds with no grazing form are tangent only at a point both pass through; a Move of
+        one curve alone parts them, Close Spline takes the end away): its reason and its fix, coded. Worded from the
+        design's own sketch, where the constraint stands as it was before the edit."""
         cid = str(apart_of(exc))
         kept = Sketch.from_params(self.feature.params)
-        named = describe_constraints(kept, [cid]) if cid in kept.constraints else "a Tangent constraint"
+        named = describe_constraints(kept, [cid]) if cid in kept.constraints else "a constraint"
         words = (
-            f"{named[0].upper()}{named[1:]} holds only where their two ends meet, and this edit would part them, so nothing "
-            "changed. Move the two curves together, or delete the constraint first."
+            f"{named[0].upper()}{named[1:]} needs the two curves' ends to meet, and they would not after this edit, so nothing "
+            "changed. Delete the constraint first, or move the two curves together."
         )
         return error_codes.said(words, "sketch.edit.unsolved", ids=[cid], fixes=[Fix("edit.delete", {"items": [cid]}, "delete the constraint")])
 
@@ -1132,7 +1133,21 @@ class SketchEditor:
             spec.prepare(sketch, refs)
         badge = not (type_name == "coincident" and all(sketch.is_point_ref(r) for r in refs))
         constraint = sketch.add_constraint(type_name, refs, badge=badge)
-        report = solve_sketch(sketch)
+        try:
+            report = solve_sketch(sketch)
+        except SolverError as exc:
+            # the constraint's own move (Coincident's and Equal's second pick, a Midpoint's point, a Concentric arc)
+            # parted the ends a Tangent already there holds touching; a new Tangent between curves that never met is
+            # not that, and keeps the solver's own refusal (item E22's review, round 2)
+            if apart_of(exc) in (None, constraint.id):
+                raise
+            words = self._ends_apart(exc)
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = self._word(solve_sketch(self.sketch))
+            self.message = words
+            self.notify("sketch")
+            self.notify("message")
+            return False
         label = horizontal_vertical_names(type_name) if spec.type == "horizontal_vertical" else spec.label
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)

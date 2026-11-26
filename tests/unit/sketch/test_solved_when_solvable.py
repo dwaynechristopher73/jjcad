@@ -6,8 +6,9 @@ same start, a result taken only on ``Success`` with every equation met (S118 (a)
 touch, a dimension pulling the touching end straight out along the radius).
 
 (b) No edit the editor accepts leaves a sketch its own read-back refuses (S118 (b), Confirm row U132): a Tangent
-or a Curvature at a spline's end that only touches a line or an arc holds the touch itself, so no edit parts the
-ends while it stands, and a read-back that raises is a refusal, never an exception."""
+or a Curvature at a spline's end that only touches a line or an arc holds the touch itself; an edit that rewrites one
+of the two curves before the solver reads them (Move, Rotate, Scale, a constraint that moves its second pick) is
+refused with its reason and its fix, and a read-back that raises is a refusal, never an exception."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import pytest
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core import errors
+from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.move import MoveSpec
 from jjcad.core.sketch.solve import solve_sketch
@@ -217,6 +219,12 @@ def test_what_a_failed_solve_costs_with_its_second_tries(n, monkeypatch):
     assert after <= 4.0 * before + 0.010, line
 
 
+PARTED = (
+    "The Tangent constraint between the line and the spline needs the two curves' ends to meet, and they would not after this "
+    "edit, so nothing changed. Delete the constraint first, or move the two curves together."
+)
+
+
 # -- (b) a spline's end that only touches -------------------------------------------------------------------------
 def spline_and(other: str, constraint: str = "tangent") -> tuple[Sketch, str, str]:
     """A line or an arc whose end is joined to a spline's first fit point, with a Tangent or a Curvature there.
@@ -394,10 +402,7 @@ def test_moving_one_curve_of_a_touching_tangent_alone_is_refused_with_its_reason
     else:
         done = editor.move([moved], MoveSpec("translate", dx=5.0, dy=3.0) if how == "translate" else MoveSpec("rotate", angle=0.3))
     assert done is False, f"{how} of {moved} alone was accepted"
-    assert editor.message == (
-        "The Tangent constraint between the line and the spline holds only where their two ends meet, and this edit would part "
-        "them, so nothing changed. Move the two curves together, or delete the constraint first."
-    )
+    assert editor.message == (PARTED)
     assert errors.code_of(editor.message) == "sketch.edit.unsolved"
     assert [(fix.command, fix.params) for fix in errors.fixes_of(editor.message)] == [("edit.delete", {"items": ["K2"]})]
     assert editor.feature.params == kept and editor.sketch.to_params() == kept, "nothing changed"
@@ -411,7 +416,7 @@ def test_a_direct_edit_that_parts_a_touching_tangents_ends_is_refused_at_the_com
     kept = dict(editor.feature.params)
     editor.sketch.entities["L1"].set_point("end", 8.0, 2.0)  # as a tool that writes a point and commits does
     report = editor.commit("Edit")
-    assert report.status == "failed" and "would part them" in report.message, report.message
+    assert report.status == "failed" and report.message == PARTED, report.message
     assert errors.code_of(editor.message) == "sketch.edit.unsolved"
     assert editor.feature.params == kept and editor.sketch.to_params() == kept
 
@@ -444,3 +449,36 @@ def test_a_failed_solve_with_an_offset_link_makes_no_second_try(sketch_registry,
     report = solve_sketch(Sketch.from_params(params), write=False)
     assert report.status == "failed"
     assert set(seen) == {"dogleg"}, f"a sketch with an offset link was tried again with {seen}"
+
+
+@pytest.mark.parametrize("kind", ["equal", "coincident"])
+def test_a_constraint_whose_own_move_parts_a_touching_tangents_ends_is_refused_with_its_reason_and_its_fix(sketch_registry, kind):
+    # Equal sets its second pick's length and Coincident moves its second pick onto the first before the solve, so the
+    # ends a Tangent holds touching were apart when the solver read them: the solver's own sentence, its id in it and
+    # no fix, reached the user (E22's review, round 2)
+    sketch, end, _far = spline_and("line")
+    sketch.add_line((0.0, 20.0), (4.0, 20.0))  # L2, shorter than L1 and away from it
+    editor, _session = make(sketch)
+    editor.delete_coincident(end)
+    kept = dict(editor.feature.params)
+    refs = ["L2", "L1"] if kind == "equal" else ["L2.end", end]
+    assert editor.add_constraint(spec_by_type(kind), refs) is False, f"{kind} was added"
+    assert editor.message == PARTED.replace("the line", "the first line")  # two lines in this sketch
+    assert errors.code_of(editor.message) == "sketch.edit.unsolved"
+    assert [(fix.command, fix.params) for fix in errors.fixes_of(editor.message)] == [("edit.delete", {"items": ["K2"]})]
+    assert editor.feature.params == kept and editor.sketch.to_params() == kept, "nothing changed"
+    from jjcad.plugins.sketch.constraint_ops import _refused
+
+    typed = _refused(editor, "Equal")  # the typed operation's error keeps the constraint at fault and the fix
+    assert errors.code_of(typed) == "sketch.edit.unsolved" and typed.error_ids == ("K2",)
+    assert [fix.command for fix in typed.error_fixes] == ["edit.delete"]
+
+
+def test_a_tangent_between_curves_that_never_met_keeps_the_solvers_own_refusal(sketch_registry):
+    # not this case: nothing was parted, the two were never joined; the constraint tool says what the solver says
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])
+    editor, _session = make(sketch)
+    with pytest.raises(SolverError, match="join them at a point first"):
+        editor.add_constraint(spec_by_type("tangent"), ["L1", "S1"])
