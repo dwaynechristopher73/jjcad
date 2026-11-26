@@ -141,6 +141,15 @@ class PlaneGCSBackend:
         self.constant_entities: list[str] = []
         self._constants_held = False
         self._last_dof: int = 0
+        self._diagnosis_s = 0.0  # the last diagnosis's own time: the probe starts none it cannot finish (item E14)
+        self._moved_at_load = False  # a loader wrote geometry before any solve (a sweep's end, a Symmetry's turn): not ``settled``
+
+    def _diagnose(self):
+        """PlaneGCS's diagnosis, its time kept (``_diagnosis_s``)."""
+        t0 = time.perf_counter()
+        out = self._sketch.diagnose()
+        self._diagnosis_s = time.perf_counter() - t0
+        return out
 
     # -- entities -------------------------------------------------------------
     def _new_point(self, ref: str, x: float, y: float) -> int:
@@ -1022,6 +1031,7 @@ class PlaneGCSBackend:
         value = -float(value) if value is not None and a1 < a0 else value  # an arc turning right holds its end clockwise
         param = self._value_param(cid, value, driving)
         if driving and value is not None:
+            self._moved_at_load = self._moved_at_load or abs(a0 + float(value) - a1) > 1e-12
             a1 = a0 + float(value)
             self._sketch.set_param(self._params[refs[0]][4], a1)
             self.set_point(f"{refs[0]}.end", cx + radius * math.cos(a1), cy + radius * math.sin(a1))
@@ -1331,6 +1341,7 @@ class PlaneGCSBackend:
         turns = round((sweep_a - sweep_b) / (2 * math.pi))
         if turns:
             s.set_param(pb[4], float(s.get_param(pb[4])) + turns * 2 * math.pi)
+            self._moved_at_load = True
         sweep = s.add_param(sweep_a)
         self._internal_params.append(sweep)
         return [
@@ -1756,7 +1767,7 @@ class PlaneGCSBackend:
         self._realise_curvatures()
         self._hold_fixed_as_constants()
         t0 = time.perf_counter()
-        diag = self._sketch.diagnose()
+        diag = self._diagnose()
         self._last_dof = int(diag.dof)
         result = SolveResult(
             status="failed" if diag.conflicting else "ok",
@@ -1767,6 +1778,37 @@ class PlaneGCSBackend:
         )
         result.seconds = time.perf_counter() - t0
         return result
+
+    def settled(self) -> bool:
+        """Whether every equation is met where the parameters stand, nothing solved (item E14: the value-only path
+        solves and diagnoses only the pieces a change moved off their solution). The fixed geometry is held as constants
+        first, as a solve holds it: PlaneGCS reads each equation's error by a pass over its whole list, so 24,000 of an
+        8,000-segment import's equations read where they stand took 2.0 s against 1.1 s held (the holding itself clears
+        one equation at a time, the same pass each: E14's report). A backend whose loading wrote geometry (a sweep's
+        new end, an arc put whole turns round for a Symmetry) is not settled: what it holds is not what the sketch holds."""
+        if self._moved_at_load:
+            return False
+        self._realise_tangents()
+        self._realise_curvatures()
+        self._hold_fixed_as_constants()
+        return self.worst_residual() <= RESIDUAL_TOLERANCE
+
+    def direction_fixed(self, line_id: str) -> bool:
+        """Whether a line's direction is determined at the current parameters (item E14: a pattern's copies placed along
+        a picked line follow the line's angle alone, not its place). A helper angle tied to the line's two points adds
+        one unknown and one equation; held, it lowers the dof only when the angle could still turn. The helper stays
+        held and its equation goes, so the system is as it was."""
+        s = self._sketch
+        (x0, y0), (x1, y1) = self.point(f"{line_id}.start"), self.point(f"{line_id}.end")
+        phi = s.add_param(math.atan2(y1 - y0, x1 - x0))
+        tag = s.p2p_angle(self._point_id(f"{line_id}.start"), self._point_id(f"{line_id}.end"), phi)
+        try:
+            free = int(s.diagnose().dof)
+            s.solver.set_param_fixed(phi, True)
+            return int(s.diagnose().dof) == free
+        finally:
+            s.solver.set_param_fixed(phi, True)
+            s.clear_by_tag(tag)
 
     def _seat_slots(self) -> None:
         """Before the first solve, put each curved slot's outer, inner and cap
@@ -1816,7 +1858,7 @@ class PlaneGCSBackend:
         t0 = time.perf_counter()
         second = algorithm != "dogleg"
         if diagnose and not second:
-            diag = self._sketch.diagnose()
+            diag = self._diagnose()
             self._last_dof = int(diag.dof)
             conflicting, redundant, partial = self._ids(diag.conflicting), self._ids(diag.redundant), self._ids(diag.partially_redundant)
         else:
@@ -1846,7 +1888,7 @@ class PlaneGCSBackend:
             # the same equations when read back (seed 189094 of the random-order run, S190, S196).
             met = status == planegcs.SolveStatus.Success and self.worst_residual() <= RESIDUAL_TOLERANCE
             if met and diagnose:
-                after = self._sketch.diagnose()
+                after = self._diagnose()
                 met = not after.conflicting
                 if met:
                     self._last_dof = int(after.dof)
@@ -1865,7 +1907,7 @@ class PlaneGCSBackend:
             # solve, "collinear twice" or "parallel on two horizontal lines" count as independent
             # equations (chunk 2 spike). A failed solve is re-diagnosed where it stopped, which
             # can name the conflicting set the first pass could not.
-            after = after if after is not None else self._sketch.diagnose()
+            after = after if after is not None else self._diagnose()
             if result.status == "ok":
                 self._last_dof = int(after.dof)
                 result.dof = self._last_dof
@@ -1999,14 +2041,16 @@ class PlaneGCSBackend:
             for p in params:
                 solver.set_param_fixed(p, True)
             try:
-                return self._sketch.diagnose().dof < dof
+                return self._diagnose().dof < dof
             finally:
                 for p in params:
                     solver.set_param_fixed(p, False)
 
         def probe(refs: list[str]) -> None:
             nonlocal complete
-            if time.perf_counter() > deadline:
+            # PlaneGCS cannot be stopped inside a diagnosis, so none is started that the last one's time says would end
+            # past the budget (item E14: one diagnosis of a 10 x 10 pattern's ties ran the probe to 475 ms of its 50)
+            if time.perf_counter() + self._diagnosis_s > deadline:
                 complete = False
                 for ref in refs:
                     out[ref] = False

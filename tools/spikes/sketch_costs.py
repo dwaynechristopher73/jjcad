@@ -1,0 +1,318 @@
+"""Item E14's spike (Phase 2.5, session PP37, 2026-11-26): the sketch's costs, measured on this PC before any change.
+
+Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <part> [...]``, parts:
+
+  pattern   a 10 x 10 pattern of a four-line rectangle on a constrained seed: ``solve_sketch`` whole, its parts (the
+            diagnosis before, the solve, the diagnosis after, the probe), and the seed's piece solved alone with the
+            copies placed from it (the path E14's SPEC names: a copy has no freedom of its own)
+  outline   a free outline (lines and semicircles end to end, nothing fixed) of 50 to 2,000 segments: one diagnosis's
+            time against its equation count, to find the count above which a diagnosis passes its bound
+  typed     one typed step (``sketch.line`` through ``Session.execute``) at 50, 100, 200 and 400 lines, with its parts
+            from a profile at 400 (decision 349)
+  param     a parameter change on the n-segment chain (``SetParameterExpression``) at 50, 100, 200 and 400 (decision 350)
+  import    a dimension edit beside an 8,000-segment import, and ``Document.check`` on it (decision 372)
+  drag      a drag whose moves fail to solve, at 400 lines, with and without the second tries (decision 400)
+
+Each figure is the faster of two timings (decision 168), the slower printed beside it."""
+
+from __future__ import annotations
+
+import cProfile
+import io
+import pstats
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from jjcad.core.sketch import Sketch  # noqa: E402
+from jjcad.core.sketch.solve import build_backend, solve_sketch  # noqa: E402
+
+
+def faster(fn, times: int = 2):
+    out = []
+    value = None
+    for _ in range(times):
+        t0 = time.perf_counter()
+        value = fn()
+        out.append(time.perf_counter() - t0)
+    return min(out), max(out), value
+
+
+def ms(x: float) -> str:
+    return f"{x * 1000:.1f} ms"
+
+
+def profile_top(fn, n: int = 18) -> str:
+    prof = cProfile.Profile()
+    prof.enable()
+    fn()
+    prof.disable()
+    buf = io.StringIO()
+    pstats.Stats(prof, stream=buf).sort_stats("cumulative").print_stats(n)
+    return buf.getvalue()
+
+
+# -- the pattern -----------------------------------------------------------------------------------------------------
+
+
+def constrained_rectangle_pattern(q1: int = 10, q2: int = 10) -> Sketch:
+    from jjcad.core.sketch.pattern import default_params, pattern_entities
+    from tests.unit.sketch.conftest import rectangle
+
+    s = Sketch()
+    a, b, _c, _d = rectangle(s, 0.0, 0.0, 10.0, 6.0)
+    s.add_constraint("coincident", [f"{a.id}.start", "origin"])
+    s.add_dimension("distance", [f"{a.id}.start", f"{a.id}.end"], 10.0)
+    s.add_dimension("distance", [f"{b.id}.start", f"{b.id}.end"], 6.0)
+    p = default_params("rectangular")
+    p["distance_type"] = "spacing"
+    p["direction1"].update(quantity=q1, distance=15.0)
+    p["direction2"].update(quantity=q2, distance=10.0)
+    import jjcad.core.sketch.pattern as pattern_module
+
+    cap = pattern_module.MAX_COPIED_POINTS
+    pattern_module.MAX_COPIED_POINTS = 10**9  # the spike measures past the cap too
+    try:
+        pattern_entities(s, "rectangular", [a.id, b.id, _c.id, _d.id], p)
+    finally:
+        pattern_module.MAX_COPIED_POINTS = cap
+    return s
+
+
+def seed_alone(s: Sketch) -> tuple[Sketch, list]:
+    """The sketch without the pattern's copies, their joints and the pattern constraint: the seed's own system."""
+    from jjcad.core.sketch.pattern import members
+
+    out = Sketch.from_params(s.to_params())
+    placed = []
+    for constraint in [c for c in out.constraints.values() if c.type == "pattern"]:
+        seeds, copies, _extras = members(constraint)
+        gone = {c for _i, ids in copies for c in ids}
+        for cid in [k for k, c in out.constraints.items() if any(out.entity_of(r) in gone for r in c.refs if r != "origin")]:
+            del out.constraints[cid]
+        for eid in gone:
+            del out.entities[eid]
+        placed.append((constraint, seeds, copies))
+    return out, placed
+
+
+def part_pattern() -> None:
+    for q in (5, 10, 15, 20):
+        s = constrained_rectangle_pattern(q, q)
+        copies = q * q - 1
+        best, slow, report = faster(lambda: solve_sketch(Sketch.from_params(s.to_params())))
+        free = sum(1 for eid, ok in report.constrained.items() if not ok)
+        print(
+            f"{q} x {q} ({copies} copies, {len(s.entities)} lines): solve_sketch {ms(best)} (the slower {ms(slow)}); "
+            f"status {report.status}, dof {report.dof}, redundant {len(report.redundant)}, probe {ms(report.probe_seconds)}, "
+            f"probe complete {report.probe_complete}, {free} entities coloured free"
+        )
+        backend = build_backend(Sketch.from_params(s.to_params()))
+        t0 = time.perf_counter()
+        d0 = backend.diagnose()
+        t_diag = time.perf_counter() - t0
+        eqs = sum(len(t) for t in backend._tags.values()) + len(backend._internal_tags)  # noqa: SLF001
+        print(f"   one diagnosis of the whole system: {ms(t_diag)}, dof {d0.dof}, {eqs} equations")
+        alone, _placed = seed_alone(s)
+        best2, slow2, report2 = faster(lambda: solve_sketch(Sketch.from_params(alone.to_params())))
+        print(
+            f"   the seed alone ({len(alone.entities)} lines): solve_sketch {ms(best2)} (the slower {ms(slow2)}), dof {report2.dof}, "
+            f"constrained {all(report2.constrained.values())}"
+        )
+
+
+# -- the free outline ------------------------------------------------------------------------------------------------
+
+
+def part_outline(sizes=(50, 100, 200, 400, 600, 800, 1000, 1200)) -> None:
+    from tests.unit.sketch.test_pieces import outline
+
+    for n in sizes:
+        s = Sketch()
+        outline(s, n, fixed=False)
+        backend = build_backend(s)
+        backend._realise_tangents()  # noqa: SLF001
+        eqs = sum(len(t) for t in backend._tags.values()) + len(backend._internal_tags)  # noqa: SLF001
+        params = sum(len(p) for p in backend._params.values())  # noqa: SLF001
+        t0 = time.perf_counter()
+        d = backend.diagnose()
+        one = time.perf_counter() - t0
+        line = f"free outline of {n} segments: {eqs} equations, {params} entity params; one diagnosis {ms(one)} (dof {d.dof})"
+        if n <= 400:
+            best, slow, report = faster(lambda: solve_sketch(Sketch.from_params(s.to_params())))
+            line += f"; solve_sketch {ms(best)} (the slower {ms(slow)})"
+        print(line, flush=True)
+
+
+# -- a typed step ----------------------------------------------------------------------------------------------------
+
+
+def headless_session():
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    session = Session(registry)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    return session
+
+
+def zigzag_step(session, k: int):
+    x = 10.0 * k
+    return session.execute("sketch.line", {"points": [{"at": [x, 0.0]}, {"at": [x + 10.0, 5.0 if k % 2 == 0 else -5.0]}]})
+
+
+def part_typed() -> None:
+    session = headless_session()
+    k = 0
+    for size in (50, 100, 200, 400):
+        while k < size - 1:
+            assert zigzag_step(session, k).ok
+            k += 1
+        times = []
+        for _ in range(2):  # the step at this size, undone between
+            t0 = time.perf_counter()
+            assert zigzag_step(session, k).ok
+            times.append(time.perf_counter() - t0)
+            session.undo.undo()
+        print(f"typed step (sketch.line) at {size} lines, no window: {ms(min(times))} (the slower {ms(max(times))})", flush=True)
+    print(profile_top(lambda: zigzag_step(session, k), 25))
+
+
+# -- a parameter change ----------------------------------------------------------------------------------------------
+
+
+def part_param() -> None:
+    from jjcad.core.commands import SetParameterExpression
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from tests.unit.sketch.test_dimensions import chain_document
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    for n in (50, 100, 200, 400):
+        doc, undo = chain_document(registry, n)
+        times = []
+        for attempt in range(2):
+            t0 = time.perf_counter()
+            undo.push(SetParameterExpression(doc, "seg", "10.1"))
+            times.append(time.perf_counter() - t0)
+            undo.undo()
+        print(f"parameter change on the {n}-segment chain: {ms(min(times))} (the slower {ms(max(times))})", flush=True)
+        if n == 400:
+            print(profile_top(lambda: undo.push(SetParameterExpression(doc, "seg", "10.2")), 22))
+
+
+# -- the 8,000-segment import ----------------------------------------------------------------------------------------
+
+
+def part_import() -> None:
+    from tests.unit.sketch.test_pieces import outline
+
+    s = Sketch()
+    outline(s, 8000)
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [f"{line.id}.start"])
+    s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d1")
+    best, slow, first = faster(lambda: solve_sketch(Sketch.from_params(s.to_params())))
+    print(f"8,000-segment import plus a dimensioned line: the full solve {ms(best)} (the slower {ms(slow)}), {first.status}, dof {first.dof}", flush=True)
+    assert solve_sketch(s).ok
+    params = s.to_params()
+
+    def edit(keep: bool):
+        trial = Sketch.from_params(params)
+        trial.dimensions["d1"].value = 11.0
+        return solve_sketch(trial, previous=first, keep_sides=keep)
+
+    for keep in (False, True):
+        best, slow, report = faster(lambda: edit(keep))
+        print(f"   the dimension edit (value-only path, keep_sides {keep}): {ms(best)} (the slower {ms(slow)}), {report.status}", flush=True)
+    print(profile_top(lambda: edit(True), 22))
+
+
+def part_check() -> None:
+    from jjcad.core.commands import AddFeature, UndoStack
+    from jjcad.core.document import Document
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from tests.unit.sketch.test_pieces import outline
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    s = Sketch()
+    outline(s, 8000)
+    doc = Document()
+    undo = UndoStack()
+    undo.push(AddFeature(doc, registry.feature_type("Sketch")("Sketch1", s.to_params())))
+    best, slow, problems = faster(lambda: doc.check())
+    print(f"Document.check on an 8,000-segment import: {ms(best)} (the slower {ms(slow)}), {len(problems)} problems", flush=True)
+    from jjcad.core.sketch.check import problems as sketch_problems
+
+    best, slow, _found = faster(lambda: sketch_problems(doc.sketches["Sketch1"].sketch))
+    print(f"   Sketch.check alone: {ms(best)} (the slower {ms(slow)})", flush=True)
+
+
+# -- the drag --------------------------------------------------------------------------------------------------------
+
+
+def part_drag() -> None:
+    from jjcad.core.sketch import drag as drag_module
+    from jjcad.solver import planegcs_backend
+
+    s = Sketch()
+    x, prev = 0.0, None
+    for i in range(400):
+        line = s.add_line((x, 0.0), (x + 10.0, 0.0))
+        if prev is None:
+            s.add_constraint("fix", [f"{line.id}.start"])
+        else:
+            s.add_constraint("coincident", [f"{prev.id}.end", f"{line.id}.start"], badge=False)
+        s.add_constraint("horizontal", [line.id])
+        s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0)
+        prev, x = line, x + 10.0
+    assert solve_sketch(s).fully_constrained
+    tries = planegcs_backend.SECOND_TRIES
+    for label, second in (("with the second tries", tries), ("without them", ())):
+        planegcs_backend.SECOND_TRIES = second
+        try:
+            frames = []
+            for _ in range(2):
+                drag = drag_module.DragSession(s, "L200.end", s.point("L200.end"))
+                t = []
+                for k in range(10):  # the point is held by its dimension and its chain: every pinned move fails
+                    t0 = time.perf_counter()
+                    drag.move_to((2000.0 + k, 30.0 + k))
+                    t.append(time.perf_counter() - t0)
+                frames.append(min(t))
+                assert drag.fallbacks == 10 and drag.last_status == "ok", (drag.fallbacks, drag.last_status)
+            print(
+                f"drag of a held point at 400 lines, {label}: a frame {ms(min(frames))} (the slower {ms(max(frames))}), "
+                f"every move's pinned solve failed and the plain solve took it back",
+                flush=True,
+            )
+            best, slow, report = faster(lambda: solve_sketch(Sketch.from_params(s.to_params())))
+            print(f"   the release's full solve {ms(best)} (the slower {ms(slow)})", flush=True)
+        finally:
+            planegcs_backend.SECOND_TRIES = tries
+
+
+PARTS = {
+    "pattern": part_pattern,
+    "outline": part_outline,
+    "typed": part_typed,
+    "param": part_param,
+    "import": part_import,
+    "check": part_check,
+    "drag": part_drag,
+}
+
+if __name__ == "__main__":
+    for name in sys.argv[1:] or list(PARTS):
+        print(f"== {name} ==", flush=True)
+        PARTS[name]()

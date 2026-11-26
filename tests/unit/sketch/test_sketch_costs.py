@@ -1,0 +1,199 @@
+"""Item E14: the sketch's costs. The probe starts no diagnosis its budget cannot finish (PlaneGCS cannot be stopped
+inside one); the value-only path (a dimension's or a parameter's edit, a commit's params read back) solves and
+diagnoses only the pieces a change moved (decisions 350 and 372), reading as a fresh solve on every case, and a
+dimension edit beside an 8,000-segment import no longer solves and diagnoses the import with it (15.4 s before)."""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch.solve import solve_sketch
+from jjcad.solver.backend import create_backend
+from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_pieces import outline
+from tests.unit.sketch.test_solver_cases import _chain
+
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
+
+
+def record(line: str) -> None:
+    print(line)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+# -- the probe's budget --------------------------------------------------------------------------------------------
+
+
+def test_the_probe_starts_no_diagnosis_its_budget_cannot_finish():
+    """A chain of 400 free lines from a fixed point, whose one diagnosis (about 40 ms on this PC) is several times a
+    5 ms budget: the probe gives up at once, coloured as it was when one diagnosis overran it (every line free), and
+    says so; before, it started one and ran to that diagnosis's end. The faster of two probes judged (decision 168)."""
+    budget = 0.005
+    seconds, results = [], []
+    for _ in range(2):
+        backend = create_backend()
+        _chain(backend, 400)
+        result = backend.solve(probe=True, probe_budget_s=budget)
+        seconds.append(result.probe_seconds)
+        results.append(result)
+    result = results[0]
+    record(f"probe of a 400-line free chain, budget 5 ms: {min(seconds) * 1000:.2f} ms, the faster of 2 (the slower {max(seconds) * 1000:.2f} ms)")
+    assert result.ok and result.probe_complete is False
+    assert not any(result.constrained[f"L{i}"] for i in range(1, 401))
+    assert min(seconds) < budget
+
+
+# -- the value-only path, piece by piece ---------------------------------------------------------------------------
+
+
+def triangle(s: Sketch, x: float, a: float, b: float, c: float) -> None:
+    """A free triangle with its three sides dimensioned (a, b, c; dof 3, a rigid move)."""
+    import math
+
+    angle = math.acos((a * a + c * c - b * b) / (2 * a * c))
+    p, q, r = (x, 0.0), (x + a, 0.0), (x + c * math.cos(angle), c * math.sin(angle))
+    l1, l2, l3 = s.add_line(p, q), s.add_line(q, r), s.add_line(r, p)
+    for one, two in ((l1, l2), (l2, l3), (l3, l1)):
+        s.add_constraint("coincident", [f"{one.id}.end", f"{two.id}.start"], badge=False)
+    for line, value in ((l1, a), (l2, b), (l3, c)):
+        s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], value)
+
+
+def pieces_sketch() -> Sketch:
+    """Four pieces: a dimensioned rectangle on the origin, a free circle, a free triangle with its sides dimensioned, and
+    a horizontal line with a length."""
+    s = Sketch()
+    a, b, _c, _d = rectangle(s, 0.0, 0.0, 20.0, 10.0)
+    s.add_constraint("coincident", [f"{a.id}.start", "origin"])
+    s.add_dimension("distance", [f"{a.id}.start", f"{a.id}.end"], 20.0, dimension_id="w")
+    s.add_dimension("distance", [f"{b.id}.start", f"{b.id}.end"], 10.0, dimension_id="h")
+    s.add_circle((60.0, 0.0), 5.0)
+    triangle(s, 100.0, 30.0, 40.0, 50.0)
+    line = s.add_line((0.0, -40.0), (25.0, -40.0))
+    s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 25.0, dimension_id="len")
+    arc = s.add_arc((150.0, -40.0), 10.0, 0.0, 1.0)
+    s.add_dimension("sweep", [arc.id], 1.0, dimension_id="sweep")
+    return s
+
+
+def nth(s: Sketch, index: int) -> str:
+    """The id of the ``index``-th dimension (the triangle's three come after w and h)."""
+    return list(s.dimensions)[index]
+
+
+EDITS = {
+    "the rectangle's width": lambda s: {"w": 32.5},
+    "the rectangle's width and the line's length": lambda s: {"w": 12.0, "len": 7.5},
+    "one side of the triangle": lambda s: {nth(s, 2): 35.0},
+    "the triangle driven straight (its freedoms change)": lambda s: {nth(s, 4): 70.0},
+    "an arc's sweep (its loader writes the new end before any solve)": lambda s: {"sweep": 2.0},
+    "nothing changed (a commit's params read back)": lambda s: {},
+}
+
+
+def state(report) -> tuple:
+    return report.status, report.dof, sorted(report.redundant), report.constrained
+
+
+@pytest.mark.parametrize("edit", list(EDITS))
+def test_the_value_only_path_reads_as_a_fresh_solve_of_the_same_params(edit):
+    """Decision 350's soundness: after a value change the value-only path's report (status, freedoms, redundancy,
+    colours) and geometry are a fresh full solve's of the same params, whether one piece moved, two, none, or a value
+    took a piece where its freedoms change (it then falls back to the full solve)."""
+    s = pieces_sketch()
+    first = solve_sketch(s)
+    assert first.ok and len(first.piece_dof) == 5, first.piece_dof
+    for dimension_id, value in EDITS[edit](s).items():
+        s.dimensions[dimension_id].value = value
+    edited = solve_sketch(s, previous=first)
+    fresh = Sketch.from_params(s.to_params())
+    again = solve_sketch(fresh)
+    assert state(edited) == state(again), edit
+    mine, theirs = s.to_params()["entities"], fresh.to_params()["entities"]
+    assert len(mine) == len(theirs) and all(_close(e, f) for e, f in zip(mine, theirs)), edit
+
+
+@pytest.mark.parametrize("what", ["freedoms", "redundancy"])
+def test_a_moved_piece_that_reads_otherwise_than_the_last_report_falls_back_to_the_full_solve(what):
+    """The value-only path carries the last report over only while each piece a change moved reads, at its solution,
+    the freedoms and redundancy the last report gave that piece; a last report that gave the moved rectangle one freedom
+    more, or a redundancy it does not have, is not carried: the full solve's report stands."""
+    s = pieces_sketch()
+    first = solve_sketch(s)
+    if what == "freedoms":
+        first.piece_dof["L1"] += 1
+        first.dof += 1
+    else:
+        first.redundant.append("w")
+    s.dimensions["w"].value = 32.5
+    edited = solve_sketch(s, previous=first)
+    again = solve_sketch(Sketch.from_params(s.to_params()))
+    assert state(edited) == state(again) and edited.probe_seconds > 0.0, what
+
+
+def _close(a: dict, b: dict) -> bool:
+    for key, value in a.items():
+        other = b[key]
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if abs(value - other) > 1e-7:
+                return False
+        elif isinstance(value, list):
+            flat_a, flat_b = str(value), str(other)
+            if flat_a != flat_b and not all(abs(x - y) <= 1e-7 for x, y in zip(_numbers(value), _numbers(other))):
+                return False
+        elif value != other:
+            return False
+    return True
+
+
+def _numbers(value):
+    if isinstance(value, (int, float)):
+        yield float(value)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _numbers(item)
+
+
+def test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece():
+    """Decision 372's cost: a dimensioned line beside an 8,000-segment import (fixed, joined, as an import arrives). The
+    edit's value-only solve loaded the whole sketch on one backend and solved and diagnosed the import with the line,
+    15.4 s on this PC against 1.7 s for the full solve; piece by piece the import is only read where it stands. Judged
+    against the full solve of the same sketch measured in the same run (each the faster of two, decision 168)."""
+    s = Sketch()
+    outline(s, 8000)
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [f"{line.id}.start"])
+    s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d1")
+    params = s.to_params()
+    full_times, edit_times = [], []
+    first = None
+    for _ in range(2):
+        trial = Sketch.from_params(params)
+        t0 = time.perf_counter()
+        first = solve_sketch(trial)
+        full_times.append(time.perf_counter() - t0)
+    solved = trial.to_params()
+    for _ in range(2):
+        trial = Sketch.from_params(solved)
+        trial.dimensions["d1"].value = 11.0
+        t0 = time.perf_counter()
+        report = solve_sketch(trial, previous=first)
+        edit_times.append(time.perf_counter() - t0)
+        assert report.ok and report.dof == 0 and trial.entities[line.id].end == pytest.approx((11.0, 0.0))
+    full, edit = min(full_times), min(edit_times)
+    limit = 1.5 * full
+    record(
+        f"dimension edit beside 8000 imported segments: {edit * 1000:.0f} ms, the faster of 2 (the slower {max(edit_times) * 1000:.0f} ms); "
+        f"the full solve {full * 1000:.0f} ms; limit {limit * 1000:.0f} ms (one and a half times the full solve)"
+    )
+    assert edit <= limit

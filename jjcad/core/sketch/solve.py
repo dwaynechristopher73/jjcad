@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
-from typing import Iterable, NamedTuple
+from typing import Any, Iterable, NamedTuple
 
 from jjcad.core.errors import said
 from jjcad.core.sketch.check import REACH, past_reach, reach_words
@@ -59,6 +59,7 @@ class SolveReport:
     reach: str = ""  # failed because a place or a size would lie past the sketch's reach: the words, coded (item E25)
     closed: list[str] = field(default_factory=list)  # the arcs among ``degenerate`` the solution closes into a full circle (item E27)
     holding: dict[str, tuple[str, str]] = field(default_factory=dict)  # each Tangent and Curvature holding two touching points: the points (``SolveResult.holding``)
+    piece_dof: dict[str, int] = field(default_factory=dict)  # each piece's own freedoms, by its first entity: the value-only path's judge (item E14)
 
     @property
     def ok(self) -> bool:
@@ -165,9 +166,197 @@ def pieces(sketch: Sketch) -> list[list[str]]:
     return [piece.entities for piece in _split(sketch)]
 
 
+# -- a pattern's copies placed from their seeds (item E14) -------------------------------------------------------------
+
+PLACE_COPIES = True  # False: every copy solved with its ties (the full form), kept to check the placing against (item E14)
+
+
+class _Placing(NamedTuple):
+    """The patterns whose copies are placed from their seeds after the solve, and what that leaves out of it."""
+
+    patterns: list[Constraint]
+    copies: dict[str, tuple[Constraint, str, Any]]  # a placed copy -> (its pattern, its seed, its instance's index)
+    left_out: frozenset[str]  # the placed patterns and the copies' own joints the seeds' joints imply
+
+
+NO_PLACING = _Placing([], {}, frozenset())
+
+
+def _placing(sketch: Sketch) -> _Placing:
+    """Item E14 (decision 19: a pattern adds no freedom): a copy whose every parameter follows its seed by the pattern's
+    fixed steps has no freedom of its own, so the seed is solved and diagnosed without it and the copy is placed from
+    the solved seed after, taking the seed's colour: a 10 x 10 pattern of a four-line rectangle solves in about a
+    millisecond where its ties took 2.3 s (S115, A22). A pattern is placed so when nothing names its copies but the
+    pattern itself, the joints within a copy's own instance that its seed's joints imply (the full form clears those,
+    ``_clear_pattern_joints``) and driven dimensions (no equation). Anything else on a copy (a constraint, a driving
+    dimension, another pattern, an offset, a joint to its seed or another instance) holds the seed through the ties, so
+    that pattern is solved in the full form, every copy with its ties, as before."""
+    from jjcad.core.sketch.pattern import KINDS, members
+
+    patterns = [c for c in sketch.constraints.values() if c.type == "pattern"]
+    if not PLACE_COPIES or not patterns:
+        return NO_PLACING
+    copy_of: dict[str, tuple[Constraint, str, Any]] = {}
+    held: set[str] = set()  # the patterns solved in the full form
+    for pattern in patterns:
+        seeds, instances, _extras = members(pattern)
+        named = [e for _index, ids in instances for e in ids]
+        if (pattern.params.get("kind") not in KINDS or not seeds or any(len(ids) != len(seeds) for _i, ids in instances)
+                or any(e not in sketch.entities for e in (*seeds, *named))):
+            held.add(pattern.id)  # the backend refuses it in its own words, as before
+        for index, ids in instances:
+            for seed, copy_id in zip(seeds, ids):
+                copy_of[copy_id] = (pattern, seed, index)
+
+    def owner(ref: str) -> str:
+        return ref if ref in sketch.entities else sketch.entity_of(ref)
+
+    def seed_point(ref: str) -> str:
+        _pattern, seed, _index = copy_of[owner(ref)]
+        role = ref.partition(".")[2]
+        return f"{seed}.{role}" if role else seed
+
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+
+    joints: list[Constraint] = []
+    for constraint in sketch.constraints.values():  # the seeds' joint groups: every point joint but a copy's own
+        refs = constraint.refs
+        if constraint.type == "coincident" and len(refs) == 2 and all(sketch.is_point_ref(r) and not sketch.is_origin(r) for r in refs):
+            if all(owner(r) in copy_of for r in refs):
+                joints.append(constraint)
+            else:
+                a, b = find(refs[0]), find(refs[1])
+                if a != b:
+                    parent[a] = b
+    implied: set[str] = set()
+    for joint in joints:
+        (pa, _sa, ia), (pb, _sb, ib) = copy_of[owner(joint.refs[0])], copy_of[owner(joint.refs[1])]
+        sa, sb = seed_point(joint.refs[0]), seed_point(joint.refs[1])
+        if pa is pb and ia == ib and sa != sb and find(sa) == find(sb):
+            implied.add(joint.id)
+        else:
+            held.update((pa.id, pb.id))
+    for constraint in sketch.constraints.values():
+        if constraint.id in implied:
+            continue
+        own = {e for _i, ids in members(constraint)[1] for e in ids} if constraint.type == "pattern" else set()
+        held.update(copy_of[e][0].id for e in _owners(sketch, constraint.refs) if e in copy_of and e not in own)
+    for dimension in sketch.dimensions.values():
+        if not dimension.driven:
+            held.update(copy_of[e][0].id for e in _owners(sketch, dimension.refs) if e in copy_of)
+    placed = [p for p in patterns if p.id not in held]
+    if not placed:
+        return NO_PLACING
+    ids = {p.id for p in placed}
+    copies = {e: v for e, v in copy_of.items() if v[0].id in ids}
+    left = ids | {j.id for j in joints if j.id in implied and copy_of[owner(j.refs[0])][0].id in ids}
+    return _Placing(placed, copies, frozenset(left))
+
+
+def _without_copies(piece: _Piece, placing: _Placing) -> _Piece:
+    """A piece without its placed copies, their patterns and their own joints (a driven dimension on a copy loads
+    nothing and stays, measured after)."""
+    if not placing.copies:
+        return piece
+    return _Piece([e for e in piece.entities if e not in placing.copies], [c for c in piece.constraints if c.id not in placing.left_out], piece.dimensions)
+
+
+def _turns(sketch: Sketch, placing: _Placing) -> dict[str, tuple[float, ...]]:
+    """What a placed copy carries beside the pattern's map, read before the solve as the full form reads it at its load:
+    a circular copy's arc keeps its angles' turn from its seed's, which a whole turn may part (``_c_pattern``: the turn
+    as the copy carries it); along the sketch axes an arc's angles and, either way, an elliptical arc's parameters are
+    its seed's own."""
+    out: dict[str, tuple[float, ...]] = {}
+    for copy_id, (pattern, seed, _index) in placing.copies.items():
+        c, s = sketch.entities[copy_id], sketch.entities[seed]
+        if pattern.params.get("kind") == "circular" and isinstance(c, Arc) and isinstance(s, Arc):
+            out[copy_id] = (c.start_angle - s.start_angle, c.end_angle - s.end_angle)
+    return out
+
+
+_GEOMETRY = {
+    "point": ("at",), "line": ("start", "end"), "circle": ("center", "radius"), "arc": ("center", "radius", "start_angle", "end_angle"),
+    "ellipse": ("center", "major", "minor", "angle"), "ellipse_arc": ("center", "major", "minor", "angle", "start_param", "end_param"),
+    "spline": ("fit", "poles", "params", "knots", "mults"), "bspline": ("poles", "knots", "mults"), "text": ("corner", "opposite"),
+}
+
+
+def _place_copies(sketch: Sketch, placing: _Placing, turns: dict[str, tuple[float, ...]]) -> None:
+    """Each placed copy where its pattern's map puts its solved seed (``pattern.similarity``, the direction lines or the
+    centre as solved), its own settings kept (a line type, a text's words); its angles and parameters as the full
+    form's ties hold them (``_turns``). Written in place, as ``read_from_solver`` writes an entity."""
+    from jjcad.core.sketch.pattern import similarity
+    from jjcad.core.sketch.transform import transformed
+
+    maps: dict[tuple[str, Any], Any] = {}
+    for copy_id, (pattern, seed, index) in placing.copies.items():
+        key = (pattern.id, tuple(index) if isinstance(index, list) else index)
+        if key not in maps:
+            maps[key] = similarity(sketch, pattern.params, index)
+        old, origin = sketch.entities[copy_id], sketch.entities[seed]
+        image = transformed(origin, maps[key], copy_id)
+        values = {f: getattr(image, f) for f in _GEOMETRY.get(old.type, ()) if hasattr(old, f)}
+        if isinstance(old, Arc) and isinstance(origin, Arc):
+            d0, d1 = turns.get(copy_id, (0.0, 0.0))
+            values.update(start_angle=origin.start_angle + d0, end_angle=origin.end_angle + d1)
+        if old.type == "ellipse_arc":
+            values.update(start_param=origin.start_param, end_param=origin.end_param)  # type: ignore[attr-defined]
+        if old.type == "text":
+            values["settings"] = dict(old.settings, angle=image.settings.get("angle", 0.0))  # type: ignore[attr-defined]
+        for name, value in values.items():
+            setattr(old, name, value)
+
+
+def _copy_flags(sketch: Sketch, placing: _Placing, flags: dict[str, bool], solved: list[tuple[_Piece, SketchSolverBackend]]) -> dict[str, bool]:
+    """Each placed copy's colour: its seed's, and only while what its map turns on is determined too: a circular
+    pattern's centre; a picked direction line's angle (``direction_fixed``, its place no matter), for an instance that
+    steps along it."""
+    from jjcad.core.sketch.pattern import step_of
+
+    out: dict[str, bool] = {}
+    held_dir: dict[str, bool] = {}
+
+    def direction(line: str) -> bool:
+        if line not in held_dir:
+            if flags.get(line, False):
+                held_dir[line] = True
+            else:
+                backend = next((b for piece, b in solved if line in piece.entities), None)
+                held_dir[line] = backend is not None and backend.direction_fixed(line)
+        return held_dir[line]
+
+    for copy_id, (pattern, seed, index) in placing.copies.items():
+        p = pattern.params
+        ok = flags.get(seed, False)
+        if ok and p.get("kind") == "circular":
+            centre = str(p.get("center") or "")
+            ok = sketch.is_origin(centre) or flags.get(centre, False)
+        elif ok:
+            d1, d2 = p["direction1"], p["direction2"]
+            i, j = index
+            l1, l2 = d1.get("line"), d2.get("line") or d1.get("line")
+            if l1 and i and step_of(float(d1["distance"]), int(d1["quantity"]), p.get("distance_type", "extent")):
+                ok = direction(l1)
+            if ok and l2 and j and step_of(float(d2["distance"]), int(d2["quantity"]), p.get("distance_type", "extent")):
+                ok = direction(l2)
+        out[copy_id] = ok
+    return out
+
+
 def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) -> SketchSolverBackend:
-    """Load every entity, constraint and dimension of ``sketch`` into a backend."""
-    return _load(backend or create_backend(), sketch, list(sketch.entities), sketch.constraints.values(), sketch.dimensions.values())
+    """Load every entity, constraint and dimension of ``sketch`` into a backend, but a placed pattern's copies, which
+    ``write_back`` places from their solved seeds (item E14: a drag of a 10 x 10 pattern's seed took 149 ms a frame
+    with every copy tied, 14 s at 20 x 20)."""
+    placing = _placing(sketch)
+    out = _load(backend or create_backend(), sketch, *_without_copies(_Piece(list(sketch.entities), list(sketch.constraints.values()), list(sketch.dimensions.values())), placing))
+    if placing.copies:
+        out.placed = (placing, _turns(sketch, placing))  # type: ignore[attr-defined]  # read by ``write_back``
+    return out
 
 
 def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str], constraints: Iterable[Constraint], dimensions: Iterable[Dimension]) -> SketchSolverBackend:
@@ -192,9 +381,14 @@ def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str],
 def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True) -> bool:
     """The solved coordinates into the entities; then each offset link's distance follows the solver and its
     constant copies are re-fitted from the solved sources (chunk 5 item 5). True when a copy changed, so the
-    caller seats the joints on it with one more solve."""
+    caller seats the joints on it with one more solve. A placed pattern's copies (``build_backend``) are placed from
+    their solved seeds (item E14)."""
+    placing, turns = getattr(backend, "placed", (NO_PLACING, {}))
     for entity in sketch.entities.values():
-        spec_of(entity).read_from_solver(backend, entity)
+        if entity.id not in placing.copies:
+            spec_of(entity).read_from_solver(backend, entity)
+    if placing.copies:
+        _place_copies(sketch, placing, turns)
     changed = after_solve(sketch, backend) if refit else False
     measure_driven(sketch)
     return changed
@@ -210,14 +404,17 @@ class _Links:
         return self._by_link[link_id].offset_distance(link_id)  # type: ignore[attr-defined]
 
 
-def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, SketchSolverBackend]]) -> bool:
-    """``write_back`` for the pieces: each entity from its piece's backend, then the offset links once."""
+def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, SketchSolverBackend]], placing: _Placing = NO_PLACING, turns: dict | None = None) -> bool:
+    """``write_back`` for the pieces: each entity from its piece's backend, the placed copies from their solved seeds
+    (item E14), then the offset links once."""
     by_link: dict[str, SketchSolverBackend] = {}
     for piece, backend in solved:
         for entity_id in piece.entities:
             entity = sketch.entities[entity_id]
             spec_of(entity).read_from_solver(backend, entity)
         by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
+    if placing.copies:
+        _place_copies(sketch, placing, turns or {})
     changed = after_solve(sketch, _Links(by_link))
     measure_driven(sketch)
     return changed
@@ -382,45 +579,98 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             sketch.entities.update(unseated)
         report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
         return word_report(report, sketch)
-    if previous is not None and previous.status == "ok":
-        backend = build_backend(sketch)  # one backend for the whole sketch: no probe runs on this path
-        quick = backend.solve(probe=False, diagnose=False)
-        # a value can take the geometry where equations meet or part (a dimension set to 5 after an Extend took a
-        # sketch from 8 freedoms to 7: the deep property run of session PP19), so the freedoms are read again at the
-        # solution, and the last report's carry over only while they and the redundancy are as they were
-        at = backend.diagnose() if quick.status == "ok" else None
-        if at is not None and at.dof == previous.dof and not at.conflicting and set(at.redundant) == set(previous.redundant):
-            report = SolveReport(
-                "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
-                dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,
-                holding=dict(quick.holding),
-            )
-            if write and write_back(sketch, backend):
-                _seat_again(sketch)
-            return report
+    if previous is not None and previous.status == "ok" and previous.piece_dof:
+        carried = _value_only(sketch, write, previous)
+        if carried is not None:
+            return carried
+    placing = _placing(sketch)
+    turns = _turns(sketch, placing)
+    whole = _split(sketch)
     solved: list[tuple[_Piece, SketchSolverBackend]] = []
     results: list[SolveResult] = []
-    for piece in _split(sketch):
+    spent = 0.0
+    for full_piece in whole:
+        piece = _without_copies(full_piece, placing)  # a placed pattern's copies wait for their solved seeds (item E14)
         backend = _load(create_backend(), sketch, *piece)
         # one probe budget for the whole sketch, spent by the probes alone: the pieces' loads and solves before
         # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
-        spent = sum(r.probe_seconds for r in results)
         budget = max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
         result = backend.solve(probe=probe, probe_budget_s=budget)
         if result.status == "failed":
             backend, result = _try_again(sketch, piece, backend, result, probe, budget)
+        spent += result.probe_seconds
         results.append(result)
         solved.append((piece, backend))
     result = _merge(results)
+    flags = dict(result.constrained)
+    degenerate, closed = list(result.degenerate), list(result.closed)
+    if placing.copies:
+        if result.status == "ok":
+            flags.update(_copy_flags(sketch, placing, flags, solved))
+        # a placed copy collapses with its seed, named where the full form names it: its piece, the sketch's order
+        gone = set(degenerate) | {c for c, (_p, seed, _i) in placing.copies.items() if seed in degenerate}
+        shut = set(closed) | {c for c, (_p, seed, _i) in placing.copies.items() if seed in closed}
+        degenerate = [e for full_piece in whole for e in full_piece.entities if e in gone]
+        closed = [e for full_piece in whole for e in full_piece.entities if e in shut]
     redundant = list(result.redundant)
     report = SolveReport(
         result.status, result.dof, list(result.conflicting), redundant,
-        list(result.partially_redundant), list(result.degenerate),
-        {eid: result.constrained.get(eid, False) for eid in sketch.entities},
-        result.probe_complete, result.seconds, result.probe_seconds, closed=list(result.closed), holding=dict(result.holding),
+        list(result.partially_redundant), degenerate,
+        {eid: flags.get(eid, False) for eid in sketch.entities},
+        result.probe_complete, result.seconds, result.probe_seconds, closed=closed, holding=dict(result.holding),
+        piece_dof={full_piece.entities[0]: r.dof for full_piece, r in zip(whole, results)} if result.status == "ok" else {},
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
-    if write and result.status == "ok" and _write_pieces(sketch, solved):
+    if write and result.status == "ok" and _write_pieces(sketch, solved, placing, turns):
         _seat_again(sketch)
+    return report
+
+
+def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveReport | None:
+    """``solve_sketch``'s value-only path (a dimension's or a parameter's edit, or a commit's params read back), piece by
+    piece (item E14, decisions 350 and 372): each piece is loaded, and one whose every equation is met where it stands
+    keeps its freedoms, redundancy and colours as the last report read them, nothing solved; one a change moved is
+    solved without a diagnosis and diagnosed again at its solution, since a value can take the geometry where equations
+    meet or part (a dimension set to 5 after an Extend took a sketch from 8 freedoms to 7: the deep property run of session
+    PP19). The last report carries over only while each such piece's freedoms and redundancy read as they did; else, or
+    on a solve that fails, None, and the full solve names what changed. The pieces share no equation (decision 104), so
+    a piece left where it stood is the one a whole solve would leave there: before, one backend held the whole sketch and
+    an 8,000-segment import beside a dimensioned line made the line's edit 15.4 s, all of it the import's solve and
+    diagnosis (S172's 15 s)."""
+    placing = _placing(sketch)
+    turns = _turns(sketch, placing)
+    whole = _split(sketch)
+    if {piece.entities[0] for piece in whole} != set(previous.piece_dof):
+        return None
+    redundant = set(previous.redundant)
+    holding = dict(previous.holding)
+    solved: list[tuple[_Piece, SketchSolverBackend]] = []
+    seconds = 0.0
+    for full_piece in whole:
+        piece = _without_copies(full_piece, placing)
+        backend = _load(create_backend(), sketch, *piece)
+        if backend.settled():
+            continue
+        quick = backend.solve(probe=False, diagnose=False)
+        if quick.status != "ok":
+            return None
+        at = backend.diagnose()
+        ids = {c.id for c in piece.constraints} | {d.id for d in piece.dimensions}
+        if at.conflicting or at.dof != previous.piece_dof[full_piece.entities[0]] or set(at.redundant) != redundant & ids:
+            return None
+        for cid in [c for c in holding if c in ids]:
+            del holding[cid]
+        holding.update(quick.holding)
+        seconds += quick.seconds + at.seconds
+        solved.append((piece, backend))
+    report = SolveReport(
+        "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
+        dict(previous.constrained), previous.probe_complete, seconds, 0.0, previous.message, previous.conflict_words,
+        holding=holding, piece_dof=dict(previous.piece_dof),
+    )
+    if write and solved and _write_pieces(sketch, solved, placing, turns):
+        _seat_again(sketch)
+    elif write and not solved:
+        measure_driven(sketch)
     return report

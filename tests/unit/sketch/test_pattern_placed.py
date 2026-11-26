@@ -1,0 +1,258 @@
+"""Item E14: a pattern's copies placed from their solved seed (``core.sketch.solve._placing``; decision 19: a pattern adds
+no freedom). The seed is solved and diagnosed without its copies and each copy is placed from it after, taking its
+colour, wherever nothing but the pattern names the copies. Held to the full form (every copy solved with its ties,
+``PLACE_COPIES`` off) on every pattern case: the shapes of solver cases 167 to 177 and constrained seeds, picked
+direction lines and centres, a driven dimension on a copy and a copy something else holds; then the 10 x 10 pattern of
+a four-line rectangle timed against its tier and coloured truly (decision 38's cost, A22)."""
+
+from __future__ import annotations
+
+import math
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch import solve as solve_module
+from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core.sketch.pattern import default_params, members, pattern_entities
+from jjcad.core.sketch.solve import solve_sketch
+from tests.unit.sketch.cases._make_chunk5_mirror_cases import slot
+from tests.unit.sketch.conftest import rectangle
+
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+MAX_PATTERN_S = 1.0 if RUNNER else 0.250  # the 10 x 10 circle's tiers (test_pattern.py): the rectangle's 2.3 s before E14
+OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_pattern.txt"
+
+
+def rect(q1=3, q2=2, d1=20.0, d2=15.0, distance_type="spacing", line1=None, line2=None, sym1=False):
+    p = default_params("rectangular")
+    p["distance_type"] = distance_type
+    p["direction1"].update(quantity=q1, distance=d1, line=line1, symmetric=sym1)
+    p["direction2"].update(quantity=q2, distance=d2, line=line2)
+    return p
+
+
+def circ(q=6, spacing="full", angle=math.radians(90.0), center="origin"):
+    p = default_params("circular")
+    p.update(quantity=q, spacing=spacing, angle=angle, center=center)
+    return p
+
+
+def patterned(build, kind: str, params: dict, after=None) -> Sketch:
+    s = Sketch()
+    ids = build(s)
+    pattern_entities(s, kind, ids, params)
+    if after is not None:
+        after(s)
+    return s
+
+
+def fixed(s: Sketch, *ids: str) -> None:
+    for eid in ids:
+        s.add_constraint("fix", [eid])
+
+
+def constrained_rectangle(s: Sketch) -> list[str]:
+    """A 2-Point Rectangle 10 x 6 on the origin, both sides dimensioned: fully constrained."""
+    a, b, c, d = rectangle(s, 0.0, 0.0, 10.0, 6.0)
+    s.add_constraint("coincident", [f"{a.id}.start", "origin"])
+    s.add_dimension("distance", [f"{a.id}.start", f"{a.id}.end"], 10.0)
+    s.add_dimension("distance", [f"{b.id}.start", f"{b.id}.end"], 6.0)
+    return [a.id, b.id, c.id, d.id]
+
+
+def with_free_line(s: Sketch) -> None:
+    """A free line from the seed's far corner (L2.end): the piece keeps two freedoms beside a fully constrained seed."""
+    line = s.add_line(s.point("L2.end"), (40.0, 30.0))
+    s.add_constraint("coincident", ["L2.end", f"{line.id}.start"])
+
+
+def horizontal_direction(s: Sketch) -> list[str]:
+    """A fixed circle and a horizontal line free to slide (the pattern's Direction 1: its angle held, its place not)."""
+    circle = s.add_circle((10.0, 5.0), 4.0)
+    line = s.add_line((0.0, -10.0), (30.0, -10.0))
+    s.add_constraint("horizontal", [line.id])
+    fixed(s, circle.id)
+    return [circle.id]
+
+
+CASES = {
+    # the shapes of solver cases 167 to 177 (``cases/_make_chunk5_pattern_cases.py``)
+    "167 a free circle 3 x 2": lambda: patterned(lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect()),
+    "168 a free circle, six about the origin": lambda: patterned(lambda s: [s.add_circle((30.0, 0.0), 5.0).id], "circular", circ()),
+    "169 a joined rectangle 2 x 2": lambda: patterned(lambda s: [e.id for e in rectangle(s, 0.0, 0.0, 8.0, 6.0)], "rectangular", rect(2, 2)),
+    "170 a slot, symmetric extent": lambda: patterned(slot, "rectangular", rect(3, 1, 40.0, 0.0, "extent", sym1=True)),
+    "171 along a picked free line": lambda: patterned(
+        lambda s: [s.add_circle((10.0, 5.0), 4.0).id, s.add_line((0.0, -10.0), (30.0, 5.0)).id][:1], "rectangular", rect(3, 2, line1="L1")
+    ),
+    "172 a spoke joined at the centre": lambda: patterned(
+        lambda s: [s.add_line((0.0, 0.0), (20.0, 0.0)).id, s.add_constraint("coincident", ["L1.start", "origin"], badge=False).id][:1], "circular", circ(4)
+    ),
+    "173 three over a total angle": lambda: patterned(lambda s: [s.add_circle((30.0, 0.0), 5.0).id], "circular", circ(3, "angle")),
+    "174 an arc, an elliptical arc and a text about a point": lambda: patterned(
+        lambda s: [
+            s.add_arc((30.0, 0.0), 5.0, 0.3, 2.0).id,
+            s.add_ellipse_arc((30.0, 20.0), 6.0, 3.0, 0.2, 0.1, 2.0).id,
+            s.add_text((40.0, 0.0), (50.0, 4.0), "JJ").id,
+            s.add_point((2.0, 1.0)).id,
+        ][:3],
+        "circular",
+        circ(3, center="P1"),
+    ),
+    "175 an ellipse, a B-spline and a point 2 x 2": lambda: patterned(
+        lambda s: [
+            s.add_ellipse((30.0, 20.0), 6.0, 3.0, 0.2).id,
+            s.add_bspline([(20.0, 0.0), (23.0, 4.0), (28.0, 1.0)], [0.0, 1.0], [3, 3], 2).id,
+            s.add_point((2.0, 1.0)).id,
+        ],
+        "rectangular",
+        rect(2, 2),
+    ),
+    "176 a negative distance": lambda: patterned(lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect(3, 1, -20.0, 0.0)),
+    "177 a spline, three about the origin": lambda: patterned(
+        lambda s: [make_spline(s, [(50.0, 10.0), (55.0, 14.0), (60.0, 9.0), (66.0, 13.0)]).id], "circular", circ(3)
+    ),
+    # constrained seeds, directions and centres
+    "a constrained rectangle 3 x 3": lambda: patterned(constrained_rectangle, "rectangular", rect(3, 3)),
+    "a constrained rectangle 3 x 3 beside a free line": lambda: patterned(constrained_rectangle, "rectangular", rect(3, 3), with_free_line),
+    "a rectangle with a free height": lambda: patterned(
+        lambda s: [e.id for e in rectangle(s, 0.0, 0.0, 10.0, 6.0)],
+        "rectangular",
+        rect(2, 2),
+        lambda s: (s.add_constraint("coincident", ["L1.start", "origin"]), s.add_dimension("distance", ["L1.start", "L1.end"], 10.0)),
+    ),
+    "a fixed circle about a free point": lambda: patterned(
+        lambda s: [s.add_circle((30.0, 0.0), 5.0).id, s.add_point((2.0, 1.0)).id][:1], "circular", circ(4, center="P1"), lambda s: fixed(s, "C1")
+    ),
+    "a fixed circle about a fixed point": lambda: patterned(
+        lambda s: [s.add_circle((30.0, 0.0), 5.0).id, s.add_point((2.0, 1.0)).id][:1], "circular", circ(4, center="P1"), lambda s: fixed(s, "C1", "P1")
+    ),
+    "a fixed arc about the origin": lambda: patterned(lambda s: [s.add_arc((30.0, 0.0), 5.0, 2.5, 4.0).id], "circular", circ(5), lambda s: fixed(s, "A1")),
+    "a fixed circle along a horizontal free line": lambda: patterned(horizontal_direction, "rectangular", rect(3, 2, line1="L1")),
+    "a fixed circle along a free line": lambda: patterned(
+        lambda s: [s.add_circle((10.0, 5.0), 4.0).id, s.add_line((0.0, -10.0), (30.0, 5.0)).id][:1],
+        "rectangular",
+        rect(3, 2, line1="L1"),
+        lambda s: fixed(s, "C1"),
+    ),
+    "a fixed circle along two free lines": lambda: patterned(
+        lambda s: [s.add_circle((10.0, 5.0), 4.0).id, s.add_line((0.0, -10.0), (30.0, 5.0)).id, s.add_line((0.0, -10.0), (-5.0, 20.0)).id][:1],
+        "rectangular",
+        rect(3, 2, line1="L1", line2="L2"),
+        lambda s: (fixed(s, "C1"), s.add_constraint("horizontal", ["L1"])),
+    ),
+    "a driven dimension on a copy": lambda: patterned(
+        constrained_rectangle, "rectangular", rect(2, 2), lambda s: s.add_dimension("distance", ["L5.start", "L5.end"], 10.0, driven=True)
+    ),
+    "a copy held by a constraint": lambda: patterned(
+        lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect(3, 1), lambda s: s.add_constraint("fix", ["C3"])
+    ),
+    "a copy joined to its seed": lambda: patterned(
+        lambda s: [s.add_line((0.0, 0.0), (10.0, 0.0)).id],
+        "rectangular",
+        rect(3, 1, 10.0, 0.0),
+        lambda s: s.add_constraint("coincident", ["L1.end", "L2.start"]),
+    ),
+}
+
+HELD = {"172 a spoke joined at the centre", "a copy held by a constraint", "a copy joined to its seed"}  # solved in the full form
+# drawn away from a solution with free geometry: the full form's least-squares step spreads through the copies' ties and
+# the placed one moves the free line alone, so the line lands at another solution of the same equations (S203 (2))
+MOVES = {"a fixed circle along two free lines"}
+
+
+def report_of(report) -> tuple:
+    return (
+        report.status,
+        report.dof,
+        report.conflicting,
+        sorted(report.redundant),
+        sorted(report.partially_redundant),
+        report.degenerate,
+        report.closed,
+        report.constrained,
+    )
+
+
+def geometry(sketch: Sketch) -> dict:
+    out = {}
+    for eid, entity in sketch.entities.items():
+        for name, value in vars(entity).items():
+            if name in ("id", "type", "linetype", "string"):
+                continue
+            out[f"{eid}.{name}"] = value
+    return out
+
+
+def assert_close(a, b, where: str) -> None:
+    if isinstance(a, (int, float)) and not isinstance(a, bool):
+        assert b == pytest.approx(a, abs=1e-7), where
+    elif isinstance(a, (list, tuple)):
+        assert len(a) == len(b), where
+        for i, (x, y) in enumerate(zip(a, b)):
+            assert_close(x, y, f"{where}[{i}]")
+    elif isinstance(a, dict):
+        assert a.keys() == b.keys(), where
+        for k in a:
+            assert_close(a[k], b[k], f"{where}.{k}")
+    else:
+        assert a == b, where
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
+    """The same report (status, dof, conflicts, redundancies, collapses, every entity's colour) as every copy solved
+    with its ties, once from the drawn places and once again from the solved ones; the placed geometry is where the
+    ties hold it (the full form solved from it moves nothing), and, from a drawn state that is a solution, the same."""
+    params = CASES[name]().to_params()
+    placed = Sketch.from_params(params)
+    assert bool(solve_module._placing(placed).copies) is (name not in HELD), name
+    first = solve_sketch(placed)
+    again = solve_sketch(placed)
+    monkeypatch.setattr(solve_module, "PLACE_COPIES", False)
+    full = Sketch.from_params(params)
+    full_first = solve_sketch(full)
+    full_again = solve_sketch(full)
+    assert report_of(first) == report_of(full_first), name
+    assert report_of(again) == report_of(full_again), name
+    check = Sketch.from_params(placed.to_params())
+    assert report_of(solve_sketch(check)) == report_of(full_again), name
+    assert_close(geometry(placed), geometry(check), f"{name}: the full form moved the placed geometry")
+    if name not in MOVES:
+        assert_close(geometry(full), geometry(placed), name)
+
+
+def ten_by_ten() -> Sketch:
+    return patterned(constrained_rectangle, "rectangular", rect(10, 10, 15.0, 10.0), with_free_line)
+
+
+def test_a_10_x_10_pattern_of_a_rectangle_beside_a_free_line_solves_within_its_tier_and_no_copy_reads_free():
+    """The pattern of decision 38 (A22): 396 copied lines of a fully constrained seed, a free line from its corner so
+    the probe has work. Its ties took 2.3 s to solve and diagnose and the probe gave up, every copy coloured free;
+    placed, the seed's few equations are all the solve sees. The faster of two timings (decision 168), printed."""
+    params = ten_by_ten().to_params()
+    times, reports = [], []
+    for _ in range(2):
+        s = Sketch.from_params(params)
+        t0 = time.perf_counter()
+        reports.append(solve_sketch(s))
+        times.append(time.perf_counter() - t0)
+    report = reports[0]
+    best = min(times)
+    copies = [e for _i, ids in members(next(c for c in s.constraints.values() if c.type == "pattern"))[1] for e in ids]
+    free = [e for e in copies if not report.constrained[e]]
+    line = (
+        f"10 x 10 pattern of a four-line rectangle beside a free line, solve plus diagnose plus probe: {best * 1000:.2f} ms, "
+        f"the faster of 2 (the slower {max(times) * 1000:.2f} ms; limit {MAX_PATTERN_S * 1000:.0f} ms); {len(free)} of {len(copies)} copies free"
+    )
+    print(line)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    assert report.status == "ok" and report.dof == 2 and report.probe_complete, (report.status, report.dof, report.probe_complete)
+    assert len(copies) == 396 and free == [], line
+    assert report.constrained["L1"] and not report.constrained[f"L{len(s.entities)}"], "the seed reads constrained and the free line free"
+    assert best <= MAX_PATTERN_S, line

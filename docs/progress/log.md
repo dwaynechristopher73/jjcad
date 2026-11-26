@@ -1830,3 +1830,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 14:31 gate full: passed, 4355 passed in 1720.63 s, 29.0 min (run 20261126-143100962600-34776)
 - 2026-11-26 10:33 nightly 2026-11-26 (night 20261126-102906): property, the deep profile: 5 passed in 236.63s (0:03:56) (passed, 238.0 s); 0 defect(s)
 - 2026-11-26 14:31 pass E27: 8aeb1b2, 8d220de, 704320b, 27d1f98, 04c0ce9, 1f726ee; full 4355 passed in 1720.63 s at 1f726ee; reviewer: Two rounds. Round 1 (af1f1dc..8d220de): FINDINGS, 1 blocker (a circle's or an ellipse's refusal said it had no end and offered nothing; fixed test first in 704320b), 2 majors (Delete Coincident's hold guessed from point joints, fixed in 704320b by the solver's own record; Fix on several items untested, pinned in 704320b), 11 notes decided (S201). Round 2 on the blocker's fix (8d220de..27d1f98): FINDINGS, no blocker, 1 major (a hold at another touching pair of the same curves was named; fixed test first in 04c0ce9), 7 notes decided (S202). Mutation survivors each killed by a test or named as changing nothing (8d220de, 27d1f98, 1f726ee).
+- 2026-11-26 15:02 gate full: passed, 4355 passed in 1722.82 s, 29.0 min (run 20261126-150243279551-21660)
+- 2026-11-26 16:04 gate quick: passed, 13 passed in 13.18 s, 0.3 min (run 20261126-160448327578-12996)
+- 2026-11-26 16:06 gate quick: passed, 13 passed in 13.11 s, 0.3 min (run 20261126-160605779908-34912)
+- 2026-11-26 16:06 start E14: started in session PP37
