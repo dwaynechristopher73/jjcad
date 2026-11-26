@@ -288,6 +288,42 @@ def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_not
     assert (again.status, again.dof, again.constrained) == ("ok", dof, editor.report.constrained)
 
 
+def test_a_whole_links_smooth_joint_keeps_its_form_when_a_copy_end_was_moved_before_the_solve():
+    """E26's mutation step: a link with one copy a source is read from the model, as before E26 (X15's review: Scale
+    and Move/Copy move part of a chain before the solve). A copy end 0.01 mm along its line is brought back onto the
+    normal through its source's end; read by where it stands, the smooth joint passed for a corner, a tangent double
+    root: the link named redundant, a freedom too many, the end left where the solve stopped."""
+    editor, _session = make(rounded_loop())
+    assert editor.offset("L2", 2.0, -1), editor.message
+    link = the_link(editor.sketch)
+    assert off.one_to_one(link) and editor.report.dof == 2 and link.id not in editor.report.redundant
+    moved = Sketch.from_params(editor.feature.params)
+    line = moved.entities[link.refs[5]]  # the right side's copy, its end the smooth joint with the fillet's copy
+    line.end = (line.end[0], line.end[1] + 0.01)
+    report = solve_sketch(moved)
+    assert report.status == "ok" and report.dof == 2 and link.id not in report.redundant, (report.dof, report.redundant)
+    assert moved.entities[link.refs[5]].end == pytest.approx((8.5, 4.9), abs=1e-9)
+
+
+def test_a_cut_down_links_own_smooth_joint_keeps_the_smooth_joints_form():
+    """E26's mutation step: in a link that was cut down, a joint whose two copy ends stand on the normals through the
+    sources' joint ends is still the chain's own, and a smooth one keeps its form (held as a corner it is a tangent
+    double root: the link named redundant, two freedoms too many). The link is cut down by hand, its top copy taken."""
+    editor, _session = make(rounded_loop())
+    assert editor.offset("L2", 2.0, -1), editor.message
+    cut = Sketch.from_params(editor.feature.params)
+    link = the_link(cut)
+    gone = link.refs[7]  # the top's copy
+    for cid in [c.id for c in cut.constraints.values() if c.type == "coincident" and any(r.partition(".")[0] == gone for r in c.refs)]:
+        del cut.constraints[cid]
+    del cut.entities[gone]
+    link.refs = [r for r in link.refs if r != gone]
+    link.params["of"] = [0, 1, 3, 4]
+    assert not off.one_to_one(link)
+    report = solve_sketch(cut)
+    assert report.status == "ok" and report.dof == 3 and link.id not in report.redundant, (report.dof, report.redundant)
+
+
 def test_a_smooth_joints_source_ends_are_read_from_each_copys_own_end_once_the_sources_have_parted():
     """Item E26 (seed 189094 of the random-order run, S196): a Scale's or a Move's held solve drops the sources' own
     joint and leaves one source, with its copy, far from the other. No model joint then says which two source ends
