@@ -1797,3 +1797,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-25 20:00 answer Q24: decision 333 and 393: the state of item E22's first commit, gone with 3c035e8 (with an offset link a start's conflict stays a refusal, S190); the same 28 steps now fail at their step 27, Q22's Offset: item E26's, answered 2026-11-25 20:00
 - 2026-11-25 20:00 answer Q25: decision 333: fixed in the item that ran the step, a failing test first (3c035e8, S190: seed 189028 in the random-order test's FOUND) (option 1), answered 2026-11-25 20:00
 - 2026-11-25 20:00 answer Q26: decision 393: the same Offset as Q22 (5 mm, the other side, the same pick, on the same construction; S190): item E26's, answered 2026-11-25 20:00
+- 2026-11-25 20:48 gate full: passed, 4309 passed in 1706.04 s, 28.7 min (run 20261125-204823230889-35012)
+- 2026-11-26 03:52 gate quick: passed, 13 passed in 13.17 s, 0.4 min (run 20261126-035228171381-32240)
+- 2026-11-26 03:53 gate quick: passed, 13 passed in 13.19 s, 0.3 min (run 20261126-035301375156-13088)
+- 2026-11-26 04:01 gate quick: passed, 364 passed in 263.75 s, 4.9 min (run 20261126-040116941984-12468)
+- 2026-11-26 04:01 method M29 (session PP35, 4b944d1): Before: the item routine's mutation step (tools/mutate_lines.py, item M-R9, decision 330) took an item's changed lines under jjcad/core alone, so a changed line
+- 2026-11-26 04:02 start E26: started in session PP35

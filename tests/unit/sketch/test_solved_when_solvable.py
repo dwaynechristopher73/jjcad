@@ -27,7 +27,7 @@ from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.move import MoveSpec
 from jjcad.core.sketch.solve import solve_sketch
 from jjcad.solver import planegcs_backend
-from jjcad.solver.backend import SolverError
+from jjcad.solver.backend import SolverError, apart_of
 from tests.unit.sketch.test_constraints import make
 
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
@@ -486,3 +486,62 @@ def test_a_tangent_between_curves_that_never_met_keeps_the_solvers_own_refusal(s
     editor, _session = make(sketch)
     with pytest.raises(SolverError, match="join them at a point first"):
         editor.add_constraint(spec_by_type("tangent"), ["L1", "S1"])
+
+
+# -- the mutation step's survivors on E22's solver lines (decision 399: the step reaches jjcad/solver) ------------
+def test_a_start_s_conflict_is_judged_at_the_solution_by_the_first_solve_itself(monkeypatch):
+    # S118 (a) solves with DogLeg alone: the first solve's own result is judged again at its solution, and the second
+    # tries are for a solve that failed (a mutant that sent this case round by the second tries passed every test)
+    seen: list[str] = []
+    run = planegcs_backend.PlaneGCSBackend._run
+
+    def counted(self, algorithm):
+        seen.append(algorithm)
+        return run(self, algorithm)
+
+    monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", counted)
+    assert solve_sketch(touching_tangent(7.0)).status == "ok"
+    assert seen == ["dogleg"], f"the touching Tangent was solved with {seen}"
+
+
+def test_a_conflict_is_a_failed_solve_and_not_an_unmet_one():
+    # 'unmet' is the solver saying solved with an equation it left out not met; a conflict it names is 'failed' alone
+    # (``relocate.settle`` reads the difference), and a result nothing set it on is not unmet
+    from jjcad.core.sketch.solve import build_backend
+    from jjcad.solver.backend import SolveResult
+
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 10.0)
+    sketch.add_dimension("distance", ["L1.start", "L1.end"], 12.0)
+    result = build_backend(sketch).solve()
+    assert result.status == "failed" and result.conflicting and result.unmet is False
+    assert SolveResult("failed", 0).unmet is False
+
+
+def test_a_spline_s_end_on_an_arc_s_centre_is_no_touch_and_the_refusal_names_the_constraint():
+    # a centre is not a point a curve passes through: a Tangent whose spline end lies on the arc's centre is not held
+    # there; the solver's sentence names the constraint and the two kinds as they were given
+    from jjcad.core.sketch.solve import build_backend
+
+    sketch = Sketch()
+    sketch.add_arc((0.0, 0.0), 5.0, 0.0, math.pi / 2)  # A1, its centre at the origin
+    make_spline(sketch, [(0.0, 0.0), (-4.0, 3.0), (-8.0, 0.0)])  # S1, its first fit point on that centre
+    tangent = sketch.add_constraint("tangent", ["A1", "S1"])
+    with pytest.raises(SolverError) as caught:
+        build_backend(sketch).solve()
+    assert str(caught.value) == f"{tangent.id}: a arc and a spline can be made tangent only where they meet; join them at a point first"
+    assert apart_of(caught.value) == tangent.id
+
+
+def test_a_curvature_between_ends_that_never_met_is_refused_in_the_solver_s_words_with_its_constraint_named():
+    from jjcad.core.sketch.solve import build_backend
+
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])
+    curvature = sketch.add_constraint("curvature", ["S1", "L1"])
+    with pytest.raises(SolverError) as caught:
+        build_backend(sketch).solve()
+    assert str(caught.value) == f"{curvature.id}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first"
+    assert apart_of(caught.value) == curvature.id
