@@ -595,7 +595,7 @@ Build session PP34 (Fable 5.2: `claude-fable-5-2`, at effort medium, as `get_ses
 | E22: round 1's blocker and major (S191) | `76e572a` | full: 4306 passed in 1704.86 s | 1079 (45721784151), attempt 1, green, 3487 passed in 776.94 s, ui skipped |
 | E22: round 2's blocker (S192) | `c1e8040` | full: 4309 passed in 1704.18 s | 1080 (45727488369), attempt 1, green, 3490 passed in 956.74 s, ui skipped |
 | E22: round 3's notes; the last survivors (S193) | `d54498a` | full: 4309 passed in 1701.63 s | 1081 (45732650843), attempt 1, green, 3490 passed in 981.12 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `a2d55f9` | full: 4309 passed in 1706.04 s (`.gate/records`, its tree `56969aa12762`); quick on the closing tree: 13 passed in 13.17 s (session PP35's setup) | 1082 (45738242942), attempt 1, green, 4291 passed (headless 3490 in 934.63 s, ui 801: shard 1 267 in 798.27 s, shard 2 265 in 618.12 s, shard 3 269 in 857.55 s), read by session PP35 with `python tools/run_count.py 45738242942` |
 
 ## Next step
 

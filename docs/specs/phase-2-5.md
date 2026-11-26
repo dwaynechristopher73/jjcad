@@ -713,6 +713,16 @@ Amended 2026-11-19 (decision 353): the item's reason is decision 351's alone, wi
 
 **Depends on.** E22.
 
+### E27. A refused constraint leaves the sketch as it was (route B)
+
+**ITEM E27:** A constraint the solver refuses leaves the working copy exactly as it was, so the proposals after it in a batch are judged on their own; and the refusal, Delete Coincident's sentence and the closed arc's sentence each say what happened in plain words with no id.
+
+**E27. A refused constraint leaves the sketch as it was.** Added 2026-11-26 (decision 401). (a) S193 (n2), older than E22: when `add_constraint` re-raises the solver's error for a new Tangent between curves that never met, the working copy still holds the new constraint, and `sketch.constraint.apply` without `all_or_nothing` then refuses every later proposal of its batch. Outcome: the snapshot is put back before the raise, on every path by which `add_constraint` can refuse (found by reading them all, not this one alone); after a refusal the working copy equals the one before it, entity for entity and constraint for constraint, and a batch's later proposals are taken or refused each on its own. (b) S193 (n3): that refusal shows the solver's sentence with its id in it ('K5: a line and a spline ...'); it reads in plain words, names the two curves as the user sees them and says what to do, in E6b's form (a code, a sentence, a fix). (c) The wording PP34 put to the planner chat, each sentence made exact and kept short: Delete Coincident's sentence where a touching Tangent holds the ends (S189 (5)); the refusal of an edit that would part them (S191, S192); a closed arc whose ends meet is not called a "collapse ... to nothing" (S190 (2)): it says the arc would close into a full circle. No behaviour of E22 changes; no tolerance moves. The wording is the session's under the plain-words rule (an S-entry lists each sentence before and after).
+
+**Tests.** A batch of three proposals whose second is the refused Tangent: the first and third are applied, the second refused, and the working copy holds no trace of it; fails today (the third is refused). Each other refusing path of `add_constraint`: the working copy compared whole before and after. Each sentence read as text and on the status bar's pixels where it is shown there. Each seen failing first.
+
+**Depends on.** E22.
+
 ### E14. The sketch's two costs (route B)
 
 **ITEM E14:** A 10 x 10 pattern of a rectangle solves and diagnoses within its tier's budget with its copies coloured truly, and a large free outline's diagnosis is bounded: above a measured size it is deferred with a plain message and run on demand.
