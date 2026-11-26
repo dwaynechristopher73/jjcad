@@ -395,7 +395,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     parser.add_argument("--only", default=None, help="the steps to run, comma-separated (every step when left out): " + ", ".join(STEPS))
     parser.add_argument("--dry-run", action="store_true", help="print the steps and their inputs, run nothing")
     parser.add_argument("--since", help="by event (decision 333): mutation takes the jjcad/core modules changed since this commit; the session's mark is kept")
-    parser.add_argument("--lines-since", help="by event (item M-R9): mutation on the jjcad/core lines changed since this commit, one mutant a line, and nothing else")
+    parser.add_argument("--lines-since", help="by event (item M-R9, decision 399): mutation on the jjcad/core and jjcad/solver lines changed since this commit, one mutant a line, and nothing else")
     parser.add_argument("--item", default="item", help="with --lines-since: the item whose survivors' file (.gate/review/<item>-mutants.md) this writes")
     args = parser.parse_args(argv)
     only = STEPS if args.only is None else tuple(s for s in args.only.split(",") if s)

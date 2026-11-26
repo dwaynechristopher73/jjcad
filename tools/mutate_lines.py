@@ -1,10 +1,11 @@
-"""Mutation on an item's changed core lines (item M-R9, decisions 330 and 333): the tests shown able to fail.
+"""Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail.
 
     python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--workers N] [--unreached-tests FILE ...]
     python tools/nightly.py --only mutation --lines-since <commit> [--item <id>]      (the same step, by event)
 
 Run by the item routine (``.claude/skills/item-done/SKILL.md``, step 2a) after the full gate and before the reviewer,
-for an item that changed lines under ``jjcad/core``. It takes the lines ``git diff <base> HEAD`` adds or changes there,
+for an item that changed lines under ``jjcad/core`` or ``jjcad/solver`` (``SCOPE``; the solver since decision 399,
+M29). It takes the lines ``git diff <base> HEAD`` adds or changes there,
 and on each the first mutant mutmut 2.5.1 makes of it (one mutant a line; mutmut's own mutation rules, through its
 ``Context``, ``list_mutations`` and ``mutate``). The work is done in a throwaway copy of the package and the headless
 tests (``nightly.mutation_copy``; the checkout is never touched): one pytest run maps each line to the tests that run
@@ -34,9 +35,9 @@ Each survivor is a finding for the item's reviewer: a test that kills it, or one
 nothing (an equivalent mutant). The survivors and every other mutant go to ``.gate/review/<item>-mutants.md``, the file
 the reviewer's brief reads first; the summary line is printed for the report, with what the mutants' runs, those made
 alone too, spent starting pytest and importing against what they spent in tests, and how many tests ran on a mutant
-until one failed (decision 380), and the longest run made alone (decision 385). An item that changed no core line runs nothing and says so. The step stops at its time
+until one failed (decision 380), and the longest run made alone (decision 385). An item that changed no line of the scope runs nothing and says so. The step stops at its time
 budget, the mutants left counted as not run. It fails (exit 1) only when it cannot judge: the tree differs from HEAD
-under ``jjcad/core``, the tests fail before any mutation, the copy's own package was not the one the tests imported, or
+under the scope, the tests fail before any mutation, the copy's own package was not the one the tests imported, or
 a worker's copy cannot be made.
 """
 
@@ -66,7 +67,7 @@ import nightly  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 TOOLS = Path(__file__).resolve().parent
-SCOPE = "jjcad/core"
+SCOPE = ("jjcad/core", "jjcad/solver")  # decision 399: the solver as the core (E22's 132 solver lines got no mutant)
 REVIEW = Path(".gate") / "review"
 DEFAULT_BUDGET_S = 1200.0  # item M-R9's budget: over about 5 minutes an item is reported to the planner chat
 MAP_TIMEOUT_S = 1800.0  # the mapping pass runs every reaching headless test once, under sys.monitoring
@@ -139,9 +140,14 @@ def run_pytest(args: list[str], cwd: Path, env: dict, timeout: float) -> int:
     return proc.returncode
 
 
-def changed_lines(repo: Path, base: str, head: str = "HEAD", scope: str = SCOPE) -> dict[str, list[int]]:
+def scopes(scope: str | tuple[str, ...]) -> tuple[str, ...]:
+    """The folders a scope names: one given alone, or each of several."""
+    return (scope,) if isinstance(scope, str) else tuple(scope)
+
+
+def changed_lines(repo: Path, base: str, head: str = "HEAD", scope: str | tuple[str, ...] = SCOPE) -> dict[str, list[int]]:
     """The lines ``git diff <base> <head>`` adds or changes in the ``.py`` files under ``scope`` that still exist."""
-    command = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--", scope]
+    command = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--", *scopes(scope)]
     proc = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8", check=True)
     found: dict[str, set[int]] = {}
     current: str | None = None
@@ -396,20 +402,21 @@ def run(
     tests: list[str] | None = None,
     budget: float = DEFAULT_BUDGET_S,
     runner: Runner = run_pytest,
-    scope: str = SCOPE,
+    scope: str | tuple[str, ...] = SCOPE,
     unreached_tests: list[str] | None = None,
     workers: int | None = None,
 ) -> Result:
     start = time.perf_counter()
+    under = " and ".join(scopes(scope))
     try:
         lines = changed_lines(repo, base, scope=scope)
     except subprocess.CalledProcessError as exc:
         raise MutateError(f"mutation: git could not read the changes since {base} ({(exc.stderr or '').strip() or exc})") from exc
     if not lines:
-        return Result(f"mutation: no line under {scope} added or changed since {base}, so nothing ran", [], None, 0.0)
-    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", scope], cwd=repo).returncode
+        return Result(f"mutation: no line under {under} added or changed since {base}, so nothing ran", [], None, 0.0)
+    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *scopes(scope)], cwd=repo).returncode
     if dirty:
-        raise MutateError(f"mutation: the tree differs from HEAD under {scope}; commit the item first")
+        raise MutateError(f"mutation: the tree differs from HEAD under {under}; commit the item first")
     files = list(lines)
     tests = nightly.mutation_tests(repo, files) if tests is None else tests
     copy = nightly.mutation_copy(repo, f"item-{item}")
@@ -442,7 +449,7 @@ def run(
     tally = {k: sum(1 for m in mutants if m.outcome == k) for k in ("killed", "survived", "timed out", "error", "not run")}
     report = repo / REVIEW / f"{item}-mutants.md"
     summary = (
-        f"mutation on {counted} changed line(s) of {len(files)} file(s) under {scope} since {base}: {len(mutants)} mutant(s), one a line "
+        f"mutation on {counted} changed line(s) of {len(files)} file(s) under {under} since {base}: {len(mutants)} mutant(s), one a line "
         f"({counted - len(mutants)} line(s) give none): {tally['killed']} killed, {tally['survived']} survived, {tally['timed out']} timed out, "
         f"{tally['error']} error(s), {tally['not run']} not run; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
         f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}{longest_alone(mutants)}"
@@ -466,7 +473,7 @@ def write_report(path: Path, item: str, base: str, summary: str, mutants: list[M
     changed = [f"- `{m.file}:{m.line}`: {m.outcome} alone; beside other workers: {m.loaded}" for m in mutants if m.loaded]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        f"# Mutants of {item}'s changed core lines (since {base})\n\n{summary}\n\n"
+        f"# Mutants of {item}'s changed lines (since {base})\n\n{summary}\n\n"
         "Each survivor is a finding (item M-R9, decision 330): a test that kills it, or one line saying why the mutant "
         "changes nothing (an equivalent mutant).\n\n"
         "| Outcome | Place | The line | The mutant | Tests chosen | Seconds | Of them in tests | Tests that ran | Why |\n|---|---|---|---|---|---|---|---|---|\n"

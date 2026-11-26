@@ -73,6 +73,23 @@ def test_a_changed_line_no_test_reaches_is_a_survivor_and_a_reached_ones_mutant_
     assert (tmp_path / MODULE).read_text(encoding="utf-8") == AFTER  # the checkout is never touched
 
 
+def test_a_changed_solver_line_gets_its_mutant_as_a_core_line_does(tmp_path):
+    """Decision 399: the step reaches ``jjcad/solver`` as it reaches ``jjcad/core`` (E22's 132 changed solver lines got
+    no mutant, S191 n7); one scope named alone takes that scope's lines only."""
+    solver, its_test = "jjcad/solver/scale.py", "tests/unit/test_solver_scale.py"
+    text = "from jjcad.solver.scale import scale\n\n\ndef test_solver_scale():\n    assert scale(2, 3) == 6\n"
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, "jjcad/solver/__init__.py": "", solver: AFTER, its_test: text})
+    assert mutate_lines.changed_lines(tmp_path, base) == {MODULE: [2, 3, 4, 5, 6], solver: [1, 2, 3, 4, 5, 6]}
+    result = mutate_lines.run(tmp_path, base, item="X5", tests=[A_TEST, its_test], budget=600)
+    assert {(m.file, m.line, m.outcome) for m in result.mutants} == {
+        (MODULE, 2, "killed"), (MODULE, 6, "survived"), (solver, 2, "killed"), (solver, 6, "survived")
+    }, result.mutants
+    assert "of 2 file(s) under jjcad/core and jjcad/solver since" in result.summary
+    alone = mutate_lines.run(tmp_path, base, item="X6", tests=[A_TEST, its_test], budget=600, scope="jjcad/solver")
+    assert {(m.file, m.line, m.outcome) for m in alone.mutants} == {(solver, 2, "killed"), (solver, 6, "survived")}
+    assert "of 1 file(s) under jjcad/solver since" in alone.summary
+
+
 def test_a_test_failing_in_the_copy_with_no_mutant_is_left_out_and_named_never_a_kill(tmp_path):
     """A test that fails in the throwaway copy before any mutant (it reads a file the copy does not hold) judges nothing:
     it is left out, so a line only it reaches survives as one no test reaches, never a mutant it 'kills'."""
@@ -106,7 +123,7 @@ def test_an_item_that_changes_no_core_line_runs_nothing(tmp_path):
     base = repo_with_a_change(tmp_path, {"docs/notes.md": "a note\n", "jjcad/plugins/tool.py": "x = 1\n"})
     calls = []
     result = mutate_lines.run(tmp_path, base, item="X2", tests=[A_TEST], runner=lambda *a: calls.append(a) or 0)
-    assert result.summary == f"mutation: no line under jjcad/core added or changed since {base}, so nothing ran"
+    assert result.summary == f"mutation: no line under jjcad/core and jjcad/solver added or changed since {base}, so nothing ran"
     assert not calls and not result.mutants and result.report is None
     assert not (tmp_path / ".gate").exists()  # no copy made, no file written
 

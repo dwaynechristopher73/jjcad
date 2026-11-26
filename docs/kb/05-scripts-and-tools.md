@@ -57,7 +57,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/lint_prompt.py` | 314 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 387 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/model_out.py` | 130 | A model's usage out: the mark a session leaves when it finds its model's weekly allowance used up (Phase 2.5 item M-R2, decision 318). |
-| `tools/mutate_lines.py` | 516 | Mutation on an item's changed core lines (item M-R9, decisions 330 and 333): the tests shown able to fail. |
+| `tools/mutate_lines.py` | 523 | Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail. |
 | `tools/nightly.py` | 456 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/planner_check.py` | 623 | The planner's check on a schedule (Phase 2.5 item M-R6; decisions 267, 271, 295 and 311). |
 | `tools/routes.py` | 88 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
