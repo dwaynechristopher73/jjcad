@@ -377,6 +377,12 @@ def test_delete_coincident_names_only_a_tangent_held_at_these_ends_and_two_in_th
     assert editor.report.ok, editor.report.message
     editor.delete_coincident("L1.end")
     assert "stay together" not in editor.message, f"the Tangent held at the other joint was named: {editor.message!r}"
+    third, end, _far = spline_and("line")  # the spline's other end joined to a third curve: no joint of these two
+    third.add_line((20.0, 0.0), (30.0, 5.0))  # L2, from the spline's last fit point
+    third.add_constraint("coincident", ["S1.p2", "L2.start"], badge=False)
+    editor, _session = make(third)
+    editor.delete_coincident(end)
+    assert editor.message == HELD.replace("the line", "the first line"), editor.message
     two, end, _far = spline_and("line")
     make_spline(two, [(10.0, 0.0), (15.0, -3.0), (20.0, -1.0)])  # S2, from the same end
     two.add_constraint("coincident", [end, "S2.p0"], badge=False)

@@ -1234,9 +1234,10 @@ class SketchEditor:
         ends = {c: [f"{c}.{role}" for role in spec_of(sketch.entities[c]).end_roles_of(sketch.entities[c])] for c in curves}
         endless = [c for c in curves if not ends[c]]
         words = f"{label} cannot be added: {both} can be tangent only at an end they share"
-        if endless or len(curves) != 2:
-            return error_codes.said(f"{words}, and {describe_entities(sketch, endless[:1], refs)} has no end.", "sketch.constraint.conflict", ids=curves)
-        first, second = curves
+        if endless:  # a circle, an ellipse or a closed spline: joining cannot help
+            none = f"{describe_entities(sketch, endless, refs)} has no end" if len(endless) == 1 else "neither has an end"
+            return error_codes.said(f"{words}, and {none}.", "sketch.constraint.conflict", ids=curves)
+        first, second = curves  # a Tangent's and a Curvature's two curves
         pair = min(((a, b) for a in ends[first] for b in ends[second]), key=lambda ab: math.dist(sketch.point(ab[0]), sketch.point(ab[1])))
         fix = Fix("sketch.constraint.coincident", {"refs": list(pair)}, "join the nearest ends")
         return error_codes.said(f"{words}, and they share none. Join their ends with Coincident first.", "sketch.constraint.conflict", ids=curves, fixes=[fix])
@@ -1484,10 +1485,8 @@ class SketchEditor:
         return ids
 
     def _joined_elsewhere(self, curves: Sequence[str], groups: dict[str, int]) -> bool:
-        """Whether two curves are still joined at a point of each, their centres aside (``groups``: the sketch's
-        ``joined_points``)."""
-        if len(curves) != 2:
-            return False
+        """Whether two curves (a Tangent's or a Curvature's two) are still joined at a point of each, their centres
+        aside (``groups``: the sketch's ``joined_points``)."""
         a, b = curves
 
         def points(curve: str) -> set[int]:

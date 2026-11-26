@@ -34,7 +34,7 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.model import SketchError
-from jjcad.core.sketch.solve import solve_sketch
+from jjcad.core.sketch.solve import SolveReport, solve_sketch
 from jjcad.plugins.sketch.constraint_ops import _refused, constraint_operation
 from jjcad.solver.backend import SolverError
 from tests.unit.sketch.test_constraints import make
@@ -121,6 +121,8 @@ def failing_solve(monkeypatch, call: int, error: Exception, read_back: bool = Fa
     def solve(sketch, *args, **kwargs):
         calls.append(1)
         if (read_back and kwargs.get("write") is False) or (not read_back and len(calls) == call):
+            if isinstance(error, SolveReport):  # a solve that fails, which the commit does not say itself
+                return error
             raise error
         return real(sketch, *args, **kwargs)
 
@@ -153,6 +155,7 @@ PATHS = {
     "Fix: a solver fault": (lambda: lines_and_a_spline(), spec_by_type("fix"), ["L1"], ("solve", 1, SolverError("Entity L1 was added twice")), SolverError),
     "Fix: the commit refuses": (lambda: lines_and_a_spline(), spec_by_type("fix"), ["L1"], ("read_back", 0, SolverError("K9: unreadable")), False),
     "UnFix: the commit refuses": (lambda: lines_and_a_spline(), spec_by_type("fix"), ["L1"], "fixed first", False),
+    "UnFix: the commit's solve fails": (lambda: lines_and_a_spline(), spec_by_type("fix"), ["L1"], ("fixed first", 1, SolveReport("failed", 3, message="The sketch cannot be solved from its current position.")), False),
 }  # fmt: skip
 
 
@@ -166,10 +169,11 @@ def test_each_refusing_path_of_add_constraint_leaves_the_working_copy_whole(sket
         editor.delete_coincident(end)
     else:
         sketch = build()
-        if broken in ("parallel first", "horizontal first", "fixed first"):
+        first = broken[0] if isinstance(broken, tuple) else broken
+        if first in ("parallel first", "horizontal first", "fixed first"):
             sketch.add_constraint(
-                {"parallel first": "parallel", "horizontal first": "horizontal", "fixed first": "fix"}[broken],
-                ["L1", "L2"][: 1 if broken != "parallel first" else 2],
+                {"parallel first": "parallel", "horizontal first": "horizontal", "fixed first": "fix"}[first],
+                ["L1", "L2"][: 1 if first != "parallel first" else 2],
             )
         editor, _session = make(sketch)
     if broken == "fixed first":
@@ -177,12 +181,15 @@ def test_each_refusing_path_of_add_constraint_leaves_the_working_copy_whole(sket
     elif isinstance(broken, tuple):
         failing_solve(monkeypatch, broken[1], broken[2], read_back=broken[0] == "read_back")
     whole, kept, report = editor.sketch.to_params(), editor.feature.params, editor.report
+    heard: list[str] = []
+    editor.subscribe(heard.append)
     if answer is False:
         assert editor.add_constraint(spec, refs) is False, f"{path}: the refusal answered True"
-        assert editor.message, f"{path}: refused with no words"
+        assert editor.message and "message" in heard, f"{path}: refused with no words said: {editor.message!r}, the listeners heard {heard}"
     else:
         with pytest.raises(answer):
             editor.add_constraint(spec, refs)
+        assert "sketch" in heard, f"{path}: the working copy put back was not drawn again: the listeners heard {heard}"
     assert editor.feature.params is kept or editor.feature.params == kept, f"{path}: the design changed"
     assert editor.sketch.to_params() == whole, (
         f"{path}: the working copy is not as it was: {sorted(editor.sketch.constraints)} against {[c['id'] for c in whole['constraints']]}"
@@ -219,6 +226,16 @@ def test_a_tangent_to_a_curve_with_no_end_says_so_and_offers_no_fix(sketch_regis
     assert editor.add_constraint(ANY_TANGENT, ["C1", "S1"]) is False
     assert editor.message == "Tangent cannot be added: this circle and this spline can be tangent only at an end they share, and this circle has no end."
     assert errors.fixes_of(editor.message) == () and editor.message.error_ids == ("C1", "S1")
+    sketch.add_ellipse((60.0, 0.0), 8.0, 4.0, 0.0)  # E1: a circle and an ellipse, neither with an end
+    editor, _session = make(sketch)
+    assert editor.add_constraint(replace(ANY_TANGENT, steps=((*KINDS, "ellipse"), (*KINDS, "ellipse"))), ["C1", "E1"]) is False
+    assert editor.message == "Tangent cannot be added: this circle and this ellipse can be tangent only at an end they share, and neither has an end."
+
+
+def test_fix_and_unfix_on_several_items_keep_their_own_labels(sketch_registry):
+    editor, session = make(lines_and_a_spline())
+    assert editor.fix_items(["L1", "L2"]) and session.pushed[-1].label == "Fix (Sketch1)"
+    assert editor.fix_items(["L1", "L2"]) and session.pushed[-1].label == "UnFix (Sketch1)"
 
 
 # -- (c) the three sentences -----------------------------------------------------------------------------------------
@@ -248,7 +265,6 @@ def test_a_collapse_and_a_closed_arc_in_one_solution_are_both_said():
 def test_a_drop_whose_join_would_close_an_arc_says_so(monkeypatch):
     # the snap takes the arc's own start at a joint, which no drop joins, so the join's solve is given the closed arc
     from jjcad.core.sketch import editor as editor_module
-    from jjcad.core.sketch.solve import SolveReport
     from tests.unit.sketch.test_drop_join import drag_onto
     from tests.unit.sketch.test_spline_joined_ends import open_editor
 
