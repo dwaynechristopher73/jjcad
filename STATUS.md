@@ -609,7 +609,7 @@ Build session PP35 (Fable 5.2: `claude-fable-5-2`, at effort medium, as `get_ses
 | E26: the fix and its tests (S196) | `ed11de4` | quick: 2878 passed in 1362.13 s | 1086 (45795718171), attempt 1, green, 3499 passed in 745.95 s, ui skipped |
 | E26: the deep steps; the mutation step's survivors (S198) | `8f6c4dc` | full: 4320 passed in 1716.69 s | 1087 (45803755746), attempt 1, green, 3501 passed in 949.44 s, ui skipped |
 | E26: the review's two majors (S199) | `513aaf2` | full: 4323 passed in 1719.65 s | 1088 (45814787282), attempt 1, green, 3504 passed in 881.17 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `c9f2af3` | full on its tree before the commit (`.gate/records`, tree `5e2a1cf`): 4323 passed in 1718.79 s; quick on the closing tree: 13 passed in 13.48 s (session PP36's setup) | 1089 (45822063011), attempt 1, green, 4305 passed (headless 3504 in 727.48 s, ui 801: shard 1 267 in 895.01 s, shard 2 265 in 713.71 s, shard 3 269 in 808.02 s), read by session PP36 with `python tools/run_count.py 45822063011` |
 
 ## Next step
 
