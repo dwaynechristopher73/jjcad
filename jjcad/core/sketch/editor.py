@@ -36,8 +36,10 @@ hover; while a drag is in progress the controller hides the fill. With
 from __future__ import annotations
 
 import logging
+import math
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from jjcad.core.commands import Command
@@ -48,14 +50,14 @@ from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_t
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
 from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words, sketch_type_name
 from jjcad.core.sketch.check import refusal_code
-from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
+from jjcad.core.sketch.describe import collapse_words, describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
 from jjcad.solver.backend import DEGENERATE_LENGTH, SolverError, apart_of
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
-from jjcad.core.sketch.entity_types import entity_spec
-from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
+from jjcad.core.sketch.entity_types import entity_spec, spec_of
+from jjcad.core.sketch.model import Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import Snap, SnapContext, find_drop_point
 from jjcad.core.sketch.snaps import build_context as build_snap_context
@@ -642,9 +644,10 @@ class SketchEditor:
         cid = str(apart_of(exc))
         kept = Sketch.from_params(self.feature.params)
         named = describe_constraints(kept, [cid]) if cid in kept.constraints else "a constraint"
+        # item E27 (c): an end of each curve, not "the two curves' ends", and "at once", which "together" was not
         words = (
-            f"{named[0].upper()}{named[1:]} needs the two curves' ends to meet, and they would not after this edit, so nothing "
-            "changed. Delete the constraint first, or move the two curves together."
+            f"{named[0].upper()}{named[1:]} needs an end of each curve to meet, and they would not after this edit, so "
+            "nothing changed. Delete the constraint first, or move both curves at once."
         )
         return error_codes.said(words, "sketch.edit.unsolved", ids=[cid], fixes=[Fix("edit.delete", {"items": [cid]}, "delete the constraint")])
 
@@ -1122,13 +1125,41 @@ class SketchEditor:
         E9; ``REDUNDANT_MESSAGE`` where none is found); one the commit refuses
         answers False too, in its own words; otherwise the change is one
         undoable commit. Fix on already fixed geometry removes the Fix
-        (UnFix, 9.2). Returns True when a constraint was added or removed."""
-        sketch = self.sketch
-        type_name = spec.resolve_type(sketch, refs) if spec.resolve_type is not None else spec.type
-        if spec.type == "fix":
-            return self._toggle_fix(refs[0])
+        (UnFix, 9.2). Returns True when a constraint was added or removed.
+
+        Every refusal leaves the working copy as it was before the call,
+        entity for entity, constraint for constraint and its id counters
+        too, so the next proposal of a batch is judged on its own (item
+        E27, S193 (n2)); a fault raised on the way (the solver's, the
+        prepare's, the model's, the commit's) is raised with the working
+        copy put back the same way, unless the commit kept the change."""
+        type_name = spec.resolve_type(self.sketch, refs) if spec.resolve_type is not None else spec.type
         before = self.report
-        snapshot = sketch.to_params()
+        with self._put_back_on_fault() as snapshot:
+            if spec.type == "fix":
+                return self._toggle_fix(refs[0])
+            return self._add_constraint(spec, refs, type_name, before, snapshot)
+
+    @contextmanager
+    def _put_back_on_fault(self) -> Iterator[dict[str, Any]]:
+        """The working copy's params on entry; an exception raised inside puts the working copy and its report back as
+        they were and is raised again, unless a commit inside kept the change (item E27). A batch reports a coded fault
+        as a refusal and goes on (``sketch.constraints.apply``), so a working copy left holding it refused every
+        proposal after it."""
+        before, snapshot, kept = self.report, self.sketch.to_params(), self.feature.params
+        try:
+            yield snapshot
+        except Exception:
+            if self.feature.params is kept:  # nothing reached the design
+                self.sketch = Sketch.from_params(snapshot)
+                self.report = before
+                self.notify("sketch")
+            raise
+
+    def _add_constraint(self, spec: ConstraintSpec, refs: list[str], type_name: str, before: SolveReport, snapshot: dict[str, Any]) -> bool:
+        """``add_constraint`` past its Fix: see there."""
+        sketch = self.sketch
+        label = horizontal_vertical_names(type_name) if spec.type == "horizontal_vertical" else spec.label
         if spec.prepare is not None:
             spec.prepare(sketch, refs)
         badge = not (type_name == "coincident" and all(sketch.is_point_ref(r) for r in refs))
@@ -1137,21 +1168,18 @@ class SketchEditor:
             report = solve_sketch(sketch)
         except SolverError as exc:
             # the constraint's own move (Coincident's and Equal's second pick, a Midpoint's point, a Concentric arc)
-            # parted the ends a Tangent already there holds touching; a new Tangent between curves that never met is
-            # not that, and keeps the solver's own refusal (item E22's review, round 2)
-            if apart_of(exc) in (None, constraint.id):
+            # parted the ends a Tangent already there holds touching (item E22's review, round 2); or the new one is a
+            # Tangent or a Curvature between curves that share no end (item E27); any other is a fault, raised
+            culprit = apart_of(exc)
+            if culprit is None:
                 raise
-            words = self._ends_apart(exc)
-            self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
-            self.message = words
+            self._take_back(snapshot)
+            self.message = self._no_shared_end(label, constraint, refs) if culprit == constraint.id else self._ends_apart(exc)
             self.notify("sketch")
             self.notify("message")
             return False
-        label = horizontal_vertical_names(type_name) if spec.type == "horizontal_vertical" else spec.label
         if report.status in ("failed", "degenerate"):
-            self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self._take_back(snapshot)
             self.message = (error_codes.said(f"{label} cannot be added: {report.reach}", "sketch.reach", ids=[constraint.id]) if report.reach
                             else self._cannot_add(label, report, constraint.id, refs))
             self.notify("sketch")
@@ -1161,8 +1189,7 @@ class SketchEditor:
         # names only one member of a dependent group redundant, and not always the new one).
         if report.dof >= before.dof or constraint.id in report.redundant:
             setting = self._already_setting(sketch, constraint.id)
-            self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self._take_back(snapshot)
             words = self.REDUNDANT_NAMED.format(names=self.words_for(setting, refs)) if setting else self.REDUNDANT_MESSAGE
             self.message = error_codes.said(words, "sketch.constraint.redundant", ids=setting)
             self.notify("sketch")
@@ -1177,12 +1204,42 @@ class SketchEditor:
             # the commit put the sketch back, so the refusal is said in the constraint's own words
             if committed.conflicting or committed.degenerate:
                 self.message = self._cannot_add(label, committed, constraint.id, refs)
-            elif not refusal_code(self.message, ""):  # the commit's own sentence (a result that would not solve again, a
-                # rebuild that raised), coded as it; another sketch past its reach and the switch's finding keep their own
-                self.message = error_codes.said(self.message, "sketch.edit.unsolved")
+            else:
+                self._code_commit_refusal()
             self.notify("message")
             return False
         return True
+
+    def _take_back(self, snapshot: dict[str, Any]) -> None:
+        """A refused constraint's working copy as it was before it (item E27): read again from ``snapshot``, the
+        params taken before the constraint's own move, and solved for its report."""
+        self.sketch = Sketch.from_params(snapshot)
+        self.report = self._word(solve_sketch(self.sketch))
+
+    def _code_commit_refusal(self) -> None:
+        """A commit's own sentence (a result that would not solve again, a rebuild that raised) coded as the edit it
+        refused; another sketch past its reach and the switch's finding keep their own codes."""
+        if not refusal_code(self.message, ""):
+            self.message = error_codes.said(self.message, "sketch.edit.unsolved")
+
+    def _no_shared_end(self, label: str, constraint: Constraint, refs: Sequence[str]) -> str:
+        """The refusal of a Tangent or a Curvature between two curves of kinds that are tangent only at an end they share
+        (a spline and a line, an arc or a spline; Confirm row U132), which share none (item E27 (b), S193 (n3)): the
+        two curves named as the user sees them, what to do, and the fix that joins their nearest ends with Coincident
+        when each has an end; said of the working copy put back. The solver's own sentence, its id in it, is never
+        shown."""
+        sketch = self.sketch
+        curves = [r for r in constraint.refs if r in sketch.entities]
+        both = describe_entities(sketch, curves, refs)
+        ends = {c: [f"{c}.{role}" for role in spec_of(sketch.entities[c]).end_roles_of(sketch.entities[c])] for c in curves}
+        endless = [c for c in curves if not ends[c]]
+        words = f"{label} cannot be added: {both} can be tangent only at an end they share"
+        if endless or len(curves) != 2:
+            return error_codes.said(f"{words}, and {describe_entities(sketch, endless[:1], refs)} has no end.", "sketch.constraint.conflict", ids=curves)
+        first, second = curves
+        pair = min(((a, b) for a in ends[first] for b in ends[second]), key=lambda ab: math.dist(sketch.point(ab[0]), sketch.point(ab[1])))
+        fix = Fix("sketch.constraint.coincident", {"refs": list(pair)}, "join the nearest ends")
+        return error_codes.said(f"{words}, and they share none. Join their ends with Coincident first.", "sketch.constraint.conflict", ids=curves, fixes=[fix])
 
     def _cannot_add(self, label: str, report: SolveReport, new_id: str, refs: Sequence[str]) -> str:
         """A constraint refused because the sketch would conflict, collapse a curve or not solve with it: the words
@@ -1193,7 +1250,7 @@ class SketchEditor:
             words = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
             return error_codes.said(words, conflict, ids=others, fixes=self._conflict_fixes(others))
         if report.degenerate:
-            words = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
+            words = f"{label} cannot be added: with the existing constraints it would {collapse_words(self.sketch, report.degenerate, report.closed, refs)}"
             return error_codes.said(words, conflict, ids=report.degenerate)
         return error_codes.said(f"{label} cannot be added: the sketch cannot be solved with it", conflict)
 
@@ -1321,8 +1378,7 @@ class SketchEditor:
         if existing is not None:
             self.sketch.remove_constraint(existing)
             self.message = ""
-            self.commit("UnFix")
-            return True
+            return self._committed("UnFix")
         snapshot = self.sketch.to_params()
         constraint = self.sketch.add_constraint("fix", [item])
         report = solve_sketch(self.sketch)
@@ -1339,8 +1395,16 @@ class SketchEditor:
             return False
         self.report = self._word(report, [item])
         self.message = ""
-        self.commit("Fix")
-        return True
+        return self._committed("Fix")
+
+    def _committed(self, label: str) -> bool:
+        """Fix's and UnFix's commit: True when it kept the change; a commit that refused it (the safety net) answers
+        False with its sentence coded, the working copy put back by the commit (item E27: it answered True)."""
+        if self.commit(label).ok:
+            return True
+        self._code_commit_refusal()
+        self.notify("message")
+        return False
 
     def fix_items(self, items: list[str]) -> bool:
         """Fix on a pre-selection of several items (a box round everything,
@@ -1349,6 +1413,10 @@ class SketchEditor:
         items = [i for i in dict.fromkeys(items) if self.is_selectable(i) and i not in self.sketch.constraints and not i.startswith("profile:") and not self.sketch.is_origin(i)]
         if not items:
             raise SketchError("Select sketch geometry to fix")
+        with self._put_back_on_fault():  # item E27: a fault on the way leaves no Fix in the working copy
+            return self._fix_items(items)
+
+    def _fix_items(self, items: list[str]) -> bool:
         if len(items) == 1:
             return self._toggle_fix(items[0])
         unfixed = [i for i in items if self.fix_on(i) is None]
@@ -1356,8 +1424,7 @@ class SketchEditor:
             for item in items:
                 self.sketch.remove_constraint(self.fix_on(item))
             self.message = ""
-            self.commit("UnFix")
-            return True
+            return self._committed("UnFix")
         snapshot = self.sketch.to_params()
         for item in unfixed:
             self.sketch.add_constraint("fix", [item])
@@ -1372,8 +1439,7 @@ class SketchEditor:
             return False
         self.report = self._word(report, items)
         self.message = ""
-        self.commit("Fix")
-        return True
+        return self._committed("Fix")
 
     def coincident_at(self, point_ref: str) -> list[str]:
         """Point-to-point coincident constraints that join ``point_ref`` (the badge-less joint of a chain)."""
@@ -1401,17 +1467,33 @@ class SketchEditor:
         report = self.commit("Delete Coincident")
         # a Tangent or a Curvature between two kinds with no grazing form (a spline's end and a line or an arc) is
         # met only at a point both pass through, so it holds these ends together itself (item E22 (b), Confirm row
-        # U132): said, since the ends show as free and do not come apart
+        # U132): said, since the ends show as free and do not come apart. Only one held here: two curves still joined
+        # at another point are tangent there, and these ends part (item E27 (c), S191 (n1))
+        groups = self.sketch.joined_points()
         holding = [
             c.id for c in self.sketch.constraints.values()
             if report.ok and c.type in ("tangent", "curvature") and set(c.refs) <= set(joined) and any(self.sketch.entities[r].type in ("spline", "bspline") for r in c.refs)
+            and not self._joined_elsewhere(c.refs, groups)
         ]
         if holding:
             words = describe_constraints(self.sketch, holding)
-            still = f"{words[0].upper()}{words[1:]} still holds these ends together; delete it to part them."
+            one = len(holding) == 1
+            still = f"These ends stay together: {words} {'holds' if one else 'hold'} them. Delete {'it' if one else 'them'} to part the ends."
             self.message = report.message = f"{report.message} {still}" if report.message else still
             self.notify("message")
         return ids
+
+    def _joined_elsewhere(self, curves: Sequence[str], groups: dict[str, int]) -> bool:
+        """Whether two curves are still joined at a point of each, their centres aside (``groups``: the sketch's
+        ``joined_points``)."""
+        if len(curves) != 2:
+            return False
+        a, b = curves
+
+        def points(curve: str) -> set[int]:
+            return {group for ref, group in groups.items() if self.sketch.entity_of(ref) == curve and not ref.endswith(".center")}
+
+        return bool(points(a) & points(b))
 
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
     # -- dimensions (reference 10.1 to 10.4, chunk 3 item 4) ----------------------------------
@@ -1984,7 +2066,7 @@ class SketchEditor:
             if others:
                 why = f"the join conflicts with {self.words_for(others, [drag.item, target])}"
             elif report.degenerate:
-                why = f"the join would collapse {describe_entities(sketch, report.degenerate, [drag.item, target])} to nothing"
+                why = f"the join would {collapse_words(sketch, report.degenerate, report.closed, [drag.item, target])}"
             else:
                 why = "the sketch cannot be solved with the two points joined"
             if report.reach:  # item E25: the join would put a place past the sketch's reach

@@ -219,10 +219,11 @@ def test_what_a_failed_solve_costs_with_its_second_tries(n, monkeypatch):
     assert after <= 4.0 * before + 0.010, line
 
 
-PARTED = (
-    "The Tangent constraint between the line and the spline needs the two curves' ends to meet, and they would not after this "
-    "edit, so nothing changed. Delete the constraint first, or move the two curves together."
+PARTED = (  # item E27 (c): an end of each curve, and "at once" for the ambiguous "together"
+    "The Tangent constraint between the line and the spline needs an end of each curve to meet, and they would not after "
+    "this edit, so nothing changed. Delete the constraint first, or move both curves at once."
 )
+HELD = "These ends stay together: the Tangent constraint between the line and the spline holds them. Delete it to part the ends."
 
 
 # -- (b) a spline's end that only touches -------------------------------------------------------------------------
@@ -346,7 +347,7 @@ def test_delete_coincident_says_that_a_tangent_still_holds_the_ends(sketch_regis
     heard: list[str] = []
     editor.subscribe(heard.append)
     editor.delete_coincident(end)
-    assert editor.message == "The Tangent constraint between the line and the spline still holds these ends together; delete it to part them."
+    assert editor.message == HELD
     assert "message" in heard, f"the message is said, not only kept: the editor's listeners heard {heard}"
     twice, twice_end, _ = spline_and("line")  # a report with words of its own: they stay, the Tangent's follow
     twice.add_constraint("horizontal", ["L1"])
@@ -355,12 +356,37 @@ def test_delete_coincident_says_that_a_tangent_still_holds_the_ends(sketch_regis
     own = editor.report.message
     assert own, "the case: a redundant Horizontal the report speaks of"
     editor.delete_coincident(twice_end)
-    assert editor.message == f"{own} The Tangent constraint between the line and the spline still holds these ends together; delete it to part them."
+    assert editor.message == f"{own} {HELD}"
     plain, plain_end, _ = spline_and("line")
     plain.remove_constraint("K2")  # no Tangent: the joint alone
     editor, _session = make(plain)
     editor.delete_coincident(plain_end)
-    assert "still holds" not in editor.message
+    assert "stay together" not in editor.message
+
+
+def test_delete_coincident_names_only_a_tangent_held_at_these_ends_and_two_in_the_plural(sketch_registry):
+    # item E27 (c), S191 (n1): a line and a spline joined at both ends are tangent at the joint that stays, so the
+    # ends parted here are held by nothing; two splines from one end of a line, each tangent to it, are two holds
+    loop = Sketch()
+    loop.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    make_spline(loop, [(10.0, 0.0), (5.0, 6.0), (0.0, 0.0)])  # S1, from the line's end round to its start
+    loop.add_constraint("coincident", ["L1.end", "S1.p0"], badge=False)
+    loop.add_constraint("coincident", ["L1.start", "S1.p2"], badge=False)
+    loop.add_constraint("tangent", ["L1", "S1"])
+    editor, _session = make(loop)
+    assert editor.report.ok, editor.report.message
+    editor.delete_coincident("L1.end")
+    assert "stay together" not in editor.message, f"the Tangent held at the other joint was named: {editor.message!r}"
+    two, end, _far = spline_and("line")
+    make_spline(two, [(10.0, 0.0), (15.0, -3.0), (20.0, -1.0)])  # S2, from the same end
+    two.add_constraint("coincident", [end, "S2.p0"], badge=False)
+    two.add_constraint("tangent", ["L1", "S2"])
+    editor, _session = make(two)
+    editor.delete_coincident(end)
+    assert editor.message == (
+        "These ends stay together: the Tangent constraints between the line and the first spline and between the line and the second "
+        "spline hold them. Delete them to part the ends."
+    ), editor.message
 
 
 def test_a_read_back_that_raises_is_a_refusal_and_never_an_exception(sketch_registry, monkeypatch, caplog):
@@ -474,14 +500,15 @@ def test_a_constraint_whose_own_move_parts_a_touching_tangents_ends_is_refused_w
     assert [fix.command for fix in typed.error_fixes] == ["edit.delete"]
 
 
-def test_a_tangent_between_curves_that_never_met_keeps_the_solvers_own_refusal(sketch_registry):
-    # not this case: nothing was parted, the two were never joined; the constraint tool says what the solver says
+def test_a_tangent_between_curves_that_never_met_is_not_said_as_a_parting(sketch_registry):
+    # not this case: nothing was parted, the two were never joined; item E27 (b) words it as two curves that share no
+    # end (``test_refused_constraint_leaves_no_trace.py``), where the solver's own sentence was raised before
     sketch = Sketch()
     sketch.add_line((0.0, 0.0), (10.0, 0.0))
     make_spline(sketch, [(30.0, 0.0), (35.0, 3.0), (40.0, 0.0)])
     editor, _session = make(sketch)
-    with pytest.raises(SolverError, match="join them at a point first"):
-        editor.add_constraint(spec_by_type("tangent"), ["L1", "S1"])
+    assert editor.add_constraint(spec_by_type("tangent"), ["L1", "S1"]) is False
+    assert editor.message != PARTED and "share none" in editor.message, editor.message
 
 
 # -- the mutation step's survivors on E22's solver lines (decision 399: the step reaches jjcad/solver) ------------

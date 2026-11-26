@@ -155,6 +155,9 @@ class SolveResult:
     seconds: float = 0.0  # solve plus diagnose
     probe_seconds: float = 0.0  # the constrained-flag probe, separately
     unmet: bool = False  # failed though the solver said solved and named no conflict: an equation it left out is not met (item E22)
+    # the arcs among ``degenerate`` whose two ends met with a radius and a sweep: closed into a full circle, not
+    # collapsed to nothing (item E27, S190 (2))
+    closed: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:

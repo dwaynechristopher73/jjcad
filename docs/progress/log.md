@@ -1811,3 +1811,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 04:54 nightly 2026-11-26 (night 20261126-045035): property, the deep profile: 5 passed in 218.26s (0:03:38) (passed, 219.7 s); 0 defect(s)
 - 2026-11-26 05:08 nightly 2026-11-26 (night 20261126-045415): random order, seeds 189213 to 189412: 6 passed in 844.91s (0:14:04) (passed, 846.2 s); 0 defect(s)
 - 2026-11-26 06:54 pass E26: ed11de4, 8f6c4dc, 513aaf2; full 4323 passed in 1719.65 s at 8f6c4dc; reviewer: round 1 on 8452a74..8f6c4dc: FINDINGS, 0 blocker, 2 majors, 6 notes; major 1 (a surviving mutant wrongly named as changing nothing) and major 2 (S191 n5 unpinned) each fixed test first in 513aaf2; notes n2, n4, n6 taken in 513aaf2, n1, n3, n5 answered in S199; one round (no blocker); mutation: every mutant run, 6 on ed11de4 (3 killed, 2 killed by tests of 8f6c4dc, 1 by the test of 513aaf2), 0 on the fix's lines; deep property 5 passed, random order seeds 189213 to 189412 6 passed; full gate on 513aaf2's tree 4323 passed in 1719.65 s
+- 2026-11-26 07:41 gate full: passed, 4323 passed in 1718.79 s, 28.9 min (run 20261126-074133284237-7140)
+- 2026-11-26 08:21 gate quick: passed, 13 passed in 13.48 s, 0.3 min (run 20261126-082155825798-26832)
+- 2026-11-26 08:23 gate quick: passed, 13 passed in 13.2 s, 0.3 min (run 20261126-082303803742-19988)
+- 2026-11-26 08:23 start E27: started in session PP36

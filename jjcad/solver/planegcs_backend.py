@@ -1873,7 +1873,7 @@ class PlaneGCSBackend:
             elif not result.conflicting:
                 result.conflicting = self._ids(after.conflicting)
         if result.status == "ok":
-            result.degenerate = self._degenerate()
+            result.degenerate, result.closed = self._degenerate()
             if result.degenerate:
                 result.status = "degenerate"
         result.seconds = time.perf_counter() - t0
@@ -1923,8 +1923,10 @@ class PlaneGCSBackend:
             if p not in self._constant_params:
                 self._sketch.solver.set_param_fixed(p, held)
 
-    def _degenerate(self) -> list[str]:
+    def _degenerate(self) -> tuple[list[str], list[str]]:
+        """The entities the solution collapses, and among them the arcs it closes into a full circle (item E27)."""
         out: list[str] = []
+        closed: list[str] = []
         for entity_id in self._order:
             kind = self._curves[entity_id][0]
             if kind == "line":
@@ -1942,6 +1944,7 @@ class PlaneGCSBackend:
                     # its two ends on one place: an arc of a whole turn, which no edge can be built from (the
                     # random-order run's seed 189071: both ends held on a small arc slid together, S190)
                     out.append(entity_id)
+                    closed.append(entity_id)
             elif kind == "ellipse":
                 if self.ellipse(entity_id)[3] < DEGENERATE_LENGTH:
                     out.append(entity_id)
@@ -1953,7 +1956,7 @@ class PlaneGCSBackend:
                 fit = [self.point(ref) for ref in self._splines[entity_id]["fit"]]
                 if any(math.dist(a, b) < DEGENERATE_LENGTH for a, b in zip(fit, fit[1:])):
                     out.append(entity_id)  # two fit points on top of each other
-        return out
+        return out, closed
 
     def _anchored(self) -> bool:
         """Whether anything can hold this system in place: a Fix, a constant, a pinned or held parameter, a reference

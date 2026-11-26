@@ -249,17 +249,31 @@ def conflict_words(sketch: Sketch, conflicting: Sequence[str], picked: Sequence[
     return f"{describe_constraints(sketch, [last], picked, format_length)} conflicts with {describe_constraints(sketch, others, picked, format_length)}"
 
 
+def collapse_words(sketch: Sketch, degenerate: Sequence[str], closed: Sequence[str] = (), picked: Sequence[str] = ()) -> str:
+    """What a degenerate solution does to its curves, after "would": "collapse this line to nothing", "close the arc
+    into a full circle" for an arc whose two ends met (``SolveResult.closed``; item E27, S190 (2)), or both."""
+    gone = [e for e in degenerate if e not in closed]
+    shut = [e for e in degenerate if e in closed]
+    parts = []
+    if gone:
+        parts.append(f"collapse {describe_entities(sketch, gone, picked)} to nothing")
+    if shut:
+        parts.append(f"close {describe_entities(sketch, shut, picked)} into {'a full circle' if len(shut) == 1 else 'full circles'}")
+    return " and ".join(parts)
+
+
 def report_message(
     sketch: Sketch, status: str, conflicting: Sequence[str], degenerate: Sequence[str], redundant: Sequence[str],
-    picked: Sequence[str] = (), format_length: FormatLength | None = None,
+    picked: Sequence[str] = (), format_length: FormatLength | None = None, closed: Sequence[str] = (),
 ) -> str:
-    """The plain-English line of a solve report (empty when nothing is wrong)."""
+    """The plain-English line of a solve report (empty when nothing is wrong); ``closed`` the arcs among ``degenerate``
+    whose ends met."""
     if status == "failed":
         if conflicting:
             return f"The sketch cannot be solved: {conflict_words(sketch, conflicting, picked, format_length)}. Delete or change one of them."
         return "The sketch cannot be solved from its current position."
     if status == "degenerate":
-        return f"The solution would collapse {describe_entities(sketch, degenerate, picked)} to nothing; the change was not applied."
+        return f"The solution would {collapse_words(sketch, degenerate, closed, picked)}; the change was not applied."
     if redundant:
         verb = "is" if len(redundant) == 1 else "are"
         words = describe_constraints(sketch, redundant, picked, format_length)

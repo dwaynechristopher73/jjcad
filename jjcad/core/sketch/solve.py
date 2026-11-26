@@ -57,6 +57,7 @@ class SolveReport:
     conflict_words: str = ""  # the conflicting constraints in words, for the status label
     flipped: bool = False  # failed because the new values are reached only by flipping the sketch over (item E10)
     reach: str = ""  # failed because a place or a size would lie past the sketch's reach: the words, coded (item E25)
+    closed: list[str] = field(default_factory=list)  # the arcs among ``degenerate`` the solution closes into a full circle (item E27)
 
     @property
     def ok(self) -> bool:
@@ -97,7 +98,7 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
     if report.reach:  # a place or a size past the sketch's reach (item E25, decision 365): its own coded words
         report.message, report.conflict_words = report.reach, ""
         return report
-    report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length)
+    report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length, report.closed)
     report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
     return report
 
@@ -231,6 +232,7 @@ def _merge(results: list[SolveResult]) -> SolveResult:
         [c for r in results for c in r.partially_redundant], [e for r in results for e in r.degenerate],
         {k: v for r in results for k, v in r.constrained.items()} if status == "ok" else {},
         all(r.probe_complete for r in results), sum(r.seconds for r in results), sum(r.probe_seconds for r in results),
+        closed=[e for r in results for e in r.closed],
     )
 
 
@@ -413,7 +415,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         result.status, result.dof, list(result.conflicting), redundant,
         list(result.partially_redundant), list(result.degenerate),
         {eid: result.constrained.get(eid, False) for eid in sketch.entities},
-        result.probe_complete, result.seconds, result.probe_seconds,
+        result.probe_complete, result.seconds, result.probe_seconds, closed=list(result.closed),
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
