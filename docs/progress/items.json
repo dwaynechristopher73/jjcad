@@ -4848,13 +4848,32 @@
    "chunk": "phase-2-5",
    "title": "A refused constraint leaves the sketch as it was",
    "spec": "docs/specs/phase-2-5.md#e27",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP36"
    ],
    "started": "2026-11-26",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "8aeb1b2",
+    "8d220de",
+    "704320b",
+    "27d1f98",
+    "04c0ce9",
+    "1f726ee"
+   ],
+   "gate": {
+    "tree": "4dc2b9cd5bbd68e66f79d409033bef907880701b",
+    "full": {
+     "count": 4355,
+     "seconds": 1720.63,
+     "head": "1f726ee",
+     "date": "2026-11-26T14:31:00"
+    }
+   },
+   "reviewer": "Two rounds. Round 1 (af1f1dc..8d220de): FINDINGS, 1 blocker (a circle's or an ellipse's refusal said it had no end and offered nothing; fixed test first in 704320b), 2 majors (Delete Coincident's hold guessed from point joints, fixed in 704320b by the solver's own record; Fix on several items untested, pinned in 704320b), 11 notes decided (S201). Round 2 on the blocker's fix (8d220de..27d1f98): FINDINGS, no blocker, 1 major (a hold at another touching pair of the same curves was named; fixed test first in 04c0ce9), 7 notes decided (S202). Mutation survivors each killed by a test or named as changing nothing (8d220de, 27d1f98, 1f726ee).",
+   "passed": "2026-11-26"
   },
   {
    "id": "E14",

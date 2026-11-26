@@ -1815,3 +1815,18 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 08:21 gate quick: passed, 13 passed in 13.48 s, 0.3 min (run 20261126-082155825798-26832)
 - 2026-11-26 08:23 gate quick: passed, 13 passed in 13.2 s, 0.3 min (run 20261126-082303803742-19988)
 - 2026-11-26 08:23 start E27: started in session PP36
+- 2026-11-26 09:07 gate quick: passed, 3524 passed in 1447.41 s, 24.6 min (run 20261126-090737306935-36392)
+- 2026-11-26 09:36 gate full: passed, 4347 passed in 1715.79 s, 28.9 min (run 20261126-093653852973-34696)
+- 2026-11-26 09:55 gate quick: passed, 442 passed in 181.55 s, 3.5 min (run 20261126-095505946466-34876)
+- 2026-11-26 10:24 gate full: passed, 4349 passed in 1718.97 s, 28.9 min (run 20261126-102427061257-30636)
+- 2026-11-26 11:13 gate quick: passed, 3469 passed in 1409.53 s, 24.0 min (run 20261126-111336772172-35860)
+- 2026-11-26 11:43 gate full: passed, 4353 passed in 1717.95 s, 28.9 min (run 20261126-114303660726-35272)
+- 2026-11-26 11:59 gate quick: passed, 443 passed in 180.19 s, 3.5 min (run 20261126-115929055032-21392)
+- 2026-11-26 12:28 gate full: passed, 4353 passed in 1718.61 s, 28.9 min (run 20261126-122849790187-36104)
+- 2026-11-26 12:59 gate quick: passed, 3468 passed in 1413.65 s, 24.1 min (run 20261126-125948117586-34472)
+- 2026-11-26 13:29 gate full: passed, 4355 passed in 1719.42 s, 29.0 min (run 20261126-132902522160-38180)
+- 2026-11-26 13:58 gate screen: passed, 822 passed in 1083.88 s, 18.3 min (run 20261126-135819246697-38176)
+- 2026-11-26 14:01 gate quick: passed, 111 passed in 42.1 s, 1.2 min (run 20261126-140142799444-32928)
+- 2026-11-26 14:31 gate full: passed, 4355 passed in 1720.63 s, 29.0 min (run 20261126-143100962600-34776)
+- 2026-11-26 10:33 nightly 2026-11-26 (night 20261126-102906): property, the deep profile: 5 passed in 236.63s (0:03:56) (passed, 238.0 s); 0 defect(s)
+- 2026-11-26 14:31 pass E27: 8aeb1b2, 8d220de, 704320b, 27d1f98, 04c0ce9, 1f726ee; full 4355 passed in 1720.63 s at 1f726ee; reviewer: Two rounds. Round 1 (af1f1dc..8d220de): FINDINGS, 1 blocker (a circle's or an ellipse's refusal said it had no end and offered nothing; fixed test first in 704320b), 2 majors (Delete Coincident's hold guessed from point joints, fixed in 704320b by the solver's own record; Fix on several items untested, pinned in 704320b), 11 notes decided (S201). Round 2 on the blocker's fix (8d220de..27d1f98): FINDINGS, no blocker, 1 major (a hold at another touching pair of the same curves was named; fixed test first in 04c0ce9), 7 notes decided (S202). Mutation survivors each killed by a test or named as changing nothing (8d220de, 27d1f98, 1f726ee).
