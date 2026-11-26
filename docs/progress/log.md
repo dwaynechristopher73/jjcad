@@ -1803,3 +1803,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 04:01 gate quick: passed, 364 passed in 263.75 s, 4.9 min (run 20261126-040116941984-12468)
 - 2026-11-26 04:01 method M29 (session PP35, 4b944d1): Before: the item routine's mutation step (tools/mutate_lines.py, item M-R9, decision 330) took an item's changed lines under jjcad/core alone, so a changed line
 - 2026-11-26 04:02 start E26: started in session PP35
+- 2026-11-26 04:26 gate quick: passed, 400 passed in 267.58 s, 4.9 min (run 20261126-042629182488-33480)
+- 2026-11-26 04:50 gate quick: passed, 2878 passed in 1362.13 s, 23.2 min (run 20261126-045013554423-37128)
+- 2026-11-26 05:41 gate quick: passed, 2880 passed in 1366.03 s, 23.2 min (run 20261126-054140600779-35848)
+- 2026-11-26 06:10 gate full: passed, 4320 passed in 1716.69 s, 28.9 min (run 20261126-061055710388-34092)
+- 2026-11-26 06:54 gate full: passed, 4323 passed in 1719.65 s, 28.9 min (run 20261126-065422521158-34996)
+- 2026-11-26 04:54 nightly 2026-11-26 (night 20261126-045035): property, the deep profile: 5 passed in 218.26s (0:03:38) (passed, 219.7 s); 0 defect(s)
+- 2026-11-26 05:08 nightly 2026-11-26 (night 20261126-045415): random order, seeds 189213 to 189412: 6 passed in 844.91s (0:14:04) (passed, 846.2 s); 0 defect(s)
+- 2026-11-26 06:54 pass E26: ed11de4, 8f6c4dc, 513aaf2; full 4323 passed in 1719.65 s at 8f6c4dc; reviewer: round 1 on 8452a74..8f6c4dc: FINDINGS, 0 blocker, 2 majors, 6 notes; major 1 (a surviving mutant wrongly named as changing nothing) and major 2 (S191 n5 unpinned) each fixed test first in 513aaf2; notes n2, n4, n6 taken in 513aaf2, n1, n3, n5 answered in S199; one round (no blocker); mutation: every mutant run, 6 on ed11de4 (3 killed, 2 killed by tests of 8f6c4dc, 1 by the test of 513aaf2), 0 on the fix's lines; deep property 5 passed, random order seeds 189213 to 189412 6 passed; full gate on 513aaf2's tree 4323 passed in 1719.65 s

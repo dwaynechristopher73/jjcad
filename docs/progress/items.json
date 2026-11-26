@@ -4819,13 +4819,29 @@
    "chunk": "phase-2-5",
    "title": "An accepted Offset leaves a sketch that solves",
    "spec": "docs/specs/phase-2-5.md#e26",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP35"
    ],
    "started": "2026-11-26",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "ed11de4",
+    "8f6c4dc",
+    "513aaf2"
+   ],
+   "gate": {
+    "tree": "75e9270cca224e7d91c14e443f25d2574e655484",
+    "full": {
+     "count": 4323,
+     "seconds": 1719.65,
+     "head": "8f6c4dc",
+     "date": "2026-11-26T06:54:22"
+    }
+   },
+   "reviewer": "round 1 on 8452a74..8f6c4dc: FINDINGS, 0 blocker, 2 majors, 6 notes; major 1 (a surviving mutant wrongly named as changing nothing) and major 2 (S191 n5 unpinned) each fixed test first in 513aaf2; notes n2, n4, n6 taken in 513aaf2, n1, n3, n5 answered in S199; one round (no blocker); mutation: every mutant run, 6 on ed11de4 (3 killed, 2 killed by tests of 8f6c4dc, 1 by the test of 513aaf2), 0 on the fix's lines; deep property 5 passed, random order seeds 189213 to 189412 6 passed; full gate on 513aaf2's tree 4323 passed in 1719.65 s",
+   "passed": "2026-11-26"
   },
   {
    "id": "E27",
