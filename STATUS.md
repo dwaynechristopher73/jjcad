@@ -624,7 +624,7 @@ Build session PP36 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E27: two closed splines | `27d1f98` | quick: 443 passed in 180.19 s; full: 4353 passed in 1718.61 s | 1094 (45863804099), attempt 1, green, 3531 passed in 888.02 s, ui skipped |
 | E27: the review's round 2 (S202) | `04c0ce9` | quick: 3468 passed in 1413.65 s; full: 4355 passed in 1719.42 s; screen: 822 passed in 1083.88 s | 1095 (45872341623), attempt 1, green, 3533 passed in 892.15 s, ui skipped |
 | E27: the last survivors' cases | `1f726ee` | quick: 111 passed in 42.1 s; full: 4355 passed in 1720.63 s | 1096 (45880530657), attempt 1, green, 3533 passed in 586.99 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `99278fd` | full on its tree before the commit (`.gate/records`, tree `788cbc7`): 4355 passed in 1722.82 s; quick on the closing tree: 13 passed in 13.18 s (session PP37's setup) | 1097 (45888193614), attempt 1, green, 4337 passed (headless 3533 in 676.09 s, ui 804: shard 1 268 in 848.59 s, shard 2 266 in 875.59 s, shard 3 270 in 850.25 s), read by session PP37 with `python tools/run_count.py 45888193614` |
 
 ## Next step
 
