@@ -236,6 +236,90 @@ def test_a_self_crossing_offset_is_cut_at_its_crossings_and_clipper2s_union_deci
     assert editor.report.status == "ok" and editor.report.redundant == [] and editor.report.conflicting == []
 
 
+def rounded_loop(fix: bool = True) -> Sketch:
+    """A 10.5 x 12.9 loop with one corner rounded at radius 8 (Q22's construction, item E26): bottom L1, right L2, the
+    fillet A1, top L3, left L4, drawn counter-clockwise, the bottom fixed."""
+    s = Sketch()
+    s.add_line((0, 0), (10.5, 0))
+    s.add_line((10.5, 0), (10.5, 4.9))
+    s.add_arc((2.5, 4.9), 8.0, 0.0, math.pi / 2)
+    s.add_line((2.5, 12.9), (0, 12.9))
+    s.add_line((0, 12.9), (0, 0))
+    for a, b in (("L1.end", "L2.start"), ("L2.end", "A1.start"), ("A1.end", "L3.start"), ("L3.end", "L4.start"), ("L4.end", "L1.start")):
+        s.add_constraint("coincident", [a, b], badge=False)
+    for kind, refs in (("horizontal", ["L1"]), ("vertical", ["L2"]), ("horizontal", ["L3"]), ("vertical", ["L4"]), ("tangent", ["L2", "A1"]), ("tangent", ["L3", "A1"])):
+        s.add_constraint(kind, refs)
+    if fix:
+        s.add_constraint("fix", ["L1"])
+    return s
+
+
+@pytest.mark.parametrize("fix", [True, False])
+def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_nothing(fix):
+    """Item E26 (queue row Q22's fault, S195): inward by 5 the loop's right and top copies turn round and go, and what
+    is left is three pieces of three sources that are not neighbours (the left's, the bottom's, the fillet's), meeting
+    at three crossings. A crossing is a corner, never a chain's smooth joint read from the sources' nearest ends: the
+    geometry Offset writes meets the link's equations as it stands, so the solve moves neither a source nor a copy, the
+    copies stay joined, and the params solve the same when read back."""
+    from jjcad.core.sketch.solve import build_backend
+
+    editor, _session = make(rounded_loop(fix))
+    sources = {e.id: copy.deepcopy(e.points()) for e in editor.sketch.entities.values()}
+    dof = editor.report.dof
+    assert editor.offset("L2", 5.0, -1), editor.message
+    s = editor.sketch
+    link = the_link(s)
+    assert link.refs[:5] == ["L2", "A1", "L3", "L4", "L1"]  # the chain, in travel order from the pick
+    assert link.params["of"] == [3, 4, 1] and not off.one_to_one(link)  # the left's, the bottom's and the fillet's pieces
+    left, bottom, arc = (s.entities[c] for c in link.refs[5:])
+    up = 4.9 + math.sqrt(3.0**2 - 2.5**2)  # where the fillet's copy (radius 3 about (2.5, 4.9)) crosses x = 5
+    across = 2.5 + math.sqrt(3.0**2 - 0.1**2)  # and where it crosses y = 5
+    assert (left.start, left.end) == (pytest.approx((5.0, up), abs=1e-9), pytest.approx((5.0, 5.0), abs=1e-9))
+    assert (bottom.start, bottom.end) == (pytest.approx((5.0, 5.0), abs=1e-9), pytest.approx((across, 5.0), abs=1e-9))
+    assert (arc.center, arc.radius) == (pytest.approx((2.5, 4.9), abs=1e-9), pytest.approx(3.0, abs=1e-9))
+    assert (arc.points()["start"], arc.points()["end"]) == (pytest.approx((across, 5.0), abs=1e-9), pytest.approx((5.0, up), abs=1e-9))
+    for entity_id, points in sources.items():  # the offset moved no source
+        for role, at in points.items():
+            assert s.entities[entity_id].points()[role] == pytest.approx(at, abs=1e-9), f"{entity_id}.{role} moved"
+    assert editor.report.status == "ok" and editor.report.conflicting == [] and editor.report.dof == dof
+    read_back = Sketch.from_params(editor.feature.params)
+    assert build_backend(read_back).worst_residual() <= 1e-9, "the params as written do not meet their own equations when loaded"
+    again = solve_sketch(read_back)
+    assert (again.status, again.dof, again.constrained) == ("ok", dof, editor.report.constrained)
+
+
+def test_a_smooth_joints_source_ends_are_read_from_each_copys_own_end_once_the_sources_have_parted():
+    """Item E26 (seed 189094 of the random-order run, S196): a Scale's or a Move's held solve drops the sources' own
+    joint and leaves one source, with its copy, far from the other. No model joint then says which two source ends
+    the copies' joint stands for, and each is the end nearest its own copy's end: read from one copy's end for both,
+    the arc's far end was the nearer, the smooth joint passed for a corner, and the link got equations the geometry
+    never met (65 mm out when the params were read back)."""
+    from jjcad.core.sketch.solve import build_backend
+
+    s = Sketch()
+    s.add_line((0, 0), (10, 0))
+    s.add_arc((10, 5), 5.0, -math.pi / 2, 0.0)
+    s.add_constraint("coincident", ["L1.end", "A1.start"], badge=False)
+    s.add_constraint("tangent", ["L1", "A1"])
+    editor, _session = make(s)
+    assert editor.offset("L1", 2.0, 1), editor.message
+    parted = Sketch.from_params(editor.feature.params)
+    link = the_link(parted)
+    assert link.refs == ["L1", "A1", "L2", "A2"] and off.one_to_one(link)
+    for cid in [c.id for c in parted.constraints.values() if c.type in ("coincident", "tangent") and set(c.refs) & {"L1", "A1", "L1.end", "A1.start"}]:
+        del parted.constraints[cid]  # as a held solve drops the constraints that cross to the moved part
+    for arc in (parted.entities["A1"], parted.entities["A2"]):  # the arc and its copy carried off together
+        arc.center = (arc.center[0] - 20.0, arc.center[1] - 20.0)
+    assert math.dist(parted.entities["L2"].end, parted.entities["A1"].points()["end"]) < math.dist(parted.entities["L2"].end, parted.entities["A1"].points()["start"])
+    before = {e.id: copy.deepcopy(e.points()) for e in parted.entities.values()}
+    assert build_backend(parted).worst_residual() <= 1e-9, "the link's equations are not met by a geometry that keeps every copy beside its source"
+    report = solve_sketch(parted)
+    assert report.status == "ok" and report.conflicting == []
+    for entity_id, points in before.items():
+        for role, at in points.items():
+            assert parted.entities[entity_id].points()[role] == pytest.approx(at, abs=1e-9), f"{entity_id}.{role} moved"
+
+
 def test_an_open_chain_holds_its_copy_ends_on_the_normals_through_the_source_ends():
     s = Sketch()
     s.add_line((0, 0), (40, 0))

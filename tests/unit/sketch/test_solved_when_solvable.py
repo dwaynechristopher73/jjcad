@@ -421,24 +421,21 @@ def test_a_direct_edit_that_parts_a_touching_tangents_ends_is_refused_at_the_com
     assert editor.feature.params == kept and editor.sketch.to_params() == kept
 
 
-def test_a_failed_solve_with_an_offset_link_makes_no_second_try(sketch_registry, monkeypatch):
-    # an offset link's equations are read from the geometry at the load, so a solution another algorithm reaches a
-    # long step away is not shown sound for it (the random-order run's seed 189094, S190)
-    from jjcad.core.session import Session
-    from jjcad.core.sketch.editor import SketchEditor
-    from jjcad.plugins.sketch.feature import SketchFeature
+def test_a_sketch_with_an_offset_link_is_judged_as_any_other(sketch_registry, monkeypatch):
+    # item E26 lifts E22's exception: an offset link's equations are read from the model and from each copy beside its
+    # own source (S195, S196), so a start's conflict is judged at the solution and a failed solve is tried again, with
+    # an offset link in the piece as without one (S118 (a)'s case, the touching line offset)
+    from jjcad.core.sketch.offset import offset_entities
 
-    sketch = Sketch()
-    sketch.add_line((0.0, 0.0), (10.0, 0.0))
-    session = Session()
-    feature = SketchFeature("Sketch1", sketch.to_params())
-    session.document.features.append(feature)
-    session.document.regenerate()
-    editor = SketchEditor(session, feature)
-    session.set_mode("sketch", editor)
-    assert editor.offset("L1", 2.0, 1, "one"), editor.message
-    params = editor.feature.params
-    assert any(c.type == "offset" for c in Sketch.from_params(params).constraints.values()), "the case: a sketch with an offset link"
+    sketch = touching_tangent(7.0)
+    offset_entities(sketch, "L1", 2.0, 1)
+    assert any(c.type == "offset" for c in sketch.constraints.values()), "the case: an offset link in the piece"
+    params = sketch.to_params()
+    report = solve_sketch(sketch)
+    assert report.status == "ok" and not report.conflicting, report.message
+    assert centre_to_line(sketch) == pytest.approx(5.0, abs=1e-6)  # the line grazes the arc
+    again = solve_sketch(Sketch.from_params(sketch.to_params()))
+    assert (again.status, again.dof) == (report.status, report.dof), "the solved params read back differently"
     seen: list[str] = []
 
     def run(self, algorithm):
@@ -446,9 +443,8 @@ def test_a_failed_solve_with_an_offset_link_makes_no_second_try(sketch_registry,
         return planegcs.SolveStatus.Failed
 
     monkeypatch.setattr(planegcs_backend.PlaneGCSBackend, "_run", run)
-    report = solve_sketch(Sketch.from_params(params), write=False)
-    assert report.status == "failed"
-    assert set(seen) == {"dogleg"}, f"a sketch with an offset link was tried again with {seen}"
+    assert solve_sketch(Sketch.from_params(params), write=False).status == "failed"
+    assert seen == ["dogleg", "levenberg_marquardt", "bfgs"], f"a failed solve with an offset link was tried with {seen}"
 
 
 @pytest.mark.parametrize("kind", ["equal", "coincident"])

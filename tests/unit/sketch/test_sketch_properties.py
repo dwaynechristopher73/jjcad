@@ -335,14 +335,42 @@ FOUND = [  # the deep property run's falsifying sequence (session PP19, item E5f
 ]
 
 
+Q22 = [  # queue row Q22's falsifying sequence (the nightly property step of 2026-11-24, night 20261124-194044; item E26)
+    ("draw_arc", {"center": (0.0, 0.0), "radius": 5.0, "start": 0.0, "sweep": 1.0}),
+    ("draw_rectangle", {"corner": (0.0, 0.0), "h": 20.0, "w": 10.0}), ("draw_rectangle", {"corner": (0.0, 0.0), "h": 10.0, "w": 10.0}),
+    ("draw_circle", {"center": (0.0, 0.0), "radius": 3.0}), ("draw_circle", {"center": (0.0, 0.0), "radius": 3.0}),
+    ("fillet", {"first": 17494, "radius": 5.0, "second": 150}), ("set_value", {"index": 0, "value": "8"}),
+    ("constrain_one", {"index": 244, "kind": "fix"}), ("offset", {"distance": 1.0, "index": 0, "mode": "one", "side": 1}),
+    ("fillet", {"first": 0, "radius": 2.0, "second": 0}), ("save_and_reload", {}), ("dimension", {"index": 0}), ("undo", {}), ("redo", {}),
+    ("save_and_reload", {}), ("offset", {"distance": 5.0, "index": 196570, "mode": "one", "side": -1}),
+]
+
+
+def replay(steps, folder) -> SketchEditorMachine:
+    SketchEditorMachine.folder = folder
+    machine = SketchEditorMachine()
+    for name, kwargs in steps:
+        getattr(machine, name)(**kwargs)
+        machine.every_reference_names_something()
+        machine.the_solve_report_is_consistent()
+    return machine
+
+
 @pytest.mark.usefixtures("sketch_registry")
 def test_the_sequence_the_deep_run_found_keeps_the_invariants(tmp_path):
     # its last step, a dimension set to 5 after an Extend, takes the sketch from 8 freedoms to 7: the regeneration's
     # value-only path carried the last full solve's 8 over, which a fresh solve of the same params does not read
-    SketchEditorMachine.folder = tmp_path
-    machine = SketchEditorMachine()
-    for name, kwargs in FOUND:
-        getattr(machine, name)(**kwargs)
-        machine.every_reference_names_something()
-        machine.the_solve_report_is_consistent()
+    replay(FOUND, tmp_path).teardown()
+
+
+@pytest.mark.usefixtures("sketch_registry")
+def test_q22s_offset_of_a_filleted_part_fixed_loop_is_accepted_and_solves_after_a_reload_as_before(tmp_path):
+    # its last step offsets a filleted, part fixed loop inward by 5 mm after a save and a reload: a result cut down to
+    # three pieces that meet at crossings, one of which the solver read as a chain's smooth joint (S195), so the
+    # accepted edit left a working copy whose solve read 'failed' ("d4 (5 mm) conflicts with ...")
+    machine = replay(Q22, tmp_path)
+    link = next(c for c in machine.editor.sketch.constraints.values() if c.type == "offset" and c.params["distance"] == 5.0)
+    assert link.params["of"] == [3, 4, 1], "the Offset was accepted: its cut-down result is in the sketch"
+    machine.save_and_reload()  # after a save and a reload as before one
+    machine.the_solve_report_is_consistent()
     machine.teardown()

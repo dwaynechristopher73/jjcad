@@ -613,7 +613,10 @@ class PlaneGCSBackend:
         double root of KB A1, named redundant on the bracket's tangent joints), and each joint end is held
         on the other copy's curve at a corner, or on the normal through the source joint at a tangent
         joint (the radius through it for an arc, the perpendicular for two lines); an open end is held on
-        the normal through the source's end. A joint with a constant copy keeps its own equations (they pin
+        the normal through the source's end. In a result that was cut down (``offset.clean``: not one copy a
+        source) the pieces meet at crossings too, of sources that need not be neighbours, and a crossing is a
+        corner: read from the sources' nearest ends it could pass for a tangent joint and get equations the
+        geometry never met (queue row Q22, item E26, S195). A joint with a constant copy keeps its own equations (they pin
         the free copy's end to the constant one) and that copy drops its distance equation, which the pin
         gives. A closed loop's copy keeps one degree of freedom, the distance, which the offset dimension
         fixes."""
@@ -628,6 +631,7 @@ class PlaneGCSBackend:
         self._internal_params.append(w)
         self._offsets[cid] = w
         source_of = {copy: sources[of[k]] for k, copy in enumerate(copies)}
+        whole = len(copies) == n and sorted(of) == list(range(n))  # one copy a source: not a result cut down (``offset.one_to_one``)
         joints = []
         for jcid, type_, jrefs, _v, _d in self._constraints:  # the model's joints between two copies of this link
             if type_ != "coincident" or len(jrefs) != 2 or not all(self._is_point(r) for r in jrefs):
@@ -670,8 +674,11 @@ class PlaneGCSBackend:
                 continue  # the joint's own equations pin the free copy's end to the constant one
             self._clear(jcid)  # implied by the link while it exists
             sa, sb = source_of[ea], source_of[eb]
-            ja, jb = self._source_joint(sa, sb, self.point(a))
-            if self._tangent_joint(sa, sb, ja, jb):
+            ja, jb = self._source_joint(sa, sb, self.point(a), self.point(b))
+            # A cut-down result's pieces also meet at crossings, of sources that need not be neighbours: only a joint
+            # whose two copy ends stand on the normals through the sources' joint ends is the chain's own (item E26).
+            own = whole or (self._offset_end(sa, a) == ja and self._offset_end(sb, b) == jb)
+            if own and self._tangent_joint(sa, sb, ja, jb):
                 for end_ref, source, source_end in ((a, sa, ja), (b, sb, jb)):
                     tags.append(self._on_normal(end_ref, source, source_end, driving))
             else:
@@ -710,11 +717,14 @@ class PlaneGCSBackend:
         n = math.hypot(dx, dy) or 1.0
         return (dx / n, dy / n)
 
-    def _source_joint(self, sa: str, sb: str, joint: tuple[float, float]) -> tuple[str, str]:
-        """The two sources' ends at a joint of their copies (at ``joint``): the ends a model coincident joins (of
-        several, the pair nearest ``joint``), else each source's end nearer ``joint``. Read from the model, not
-        from where the copies are: Scale and Move/Copy move part of a chain before the solve, so one copy at the
-        joint can have moved and the other not (X15's review: a copy chain offset again)."""
+    def _source_joint(self, sa: str, sb: str, at_a: tuple[float, float], at_b: tuple[float, float]) -> tuple[str, str]:
+        """The two sources' ends at a joint of their copies, whose two ends stand at ``at_a`` and ``at_b``: the
+        ends a model coincident joins (of several, the pair nearest), else each source's end nearer its own copy's
+        end. Read from the model first, not from where the copies are: Scale and Move/Copy move part of a chain
+        before the solve, so one copy at the joint can have moved and the other not (X15's review: a copy chain
+        offset again). Each source against its own copy's end, never both against one place: a held solve drops
+        the sources' joint and leaves one source, with its copy, far from the other, where the far source's wrong
+        end was the nearer to the other copy's end (seed 189094, item E26, S196)."""
         ends_a, ends_b = (f"{sa}.start", f"{sa}.end"), (f"{sb}.start", f"{sb}.end")
         pairs = []
         for _cid, type_, refs, _v, _d in self._constraints:
@@ -724,8 +734,8 @@ class PlaneGCSBackend:
                 elif refs[1] in ends_a and refs[0] in ends_b:
                     pairs.append((refs[1], refs[0]))
         if pairs:
-            return min(pairs, key=lambda p: math.dist(self.point(p[0]), joint) + math.dist(self.point(p[1]), joint))
-        return self._source_end_at(sa, joint), self._source_end_at(sb, joint)
+            return min(pairs, key=lambda p: math.dist(self.point(p[0]), at_a) + math.dist(self.point(p[1]), at_b))
+        return self._source_end_at(sa, at_a), self._source_end_at(sb, at_b)
 
     def _tangent_joint(self, sa: str, sb: str, ja: str, jb: str) -> bool:
         """Two sources meet smoothly at their joint ends ``ja`` and ``jb`` (collinear lines, a line tangent to an
@@ -1784,8 +1794,8 @@ class PlaneGCSBackend:
 
     def second_tries(self) -> tuple[str, ...]:
         """The algorithms a failed solve is tried again with, in turn, each on a fresh backend loaded from the same
-        start (``core.sketch.solve``; item E22)."""
-        return () if self._offsets else SECOND_TRIES
+        start (``core.sketch.solve``; item E22; with an offset link too since item E26)."""
+        return SECOND_TRIES
 
     def _run(self, algorithm: str):
         return self._sketch.solve(ALGORITHMS[algorithm])
@@ -1820,17 +1830,15 @@ class PlaneGCSBackend:
             met = self.worst_residual() <= RESIDUAL_TOLERANCE
             left_out = diagnose and not met
         after = None
-        if second or (conflicting and status in _OK and not self._offsets):
+        if second or (conflicting and status in _OK):
             # A conflict named before the solve is the start's: where two equations move with one parameter alone,
             # to first order, the diagnosis reads them as conflicting though a solution lies a finite step away (a
             # Tangent at ends that only touch, a dimension pulling the touching end straight out along the radius:
             # S118 (a)). So is a second try's result, which nothing diagnosed. Both are judged at the solution: the
             # solver's own Success, every equation met, and no conflict in the diagnosis there (item E22 (a)).
-            # Not with an offset link: its equations are read from the geometry at the load (which end stands at
-            # which, on which side), so a solution a long step from the start meets this backend's equations and
-            # not those the same params give when read back (the random-order run's seed 189094, a Scale's held
-            # solve taken 57 mm away; S190). There a start's conflict stays a refusal and no second try is made,
-            # until item E26 has the Offset's own fault at its root.
+            # With an offset link as without one (item E26): a link's joints are read from the model and from each
+            # copy beside its own source (``_c_offset``, ``_source_joint``), so the params a far solution writes
+            # give the same equations when read back (seed 189094 of the random-order run, S190, S196).
             met = status == planegcs.SolveStatus.Success and self.worst_residual() <= RESIDUAL_TOLERANCE
             if met and diagnose:
                 after = self._sketch.diagnose()
