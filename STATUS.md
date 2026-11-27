@@ -638,7 +638,7 @@ Build session PP37 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14: the deep property run's finding, the pieces' marks (S203 (7)) | `d1732db` | quick: 3564 passed in 1434.64 s | 1101 (45914356127), attempt 1, green, 3568 passed in 714.46 s, ui skipped |
 | E14: a named copy ties its own instance alone (S203 (8)) | `fab11ee` | quick: 3565 passed in 1425.42 s | 1102 (45917076371), attempt 1, green, 3569 passed in 600.22 s, ui skipped |
 | E14: the count deferred and Count Freedoms; departure 43 stands (S203 (9), (10)) | `69aba2a` | quick: 3583 passed in 1442.01 s | 1103 (45926248254), attempt 1, green, 3574 passed in 912.28 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `152586a` | full on its tree before the commit (`.gate/records`, tree `718a2c1`): 4397 passed in 1706.1 s; quick on the closing tree: 13 passed in 13.41 s (session PP38's setup) | 1104 (45930883288), attempt 1, green, 4379 passed (headless 3574 in 954.14 s, ui 805: shard 1 270 in 881.53 s, shard 2 270 in 896.54 s, shard 3 265 in 652.15 s), read by session PP38 with `python tools/run_count.py 45930883288` |
 
 ## Next step
 

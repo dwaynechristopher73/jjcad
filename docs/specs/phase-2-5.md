@@ -747,6 +747,8 @@ Amended 2026-11-19 (decision 350): a fourth cost: a parameter change's cost at 5
 
 Amended 2026-11-23 (decision 372): a fifth cost: a dimension edit on a sketch that holds an 8,000-segment import (about 15 s today; E10's report), measured, its growth explained root cause first and bounded where our own code is the cause, the solver's own share reported to the planner chat with options; what lifts E10's stepped-edit timing in the full gate alone (S172), found or reported with what was tried; and `Document.check`'s cost at 8,000 segments, for the planner chat's decision on decision 358's switch.
 
+Amended 2026-11-27 (decisions 444 and 445): a probe that did not finish never shows a settled reading (its entities never shown fixed; the status bar's one sentence and "Count them"), one test seen failing first on a budget too small to finish; fixed geometry that nothing else names makes no equations (S203 (4)'s 1.1 s), measured before and after and held to the full form; departure 43's cap stands (decision 443).
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.

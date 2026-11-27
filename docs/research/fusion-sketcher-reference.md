@@ -641,6 +641,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U139 | Whether Offset's dialog offers Match Topology, and its default (added 2026-11-26, decision 413, P95; settled 2026-11-26 by decision 416) | Settled: Fusion's Offset dialog has no Match Topology option (seen in Fusion; SKT-OFFSET names Direction and Distance only); JJ CAD builds none, nothing stored, nothing greyed (decision 416). |
 | U140 | What an inward offset past an arc's radius gives (added 2026-11-26, decision 413; seen in Fusion 2026-11-26, decision 416) | A sharp corner, the result still linked to its source with its dimension, no notice (decisions 413 and 416). |
 | U141 | What a dimension edit, a Move and a Scale of an offset result do (added 2026-11-26, decision 413, U135's open half; the dimension edit seen in Fusion 2026-11-26, decision 416) | A dimension edit makes the result again from its source, its curves rising and falling in number, and never moves the source (seen in Fusion, decision 416); a Move or Scale of the result alone moves the source by the same transform, or is refused with the sketch unchanged if the source cannot move (decision 413; not yet seen). |
+| U142 | What Fusion's Rectangular and Circular Pattern preview shows at a large Quantity, and whether Fusion refuses or warns (added 2026-11-27, decision 443; parity backlog P99; no Autodesk page states a limit, S203 (9)) | Not yet seen: departure 43's cap stands until the live Fusion check and a bounded preview (decision 443). |
 
 ---
 
