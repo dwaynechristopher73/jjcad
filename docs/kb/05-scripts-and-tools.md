@@ -16,7 +16,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
-| `tools/gate.py` | 614 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 631 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_counts.py` | 414 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
@@ -56,6 +56,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/line_hits.py` | 115 | A pytest plugin: which lines of the named source files each test runs (item M-R9, decision 330). |
 | `tools/lint_prompt.py` | 314 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 387 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
+| `tools/memory_ceiling.py` | 357 | The memory ceiling on every test process (decision 442; Windows now, Linux with stage C1). |
 | `tools/model_out.py` | 130 | A model's usage out: the mark a session leaves when it finds its model's weekly allowance used up (Phase 2.5 item M-R2, decision 318). |
 | `tools/mutate_lines.py` | 523 | Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail. |
 | `tools/nightly.py` | 456 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |

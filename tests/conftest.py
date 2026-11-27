@@ -98,6 +98,15 @@ def pytest_collection_modifyitems(items):
 _desktop = None
 
 
+def pytest_configure(config):
+    """The memory ceiling on every test process (decision 442, ``tools/memory_ceiling.py``): registered here so every run
+    of the suite has it; a run that already named it with ``-p tools.memory_ceiling`` keeps that one."""
+    from tools import memory_ceiling
+
+    if not config.pluginmanager.is_registered(memory_ceiling):
+        config.pluginmanager.register(memory_ceiling, "memory_ceiling")
+
+
 def pytest_collection_finish(session):
     """A run that will show windows (it collected a ``tests/ui`` test) holds the desktop lock until it ends
     (``tools/desktop_lock.py``, chunk 6 item B5), so a hands-on check or a second run cannot share the screen with

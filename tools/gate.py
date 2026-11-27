@@ -73,6 +73,8 @@ RUNS_LOG = Path(".gate") / "runs.jsonl"
 DURATIONS = "--durations=20"
 DURATIONS_VAR = "JJCAD_GATE_DURATIONS"  # tools/gate_durations.py's ENV_VAR
 DURATIONS_DIR = Path(".gate") / "durations"
+MEMORY_REPORT_VAR = "JJCAD_MEMORY_REPORT"  # tools/memory_ceiling.py's REPORT_VAR (decision 442)
+MEMORY_DIR = Path(".gate") / "memory-ceiling"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
@@ -232,9 +234,14 @@ def parse_summary(text: str) -> tuple[dict, float, str]:
 
 
 def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
-    """Run ``python -m pytest ARGS`` in the repo, echoing its output, and read its summary."""
+    """Run ``python -m pytest ARGS`` in the repo, echoing its output, and read its summary. A run the memory ceiling
+    stopped (decision 442, ``tools/memory_ceiling.py``) fails with the ceiling's sentence as its summary, which the
+    level prints and ``.gate/runs.jsonl`` keeps: the test that was running and the figure."""
     command = [sys.executable, "-m", "pytest", *args]
     print("$ python -m pytest " + " ".join(args), flush=True)
+    env = dict(os.environ if env is None else env)
+    report = repo / MEMORY_DIR / f"gate-{os.getpid()}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    env[MEMORY_REPORT_VAR] = str(report)  # this run's own, never one a run around the gate set
     start = time.perf_counter()
     proc = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     lines = []
@@ -242,7 +249,17 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     for line in proc.stdout:
         lines.append(line)
         sys.stdout.write(line)
-    return outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
+    outcome = outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
+    stopped = memory_sentence(report)
+    return outcome._replace(ok=False, summary=stopped) if stopped else outcome
+
+
+def memory_sentence(report: Path) -> str:
+    """The memory ceiling's sentence for a run it stopped, or "" (``tools/memory_ceiling.py``'s report file)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import memory_ceiling
+
+    return memory_ceiling.read_report(report)
 
 
 def new_views(text: str) -> list[str]:
