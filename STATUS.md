@@ -652,7 +652,7 @@ Build session PP38 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14: decisions 445 (a) and 444 (S206) | `0e5ee8d` | quick: 3838 passed in 1462.68 s | 1108 (46010818010), attempt 1, green, 3664 passed in 894.55 s, ui skipped |
 | E14: `p25c1` step 7; the typed step with the window (S207) | `9c5d975` | quick: 3990 passed in 1533.85 s; full: 4489 passed in 1699.21 s | 1109 (46017221851), attempt 1, green, 3665 passed in 701.59 s, ui skipped |
 | The mutation copy carries the ceiling; the hold's spike part; S208 | `f5d289a` | quick: 307 passed in 197.31 s | 1110 (46052232230), attempt 1, green, 3666 passed in 692.87 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `3ea28f0` | full on its tree before the commit (`.gate/records`, tree `9c6c00f`): 4490 passed in 1709.66 s; quick on the closing tree: 13 passed in 13.7 s (session PP39's setup) | 1111 (46057545200), attempt 1, green, 4472 passed (headless 3666 in 880.81 s, ui 806: shard 1 271 in 545.84 s, shard 2 271 in 885.07 s, shard 3 264 in 625.18 s), read by session PP39 with `python tools/run_count.py 46057545200` |
 
 ## Next step
 

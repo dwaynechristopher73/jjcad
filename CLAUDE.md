@@ -1,6 +1,6 @@
 # JJ CAD (working name)
 
-A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks, built for one user (Dwayne, Jack James LLC): metal parts, leather goods patterns and 3D-printable designs. Personal use only, not for sale. Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. Target platform Windows 10/11 only (JJ CAD; JJ Control: decision 253); no effort on macOS or Linux.
+A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks, built for one user (Dwayne, Jack James LLC): metal parts, leather goods patterns and 3D-printable designs. Personal use only, not for sale. Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. Target platform Windows 10/11 only (JJ CAD; JJ Control: decision 253); no effort on macOS or Linux. (stands until the Linux conversion's merge, which rewords it: decisions 386, 387 and 392)
 
 ## Read first (decision 140)
 
