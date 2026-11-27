@@ -69,6 +69,7 @@ Fusion parity is filled in along the way, phase by phase, from the parity backlo
 | Planner chat (CAD/CAM BUILD Project; the review chat and the plan mediator merged, decision 110) | Technical content and direction: each chunk's SPEC and every Claude Code prompt one chunk ahead, research checks against Autodesk, the decision queue with Dwayne, the audit of session-settled points and M-entries, the drift check against this charter at every chunk and phase end | Decide for Dwayne; the per-prompt and per-report checks the scripts do (`tools/lint_prompt.py`, `tools/verify_report.py`) |
 | Research assistant | Research documents in the Project | Prompts; the repo |
 | Claude Code | Builds, tests, reports; changes the method within the invariants, with an M-entry (decision 137) | Work outside its prompt's items; touch an invariant |
+| Mr. Hamilton (Analyzer chat and, on trial, the `hamilton` subagent) | Checks hand-offs, research and plans before they are acted on; writes verdict reports | Code, build prompts, decisions |
 When the planner chat and a build session disagree, each says why in one line and Dwayne decides.
 
 ## 7. Where the truth lives
@@ -88,3 +89,7 @@ A build session may not change these; only Dwayne changes them, by a numbered de
 8. Decision 101's stop list: a scope change, a Fusion departure, a risk to his files or data, a stack or dependency change, or Fusion behaviour no Autodesk source settles stops the session and goes to Dwayne.
 9. The two stop rules (the canvas-grab fault and the Redraw fault) until Dwayne closes them.
 10. The committed hooks and the gate are fixed, never removed or bypassed; a hook that blocks wrongly is fixed (root cause, a failing test, an M-entry), not disabled.
+11. A Hamilton FAIL is never planned past (no approval, no merge, no prompt that builds on it) without Mr. Hamilton's written opinion on record and Mr. Adams's recorded decision on it; Dwayne can overrule either (charter section 9; decision 424).
+
+## 9. Independent check (Mr. Hamilton; decisions 423 and 424)
+Mr. Hamilton, the Analyzer, checks Mr. Washington's hand-offs, Mr. Franklin's research and Mr. Adams's plans before they are acted on; he never does the work he checks. He reads everything and writes only reports, each finding PASS, FLAG or FAIL with its evidence. A FLAG is advisory: Mr. Adams answers each in one line. A FAIL stops Mr. Adams from planning past it (no approval, no merge, no prompt that builds on it) until Mr. Hamilton's written opinion is on record: what is wrong, the evidence, the recommended fix and the risk if overruled. Mr. Adams then decides and records his decision and its reason. Dwayne can overrule either.

@@ -17,8 +17,12 @@ EXPECTED = {
     "view-reader": ("opus", "medium", ("Read", "Glob")),
     "researcher": ("opus", "high", ("Read", "Grep", "Glob", "WebSearch", "WebFetch")),
     "reviewer": ("opus", "xhigh", ("Read", "Grep", "Glob", "PowerShell")),
+    # decision 425 (a): the file as the role doc's section 5 writes it, with no effort line (it runs at its caller's)
+    "hamilton": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
 }
 READ_ONLY = {"Read", "Grep", "Glob", "WebSearch", "WebFetch"}
+# The shells a checker holds, each held to read-only commands by a guard hook (decisions 425 (a), 433 (b), 435 (a)).
+CHECKER_SHELLS = {"reviewer": ({"PowerShell"}, "reviewer_guard.py"), "hamilton": ({"Bash"}, None)}
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -62,16 +66,31 @@ def test_an_agent_file_names_its_model_its_effort_and_its_tools(name):
         )
 
 
-def test_no_agent_but_the_reviewer_holds_a_tool_that_edits_or_runs():
+def checker_guard_on_every_call() -> bool:
+    """Whether the settings' checker guard runs on every tool call and blocks when it cannot start (decision 433 (b))."""
+    import json
+
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    return any(
+        group.get("matcher", "") in ("", "*") and hook.get("onFailure") == "block" and any(str(a).endswith("tools/hooks/checker_guard.py") for a in hook.get("args", []))
+        for group in settings.get("hooks", {}).get("PreToolUse", [])
+        for hook in group.get("hooks", [])
+    )
+
+
+def test_no_agent_but_the_checkers_holds_a_tool_that_edits_or_runs():
     found = sorted(path.stem for path in AGENTS.glob("*.md"))
     assert found == sorted(EXPECTED), f"the agents folder holds {found}: a new agent joins this test's table with its model, effort and tools"
     for path in sorted(AGENTS.glob("*.md")):
         head = frontmatter(path)
         assert tools_of(head), f"{path.name} has no tools line, so it would be given every tool, those that edit and run included"
         beyond = set(tools_of(head)) - READ_ONLY
-        if path.stem == "reviewer":
-            assert beyond == {"PowerShell"}, f"the reviewer holds {sorted(beyond)} beyond the reading tools, where its one shell is PowerShell"
-            assert "reviewer_guard.py" in frontmatter_text(path), "the reviewer's shell is held to git's read commands by the guard hook of its frontmatter"
+        if path.stem in CHECKER_SHELLS:
+            shells, own_guard = CHECKER_SHELLS[path.stem]
+            assert beyond == shells, f"{path.name} holds {sorted(beyond)} beyond the reading tools, where its one shell is {sorted(shells)}"
+            if own_guard:
+                assert own_guard in frontmatter_text(path), f"{path.name}'s shell is held to git's read commands by the guard hook of its frontmatter"
+            assert checker_guard_on_every_call(), f"{path.name}'s shell is held to reads by tools/hooks/checker_guard.py on every tool call (decision 433 (b))"
         else:
             assert not beyond, f"{path.name} holds {sorted(beyond)}: a subagent reads, and the session edits, commits and pushes (decision 142)"
 
@@ -79,8 +98,9 @@ def test_no_agent_but_the_reviewer_holds_a_tool_that_edits_or_runs():
 def test_claude_mds_subagents_rule_names_each_agent():
     rules = [line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Subagents")]
     assert len(rules) == 1, "CLAUDE.md has one Subagents rule"
-    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer"):
+    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer", "`hamilton`"):
         assert name in rules[0], f"CLAUDE.md's Subagents rule does not name {name}, so a session cannot tell which work goes to it"
     for name, (model, effort, _) in EXPECTED.items():
-        words = f"{'the reviewer' if name == 'reviewer' else f'`{name}`'} ({MODEL_NAMES[model]} at {effort})"
+        at = f"at {effort}" if effort else "at the session's effort"
+        words = f"{'the reviewer' if name == 'reviewer' else f'`{name}`'} ({MODEL_NAMES[model]} {at})"
         assert words in rules[0], f"CLAUDE.md's Subagents rule does not say {words!r}, the model and effort of .claude/agents/{name}.md"

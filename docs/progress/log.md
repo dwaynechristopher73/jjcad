@@ -1834,3 +1834,18 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 16:04 gate quick: passed, 13 passed in 13.18 s, 0.3 min (run 20261126-160448327578-12996)
 - 2026-11-26 16:06 gate quick: passed, 13 passed in 13.11 s, 0.3 min (run 20261126-160605779908-34912)
 - 2026-11-26 16:06 start E14: started in session PP37
+- 2026-11-26 17:17 gate quick: failed, 3560 passed in 1435.89 s, 2 failed, 3560 passed in 1435.89s (0:23:55), 28.4 min (4.1 min of it the idle-input wait) (run 20261126-171718392718-34540)
+- 2026-11-26 17:43 gate quick: passed, 3563 passed in 1426.17 s, 24.2 min (run 20261126-174340973199-42812)
+- 2026-11-26 18:36 gate quick: passed, 3563 passed in 1429.73 s, 24.3 min (run 20261126-183654642365-38336)
+- 2026-11-26 19:01 gate quick: passed, 3564 passed in 1434.64 s, 24.4 min (run 20261126-190148545718-21472)
+- 2026-11-26 19:29 gate quick: passed, 3565 passed in 1425.42 s, 24.2 min (run 20261126-192941955720-18120)
+- 2026-11-26 20:39 gate quick: failed, 3582 passed in 1442.28 s, 1 failed, 3581 passed in 1437.58s (0:23:57), 24.5 min (run 20261126-203906484087-33872)
+- 2026-11-26 21:04 gate quick: passed, 3583 passed in 1442.01 s, 24.5 min (run 20261126-210450201842-34340)
+- 2026-11-26 21:52 gate full: passed, 4397 passed in 1706.1 s, 28.7 min (run 20261126-215215363848-39384)
+- 2026-11-27 06:05 gate quick: passed, 13 passed in 13.41 s, 0.4 min (run 20261127-060533470280-6544)
+- 2026-11-27 06:07 gate quick: passed, 13 passed in 13.2 s, 0.3 min (run 20261127-060723000351-40524)
+- 2026-11-27 06:38 gate full: passed, 4397 passed in 1715.15 s, 28.9 min (run 20261127-063816878011-42792)
+- 2026-11-27 07:15 gate full for quick: passed, 4398 passed in 1715.37 s, 34.0 min (5.0 min of it the idle-input wait) (run 20261127-071519310333-37736)
+- 2026-11-26 18:04 nightly 2026-11-26 (night 20261126-174413): property, the deep profile: 1 failed, 4 passed in 574.91s (0:09:34) (failed, 576.3 s); random order, seeds 189213 to 189412: 6 passed in 631.02s (0:10:31) (passed, 632.4 s); 1 defect(s) (Q27 in the queue)
+- 2026-11-26 18:11 nightly 2026-11-26 (night 20261126-180710): property, the deep profile: 6 passed in 280.15s (0:04:40) (passed, 281.6 s); 0 defect(s)
+- 2026-11-27 07:15 method M30 (session PP38, 0167060): Before: no test process had a memory ceiling: a trial change's live preview of 15,000 pattern copies grew a quick gate's test process to 22 GB and froze the PC 

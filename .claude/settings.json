@@ -1,6 +1,6 @@
 {
   "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}},
-  "env": {"JJCAD_DATA_DIR": "C:\\Users\\dwayn\\Documents\\jjcad\\.gate\\appdata"},
+  "env": {"JJCAD_DATA_DIR": "C:\\Users\\dwayn\\Documents\\jjcad\\.gate\\appdata", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"},
   "hooks": {
     "SessionStart": [
       {
@@ -54,6 +54,31 @@
             "type": "command",
             "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
             "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/stream_guard.py"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/checker_guard.py"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/no_ultracode.py"],
             "timeout": 30,
             "onFailure": "block"
           }

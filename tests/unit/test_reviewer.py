@@ -173,7 +173,8 @@ def test_the_item_routine_runs_the_gates_in_the_method_s_order():
     head = frontmatter(SKILL)
     assert re.search(r"^name: item-done$", head, re.M) and re.search(r"^description: .+", head, re.M)
     body = SKILL.read_text(encoding="utf-8")
-    steps = ["python tools/gate.py full", 'subagent_type: "reviewer"', "python tools/gate.py screen", "explore pass", "python tools/items.py pass"]
+    # decision 425 (b): the `hamilton` subagent checks each item after the reviewer, during its trial
+    steps = ["python tools/gate.py full", 'subagent_type: "reviewer"', 'subagent_type: "hamilton"', "python tools/gate.py screen", "explore pass", "python tools/items.py pass"]
     places = [body.find(step) for step in steps]
     assert all(p >= 0 for p in places) and places == sorted(places), list(zip(steps, places))
 

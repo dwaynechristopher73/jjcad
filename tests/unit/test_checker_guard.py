@@ -1,0 +1,151 @@
+"""The checkers read only (decisions 425 (a), 433 (b), 434 and 435 (a); ``tools/hooks/checker_guard.py``): inside the
+``hamilton`` and ``reviewer`` subagents a tool that writes is refused, and a shell command goes through only as a
+read-only git command or the venv's pytest on the headless tests, matched whole after any shell operator is refused;
+the main session's calls go through untouched; the hook runs on every tool call and blocks when it cannot start."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+HOOK = ROOT / "tools" / "hooks" / "checker_guard.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("checker_guard", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["checker_guard"] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+guard = _load()
+
+
+def call(tool: str, command: str = "", agent: str | None = "hamilton", **tool_input) -> dict:
+    payload = {"tool_name": tool, "tool_input": dict(tool_input, **({"command": command} if command else {}))}
+    if agent is not None:
+        payload["agent_type"] = agent
+    return payload
+
+
+# Decision 435 (a)'s walk-arounds, each to be refused, and a few more of the same kind.
+WALK_AROUNDS = [
+    "git log; rm -rf x",
+    "git status && python tools/gate.py quick",
+    "git diff > file",
+    "pytest tests/unit $(python tools/gate.py quick)",
+    ".venv/Scripts/python.exe -m pytest tests/unit $(whoami)",
+    "git --no-optional-locks status\npython tools/gate.py quick",
+    "git log --no-textconv | Out-File x",
+    "git log --no-textconv || del x",
+    "git log --no-textconv & del x",
+    "git log --no-textconv `whoami`",
+    "git log --no-textconv < x",
+]
+
+
+@pytest.mark.parametrize("command", WALK_AROUNDS)
+@pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
+def test_a_shell_operator_is_refused_before_anything_is_matched(tool, command):
+    assert guard.decide(call(tool, command)), f"{tool} {command!r} went through"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python tools/gate.py quick",
+        ".venv/Scripts/python.exe tools/gate.py full",
+        ".venv/Scripts/python.exe -m pytest tests/ui/test_viewer.py",
+        ".venv/Scripts/python.exe -m pytest tests",
+        ".venv/Scripts/python.exe -m pytest tests/unit/../ui/test_viewer.py",
+        ".venv/Scripts/python.exe -m pytest tests/unit -p tools.handson",
+        ".venv/Scripts/python.exe -m pytest tests/unit -c other.ini",
+        ".venv/Scripts/python.exe -m pytest tests/unit --basetemp=C:/x",
+        "python -m pytest tests/unit",
+        "git commit -m x",
+        "git push origin HEAD",
+        "git status",
+        "git diff HEAD~1",
+        "git log --no-textconv --output=x",
+        "git -c core.pager=x log --no-textconv",
+        "rm -rf tests",
+        "del x",
+    ],
+)
+def test_anything_but_a_read_or_a_headless_test_run_is_refused(command):
+    assert guard.decide(call("PowerShell", command)), f"{command!r} went through"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git --no-optional-locks status",
+        "git log --no-textconv -5",
+        "git diff --no-textconv HEAD~1..HEAD -- jjcad",
+        "git show --no-textconv HEAD:tools/gate.py",
+        "git rev-parse HEAD",
+        ".venv/Scripts/python.exe -m pytest tests/unit/test_gate.py -q",
+        ".venv\\Scripts\\python.exe -m pytest tests\\unit\\sketch\\test_solve.py::test_x -q -p no:cacheprovider",
+        ".venv/Scripts/python.exe -m pytest tests/golden tests/regen -x -k pattern",
+    ],
+)
+@pytest.mark.parametrize("agent", ["hamilton", "reviewer"])
+def test_a_read_only_git_command_or_the_headless_tests_go_through(agent, command):
+    assert guard.decide(call("PowerShell", command, agent)) is None
+
+
+def test_git_grep_through_bash_is_refused_for_git_bashs_path_conversion():
+    assert guard.decide(call("Bash", "git grep -n x"))
+    assert guard.decide(call("Bash", "git log --no-textconv -n/o"))
+
+
+@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit", "NotebookEdit", "Agent", "Workflow", "mcp__computer-use__left_click"])
+@pytest.mark.parametrize("agent", ["hamilton", "reviewer"])
+def test_a_tool_that_writes_or_reaches_the_screen_is_refused_for_a_checker(agent, tool):
+    assert guard.decide(call(tool, agent=agent, file_path=str(ROOT / ".pytest_tmp" / "x.txt"), content="x"))
+
+
+@pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
+def test_a_checker_reads(tool):
+    assert guard.decide(call(tool, file_path=str(ROOT / "CLAUDE.md"))) is None
+
+
+@pytest.mark.parametrize("agent", [None, "reader", "Explore"])
+def test_the_main_session_and_other_agents_go_through_untouched(agent):
+    assert guard.decide(call("Write", agent=agent, file_path="x.txt", content="x")) is None
+    assert guard.decide(call("PowerShell", "python tools/gate.py quick; git push", agent=agent)) is None
+
+
+def run(payload: dict) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
+
+
+def test_the_hook_refuses_with_exit_2_and_one_sentence_and_lets_a_read_through():
+    refused = run(call("PowerShell", "python tools/gate.py quick"))
+    assert refused.returncode == 2 and "reads only" in refused.stderr, refused
+    allowed = run(call("PowerShell", "git --no-optional-locks status"))
+    assert allowed.returncode == 0 and not allowed.stderr, allowed
+    broken = subprocess.run([sys.executable, str(HOOK)], input="{not json", capture_output=True, text=True, encoding="utf-8")
+    assert broken.returncode == 2, "a fault of the guard lets the call through"
+
+
+def test_the_hook_runs_on_every_tool_call_and_blocks_when_it_cannot_start():
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    found = [
+        (group.get("matcher", ""), hook)
+        for group in settings["hooks"]["PreToolUse"]
+        for hook in group["hooks"]
+        if any(str(arg).endswith("tools/hooks/checker_guard.py") for arg in hook.get("args", []))
+    ]
+    assert len(found) == 1, f"checker_guard.py is registered {len(found)} time(s) on PreToolUse"
+    matcher, hook = found[0]
+    assert matcher in ("", "*"), f"the guard runs on {matcher!r} alone: a checker given another tool would pass it"
+    assert hook.get("onFailure") == "block" and hook.get("type") == "command", hook

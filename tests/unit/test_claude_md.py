@@ -55,7 +55,7 @@ def test_the_deep_steps_row_names_only_the_runs_that_keep_the_sessions_mark():
 def test_the_invariants_block_is_the_charters_section_8_word_for_word():
     ours = claude_md_invariants((ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
     charter = charter_invariants((ROOT / "docs" / "research" / "jjcad-charter.md").read_text(encoding="utf-8"))
-    assert len(charter) == 10 and ours == charter
+    assert len(charter) == 11 and ours == charter  # invariant 11 (decision 424)
 
 
 def test_each_rules_file_is_scoped_to_its_paths():
