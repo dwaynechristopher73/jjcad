@@ -1,6 +1,16 @@
 {
   "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}},
   "env": {"JJCAD_DATA_DIR": "C:\\Users\\dwayn\\Documents\\jjcad\\.gate\\appdata", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"},
+  "permissions": {
+    "deny": [
+      "Read(//c/Users/dwayn/.ssh/**)",
+      "Edit(//c/Users/dwayn/.ssh/**)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Bash(*.ssh*)",
+      "PowerShell(*.ssh*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
