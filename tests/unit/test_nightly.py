@@ -215,6 +215,18 @@ def test_the_mutation_step_runs_mutmut_in_a_throwaway_copy_with_the_reaching_hea
     assert nightly.mutation_step([MODULE], "Windows", "2.5.1", tmp_path, NIGHT, mutmut, tests=[]).summary.startswith("mutation: no headless test reaches")
 
 
+def test_the_mutation_copy_carries_the_memory_ceiling_its_tests_conftest_registers(tmp_path):
+    """Decision 442: ``tests/conftest.py`` registers ``tools.memory_ceiling`` for every pytest run, so a copy holding
+    the tests and not the ceiling's module stopped the mapping run at its configure ("No module named 'tools'", session
+    PP38's first mutation step on E14). The copy carries the module, so its runs keep the ceiling."""
+    (tmp_path / "jjcad").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    copy = nightly.mutation_copy(tmp_path, NIGHT)
+    carried = copy / "tools" / "memory_ceiling.py"
+    assert carried.is_file() and carried.read_bytes() == (ROOT / "tools" / "memory_ceiling.py").read_bytes()
+
+
 def test_a_mutation_run_past_its_budget_counts_what_finished_and_a_failing_baseline_is_a_failed_step(tmp_path):
     late = Mutmut(run=subprocess.TimeoutExpired("mutmut", 7200, output=b"1. Running tests without mutations\nDone\n\n2. Checking mutants\n"))
     (step,) = a_night(tmp_path, Runner(), only=("mutation",), mutmut=late)

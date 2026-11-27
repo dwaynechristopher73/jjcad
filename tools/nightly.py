@@ -208,14 +208,18 @@ def mutation_tests(repo: Path, modules: list[str]) -> list[str]:
 
 
 def mutation_copy(repo: Path, night: str) -> Path:
-    """A throwaway copy of the package, the tests (the headless tiers) and ``pyproject.toml`` under
-    ``.gate/nightly/mutation/<night>``: mutmut mutates files in place, so it never runs in the checkout."""
+    """A throwaway copy of the package, the tests (the headless tiers), ``pyproject.toml`` and the memory ceiling's
+    module under ``.gate/nightly/mutation/<night>``: mutmut mutates files in place, so it never runs in the checkout.
+    ``tests/conftest.py`` registers ``tools.memory_ceiling`` for every pytest run (decision 442), so the copy carries it
+    from this tool's own folder: without it the copy's runs stopped at their configure."""
     copy = repo / MUTATION_OUT / night
     shutil.rmtree(copy, ignore_errors=True)
     skip = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(repo / "jjcad", copy / "jjcad", ignore=skip)
     shutil.copytree(repo / "tests", copy / "tests", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "ui"))
     shutil.copy2(repo / "pyproject.toml", copy / "pyproject.toml")
+    (copy / "tools").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(Path(__file__).resolve().with_name("memory_ceiling.py"), copy / "tools" / "memory_ceiling.py")
     return copy
 
 

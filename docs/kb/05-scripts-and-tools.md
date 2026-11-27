@@ -61,7 +61,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/memory_ceiling.py` | 357 | The memory ceiling on every test process (decision 442; Windows now, Linux with stage C1). |
 | `tools/model_out.py` | 130 | A model's usage out: the mark a session leaves when it finds its model's weekly allowance used up (Phase 2.5 item M-R2, decision 318). |
 | `tools/mutate_lines.py` | 523 | Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail. |
-| `tools/nightly.py` | 456 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
+| `tools/nightly.py` | 460 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/planner_check.py` | 623 | The planner's check on a schedule (Phase 2.5 item M-R6; decisions 267, 271, 295 and 311). |
 | `tools/routes.py` | 88 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
 | `tools/run_count.py` | 139 | The count of an Actions run split in jobs (chunk 6 item B3; Phase 2.5 item M-Q): each job's pytest summary line from the run's log, their sum and the run's artifacts. Since M-Q the ui job is three shards, so a closing run's line reads "N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)"; a run of before M-Q reads "N passed (headless A in X s, ui B in Y s)". |
@@ -80,7 +80,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/hook_on_failure.py` | 78 | Decision 434's proof (with 435 (b)): a PreToolUse guard hook that cannot start blocks the tool call only with ``onFailure: "block"``. |
 | `tools/spikes/offscreen_route.py` | 89 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
 | `tools/spikes/redraw_fault/repro_m4.py` | 42 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
-| `tools/spikes/sketch_costs.py` | 379 | Item E14's spike (Phase 2.5, session PP37, 2026-11-26): the sketch's costs, measured on this PC before any change. |
+| `tools/spikes/sketch_costs.py` | 425 | Item E14's spike (Phase 2.5, session PP37, 2026-11-26): the sketch's costs, measured on this PC before any change. |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
 | `tools/spikes/sketch_dimension_paint.py` | 198 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |

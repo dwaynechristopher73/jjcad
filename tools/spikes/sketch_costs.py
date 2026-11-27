@@ -7,6 +7,7 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
             copies placed from it (the path E14's SPEC names: a copy has no freedom of its own)
   outline   a free outline (lines and semicircles end to end, nothing fixed) of 50 to 2,000 segments: one diagnosis's
             time against its equation count, to find the count above which a diagnosis passes its bound
+  hold      an 8,000-segment fixed import held as constants and the dimension edit beside it, decision 445 (a) off and on
   typed-window  the same steps through the app's own main window, each timed to the end of its repaint (decision 349)
   typed     one typed step (``sketch.line`` through ``Session.execute``) at 50, 100, 200 and 400 lines, with its parts
             from a profile at 400 (decision 349)
@@ -244,6 +245,50 @@ def part_typed_window() -> None:
     os._exit(0)  # the design is left unsaved: a close would ask, and the window is the spike's alone
 
 
+# -- the hold of fixed geometry (decision 445 (a)) --------------------------------------------------------------------
+
+
+def part_hold() -> None:
+    """An 8,000-segment fixed, joined outline (``test_pieces.outline``) held as constants (the first ``diagnosis_work``
+    holds it), then the dimension edit beside it and its full solve; each with ``solve.PLAN_CONSTANTS`` off (the Fix and
+    joint equations made and cleared, the form before decision 445 (a)) and on, the faster of two."""
+    from jjcad.core.sketch import solve as solve_module
+    from tests.unit.sketch.test_pieces import outline
+
+    def hold() -> tuple[float, int]:
+        s = Sketch()
+        outline(s, 8000)
+        backend = build_backend(s)
+        t0 = time.perf_counter()
+        backend.diagnosis_work()
+        return time.perf_counter() - t0, sum(len(t) for t in backend._tags.values())  # type: ignore[attr-defined]
+
+    def edit() -> tuple[float, float]:
+        s = Sketch()
+        outline(s, 8000)
+        line = s.add_line((0.0, 0.0), (10.0, 0.0))
+        s.add_constraint("fix", [f"{line.id}.start"])
+        s.add_constraint("horizontal", [line.id])
+        s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d1")
+        trial = Sketch.from_params(s.to_params())
+        t0 = time.perf_counter()
+        first = solve_sketch(trial)
+        full = time.perf_counter() - t0
+        trial.dimensions["d1"].value = 11.0
+        t0 = time.perf_counter()
+        solve_sketch(trial, previous=first)
+        return full, time.perf_counter() - t0
+
+    for planned in (False, True):
+        solve_module.PLAN_CONSTANTS = planned
+        holds = [hold() for _ in range(2)]
+        edits = [edit() for _ in range(2)]
+        print(f"PLAN_CONSTANTS {planned}: 8,000 segments held in {ms(min(h for h, _ in holds))} (the slower {ms(max(h for h, _ in holds))}), "
+              f"{holds[0][1]} equations left; full solve {ms(min(f for f, _ in edits))}; the dimension edit beside it "
+              f"{ms(min(e for _, e in edits))} (the slower {ms(max(e for _, e in edits))})", flush=True)
+    solve_module.PLAN_CONSTANTS = True
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -367,6 +412,7 @@ PARTS = {
     "outline": part_outline,
     "typed": part_typed,
     "typed-window": part_typed_window,
+    "hold": part_hold,
     "param": part_param,
     "import": part_import,
     "check": part_check,
