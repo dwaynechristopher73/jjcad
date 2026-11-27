@@ -289,6 +289,49 @@ def part_hold() -> None:
     solve_module.PLAN_CONSTANTS = True
 
 
+def part_hold_beziers() -> None:
+    """Mr. Hamilton's row 5 of session PP38: an 8,000-Bezier import (fixed quadratic B-splines joined end to end, as
+    ``svg.py`` makes every Bezier) loaded and held as constants (``build_backend`` and the first ``diagnosis_work``), in
+    three forms, the faster of two each: ``PLAN_CONSTANTS`` off (every equation made and cleared); on with a curve's own
+    equations still made and cleared (decision 445 (a) as session PP38 left it: ``expect_constants`` a no-op); on."""
+    import math
+
+    from jjcad.core.sketch import solve as solve_module
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    def beziers(count: int) -> Sketch:
+        s = Sketch()
+        radius = count * 2.0 / (2 * math.pi)
+        corners = [(radius * math.cos(2 * math.pi * i / count), radius * math.sin(2 * math.pi * i / count)) for i in range(count)]
+        ids = []
+        for i in range(count):
+            a, b = corners[i], corners[(i + 1) % count]
+            bulge = (1.02 * (a[0] + b[0]) / 2, 1.02 * (a[1] + b[1]) / 2)
+            ids.append(s.add_bspline([a, bulge, b], [0.0, 1.0], [3, 3], 2).id)
+        for i in range(count):
+            s.add_constraint("coincident", [f"{ids[i]}.end", f"{ids[(i + 1) % count]}.start"], badge=False)
+        for eid in ids:
+            s.add_constraint("fix", [eid])
+        return s
+
+    def hold() -> tuple[float, int]:
+        s = beziers(8000)
+        t0 = time.perf_counter()
+        backend = build_backend(s)
+        backend.diagnosis_work()
+        return time.perf_counter() - t0, len(backend._internal_tags) + sum(len(t) for t in backend._tags.values())  # type: ignore[attr-defined]
+
+    real = PlaneGCSBackend.expect_constants
+    for name, planned, own in (("off", False, True), ("on, own equations made and cleared", True, True), ("on", True, False)):
+        solve_module.PLAN_CONSTANTS = planned
+        PlaneGCSBackend.expect_constants = real if not own else (lambda self, constraints: None)  # type: ignore[method-assign]
+        times = [hold() for _ in range(2)]
+        print(f"PLAN_CONSTANTS {name}: 8,000 Beziers loaded and held in {ms(min(t for t, _ in times))} (the slower "
+              f"{ms(max(t for t, _ in times))}), {times[0][1]} equations left", flush=True)
+    PlaneGCSBackend.expect_constants = real  # type: ignore[method-assign]
+    solve_module.PLAN_CONSTANTS = True
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -413,6 +456,7 @@ PARTS = {
     "typed": part_typed,
     "typed-window": part_typed_window,
     "hold": part_hold,
+    "hold-beziers": part_hold_beziers,
     "param": part_param,
     "import": part_import,
     "check": part_check,

@@ -252,7 +252,7 @@ def _instance(index: Any) -> Any:
     return tuple(index) if isinstance(index, list) else index
 
 
-def _placing(sketch: Sketch) -> _Placing:
+def _placing(sketch: Sketch, selection: Iterable[str] = ()) -> _Placing:
     """Item E14 (decision 19: a pattern adds no freedom): a copy whose every parameter follows its seed by the pattern's
     fixed steps has no freedom of its own, so the seed is solved and diagnosed without it and the copy is placed from
     the solved seed after, taking the seed's colour: a 10 x 10 pattern of a four-line rectangle solves in about a
@@ -261,7 +261,9 @@ def _placing(sketch: Sketch) -> _Placing:
     ``_clear_pattern_joints``) and driven dimensions (no equation). Anything else on a copy (a constraint, a driving
     dimension, another pattern, an offset, a joint to its seed or another instance) holds the seed through the ties, so
     that copy's instance keeps its ties and is solved with the seed, the pattern loaded over its kept instances alone; the
-    other instances are still placed (a 20 x 20 pattern with every copy tied took 172.6 s)."""
+    other instances are still placed (a 20 x 20 pattern with every copy tied took 172.6 s). A copy a held solve holds
+    (``selection``: Scale, Rotate, a Move) holds the seed the same way, so its instance keeps its ties too (session PP38's
+    review, blocker 3: held unloaded, it held nothing and the placing undid the hold the full form refused)."""
     from jjcad.core.sketch.pattern import KINDS, members
 
     patterns = [c for c in sketch.constraints.values() if c.type == "pattern"]
@@ -331,7 +333,10 @@ def _placing(sketch: Sketch) -> _Placing:
             for e in _owners(sketch, dimension.refs):
                 if e in copy_of:
                     hold(e)
-    copies = {e: v for e, v in copy_of.items() if v[0].id not in held and _instance(v[2]) not in holds.get(v[0].id, set())}
+    for e in selection:
+        if e in copy_of:
+            hold(e)
+    copies ={e: v for e, v in copy_of.items() if v[0].id not in held and _instance(v[2]) not in holds.get(v[0].id, set())}
     if not copies:
         return NO_PLACING
     placed = [p for p in patterns if any(v[0] is p for v in copies.values())]
@@ -391,7 +396,7 @@ def _place_copies(sketch: Sketch, placing: _Placing, turns: dict[str, tuple[floa
             maps[key] = similarity(sketch, pattern.params, index)
         old, origin = sketch.entities[copy_id], sketch.entities[seed]
         image = transformed(origin, maps[key], copy_id)
-        values = {f: getattr(image, f) for f in _GEOMETRY.get(old.type, ()) if hasattr(old, f)}
+        values = {f: getattr(image, f) for f in _GEOMETRY[old.type]}  # every kind named, every field its (Mr. Hamilton's row 13)
         if isinstance(old, Arc) and isinstance(origin, Arc):
             d0, d1 = turns.get(copy_id, (0.0, 0.0))
             values.update(start_angle=origin.start_angle + d0, end_angle=origin.end_angle + d1)
@@ -439,11 +444,12 @@ def _copy_flags(sketch: Sketch, placing: _Placing, flags: dict[str, bool], solve
     return out
 
 
-def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) -> SketchSolverBackend:
+def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None, held: Iterable[str] = ()) -> SketchSolverBackend:
     """Load every entity, constraint and dimension of ``sketch`` into a backend, but a placed pattern's copies, which
     ``write_back`` places from their solved seeds (item E14: a drag of a 10 x 10 pattern's seed took 149 ms a frame
-    with every copy tied, 14 s at 20 x 20)."""
-    placing = _placing(sketch)
+    with every copy tied, 14 s at 20 x 20). ``held``: what the caller will hold (``hold_entity``), whose copies are
+    loaded with their instances' ties."""
+    placing = _placing(sketch, held)  # its copies held keep their instances tied (blocker 3)
     out = _load(backend or create_backend(), sketch, *_without_copies(_Piece(list(sketch.entities), list(sketch.constraints.values()), list(sketch.dimensions.values())), placing))
     if placing.copies:
         out.placed = (placing, _turns(sketch, placing))  # type: ignore[attr-defined]  # read by ``write_back``
@@ -451,6 +457,11 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
 
 
 def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str], constraints: Iterable[Constraint], dimensions: Iterable[Dimension]) -> SketchSolverBackend:
+    constraints, dimensions = list(constraints), list(dimensions)
+    expect = getattr(backend, "expect_constants", None)
+    if PLAN_CONSTANTS and callable(expect):  # decision 445 (a): a fixed curve's own equations are not made either (row 5)
+        expect([(c.id, c.type, list(c.refs), True) for c in constraints]
+               + [(d.id, d.type, list(d.refs), True) for d in dimensions if not d.driven and d.type not in SETTING_DIMENSIONS])
     for entity_id in entities:
         entity = sketch.entities[entity_id]
         try:

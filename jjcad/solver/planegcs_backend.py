@@ -142,6 +142,8 @@ class PlaneGCSBackend:
         self._constants_held = False
         self._planned_fixes: set[str] = set()  # driving Fixes of geometry nothing else names: no equation made (decision 445 (a))
         self._planned_joints: set[str] = set()  # joints between fixed geometry that meet: no equation made (``_joints_by_construction``)
+        self._expected: set[str] = set()  # entities that may be held as constants, told before they are added (``expect_constants``)
+        self._deferred_own: dict[str, Any] = {}  # such an entity -> the maker of its own equations, made only if it is not held
         self._last_dof: int = 0
         self._diagnosis_s = 0.0  # the last diagnosis's own time: the probe starts none it cannot finish (item E14)
         self._moved_at_load = False  # a loader wrote geometry before any solve (a sweep's end, a Symmetry's turn): not ``settled``
@@ -255,9 +257,7 @@ class PlaneGCSBackend:
         radmin, t0, t1 = after - 3, after - 2, after - 1
         carrier = s.add_ellipse(c, focus, float(minor))
         carrier_radmin = int(s.add_param(0.0, fixed=True)) - 1
-        tie = s.difference(radmin, carrier_radmin, self._zero())
-        self._internal_tags.append(tie)
-        self._entity_tags[entity_id] = [tie]
+        self._own_equations(entity_id, lambda: [s.difference(radmin, carrier_radmin, self._zero())])
         self._curves[entity_id] = ("ellipse_arc", aid)
         self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], *s.solver.get_point_param_ids(focus), radmin, t0, t1]
         self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle), "carrier": carrier, "t0": t0, "t1": t1,
@@ -283,11 +283,13 @@ class PlaneGCSBackend:
         start = s.add_point(*map(float, fit[0]))
         end = s.add_point(*map(float, fit[0] if closed else fit[-1]))
         bs, pole_ids = self._bspline(poles, knots, mults, degree, closed, start=start, end=end)
-        tags = [s.point_on_bspline(pid, bs["id"], s.add_param(float(u), fixed=True)) for pid, u in zip(fit_ids, params)]
-        tags.append(s.coincident(bs["start"], fit_ids[0]))
-        tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
-        self._internal_tags.extend(tags)
-        self._entity_tags[entity_id] = list(tags)
+        def fit_on_curve() -> list[int]:
+            tags = [s.point_on_bspline(pid, bs["id"], s.add_param(float(u), fixed=True)) for pid, u in zip(fit_ids, params)]
+            tags.append(s.coincident(bs["start"], fit_ids[0]))
+            tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
+            return tags
+
+        self._own_equations(entity_id, fit_on_curve)
         for i, pid in enumerate(pole_ids):
             self._handles[f"{entity_id}.pole{i}"] = pid
             self._handle_params[f"{entity_id}.pole{i}"] = tuple(s.solver.get_point_param_ids(pid))
@@ -305,9 +307,7 @@ class PlaneGCSBackend:
         start = self._new_point(f"{entity_id}.start", *poles[0])
         end = self._new_point(f"{entity_id}.end", *poles[-1])
         bs, pole_ids = self._bspline(poles, knots, mults, degree, False, start=start, end=end)
-        tags = [s.coincident(start, pole_ids[0]), s.coincident(end, pole_ids[-1])]
-        self._internal_tags.extend(tags)
-        self._entity_tags[entity_id] = tags
+        self._own_equations(entity_id, lambda: [s.coincident(start, pole_ids[0]), s.coincident(end, pole_ids[-1])])
         self._curves[entity_id] = ("bspline", bs["id"])
         ends = [*self._point_params[f"{entity_id}.start"], *self._point_params[f"{entity_id}.end"]]
         self._params[entity_id] = ends + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
@@ -1700,6 +1700,34 @@ class PlaneGCSBackend:
                 out.append(cid)
         return out
 
+    def expect_constants(self, constraints: list[tuple[str, str, list[str], bool]]) -> None:
+        """Before any entity is added, every constraint and driving dimension (id, type, references, driving): the
+        entities that may be held as constants are those with a driving Fix of their own whose every other use is a
+        joint to another such entity, whatever the joint's points (``plan_constants`` reads them once loaded). Each such
+        curve's own equations (a B-spline's ends on its poles, a spline's fit points on it, an elliptical arc's tie to its
+        carrier) are put off, and made at the hold only if it is not held after all (Mr. Hamilton's row 5 of session
+        PP38: made and cleared, one PlaneGCS pass a clear, for every Bezier of an SVG import)."""
+        fixed = {refs[0] for _cid, type_, refs, driving in constraints if type_ == "fix" and driving and len(refs) == 1}
+        uses: dict[str, list[tuple[str, list[str], bool]]] = {}
+        for _cid, type_, refs, driving in constraints:
+            owners = {ref.split(".", 1)[0] for ref in refs}
+            if type_ == "coincident" and driving and len(refs) == 2 and all("." in ref for ref in refs) and owners <= fixed:
+                continue  # a joint between fixed geometry: no use, should its points meet
+            for entity_id in owners:
+                uses.setdefault(entity_id, []).append((type_, list(refs), driving))
+        self._expected = {e for e in fixed if uses.get(e) == [("fix", [e], True)]}
+
+    def _own_equations(self, entity_id: str, make) -> None:
+        """An entity's own equations (``make`` makes them and returns their tags): made now, or put off for an entity
+        that may be held as a constant (``expect_constants``)."""
+        if entity_id in self._expected:
+            self._deferred_own[entity_id] = make
+            self._entity_tags[entity_id] = []
+            return
+        tags = list(make())
+        self._internal_tags.extend(tags)
+        self._entity_tags[entity_id] = tags
+
     def plan_constants(self, constraints: list[tuple[str, str, list[str], bool]]) -> None:
         """Before the constraints are added, every one of them (id, type, references, driving), the entities loaded
         (decision 445 (a), S203 (4)): the Fixes of the fixed geometry nothing else names and the joints between fixed
@@ -1773,8 +1801,15 @@ class PlaneGCSBackend:
                 self._sketch.clear_by_tag(tag)
                 self._tag_owner.pop(int(tag), None)
             self._tags[fix] = []
-        # a planned equation whose geometry is not held after all (a drag pinned it before the first solve) is made now
+        # a planned equation whose geometry is not held after all (a drag pinned it before the first solve) is made now:
+        # its own equations first, as they are made at the load, then its Fix and joints
         held = set(constants)
+        for entity_id, make in self._deferred_own.items():
+            if entity_id not in held:
+                tags = list(make())
+                self._internal_tags.extend(tags)
+                self._entity_tags[entity_id] = tags
+        self._deferred_own = {}
         for cid, type_, refs, value, driving in self._constraints:
             if (cid in self._planned_fixes and refs[0] not in held) or (cid in self._planned_joints and cid not in joints):
                 if type_ == "coincident":

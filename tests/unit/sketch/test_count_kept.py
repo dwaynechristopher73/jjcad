@@ -116,6 +116,31 @@ def test_a_counted_piece_past_the_bound_that_an_edit_moves_is_never_diagnosed_in
     assert editor.report.ok and editor.report.uncounted == 40, editor.report
 
 
+def test_the_windows_job_count_is_every_field_of_a_count_made_at_once(session, monkeypatch):
+    """Session PP38's review, major 11, and Mr. Hamilton's row 13: Count Freedoms given the window's finished job takes
+    that job's count, every field the one an at-once count of the same sketch gives (a redundant second length, the
+    Tangent's holding), the job's own progress words said; the at-once count refused meanwhile, so a fallback to it
+    shows."""
+    from jjcad.core.sketch.solve import COUNTED_FIELDS
+
+    editor = session.active_sketch
+    names = two_pieces(editor.sketch)
+    editor.sketch.add_dimension("distance", list(editor.sketch.dimensions[names["line"]].refs), 10.0)
+    editor.commit("Edit sketch")
+
+    def fields(report) -> dict:
+        return {**{name: getattr(report, name) for name in COUNTED_FIELDS}, "holding": report.holding}
+
+    expected = fields(editor.count_freedoms())
+    assert expected["redundant"] and expected["holding"] and expected["probe_complete"], expected
+    job = session.jobs.start("sketch.count", {"sketch": editor.sketch.to_params()})
+    assert job.wait(60.0) and job.result is not None, job.snapshot()
+    assert job.snapshot()["message"] == "Counting the degrees of freedom", job.snapshot()
+    monkeypatch.setattr(editor, "count_freedoms", lambda: pytest.fail("Count Freedoms counted at once, not the job's count"))
+    assert session.execute("sketch.count_freedoms", {"job": job.id}).ok
+    assert fields(editor.report) == expected
+
+
 def test_the_status_bars_sentence_offers_the_count_until_the_persons_own_count_has_run(session, monkeypatch):
     """Decision 444 and Mr. Hamilton's row 4 of session PP38 (``short_words``): a piece not counted says so and offers
     the count; a probe a change cut short says so and offers it; a count the person asked for whose own probe did not
@@ -143,6 +168,43 @@ def test_the_status_bars_sentence_offers_the_count_until_the_persons_own_count_h
     assert not cut.counted and not cut.probe_complete and short_words(cut) == (PARTIAL_WORDS, True)
     monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 60.0)
     assert short_words(solve_sketch(Sketch.from_params(editor.sketch.to_params()))) is None
+
+
+def test_an_edit_keeps_the_holding_of_the_pieces_it_leaves_alone():
+    """The value-only path's ``holding``: a piece the edit moved has its Tangents' touching points read again; every other
+    piece's stand as the last report read them (two pieces, each a dimensioned line with a spline's end held Tangent)."""
+    s = Sketch()
+    lengths = []
+    for y in (0.0, 30.0):
+        line = s.add_line((0.0, y), (10.0, y))
+        s.add_constraint("horizontal", [line.id])
+        lengths.append(s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0).id)
+        spline = make_spline(s, [(10.0, y), (15.0, y + 1.0), (20.0, y + 4.0)])
+        s.add_constraint("tangent", [line.id, spline.id])
+    first = solve_sketch(s)
+    assert first.ok and len(first.holding) == 2, first.holding
+    s.dimensions[lengths[0]].value = 12.0
+    edited = solve_sketch(s, previous=first)
+    assert edited.holding == solve_sketch(Sketch.from_params(s.to_params())).holding and len(edited.holding) == 2, edited.holding
+
+
+def test_a_pieces_diagnosis_work_counts_its_curves_own_equations():
+    """``diagnosis_work`` (the bound's measure): unknowns times equations times the fewer, the equations a curve makes of
+    its own (a spline's fit points on it) among them, as the diagnosis's QR sees them."""
+    from jjcad.solver.backend import create_backend
+
+    s = Sketch()
+    line = s.add_line((-10.0, 0.0), (0.0, 0.0))
+    spline = make_spline(s, [(0.0, 0.0), (5.0, 4.0), (10.0, 1.0), (16.0, 5.0)])
+    s.add_constraint("horizontal", [line.id])
+    s.add_constraint("coincident", [f"{line.id}.end", f"{spline.id}.p0"])
+    backend = solve_module._load(create_backend(), s, list(s.entities), list(s.constraints.values()), [])
+    work = backend.diagnosis_work()
+    named = sum(len(tags) for tags in backend._tags.values())  # type: ignore[attr-defined]
+    own = len(backend._internal_tags)  # type: ignore[attr-defined]
+    equations = named + own
+    assert named > 0 and own > 0, (named, own)
+    assert any(u * equations * min(u, equations) == work for u in range(1, 2000)), (work, named, own)
 
 
 def polygon(sides: int, collapsed: int | None = None) -> Sketch:

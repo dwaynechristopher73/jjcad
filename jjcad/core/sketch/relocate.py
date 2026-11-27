@@ -149,7 +149,7 @@ def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str
     trial = sketch.copy()
     for link in links:
         trial.drop_constraint(link.id)
-    backend = build_backend(trial)
+    backend = build_backend(trial, held=selection)
     for eid in dict.fromkeys(selection):
         if eid in trial.entities:
             backend.hold_entity(eid)
@@ -179,7 +179,7 @@ def links_off_their_side(sketch: Sketch) -> set[str]:
 def fits(sketch: Sketch, selection: Sequence[str], off_side: Collection[str] = ()) -> bool:
     """Whether the rest can be solved with the (already rewritten) selection held where it is, every constraint
     met and no offset link off its side but those in ``off_side``: a held move's trial, without a diagnosis (X15)."""
-    backend = build_backend(sketch)
+    backend = build_backend(sketch, held=selection)  # a held copy keeps its pattern's ties (E14)
     for eid in dict.fromkeys(selection):
         if eid in sketch.entities:
             backend.hold_entity(eid)
@@ -200,7 +200,7 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     held = [i for i in dict.fromkeys(selection) if i in sketch.entities]
     dropped: list[str] = []
     for rounds in range(1, MAX_ROUNDS + 1):
-        backend = build_backend(sketch)
+        backend = build_backend(sketch, held=held)
         for eid in held:
             backend.hold_entity(eid)
         result = backend.solve(probe=False, diagnose=True)

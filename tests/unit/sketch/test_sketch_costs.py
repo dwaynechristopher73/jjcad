@@ -71,8 +71,76 @@ def test_a_deferred_count_counted_on_demand_is_the_fresh_count(monkeypatch):
     monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1000)
     deferred = solve_sketch(Sketch.from_params(params))
     assert deferred.uncounted == 40 and deferred.dof == 0 and truth.dof > 0 and not truth.uncounted
+    assert deferred.constrained[line.id], "the piece after the deferred one was not solved and coloured (review major 9)"
     counted = solve_sketch(Sketch.from_params(params), count_all=True)
     assert (counted.status, counted.dof, counted.constrained, counted.uncounted) == (truth.status, truth.dof, truth.constrained, 0)
+
+
+def test_a_deferred_piece_whose_solve_fails_names_its_conflict_as_the_full_form(monkeypatch):
+    """Session PP38's review, major 9: a piece past the bound whose quick solve fails is diagnosed after all, so its
+    conflict is named as the full form names it (two lengths on one segment of a free outline)."""
+    from jjcad.core.sketch import solve as solve_module
+
+    s = Sketch()
+    ids = outline(s, 40, fixed=False)
+    s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], 3.0)
+    s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], 4.0)
+    params = s.to_params()
+    full = solve_sketch(Sketch.from_params(params))
+    assert full.status == "failed" and full.conflicting, (full.status, full.conflicting)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1000)
+    deferred = solve_sketch(Sketch.from_params(params))
+    assert (deferred.status, sorted(deferred.conflicting), deferred.message) == (full.status, sorted(full.conflicting), full.message)
+
+
+def test_the_probes_share_one_budget_spent_by_their_own_time(monkeypatch):
+    """Session PP38's review, major 10: one probe budget for the sketch, each piece's probe given what the probes
+    before it left: with each probe taking 20 ms of a 50 ms budget (a stand-in's figure), the three pieces are given
+    50, 30 and 10 ms."""
+    from jjcad.core.sketch import solve as solve_module
+
+    budgets: list[float] = []
+    real = solve_module.create_backend
+
+    def stand_in():
+        backend = real()
+        solve = backend.solve
+
+        def timed(*args, **kwargs):
+            budgets.append(kwargs["probe_budget_s"])
+            result = solve(*args, **kwargs)
+            result.probe_seconds = 0.02
+            return result
+
+        backend.solve = timed  # type: ignore[method-assign]
+        return backend
+
+    monkeypatch.setattr(solve_module, "create_backend", stand_in)
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.05)
+    s = Sketch()
+    for y in (0.0, 20.0, 40.0):
+        s.add_line((0.0, y), (10.0, y))
+    assert solve_sketch(s).ok
+    assert budgets == pytest.approx([0.05, 0.03, 0.01]), budgets
+
+
+def test_a_value_only_edit_of_an_offset_links_distance_reads_as_a_fresh_solve():
+    """Session PP38's review, major 12: an ellipse's offset copy is held as constants and re-fitted after the solve
+    (A19), so the value-only path seats the joints on it with one more solve; its edit reads as a fresh solve."""
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = pieces_sketch()
+    ellipse = s.add_ellipse((200.0, 0.0), 8.0, 4.0, 0.3)
+    made = offset_entities(s, ellipse.id, 2.0, 1)
+    first = solve_sketch(s)
+    assert first.ok, first.message
+    s.dimensions[made.dimension_id].value = 3.5
+    edited = solve_sketch(s, previous=first)
+    fresh = Sketch.from_params(s.to_params())
+    again = solve_sketch(fresh)
+    assert state(edited) == state(again)
+    mine, theirs = s.to_params()["entities"], fresh.to_params()["entities"]
+    assert len(mine) == len(theirs) and all(_close(e, f) for e, f in zip(mine, theirs))
 
 
 def test_count_freedoms_typed_and_as_a_job_gives_the_full_count(monkeypatch):
@@ -308,6 +376,99 @@ def test_fixed_geometry_nothing_else_names_makes_no_equations(monkeypatch):
     monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
     full = solve_sketch(Sketch.from_params(params))
     assert state(planned) == state(full) and planned.redundant == ["d1"] and planned.dof == 4, (state(planned), state(full))
+    # the full form is the equations made and cleared (session PP38's review, major 8: with the switch read wrongly the
+    # comparison above held the planned form to itself)
+    full_calls: Counter = Counter()
+    unplanned = create_backend()
+    unplanned._sketch = _Counting(unplanned._sketch, full_calls)  # type: ignore[attr-defined]
+    build_backend(constants_sketch(), unplanned)
+    assert unplanned.solve(probe=True).ok and full_calls["clear_by_tag"] > 0 and full_calls["coincident"] > 0, dict(full_calls)
+
+
+def curves_sketch() -> Sketch:
+    """Fixed curves nothing else names that carry equations of their own: four B-splines joined end to end (an SVG
+    import's Beziers arrive so, ``svg.py``), a fit-point spline (its fit points on the curve) and an elliptical arc (its
+    carrier's tie), each fixed; and a free line."""
+    from jjcad.core.sketch.curve_types import make_spline
+
+    s = Sketch()
+    corners = [(0.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0)]
+    ids = []
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        ids.append(s.add_bspline([a, ((a[0] + b[0]) / 2 + 3.0, (a[1] + b[1]) / 2 + 3.0), b], [0.0, 1.0], [3, 3], 2).id)
+    for i in range(4):
+        s.add_constraint("coincident", [f"{ids[i]}.end", f"{ids[(i + 1) % 4]}.start"], badge=False)
+    ids.append(make_spline(s, [(50.0, 0.0), (55.0, 4.0), (60.0, 1.0)]).id)
+    ids.append(s.add_ellipse_arc((80.0, 10.0), 6.0, 3.0, 0.2, 0.1, 2.0).id)
+    for eid in ids:
+        s.add_constraint("fix", [eid])
+    s.add_line((0.0, 40.0), (10.0, 40.0))
+    return s
+
+
+def test_a_fixed_curves_own_equations_are_not_made_either(monkeypatch):
+    """Mr. Hamilton's row 5 of session PP38: decision 445 (a) made no Fix or joint equation for fixed geometry nothing
+    else names, but a fixed B-spline's ends on its poles, a spline's fit points on its curve and an elliptical arc's tie
+    to its carrier were still made and cleared, one PlaneGCS pass a clear (an SVG import makes every Bezier a fixed
+    B-spline). None is made now; the report is the full form's."""
+    from jjcad.core.sketch import solve as solve_module
+
+    calls: Counter = Counter()
+    backend = create_backend()
+    backend._sketch = _Counting(backend._sketch, calls)  # type: ignore[attr-defined]
+    build_backend(curves_sketch(), backend)
+    result = backend.solve(probe=True)
+    made = {name: calls[name] for name in ("clear_by_tag", "coincident", "point_on_bspline", "difference")}
+    assert result.ok and not any(made.values()), made
+    params = curves_sketch().to_params()
+    planned = solve_sketch(Sketch.from_params(params))
+    monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
+    full = solve_sketch(Sketch.from_params(params))
+    assert state(planned) == state(full) and planned.dof == 4, (state(planned), state(full))
+
+
+@pytest.mark.parametrize("case", ["a pinned fixed B-spline", "a pinned fixed line", "a joint a sweep parts at the load"])
+def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case, monkeypatch):
+    """Decision 445 (a)'s planned equations made after all at the hold, held to the full form (session PP38's review,
+    major 13): a drag pins a point of a planned fixed curve before the first solve, so it is not held and its Fix and its
+    own equations are made there; a sweep dimension writes a fixed arc's end at the load, so the joint planned between it
+    and a fixed line no longer meets and is made there. The pin's solve, or the sketch's, reads as the full form's."""
+    from jjcad.core.sketch import solve as solve_module
+
+    def sketch() -> Sketch:
+        s = Sketch()
+        if case == "a joint a sweep parts at the load":
+            arc = s.add_arc((0.0, 0.0), 10.0, 0.0, 1.0)
+            line = s.add_line(s.point(f"{arc.id}.end"), (-20.0, 20.0))
+            s.add_constraint("coincident", [f"{arc.id}.end", f"{line.id}.start"], badge=False)
+            s.add_constraint("fix", [arc.id])
+            s.add_constraint("fix", [line.id])
+            s.add_dimension("sweep", [arc.id], 1.5)
+            return s
+        if case == "a pinned fixed B-spline":
+            curve = s.add_bspline([(0.0, 0.0), (5.0, 6.0), (12.0, 1.0)], [0.0, 1.0], [3, 3], 2)
+        else:
+            curve = s.add_line((0.0, 0.0), (12.0, 1.0))
+        s.add_constraint("fix", [curve.id])
+        free = s.add_line((12.0, 1.0), (20.0, 8.0))
+        s.add_constraint("coincident", [f"{curve.id}.end", f"{free.id}.start"], badge=False)
+        return s
+
+    def outcome():
+        s = sketch()
+        if case == "a joint a sweep parts at the load":
+            report = solve_sketch(s)
+            return report.status, sorted(report.conflicting), report.dof
+        backend = build_backend(s)
+        backend.pin("B1.start" if case == "a pinned fixed B-spline" else "L1.start")
+        result = backend.solve(probe=False)
+        worst = max(backend.residuals().values(), default=0.0)
+        return result.status, result.dof, round(worst, 9)
+
+    planned = outcome()
+    monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
+    assert planned == outcome(), planned
 
 
 def test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece():

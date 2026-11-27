@@ -79,6 +79,40 @@ def horizontal_direction(s: Sketch) -> list[str]:
     return [circle.id]
 
 
+def join_instances(s: Sketch) -> None:
+    """The corner where instance 1's right side meets instance 2's left side joined: a joint between copies of two
+    instances, which holds the seed through both (``_placing``'s joints)."""
+    _seeds, instances, _extras = members(next(c for c in s.constraints.values() if c.type == "pattern"))
+    (_i, first), (_j, second) = instances[0], instances[1]
+    s.add_constraint("coincident", [f"{first[1]}.start", f"{second[3]}.end"], badge=False)
+
+
+def join_parted(s: Sketch) -> None:
+    """Instance 1's copy of the seed's bottom-right corner joined to instance 2's copy of the same corner as the right
+    side starts it: their seed points are one joint group, but the pattern parts them by a step, so the joint cannot
+    hold (it is no joint within one instance that the seed's joints imply)."""
+    _seeds, instances, _extras = members(next(c for c in s.constraints.values() if c.type == "pattern"))
+    (_i, first), (_j, second) = instances[0], instances[1]
+    s.add_constraint("coincident", [f"{first[0]}.end", f"{second[1]}.start"], badge=False)
+
+
+def moved_to_origin(s: Sketch, role: str) -> None:
+    """The seed's ``role`` point joined to the origin from where it was drawn: the solve moves the seed there."""
+    seed = next(iter(s.entities))
+    s.add_constraint("coincident", [f"{seed}.{role}", "origin"])
+
+
+def moved_beside(s: Sketch, role: str) -> None:
+    """The seed's ``role`` point joined to a fixed point 3.6 mm from where it was drawn: the solve moves the seed there
+    (a circular pattern's seed joined to its centre, the origin, puts every copy's centre on one place, a start where
+    the full form's ties are singular and its solve fails)."""
+    seed = next(iter(s.entities))
+    x, y = s.point(f"{seed}.{role}")
+    point = s.add_point((x - 2.0, y + 3.0))
+    s.add_constraint("fix", [point.id])
+    s.add_constraint("coincident", [f"{seed}.{role}", point.id])
+
+
 CASES = {
     # the shapes of solver cases 167 to 177 (``cases/_make_chunk5_pattern_cases.py``)
     "167 a free circle 3 x 2": lambda: patterned(lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect()),
@@ -150,6 +184,50 @@ CASES = {
     "a copy held by a constraint": lambda: patterned(
         lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect(3, 1), lambda s: s.add_constraint("fix", ["C3"])
     ),
+    # session PP38's review, majors 5 to 7: a direction line fixed; a joint between copies of two instances; seeds of
+    # every patternable kind the solve moves, so each copy is placed where its kind's fields say (``_GEOMETRY``)
+    "a fixed circle along a fixed line": lambda: patterned(
+        lambda s: [s.add_circle((10.0, 5.0), 4.0).id, s.add_line((0.0, -10.0), (30.0, 5.0)).id][:1],
+        "rectangular",
+        rect(3, 2, line1="L1"),
+        lambda s: fixed(s, "C1", "L1"),
+    ),
+    "a joint between copies of two instances": lambda: patterned(
+        lambda s: [e.id for e in rectangle(s, 0.0, 0.0, 8.0, 6.0)], "rectangular", rect(4, 1, 8.0, 0.0), join_instances
+    ),
+    "a point the solve moves to the origin": lambda: patterned(
+        lambda s: [s.add_point((2.0, 1.0)).id], "rectangular", rect(3, 1), lambda s: s.add_constraint("coincident", ["P1", "origin"])
+    ),
+    "an ellipse whose centre the solve moves": lambda: patterned(
+        lambda s: [s.add_ellipse((30.0, 20.0), 6.0, 3.0, 0.2).id], "rectangular", rect(2, 2), lambda s: s.add_constraint("coincident", ["E1.center", "origin"])
+    ),
+    "an elliptical arc whose centre the solve moves": lambda: patterned(
+        lambda s: [s.add_ellipse_arc((30.0, 20.0), 6.0, 3.0, 0.2, 0.1, 2.0).id], "circular", circ(3), lambda s: moved_beside(s, "center")
+    ),
+    "a spline whose first fit point the solve moves": lambda: patterned(
+        lambda s: [make_spline(s, [(50.0, 10.0), (55.0, 14.0), (60.0, 9.0)]).id], "rectangular", rect(2, 1), lambda s: moved_to_origin(s, "p0")
+    ),
+    "a B-spline whose start the solve moves": lambda: patterned(
+        lambda s: [s.add_bspline([(20.0, 0.0), (23.0, 4.0), (28.0, 1.0)], [0.0, 1.0], [3, 3], 2).id], "rectangular", rect(2, 1),
+        lambda s: moved_to_origin(s, "start"),
+    ),
+    "a text whose corner the solve moves": lambda: patterned(
+        lambda s: [s.add_text((40.0, 0.0), (50.0, 4.0), "JJ").id], "circular", circ(3), lambda s: moved_beside(s, "corner")
+    ),
+    "an arc whose centre the solve moves": lambda: patterned(
+        lambda s: [s.add_arc((30.0, 0.0), 5.0, 0.3, 2.0).id], "circular", circ(3), lambda s: moved_beside(s, "center")
+    ),
+    # a seed that collapses or closes: its placed copies named with it, where the full form names them (``gone``, ``shut``)
+    "a line whose two ends are joined (it collapses)": lambda: patterned(
+        lambda s: [s.add_line((0.0, 0.0), (10.0, 0.0)).id], "rectangular", rect(3, 1), lambda s: s.add_constraint("coincident", ["L1.start", "L1.end"])
+    ),
+    "an arc whose two ends are joined (it closes)": lambda: patterned(
+        lambda s: [s.add_arc((30.0, 0.0), 5.0, 0.3, 0.3 + 2 * math.pi - 0.4).id], "circular", circ(3),
+        lambda s: s.add_constraint("coincident", ["A1.start", "A1.end"]),
+    ),
+    "a joint across two instances that the pattern parts": lambda: patterned(
+        lambda s: [e.id for e in rectangle(s, 0.0, 0.0, 8.0, 6.0)], "rectangular", rect(4, 1, 8.0, 0.0), join_parted
+    ),
     "a copy joined to its seed": lambda: patterned(
         lambda s: [s.add_line((0.0, 0.0), (10.0, 0.0)).id],
         "rectangular",
@@ -163,7 +241,16 @@ CASES = {
 HELD = {"172 a spoke joined at the centre"}
 # drawn away from a solution with free geometry: the full form's least-squares step spreads through the copies' ties and
 # the placed one moves the free line alone, so the line lands at another solution of the same equations (S203 (2))
-MOVES = {"a fixed circle along two free lines"}
+MOVES = {
+    "a fixed circle along two free lines",
+    # a free seed the solve moves (its radius, its other fit points, a text's free corner): the full form's step spreads
+    # through the copies' ties and lands at another solution of the same equations; the report is the same and the
+    # placed copies stand where the ties hold them (the check below), which is what ``_GEOMETRY`` is held to
+    "a spline whose first fit point the solve moves",
+    "an elliptical arc whose centre the solve moves",
+    "a text whose corner the solve moves",
+    "an arc whose centre the solve moves",
+}
 
 
 def report_of(report) -> tuple:
@@ -229,6 +316,51 @@ def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
     assert_close(geometry(placed), geometry(check), f"{name}: the full form moved the placed geometry")
     if name not in MOVES:
         assert_close(geometry(full), geometry(placed), name)
+
+
+def test_an_uncounted_patterns_copies_are_never_coloured_fixed(monkeypatch):
+    """Session PP38's review, major 5: a pattern of a constrained seed in a piece too large to count at each change (the
+    bound set low) has no colours read, so no copy may take a fixed colour from a seed that has none."""
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    s = patterned(constrained_rectangle, "rectangular", rect(3, 3))
+    report = solve_sketch(s)
+    assert report.ok and report.uncounted and not any(report.constrained.values()), report.constrained
+
+
+HELD_SOLVES = {
+    "a rotation of the seed and its copies": (["C1", "C2", "C3"], ("rotate", 0.0, 0.0, math.radians(30.0))),
+    "a free move with a turn of the seed and its copies": (["C1", "C2", "C3"], ("free", 5.0, -3.0, math.radians(20.0))),
+    "a rotation of one copy alone": (["C2"], ("rotate", 0.0, 0.0, math.radians(45.0))),
+    "a translation of the seed and its copies": (["C1", "C2", "C3"], ("translate", 7.0, 4.0, 0.0)),
+}
+
+
+@pytest.mark.parametrize("name", list(HELD_SOLVES))
+def test_a_held_solve_that_holds_a_patterns_copies_is_its_full_form(name, monkeypatch):
+    """Session PP38's review, blocker 3: Rotate (or a Free Move with a turn) holds the selection and solves the rest, and
+    a placed copy is not loaded, so holding it held nothing: the solve read "ok" and ``write_back`` put the copies where
+    the pattern's map takes the rotated seed, where the full form found the pattern's ties unmet and refused. A copy a
+    held solve holds keeps its instance tied, as a copy something names does: the outcome, refused in the same words
+    or moved to the same geometry, is the full form's (``PLACE_COPIES`` off)."""
+    from jjcad.core.sketch.model import SketchError
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    ids, (kind, dx, dy, angle) = HELD_SOLVES[name]
+    params = patterned(lambda s: [s.add_circle((10.0, 5.0), 4.0).id], "rectangular", rect(3, 1)).to_params()
+
+    def outcome():
+        s = Sketch.from_params(params)
+        try:
+            move_entities(s, ids, MoveSpec(kind, dx=dx, dy=dy, angle=angle))
+        except SketchError as exc:
+            return "refused", str(exc), {}
+        return "moved", "", geometry(s)
+
+    placed = outcome()
+    monkeypatch.setattr(solve_module, "PLACE_COPIES", False)
+    full = outcome()
+    assert placed[:2] == full[:2], (name, placed[:2], full[:2])
+    assert_close(full[2], placed[2], name)
 
 
 def test_a_10_x_10_pattern_with_one_copy_held_ties_that_instance_alone_and_solves_within_its_tier():
