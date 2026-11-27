@@ -27,6 +27,7 @@ help it (S115, an open known issue).
 from __future__ import annotations
 
 import copy
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any, Iterable, NamedTuple
 
@@ -177,28 +178,40 @@ class _Placing(NamedTuple):
 
     patterns: list[Constraint]
     copies: dict[str, tuple[Constraint, str, Any]]  # a placed copy -> (its pattern, its seed, its instance's index)
-    left_out: frozenset[str]  # the placed patterns and the copies' own joints the seeds' joints imply
+    left_out: frozenset[str]  # the wholly placed patterns and the placed copies' own joints the seeds' joints imply
+    kept: dict[str, Constraint]  # a pattern with instances something else holds -> itself over those instances alone
 
 
-NO_PLACING = _Placing([], {}, frozenset())
+NO_PLACING = _Placing([], {}, frozenset(), {})
+
+
+def _instance(index: Any) -> Any:
+    return tuple(index) if isinstance(index, list) else index
 
 
 def _placing(sketch: Sketch) -> _Placing:
     """Item E14 (decision 19: a pattern adds no freedom): a copy whose every parameter follows its seed by the pattern's
     fixed steps has no freedom of its own, so the seed is solved and diagnosed without it and the copy is placed from
     the solved seed after, taking the seed's colour: a 10 x 10 pattern of a four-line rectangle solves in about a
-    millisecond where its ties took 2.3 s (S115, A22). A pattern is placed so when nothing names its copies but the
-    pattern itself, the joints within a copy's own instance that its seed's joints imply (the full form clears those,
+    millisecond where its ties took 2.3 s (S115, A22). A copy is placed so when nothing names it but the pattern itself,
+    the joints within its own instance that its seed's joints imply (the full form clears those,
     ``_clear_pattern_joints``) and driven dimensions (no equation). Anything else on a copy (a constraint, a driving
     dimension, another pattern, an offset, a joint to its seed or another instance) holds the seed through the ties, so
-    that pattern is solved in the full form, every copy with its ties, as before."""
+    that copy's instance keeps its ties and is solved with the seed, the pattern loaded over its kept instances alone; the
+    other instances are still placed (a 20 x 20 pattern with every copy tied took 172.6 s)."""
     from jjcad.core.sketch.pattern import KINDS, members
 
     patterns = [c for c in sketch.constraints.values() if c.type == "pattern"]
     if not PLACE_COPIES or not patterns:
         return NO_PLACING
     copy_of: dict[str, tuple[Constraint, str, Any]] = {}
-    held: set[str] = set()  # the patterns solved in the full form
+    held: set[str] = set()  # the patterns solved whole, every copy tied
+    holds: dict[str, set] = {}  # a pattern -> the instances whose copies something else names
+
+    def hold(copy_id: str) -> None:
+        pattern, _seed, index = copy_of[copy_id]
+        holds.setdefault(pattern.id, set()).add(_instance(index))
+
     for pattern in patterns:
         seeds, instances, _extras = members(pattern)
         named = [e for _index, ids in instances for e in ids]
@@ -241,30 +254,44 @@ def _placing(sketch: Sketch) -> _Placing:
         if pa is pb and ia == ib and sa != sb and find(sa) == find(sb):
             implied.add(joint.id)
         else:
-            held.update((pa.id, pb.id))
+            hold(owner(joint.refs[0]))
+            hold(owner(joint.refs[1]))
     for constraint in sketch.constraints.values():
         if constraint.id in implied:
             continue
         own = {e for _i, ids in members(constraint)[1] for e in ids} if constraint.type == "pattern" else set()
-        held.update(copy_of[e][0].id for e in _owners(sketch, constraint.refs) if e in copy_of and e not in own)
+        for e in _owners(sketch, constraint.refs):
+            if e in copy_of and e not in own:
+                hold(e)
     for dimension in sketch.dimensions.values():
         if not dimension.driven:
-            held.update(copy_of[e][0].id for e in _owners(sketch, dimension.refs) if e in copy_of)
-    placed = [p for p in patterns if p.id not in held]
-    if not placed:
+            for e in _owners(sketch, dimension.refs):
+                if e in copy_of:
+                    hold(e)
+    copies = {e: v for e, v in copy_of.items() if v[0].id not in held and _instance(v[2]) not in holds.get(v[0].id, set())}
+    if not copies:
         return NO_PLACING
-    ids = {p.id for p in placed}
-    copies = {e: v for e, v in copy_of.items() if v[0].id in ids}
-    left = ids | {j.id for j in joints if j.id in implied and copy_of[owner(j.refs[0])][0].id in ids}
-    return _Placing(placed, copies, frozenset(left))
+    placed = [p for p in patterns if any(v[0] is p for v in copies.values())]
+    left = {j.id for j in joints if j.id in implied and owner(j.refs[0]) in copies}
+    kept: dict[str, Constraint] = {}
+    for pattern in placed:
+        seeds, instances, extras = members(pattern)
+        keep = [(index, ids) for index, ids in instances if _instance(index) in holds.get(pattern.id, set())]
+        if not keep:
+            left.add(pattern.id)
+        else:
+            kept[pattern.id] = dataclasses.replace(pattern, refs=[*seeds, *(e for _i, ids in keep for e in ids), *extras],
+                                                   params={**pattern.params, "instances": [index for index, _ids in keep]})
+    return _Placing(placed, copies, frozenset(left), kept)
 
 
 def _without_copies(piece: _Piece, placing: _Placing) -> _Piece:
-    """A piece without its placed copies, their patterns and their own joints (a driven dimension on a copy loads
-    nothing and stays, measured after)."""
+    """A piece without its placed copies, their own joints and a wholly placed pattern; a pattern with kept instances
+    over those alone (a driven dimension on a copy loads nothing and stays, measured after)."""
     if not placing.copies:
         return piece
-    return _Piece([e for e in piece.entities if e not in placing.copies], [c for c in piece.constraints if c.id not in placing.left_out], piece.dimensions)
+    constraints = [placing.kept.get(c.id, c) for c in piece.constraints if c.id not in placing.left_out]
+    return _Piece([e for e in piece.entities if e not in placing.copies], constraints, piece.dimensions)
 
 
 def _turns(sketch: Sketch, placing: _Placing) -> dict[str, tuple[float, ...]]:

@@ -158,7 +158,9 @@ CASES = {
     ),
 }
 
-HELD = {"172 a spoke joined at the centre", "a copy held by a constraint", "a copy joined to its seed"}  # solved in the full form
+# every copy tied (each copy's point joined to the seed's at the centre, decision 29); in "a copy held by a constraint"
+# and "a copy joined to its seed" the named copy's instance keeps its ties and the other instances are placed
+HELD = {"172 a spoke joined at the centre"}
 # drawn away from a solution with free geometry: the full form's least-squares step spreads through the copies' ties and
 # the placed one moves the free line alone, so the line lands at another solution of the same equations (S203 (2))
 MOVES = {"a fixed circle along two free lines"}
@@ -227,6 +229,40 @@ def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
     assert_close(geometry(placed), geometry(check), f"{name}: the full form moved the placed geometry")
     if name not in MOVES:
         assert_close(geometry(full), geometry(placed), name)
+
+
+def test_a_10_x_10_pattern_with_one_copy_held_ties_that_instance_alone_and_solves_within_its_tier():
+    """A Fix on one copy of the 10 x 10 pattern of a free rectangle holds the seed through that copy's ties: its
+    instance keeps them and the other 98 are placed, so the solve stays near the seed's cost; with every copy tied as
+    soon as one was named, it took the full form's 2.3 s. The faster of two timings (decision 168), printed."""
+    s = patterned(lambda s: [e.id for e in rectangle(s, 0.0, 0.0, 10.0, 6.0)], "rectangular", rect(10, 10, 15.0, 10.0))
+    held = members(next(c for c in s.constraints.values() if c.type == "pattern"))[1][55][1][0]
+    s.add_constraint("fix", [held])
+    params = s.to_params()
+    placing = solve_module._placing(Sketch.from_params(params))
+    assert len(placing.copies) == 98 * 4 and len(placing.kept) == 1, (len(placing.copies), len(placing.kept))
+    times, reports = [], []
+    for _ in range(2):
+        trial = Sketch.from_params(params)
+        t0 = time.perf_counter()
+        reports.append(solve_sketch(trial))
+        times.append(time.perf_counter() - t0)
+    best = min(times)
+    line = (f"10 x 10 pattern of a free rectangle with one copy fixed: {best * 1000:.2f} ms, the faster of 2 "
+            f"(the slower {max(times) * 1000:.2f} ms; limit {MAX_PATTERN_S * 1000:.0f} ms)")
+    record_line(line)
+    # the fixed copy is a bottom side: the rectangle's place and width are held through its ties, its height is free
+    report = reports[0]
+    assert report.status == "ok" and report.dof == 1, (report.status, report.dof)
+    assert report.constrained[held] and report.constrained["L1"] and not report.constrained["L2"]
+    assert best <= MAX_PATTERN_S, line
+
+
+def record_line(line: str) -> None:
+    print(line)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
 
 
 def ten_by_ten() -> Sketch:
