@@ -62,6 +62,12 @@ HELP = help_table(
             "Finish Sketch",
             ("exit sketch", "done", "stop sketch"),
         ),
+        "sketch.count_freedoms": (
+            "Counts the degrees of freedom of a sketch too large to count at each change.",
+            "Use it when the status bar says the degrees of freedom were not counted. The count runs while you go on working, then the status bar and the colours show it.",
+            "",
+            ("count dof", "degrees of freedom"),
+        ),
         "sketch.look_at": (
             "Turns the camera to face the sketch plane square on.",
             "Use it after orbiting while drawing, to get back to a flat view of the sketch. The Sketch Palette can do it on entering every sketch.",

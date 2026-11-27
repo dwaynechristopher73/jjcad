@@ -358,6 +358,20 @@ class SketchEditor:
     def label(self) -> str:
         return self.report.label(self.name)
 
+    def count_freedoms(self) -> SolveReport:
+        """Count Freedoms at once (item E14): the working copy's degrees of freedom with every piece counted, nothing
+        moved or saved; a headless or typed count (the window counts in a worker, the controller's ``count_freedoms``)."""
+        from jjcad.core.sketch.solve import solve_sketch as solve
+
+        return self.take_count(solve(Sketch.from_params(self.sketch.to_params()), write=False, count_all=True))
+
+    def take_count(self, report: SolveReport) -> SolveReport:
+        """A count's report as this editor's, in words: the status bar and the colours follow it (item E14)."""
+        self.report = self._word(report)
+        self.message = self.report.message
+        self.notify("sketch")
+        return self.report
+
     # -- profiles and options (reference 2.1) -----------------------------------------------
     def _refresh_regions(self) -> None:
         """Take the regions and faces from the feature's regenerated result

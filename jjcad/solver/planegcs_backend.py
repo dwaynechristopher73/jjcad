@@ -1779,6 +1779,20 @@ class PlaneGCSBackend:
         result.seconds = time.perf_counter() - t0
         return result
 
+    def diagnosis_work(self) -> int:
+        """A diagnosis's cost before it runs (item E14): the system's unknowns times its equations times the fewer of the
+        two, once the fixed geometry is held as constants, the shape of the QR of its Jacobian. On this PC 0.65 to 1.0 ns a
+        unit: a free outline's one diagnosis 304 ms at 400 segments, 4.26 s at 1,000, a 400-line dimensioned chain 2.35 s."""
+        self._realise_tangents()
+        self._realise_curvatures()
+        self._hold_fixed_as_constants()
+        solver = self._sketch.solver
+        params = {p for ps in (*self._params.values(), *self._point_params.values(), *self._handle_params.values()) for p in ps}
+        params.update(self._internal_params)
+        unknowns = sum(1 for p in params if not solver.is_param_fixed(p))
+        equations = sum(len(tags) for tags in self._tags.values()) + len(self._internal_tags)
+        return unknowns * equations * min(unknowns, equations)
+
     def settled(self) -> bool:
         """Whether every equation is met where the parameters stand, nothing solved (item E14: the value-only path
         solves and diagnoses only the pieces a change moved off their solution). The fixed geometry is held as constants

@@ -395,6 +395,29 @@ def execute_look_at(ctx: ExecuteContext, params: dict) -> dict:
     return {"name": ctx.session.active_sketch.name}
 
 
+def count_freedoms(session: Session) -> None:
+    """Count Freedoms (item E14): a sketch too large to diagnose at each change has its degrees of freedom counted on
+    the person's ask, in a worker (the ``sketch.count`` job, architecture rule 12) while the window stays live; the
+    status bar says so while it runs and gives the count, and the colours follow, unless the sketch changed since. Only
+    enabled in a sketch (``in_sketch``)."""
+    ctl.controller(session).count_freedoms(session.active_sketch)
+
+
+def execute_count_freedoms(ctx: ExecuteContext, params: dict) -> dict:
+    """Count Freedoms, typed: with ``job`` (the window's own route, a finished ``sketch.count`` job of this session asked
+    about the sketch as it stands) that job's count is taken; else the count is made at once, as a replay with no window
+    and a typed call make it. The report is the editor's (the record's ``sketch`` need refuses the call outside one)."""
+    from jjcad.core.sketch.solve import counted_report
+
+    editor = ctx.session.active_sketch
+    job = next((j for j in ctx.session.jobs.all() if j.id == params.get("job")), None) if params.get("job") else None
+    if job is not None and job.kind == "sketch.count" and job.done and job.result is not None and (job.params or {}).get("sketch") == editor.sketch.to_params():
+        report = editor.take_count(counted_report(job.result))
+    else:
+        report = editor.count_freedoms()
+    return {"status": report.status, "dof": report.dof}
+
+
 # -- the Dimension tool's right-click overrides (reference 10.1; before the placement click only, 14.12) --
 NO_DIMENSION_TOOL = "The Sketch Dimension tool is not placing a dimension"
 
@@ -790,6 +813,9 @@ class SketchPlugin(Plugin):
                              execute=modify_ops.execute_delete_coincident)
         ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False,
                              execute=execute_look_at)
+        ctx.register_command("sketch.count_freedoms", "Count Freedoms", count_freedoms, "Sketch", icon="sketch",
+                             tooltip="Count the degrees of freedom of a sketch too large to count at each change", enabled=in_sketch, repeatable=False,
+                             execute=execute_count_freedoms)
         ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False,
                              execute=modify_ops.execute_toggle_construction)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).

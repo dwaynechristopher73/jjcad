@@ -832,6 +832,48 @@ class SketchController:
         setter = getattr(self.session.ui, "set_status", None)
         if callable(setter) and self.editor is not None:
             setter(STATUS_KEY, self.editor.label())
+            self._offer_count()
+
+    def _offer_count(self) -> None:
+        """A sketch whose freedoms were not counted (item E14): the status bar says so in its one sentence and offers the
+        count beside it, once for each such report."""
+        report = self.editor.report if self.editor is not None else None
+        if report is None or not report.uncounted or getattr(self, "_count_offered", None) is report:
+            return
+        self._count_offered = report
+        _status(self.session, report.message)
+        bar = getattr(self.session.ui, "statusBar", None)
+        offer = getattr(bar(), "offer", None) if callable(bar) else None
+        if callable(offer):  # the command, so the record of commands holds the count (a replay counts at once)
+            offer("Count them", lambda: self.session.invoke("sketch.count_freedoms"))
+
+    def count_freedoms(self, editor) -> None:
+        """Count Freedoms in the window (item E14): the ``sketch.count`` job in a worker, polled while the window stays
+        live; its count is taken only while the sketch is the one asked about, else the status bar says why not."""
+        from PySide6.QtCore import QTimer
+
+        params = editor.sketch.to_params()
+        job = self.session.jobs.start("sketch.count", {"sketch": params})
+        _status(self.session, f"Counting the degrees of freedom of {editor.name}...")
+        timer = QTimer()
+        timer.setInterval(100)
+
+        def poll() -> None:
+            if not job.done:
+                return
+            timer.stop()
+            self._count_timer = None
+            if job.result is None:
+                _status(self.session, f"The degrees of freedom of {editor.name} could not be counted: {job.message or job.state}")
+            elif editor is not self.editor or editor.sketch.to_params() != params:
+                _status(self.session, f"{editor.name} changed while its degrees of freedom were counted: count them again")
+            else:  # the command takes the job's count, so the record of commands holds it
+                self.session.invoke("sketch.count_freedoms", {"job": job.id})
+                _status(self.session, editor.label())
+
+        timer.timeout.connect(poll)
+        timer.start()
+        self._count_timer = timer  # kept alive while it runs
 
     def _update_selection_label(self) -> None:
         """The status bar's selection label describes sketch items while a sketch is open."""

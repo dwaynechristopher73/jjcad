@@ -62,6 +62,7 @@ class SolveReport:
     holding: dict[str, tuple[str, str]] = field(default_factory=dict)  # each Tangent and Curvature holding two touching points: the points (``SolveResult.holding``)
     piece_dof: dict[str, int] = field(default_factory=dict)  # each piece's own freedoms, by its first entity: the value-only path's judge (item E14)
     piece_marks: dict[str, int] = field(default_factory=dict)  # each piece's geometry as written when these were read (``_mark``)
+    uncounted: int = 0  # the curves of the pieces whose freedoms are not counted, too large to count at each change (item E14)
 
     @property
     def ok(self) -> bool:
@@ -69,8 +70,8 @@ class SolveReport:
 
     @property
     def fully_constrained(self) -> bool:
-        """An empty sketch counts as constrained (reference section 3)."""
-        return self.ok and self.dof == 0
+        """An empty sketch counts as constrained (reference section 3); a sketch with a piece not counted is not known to be."""
+        return self.ok and self.dof == 0 and not self.uncounted
 
     def label(self, sketch_name: str) -> str:
         """The status bar text (a JJ CAD addition, plan departure 1.2)."""
@@ -78,10 +79,24 @@ class SolveReport:
             return f"{sketch_name}: Over-constrained: {self.conflict_words or conflict_text(self.conflicting)}"
         if self.status == "degenerate" or self.flipped:
             return f"{sketch_name}: {self.message}"
+        if self.uncounted and self.ok:
+            return f"{sketch_name}: {uncounted_words(self.uncounted)}"
         if self.fully_constrained:
             return f"{sketch_name}: Fully constrained"
         unit = "degree" if self.dof == 1 else "degrees"
         return f"{sketch_name}: {self.dof} {unit} of freedom"
+
+
+# A piece whose diagnosis would cost past this (``diagnosis_work``: unknowns times equations times the fewer of the two,
+# 0.65 to 1.0 ns a unit on this PC) is solved without one and its freedoms counted only when asked (item E14): one
+# diagnosis of about 2 to 3 s. A 400-line dimensioned chain (2.3e9, 2.33 s) is still counted at each change; a free
+# outline past about 750 segments is not (1,000 segments 6.5e9, 4.25 s; 2,000 5.2e10, 31.9 s; S115's 47 s for two).
+COUNT_LIMIT = 3_000_000_000
+
+
+def uncounted_words(curves: int) -> str:
+    """The status bar's one sentence for a sketch whose freedoms wait for the person's ask (item E14)."""
+    return f"Degrees of freedom not counted: a piece of {curves:,} curves is too large to count at each change"
 
 
 def conflict_text(ids: list[str]) -> str:
@@ -103,6 +118,8 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
         report.message, report.conflict_words = report.reach, ""
         return report
     report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length, report.closed)
+    if report.uncounted and report.ok and not report.message:  # a piece too large to count at each change (item E14)
+        report.message = uncounted_words(report.uncounted)
     report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
     return report
 
@@ -492,7 +509,8 @@ def measure_driven(sketch: Sketch) -> None:
                 pass
 
 
-def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None, keep_sides: bool = False) -> SolveReport:
+def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None, keep_sides: bool = False,
+                 count_all: bool = False) -> SolveReport:
     """Solve ``sketch`` in place (unless ``write`` is False) and report. The
     backend diagnoses again at the solution, so the dof and the redundant
     list are those of the solved geometry (a second Collinear on the same
@@ -525,8 +543,8 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     if keep_sides and write and sketch.entities:
         values = changing(sketch)
         report = _solve_keeping_sides(sketch, probe, previous, values) if values else _solve(sketch, write, probe, previous)
-    else:
-        report = _solve(sketch, write, probe, previous)
+    else:  # the ordinary call kept as it was (a test's stand-in for _solve takes its four)
+        report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve(sketch, write, probe, previous)
     far = past_reach(sketch) if write and report.ok else []
     return _past_reach(sketch, previous or report, far) if far else report
 
@@ -591,7 +609,7 @@ def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | No
     return word_report(SolveReport("failed", dof, constrained=constrained, flipped=True), sketch)
 
 
-def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None) -> SolveReport:
+def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, count_all: bool = False) -> SolveReport:
     """``solve_sketch`` without the sides kept."""
     apply_setting_dimensions(sketch)
     if not sketch.entities:
@@ -616,10 +634,24 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     whole = _split(sketch)
     solved: list[tuple[_Piece, SketchSolverBackend]] = []
     results: list[SolveResult] = []
+    uncounted: list[_Piece] = []
     spent = 0.0
     for full_piece in whole:
         piece = _without_copies(full_piece, placing)  # a placed pattern's copies wait for their solved seeds (item E14)
         backend = _load(create_backend(), sketch, *piece)
+        if not count_all and backend.diagnosis_work() > COUNT_LIMIT:
+            # too large to diagnose at each change (item E14): solved and judged by its residuals, as a drag's move is,
+            # its freedoms and colours left for the person's ask (sketch.count_freedoms); a failed solve is diagnosed
+            # after all, so what failed is named. One standing where every equation is met is left there: PlaneGCS's
+            # solve of a 2,000-segment free outline took 15.6 s with nothing to move
+            quick = SolveResult("ok", 0) if backend.settled() else backend.solve(probe=False, diagnose=False)
+            if quick.status == "ok":
+                quick.constrained, quick.dof = {}, 0
+                uncounted.append(full_piece)
+                results.append(quick)
+                solved.append((piece, backend))
+                continue
+            backend = _load(create_backend(), sketch, *piece)
         # one probe budget for the whole sketch, spent by the probes alone: the pieces' loads and solves before
         # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
         budget = max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
@@ -646,7 +678,8 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         list(result.partially_redundant), degenerate,
         {eid: flags.get(eid, False) for eid in sketch.entities},
         result.probe_complete, result.seconds, result.probe_seconds, closed=closed, holding=dict(result.holding),
-        piece_dof={full_piece.entities[0]: r.dof for full_piece, r in zip(whole, results)} if result.status == "ok" else {},
+        piece_dof={full_piece.entities[0]: r.dof for full_piece, r in zip(whole, results) if full_piece not in uncounted} if result.status == "ok" else {},
+        uncounted=sum(len(p.entities) for p in uncounted) if result.status == "ok" else 0,
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
@@ -655,6 +688,22 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             _seat_again(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     return report
+
+
+def count_job(params: dict, report) -> dict:
+    """A ``sketch.count`` job's worker (item E14, ``core.jobs``): the sketch's params solved with every piece's freedoms
+    counted, nothing written, its report as JSON for the window to take while the sketch is as it was asked for."""
+    report(None, "Counting the degrees of freedom")
+    out = solve_sketch(Sketch.from_params(params["sketch"]), write=False, count_all=True)
+    return {"status": out.status, "dof": out.dof, "conflicting": out.conflicting, "redundant": out.redundant,
+            "partially_redundant": out.partially_redundant, "degenerate": out.degenerate, "constrained": out.constrained,
+            "probe_complete": out.probe_complete, "piece_dof": out.piece_dof, "closed": out.closed}
+
+
+def counted_report(fields: dict) -> SolveReport:
+    """A ``count_job``'s answer as a report (the message and words are the editor's to write)."""
+    names = ("status", "dof", "conflicting", "redundant", "partially_redundant", "degenerate", "constrained", "probe_complete", "piece_dof", "closed")
+    return SolveReport(**{name: fields[name] for name in names if name in fields})
 
 
 def _mark(sketch: Sketch, piece: _Piece) -> int:

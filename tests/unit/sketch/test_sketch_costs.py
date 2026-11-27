@@ -29,6 +29,82 @@ def record(line: str) -> None:
         handle.write(line + "\n")
 
 
+# -- a large free piece's count, deferred ----------------------------------------------------------------------------
+
+
+def test_a_2000_segment_free_outline_is_solved_within_its_bound_and_says_its_freedoms_were_not_counted():
+    """The SPEC's third test: a free outline of 2,000 segments, one piece, was diagnosed twice at each solve (47 s in
+    S115, one diagnosis 31.9 s today). Past ``COUNT_LIMIT`` the piece is solved without a diagnosis and the report
+    says so in one sentence, its freedoms left for the person's ask (``count_all``). The faster of two (decision 168)."""
+    s = Sketch()
+    outline(s, 2000, fixed=False)
+    params = s.to_params()
+    times, reports = [], []
+    for _ in range(2):
+        trial = Sketch.from_params(params)
+        t0 = time.perf_counter()
+        reports.append(solve_sketch(trial))
+        times.append(time.perf_counter() - t0)
+    report = reports[0]
+    limit = 15.0 if RUNNER else 3.0
+    record(f"2000-segment free outline, solve with its count deferred: {min(times) * 1000:.0f} ms, the faster of 2 "
+           f"(the slower {max(times) * 1000:.0f} ms; limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)")
+    assert report.ok and report.uncounted == 2000 and not report.fully_constrained
+    assert report.label("Sketch1") == "Sketch1: Degrees of freedom not counted: a piece of 2,000 curves is too large to count at each change"
+    assert report.message == "Degrees of freedom not counted: a piece of 2,000 curves is too large to count at each change"
+    assert not any(report.constrained.values())  # not known to be determined: drawn as free
+    assert min(times) <= limit
+
+
+def test_a_deferred_count_counted_on_demand_is_the_fresh_count(monkeypatch):
+    """With the bound set low a 40-segment free outline beside a constrained line is deferred; counted on demand (the
+    typed Count Freedoms, ``count_all``) it reads what an ordinary count reads with the bound back."""
+    from jjcad.core.sketch import solve as solve_module
+
+    s = Sketch()
+    outline(s, 40, fixed=False)
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [line.id])
+    params = s.to_params()
+    truth = solve_sketch(Sketch.from_params(params))
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1000)
+    deferred = solve_sketch(Sketch.from_params(params))
+    assert deferred.uncounted == 40 and deferred.dof == 0 and truth.dof > 0 and not truth.uncounted
+    counted = solve_sketch(Sketch.from_params(params), count_all=True)
+    assert (counted.status, counted.dof, counted.constrained, counted.uncounted) == (truth.status, truth.dof, truth.constrained, 0)
+
+
+def test_count_freedoms_typed_and_as_a_job_gives_the_full_count(monkeypatch):
+    """Count Freedoms through ``Session.execute`` (at once) and the ``sketch.count`` job a worker runs give the full
+    count of a sketch whose count was deferred, the editor's report taking it (item E14)."""
+    from jjcad.core.jobs import KINDS
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+    from jjcad.core.sketch import solve as solve_module
+
+    assert KINDS["sketch.count"] == "jjcad.core.sketch.solve:count_job"
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    registry = Registry()
+    manager = PluginManager(registry)
+    manager.discover_builtin()
+    try:
+        session = Session(registry)
+        assert session.execute("sketch.create", {"plane": "XY"}).ok
+        assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [10.0, 0.0]}]}).ok
+        assert session.execute("sketch.line", {"points": [{"at": [10.0, 0.0], "joins": "L1.end"}, {"at": [10.0, 10.0]}]}).ok
+        editor = session.active_sketch
+        assert editor.report.uncounted == 2, editor.report
+        job = session.jobs.start("sketch.count", {"sketch": editor.sketch.to_params()})
+        assert job.wait(60.0) and job.result is not None, job.snapshot()
+        result = session.execute("sketch.count_freedoms", {})
+        assert result.ok and result.value == {"status": "ok", "dof": 6}, result
+        assert job.result["dof"] == 6 and editor.report.dof == 6 and not editor.report.uncounted
+        assert editor.label() == "Sketch1: 6 degrees of freedom"
+    finally:
+        manager.unload_all()
+
+
 # -- the probe's budget --------------------------------------------------------------------------------------------
 
 

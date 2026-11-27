@@ -148,6 +148,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.ok_tool": ("the E wedge reads OK while a command runs (§12)", "FUSION-REFERENCE §12"),
     "sketch.accept": ("Enter commits the value and finishes the tool (§11)", "FUSION-REFERENCE §11"),
     "sketch.look_at": ("Look At in the Sketch Palette: the camera faces the sketch plane (§2.1)", "FUSION-REFERENCE §2.1"),
+    "sketch.count_freedoms": ("none: a JJ CAD addition, Fusion counts a sketch's freedoms at each change; JJ CAD counts a piece too large to count then on the person's ask, in a worker (Phase 2.5 item E14, S203)", "BUILT (JJ CAD addition)"),
     "sketch.toggle_construction": ("Normal / Construction, X (§2.4, §11)", "FUSION-REFERENCE §2.4, §11"),
     "sketch.delete_coincident": ("Delete Coincident on a point's right-click (§12; §6.8 and §14.9)", "FUSION-REFERENCE §12"),
     "sketch.show_dimensions": ("the Browser's right-click Show Dimensions on a finished sketch (§1, the row added 2026-10-22)", "FUSION-REFERENCE §1"),

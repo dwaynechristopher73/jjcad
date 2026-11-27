@@ -106,6 +106,7 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "sketch.finish": example(LINE),
     "sketch.show_dimensions": example(FINISHED, {"sketch": "Sketch1", "shown": False}),
     "sketch.look_at": example(SKETCH),
+    "sketch.count_freedoms": example(SKETCH),
     # Insert and Export (item E5f): a file written by an export first, read by the insert
     "sketch.export_dxf": example(FINISHED, {"sketch": "Sketch1", "path": "{tmp}/example.dxf"}),
     "sketch.export_svg": example(FINISHED, {"sketch": "Sketch1", "path": "{tmp}/example.svg"}),

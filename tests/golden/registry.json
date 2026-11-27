@@ -4924,6 +4924,65 @@
    "category": "Sketch",
    "destructive": false,
    "help": {
+    "fusion_equivalent": "",
+    "kb_link": "docs/kb/11-command-help.md#cmd-sketch-count-freedoms",
+    "media": "",
+    "one_liner": "Counts the degrees of freedom of a sketch too large to count at each change.",
+    "shortcut": "",
+    "synonyms": [
+     "count dof",
+     "degrees of freedom"
+    ],
+    "when_to_use": "Use it when the status bar says the degrees of freedom were not counted. The count runs while you go on working, then the status bar and the colours show it."
+   },
+   "hidden": false,
+   "id": "sketch.count_freedoms",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Count Freedoms",
+   "needs": [
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "job": {
+      "description": "A finished sketch.count job of this session (the window's own route): its count is taken; without it the count is made at once.",
+      "type": "string"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "dof": {
+      "description": "The sketch's degrees of freedom, every piece counted.",
+      "type": "integer"
+     },
+     "status": {
+      "description": "How the sketch solved: ok, failed or degenerate.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "dof"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "help": {
     "fusion_equivalent": "Create Sketch",
     "kb_link": "docs/kb/11-command-help.md#cmd-sketch-create",
     "media": "",

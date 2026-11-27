@@ -78,6 +78,7 @@ KEPT = 50  # finished jobs a session's list keeps, the newest
 # kind -> "module:function", the function run in the worker (see the module)
 KINDS: dict[str, str] = {
     "import.step": "jjcad.kernel.step_worker:run_job",
+    "sketch.count": "jjcad.core.sketch.solve:count_job",  # a large sketch's freedoms counted on the person's ask (item E14)
 }
 
 Report = Callable[[float | None, str], None]

@@ -655,6 +655,17 @@ Use it from a script or an AI assistant to constrain a sketch in one go. A const
 - In Fusion: none (a JJ CAD addition).
 - Also found as: auto constrain, batch constraints.
 
+<a id="cmd-sketch-count-freedoms"></a>
+
+### Count Freedoms (`sketch.count_freedoms`)
+
+Counts the degrees of freedom of a sketch too large to count at each change.
+
+Use it when the status bar says the degrees of freedom were not counted. The count runs while you go on working, then the status bar and the colours show it.
+
+- In Fusion: none (a JJ CAD addition).
+- Also found as: count dof, degrees of freedom.
+
 <a id="cmd-sketch-create"></a>
 
 ### Create Sketch (`sketch.create`)

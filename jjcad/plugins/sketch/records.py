@@ -74,6 +74,15 @@ def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
 
 SKETCH = {"type": "string", "description": "The sketch's name, as the Browser and the timeline show it (Sketch1)."}
 NAMED = _object({"name": {"type": "string", "description": "The sketch's name."}}, ["name"])
+COUNT_PARAMS = _object(
+    {"job": {"type": "string", "description": "A finished sketch.count job of this session (the window's own route): its count is taken; without it the count is made at once."}},
+    [],
+)
+COUNTED = _object(
+    {"status": {"type": "string", "description": "How the sketch solved: ok, failed or degenerate."},
+     "dof": {"type": "integer", "description": "The sketch's degrees of freedom, every piece counted."}},
+    ["status", "dof"],
+)
 CREATE_PARAMS = _object(
     {"plane": {"type": "string", "description": "The plane to sketch on: an origin plane, XY, XZ or YZ, or a flat face's handle (F:Box1:top)."}},
     ["plane"],
@@ -131,6 +140,8 @@ RECORDS: dict[str, dict[str, Any]] = {
     "sketch.export_dxf": record("operation", "external", "design", params=fops.EXPORT_DXF_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
     "sketch.export_svg": record("operation", "external", "design", params=fops.EXPORT_SVG_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
     "sketch.look_at": record("operation", "read", "sketch", "view", result=NAMED),
+    # a large sketch's freedoms counted on the person's ask: the report and the colours change, nothing saved (item E14)
+    "sketch.count_freedoms": record("operation", "read", "sketch", params=COUNT_PARAMS, result=COUNTED, collects="window"),
     # the comb is display state, saved nowhere: class read (item E5f, S99); the right-click entry collects the selection
     "sketch.spline.comb": record("operation", "read", "sketch", params=spline_tools.COMB_PARAMS, result=spline_tools.COMB_RESULT, collects="selection"),
     # saved with the sketch (show_dimensions_outside), and marks the design changed; Undo never sees it (item E5a)
