@@ -363,6 +363,36 @@ def test_the_sequence_the_deep_run_found_keeps_the_invariants(tmp_path):
     replay(FOUND, tmp_path).teardown()
 
 
+FOUND_E14 = [  # the deep property run"s falsifying sequence (session PP37, item E14, night 20261126-174413): a Scale"s
+    # regeneration took the value-only path, which carried the freedoms its pieces had before the Scale (34; fresh 33)
+    ("save_and_reload", {}), ("draw_line", {"a": (-60.0, -25.0), "b": (55.0, -60.0)}),
+    ("draw_rectangle", {"corner": (0.0, -40.0), "h": 10.0, "w": 10.0}), ("save_and_reload", {}),
+    ("offset", {"distance": 5.0, "index": 4835, "mode": "symmetric", "side": 1}),
+    ("draw_rectangle", {"corner": (-30.0, -55.0), "h": 20.0, "w": 15.0}), ("extend", {"index": 696, "role": "start"}),
+    ("move", {"angle": 1.0, "count": 3, "dx": 60.0, "dy": -45.0, "first": 723808, "kind": "rotate", "make_copy": True}),
+    ("dimension", {"index": 0}),
+    ("move", {"angle": 0.3, "count": 2, "dx": -20.0, "dy": -55.0, "first": 98365, "kind": "rotate", "make_copy": True}),
+    ("extend", {"index": 1366, "role": "end"}), ("save_and_reload", {}),
+    ("offset", {"distance": 5.0, "index": 218803, "mode": "one", "side": 1}),
+    ("set_value", {"index": 422, "value": "35"}), ("scale", {"anchor": 235, "count": 1, "factor": 0.8, "first": 0}),
+    ("extend", {"index": 0, "role": "start"}), ("draw_line", {"a": (0.0, -55.0), "b": (30.0, 0.0)}),
+    ("mirror", {"line": 120, "other": 1225}), ("save_and_reload", {}),
+    ("scale", {"anchor": 194390, "count": 1, "factor": 1.5, "first": 21098}),
+    ("fillet", {"first": 0, "radius": 1.0, "second": 192}), ("save_and_reload", {}),
+    ("trim", {"index": 17636, "t": 0.2}), ("scale", {"anchor": 2891, "count": 2, "factor": 0.8, "first": 74}),
+    ("extend", {"index": 415602, "role": "start"}), ("break_", {"index": 13819}), ("save_and_reload", {}),
+    ("move", {"angle": 0.3, "count": 1, "dx": -55.0, "dy": -60.0, "first": 0, "kind": "translate", "make_copy": True}),
+    ("scale", {"anchor": 15049, "count": 1, "factor": 2.0, "first": 569}),
+]
+
+
+def test_the_sequence_the_deep_run_found_after_a_scale_keeps_the_invariants(tmp_path):
+    # item E14: the value-only path read a piece standing where its equations are met as standing where the last report
+    # read it, so after a Scale (the geometry rewritten, the structure kept) the regeneration carried 34 freedoms where a
+    # fresh solve reads 33; a piece's freedoms are carried without a diagnosis only at the geometry they were read at
+    replay(FOUND_E14, tmp_path).teardown()
+
+
 @pytest.mark.usefixtures("sketch_registry")
 def test_q22s_offset_of_a_filleted_part_fixed_loop_is_accepted_and_solves_after_a_reload_as_before(tmp_path):
     # its last step offsets a filleted, part fixed loop inward by 5 mm after a save and a reload: a result cut down to

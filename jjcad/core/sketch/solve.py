@@ -60,6 +60,7 @@ class SolveReport:
     closed: list[str] = field(default_factory=list)  # the arcs among ``degenerate`` the solution closes into a full circle (item E27)
     holding: dict[str, tuple[str, str]] = field(default_factory=dict)  # each Tangent and Curvature holding two touching points: the points (``SolveResult.holding``)
     piece_dof: dict[str, int] = field(default_factory=dict)  # each piece's own freedoms, by its first entity: the value-only path's judge (item E14)
+    piece_marks: dict[str, int] = field(default_factory=dict)  # each piece's geometry as written when these were read (``_mark``)
 
     @property
     def ok(self) -> bool:
@@ -622,9 +623,19 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
-    if write and result.status == "ok" and _write_pieces(sketch, solved, placing, turns):
-        _seat_again(sketch)
+    if write and result.status == "ok":
+        if _write_pieces(sketch, solved, placing, turns):
+            _seat_again(sketch)
+        report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     return report
+
+
+def _mark(sketch: Sketch, piece: _Piece) -> int:
+    """A piece's geometry, every entity as it is saved (``to_dict``, so params read back mark the same; item E14): the
+    value-only path carries a piece's freedoms without a diagnosis only where its geometry is the one they were read
+    at. A Move or a Scale rewrites the geometry and keeps the structure, and freedoms are read at a place (the deep
+    property run: 34 carried after a Scale, 33 fresh)."""
+    return hash(repr([sketch.entities[e].to_dict() for e in piece.entities]))
 
 
 def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveReport | None:
@@ -648,29 +659,37 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
     solved: list[tuple[_Piece, SketchSolverBackend]] = []
     seconds = 0.0
     for full_piece in whole:
+        key = full_piece.entities[0]
         piece = _without_copies(full_piece, placing)
         backend = _load(create_backend(), sketch, *piece)
         if backend.settled():
-            continue
-        quick = backend.solve(probe=False, diagnose=False)
-        if quick.status != "ok":
-            return None
+            if previous.piece_marks.get(key) == _mark(sketch, full_piece):
+                continue  # where the last report read it: its freedoms, redundancy and colours stand
+            quick = None  # standing elsewhere (a Move or a Scale since): read where it stands
+        else:
+            quick = backend.solve(probe=False, diagnose=False)
+            if quick.status != "ok":
+                return None
         at = backend.diagnose()
         ids = {c.id for c in piece.constraints} | {d.id for d in piece.dimensions}
-        if at.conflicting or at.dof != previous.piece_dof[full_piece.entities[0]] or set(at.redundant) != redundant & ids:
+        if at.conflicting or at.dof != previous.piece_dof[key] or set(at.redundant) != redundant & ids:
             return None
-        for cid in [c for c in holding if c in ids]:
-            del holding[cid]
-        holding.update(quick.holding)
-        seconds += quick.seconds + at.seconds
-        solved.append((piece, backend))
+        seconds += at.seconds
+        if quick is not None:
+            for cid in [c for c in holding if c in ids]:
+                del holding[cid]
+            holding.update(quick.holding)
+            seconds += quick.seconds
+            solved.append((piece, backend))
     report = SolveReport(
         "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
         dict(previous.constrained), previous.probe_complete, seconds, 0.0, previous.message, previous.conflict_words,
         holding=holding, piece_dof=dict(previous.piece_dof),
     )
-    if write and solved and _write_pieces(sketch, solved, placing, turns):
-        _seat_again(sketch)
-    elif write and not solved:
-        measure_driven(sketch)
+    if write:
+        if solved and _write_pieces(sketch, solved, placing, turns):
+            _seat_again(sketch)
+        elif not solved:
+            measure_driven(sketch)
+        report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     return report
