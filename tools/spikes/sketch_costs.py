@@ -7,6 +7,7 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
             copies placed from it (the path E14's SPEC names: a copy has no freedom of its own)
   outline   a free outline (lines and semicircles end to end, nothing fixed) of 50 to 2,000 segments: one diagnosis's
             time against its equation count, to find the count above which a diagnosis passes its bound
+  typed-window  the same steps through the app's own main window, each timed to the end of its repaint (decision 349)
   typed     one typed step (``sketch.line`` through ``Session.execute``) at 50, 100, 200 and 400 lines, with its parts
             from a profile at 400 (decision 349)
   param     a parameter change on the n-segment chain (``SetParameterExpression``) at 50, 100, 200 and 400 (decision 350)
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import cProfile
 import io
+import os
 import pstats
 import sys
 import time
@@ -184,6 +186,64 @@ def part_typed() -> None:
     print(profile_top(lambda: zigzag_step(session, k), 25))
 
 
+def window_session():
+    """The app's own main window on this screen, a sketch on XY open in it (decision 349's "with the window")."""
+    from PySide6.QtWidgets import QApplication
+
+    from jjcad.ui.viewer import configure_surface_format
+
+    configure_surface_format()
+    app = QApplication.instance() or QApplication([])
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import registry
+    from jjcad.core.session import Session
+    from jjcad.ui.app import apply_theme
+    from jjcad.ui.main_window import MainWindow
+
+    registry.clear()
+    PluginManager(registry).discover_builtin()
+    apply_theme(app)
+    session = Session(registry)
+    window = MainWindow(session)
+    window.show()
+    settle(app, 1.0)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    settle(app, 1.0)
+    return app, window, session
+
+
+def settle(app, seconds: float = 0.0) -> None:
+    """Every event the step queued handled (its repaints, its zero-delay timers), and ``seconds`` more."""
+    end = time.perf_counter() + seconds
+    while True:
+        for _ in range(4):
+            app.processEvents()
+        if time.perf_counter() >= end:
+            return
+        time.sleep(0.01)
+
+
+def part_typed_window() -> None:
+    app, window, session = window_session()
+    k = 0
+    for size in (50, 100, 200, 400):
+        while k < size - 1:
+            assert zigzag_step(session, k).ok
+            k += 1
+        settle(app, 0.3)
+        times = []
+        for _ in range(2):  # the step at this size, undone between, each timed to the end of its repaint
+            t0 = time.perf_counter()
+            assert zigzag_step(session, k).ok
+            settle(app)
+            times.append(time.perf_counter() - t0)
+            session.undo.undo()
+            settle(app, 0.2)
+        print(f"typed step (sketch.line) at {size} lines, with the window: {ms(min(times))} (the slower {ms(max(times))})", flush=True)
+    print(profile_top(lambda: (zigzag_step(session, k), settle(app)), 30), flush=True)
+    os._exit(0)  # the design is left unsaved: a close would ask, and the window is the spike's alone
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -306,6 +366,7 @@ PARTS = {
     "pattern": part_pattern,
     "outline": part_outline,
     "typed": part_typed,
+    "typed-window": part_typed_window,
     "param": part_param,
     "import": part_import,
     "check": part_check,

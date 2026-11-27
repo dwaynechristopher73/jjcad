@@ -75,6 +75,15 @@ STEPS = [
         "picture has them.",
     ),
     (
+        7,
+        "E14: Ctrl+N, then Ctrl+O on tests/data/pattern_ten.jjcad (tests/data/make_pattern_ten.py writes it), double-click Sketch1 in the "
+        "Browser, F6: a rectangle 10 x 6 on the origin with both sides dimensioned (d1 10, d2 6), its 10 x 10 rectangular pattern at 15 mm "
+        "and 10 mm, and a free line from the seed's far corner: 2 degrees of freedom, every rectangle in the fixed colour and the free line "
+        "alone free (before E14 the pattern's ties took 2.3 s to solve and diagnose and the probe gave up, the copies drawn free). Double-click "
+        "d1's text, type 12, Enter: within a second every rectangle is 12 wide, the time from Enter to the solved state printed, and every "
+        "copy still fixed.",
+    ),
+    (
         9,
         "E13: an app of the step's own, its recovery timer's minute shortened to 0.4 s. S, box, Enter; within a few seconds a recovery copy is in the "
         "run's own data folder, recovery, and nothing else was written. The app is ended from outside, as a crash ends it: no close, no question. The "
@@ -130,6 +139,7 @@ STEP_TITLES = {
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     5: "E11: a large STEP file read as a job: the readout and Cancel; a ViewCube click answered meanwhile; Cancel keeps the design",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
+    7: "E14: a 10 x 10 pattern of a rectangle on a constrained seed: the edit timed, no copy coloured free",
     9: "E13: the app killed during an edit; the next launch offers its recovery copy; Open gives the edit back; a save ends the copy",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
     11: "E9: a redundant Horizontal names what sets it; Perpendicular on a rectangle's two horizontal sides refused",
@@ -1394,6 +1404,92 @@ def step_13(run: Run) -> None:
     )
 
 
+PATTERN_TEN = REPO / "tests" / "data" / "pattern_ten.jjcad"  # step 7's design (item E14, tests/data/make_pattern_ten.py)
+# Step 7's edit, by real input, from Enter to the solved state in the state dump: the 10 x 10 tests' loose tier
+# (tests/unit/sketch/test_pattern_placed.py, 1.0 s on a software renderer; its GPU tier, 250 ms, is the solve's alone,
+# where this time holds the editor's commit, the regeneration and the redraw too)
+PATTERN_EDIT_LIMIT_S = 1.0
+
+
+def solve_state(run: Run) -> dict:
+    return ((run.app.state().get("sketch") or {}).get("solve")) or {}
+
+
+def free_entities(solve: dict) -> list[str]:
+    return sorted(eid for eid, fixed in (solve.get("constrained") or {}).items() if not fixed)
+
+
+def step_7(run: Run) -> None:
+    r = run.begin("7", "Ctrl+N; Ctrl+O pattern_ten.jjcad; Sketch1; d1 10 to 12 by its text, timed", STEP_TEXT[7])
+    if not PATTERN_TEN.is_file():
+        r.check(False, f"{PATTERN_TEN} is missing (run tests/data/make_pattern_ten.py)")
+        return
+    if not new_document(run, r) or not open_by_dialog(run, r, PATTERN_TEN):
+        return
+    deadline = time.time() + 15
+    while time.time() < deadline and not (run.app.read().get("browser_sketches") or {}).get("Sketch1"):
+        time.sleep(0.3)
+    run.app.activate()
+    time.sleep(0.8)
+    if not open_from_browser(run, r, "Sketch1"):
+        return
+    run.park()
+    run.view(
+        r,
+        "step_7_pattern",
+        "Sketch1 open: the rectangle 10 x 6 on the origin with d1 10 and d2 6, its 10 x 10 pattern of copies at 15 mm across and 10 mm up, "
+        "and a free line from the seed's far corner; every rectangle in the fixed colour, the free line alone in the free colour.",
+        settle=0.6,
+    )
+    solve = solve_state(run)
+    entities = mm_lines(run)
+    lines = [eid for eid, info in entities.items() if info.get("type") == "line"]
+    free = free_entities(solve)
+    r.check(len(lines) == 401, f"401 lines: the seed's 4, 396 copies and the free line ({len(lines)})")
+    r.check(solve.get("dof") == 2 and solve.get("probe_complete") is True, f"2 degrees of freedom, the colouring complete ({solve.get('dof')}, {solve.get('probe_complete')})")
+    r.check(len(free) == 1, f"one curve free, the free line, every copy fixed ({len(free)} free: {free[:6]})")
+    rect = run.dimensions().get("d1")
+    if rect is None:
+        r.check(False, "no text rectangle for d1")
+        return
+    pyautogui.moveTo(rect[0] + rect[2] // 2, rect[1] + rect[3] // 2, duration=0.25)
+    pyautogui.click(clicks=2, interval=0.12)
+    if run.wait_box("dimension:") is None:
+        r.check(False, "the double-click on d1's text did not open its value box")
+        return
+    typed("12")
+    widths = lambda: sorted({round(math.dist(*[(info.get("points") or {}).get(k) for k in ("start", "end")]), 6) for eid, info in mm_lines(run).items() if info.get("type") == "line"})  # noqa: E731
+    started = time.perf_counter()
+    press("enter")
+    elapsed = math.inf
+    while time.perf_counter() - started < 5.0:
+        if 12.0 in widths() and 10.0 not in widths():
+            elapsed = time.perf_counter() - started
+            break
+        time.sleep(0.02)
+    run.wait_box("dimension:", present=False)
+    print(f"step 7: d1 10 to 12 on the 10 x 10 pattern, Enter to the solved state {elapsed * 1000:.0f} ms (limit {PATTERN_EDIT_LIMIT_S * 1000:.0f} ms)", flush=True)
+    r.check(elapsed <= PATTERN_EDIT_LIMIT_S, f"the edit from Enter to every rectangle 12 wide took {elapsed * 1000:.0f} ms (limit {PATTERN_EDIT_LIMIT_S * 1000:.0f} ms)")
+    run.park()
+    run.view(
+        r,
+        "step_7_pattern_d1_12",
+        "d1 12: every rectangle of the pattern 12 wide, the gaps narrower, every rectangle still in the fixed colour, the free line alone free; "
+        "d1 reads 12.",
+        settle=0.6,
+    )
+    solve = solve_state(run)
+    free = free_entities(solve)
+    r.check(solve.get("dof") == 2 and solve.get("probe_complete") is True, f"after the edit: 2 degrees of freedom, the colouring complete ({solve.get('dof')}, {solve.get('probe_complete')})")
+    r.check(len(free) == 1, f"after the edit: one curve free, every copy fixed ({len(free)} free: {free[:6]})")
+    p2c5.finish_sketch(run, r)
+    r.note(
+        "Item E14: a pattern whose copies nothing else names is solved without them and each copy placed from the solved seed "
+        "(jjcad/core/sketch/solve.py, _placing and _place_copies); tests/unit/sketch/test_pattern_placed.py times it headless "
+        "and holds it to the full form."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -1581,7 +1677,7 @@ def step_12(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15}
 
 
 def main(argv: list[str] | None = None) -> int:
