@@ -1852,3 +1852,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-27 07:50 gate full for quick: passed, 4485 passed in 1719.41 s, 30.2 min (1.2 min of it the idle-input wait) (run 20261127-075020041865-31216)
 - 2026-11-27 07:51 method M31 (session PP38, 78b8460): Before: no checker agent existed but the reviewer, whose read-only rule lived in its own frontmatter hook alone; CLAUDE.md and the charter held 10 invariants; a
 - 2026-11-27 07:51 start E14: continued in session PP38
+- 2026-11-27 08:21 gate quick: failed, 3835 passed in 1477.57 s, 3 failed, 3833 passed in 1470.25s (0:24:30), 25.1 min (run 20261127-082152793831-43404)
+- 2026-11-27 08:51 gate quick: passed, 3838 passed in 1462.68 s, 27.1 min (2.2 min of it the idle-input wait) (run 20261127-085143447246-13376)
+- 2026-11-27 09:34 gate quick: passed, 3990 passed in 1533.85 s, 34.8 min (8.8 min of it the idle-input wait) (run 20261127-093435933351-44968)
+- 2026-11-27 10:03 gate full: passed, 4489 passed in 1699.21 s, 28.6 min (run 20261127-100338212365-3152)
+- 2026-11-27 13:48 gate quick: passed, 307 passed in 197.31 s, 3.8 min (run 20261127-134841631839-44516)
+- 2026-11-27 14:33 gate full: passed, 4490 passed in 1709.66 s, 28.8 min (run 20261127-143312877936-48040)
+- 2026-11-27 16:49 gate quick: passed, 13 passed in 13.7 s, 0.4 min (run 20261127-164947820365-26636)
+- 2026-11-27 16:53 gate quick: passed, 13 passed in 14.17 s, 0.4 min (run 20261127-165330832976-2624)
+- 2026-11-27 16:59 gate quick: passed, 365 passed in 120.6 s, 2.6 min (run 20261127-165903618415-14636)
+- 2026-11-27 13:44 nightly 2026-11-27 (night 20261127-134004): property, the deep profile: 6 passed in 247.58s (0:04:07) (passed, 249.1 s); 0 defect(s)
+- 2026-11-27 16:59 method M32 (session PP39, 399b40b): Before: the project's settings denied no path, so a Read, an Edit or a shell command of a build session could reach Dwayne's SSH key folder (decision 449, Mr. H
+- 2026-11-27 17:00 start E14: continued in session PP39

@@ -2031,6 +2031,11 @@ class PlaneGCSBackend:
             if p not in self._constant_params:
                 self._sketch.solver.set_param_fixed(p, held)
 
+    def collapsed(self) -> tuple[list[str], list[str]]:
+        """The entities collapsed where the parameters stand, and the arcs among them closed into a full circle: the check
+        a solve makes at its solution, for a piece left standing unsolved (item E14, ``core.sketch.solve._standing``)."""
+        return self._degenerate()
+
     def _degenerate(self) -> tuple[list[str], list[str]]:
         """The entities the solution collapses, and among them the arcs it closes into a full circle (item E27)."""
         out: list[str] = []

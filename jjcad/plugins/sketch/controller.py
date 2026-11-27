@@ -37,7 +37,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, grid_pixels_per_m
 from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
-from jjcad.core.sketch.solve import PARTIAL_WORDS
+from jjcad.core.sketch.solve import joined, short_words
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.dimension_box import DimensionValueBox
 from jjcad.plugins.sketch.feature import SketchFeature
@@ -835,18 +835,25 @@ class SketchController:
             setter(STATUS_KEY, self.editor.label())
             self._offer_count()
 
-    def _offer_count(self) -> None:
+    def _offer_count(self, words: str = "") -> None:
         """A sketch whose freedoms were not counted (item E14), or whose colours the probe did not finish (decision 444):
-        the status bar says so in its one sentence and offers the count beside it, once for each such report."""
+        the status bar says so in its one sentence (``short_words``) and offers the count beside it, once for each such
+        report on the "sketch" event; after ``words``, a tool's own said on the "message" event, every time, the sentence
+        following them (session PP38's review, blocker 2: the tool's words replaced it and took the offer for good). A
+        count the person asked for whose probe still did not finish says so in its own words and offers nothing."""
         report = self.editor.report if self.editor is not None else None
-        short = report is not None and report.ok and (report.uncounted or not report.probe_complete)
-        if not short or getattr(self, "_count_offered", None) is report:
+        short = short_words(report)
+        if short is None or (not words and getattr(self, "_count_offered", None) is report):
             return
         self._count_offered = report
-        _status(self.session, report.message if report.uncounted else PARTIAL_WORDS)
+        sentence, offered = short
         bar = getattr(self.session.ui, "statusBar", None)
+        if not words:  # a new report after the tool's words (the history event's): the sentence still follows them
+            standing = getattr(bar(), "standing", None) if callable(bar) else None
+            words = standing() if callable(standing) else ""
+        _status(self.session, joined(words, sentence))
         offer = getattr(bar(), "offer", None) if callable(bar) else None
-        if callable(offer):  # the command, so the record of commands holds the count (a replay counts at once)
+        if offered and callable(offer):  # the command, as a typed or scripted count runs it (a read: no line in the record)
             offer("Count them", lambda: self.session.invoke("sketch.count_freedoms"))
 
     def count_freedoms(self, editor) -> None:
@@ -869,9 +876,10 @@ class SketchController:
                 _status(self.session, f"The degrees of freedom of {editor.name} could not be counted: {job.message or job.state}")
             elif editor is not self.editor or editor.sketch.to_params() != params:
                 _status(self.session, f"{editor.name} changed while its degrees of freedom were counted: count them again")
-            else:  # the command takes the job's count, so the record of commands holds it
+            else:  # the command takes the job's count, as a typed count does (a read: no line in the record of commands)
                 self.session.invoke("sketch.count_freedoms", {"job": job.id})
-                _status(self.session, editor.label())
+                short = short_words(editor.report)  # a count whose probe still did not finish says so, not its label alone
+                _status(self.session, short[0] if short else editor.label())
 
         timer.timeout.connect(poll)
         timer.start()
@@ -913,6 +921,7 @@ class SketchController:
             self.tool_boxes.sync(self.editor.tool)
         elif event == "message" and self.editor.message:
             _status(self.session, self.editor.message)
+            self._offer_count(self.editor.message)  # a short report's sentence and offer after the tool's words
         elif event == "options":
             self.update_grid()
             self.show_active_sketch()

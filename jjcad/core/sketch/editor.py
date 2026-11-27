@@ -141,6 +141,7 @@ class SketchEditor:
         # the stored geometry with the values a parameter may have changed since: solved keeping its sides (item E10)
         self.report: SolveReport = self._word(solve_sketch(self.sketch, keep_sides=True))
         self._kept_ids: tuple[int, dict[str, int]] | None = None
+        self._pushing: dict | None = None  # the params this editor's commit is pushing, while it pushes them (item E14)
         self._keep_ids()
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
         self.tool: Any = None  # the running interaction handler, or None
@@ -216,9 +217,15 @@ class SketchEditor:
             # undo, redo or another command touched the document: re-read the working copy
             if self.feature not in self.session.document.features:
                 return
+            # the first history event after a push is that push's (at once, or at its command's end): read once, then
+            # every later one (an undo, a redo, another command) is read whole
+            own, self._pushing = self._pushing is not None and self.feature.params == self._pushing, None
             self.sketch = Sketch.from_params(self.feature.params)
             self._keep_ids()
-            self.report = self._word(solve_sketch(self.sketch, keep_sides=True))  # as the regeneration solved it (item E10)
+            # as the regeneration solved it (item E10); this editor's own commit, the params it has just solved, read again
+            # through the value-only path, which keeps a count the person asked for where its piece stands as counted
+            # (item E14: re-solved whole, a counted piece past the bound was uncounted again at every commit)
+            self.report = self._word(solve_sketch(self.sketch, previous=self.report if own else None, keep_sides=True))
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection
@@ -272,9 +279,11 @@ class SketchEditor:
             if again.status in ("failed", "degenerate"):
                 log.warning("The commit safety net refused %s: its params do not solve again: %s", label, again.message)
                 return self._refuse(again, f"{label} was not done, so nothing changed: the result would not solve again after an undo, a redo or a reload. {again.message}", said=True)
+            self._pushing = new_params  # what the history event of this push finds in the feature (``_on_session_event``)
             try:
                 self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label, resolved))
             except Exception as exc:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
+                self._pushing = None  # never pushed: the next history event is read whole
                 if error_codes.code_of(exc) == "sketch.dimension.flips":  # another sketch would turn over (item E10)
                     return self._refuse(SolveReport("failed", report.dof, flipped=True), error_codes.said(str(exc), "sketch.dimension.flips"), said=True)
                 if error_codes.code_of(exc) in ("sketch.reach", "design.check"):  # another sketch past its reach; the switch's finding (E25)
@@ -366,7 +375,14 @@ class SketchEditor:
         return self.take_count(solve(Sketch.from_params(self.sketch.to_params()), write=False, count_all=True))
 
     def take_count(self, report: SolveReport) -> SolveReport:
-        """A count's report as this editor's, in words: the status bar and the colours follow it (item E14)."""
+        """A count's report as this editor's, in words: the status bar and the colours follow it (item E14). It is marked
+        with the sketch as it stands, the one counted (the job's is taken only while the sketch is the one asked about),
+        so the next value edit keeps it beside a piece it leaves where it was (session PP38's review, blocker 1)."""
+        from jjcad.core.sketch.solve import marks
+
+        if report.ok:
+            report.piece_marks = marks(self.sketch)
+        report.counted = True
         self.report = self._word(report)
         self.message = self.report.message
         self.notify("sketch")

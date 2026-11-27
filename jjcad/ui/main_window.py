@@ -216,6 +216,11 @@ class StatusBar(QStatusBar):
         self.showMessage(text, 0)
         self._until_command = text
 
+    def standing(self) -> str:
+        """The message the running command said that no timer clears (``show_until_next_command``), or "": what a later
+        sentence of the same command is said after (item E14: a short report's sentence after a tool's words)."""
+        return getattr(self, "_until_command", "")
+
     def command_started(self) -> None:
         """A command started: a message shown until then goes."""
         if getattr(self, "_until_command", ""):

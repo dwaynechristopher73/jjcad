@@ -150,6 +150,17 @@ def strip(dump: dict[str, Any], mark_cleared: bool = False, files: bool = False)
     return out
 
 
+COUNT_FIELDS = ("dof", "fully_constrained", "constrained", "label")  # what a count of the open sketch changes in its dump
+
+
+def uncounted(dump: dict[str, Any]) -> dict[str, Any]:
+    """A stripped state dump without the open sketch's freedoms, colours and label: what Count Freedoms changes."""
+    solve = dump.get("sketch", {}).get("solve") if isinstance(dump.get("sketch"), dict) else None
+    if not isinstance(solve, dict):
+        return dump
+    return {**dump, "sketch": {**dump["sketch"], "solve": {key: value for key, value in solve.items() if key not in COUNT_FIELDS}}}
+
+
 def begin(session: Any) -> Mark | None:
     """Before a test's body: where its session stands, and a watch on the designs begun during the test. None when
     the test has no session to compare."""
@@ -329,6 +340,11 @@ def _judge(session: Any, mark: Mark | None) -> str:
         raise ParityError(f"The test's record of commands could not be replayed with no window: {exc}") from exc
     cleared, files = bool(getattr(session, "parity_mark_cleared", False)), bool(written)
     window, headless = strip(api.state_dump(session), cleared, files), strip(api.state_dump(replica), cleared, files)
+    if getattr(getattr(getattr(session, "active_sketch", None), "report", None), "counted", False):
+        # Count Freedoms (item E14) is a read: it changes no design and writes no line in the record of commands
+        # (``Journal.begin_command``), so a replay never counts. What a count changes is the person's view of the open
+        # sketch, its freedoms and the colours: left out of both (Mr. Hamilton's row 2 of session PP38), the rest held
+        window, headless = uncounted(window), uncounted(headless)
     if window != headless:
         places = api.state_diff(headless, window)
         raise ParityError(

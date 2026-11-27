@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, NamedTuple
 
@@ -63,6 +64,7 @@ class SolveReport:
     piece_dof: dict[str, int] = field(default_factory=dict)  # each piece's own freedoms, by its first entity: the value-only path's judge (item E14)
     piece_marks: dict[str, int] = field(default_factory=dict)  # each piece's geometry as written when these were read (``_mark``)
     uncounted: int = 0  # the curves of the pieces whose freedoms are not counted, too large to count at each change (item E14)
+    counted: bool = False  # the person's own count (Count them): a colouring it left partial is that count's end, never offered again
 
     @property
     def ok(self) -> bool:
@@ -111,6 +113,36 @@ def uncounted_words(curves: int) -> str:
 # tool's own words, which would then turn on whether this machine finished the probe in its 50 ms.
 PARTIAL_WORDS = "Constraint colours not complete: the check of which curves are fixed ran out of time at this change"
 COUNT_PROBE_BUDGET_S = 600.0  # the probe's budget when the person asks for the count: its end, not a frame's time
+# a count the person asked for whose probe still did not finish (a large anchored piece: one 31.9 s diagnosis a split at
+# 2,000 segments): said so, and not offered again (Mr. Hamilton's row 4 of session PP38)
+COUNT_PARTIAL_WORDS = "Constraint colours not complete: the count's check of which curves are fixed did not finish in its 10 minutes"
+
+
+def short_words(report: SolveReport | None) -> tuple[str, bool] | None:
+    """The status bar's one sentence for a report whose freedoms or colours fall short of the whole (item E14, decision
+    444), and whether the count is offered beside it: a piece not counted, or a probe a change cut short, offers Count
+    them; a count the person asked for whose probe did not finish says so in its own words and offers nothing again.
+    None when nothing falls short."""
+    if report is None or not report.ok:
+        return None
+    if report.uncounted:
+        return uncounted_words(report.uncounted), True
+    if not report.probe_complete:
+        return (COUNT_PARTIAL_WORDS, False) if report.counted else (PARTIAL_WORDS, True)
+    return None
+
+
+def joined(words: str, sentence: str) -> str:
+    """A tool's own words with the status bar's sentence after them (session PP38's review, blocker 2), the sentence
+    once only and no other short sentence before it (an earlier report's, still standing in the bar)."""
+    for other in (PARTIAL_WORDS, COUNT_PARTIAL_WORDS):
+        if other != sentence:
+            words = words.replace(other, "")
+    words = re.sub(r"Degrees of freedom not counted: a piece of [\d,]+ curves is too large to count at each change", lambda m: m.group(0) if m.group(0) == sentence else "", words)
+    words = words.rstrip()
+    if not words or sentence in words:
+        return words or sentence
+    return f"{words}{'' if words.endswith(('.', '!', '?')) else '.'} {sentence}"
 
 
 def conflict_text(ids: list[str]) -> str:
@@ -662,7 +694,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             # its freedoms and colours left for the person's ask (sketch.count_freedoms); a failed solve is diagnosed
             # after all, so what failed is named. One standing where every equation is met is left there: PlaneGCS's
             # solve of a 2,000-segment free outline took 15.6 s with nothing to move
-            quick = SolveResult("ok", 0) if backend.settled() else backend.solve(probe=False, diagnose=False)
+            quick = _standing(backend) if backend.settled() else backend.solve(probe=False, diagnose=False)
             if quick.status == "ok":
                 quick.constrained, quick.dof = {}, 0
                 uncounted.append(full_piece)
@@ -709,20 +741,42 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     return report
 
 
+def _standing(backend: SketchSolverBackend) -> SolveResult:
+    """A settled piece left where it stands, unsolved (item E14): judged as a solve would judge it there, its collapses
+    named (Mr. Hamilton's row 3 of session PP38: the shortcut skipped the check the solve makes, architecture rule 5)."""
+    out = SolveResult("ok", 0)
+    out.degenerate, out.closed = backend.collapsed()
+    if out.degenerate:
+        out.status = "degenerate"
+    return out
+
+
 def count_job(params: dict, report) -> dict:
     """A ``sketch.count`` job's worker (item E14, ``core.jobs``): the sketch's params solved with every piece's freedoms
-    counted, nothing written, its report as JSON for the window to take while the sketch is as it was asked for."""
+    counted, nothing written, its report as JSON for the window to take while the sketch is as it was asked for. No
+    marks: a mark is a hash, which differs from process to process, so the window marks what it takes (``marks``)."""
     report(None, "Counting the degrees of freedom")
     out = solve_sketch(Sketch.from_params(params["sketch"]), write=False, count_all=True)
     return {"status": out.status, "dof": out.dof, "conflicting": out.conflicting, "redundant": out.redundant,
             "partially_redundant": out.partially_redundant, "degenerate": out.degenerate, "constrained": out.constrained,
-            "probe_complete": out.probe_complete, "piece_dof": out.piece_dof, "closed": out.closed}
+            "probe_complete": out.probe_complete, "piece_dof": out.piece_dof, "closed": out.closed,
+            "holding": {cid: list(points) for cid, points in out.holding.items()}}
+
+
+COUNTED_FIELDS = ("status", "dof", "conflicting", "redundant", "partially_redundant", "degenerate", "constrained", "probe_complete", "piece_dof", "closed")
 
 
 def counted_report(fields: dict) -> SolveReport:
-    """A ``count_job``'s answer as a report (the message and words are the editor's to write)."""
-    names = ("status", "dof", "conflicting", "redundant", "partially_redundant", "degenerate", "constrained", "probe_complete", "piece_dof", "closed")
-    return SolveReport(**{name: fields[name] for name in names if name in fields})
+    """A ``count_job``'s answer as a report (the message and words are the editor's to write, the marks the window's)."""
+    out = SolveReport(**{name: fields[name] for name in COUNTED_FIELDS})
+    out.holding = {cid: (points[0], points[1]) for cid, points in fields["holding"].items()}
+    return out
+
+
+def marks(sketch: Sketch) -> dict[str, int]:
+    """Each piece's mark (``_mark``) as the sketch stands, by its first entity: what a count taken in this process
+    carries, so the value-only path keeps it where the geometry is the one counted (session PP38's review, blocker 1)."""
+    return {piece.entities[0]: _mark(sketch, piece) for piece in _split(sketch)}
 
 
 def _mark(sketch: Sketch, piece: _Piece) -> int:
@@ -757,10 +811,17 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
         key = full_piece.entities[0]
         piece = _without_copies(full_piece, placing)
         backend = _load(create_backend(), sketch, *piece)
-        if backend.settled():
-            if previous.piece_marks.get(key) == _mark(sketch, full_piece):
-                continue  # where the last report read it: its freedoms, redundancy and colours stand
-            quick = None  # standing elsewhere (a Move or a Scale since): read where it stands
+        settled = backend.settled()
+        if settled and previous.piece_marks.get(key) == _mark(sketch, full_piece):
+            continue  # where the last report read it: its freedoms, redundancy and colours stand
+        if backend.diagnosis_work() > COUNT_LIMIT:
+            # a piece counted on the person's ask, since moved: never diagnosed in full here (31.9 s at 2,000 segments,
+            # on the calling thread); the full path's gate solves it without one, uncounted again (Mr. Hamilton's row 1)
+            return None
+        if settled:  # standing elsewhere (a Move or a Scale since): read where it stands, its collapses as a solve's
+            quick = None
+            if backend.collapsed()[0]:
+                return None  # the full path names the collapse (Mr. Hamilton's row 3)
         else:
             quick = backend.solve(probe=False, diagnose=False)
             if quick.status != "ok":
@@ -779,7 +840,7 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
     report = SolveReport(
         "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
         dict(previous.constrained), previous.probe_complete, seconds, 0.0, previous.message, previous.conflict_words,
-        holding=holding, piece_dof=dict(previous.piece_dof),
+        holding=holding, piece_dof=dict(previous.piece_dof), counted=previous.counted,
     )
     if write:
         if solved and _write_pieces(sketch, solved, placing, turns):

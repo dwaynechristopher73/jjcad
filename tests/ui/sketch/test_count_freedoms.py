@@ -1,18 +1,32 @@
 """Phase 2.5 item E14: a sketch too large to count at each change says so in the status bar in one sentence and offers
 the count beside it; a click counts its degrees of freedom in a worker (the ``sketch.count`` job) while the window
 stays live, and the status bar shows the count. The bound is set low so two joined lines stand for a large sketch.
-QTest clicks on the real window; what is seen is judged on a screen grab of the status bar."""
+QTest clicks on the real window; what is seen is judged on screen grabs of the status bar and the canvas."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QToolButton
 
 from jjcad.core.sketch import solve as solve_module
-from tests.ui.sketch.conftest import full_status, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, coverage, full_status, grab_canvas, is_sketch_blue, settle, start_sketch_on_xy
 from tests.ui.sketch.test_refusal_offer import bar_shot, bright
 
 SENTENCE = "Degrees of freedom not counted: a piece of 2 curves is too large to count at each change"
+OUT = Path(__file__).resolve().parents[3] / "test-output"
+
+
+def offer_drawn(window) -> QToolButton:
+    """The status bar's offer, asserted shown, reading "Count them" and drawn beside the sentence on a grab of the bar."""
+    offer = window.statusBar().findChild(QToolButton, "status_offer")
+    assert offer is not None and offer.isVisible() and offer.text() == "Count them", (offer, offer and offer.text())
+    shot, _bar = bar_shot(window)
+    left, right = offer.x(), offer.x() + offer.width()
+    lit = sum(bright(shot.pixelColor(x, y)) for x in range(max(0, left), min(shot.width(), right)) for y in range(shot.height()))
+    assert lit >= 40, f"no offer drawn beside the sentence ({lit} light pixels where the button stands, x {left} to {right})"
+    return offer
 
 
 def test_a_sketch_too_large_to_count_says_so_and_a_click_on_the_offer_counts_it_in_a_worker(window, canvas, session, qtbot, monkeypatch):
@@ -22,43 +36,107 @@ def test_a_sketch_too_large_to_count_says_so_and_a_click_on_the_offer_counts_it_
     assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
     settle(qtbot, canvas, 3)
     assert ed.report.uncounted == 2 and full_status(window) == SENTENCE, full_status(window)
-    offer = window.statusBar().findChild(QToolButton, "status_offer")
-    assert offer is not None and offer.isVisible() and offer.text() == "Count them", (offer, offer and offer.text())
-    shot, _bar = bar_shot(window)
-    left, right = offer.x(), offer.x() + offer.width()
-    lit = sum(bright(shot.pixelColor(x, y)) for x in range(max(0, left), min(shot.width(), right)) for y in range(shot.height()))
-    assert lit >= 40, f"no offer drawn beside the sentence ({lit} light pixels where the button stands, x {left} to {right})"
+    offer = offer_drawn(window)
     qtbot.mouseClick(offer, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: full_status(window) == "Sketch1: 6 degrees of freedom", timeout=30000)
     assert ed.report.dof == 6 and not ed.report.uncounted and not offer.isVisible()
-    # the bound back before the replay-parity check: a count is a read, with no line in the record of commands, and
-    # with the real bound the replay counts two joined lines at each change, the state the count gave the window
-    monkeypatch.undo()
+    # the bound stays low through the replay-parity check (Mr. Hamilton's row 2 of session PP38): a count is a read with
+    # no line in the record of commands, so the replay does not count, and the check leaves out what a count changes
 
 
 PARTIAL = "Constraint colours not complete: the check of which curves are fixed ran out of time at this change"
 
 
+def is_constrained_white(rgb) -> bool:
+    """``theme.SKETCH_CONSTRAINED`` (225, 225, 225): a fully constrained curve, light and neutral."""
+    return min(rgb) >= 185 and max(rgb) - min(rgb) <= 30
+
+
+def drawn_share(window, canvas, session, qtbot, a, b, predicate, want: float = 0.75) -> float:
+    """The share of the segment a-b (sketch places) drawn in ``predicate``'s colour on a canvas grab, polled for up to a
+    second until it reaches ``want``."""
+    pa, pb = at(canvas, session, *a), at(canvas, session, *b)
+    share = 0.0
+    for _ in range(11):
+        image, ratio = grab_canvas(window, canvas)
+        share = coverage(image, ratio, pa, pb, predicate)
+        if share >= want:
+            break
+        qtbot.wait(100)
+    else:  # kept for the reading of a failure
+        OUT.mkdir(parents=True, exist_ok=True)
+        image.save(str(OUT / f"count_freedoms_{predicate.__name__}.png"))
+    return share
+
+
+def fixed_joined_and_free(session) -> None:
+    """L1 fixed; L2 from its end, vertical and dimensioned (fully determined, drawn constrained once the probe reaches
+    it); L3 from L2's end, free (two freedoms, so the probe has work). Left of and below the origin, on the canvas's dark
+    background, clear of the sample body the sketch fixture opens on."""
+    assert session.execute("sketch.line", {"points": [{"at": [-40.0, -5.0]}, {"at": [-20.0, -5.0]}]}).ok
+    assert session.execute("sketch.constraint.fix", {"refs": ["L1"]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [-20.0, -5.0], "joins": "L1.end"}, {"at": [-20.0, -20.0]}]}).ok
+    assert session.execute("sketch.constraint.horizontal_vertical", {"refs": ["L2"]}).ok
+    assert session.execute("sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"]}).ok
+    (dimension,) = session.active_sketch.sketch.dimensions  # its line off L2, which it was drawn along
+    assert session.execute("sketch.dimension.move", {"dimension": dimension, "offset": [-8.0, 0.0]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [-20.0, -20.0], "joins": "L2.end"}, {"at": [-5.0, -20.0]}]}).ok
+
+
 def test_a_probe_cut_short_shows_nothing_fixed_says_so_and_a_click_on_the_offer_finishes_it(window, canvas, session, qtbot, monkeypatch):
     """Decision 444: a colour the probe did not finish is never shown as a settled reading. The probe's budget set to
-    nothing, a fixed line and a free line joined to it: no line is shown fixed (the fixed one not yet reached), the
-    status bar says in one sentence that the colours are not complete and offers "Count them"; a click finishes the
-    check in a worker and the fixed line takes its colour, the sentence and the offer gone."""
+    nothing: L2, fully determined, is drawn free on the canvas (not yet reached), the status bar says in one sentence
+    that the colours are not complete and offers "Count them"; a click finishes the check in a worker and L2 is drawn
+    constrained, the sentence and the offer gone, the editor's message the count's."""
     monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
     ed = start_sketch_on_xy(qtbot, canvas, session)
-    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
-    assert session.execute("sketch.constraint.fix", {"refs": ["L1"]}).ok
-    assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
+    fixed_joined_and_free(session)
     settle(qtbot, canvas, 3)
-    assert not ed.report.probe_complete and not ed.report.constrained["L1"], (ed.report.probe_complete, ed.report.constrained)
+    assert not ed.report.probe_complete and not ed.report.constrained["L2"], (ed.report.probe_complete, ed.report.constrained)
+    free = drawn_share(window, canvas, session, qtbot, (-20.0, -7.0), (-20.0, -18.0), is_sketch_blue)
+    assert free >= 0.75, f"L2 is not drawn free while its colour is not known ({free:.2f} of its samples in the sketch blue)"
     assert full_status(window) == PARTIAL, full_status(window)
-    offer = window.statusBar().findChild(QToolButton, "status_offer")
-    assert offer is not None and offer.isVisible() and offer.text() == "Count them", (offer, offer and offer.text())
-    shot, _bar = bar_shot(window)
-    left, right = offer.x(), offer.x() + offer.width()
-    lit = sum(bright(shot.pixelColor(x, y)) for x in range(max(0, left), min(shot.width(), right)) for y in range(shot.height()))
-    assert lit >= 40, f"no offer drawn beside the sentence ({lit} light pixels where the button stands, x {left} to {right})"
+    offer = offer_drawn(window)
     qtbot.mouseClick(offer, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: full_status(window) == "Sketch1: 2 degrees of freedom", timeout=30000)
-    assert ed.report.probe_complete and ed.report.constrained["L1"] and not ed.report.constrained["L2"] and not offer.isVisible()
-    monkeypatch.undo()  # the real budget back before the replay-parity check, as above
+    assert ed.report.probe_complete and ed.report.constrained["L2"] and not ed.report.constrained["L3"] and not offer.isVisible()
+    assert ed.message == ed.report.message == "", (ed.message, ed.report.message)
+    fixed = drawn_share(window, canvas, session, qtbot, (-20.0, -7.0), (-20.0, -18.0), is_constrained_white)
+    assert fixed >= 0.75, f"L2 is not drawn constrained after the count ({fixed:.2f} of its samples in the constrained colour)"
+
+
+def test_a_tools_words_keep_the_partial_colours_sentence_and_its_offer_after_them(window, canvas, session, qtbot, monkeypatch):
+    """Session PP38's review, blocker 2: decision 444's sentence and offer were shown on the "sketch" event, and a modify
+    tool's own words, said after its commit on the "message" event, replaced the sentence and took the offer for good.
+    A Mirror with the probe cut short: the status bar holds Mirror's words, then the sentence, and "Count them" beside."""
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    fixed_joined_and_free(session)
+    assert session.execute("sketch.mirror", {"items": ["L3"], "line": "L2"}).ok
+    settle(qtbot, canvas, 3)
+    assert not ed.report.probe_complete and ed.message, (ed.report.probe_complete, ed.message)
+    words = ed.message.rstrip()
+    assert full_status(window) == f"{words}{'' if words.endswith('.') else '.'} {PARTIAL}", (full_status(window), ed.message)
+    offer_drawn(window)
+
+
+COUNT_PARTIAL = "Constraint colours not complete: the count's check of which curves are fixed did not finish in its 10 minutes"
+
+
+def test_a_count_whose_probe_ran_out_says_so_in_its_own_words_and_offers_nothing_again(window, canvas, session, qtbot, monkeypatch):
+    """Mr. Hamilton's row 4 of session PP38: a count the person asked for whose own probe did not finish (one 31.9 s
+    diagnosis a split of a 2,000-segment anchored piece) brought back the change's sentence and the offer, untrue after
+    a count. The count's probe budget set to nothing, counted as typed (at once, in this process): its own sentence,
+    and no offer."""
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    monkeypatch.setattr(solve_module, "COUNT_PROBE_BUDGET_S", 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    fixed_joined_and_free(session)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == PARTIAL, full_status(window)
+    assert session.execute("sketch.count_freedoms", {}).ok
+    settle(qtbot, canvas, 3)
+    assert ed.report.counted and not ed.report.probe_complete, (ed.report.counted, ed.report.probe_complete)
+    assert full_status(window) == COUNT_PARTIAL, full_status(window)
+    offer = window.statusBar().findChild(QToolButton, "status_offer")
+    assert offer is None or not offer.isVisible(), "the count was offered again after the person's own count"
