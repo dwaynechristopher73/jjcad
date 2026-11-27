@@ -93,10 +93,24 @@ class SolveReport:
 # outline past about 750 segments is not (1,000 segments 6.5e9, 4.25 s; 2,000 5.2e10, 31.9 s; S115's 47 s for two).
 COUNT_LIMIT = 3_000_000_000
 
+# Decision 445 (a): the backend told every constraint before any is added, so the Fix and joint equations of fixed
+# geometry nothing else names are never made (they were made and cleared one PlaneGCS pass each: 1.2 s at 8,000
+# segments). Off, the full form, kept for the test that holds the two to one report.
+PLAN_CONSTANTS = True
+
 
 def uncounted_words(curves: int) -> str:
     """The status bar's one sentence for a sketch whose freedoms wait for the person's ask (item E14)."""
     return f"Degrees of freedom not counted: a piece of {curves:,} curves is too large to count at each change"
+
+
+# Decision 444: the probe that colours the fixed curves stopped at its budget, so the curves it did not reach are drawn
+# free (never fixed) and the window's status bar says the colours are not complete, offering "Count them"
+# (``sketch.count_freedoms`` finishes the check in a worker), as for a count deferred (S203 (10)). The report keeps it as
+# ``probe_complete``; the sentence is the status bar's alone (the controller's ``_offer_count``), never joined to a
+# tool's own words, which would then turn on whether this machine finished the probe in its 50 ms.
+PARTIAL_WORDS = "Constraint colours not complete: the check of which curves are fixed ran out of time at this change"
+COUNT_PROBE_BUDGET_S = 600.0  # the probe's budget when the person asks for the count: its end, not a frame's time
 
 
 def conflict_text(ids: list[str]) -> str:
@@ -412,14 +426,18 @@ def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str],
         except SketchError as exc:
             raise SolverError(str(exc)) from None
         spec.add_to_solver(backend, entity)
+    constraints = list(constraints)
+    # A driven dimension adds no equation and is measured in core afterwards: loaded as a free parameter with a stale
+    # value it pulls the geometry (chunk 3 spike). A text height holds no geometry: apply_setting_dimensions sets it
+    # before the solve.
+    driving = [d for d in dimensions if not d.driven and d.type not in SETTING_DIMENSIONS]
+    plan = getattr(backend, "plan_constants", None)
+    if PLAN_CONSTANTS and callable(plan):  # decision 445 (a): no equation made for fixed geometry nothing else names
+        plan([(c.id, c.type, list(c.refs), True) for c in constraints] + [(d.id, d.type, list(d.refs), True) for d in driving])
     for constraint in constraints:
         backend.add_constraint(constraint.id, constraint.type, constraint.refs, params=constraint.params)
-    for dimension in dimensions:
-        # A driven dimension adds no equation and is measured in core afterwards: loaded
-        # as a free parameter with a stale value it pulls the geometry (chunk 3 spike). A text
-        # height holds no geometry: apply_setting_dimensions sets it before the solve.
-        if not dimension.driven and dimension.type not in SETTING_DIMENSIONS:
-            backend.add_constraint(dimension.id, dimension.type, dimension.refs, solver_value(dimension), driving=True)
+    for dimension in driving:
+        backend.add_constraint(dimension.id, dimension.type, dimension.refs, solver_value(dimension), driving=True)
     return backend
 
 
@@ -654,7 +672,8 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             backend = _load(create_backend(), sketch, *piece)
         # one probe budget for the whole sketch, spent by the probes alone: the pieces' loads and solves before
         # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
-        budget = max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
+        # asked for (Count them), the probe runs to its end in the worker: a colouring cut short is never the answer (decision 444)
+        budget = COUNT_PROBE_BUDGET_S if count_all else max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
         result = backend.solve(probe=probe, probe_budget_s=budget)
         if result.status == "failed":
             backend, result = _try_again(sketch, piece, backend, result, probe, budget)

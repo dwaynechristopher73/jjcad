@@ -37,6 +37,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, grid_pixels_per_m
 from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
+from jjcad.core.sketch.solve import PARTIAL_WORDS
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.dimension_box import DimensionValueBox
 from jjcad.plugins.sketch.feature import SketchFeature
@@ -835,13 +836,14 @@ class SketchController:
             self._offer_count()
 
     def _offer_count(self) -> None:
-        """A sketch whose freedoms were not counted (item E14): the status bar says so in its one sentence and offers the
-        count beside it, once for each such report."""
+        """A sketch whose freedoms were not counted (item E14), or whose colours the probe did not finish (decision 444):
+        the status bar says so in its one sentence and offers the count beside it, once for each such report."""
         report = self.editor.report if self.editor is not None else None
-        if report is None or not report.uncounted or getattr(self, "_count_offered", None) is report:
+        short = report is not None and report.ok and (report.uncounted or not report.probe_complete)
+        if not short or getattr(self, "_count_offered", None) is report:
             return
         self._count_offered = report
-        _status(self.session, report.message)
+        _status(self.session, report.message if report.uncounted else PARTIAL_WORDS)
         bar = getattr(self.session.ui, "statusBar", None)
         offer = getattr(bar(), "offer", None) if callable(bar) else None
         if callable(offer):  # the command, so the record of commands holds the count (a replay counts at once)

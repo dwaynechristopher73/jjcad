@@ -34,3 +34,31 @@ def test_a_sketch_too_large_to_count_says_so_and_a_click_on_the_offer_counts_it_
     # the bound back before the replay-parity check: a count is a read, with no line in the record of commands, and
     # with the real bound the replay counts two joined lines at each change, the state the count gave the window
     monkeypatch.undo()
+
+
+PARTIAL = "Constraint colours not complete: the check of which curves are fixed ran out of time at this change"
+
+
+def test_a_probe_cut_short_shows_nothing_fixed_says_so_and_a_click_on_the_offer_finishes_it(window, canvas, session, qtbot, monkeypatch):
+    """Decision 444: a colour the probe did not finish is never shown as a settled reading. The probe's budget set to
+    nothing, a fixed line and a free line joined to it: no line is shown fixed (the fixed one not yet reached), the
+    status bar says in one sentence that the colours are not complete and offers "Count them"; a click finishes the
+    check in a worker and the fixed line takes its colour, the sentence and the offer gone."""
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
+    assert session.execute("sketch.constraint.fix", {"refs": ["L1"]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
+    settle(qtbot, canvas, 3)
+    assert not ed.report.probe_complete and not ed.report.constrained["L1"], (ed.report.probe_complete, ed.report.constrained)
+    assert full_status(window) == PARTIAL, full_status(window)
+    offer = window.statusBar().findChild(QToolButton, "status_offer")
+    assert offer is not None and offer.isVisible() and offer.text() == "Count them", (offer, offer and offer.text())
+    shot, _bar = bar_shot(window)
+    left, right = offer.x(), offer.x() + offer.width()
+    lit = sum(bright(shot.pixelColor(x, y)) for x in range(max(0, left), min(shot.width(), right)) for y in range(shot.height()))
+    assert lit >= 40, f"no offer drawn beside the sentence ({lit} light pixels where the button stands, x {left} to {right})"
+    qtbot.mouseClick(offer, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: full_status(window) == "Sketch1: 2 degrees of freedom", timeout=30000)
+    assert ed.report.probe_complete and ed.report.constrained["L1"] and not ed.report.constrained["L2"] and not offer.isVisible()
+    monkeypatch.undo()  # the real budget back before the replay-parity check, as above

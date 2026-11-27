@@ -1849,3 +1849,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-26 18:04 nightly 2026-11-26 (night 20261126-174413): property, the deep profile: 1 failed, 4 passed in 574.91s (0:09:34) (failed, 576.3 s); random order, seeds 189213 to 189412: 6 passed in 631.02s (0:10:31) (passed, 632.4 s); 1 defect(s) (Q27 in the queue)
 - 2026-11-26 18:11 nightly 2026-11-26 (night 20261126-180710): property, the deep profile: 6 passed in 280.15s (0:04:40) (passed, 281.6 s); 0 defect(s)
 - 2026-11-27 07:15 method M30 (session PP38, 0167060): Before: no test process had a memory ceiling: a trial change's live preview of 15,000 pattern copies grew a quick gate's test process to 22 GB and froze the PC 
+- 2026-11-27 07:50 gate full for quick: passed, 4485 passed in 1719.41 s, 30.2 min (1.2 min of it the idle-input wait) (run 20261127-075020041865-31216)
+- 2026-11-27 07:51 method M31 (session PP38, 78b8460): Before: no checker agent existed but the reviewer, whose read-only rule lived in its own frontmatter hook alone; CLAUDE.md and the charter held 10 invariants; a
+- 2026-11-27 07:51 start E14: continued in session PP38

@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import os
 import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from jjcad.core.sketch import Sketch
-from jjcad.core.sketch.solve import solve_sketch
+from jjcad.core.sketch.solve import build_backend, solve_sketch
 from jjcad.solver.backend import create_backend
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_pieces import outline
@@ -127,6 +128,25 @@ def test_the_probe_starts_no_diagnosis_its_budget_cannot_finish():
     assert min(seconds) < budget
 
 
+def test_a_count_asked_for_finishes_the_probe_a_change_cut_short(monkeypatch):
+    """Decision 444: with the probe's budget at nothing a change's colouring is cut short (no line shown fixed, the
+    report saying the probe did not finish, its message left to the tool's own words: the window's status bar says the
+    colours are not complete); the count the person asks for (Count Freedoms, ``count_all``) runs the probe to its end,
+    so the fixed line reads fixed and the free one free."""
+    from jjcad.core.sketch import solve as solve_module
+
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    s = Sketch()
+    fixed = s.add_line((0.0, 0.0), (20.0, 0.0))
+    s.add_constraint("fix", [fixed.id])
+    free = s.add_line((20.0, 0.0), (20.0, 15.0))
+    s.add_constraint("coincident", [f"{fixed.id}.end", f"{free.id}.start"])
+    cut = solve_sketch(Sketch.from_params(s.to_params()))
+    assert cut.ok and not cut.probe_complete and not any(cut.constrained.values()) and not cut.message, cut
+    counted = solve_sketch(Sketch.from_params(s.to_params()), write=False, count_all=True)
+    assert counted.probe_complete and counted.constrained[fixed.id] and not counted.constrained[free.id] and not counted.message, counted
+
+
 # -- the value-only path, piece by piece ---------------------------------------------------------------------------
 
 
@@ -237,6 +257,57 @@ def _numbers(value):
     elif isinstance(value, (list, tuple)):
         for item in value:
             yield from _numbers(item)
+
+
+class _Counting:
+    """A PlaneGCS sketch seen through a count of the calls made on it (decision 445 (a)'s test)."""
+
+    def __init__(self, inner, calls) -> None:
+        object.__setattr__(self, "_inner", inner)
+        object.__setattr__(self, "_calls", calls)
+
+    def __getattr__(self, name):
+        attr = getattr(self._inner, name)
+        if not callable(attr):
+            return attr
+
+        def counted(*args, **kwargs):
+            self._calls[name] += 1
+            return attr(*args, **kwargs)
+
+        return counted
+
+
+def constants_sketch() -> Sketch:
+    """An imported outline (fixed segments joined end to end: only their Fix and the joints between fixed segments name
+    them), a fixed line a dimension names (the dimension redundant: the Fix holds the length) and a free line."""
+    s = Sketch()
+    outline(s, 200)
+    named = s.add_line((0.0, 300.0), (10.0, 300.0))
+    s.add_constraint("fix", [named.id])
+    s.add_dimension("distance", [f"{named.id}.start", f"{named.id}.end"], 10.0, dimension_id="d1")
+    s.add_line((0.0, 320.0), (10.0, 320.0))
+    return s
+
+
+def test_fixed_geometry_nothing_else_names_makes_no_equations(monkeypatch):
+    """Decision 445 (a): an import's fixed segments were loaded with their Fix equations and the joints between them,
+    each cleared again before the first solve, one PlaneGCS pass over its whole list a clear (1.2 s at 8,000 segments).
+    Now none of them is made: no clear and no joint equation; the fixed line the dimension names keeps its Fix, so the
+    redundancy is still named; and the report is the one the full form's equations give (``PLAN_CONSTANTS`` off)."""
+    from jjcad.core.sketch import solve as solve_module
+
+    calls: Counter = Counter()
+    backend = create_backend()
+    backend._sketch = _Counting(backend._sketch, calls)  # type: ignore[attr-defined]
+    build_backend(constants_sketch(), backend)
+    result = backend.solve(probe=True)
+    assert result.ok and calls["clear_by_tag"] == 0 and calls["coincident"] == 0, dict(calls)
+    params = constants_sketch().to_params()
+    planned = solve_sketch(Sketch.from_params(params))
+    monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
+    full = solve_sketch(Sketch.from_params(params))
+    assert state(planned) == state(full) and planned.redundant == ["d1"] and planned.dof == 4, (state(planned), state(full))
 
 
 def test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece():

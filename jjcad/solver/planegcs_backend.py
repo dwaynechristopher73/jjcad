@@ -140,6 +140,8 @@ class PlaneGCSBackend:
         self._pattern_joints_checked = False
         self.constant_entities: list[str] = []
         self._constants_held = False
+        self._planned_fixes: set[str] = set()  # driving Fixes of geometry nothing else names: no equation made (decision 445 (a))
+        self._planned_joints: set[str] = set()  # joints between fixed geometry that meet: no equation made (``_joints_by_construction``)
         self._last_dof: int = 0
         self._diagnosis_s = 0.0  # the last diagnosis's own time: the probe starts none it cannot finish (item E14)
         self._moved_at_load = False  # a loader wrote geometry before any solve (a sweep's end, a Symmetry's turn): not ``settled``
@@ -396,6 +398,14 @@ class PlaneGCSBackend:
             raise SolverError(f"Unknown constraint type {type!r} on {constraint_id}")
         refs = list(refs)
         self._constraints.append((constraint_id, type, refs, value, driving))
+        planned = constraint_id in self._planned_joints or (constraint_id in self._planned_fixes and refs[0] in self._order)
+        if planned and not self._constants_held:
+            # decision 445 (a): an equation ``_hold_fixed_as_constants`` would clear at once is never made (a Fix naming
+            # no loaded entity goes the usual way, to its usual refusal)
+            if type == "coincident":
+                self._coincident_pairs.append((refs[0], refs[1]))
+            self._tags[constraint_id] = []
+            return
         if type == "tangent":
             self._need(constraint_id, refs, 2)
             for ref in refs:
@@ -1690,6 +1700,34 @@ class PlaneGCSBackend:
                 out.append(cid)
         return out
 
+    def plan_constants(self, constraints: list[tuple[str, str, list[str], bool]]) -> None:
+        """Before the constraints are added, every one of them (id, type, references, driving), the entities loaded
+        (decision 445 (a), S203 (4)): the Fixes of the fixed geometry nothing else names and the joints between fixed
+        geometry whose points meet, the equations ``_hold_fixed_as_constants`` clears before the first solve, are then
+        never made. Clearing them took one PlaneGCS pass over its whole list each, 1.2 s for an 8,000-segment import.
+        The rule is ``_joints_by_construction``'s and ``_constant_entities``' on the whole list, so the same geometry is
+        held and every other equation is made in the same order; a planned Fix whose geometry is not held at the hold (a
+        drag pinned it) gets its equations there."""
+        if self._constants_held:
+            return
+        fixed = {refs[0] for _cid, type_, refs, driving in constraints if type_ == "fix" and driving and len(refs) == 1}
+        joints = set()
+        for cid, type_, refs, driving in constraints:
+            if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
+                continue
+            if all(r.split(".", 1)[0] in fixed for r in refs) and math.dist(self.point(refs[0]), self.point(refs[1])) <= SHARED_POINT_TOLERANCE:
+                joints.add(cid)
+        uses: dict[str, list[tuple[str, list[str], bool]]] = {}
+        for cid, type_, refs, driving in constraints:
+            if cid in joints:
+                continue
+            for entity_id in {ref.split(".", 1)[0] for ref in refs}:
+                uses.setdefault(entity_id, []).append((type_, list(refs), driving))
+        self._planned_joints = joints
+        self._planned_fixes = {
+            cid for cid, type_, refs, driving in constraints if type_ == "fix" and driving and len(refs) == 1 and uses.get(refs[0]) == [("fix", [refs[0]], True)]
+        }
+
     def _constant_entities(self) -> list[str]:
         """The fixed entities nothing else refers to: a driving Fix on the
         entity itself is the only constraint or dimension naming it or one of
@@ -1722,18 +1760,27 @@ class PlaneGCSBackend:
         self._constants_held = True
         fixes = {refs[0]: cid for cid, type_, refs, _value, _driving in self._constraints if type_ == "fix" and len(refs) == 1}
         constants = self._constant_entities()
-        for cid in self._joints_by_construction():
-            for tag in self._tags[cid]:
+        joints = self._joints_by_construction()
+        for cid in joints:
+            for tag in self._tags[cid]:  # none for a joint planned away (decision 445 (a))
                 self._sketch.clear_by_tag(tag)
                 self._tag_owner.pop(int(tag), None)
             self._tags[cid] = []
         for entity_id in constants:
             self._hold_entity(entity_id)
             fix = fixes[entity_id]
-            for tag in self._tags[fix]:
+            for tag in self._tags[fix]:  # none for a Fix planned away
                 self._sketch.clear_by_tag(tag)
                 self._tag_owner.pop(int(tag), None)
             self._tags[fix] = []
+        # a planned equation whose geometry is not held after all (a drag pinned it before the first solve) is made now
+        held = set(constants)
+        for cid, type_, refs, value, driving in self._constraints:
+            if (cid in self._planned_fixes and refs[0] not in held) or (cid in self._planned_joints and cid not in joints):
+                if type_ == "coincident":
+                    self._coincident_pairs.remove((refs[0], refs[1]))  # ``_c_coincident`` records the pair again
+                self._record(cid, getattr(self, f"_c_{type_}")(cid, refs, value, driving))
+        self._planned_fixes, self._planned_joints = set(), set()
         for entity_id in self._offset_constants:  # an offset link's fit-point copies (chunk 5 item 5), re-fitted after the solve
             if entity_id not in self.constant_entities and entity_id in self._params:
                 self._hold_entity(entity_id)
