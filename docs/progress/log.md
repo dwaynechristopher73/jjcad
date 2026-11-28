@@ -1864,3 +1864,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-27 13:44 nightly 2026-11-27 (night 20261127-134004): property, the deep profile: 6 passed in 247.58s (0:04:07) (passed, 249.1 s); 0 defect(s)
 - 2026-11-27 16:59 method M32 (session PP39, 399b40b): Before: the project's settings denied no path, so a Read, an Edit or a shell command of a build session could reach Dwayne's SSH key folder (decision 449, Mr. H
 - 2026-11-27 17:00 start E14: continued in session PP39
+- 2026-11-27 17:42 gate quick: passed, 3774 passed in 1455.13 s, 24.8 min (run 20261127-174249136503-31444)
+- 2026-11-27 18:37 gate quick: passed, 3797 passed in 1447.29 s, 24.6 min (run 20261127-183756550778-2240)
+- 2026-11-27 19:06 gate full: passed, 4526 passed in 1685.5 s, 28.4 min (run 20261127-190647642090-6224)
+- 2026-11-27 20:03 gate quick: failed, 1223 passed in 1244.03 s, 1 failed, 5 passed in 9.78s, 21.2 min (run 20261127-200326088177-12660)
+- 2026-11-27 20:30 gate quick: passed, 1554 passed in 1276.95 s, 25.7 min (3.9 min of it the idle-input wait) (run 20261127-203038088014-7492)
+- 2026-11-27 21:13 gate full: passed, 4528 passed in 1682.03 s, 28.3 min (run 20261127-211321059485-5096)
+- 2026-11-28 05:22 gate quick: passed, 13 passed in 13.55 s, 0.4 min (run 20261128-052235581368-3496)
+- 2026-11-28 05:28 gate quick: passed, 85 passed in 85.97 s, 3.6 min (1.7 min of it the idle-input wait) (run 20261128-052813132381-19000)
+- 2026-11-27 19:09 nightly 2026-11-27 (night 20261127-190715): property, the deep profile: 6 passed in 140.96s (0:02:20) (passed, 142.5 s); 0 defect(s)
+- 2026-11-28 05:28 start E14: continued in session PP40

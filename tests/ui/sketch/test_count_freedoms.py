@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QToolButton
 
@@ -18,10 +19,10 @@ SENTENCE = "Degrees of freedom not counted: a piece of 2 curves is too large to 
 OUT = Path(__file__).resolve().parents[3] / "test-output"
 
 
-def offer_drawn(window) -> QToolButton:
-    """The status bar's offer, asserted shown, reading "Count them" and drawn beside the sentence on a grab of the bar."""
+def offer_drawn(window, label: str = "Count them") -> QToolButton:
+    """The status bar's offer, asserted shown, reading ``label`` and drawn beside the sentence on a grab of the bar."""
     offer = window.statusBar().findChild(QToolButton, "status_offer")
-    assert offer is not None and offer.isVisible() and offer.text() == "Count them", (offer, offer and offer.text())
+    assert offer is not None and offer.isVisible() and offer.text() == label, (offer, offer and offer.text())
     shot, _bar = bar_shot(window)
     left, right = offer.x(), offer.x() + offer.width()
     lit = sum(bright(shot.pixelColor(x, y)) for x in range(max(0, left), min(shot.width(), right)) for y in range(shot.height()))
@@ -167,8 +168,7 @@ def test_a_refusals_fix_and_a_tools_prompt_keep_their_own_rules_while_the_count_
     click(qtbot, canvas, at(canvas, session, 30, 0))  # the second: they do not meet, so the fillet is refused
     settle(qtbot, canvas, 3)
     assert full_status(window).startswith("The lines do not meet: the fillet would touch"), full_status(window)
-    offer = window.statusBar().findChild(QToolButton, "status_offer")
-    assert offer is not None and offer.isVisible() and offer.text() == FIX_LABEL, (offer and offer.isVisible(), offer and offer.text())
+    offer_drawn(window, FIX_LABEL)  # on the bar's pixels (round 3's note: it was judged on the widget's state)
     words = ed.tool_words
     assert words, "the refusal is the tool's own words"
     key(qtbot, window, Qt.Key.Key_Escape)  # Fillet ends: its own words go with it
@@ -191,4 +191,86 @@ def test_a_drag_after_a_count_says_the_sentence_and_no_count_that_no_longer_hold
     drag(qtbot, canvas, at(canvas, session, 20.0, 15.0), at(canvas, session, 24.0, 18.0))
     settle(qtbot, canvas, 3)
     assert ed.report.uncounted == 2 and full_status(window) == SENTENCE, full_status(window)
+    offer_drawn(window)
+
+
+def low_end_of_the_crossing_line(ed) -> float:
+    """The lower end of the line at x -12 (L4, crossing L3), in the sketch's millimetres."""
+    (line,) = [e for e in ed.sketch.entities.values() if e.type == "line" and abs(e.start[0] + 12.0) < 1e-6 and abs(e.end[0] + 12.0) < 1e-6]
+    return min(line.start[1], line.end[1])
+
+
+@pytest.mark.parametrize("then", ["undo", "delete"])
+def test_a_commits_words_cleared_by_the_next_command_never_come_back_before_the_sentence(window, canvas, session, qtbot, monkeypatch, then):
+    """Session PP39's review round 3, blocker 1: the bar's whole text (``said()``) outlived a message Qt cleared, so after
+    Trim's words and Escape, Undo or Delete by key (each clears the bar as it starts and says nothing of its own) brought
+    "Trimmed this line. <sentence>" back, no longer true and kept past the next command (decision 57). By real input with
+    the probe cut short: the bar holds the sentence alone, and "Count them" beside it."""
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    fixed_joined_and_free(session)
+    assert session.execute("sketch.line", {"points": [{"at": [-12.0, -25.0]}, {"at": [-12.0, -15.0]}]}).ok  # crossing L3
+    settle(qtbot, canvas, 3)
+    toolbar_run(qtbot, window, "sketch.trim")
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, -12.0, -23.0))  # the piece of L4 below L3
+    settle(qtbot, canvas, 3)
+    words = ed.message.rstrip()
+    assert words and low_end_of_the_crossing_line(ed) > -21.0 and full_status(window).startswith(words), (full_status(window), ed.message)
+    key(qtbot, window, Qt.Key.Key_Escape)  # Trim ends; what it did stays to be read (decision 57)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and full_status(window).startswith(words), full_status(window)
+    if then == "undo":
+        key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        settle(qtbot, canvas, 3)
+        assert low_end_of_the_crossing_line(ed) == pytest.approx(-25.0), "the trim was not undone"
+    else:
+        click(qtbot, canvas, at(canvas, session, -12.0, -17.0))  # what Trim left of L4
+        (picked,) = ed.selection
+        key(qtbot, window, Qt.Key.Key_Delete)
+        settle(qtbot, canvas, 3)
+        assert picked not in ed.sketch.entities, f"{picked} was not deleted"
+    assert not ed.report.probe_complete, (ed.report.probe_complete, ed.report.status)
+    assert full_status(window) == PARTIAL, full_status(window)
+    offer_drawn(window)
+
+
+def test_a_drag_after_a_count_with_the_colours_cut_short_says_the_sentence_alone(window, canvas, session, qtbot, monkeypatch):
+    """Session PP39's review round 3, major 2: the drag test above passed against round 2's old code too, since a drag's
+    own message is the sentence there and wrote over the joined words. With the probe cut short a drag says nothing of
+    its own, so only a later report's rule is left: counted by a click on the offer, then L3's free end dragged by real
+    input, the bar holds the sentence alone, never the count's label before it, and "Count them" beside it."""
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    fixed_joined_and_free(session)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(offer_drawn(window), Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: full_status(window) == "Sketch1: 2 degrees of freedom", timeout=30000)
+    drag(qtbot, canvas, at(canvas, session, -5.0, -20.0), at(canvas, session, -3.0, -24.0))
+    settle(qtbot, canvas, 3)
+    free_end = ed.sketch.entities["L3"].end
+    assert free_end[1] < -22.0 and not ed.report.probe_complete and not ed.report.counted, (free_end, ed.report.probe_complete, ed.report.counted)
+    assert full_status(window) == PARTIAL, full_status(window)
+    offer_drawn(window)
+
+
+def test_a_tools_prompt_goes_when_it_ends_and_the_sentence_comes_back_with_its_offer(window, canvas, session, qtbot, monkeypatch):
+    """Session PP39's review round 3, major 3 and its note: no test failed without the guard that keeps a tool's prompt
+    out of the sentence's join (the Fillet refusal carries a fix, so the fixes guard alone skipped it), and a tool's
+    prompt took the sentence and the offer away for the rest of that report. With a piece not counted, Sketch Dimension
+    started by its key: its prompt stands alone; Escape ends it, the prompt goes and the sentence is back, "Count them"
+    beside it."""
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == SENTENCE, full_status(window)
+    key(qtbot, window, Qt.Key.Key_D)
+    settle(qtbot, canvas, 3)
+    prompt = ed.tool_words
+    assert ed.tool is not None and prompt and full_status(window) == prompt, (full_status(window), prompt)
+    key(qtbot, window, Qt.Key.Key_Escape)  # the tool ends: its prompt goes
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and full_status(window) == SENTENCE, full_status(window)
     offer_drawn(window)

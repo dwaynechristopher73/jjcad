@@ -901,6 +901,12 @@ class SketchController:
         ended = getattr(bar(), "command_ended", None) if callable(bar) else None
         if words and callable(ended):
             ended(words)
+            said = getattr(bar(), "said", None)
+            if callable(said) and not said():
+                # the tool's words had taken a short report's sentence and offer (item E14); the bar empty again, they
+                # are said again (session PP39's review round 3, its note: else they were gone until the next change)
+                self._count_offered = None
+                self._offer_count()
 
     def _on_editor_event(self, event: str) -> None:
         if self.editor is None:

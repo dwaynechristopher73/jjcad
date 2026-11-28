@@ -124,6 +124,18 @@ class StatusBar(QStatusBar):
     finding 4: at 1366 px the long sketch messages ended "...Delete or change
     one"). A message that fits is shown whole and the tooltip is cleared."""
 
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.messageChanged.connect(self._cleared)
+
+    def _cleared(self, text: str) -> None:
+        """Qt clears a message past ``showMessage`` (``clearMessage`` as a command starts, a message's own timer): the
+        whole text and its tooltip go with it, so nothing reads a message no longer shown (session PP39's review round 3,
+        blocker 1: ``said()`` read a cleared one, and a later report showed it again)."""
+        if not text and not getattr(self, "_showing", False):
+            self._full = ""
+            self.setToolTip("")
+
     def message_room(self) -> int:
         """Pixels available for the message: up to the leftmost permanent widget, less the margins, and less the
         offered fix's button when there is one (it stands right after the sentence)."""
@@ -146,7 +158,11 @@ class StatusBar(QStatusBar):
         self._full, self._timeout = text, timeout
         shown = self.shortened(text) if text and self.isVisible() else text  # before the bar is on screen its width is not real
         self.setToolTip(text if shown != text else "")
-        super().showMessage(shown, timeout)
+        self._showing = True  # the bar's own message, shortened to nothing where it has no room: its whole text kept
+        try:
+            super().showMessage(shown, timeout)
+        finally:
+            self._showing = False
         self._place_offer()
 
     def offer(self, label: str, run: Callable[[], None]) -> None:
@@ -217,7 +233,8 @@ class StatusBar(QStatusBar):
         self._until_command = text
 
     def said(self) -> str:
-        """The message the bar holds in full, or "" (item E14: a later report finds its sentence already said)."""
+        """The message the bar holds in full, or "" once it is cleared (item E14: a later report finds its sentence already
+        said)."""
         return getattr(self, "_full", "")
 
     def command_started(self) -> None:
