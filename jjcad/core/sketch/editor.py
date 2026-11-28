@@ -416,11 +416,13 @@ class SketchEditor:
         found, self._looked = self._looked, None
         return found
 
-    def _trial(self, kind: str, what: str, undone: str, item: str, before: dict[str, Any], judged: bool = True) -> judgement.Trial | None:
+    def _trial(self, kind: str, what: str, undone: str, item: str, before: dict[str, Any], judged: bool = True, also: tuple[str, ...] = ()) -> judgement.Trial | None:
         """Where an add is judged: the trial of ``item`` when its piece is past the bound (``judgement.trial``), else
         None; with ``judged`` False (a dimension made driven from the start, or on a pattern's copy) none is made. While
-        the window looks before the add (``probe``) what is found here is kept for the look, and the add stops after it."""
-        found = judgement.trial(kind, what, undone, self.sketch, item, before, kind != "driving", self.NAMING_BUDGET_S) if judged else None
+        the window looks before the add (``probe``) what is found here is kept for the look, and the add stops after it.
+        A refusal names what already sets a new constraint or dimension; Toggle Driving's and Fix's name none."""
+        naming = kind in ("constraint", "dimension")
+        found = judgement.trial(kind, what, undone, self.sketch, item, before, naming, self.NAMING_BUDGET_S, also) if judged else None
         if self._probing:
             self._looked = found
         return found
@@ -1424,16 +1426,21 @@ class SketchEditor:
         return None
 
     def _toggle_fix(self, item: str) -> bool:
-        if self._probing:  # Fix takes no judgement by the freedoms (9.3): judged at once, the window's look ends here
-            return False
         existing = self.fix_on(item)
         if existing is not None:
+            if self._probing:  # UnFix takes nothing away: judged at once, the window's look ends here
+                return False
             self.sketch.remove_constraint(existing)
             self.message = ""
             return self._committed("UnFix")
         snapshot = self.sketch.to_params()
         constraint = self.sketch.add_constraint("fix", [item])
-        report = solve_sketch(self.sketch)
+        # past the bound its piece is solved with it in the window's worker like every other new constraint (decision
+        # 514, Mr. Hamilton's row 6), or at once by the typed way; Fix takes no judgement by the freedoms (9.3)
+        trial = self._trial("fix", "Fix", "Fix was not added", constraint.id, snapshot)
+        if self._probing:  # the window's look before the add ends here (``probe``)
+            return False
+        report = self._fixed(trial)
         # Fix is allowed to repeat what other constraints already hold (the end of a
         # horizontal line with a fixed start: its y was determined, its x was not), as
         # in Fusion (9.3); only a conflict or a collapse refuses it.
@@ -1448,6 +1455,17 @@ class SketchEditor:
         self.report = self._word(report, [item])
         self.message = ""
         return self._committed("Fix")
+
+    def _fixed(self, trial: judgement.Trial | None) -> SolveReport:
+        """The working copy with its new Fix (or Fixes) solved: past the bound by its trial's answer (``_judged``), the
+        piece taken as the answer solved it, so the solve here moves nothing of it; a refusal's report as the answer
+        gave it; below the bound by the solve alone, as before."""
+        judged = self._judged(trial) if trial is not None else None
+        if judged is not None and judged.report.status in ("failed", "degenerate"):
+            return judged.report
+        if judged is not None:
+            judged.take(self.sketch)
+        return solve_sketch(self.sketch)
 
     def _committed(self, label: str) -> bool:
         """Fix's and UnFix's commit: True when it kept the change; a commit that refused it (the safety net) answers
@@ -1469,20 +1487,23 @@ class SketchEditor:
             return self._fix_items(items)
 
     def _fix_items(self, items: list[str]) -> bool:
-        if self._probing:  # as ``_toggle_fix``
-            return False
         if len(items) == 1:
             return self._toggle_fix(items[0])
         unfixed = [i for i in items if self.fix_on(i) is None]
         if not unfixed:
+            if self._probing:  # as ``_toggle_fix``'s UnFix
+                return False
             for item in items:
                 self.sketch.remove_constraint(self.fix_on(item))
             self.message = ""
             return self._committed("UnFix")
         snapshot = self.sketch.to_params()
-        for item in unfixed:
-            self.sketch.add_constraint("fix", [item])
-        report = solve_sketch(self.sketch)
+        added = [self.sketch.add_constraint("fix", [item]).id for item in unfixed]
+        # as ``_toggle_fix``: every piece past the bound that takes one of the Fixes in one trial
+        trial = self._trial("fix", "Fix", "Fix was not added", added[0], snapshot, also=tuple(added[1:]))
+        if self._probing:  # the window's look before the add ends here (``probe``)
+            return False
+        report = self._fixed(trial)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))

@@ -495,6 +495,45 @@ def test_a_cancel_clicked_as_the_answer_comes_is_still_a_cancel(window, canvas, 
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+def test_fix_on_a_line_past_the_bound_is_checked_in_a_worker_and_added(window, canvas, session, qtbot, monkeypatch):
+    """Mr. Hamilton's row 6 (S219 (2)), decision 514: Fix on a piece past the bound is judged in the worker like every
+    other new constraint (decision 481 names no exception; architecture rule 12); Fix takes no judgement by the
+    freedoms (9.3), so its worker solves the piece with it and only a conflict or a collapse refuses it. The Fix tool's
+    pick on L1: the bar says it is checked with Cancel beside it, nothing of the piece is solved on this thread, and
+    once the answer comes L1 is fixed and drawn green. Before: added at once, its piece solved on the window's thread."""
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+    from tests.ui.sketch.test_chunk6b_fixed_point import is_fixed_green
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+
+    def counted(self, *args, **kwargs):
+        solved.append(len(self._order))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", counted)
+    params = ed.sketch.to_params()
+    toolbar_run(qtbot, window, "sketch.constraint.fix")
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, -35.0, -29.0))  # L1's middle
+    assert job.kind == "sketch.judge" and full_status(window).startswith("Checking Fix against a piece of 4 curves"), (job.kind, full_status(window))
+    cancel_drawn(window, qtbot)
+    assert not solved, f"the piece was solved on the window's thread when Fix was picked: {solved}"
+    assert ed.sketch.to_params() == params, "Fix changed the sketch before its check's answer"
+    answer_held(job)
+    solved.clear()
+    qtbot.waitUntil(lambda: any(c.type == "fix" and c.refs == ["L1"] for c in ed.sketch.constraints.values()), timeout=3000)
+    assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, at(canvas, session, -10.0, -45.0))  # the pointer off L1: drawn in its own colour, not the hover's
+    settle(qtbot, canvas, 3)
+    line = ed.sketch.entities["L1"]
+    green = drawn_share(window, canvas, session, qtbot, (line.start[0] + 2.0, line.start[1] + 0.2), (line.end[0] - 2.0, line.end[1] - 0.2), is_fixed_green)
+    assert green >= 0.75, f"L1 is not drawn fixed after the check ({green:.2f} of its samples in the fixed green)"
+
+
 @pytest.fixture
 def smooth_tangent(manager):
     """An add-on's Tangent that takes a spline too (API 1.7: its constraint, tool and command, on the Constraints

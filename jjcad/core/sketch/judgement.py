@@ -36,24 +36,35 @@ NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; p
 class Trial:
     """A new item past the bound, to be judged by its piece's own count: the job's values and the words around it."""
 
-    kind: str  # "constraint", "dimension" or "driving" (Toggle Driving)
+    kind: str  # "constraint", "dimension", "driving" (Toggle Driving) or "fix" (Fix, judged by its solve alone)
     what: str  # what is checked, in the status bar's words: "Horizontal", "the dimension d3", "Toggle Driving on d3"
     undone: str  # what did not happen when the check does not end with it: "Horizontal was not added"
-    params: dict[str, Any]  # the job's: the piece with the item ("with"), without it ("without"), "item", "naming", "budget"
+    # the job's: the piece with the item ("with"), without it ("without", None for a Fix), "item", "counted", "naming",
+    # "budget"
+    params: dict[str, Any]
     curves: int  # the piece's curves
 
 
-def trial(kind: str, what: str, undone: str, sketch: Sketch, item: str, before: dict[str, Any], naming: bool, budget: float = NAMING_BUDGET_S) -> Trial | None:
+def trial(
+    kind: str, what: str, undone: str, sketch: Sketch, item: str, before: dict[str, Any], naming: bool, budget: float = NAMING_BUDGET_S, also: tuple[str, ...] = ()
+) -> Trial | None:
     """The trial of ``item`` (a constraint or a dimension of ``sketch``, the working copy with it) when the piece that
     holds it is past the bound, else None: judged at once by the sketch's report, as before. ``before`` is the working
     copy's params without it (for Toggle Driving, the dimension still driven); ``naming``: a refusal names what already
-    sets it. Both sides are cut to the piece: the pieces share no equation (decision 104)."""
-    entities = piece_past_bound(sketch, item)
-    if entities is None:
+    sets it. Both sides are cut to the piece: the pieces share no equation (decision 104). A Fix (``kind`` "fix") takes
+    no judgement by the freedoms (reference 9.3: only a conflict or a collapse refuses it), so its trial is the piece
+    solved with it, counted on neither side (``counted`` False; decision 514, Mr. Hamilton's row 6); ``also``, the other
+    Fixes of one Fix on several items, whose pieces past the bound join the cut."""
+    found = [entities for entities in (piece_past_bound(sketch, i) for i in (item, *also)) if entities is not None]
+    if not found:
         return None
-    keep = set(entities)
-    params = {"with": cut(sketch.to_params(), keep), "without": cut(before, keep), "item": item, "naming": naming, "budget": float(budget)}
-    return Trial(kind, what, undone, params, len(entities))
+    keep = set().union(*found)
+    counted = kind != "fix"
+    params = {
+        "with": cut(sketch.to_params(), keep), "without": cut(before, keep) if counted else None, "item": item, "counted": counted,
+        "naming": naming, "budget": float(budget),
+    }  # fmt: skip
+    return Trial(kind, what, undone, params, len(keep))
 
 
 def cut(params: dict[str, Any], entities: set[str]) -> dict[str, Any]:
@@ -77,21 +88,27 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
     where it adds nothing (its freedoms do not fall, or the solver names it redundant) and ``naming`` asks, what already
     sets it, while the budget lasts. The ``sketch.judge`` job's worker (``core.jobs``: ``report(fraction, message)`` its
     progress) and the typed way's call at once. The answer is JSON: the solve's status and what it names, the two counts,
-    the names, and the piece's entities as solved (only when the solve is ok)."""
+    the names, and the piece's entities as solved (only when the solve is ok). A solve that fails refuses the item on its
+    own, so the piece without it is not counted (Mr. Hamilton's row 8: a count never read), ``dof_without`` then the
+    solve's; a Fix's trial (``counted`` False) is the solve alone, a failed one diagnosed to name what it conflicts with,
+    as at a commit past the bound."""
     tell = report or _quiet
     start = time.perf_counter()
     item = str(params["item"])
     budget = float(params.get("budget", NAMING_BUDGET_S))
-    tell(0.0, "Counting the piece's degrees of freedom with it")
+    counted = bool(params.get("counted", True))
+    tell(0.0, "Counting the piece's degrees of freedom with it" if counted else "Solving the piece with it")
     solved = Sketch.from_params(params["with"])
-    found = solve_sketch(solved, probe=False, count_all=True)
-    tell(0.5, "Counting them without it")
-    without = solve_sketch(Sketch.from_params(params["without"]), write=False, probe=False, count_all=True)
+    found = solve_sketch(solved, probe=False, count_all=counted)
+    dof_without = found.dof
+    if counted and found.ok:
+        tell(0.5, "Counting them without it")
+        dof_without = solve_sketch(Sketch.from_params(params["without"]), write=False, probe=False, count_all=True).dof
     named: list[str] = []
-    if params.get("naming") and found.ok and (found.dof >= without.dof or item in found.redundant) and time.perf_counter() - start <= budget:
+    if params.get("naming") and counted and found.ok and (found.dof >= dof_without or item in found.redundant) and time.perf_counter() - start <= budget:
         named = already_setting(solved, item, budget)
     return {
-        "status": found.status, "dof": found.dof, "dof_without": without.dof, "conflicting": list(found.conflicting),
+        "status": found.status, "dof": found.dof, "dof_without": dof_without, "conflicting": list(found.conflicting),
         "redundant": list(found.redundant), "partially_redundant": list(found.partially_redundant), "degenerate": list(found.degenerate),
         "closed": list(found.closed), "reach": str(found.reach), "named": named,
         "entities": [entity.to_dict() for entity in solved.entities.values()] if found.ok else [],

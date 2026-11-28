@@ -270,6 +270,97 @@ def test_the_judge_job_answers_in_a_worker_as_it_answers_at_once(make_session):
     assert abs(line["start"][0] - line["end"][0]) < 1e-9, line
 
 
+def look(session, command_id: str, params: dict):
+    """The window's look before an add (``SketchEditor.probe``), made as ``judging.run_judged`` makes it."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+
+    spec = session.registry.command(command_id)
+    values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+    return session.active_sketch.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+
+
+def adds(session, ids) -> dict[str, tuple[str, dict]]:
+    """Each add the window looks before, on the outline: a new constraint, a new dimension, Toggle Driving (on a
+    dimension placed driven first) and Fix."""
+    made = session.execute("sketch.dimension", {"type": "distance", "refs": [f"{ids[2]}.start", f"{ids[2]}.end"], "driven": True})
+    assert made.ok, made.error
+    return {
+        "constraint": ("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]}),
+        "dimension": ("sketch.dimension", {"type": "distance", "refs": [f"{ids[0]}.start", f"{ids[0]}.end"]}),
+        "driving": ("sketch.toggle_driven", {"dimension": made.value["dimension"]}),
+        "fix": ("sketch.constraint.fix", {"refs": [ids[0]]}),
+        "fixes": ("sketch.constraint.fix", {"refs": [ids[0], ids[2]]}),  # Fix on several items, one commit
+    }
+
+
+@pytest.mark.parametrize("add", ["constraint", "dimension", "driving", "fix", "fixes"])
+def test_the_look_finds_the_trial_past_the_bound_and_keeps_nothing(make_session, add):
+    """Mr. Hamilton's row 3 (S219 (2)), decision 514: the look (``probe``) runs the add's own execute on a copy of the
+    working copy and stops where it would be judged: past the bound it gives the trial (its kind, the piece's 40
+    curves, the new item with the piece cut with it and without it), and the working copy, its report and words, the
+    d-number counter, the design and its undo steps are as they were, nothing told to the window; below the bound it
+    gives none. Fix's trial (row 6) is solved with it, its freedoms not counted (``counted`` False)."""
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = session.active_sketch
+    kind = "fix" if add.startswith("fix") else add
+    command_id, params = adds(session, ids)[add]
+    told: list[str] = []
+    editor.subscribe(told.append)
+    held = (editor.sketch.to_params(), editor.report, editor.message, editor.tool_words, session.document.dimension_counter, session.undo.depth)
+    feature = dict(session.document.features[-1].params)
+    trial = look(session, command_id, params)
+    assert trial is not None and trial.kind == kind and trial.curves == 40, trial
+    assert trial.params["item"] in {i["id"] for i in (*trial.params["with"]["constraints"], *trial.params["with"].get("dimensions", []))}, trial.params["item"]
+    assert trial.params["counted"] is (kind != "fix") and (trial.params["without"] is None) is (kind == "fix"), (trial.params["counted"], trial.params["without"] is None)
+    after = (editor.sketch.to_params(), editor.report, editor.message, editor.tool_words, session.document.dimension_counter, session.undo.depth)
+    assert after == held and session.document.features[-1].params == feature and not told, (told, after == held)
+    below = make_session(OUT_OF_REACH)
+    ids = free_outline(below)
+    command_id, params = adds(below, ids)[add]
+    assert look(below, command_id, params) is None
+
+
+@pytest.mark.parametrize("kind", ["constraint", "fix"])
+def test_a_matching_answer_is_taken_and_the_piece_never_judged_here(make_session, monkeypatch, kind):
+    """Mr. Hamilton's row 3 (S219 (2)), decision 514: the window hands the add the answer its worker gave for the trial
+    the look found (``SketchEditor.judged``): the add takes it, says what the typed way's own judgement says, word for
+    word, and judges nothing on this thread."""
+    from jjcad.core.sketch import judgement
+
+    at_once = make_session(BOUND)
+    command_id, params = adds(at_once, free_outline(at_once))[kind]
+    expected = said(at_once.execute(command_id, params))
+    session = make_session(BOUND)
+    command_id, params = adds(session, free_outline(session))[kind]
+    trial = look(session, command_id, params)
+    answer = judgement.judge(trial.params)
+    counted: list[str] = []
+    monkeypatch.setattr(judgement, "judge", lambda given, report=None: counted.append(str(given["item"])) or {})
+    session.active_sketch.judged = (trial.params, answer)
+    assert said(session.execute(command_id, params)) == expected and expected[0], expected
+    assert not counted, f"the piece was judged on this thread with an answer given: {counted}"
+
+
+def test_a_failed_solve_is_answered_without_counting_the_piece_without_it(make_session, monkeypatch):
+    """Mr. Hamilton's row 8 (S219 (3)): a trial whose piece does not solve with the new item is refused on that solve
+    alone, so the judge answers without counting the piece without it (a count never read)."""
+    from jjcad.core.sketch import judgement
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    for line in (ids[0], ids[2]):
+        assert session.execute("sketch.constraint.horizontal_vertical", {"refs": [line]}).ok
+    trial = look(session, "sketch.constraint.perpendicular", {"refs": [ids[0], ids[2]]})
+    real = judgement.solve_sketch
+    sides: list[bool] = []
+    monkeypatch.setattr(judgement, "solve_sketch", lambda sketch, **kw: sides.append(kw.get("write", True)) or real(sketch, **kw))
+    answer = judgement.judge(trial.params)
+    assert answer["status"] in ("failed", "degenerate") and (answer["conflicting"] or answer["degenerate"]), answer
+    assert sides == [True], f"the piece was solved or counted {len(sides)} times: {sides}"
+
+
 def test_a_dimension_given_an_answer_for_another_trial_is_refused_in_its_own_code(make_session, monkeypatch):
     """The review's round 2, major 3 (b): the dimension's refusal of an answer the window gave for another trial keeps
     its code (``sketch.edit.unsolved``), as the constraint's does, never the values' ``command.params.invalid``."""
