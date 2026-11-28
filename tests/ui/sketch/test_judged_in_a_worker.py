@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
@@ -382,4 +384,112 @@ def test_the_bar_shows_the_checks_progress_and_a_check_that_did_not_finish(windo
     words = "Horizontal was not added: its check did not finish. The sketch.judge job stopped: its worker crashed with status 0xC0000005. JJ CAD itself was not affected."
     assert full_status(window) == words, full_status(window)
     assert ed.sketch.to_params() == params
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_text_dragged_as_toggle_driving_starts_goes_back_and_the_toggle_commits_alone(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 2, major 1: a dimension's text dragged with the button still down when Toggle Driving starts
+    was left moved in the working copy, so the toggle committed a text place no line of the record holds. Past the
+    bound, the check answered: the design holds the toggle alone, the text where it was."""
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    made = driven_on_l2(session)
+    settle(qtbot, canvas, 3)
+    offset = tuple(ed.sketch.dimensions[made].text_offset)
+    job = held_job(monkeypatch, session)
+    box = painter(window).dimension_boxes[made]
+    centre = QPoint(round(box.center().x()), round(box.center().y()))
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)
+    for dy in (10, 20, 30):
+        move_to(canvas, centre + QPoint(0, dy), buttons=LEFT)
+    assert tuple(ed.sketch.dimensions[made].text_offset) != offset, "the text did not move"
+    ed.set_selection([made])
+    session.invoke("sketch.toggle_driven")
+    qtbot.mouseRelease(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre + QPoint(0, 30))
+    assert job.kind == "sketch.judge", full_status(window)
+    answer_held(job)
+    qtbot.waitUntil(lambda: not ed.sketch.dimensions[made].driven, timeout=3000)
+    (kept,) = [d for d in session.document.features[-1].params["dimensions"] if d["id"] == made]
+    assert tuple(kept.get("text_offset") or ()) == offset, (kept.get("text_offset"), offset)
+
+
+def held_dimension(qtbot, window, canvas, session):
+    """The Dimension tool by its key, L2 picked and the dimension placed right of it, its check held."""
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -24.0, -20.0))  # L2's middle
+    off = at(canvas, session, -15.0, -19.0)
+    move_to(canvas, off)
+    settle(qtbot, canvas)
+    click(qtbot, canvas, off)
+
+
+@pytest.mark.parametrize("add", ["dimension", "toggle driving"])
+def test_a_dimensions_answer_solves_nothing_of_the_piece_on_the_windows_thread(window, canvas, session, qtbot, monkeypatch, add):
+    """The review's round 2, major 2: a dimension, or one made driving, holds at its measured value where the piece
+    stands, so once its answer is in nothing of the piece is solved on the window's thread, the commit's solve
+    included (16 s at 2,000 segments otherwise)."""
+    from jjcad.core.sketch.judgement import judge
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    monkeypatch.setattr(ctl, "DIALOG_ANSWER", lambda: False)
+    made = driven_on_l2(session) if add == "toggle driving" else ""
+    settle(qtbot, canvas, 3)
+    job = held_job(monkeypatch, session)
+    if made:
+        toggle_from_its_menu(qtbot, window, canvas, made)
+    else:
+        held_dimension(qtbot, window, canvas, session)
+    assert job.kind == "sketch.judge", full_status(window)
+    answer = judge(job.params)
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+
+    def counted(self, *args, **kwargs):
+        solved.append(len(self._order))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", counted)
+    job.result, job.state, job.done = answer, "done", True
+    qtbot.waitUntil(lambda: (not ed.sketch.dimensions[made].driven) if made else bool(ed.sketch.dimensions), timeout=3000)
+    settle(qtbot, canvas, 3)
+    assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_pick_made_while_a_dimension_is_checked_is_kept_when_the_answer_comes(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 2, major 3 (a): the Dimension tool waits for its next pick while the placed one is checked; a
+    pick made meanwhile (L1) stands once the answer comes, and the value box does not open over the person's next
+    dimension."""
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    held_dimension(qtbot, window, canvas, session)
+    assert job.kind == "sketch.judge", full_status(window)
+    click(qtbot, canvas, at(canvas, session, -35.0, -29.0))  # L1's middle: the next dimension's first pick
+    assert ed.tool.picks == ["L1"], ed.tool.picks
+    answer_held(job)
+    qtbot.waitUntil(lambda: bool(ed.sketch.dimensions), timeout=3000)
+    settle(qtbot, canvas)
+    assert ed.tool.picks == ["L1"] and not ctl.controller(session).dimension_box.is_open, (ed.tool.picks, ctl.controller(session).dimension_box.is_open)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_cancel_clicked_as_the_answer_comes_is_still_a_cancel(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 2, major 3 (c): Cancel clicked, and the worker's answer in before the poll's next tick (a job
+    that has ended ignores its cancel): nothing is added, and the bar says it was cancelled."""
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    params = ed.sketch.to_params()
+    horizontal_on_l1(qtbot, window, canvas, session)
+    from jjcad.core.sketch.judgement import judge
+
+    answer = judge(job.params)
+    check = ctl.controller(session).judging
+    check.cancel()
+    job.result, job.state, job.done = answer, "done", True  # the answer was in first: the job ended done
+    check.poll()
+    assert ed.sketch.to_params() == params and full_status(window) == "Horizontal was not added: its check was cancelled, so the sketch is as it was.", (
+        full_status(window)
+    )
     key(qtbot, window, Qt.Key.Key_Escape)

@@ -268,3 +268,19 @@ def test_the_judge_job_answers_in_a_worker_as_it_answers_at_once(make_session):
     assert job.result["status"] == "ok" and job.result["dof"] == job.result["dof_without"] - 1, job.result
     (line,) = [e for e in job.result["entities"] if e["id"] == ids[0]]
     assert abs(line["start"][0] - line["end"][0]) < 1e-9, line
+
+
+def test_a_dimension_given_an_answer_for_another_trial_is_refused_in_its_own_code(make_session, monkeypatch):
+    """The review's round 2, major 3 (b): the dimension's refusal of an answer the window gave for another trial keeps
+    its code (``sketch.edit.unsolved``), as the constraint's does, never the values' ``command.params.invalid``."""
+    from jjcad.core.sketch import judgement
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = session.active_sketch
+    params = editor.sketch.to_params()
+    monkeypatch.setattr(judgement, "judge", lambda given, report=None: {})
+    editor.judged = ({"with": {}, "without": {}, "item": "d999"}, {})
+    result = session.execute("sketch.dimension", {"type": "distance", "refs": [f"{ids[2]}.start", f"{ids[2]}.end"]})
+    assert not result.ok and result.error.code == "sketch.edit.unsolved" and "changed while it was checked" in result.error.message, result
+    assert editor.sketch.to_params() == params

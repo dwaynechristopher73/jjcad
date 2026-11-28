@@ -476,6 +476,14 @@ class SketchSelect:
         self.press_pos = None
         self.editor.set_hover(None)
 
+    def drop_text_drag(self) -> None:
+        """A dimension's text dragged with the button still down when an add starts (item E14, decision 481; the review's
+        round 2, major 1): it goes back and the drag ends, as ``stop`` ends it, so the add commits nothing of it."""
+        if self.text_dragging:
+            self.text_dragging = False
+            self.press_pos = None
+            self.editor.revert()
+
 
 class SketchController:
     def __init__(self, session) -> None:

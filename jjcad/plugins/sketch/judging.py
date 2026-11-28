@@ -10,8 +10,9 @@ before. Past it a ``sketch.judge`` job counts the piece in a worker (the Job cla
 while the status bar says what is checked, with its progress and Cancel beside it; the view still moves and redraws,
 and the design takes no other edit (``Session.held``: every other edit and Undo or Redo is refused in one sentence).
 When the answer comes, the collector's own run goes with it (``SketchEditor.judged``): the constraint or dimension is
-kept, made driven or refused by the same rule and in the same sentence as below the bound, and the piece is taken as
-the worker solved it, so nothing of it is solved on the window's thread. Cancel leaves the sketch as it was before the
+kept, made driven or refused by the same rule and in the same sentence as below the bound; a constraint's piece is taken
+as the worker solved it, and a dimension (or one made driving) holds at its measured value where the piece stands, so
+nothing of the piece is solved on the window's thread. Cancel leaves the sketch as it was before the
 add, and the bar says so in one sentence.
 
 What Fusion shows while it judges a new constraint on a very large sketch is not settled by an Autodesk source
@@ -64,12 +65,13 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
         return False
     spec = session.registry.command(command_id)
     values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
-    if not spec.availability(session, values)[0]:  # it does not apply: the run refuses it in its own words, with no check
-        go()
-        return True
-    # a drag held while the add starts is dropped first, as the add's own execute drops it (``_working_copy_way_back``):
-    # the look then leaves the drag as the run will find it, and changes nothing a run would not
+    # a drag held while the add starts is dropped first, as the add's own execute drops it (``_working_copy_way_back``),
+    # and a dimension's text being dragged goes back: the look then leaves the working copy as the run will find it, and
+    # the add commits no motion its line in the record does not hold
     editor.cancel_drag()
+    drop_text = getattr(getattr(session.view, "interaction", None), "drop_text_drag", None)
+    if callable(drop_text):
+        drop_text()
     trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
     if trial is None:
         go()
