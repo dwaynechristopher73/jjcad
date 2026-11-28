@@ -75,7 +75,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 146 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 379 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 2161 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 2159 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 770 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/grid.py` | 105 | The sketch grid's spacing and its snap step (reference 2.2; chunk 6b item N20, backlog P14; no Qt). |
@@ -147,9 +147,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/__init__.py` | 1005 | Built-in sketch plugin (Phase 2). Chunk 1: the ``Sketch`` feature with regeneration, profiles and stable edge names; Create Sketch with the plane pick; the contextual Sketch tab with Line (L), 2-Point Rectangle (R), Center Diameter Circle (C) and Finish Sketch; Edit Sketch; the marking menu's sketch wedges; the overlay painter. Chunk 2: the constraint tools, the palette options. Chunk 3: the dimension types (API 1.8), Sketch Dimension (D) with its right-click overrides, Toggle Driven / Driving. Registered through the public API like any add-on (rule 2). |
 | `jjcad/plugins/sketch/arc_tools.py` | 577 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/comb_dialog.py` | 155 | Setup Curvature Display (Phase 2 chunk 6b item N17, backlog P3; reference 5.8; Confirm row U99). |
-| `jjcad/plugins/sketch/constraint_ops.py` | 381 | The sketch's constraints and dimensions as typed operations (Phase 2.5 item E5c; API 1.28). |
+| `jjcad/plugins/sketch/constraint_ops.py` | 383 | The sketch's constraints and dimensions as typed operations (Phase 2.5 item E5c; API 1.28). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 156 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 967 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/controller.py` | 972 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
 | `jjcad/plugins/sketch/create_ops.py` | 302 | The sketch's create tools as typed operations (Phase 2.5 item E5b; API 1.27). |
 | `jjcad/plugins/sketch/dimension_box.py` | 204 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 414 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
@@ -163,7 +163,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/insert_display.py` | 148 | What Insert DXF and Insert SVG show on the canvas before OK (chunk 6b item F22, decision 283, Confirm row U108). |
 | `jjcad/plugins/sketch/insert_svg_tools.py` | 676 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
 | `jjcad/plugins/sketch/insert_tools.py` | 663 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
-| `jjcad/plugins/sketch/judging.py` | 160 | The window's new constraint, new dimension and Toggle Driving on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28). |
+| `jjcad/plugins/sketch/judging.py` | 172 | The window's new constraint, new dimension and Toggle Driving on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28). |
 | `jjcad/plugins/sketch/mirror_tools.py` | 415 | Mirror (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.2, 14.13; U36, U37; departures 40 and 42). |
 | `jjcad/plugins/sketch/modify_ops.py` | 600 | The sketch's modify tools as typed operations (Phase 2.5 item E5d; API 1.29). |
 | `jjcad/plugins/sketch/modify_tools.py` | 453 | The Modify panel's Fillet (chunk 5 item 4; reference 6.1, 14.2; U19, U35), Trim (T), Extend and Break (Phase 2 chunk 5 item 3; reference 6.2 to 6.4, 14.15; API 1.6 sketch tools). |
@@ -219,7 +219,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-188 modules, 62219 lines.
+188 modules, 62236 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

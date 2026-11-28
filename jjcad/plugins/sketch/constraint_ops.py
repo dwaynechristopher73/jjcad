@@ -273,7 +273,9 @@ def execute_dimension(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, 
             kind, refs, quadrant=quadrant, text_offset=offset, driven=driven, diametral=diametral,
             confirm_driven=refuse if params["over_constrained"] == "refuse" else None,
         )  # fmt: skip
-    except SketchError as exc:  # nothing between the picks to measure
+    except SketchError as exc:  # nothing between the picks to measure; a refusal with its own code keeps it (item E14)
+        if vars(exc).get("code"):  # given at its raise (``coded``), not the class's general one
+            raise
         raise coded(exc, "command.params.invalid", params=("refs",)) from None
     if dimension is None:
         if asked:

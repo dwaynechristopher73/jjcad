@@ -351,7 +351,7 @@ class DimensionTool(SketchTool):
         dimension, words = self._make(params)
         if words and dimension is None:
             self.say(words) if here else self.tell(words)  # a refusal; a dimension made driven says so through the editor, and that stays
-        if not here:
+        if not here or (later and self.picks):  # ended meanwhile, or a pick for the next one made while it was checked: kept
             return
         self._reset()
         if not words:

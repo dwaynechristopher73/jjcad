@@ -15,7 +15,22 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch import solve as solve_module
 from jjcad.plugins.sketch import controller as ctl
-from tests.ui.sketch.conftest import at, click, full_status, grab_canvas, is_sketch_blue, key, move_to, settle, start_sketch_on_xy, toolbar_run, typed
+from tests.ui.sketch.conftest import (
+    LEFT,
+    at,
+    click,
+    drag,
+    full_status,
+    grab_canvas,
+    is_sketch_blue,
+    key,
+    move_to,
+    pixel,
+    settle,
+    start_sketch_on_xy,
+    toolbar_run,
+    typed,
+)
 from tests.ui.sketch.test_chunk6b_empty_home import wheel
 from tests.ui.sketch.test_count_freedoms import drawn_share, offer_drawn
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, right_click
@@ -73,6 +88,47 @@ def cancel_drawn(window, qtbot):
     return offer_drawn(window, "Cancel")
 
 
+def driven_on_l2(session) -> str:
+    """A driven distance dimension on L2, its text right of the line: its id."""
+    return typed(session, "sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"], "driven": True, "text": [-15.0, -19.0]})["dimension"]
+
+
+def toggle_from_its_menu(qtbot, window, canvas, dimension: str) -> None:
+    """Toggle Driving from the dimension's right-click menu, its text right-clicked."""
+    box = painter(window).dimension_boxes[dimension]
+    menu = right_click(qtbot, canvas, window, QPoint(round(box.center().x()), round(box.center().y())))
+    choose(qtbot, canvas, menu, "sketch.toggle_driven")
+
+
+def is_text_light(rgb) -> bool:
+    """``theme.SKETCH_DIMENSION_TEXT`` (216, 216, 216) on the dark canvas: light and neutral."""
+    return min(rgb) >= 170 and max(rgb) - min(rgb) <= 30
+
+
+def text_width(window, canvas, qtbot, dimension: str) -> int:
+    """How wide the dimension's text is drawn on a canvas grab: the span of its light pixels inside its text box (0
+    when none is drawn), polled for up to a second for a repaint."""
+    width = 0
+    for _ in range(11):
+        box = painter(window).dimension_boxes.get(dimension)
+        image, ratio = grab_canvas(window, canvas)
+        xs = (
+            [
+                x
+                for x in range(int(box.left()), int(box.right()) + 1)
+                for y in range(int(box.top()), int(box.bottom()) + 1)
+                if is_text_light(pixel(image, ratio, QPoint(x, y)))
+            ]
+            if box is not None
+            else []
+        )
+        width = max(xs) - min(xs) + 1 if xs else 0
+        if width:
+            break
+        qtbot.wait(100)
+    return width
+
+
 def horizontal_on_l1(qtbot, window, canvas, session) -> None:
     """The Horizontal/Vertical tool from the toolbar, then a click on L1's middle."""
     toolbar_run(qtbot, window, "sketch.constraint.horizontal_vertical")
@@ -91,6 +147,7 @@ def test_horizontal_picked_on_a_line_past_the_bound_is_checked_in_a_worker_and_a
     (added,) = set(ed.sketch.constraints) - before
     line = ed.sketch.entities["L1"]
     assert ed.sketch.constraints[added].type == "horizontal" and abs(line.start[1] - line.end[1]) < 1e-6, (ed.sketch.constraints[added], line)
+    move_to(canvas, at(canvas, session, 10.0, -45.0))  # the pointer off L1: drawn in its own colour, not the hover's
     settle(qtbot, canvas, 3)
     y = line.start[1]
     level = drawn_share(window, canvas, session, qtbot, (line.start[0] + 2.0, y), (line.end[0] - 2.0, y), is_sketch_blue)
@@ -117,23 +174,33 @@ def test_a_dimension_placed_past_the_bound_is_checked_in_a_worker_and_driving(wi
     assert not asked, "the window asked whether to create the dimension driven"
     (dimension,) = ed.sketch.dimensions.values()
     assert dimension.refs == ["L2.start", "L2.end"] and not dimension.driven, dimension
+    key(qtbot, window, Qt.Key.Key_Escape)  # the value box opened over its text on placement: closed, the text read alone
+    move_to(canvas, at(canvas, session, -10.0, -45.0))
     settle(qtbot, canvas, 3)
-    assert "d1" in painter(window).dimension_boxes, "the dimension is not drawn"
+    assert not ctl.controller(session).dimension_box.is_open
+    drawn = text_width(window, canvas, qtbot, "d1")
+    assert drawn >= 6, f"the dimension's text is not drawn ({drawn} px of text in its box)"
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
 def test_toggle_driving_past_the_bound_is_checked_in_a_worker_and_allowed(window, canvas, session, qtbot, monkeypatch):
     """A driven dimension on L2, Toggle Driving from its right-click menu. Before: refused as over-constraining."""
     ed = opened(qtbot, window, canvas, session, monkeypatch)
-    made = typed(session, "sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"], "driven": True, "text": [-15.0, -19.0]})
+    made = driven_on_l2(session)
     settle(qtbot, canvas, 3)
-    box = painter(window).dimension_boxes[made["dimension"]]
-    menu = right_click(qtbot, canvas, window, QPoint(round(box.center().x()), round(box.center().y())))
-    choose(qtbot, canvas, menu, "sketch.toggle_driven")
+    driven_width = text_width(window, canvas, qtbot, made)
+    toggle_from_its_menu(qtbot, window, canvas, made)
     assert full_status(window).startswith("Toggle Driving on d1: checking it against a piece of 4 curves"), full_status(window)
     offer_drawn(window, "Cancel")
-    qtbot.waitUntil(lambda: not ed.sketch.dimensions[made["dimension"]].driven or "cannot be made driving" in full_status(window), timeout=90000)
-    assert not ed.sketch.dimensions[made["dimension"]].driven, full_status(window)
+    qtbot.waitUntil(lambda: not ed.sketch.dimensions[made].driven or "cannot be made driving" in full_status(window), timeout=90000)
+    assert not ed.sketch.dimensions[made].driven, full_status(window)
+    key(qtbot, window, Qt.Key.Key_Escape)  # the right-click selected it: drawn in its own colour once let go
+    settle(qtbot, canvas, 3)
+    driving_width = text_width(window, canvas, qtbot, made)
+    # on the canvas: its parentheses gone, so its text is drawn narrower than the driven one's
+    assert 6 <= driving_width <= driven_width - 4, (
+        f"the dimension's text is not drawn without its parentheses ({driven_width} px driven, {driving_width} px now)"
+    )
 
 
 def test_cancel_leaves_the_sketch_as_it_was_and_says_so(window, canvas, session, qtbot, monkeypatch):
@@ -170,12 +237,16 @@ def test_the_window_answers_input_while_the_check_runs_and_the_sketch_takes_no_o
     params = ed.sketch.to_params()
     horizontal_on_l1(qtbot, window, canvas, session)
     assert full_status(window).startswith(CHECKING), full_status(window)
-    shot, _ratio = grab_canvas(window, canvas)
+    before = at(canvas, session, -45.0, -30.0), at(canvas, session, -25.0, -28.0)  # L1's ends on the screen
     wheel(canvas, qtbot, at(canvas, session, -35.0, -21.0), 2)
     settle(qtbot, canvas, 3)
-    after, _ratio = grab_canvas(window, canvas)
-    moved = sum(1 for y in range(0, shot.height(), 4) for x in range(0, shot.width(), 4) if shot.pixelColor(x, y) != after.pixelColor(x, y))
-    assert moved >= 200, f"the view did not redraw zoomed while the check ran ({moved} sampled pixels changed)"
+    after = at(canvas, session, -45.0, -30.0), at(canvas, session, -25.0, -28.0)
+    assert (after[1] - after[0]).manhattanLength() > (before[1] - before[0]).manhattanLength() + 10, (before, after)  # zoomed in
+    move_to(canvas, at(canvas, session, -10.0, -45.0))  # the pointer off L1: drawn in its own colour, not the hover's
+    settle(qtbot, canvas, 3)
+    # the view redrew while the check ran: L1 is drawn where the zoomed view puts it
+    zoomed = drawn_share(window, canvas, session, qtbot, (-43.0, -29.8), (-27.0, -28.2), is_sketch_blue)
+    assert zoomed >= 0.75, f"L1 is not drawn where the zoomed view puts it ({zoomed:.2f} of its samples in the sketch blue)"
     key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     settle(qtbot, canvas)
     assert full_status(window).startswith(HELD), full_status(window)
@@ -192,4 +263,123 @@ def test_the_window_answers_input_while_the_check_runs_and_the_sketch_takes_no_o
     job.result, job.state, job.done = answer, "done", True
     qtbot.waitUntil(lambda: any(c.type == "horizontal" for c in ed.sketch.constraints.values()), timeout=3000)
     assert not diagnosed, f"a piece was diagnosed on the window's thread when the check's answer was taken: {diagnosed}"
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def answer_held(job, monkeypatch=None):
+    """The held job's answer, made here by the test (the same function the worker runs), then the job ended done."""
+    from jjcad.core.sketch.judgement import judge
+
+    answer = judge(job.params)
+    job.result, job.state, job.done = answer, "done", True
+
+
+def test_while_a_check_runs_a_drag_is_refused_and_the_answer_is_still_taken(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 1, blocker 1: drags were not held. Toggle Driving checked (no tool runs, so the canvas is the
+    selection's): a drag of L3 and a drag of the dimension's text, by QTest input, each refused in the held sentence;
+    L3 is still drawn where it was, the sketch is as it was, and the answer is then taken (d1 driving), never refused as
+    a sketch that changed while it was checked."""
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    made = driven_on_l2(session)
+    settle(qtbot, canvas, 3)
+    job = held_job(monkeypatch, session)
+    toggle_from_its_menu(qtbot, window, canvas, made)
+    assert job.kind == "sketch.judge", full_status(window)
+    params = ed.sketch.to_params()
+    drag(qtbot, canvas, at(canvas, session, -33.5, -13.0), at(canvas, session, -33.5, -4.0))  # L3's middle, up
+    assert full_status(window).startswith("Wait for the check of Toggle Driving on d1"), full_status(window)
+    assert ed.drag is None and ed.sketch.to_params() == params, "the drag moved the sketch while it was checked"
+    still = drawn_share(window, canvas, session, qtbot, (-41.0, -13.7), (-26.0, -12.3), is_sketch_blue)
+    assert still >= 0.75, f"L3 is not drawn where it was ({still:.2f} of its samples in the sketch blue)"
+    box = painter(window).dimension_boxes[made]
+    centre = QPoint(round(box.center().x()), round(box.center().y()))
+    drag(qtbot, canvas, centre, centre + QPoint(0, 40))
+    assert ed.sketch.to_params() == params, "the text's drag moved it while the sketch was checked"
+    answer_held(job)
+    qtbot.waitUntil(lambda: not ed.sketch.dimensions[made].driven or "changed while" in full_status(window), timeout=3000)
+    assert not ed.sketch.dimensions[made].driven, full_status(window)
+
+
+def test_leaving_the_sketch_while_a_check_runs_ends_the_check_and_its_hold(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 1, major 2: File > New during a check left the hold on, so the new design took no edit until
+    the worker ended. The check held unfinished, then a new design (Ctrl+N's work, its question answered): the job is
+    told to stop, the hold goes at once, the bar says so in one sentence, and an edit runs in the new design."""
+    opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    horizontal_on_l1(qtbot, window, canvas, session)
+    assert session.held, full_status(window)
+    session.new_document()
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    assert job.state == "cancelled", job.state
+    assert full_status(window) == "Horizontal was not added: the sketch was closed while it was checked.", full_status(window)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+
+
+def test_a_drag_held_as_toggle_driving_starts_is_dropped_and_the_toggle_commits_alone(window, canvas, session, qtbot):
+    """The review's round 1, major 3 (below the bound, the judgement at once): a point dragged with the button still
+    down when Toggle Driving starts. The window's look before it dropped the drag but kept its motion, so the toggle's
+    commit carried a motion no line of the record holds. The design holds the toggle alone, the corner where it was."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    free_outline(session)
+    made = driven_on_l2(session)
+    settle(qtbot, canvas, 3)
+    corner = at(canvas, session, -44.0, -14.0)  # L3's end, L4's start
+    move_to(canvas, corner)
+    qtbot.mousePress(canvas, LEFT, Qt.KeyboardModifier.NoModifier, corner)
+    for dy in (-10, -20, -30):
+        move_to(canvas, corner + QPoint(-10, dy), buttons=LEFT)
+    assert ed.drag is not None, "no drag started"
+    ed.set_selection([made])
+    session.invoke("sketch.toggle_driven")
+    qtbot.mouseRelease(canvas, LEFT, Qt.KeyboardModifier.NoModifier, corner + QPoint(-10, -30))
+    settle(qtbot, canvas, 3)
+    kept = {e["id"]: e for e in session.document.features[-1].params["entities"]}
+    assert not ed.sketch.dimensions[made].driven, full_status(window)
+    assert kept["L3"]["end"] == [-44.0, -14.0] or tuple(kept["L3"]["end"]) == (-44.0, -14.0), kept["L3"]
+
+
+def test_the_answer_taken_solves_nothing_of_the_piece_on_the_windows_thread(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 1, major 4: the piece as the worker solved it is taken, so the solve that follows on the
+    window's thread, the commit's included, finds every equation met and solves nothing of it (16 s at 2,000 segments
+    otherwise). Horizontal checked, the answer handed over: no solve of the piece here."""
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    horizontal_on_l1(qtbot, window, canvas, session)
+    from jjcad.core.sketch.judgement import judge
+
+    answer = judge(job.params)
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+
+    def counted(self, *args, **kwargs):
+        solved.append(len(self._order))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", counted)
+    job.result, job.state, job.done = answer, "done", True
+    qtbot.waitUntil(lambda: any(c.type == "horizontal" for c in ed.sketch.constraints.values()), timeout=3000)
+    settle(qtbot, canvas, 3)
+    assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_the_bar_shows_the_checks_progress_and_a_check_that_did_not_finish(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 1, major 6: the check's progress on the bar, and a worker that ended with no answer: the bar's
+    one sentence with its reason, the sketch as it was."""
+    from types import SimpleNamespace as Error
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    params = ed.sketch.to_params()
+    horizontal_on_l1(qtbot, window, canvas, session)
+    job.progress = 0.5
+    qtbot.waitUntil(lambda: full_status(window) == f"{CHECKING} (50% done)", timeout=2000)
+    job.error = Error(message="The sketch.judge job stopped: its worker crashed with status 0xC0000005. JJ CAD itself was not affected.")
+    job.state, job.done = "failed", True
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    words = "Horizontal was not added: its check did not finish. The sketch.judge job stopped: its worker crashed with status 0xC0000005. JJ CAD itself was not affected."
+    assert full_status(window) == words, full_status(window)
+    assert ed.sketch.to_params() == params
     key(qtbot, window, Qt.Key.Key_Escape)

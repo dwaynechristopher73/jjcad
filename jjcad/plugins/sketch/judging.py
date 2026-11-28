@@ -64,6 +64,12 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
         return False
     spec = session.registry.command(command_id)
     values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+    if not spec.availability(session, values)[0]:  # it does not apply: the run refuses it in its own words, with no check
+        go()
+        return True
+    # a drag held while the add starts is dropped first, as the add's own execute drops it (``_working_copy_way_back``):
+    # the look then leaves the drag as the run will find it, and changes nothing a run would not
+    editor.cancel_drag()
     trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
     if trial is None:
         go()
@@ -86,6 +92,7 @@ class Check:
         self.job: Any = None
         self.timer: Any = None
         self.said = ""  # the checking words last said, so a progress figure replaces them and nothing else
+        self.cancelled = False  # Cancel clicked
 
     def start(self) -> None:
         from PySide6.QtCore import QTimer
@@ -122,14 +129,19 @@ class Check:
             bar.offer(CANCEL, self.cancel)
 
     def cancel(self) -> None:
-        """Cancel, clicked: the job is told to stop; its end, a moment later, says so and leaves the sketch as it was."""
+        """Cancel, clicked: the job is told to stop; its end, a moment later, says so and leaves the sketch as it was. A
+        click that comes as the answer does is still a cancel: nothing is added."""
+        self.cancelled = True
         if self.job is not None:
             self.job.cancel()
 
     def poll(self) -> None:
-        if not self.job.done:
+        left = self.session.active_sketch is not self.editor
+        if not self.job.done and not left:
             self.show()
             return
+        if left:  # the sketch was left (a new or opened design): the check stops, and the hold with it, at once
+            self.job.cancel()
         self.timer.stop()
         self.ctl.judging = None
         self.session.held = ""
@@ -146,7 +158,7 @@ class Check:
         if self.session.active_sketch is not self.editor:
             _status(self.session, f"{trial.undone}: the sketch was closed while it was checked.")
             return
-        if self.job.state == "cancelled":
+        if self.cancelled or self.job.state == "cancelled":
             _status(self.session, cancelled_words(trial))
             return
         if self.job.result is None:

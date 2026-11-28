@@ -289,13 +289,18 @@ class SketchSelect:
             self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
             return True
         if self.hit in self.editor.sketch.dimensions:
+            if self.session.held and math.dist(self.press_pos, event.xy) > CLICK_SLOP:  # a check runs: no edit (item E14, decision 481)
+                self.held = True
+                _status(self.session, self.session.held)
+                return True
             if not controller(self.session).dimension_box.is_open:  # a click while the value box is open inserts the name, never drags
                 self._drag_text(event)
             return True
         if self.hit is not None and self.hit not in self.editor.sketch.constraints and not self.editor.sketch.is_origin(self.hit) and event.plane_point is not None:
             if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
                 self.editor.set_hover(None)
-                why = self.editor.drag_refusal(self.hit)
+                # while a check runs in a worker the sketch takes no other edit (item E14, decision 481): the drag never starts
+                why = self.session.held or self.editor.drag_refusal(self.hit)
                 if why:
                     self.held = True  # it stays where it is, as fully constrained geometry does (decision 93, U77)
                     _status(self.session, why)

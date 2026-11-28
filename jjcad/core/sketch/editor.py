@@ -1622,8 +1622,7 @@ class SketchEditor:
                 warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id, by=by)
             dimension.driven = True
             report = solve_sketch(sketch)
-        elif judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
-            judged.take(sketch)
+        elif judged is not None:  # at its measured value it holds where the piece stands: the solve moves nothing of it
             report = solve_sketch(sketch)
         self.report = self._word(report, refs)
         if self.commit(f"Add {dimension.id}").status in ("failed", "degenerate"):
@@ -1764,8 +1763,7 @@ class SketchEditor:
                 self.notify("sketch")
                 self.notify("message")
                 return False
-            if judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
-                judged.take(self.sketch)
+            if judged is not None:  # driving at its measured value it holds where the piece stands: the solve moves nothing
                 report = self._word(solve_sketch(self.sketch), dimension.refs)
             self.report = report
             self.message = ""
