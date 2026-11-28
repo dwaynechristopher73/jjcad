@@ -1884,3 +1884,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-28 09:45 gate quick: passed, 3634 passed in 1461.57 s, 24.9 min (run 20261128-094536906588-30936)
 - 2026-11-28 10:14 gate full: passed, 4557 passed in 1693.69 s, 28.5 min (run 20261128-101435108711-29228)
 - 2026-11-28 10:28 block E14: Q28, Mr. Hamilton's check of session PP40 (FAIL, row 1, reproduced on 0dc9ef8, .gate/pp40-hamilton-row1-repro.log): on a sketch piece too large to count at each change (a free outline of about 850 segments or more), E14 leaves its freedoms uncounted, so the check that judges a new constraint or dimension by the freedoms it removes reads no change. Adding Horizontal to one of the outline's lines is refused with 'Already satisfied by the existing constraints, so nothing was added', which is untrue; a new distance dimension on it is made driven where it should drive; Toggle Driving is refused the same way; after the person's own count, a truly redundant constraint goes in unjudged. Fusion judges each new constraint at once. How should a new constraint or dimension on such a piece be judged?
+- 2026-11-28 11:03 gate full: passed, 4557 passed in 1702.17 s, 28.6 min (run 20261128-110307015327-22664)
+- 2026-11-28 11:52 gate quick: passed, 13 passed in 13.58 s, 0.3 min (run 20261128-115244930093-30664)
+- 2026-11-28 11:53 answer Q28: decision 481, answered 2026-11-28 11:44
+- 2026-11-28 11:53 start E14: started in session PP41

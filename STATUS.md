@@ -680,7 +680,7 @@ Build session PP40 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14: `_standing`'s holding, the sweep mutant's test, the ledger, S213 | `cb424f1` | quick: 3596 passed in 1429.26 s; full: 1 failed (`test_ui_durations.py`, 750 of 835), 4549 passed in 1698.7 s | 1122 (46145990541), attempt 1, red, 1 failed, 3714 passed in 712.94 s; manual run 1123 (46148408537), green, 4532 passed (headless 3715 in 917.72 s, ui 817: shard 1 274 in 860.65 s, shard 2 274 in 798.86 s, shard 3 269 in 765.91 s) |
 | E14: fix run 1122 (the offset test's probes given their time) | `b26bc77` | quick: 3596 passed in 1430.41 s | 1124 (46154109207), attempt 1, green, 4532 passed (headless 3715 in 908.57 s, ui 817: shard 1 274 in 898.04 s, shard 2 274 in 701.54 s, shard 3 269 in 760.37 s) |
 | E14: settle piece by piece, rounds 5 to 7, the UI timings, S214 | `0dc9ef8` | quick: 3634 passed in 1461.57 s; full: 4557 passed in 1693.69 s | 1125 (46156329035), attempt 1, green, 3720 passed in 805.91 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `44dc56f` | full on its tree before the commit (`.gate/records`, tree `7c4aa11`): 4557 passed in 1702.17 s; quick on the closing tree: 13 passed in 13.58 s (session PP41's setup) | 1126 (46163095593), attempt 1, green, 4539 passed (headless 3720 in 716.43 s, ui 819: shard 1 271 in 869.03 s, shard 2 273 in 709.81 s, shard 3 275 in 732.03 s), read by session PP41 with `python tools/run_count.py 46163095593` |
 
 ## Next step
 
