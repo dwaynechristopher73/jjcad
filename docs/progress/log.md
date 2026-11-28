@@ -1888,3 +1888,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-28 11:52 gate quick: passed, 13 passed in 13.58 s, 0.3 min (run 20261128-115244930093-30664)
 - 2026-11-28 11:53 answer Q28: decision 481, answered 2026-11-28 11:44
 - 2026-11-28 11:53 start E14: started in session PP41
+- 2026-11-28 11:54 gate quick: passed, 13 passed in 13.53 s, 0.3 min (run 20261128-115449029603-17300)
+- 2026-11-28 12:59 gate quick: failed, 3752 passed in 1407.35 s, 4 failed, 3747 passed in 1396.80s (0:23:16), 24.0 min (run 20261128-125908414384-9752)
+- 2026-11-28 13:24 gate quick: passed, 3756 passed in 1406.88 s, 24.0 min (run 20261128-132431799616-3644)
+- 2026-11-28 13:53 gate full: passed, 4572 passed in 1709.66 s, 28.8 min (run 20261128-135359964573-9748)
+- 2026-11-28 14:41 gate quick: passed, 1431 passed in 893.08 s, 16.9 min (1.5 min of it the idle-input wait) (run 20261128-144156955215-22108)
+- 2026-11-28 15:23 gate quick: passed, 2480 passed in 1153.47 s, 26.2 min (6.4 min of it the idle-input wait) (run 20261128-152303146709-17920)
+- 2026-11-28 16:14 gate full: passed, 4583 passed in 1720.2 s, 28.9 min (run 20261128-161428783058-15564)
+- 2026-11-28 16:38 gate quick: passed, 13 passed in 13.85 s, 0.3 min (run 20261128-163849643315-14636)
+- 2026-11-28 16:39 start E14: continued in session PP42

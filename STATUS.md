@@ -692,7 +692,7 @@ Build session PP41 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14: decision 481 built (the judge past the bound, the window's check in a worker, the hold), S216 | `744958c` | quick: 3751 passed in 1396.35 s and 5 passed in 10.53 s; full: 4572 passed in 1709.66 s (the pointer moved, S217 (4)) | 1128 (46175720798), attempt 1, green, 3730 passed in 873.76 s, ui skipped |
 | E14: the review's round 1 (drags held, the sketch left, a held drag, the taking, the blanked proofs, progress), S217 | `4bb1c80` | quick: 1421 passed in 878.40 s and 10 passed in 14.68 s | 1129 (46182547543), attempt 1, green, 3730 passed in 702.15 s, ui skipped |
 | E14: the review's round 2 (a text drag put back, no solve after a dimension's answer, the notes held), S218 | `33ec74a` | quick: 2465 passed in 1133.12 s and 15 passed in 20.35 s | 1130 (46186137084), attempt 1, green, 3731 passed in 549.73 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `f88ff9d` | full on its tree before the commit (`.gate/records`, tree `4d407b9`): 4583 passed in 1720.2 s; quick on the closing tree: 13 passed in 13.85 s (session PP42's setup) | 1131 (46190591856), attempt 1, green, 4565 passed (headless 3731 in 749.33 s, ui 834: shard 1 276 in 843.22 s, shard 2 278 in 870.21 s, shard 3 280 in 570.92 s), read by session PP42 with `python tools/run_count.py 46190591856` |
 
 ## Next step
 
