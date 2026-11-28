@@ -410,8 +410,8 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Count the degrees of freedom of a sketch too large to count at each change
-- Fusion equivalent: none: a JJ CAD addition, Fusion counts a sketch's freedoms at each change; JJ CAD counts a piece too large to count then on the person's ask, in a worker (Phase 2.5 item E14, S203)
-- Label: **BUILT (JJ CAD addition)**
+- Fusion equivalent: none: a departure on Confirm row U143 (decision 469 (f)), Fusion counts a sketch's freedoms at each change; JJ CAD counts a piece too large to count then on the person's ask, in a worker (Phase 2.5 item E14, S203)
+- Label: **BUILT (departure on Confirm row U143)**
 
 #### Create Sketch (`sketch.create`)
 

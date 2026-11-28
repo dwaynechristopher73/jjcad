@@ -664,8 +664,8 @@ Build session PP39 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | Decision 449 (a): the `.ssh` deny rules (M32) | `399b40b` | quick: 365 passed in 120.6 s | 1113 (46073791150), attempt 1, green, 3667 passed in 691.55 s, ui skipped |
 | E14: a count kept; the sentence and the count's own words (Hamilton rows 1 to 4, blockers 1 and 2, majors 4 and 14) | `4f58ab7` | quick: 3774 passed in 1455.13 s | 1114 (46078343430), attempt 1, green, 3673 passed in 901.11 s, ui skipped |
 | E14: held copies tied; fixed curves' own equations; majors 5 to 13; the survivors' tests (S211) | `aede65d` | quick: 3797 passed in 1447.29 s; full: 4526 passed in 1685.5 s | 1115 (46083606765), attempt 1, green, 3700 passed in 754.83 s, ui skipped |
-| E14: the review's round 2 blocker and major 2; the short label (S212) | `820ea78` | quick: 1554 passed in 1276.95 s | 1116 (46093486359), read before the closing commit |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| E14: the review's round 2 blocker and major 2; the short label (S212) | `820ea78` | quick: 1554 passed in 1276.95 s | 1116 (46093486359), attempt 1, green, 3700 passed in 658.3 s, ui skipped |
+| Hand-off, closing commit | `21200ce` | full on its tree before the commit (`.gate/records`, tree `00d3b6a`): 4528 passed in 1682.03 s; quick on the closing tree: 13 passed in 13.55 s (session PP40's setup) | 1117 (46097011000), attempt 1, green, 4510 passed (headless 3700 in 882.04 s, ui 810: shard 1 270 in 671.51 s, shard 2 268 in 565.78 s, shard 3 272 in 889.49 s), read by session PP40 with `python tools/run_count.py 46097011000` |
 
 ## Next step
 
