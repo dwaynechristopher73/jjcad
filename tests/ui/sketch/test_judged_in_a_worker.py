@@ -181,7 +181,12 @@ def test_a_dimension_placed_past_the_bound_is_checked_in_a_worker_and_driving(wi
     settle(qtbot, canvas, 3)
     assert not ctl.controller(session).dimension_box.is_open
     drawn = text_width(window, canvas, qtbot, "d1")
-    assert drawn >= 6, f"the dimension's text is not drawn ({drawn} px of text in its box)"
+    # on the canvas, driving: drawn narrower than a driven twin of the same value, whose text holds its parentheses
+    # (Mr. Hamilton's row 9, S219 (3): a driven text passed the width alone)
+    twin = typed(session, "sketch.dimension", {"type": dimension.type, "refs": ["L2.start", "L2.end"], "driven": True, "text": [-12.0, -24.0]})["dimension"]
+    settle(qtbot, canvas, 3)
+    driven = text_width(window, canvas, qtbot, twin)
+    assert 6 <= drawn <= driven - 4, f"the dimension's text is not drawn driving ({drawn} px of text in its box, its driven twin's {driven} px)"
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
@@ -601,6 +606,7 @@ def test_a_fix_offered_for_a_piece_past_the_bound_is_checked_in_a_worker(smooth_
     answer_held(job)
     diagnosed.clear()
     qtbot.waitUntil(lambda: any(c.type == "coincident" and "S1.p0" in c.refs for c in ed.sketch.constraints.values()), timeout=3000)
+    settle(qtbot, canvas, 3)  # a solve put on a timer after the take would show here too (the review's note 1 on 534638d)
     joined = ed.sketch.point("L1.start"), ed.sketch.point("S1.p0")
     assert abs(joined[0][0] - joined[1][0]) < 1e-6 and abs(joined[0][1] - joined[1][1]) < 1e-6, joined
     assert not diagnosed, f"a piece was diagnosed on the window's thread when the check's answer was taken: {diagnosed}"

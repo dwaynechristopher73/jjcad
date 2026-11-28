@@ -68,6 +68,17 @@ def steps_go_through_execute(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_add_judged_at_once():
+    """Item E14 (Mr. Hamilton's row 2 of S219 (2), decision 514): an add past the bound judged at once on the window's
+    thread, not checked in a worker, fails the UI test that makes it, naming its command (``tests/judged_at_once.py``)."""
+    from tests import judged_at_once
+
+    with judged_at_once.watching() as found:
+        yield
+    judged_at_once.fail_on(found)
+
+
+@pytest.fixture(autouse=True)
 def modal_watchdog(qapp):
     """Every UI test runs under the modal watchdog (chunk 4 item 6): a modal
     box left open 10 s is closed and the test fails naming it, instead of the

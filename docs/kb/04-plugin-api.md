@@ -373,6 +373,7 @@ From `CLAUDE.md` and the API docstrings:
 - Never put Qt in headless code; a region or dialog factory is called as `factory(session, parent)` and returns a widget (`api/__init__.py:14-16`).
 - Anything drawn over the canvas is an ordinary Qt widget or a canvas overlay painter, never a native window (`.claude/rules/ui-and-tests.md`, the standing rules until 2026-10-31 in `CLAUDE.md`).
 - Every feature has a reachable on-screen control and every error message is plain English (`.claude/rules/ui-and-tests.md`).
+- In the window, add a sketch constraint, a dimension or Toggle Driving through the window's own collectors: a constraint registered with `register_sketch_constraint` and picked with its tool, the Dimension tool, Toggle Driving's entry, or a refusal's `Fix` the status bar offers. On a piece too large to count at each change these hand the add to the window's look, which checks it in a worker with progress and Cancel (Phase 2.5 item E14, decisions 481 and 514). An add-on's own `Session.execute` or `invoke` of such a command from inside the window is judged at once on the window's thread, which can freeze JJ CAD for a minute on a 2,000-segment import; each such judgement logs a warning naming the command (`jjcad.core.sketch.editor`, `AT_ONCE_IN_THE_WINDOW`), and a UI test that makes one fails (`tests/judged_at_once.py`).
 
 ## 6. Testing a plugin
 

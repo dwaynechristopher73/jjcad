@@ -203,6 +203,12 @@ class Journal:
                 return entry
         return None
 
+    def running_command(self) -> str:
+        """The command whose ``execute`` runs now, the innermost where one runs inside another; "" when none does
+        (item E14: what a warning of the window's names)."""
+        entry = self._inside_command()
+        return str(entry.record.get("command", "")) if entry is not None else ""
+
     def begin_command(self, command_id: Any, version: int | None, permission: str, params: Any, source: Any, preview: bool) -> _Entry | None:
         """A command starts through ``execute``. None for a read command, which changes nothing and is no line (a
         step pushed inside one is written as made outside ``execute``, which it was)."""

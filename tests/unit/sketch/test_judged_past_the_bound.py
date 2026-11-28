@@ -361,6 +361,62 @@ def test_a_failed_solve_is_answered_without_counting_the_piece_without_it(make_s
     assert sides == [True], f"the piece was solved or counted {len(sides)} times: {sides}"
 
 
+def test_a_fix_naming_any_sketch_constraints_command_goes_through_the_look(make_session, monkeypatch):
+    """The review's round 1 on ``534638d``, major 1: a fix the status bar offers whose command adds what is judged past
+    the bound goes through the window's look (``judging.run_judged``), an add-on's constraint command too (API 1.7
+    registers it under its own id; ``Fix`` is public since 1.19); a fix that adds nothing judged runs at once. Before:
+    only the built-in ids by their text, so an add-on's Coincident fix ran at once."""
+    from dataclasses import replace
+
+    from jjcad.api import PluginContext
+    from jjcad.core.errors import Fix
+    from jjcad.core.sketch.constraints import spec_by_type
+    from jjcad.plugins.sketch import controller, judging
+    from jjcad.plugins.sketch.constraint_ops import CONSTRAINT_PARAMS, constraint_operation
+
+    session = make_session(BOUND)
+    ctx = PluginContext(session.registry, "joiner")
+    ctx.register_command(
+        "joiner.join", "Join", lambda s: None, "Sketch", kind="operation", permission="edit", needs=("design", "sketch"), params=CONSTRAINT_PARAMS,
+        execute=constraint_operation("joiner_coincident"),
+    )  # fmt: skip
+    ctx.register_sketch_constraint("joiner_coincident", replace(spec_by_type("coincident"), type="joiner_coincident"), "joiner.join")
+    looked: list[str] = []
+    ran: list[str] = []
+    monkeypatch.setattr(judging, "run_judged", lambda _session, command_id, _params, _go: looked.append(command_id) or False)
+    monkeypatch.setattr(session, "invoke", lambda command_id, params=None: ran.append(command_id))
+    for command in ("joiner.join", "sketch.constraint.coincident", "sketch.dimension", "sketch.toggle_driven", "edit.delete", "sketch.extend"):
+        controller.run_fix(session, Fix(command, {}, "mend it"))
+    assert looked == ["joiner.join", "sketch.constraint.coincident", "sketch.dimension", "sketch.toggle_driven"], looked
+    assert ran == ["edit.delete", "sketch.extend"], ran
+
+
+@pytest.mark.parametrize("window", [True, False])
+def test_an_add_judged_at_once_with_a_window_open_is_said_and_fails_its_ui_test(make_session, window):
+    """Mr. Hamilton's row 2 (S219 (2)), decision 514: with a window open (a stand-in for ``Session.ui``), an add past the
+    bound judged at once on the window's thread says so in a warning naming its command, and the UI fixture's watcher
+    (``tests/judged_at_once.py``) fails the test that makes it; with no window (a script, the assistant, a replay)
+    nothing is said. Before: nothing was recorded."""
+    from types import SimpleNamespace
+
+    from tests import judged_at_once
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    if window:
+        session.ui = SimpleNamespace()
+    with judged_at_once.watching() as found:
+        result = session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})
+    assert result.ok, result.error
+    if not window:
+        assert found == [], found
+        judged_at_once.fail_on(found)
+        return
+    assert len(found) == 1 and "by sketch.constraint.horizontal_vertical" in found[0] and "piece of 40 curves" in found[0], found
+    with pytest.raises(pytest.fail.Exception, match="sketch.constraint.horizontal_vertical"):
+        judged_at_once.fail_on(found)
+
+
 def test_a_dimension_given_an_answer_for_another_trial_is_refused_in_its_own_code(make_session, monkeypatch):
     """The review's round 2, major 3 (b): the dimension's refusal of an answer the window gave for another trial keeps
     its code (``sketch.edit.unsolved``), as the constraint's does, never the values' ``command.params.invalid``."""

@@ -66,6 +66,13 @@ from jjcad.core.sketch.solve import SolveReport, pieces, solve_sketch, word_repo
 from jjcad.core.units import format_length
 
 log = logging.getLogger(__name__)
+# an add past the bound judged at once while a window is open (item E14, Mr. Hamilton's row 2 of S219 (2)): the window's
+# collectors look first and check it in a worker, so one that reaches here is an add the window made without its look
+# (an add-on's typed command, or a look that found no trial where the run does), and it stalls the window's thread
+AT_ONCE_IN_THE_WINDOW = (
+    "%s on a piece of %s curves was judged at once on the window's thread, by %s: a window's add past the bound goes "
+    "through its look first (jjcad.plugins.sketch.judging.run_judged)"
+)
 
 
 class _Judged(NamedTuple):
@@ -431,6 +438,10 @@ class SketchEditor:
         """A trial's answer: the window's worker's (``judged``), or at once in this process (the typed way: a script,
         the assistant); one the window gave for another trial is refused, never judged here on the window's thread."""
         if self.judged is None:
+            if getattr(self.session, "ui", None) is not None:  # a window is open: said, naming the command
+                journal = getattr(self.session, "journal", None)
+                command = journal.running_command() if journal is not None else ""
+                log.warning(AT_ONCE_IN_THE_WINDOW, trial.what, f"{trial.curves:,}", command or "no command")
             answer = judgement.judge(trial.params)
         elif self.judged[0] == trial.params:
             answer = self.judged[1]

@@ -93,10 +93,13 @@ def _status(session, text: str, ms: int | None = None) -> None:
         offer(f"Fix: {fix.label}", lambda: run_fix(session, fix))
 
 
-def judged_in_the_window(command_id: str) -> bool:
+def judged_in_the_window(session, command_id: str) -> bool:
     """Whether ``command_id`` adds what is judged by a piece's own count past the bound (item E14, decision 481): a
-    sketch constraint, a dimension or Toggle Driving, which the window hands to ``judging.run_judged`` first."""
-    return command_id.startswith("sketch.constraint.") or command_id in ("sketch.dimension", "sketch.toggle_driven")
+    sketch constraint (a built-in's or an add-on's, registered under any id: API 1.7), a dimension or Toggle Driving,
+    which the window hands to ``judging.run_judged`` first."""
+    if command_id in ("sketch.dimension", "sketch.toggle_driven"):
+        return True
+    return any(spec.command_id == command_id for spec in session.registry.sketch_constraints())
 
 
 def run_fix(session, fix: Fix) -> None:
@@ -119,7 +122,7 @@ def run_fix(session, fix: Fix) -> None:
                 raise  # a fault, not a refusal: the window's own box, as say_refusal sends one
             _status(session, worded_error(exc.error))
 
-    if judged_in_the_window(fix.command):
+    if judged_in_the_window(session, fix.command):
         run_judged(session, fix.command, params, go)
     else:
         go()
