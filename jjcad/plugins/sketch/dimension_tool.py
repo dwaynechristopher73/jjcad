@@ -335,9 +335,24 @@ class DimensionTool(SketchTool):
             params["diametral"] = True
         if self.confirm_driven is not None:  # the window asks its question (reference 9.3) before one is made driven
             params["over_constrained"] = "refuse"
+        from jjcad.plugins.sketch.judging import run_judged
+
+        # on a piece past the bound it is judged by the piece's own count in a worker first (item E14, decision 481): the
+        # click is done and the tool waits for its next pick meanwhile; the placement runs once the answer comes
+        waited = [False]
+        if not run_judged(self.session, self.command_id, params, lambda: self._placed(params, later=waited[0])):
+            waited[0] = True
+            self._reset()
+
+    def _placed(self, params: dict[str, Any], later: bool = False) -> None:
+        """The placement's run of the typed operation and what the tool says after it; ``later``: once a check's answer
+        came, when the tool may have ended meanwhile, and what it says then outlives it."""
+        here = not later or self.editor.tool is self
         dimension, words = self._make(params)
         if words and dimension is None:
-            self.say(words)  # a refusal; a dimension made driven says so through the editor, and that stays
+            self.say(words) if here else self.tell(words)  # a refusal; a dimension made driven says so through the editor, and that stays
+        if not here:
+            return
         self._reset()
         if not words:
             self.say(PROMPT_FIRST)  # the step is done and the tool waits for its next pick (decision 207); what the editor said stays

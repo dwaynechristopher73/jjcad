@@ -790,6 +790,23 @@ def counted_report(fields: dict) -> SolveReport:
     return out
 
 
+def piece_past_bound(sketch: Sketch, item_id: str) -> list[str] | None:
+    """The entities of the piece that holds the constraint or dimension ``item_id`` when that piece's diagnosis would
+    pass ``COUNT_LIMIT``, read as the full path's gate reads it (``_solve``: the setting dimensions applied, the offsets
+    seated, a placed pattern's copies left out); else None. There a change is solved without a diagnosis and its
+    freedoms are not counted, so a new constraint, a new dimension or Toggle Driving is judged by that piece's own count
+    (item E14, decision 481; ``core.sketch.judgement``). Loading the piece realises its Tangents, so one whose touching
+    ends a move parted raises the solver's error here, as the solve would."""
+    apply_setting_dimensions(sketch)
+    seat(sketch)
+    placing = _placing(sketch)
+    for full_piece in _split(sketch):
+        if any(c.id == item_id for c in full_piece.constraints) or any(d.id == item_id for d in full_piece.dimensions):
+            backend = _load(create_backend(), sketch, *_without_copies(full_piece, placing))
+            return list(full_piece.entities) if backend.diagnosis_work() > COUNT_LIMIT else None
+    return None
+
+
 def marks(sketch: Sketch) -> dict[str, int]:
     """Each piece's mark (``_mark``) as the sketch stands, by its first entity: what a count taken in this process
     carries, so the value-only path keeps it where the geometry is the one counted (session PP38's review, blocker 1)."""

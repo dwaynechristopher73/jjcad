@@ -1,0 +1,270 @@
+"""Item E14, decision 481 (queue row Q28; the ``hamilton`` subagent's FAIL of session PP40, row 1): on a sketch piece too
+large to count at each change (past ``COUNT_LIMIT``) a new constraint, a new dimension and Toggle Driving are judged by
+that piece's own count, by the same rule and in the same sentence as below the bound, never by the freedoms an
+uncounted piece leaves out of the report. The typed way (a script, the assistant, a test) judges at once in this process
+with the job's own function; the window's way runs it in a worker (``tests/ui/sketch/test_judged_in_a_worker.py``).
+
+Each case is run twice on a fresh session: with the bound below the free 40-segment outline (its diagnosis work 416,000)
+and with the bound out of reach, and the two answers must be the same, word for word."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from jjcad.core.sketch import solve as solve_module
+from tests.unit.sketch.test_pieces import outline
+
+BOUND = 10_000  # below the free 40-segment outline's diagnosis work (416,000), above a lone dimensioned line's
+OUT_OF_REACH = 10**15
+
+
+@pytest.fixture
+def make_session(monkeypatch):
+    """A fresh session with an open sketch, the bound set to ``limit``."""
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+
+    managers = []
+
+    def make(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        registry = Registry()
+        manager = PluginManager(registry)
+        manager.discover_builtin()
+        managers.append(manager)
+        session = Session(registry)
+        assert session.execute("sketch.create", {"plane": "XY"}).ok
+        return session
+
+    yield make
+    for manager in managers:
+        manager.unload_all()
+
+
+def free_outline(session) -> list[str]:
+    """A free 40-segment outline, lines and semicircles in turn (L1 is a line), committed; past ``BOUND`` it is not
+    counted at the change."""
+    editor = session.active_sketch
+    ids = outline(editor.sketch, 40, fixed=False)
+    editor.commit("Edit sketch")
+    return ids
+
+
+UNCOUNTED = re.compile(r"\.? ?Degrees of freedom not counted: a piece of [\d,]+ curves is too large to count at each change")
+
+
+def said(result) -> tuple:
+    """What a command's answer says: done or not, its code, its words (a dimension's driven flag with them). A change
+    done says what the sketch says after it, past the bound that its freedoms are not counted (true there, and the
+    one sentence a change past the bound adds), so that sentence is left out of what is compared."""
+    if not result.ok:
+        return (False, result.error.code, result.error.message)
+    value = result.value if isinstance(result.value, dict) else {}
+    return (True, value.get("driven"), UNCOUNTED.sub("", value.get("message", "")))
+
+
+def both(make_session, case) -> tuple[list, list]:
+    """``case(session, ids)``'s answers past the bound and within it, each on a fresh session."""
+    past = make_session(BOUND)
+    ids = free_outline(past)
+    assert past.active_sketch.report.uncounted == 40, "the outline is counted at the change: the bound is not below it"
+    answers_past = case(past, ids)
+    within = make_session(OUT_OF_REACH)
+    ids = free_outline(within)
+    assert not within.active_sketch.report.uncounted
+    return answers_past, case(within, ids)
+
+
+def test_horizontal_on_a_line_of_a_free_outline_past_the_bound_is_added(make_session):
+    """Before: refused with "Already satisfied by the existing constraints, so nothing was added", which is untrue."""
+
+    def case(session, ids):
+        editor = session.active_sketch
+        before = set(editor.sketch.constraints)
+        out = [said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]}))]
+        added = [editor.sketch.constraints[c] for c in editor.sketch.constraints if c not in before]
+        line = editor.sketch.entities[ids[0]]
+        out.append([(c.type, c.refs) for c in added])
+        out.append(round(abs(line.start[0] - line.end[0]) if added and added[0].type == "vertical" else abs(line.start[1] - line.end[1]), 9))
+        return out
+
+    past, within = both(make_session, case)
+    assert past[0][0] and past[1] and past[2] == 0.0, past
+    assert past == within, (past, within)
+
+
+def test_a_distance_dimension_on_a_line_of_it_is_driving(make_session):
+    """Before: made driven ("set by the other constraints and dimensions"), though nothing sets the line's length."""
+
+    def case(session, ids):
+        return [said(session.execute("sketch.dimension", {"type": "distance", "refs": [f"{ids[2]}.start", f"{ids[2]}.end"]}))]
+
+    past, within = both(make_session, case)
+    assert past[0][0] and past[0][1] is False, past
+    assert past == within, (past, within)
+
+
+def test_toggle_driving_on_it_is_allowed(make_session):
+    """A dimension placed driven from the start, then Toggle Driving. Before: refused as over-constraining the sketch."""
+
+    def case(session, ids):
+        made = session.execute("sketch.dimension", {"type": "distance", "refs": [f"{ids[2]}.start", f"{ids[2]}.end"], "driven": True})
+        assert made.ok, made.error
+        return [said(session.execute("sketch.toggle_driven", {"dimension": made.value["dimension"]}))]
+
+    past, within = both(make_session, case)
+    assert past[0][0] and past[0][1] is False, past
+    assert past == within, (past, within)
+
+
+def test_a_truly_redundant_constraint_is_still_refused_after_a_count_too(make_session):
+    """Horizontal (Vertical, by the line's slope) added, then the same again: refused with the same sentence as below the
+    bound; then the person's own count (Count them), and the same again: still refused. Before: the first was refused,
+    and after a count a redundant one went in unjudged (the count's freedoms against a report that leaves them out)."""
+
+    def case(session, ids):
+        editor = session.active_sketch
+        out = [said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]}))]
+        out.append(said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})))
+        assert session.execute("sketch.count_freedoms", {}).ok
+        assert editor.report.counted and not editor.report.uncounted
+        held = len(editor.sketch.constraints)
+        out.append(said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})))
+        out.append(len(editor.sketch.constraints) - held)
+        return out
+
+    past, within = both(make_session, case)
+    assert past[0][0], past
+    assert past[1][:2] == (False, "sketch.constraint.redundant") and past[2][:2] == (False, "sketch.constraint.redundant") and past[3] == 0, past
+    assert past == within, (past, within)
+
+
+def test_a_redundant_constraint_beside_a_counted_large_piece_is_refused(make_session, monkeypatch):
+    """A line far from the outline, made horizontal, the sketch counted by the person (Count them), then Horizontal on the
+    line again: refused, as below the bound. The judge is the degrees of freedom, not the id PlaneGCS names (it names one
+    member of a dependent group, not always the new one: KB A3), so here the solver names none. Before: the count's
+    freedoms (the outline's with the line's) against a report that leaves the uncounted outline out read a fall, so the
+    second Horizontal went in unjudged."""
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    real = PlaneGCSBackend.solve
+
+    def naming_none(self, *args, **kwargs):
+        result = real(self, *args, **kwargs)
+        result.redundant = []
+        return result
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", naming_none)
+
+    def case(session, ids):
+        editor = session.active_sketch
+        line = editor.sketch.add_line((100.0, 0.0), (110.0, 0.0))
+        editor.commit("Edit sketch")
+        first = session.execute("sketch.constraint.horizontal_vertical", {"refs": [line.id]})
+        assert first.ok, first.error
+        assert session.execute("sketch.count_freedoms", {}).ok
+        assert editor.report.counted and not editor.report.uncounted
+        held = len(editor.sketch.constraints)
+        return [said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [line.id]})), len(editor.sketch.constraints) - held]
+
+    past, within = both(make_session, case)
+    assert past[0][:2] == (False, "sketch.constraint.redundant") and past[1] == 0, past
+    assert past == within, (past, within)
+
+
+def test_a_conflicting_constraint_past_the_bound_is_refused_in_the_same_sentence(make_session):
+    """L1 and L3 each made Vertical (by their slope), then Perpendicular between them: refused as a conflict in the same
+    words as below the bound (the second line would collapse), the sketch as it was; past the bound the judgement's own
+    solve finds it."""
+
+    def case(session, ids):
+        editor = session.active_sketch
+        out = [said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]}))]
+        out.append(said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[2]]})))
+        held = editor.sketch.to_params()
+        out.append(said(session.execute("sketch.constraint.perpendicular", {"refs": [ids[0], ids[2]]})))
+        out.append(editor.sketch.to_params() == held)
+        return out
+
+    past, within = both(make_session, case)
+    assert past[0][0] and past[1][0], past
+    assert past[2][:2] == (False, "sketch.constraint.conflict") and past[2][2].startswith("Perpendicular cannot be added") and past[3], past
+    assert past == within, (past, within)
+
+
+def test_a_redundant_dimension_past_the_bound_is_made_driven_naming_what_sets_it(make_session):
+    """L1 made Vertical (by its slope) and dimensioned, then a second aligned dimension on its ends: its length is set
+    already, so it is made driven, the sketch's words naming what sets it, as below the bound."""
+
+    def case(session, ids):
+        refs = [f"{ids[0]}.start", f"{ids[0]}.end"]
+        out = [said(session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]}))]
+        out.append(said(session.execute("sketch.dimension", {"type": "distance", "refs": refs})))
+        out.append(said(session.execute("sketch.dimension", {"type": "distance", "refs": refs})))
+        return out
+
+    past, within = both(make_session, case)
+    assert past[1][:2] == (True, False) and past[2][:2] == (True, True) and "d1" in past[2][2], past
+    assert past == within, (past, within)
+
+
+def test_an_answer_given_for_another_trial_is_refused_and_never_judged_here(make_session, monkeypatch):
+    """The window hands the add the answer its worker gave (``SketchEditor.judged``); one given for another trial is
+    refused in one sentence, nothing changed, and the piece is not counted on this thread instead."""
+    from jjcad.core.sketch import judgement
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = session.active_sketch
+    params = editor.sketch.to_params()
+    counted: list[str] = []
+    monkeypatch.setattr(judgement, "judge", lambda given, report=None: counted.append(str(given["item"])) or {})
+    editor.judged = ({"with": {}, "without": {}, "item": "K999"}, {})
+    result = session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})
+    assert not result.ok and result.error.code == "sketch.edit.unsolved" and "changed while it was checked" in result.error.message, result
+    assert not counted, f"the piece was counted on this thread: {counted}"
+    assert editor.sketch.to_params() == params
+
+
+def test_while_a_check_runs_the_design_takes_no_other_edit(make_session):
+    """``Session.held`` set (a check in a worker that an edit waits on): an edit command and Undo are refused in its
+    sentence with ``command.held``; a read still runs."""
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = session.active_sketch
+    params = editor.sketch.to_params()
+    session.held = "Wait for the check of Horizontal to finish, or Cancel it: the sketch takes no other edit while it runs."
+    edit = session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[2]]})
+    undo = session.execute("edit.undo", {})
+    read = session.execute("sketch.count_freedoms", {})
+    assert not edit.ok and edit.error.code == "command.held" and edit.error.message == session.held, edit
+    assert not undo.ok and undo.error.code == "command.held", undo
+    assert read.ok, read.error
+    assert editor.sketch.to_params() == params
+    session.held = ""
+    assert session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[2]]}).ok
+
+
+def test_the_judge_job_answers_in_a_worker_as_it_answers_at_once(make_session):
+    """The window's way: the ``sketch.judge`` job, run in a worker on the piece with the new constraint and without it,
+    answers as the typed way's call in this process does (the same function): one freedom fewer with Vertical on L1,
+    the line solved vertical."""
+    session = make_session(BOUND)
+    from jjcad.core.sketch import Sketch
+
+    sketch = Sketch()
+    ids = outline(sketch, 40, fixed=False)
+    without = sketch.to_params()
+    constraint = sketch.add_constraint("vertical", [ids[0]])
+    params = {"with": sketch.to_params(), "without": without, "item": constraint.id, "naming": True}
+    job = session.jobs.start("sketch.judge", params)
+    assert job.wait(120.0) and job.result is not None, job.snapshot()
+    from jjcad.core.sketch.judgement import judge
+
+    assert job.result == judge(params), "the worker's answer is not the one the same function gives at once"
+    assert job.result["status"] == "ok" and job.result["dof"] == job.result["dof_without"] - 1, job.result
+    (line,) = [e for e in job.result["entities"] if e["id"] == ids[0]]
+    assert abs(line["start"][0] - line["end"][0]) < 1e-9, line

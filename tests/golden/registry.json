@@ -12525,6 +12525,10 @@
  ],
  "errors": [
   {
+   "code": "command.held",
+   "meaning": "An edit was not run: the design takes no other edit while a check it waits on runs in a worker (a new constraint on a large sketch piece); its sentence says how to go on."
+  },
+  {
    "code": "command.not_executable",
    "meaning": "The command is one of the window's own controls (a switch, a dialog's shell, a key inside a running tool): it runs from the window only."
   },

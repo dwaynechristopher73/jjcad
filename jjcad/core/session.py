@@ -247,6 +247,9 @@ class Session:
         self.journal = Journal()
         self.journal.start("new" if document is None else "given", self.document)
         self.jobs = Jobs()  # the heavy work run in worker processes (item E11): ``jobs.list`` and ``jobs.cancel`` read it
+        # while a check runs in a worker that an edit waits on (item E14, decision 481: a new constraint on a large sketch
+        # piece), the sentence every other edit and Undo or Redo is refused with (``command.held``); "" when none runs
+        self.held = ""
         self.recovery = recovery.Recovery(self)  # the open design's recovery copy, in JJ CAD's own folder (item E13)
         self.recovered_from: tuple[str, ...] = ()  # the recovery copies the open design came from, kept until it is saved
         self.previous_problem = ""  # why the last save could not keep the file's previous version; "" when it did

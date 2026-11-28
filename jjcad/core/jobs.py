@@ -79,6 +79,7 @@ KEPT = 50  # finished jobs a session's list keeps, the newest
 KINDS: dict[str, str] = {
     "import.step": "jjcad.kernel.step_worker:run_job",
     "sketch.count": "jjcad.core.sketch.solve:count_job",  # a large sketch's freedoms counted on the person's ask (item E14)
+    "sketch.judge": "jjcad.core.sketch.judgement:judge",  # a new constraint, dimension or Toggle Driving past the bound judged (decision 481)
 }
 
 Report = Callable[[float | None, str], None]

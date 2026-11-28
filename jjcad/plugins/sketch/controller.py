@@ -484,6 +484,7 @@ class SketchController:
         self.dimension_box = DimensionValueBox(session)  # the one value box, over a dimension's text (item 8)
         self.tool_boxes = ToolValueBoxHost(session)  # the create tools' boxes beside the cursor (item 9)
         self._double_click_canvas = None  # the canvas whose double_clicked signal is connected
+        self.judging: Any = None  # the new constraint, dimension or Toggle Driving checked in a worker (``judging.Check``)
         session.subscribe(self._on_session_event)
         self._connect_canvas()
 
@@ -846,7 +847,10 @@ class SketchController:
         the status bar says so in its one sentence (``short_words``) and offers the count beside it, once for each such
         report on the "sketch" event; after ``words``, a tool's own said on the "message" event, every time, the sentence
         following them (session PP38's review, blocker 2: the tool's words replaced it and took the offer for good). A
-        count the person asked for whose probe still did not finish says so in its own words and offers nothing."""
+        count the person asked for whose probe still did not finish says so in its own words and offers nothing. While
+        an add is checked in a worker (item E14, decision 481) the bar holds the check's words and its Cancel instead."""
+        if self.judging is not None:
+            return
         report = self.editor.report if self.editor is not None else None
         short = short_words(report)
         if short is None or (not words and getattr(self, "_count_offered", None) is report):
@@ -912,7 +916,9 @@ class SketchController:
                 # the bar empty (the tool's words gone, or cleared before): a short report's sentence and offer, which the
                 # tool's words had taken (item E14), are said again (session PP39's review round 3, its note); while the
                 # person's own count of this sketch runs, its words, and no second offer (session PP40's round 4, major 2)
-                if getattr(self, "_count_timer", None) is not None and getattr(self, "_count_editor", None) is self.editor:
+                if self.judging is not None:  # an add checked in a worker: its words and Cancel (decision 481)
+                    self.judging.show(force=True)
+                elif getattr(self, "_count_timer", None) is not None and getattr(self, "_count_editor", None) is self.editor:
                     _status(self.session, counting_words(self.editor.name))
                 else:
                     self._count_offered = None

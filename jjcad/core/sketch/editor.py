@@ -35,12 +35,12 @@ hover; while a drag is in progress the controller hides the fill. With
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
-import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, NamedTuple
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
@@ -57,14 +57,30 @@ from jjcad.solver.backend import DEGENERATE_LENGTH, SolverError, apart_of
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.entity_types import entity_spec, spec_of
-from jjcad.core.sketch.model import Circle, Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
+from jjcad.core.sketch import judgement
+from jjcad.core.sketch.model import Circle, Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, entity_from_dict, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import Snap, SnapContext, find_drop_point
 from jjcad.core.sketch.snaps import build_context as build_snap_context
-from jjcad.core.sketch.solve import SolveReport, solve_sketch, word_report
+from jjcad.core.sketch.solve import SolveReport, pieces, solve_sketch, word_report
 from jjcad.core.units import format_length
 
 log = logging.getLogger(__name__)
+
+
+class _Judged(NamedTuple):
+    """A trial's answer (``judgement.judge``) as the add reads it: the solve's report with the new item, the piece's
+    freedoms without it, what already sets it, and the piece's entities as solved with it."""
+
+    report: SolveReport
+    dof_without: int
+    named: list[str]
+    entities: list[dict[str, Any]]
+
+    def take(self, sketch: Sketch) -> None:
+        """The piece's solved entities into ``sketch``, where every equation is met: its solve then moves nothing."""
+        for data in self.entities:
+            sketch.entities[data["id"]] = entity_from_dict(data)
 
 
 def turned_over(document: Document) -> list[str]:
@@ -134,6 +150,11 @@ class SketchEditor:
         self._sketch = sketch
 
     def __init__(self, session: Any, feature: Feature) -> None:
+        self._probing = False  # the window looks before an add (``probe``): the add stops where it would be judged
+        self._looked: judgement.Trial | None = None  # what the look found there: the trial past the bound, or None
+        # a check's answer the window's worker gave (decision 481): the trial's job values and the answer, for the one run
+        # of the add that follows it; an add whose own trial is another is refused, never judged here on its thread
+        self.judged: tuple[dict[str, Any], dict[str, Any]] | None = None
         self.session = session
         self.feature = feature
         self.name = feature.name
@@ -205,7 +226,10 @@ class SketchEditor:
         return self._snap_context
 
     def notify(self, event: str) -> None:
-        """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``."""
+        """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``. Nothing is
+        told while the window looks before an add (``probe``): what it changes is a copy, put back."""
+        if self._probing:
+            return
         if event == "sketch":
             self._snap_context = None  # the geometry changed: the next snap query rebuilds the tables
             self._crossings = None  # and the modify tools' crossing lists start again
@@ -257,6 +281,8 @@ class SketchEditor:
         and a reload start from them) or whose regeneration raises is refused
         the same way, the document and the undo stack as they were, with a
         plain-English message and never the crash dialog."""
+        if self._probing:  # the window's look before an add reached no judgement: refused here, it is judged at once (``probe``)
+            return SolveReport("failed", self.report.dof)
         try:
             report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
         except SolverError as exc:
@@ -367,6 +393,65 @@ class SketchEditor:
 
     def label(self) -> str:
         return self.report.label(self.name)
+
+    # -- a new item judged past the bound (item E14, decision 481) ----------------------------------------------------
+    def probe(self, run: Callable[[], Any]) -> judgement.Trial | None:
+        """The window's look before an add (item E14, decision 481): ``run`` (the command's own execute, as the window
+        is about to invoke it) on a copy of the working copy, stopped where the add would be judged: the add answers as
+        refused there and the command's own refusal ends the run, which is let go; nothing is committed, told or kept, the
+        document's d-number counter as it was. The trial the add would be judged by, when the piece that holds the new
+        item is past the bound (the window then counts it in a worker first); None when it is judged at once, as below
+        the bound, or the add is refused or ends before any judgement (the add itself then says so when it runs)."""
+        document = self.session.document
+        held = (self.sketch, self.report, self.message, self.tool_words, self.over_constrained_by, document.dimension_counter)
+        self.sketch = copy.deepcopy(self.sketch)
+        self._probing, self._looked = True, None
+        try:
+            run()
+        except Exception:  # noqa: BLE001 - the add's refusal where the look stopped it, or one before its judgement
+            pass
+        finally:
+            self._probing = False
+            self.sketch, self.report, self.message, self.tool_words, self.over_constrained_by, document.dimension_counter = held
+        found, self._looked = self._looked, None
+        return found
+
+    def _trial(self, kind: str, what: str, undone: str, item: str, before: dict[str, Any], judged: bool = True) -> judgement.Trial | None:
+        """Where an add is judged: the trial of ``item`` when its piece is past the bound (``judgement.trial``), else
+        None; with ``judged`` False (a dimension made driven from the start, or on a pattern's copy) none is made. While
+        the window looks before the add (``probe``) what is found here is kept for the look, and the add stops after it."""
+        found = judgement.trial(kind, what, undone, self.sketch, item, before, kind != "driving", self.NAMING_BUDGET_S) if judged else None
+        if self._probing:
+            self._looked = found
+        return found
+
+    def _judged(self, trial: judgement.Trial) -> _Judged:
+        """A trial's answer: the window's worker's (``judged``), or at once in this process (the typed way: a script,
+        the assistant); one the window gave for another trial is refused, never judged here on the window's thread."""
+        if self.judged is None:
+            answer = judgement.judge(trial.params)
+        elif self.judged[0] == trial.params:
+            answer = self.judged[1]
+        else:
+            log.warning("A check's answer was given for another change than %s: refused", trial.what)
+            raise coded(SketchError(f"{trial.undone}: the sketch changed while it was checked, so nothing changed. Try it again."), "sketch.edit.unsolved")
+        report = SolveReport(
+            answer["status"], int(answer["dof"]), list(answer["conflicting"]), list(answer["redundant"]), list(answer["partially_redundant"]),
+            list(answer["degenerate"]), closed=list(answer["closed"]), reach=str(answer["reach"]),
+        )  # fmt: skip
+        if report.reach:
+            report.message = report.reach
+        return _Judged(report, int(answer["dof_without"]), list(answer["named"]), list(answer["entities"]))
+
+    def _dof_before(self, before: SolveReport, after: SolveReport) -> int:
+        """``before``'s degrees of freedom over the pieces ``after`` counts (item E14, decision 481): the person's own
+        count holds the freedoms of a piece past the bound, which a change's report leaves out, so read whole against
+        it every change took freedoms away and a constraint that adds nothing went in unjudged. Below the bound and
+        uncounted alike, the pieces a change leaves uncounted are the ones it did not touch, under their first entity."""
+        if not after.uncounted or not before.piece_dof:
+            return before.dof
+        uncounted = {first for first in (piece[0] for piece in pieces(self.sketch)) if first not in after.piece_dof}
+        return sum(dof for first, dof in before.piece_dof.items() if first not in uncounted)
 
     def count_freedoms(self) -> SolveReport:
         """Count Freedoms at once (item E14): the working copy's degrees of freedom with every piece counted, nothing
@@ -1197,7 +1282,13 @@ class SketchEditor:
         badge = not (type_name == "coincident" and all(sketch.is_point_ref(r) for r in refs))
         constraint = sketch.add_constraint(type_name, refs, badge=badge)
         try:
-            report = solve_sketch(sketch)
+            # past the bound its piece's own count judges it (item E14, decision 481): the window's worker's answer, or
+            # at once here; below the bound the solve's report, as before
+            trial = self._trial("constraint", label, f"{label} was not added", constraint.id, snapshot)
+            if self._probing:  # the window's look before the add ends here (``probe``)
+                return False
+            judged = self._judged(trial) if trial is not None else None
+            report = solve_sketch(sketch) if judged is None else judged.report
         except SolverError as exc:
             # the constraint's own move (Coincident's and Equal's second pick, a Midpoint's point, a Concentric arc)
             # parted the ends a Tangent already there holds touching (item E22's review, round 2); or the new one is a
@@ -1219,14 +1310,18 @@ class SketchEditor:
             return False
         # A constraint that adds nothing leaves the degrees of freedom where they were (PlaneGCS
         # names only one member of a dependent group redundant, and not always the new one).
-        if report.dof >= before.dof or constraint.id in report.redundant:
-            setting = self._already_setting(sketch, constraint.id)
+        before_dof = judged.dof_without if judged is not None else self._dof_before(before, report)
+        if report.dof >= before_dof or constraint.id in report.redundant:
+            setting = judged.named if judged is not None else self._already_setting(sketch, constraint.id)
             self._take_back(snapshot)
             words = self.REDUNDANT_NAMED.format(names=self.words_for(setting, refs)) if setting else self.REDUNDANT_MESSAGE
             self.message = error_codes.said(words, "sketch.constraint.redundant", ids=setting)
             self.notify("sketch")
             self.notify("message")
             return False
+        if judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
+            judged.take(sketch)
+            report = solve_sketch(sketch)
         self.report = self._word(report, refs)
         self.message = ""
         committed = self.commit(f"Add {label}")
@@ -1304,102 +1399,9 @@ class SketchEditor:
 
     def _already_setting(self, with_new: Sketch, new_id: str) -> list[str]:
         """The existing constraints and dimensions that already set what ``new_id`` (a constraint or a dimension) would
-        (item E9; better than Fusion, decision 290, b.9): a minimal set that keeps it redundant, found by a deletion
-        filter judged by the degrees of freedom (KB A3). Only the new one's piece of the sketch is read (pieces share no
-        equation, decision 104). Each candidate, the new one's neighbours (what shares an entity with it) first and the
-        newest first, is dropped while the new one stays redundant without it, with whatever names it (an offset
-        link's dimension goes with its link: round 1's blocker), and kept where dropping it would take a kept one with
-        it; a drop that leaves a sketch that does not load names none (round 2). Each time the set found so far may be
-        whole (the neighbours tried, or a candidate kept), it is tried alone, every other candidate gone, the dropped
-        ones too; once it alone keeps the new one redundant it is the answer. Where two sets each set
-        it (a line's Horizontal and the Fix on both its ends) the older is named. Past ``NAMING_BUDGET_S``, or where the
-        new one takes a degree of freedom away though the solver called it redundant, none is named and the approved
-        words stand alone (S156)."""
-        start = time.perf_counter()
-        params = self._piece_params(with_new, new_id)
-        rows, dimensions = params["constraints"], params.get("dimensions", [])
-        order = [row["id"] for row in [*rows, *dimensions]]
-        if not self._redundant_without(params, new_id, set()):
-            return []
-        touched = {ref.split(".")[0] for ref in next(r for r in [*rows, *dimensions] if r["id"] == new_id).get("refs", [])}
-        newest = [row for row in reversed([*rows, *dimensions]) if row["id"] != new_id]
-        near = [row["id"] for row in newest if touched & {ref.split(".")[0] for ref in row.get("refs", [])}]
-        candidates = near + [row["id"] for row in newest if row["id"] not in near]  # the neighbours first, then the rest
-        named_with = {c: self._with_dependents(params, c) - {new_id} for c in candidates}  # once, not at every check (round 3)
-        dropped: set[str] = set()
-        kept: list[str] = []
-        for index, candidate in enumerate(candidates):
-            if time.perf_counter() - start > self.NAMING_BUDGET_S:  # read before every pair of solves
-                return []
-            gone = dropped | named_with[candidate]
-            try:
-                if gone & set(kept):  # dropping it would take a kept one with it (round 3's note): it is kept too
-                    kept.append(candidate)
-                elif self._redundant_without(params, new_id, gone):
-                    dropped = gone
-                    if index + 1 != len(near):
-                        continue
-                else:
-                    kept.append(candidate)
-            except SketchError:  # a sketch that does not load: no set can be vouched for, so none is named (round 2)
-                return []
-            if time.perf_counter() - start > self.NAMING_BUDGET_S:
-                return []
-            # the kept set alone: every other candidate gone, the dropped ones too (round 2's blocker: with the dropped
-            # still in, a line's three Fixes named one end's Fix alone)
-            if not kept:
-                continue
-            others = set().union(*(named_with[c] for c in candidates if c not in kept))
-            if not others & set(kept):
-                try:
-                    if self._redundant_without(params, new_id, others):
-                        return sorted(kept, key=order.index)
-                except SketchError:
-                    return []
-        return sorted(kept, key=order.index)
-
-    @staticmethod
-    def _piece_params(sketch: Sketch, item_id: str) -> dict[str, Any]:
-        """``sketch``'s params cut to the piece that holds the constraint or dimension ``item_id``."""
-        from jjcad.core.sketch.solve import _split
-
-        params = sketch.to_params()
-        for piece in _split(sketch):
-            items = {c.id for c in piece.constraints} | {d.id for d in piece.dimensions}
-            if item_id in items:
-                entities = set(piece.entities)
-                return {
-                    **params,
-                    "entities": [e for e in params["entities"] if e["id"] in entities],
-                    "constraints": [r for r in params["constraints"] if r["id"] in items],
-                    "dimensions": [d for d in params.get("dimensions", []) if d["id"] in items],
-                }
-        return params
-
-    @staticmethod
-    def _with_dependents(params: dict[str, Any], item_id: str) -> set[str]:
-        """``item_id`` and every constraint or dimension that names it (an offset link's dimension names its link)."""
-        found, grown = {item_id}, True
-        while grown:
-            named = {row["id"] for row in [*params["constraints"], *params.get("dimensions", [])] if found & set(row.get("refs", []))}
-            grown = not named <= found
-            found |= named
-        return found
-
-    @staticmethod
-    def _redundant_without(params: dict[str, Any], new_id: str, gone: set[str]) -> bool:
-        """Whether ``new_id`` still takes no degree of freedom away with the constraints and dimensions ``gone``."""
-        without = {
-            **params,
-            "constraints": [r for r in params["constraints"] if r["id"] not in gone],
-            "dimensions": [d for d in params.get("dimensions", []) if d["id"] not in gone],
-        }
-        alone = {
-            **without,
-            "constraints": [r for r in without["constraints"] if r["id"] != new_id],
-            "dimensions": [d for d in without["dimensions"] if d["id"] != new_id],
-        }
-        return solve_sketch(Sketch.from_params(without), write=False, probe=False).dof >= solve_sketch(Sketch.from_params(alone), write=False, probe=False).dof
+        (item E9): ``judgement.already_setting`` (see there) in the editor's budget, ``NAMING_BUDGET_S``; a trial past the
+        bound runs the same search in its worker (item E14, decision 481)."""
+        return judgement.already_setting(with_new, new_id, self.NAMING_BUDGET_S)
 
     def _conflict_fixes(self, others: Sequence[str]) -> tuple[Fix, ...]:
         """What would mend a conflict with one named item (item E6b): a dimension made driven, or the constraint
@@ -1422,6 +1424,8 @@ class SketchEditor:
         return None
 
     def _toggle_fix(self, item: str) -> bool:
+        if self._probing:  # Fix takes no judgement by the freedoms (9.3): judged at once, the window's look ends here
+            return False
         existing = self.fix_on(item)
         if existing is not None:
             self.sketch.remove_constraint(existing)
@@ -1465,6 +1469,8 @@ class SketchEditor:
             return self._fix_items(items)
 
     def _fix_items(self, items: list[str]) -> bool:
+        if self._probing:  # as ``_toggle_fix``
+            return False
         if len(items) == 1:
             return self._toggle_fix(items[0])
         unfixed = [i for i in items if self.fix_on(i) is None]
@@ -1583,7 +1589,14 @@ class SketchEditor:
         dimension = sketch.add_dimension(type, refs, value, driven=bool(driven), dimension_id=self.session.document.allocate_dimension_id(), quadrant=int(quadrant), diametral=bool(diametral))
         if text_offset is not None:
             dimension.text_offset = (float(text_offset[0]), float(text_offset[1]))
-        report = solve_sketch(sketch)
+        on_copy = self.on_pattern_copy(refs)  # decision 18 (U55): the pattern drives a copy, so a dimension on one is driven, always
+        # past the bound its piece's own count judges it (item E14, decision 481); one made driven from the start or on a
+        # copy is not judged
+        trial = self._trial("dimension", f"the dimension {dimension.id}", f"{dimension.id} was not added", dimension.id, snapshot, judged=not (driven or on_copy))
+        if self._probing:  # the window's look before the add ends here (``probe``)
+            return None
+        judged = self._judged(trial) if trial is not None else None
+        report = solve_sketch(sketch) if judged is None else judged.report
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
@@ -1593,10 +1606,10 @@ class SketchEditor:
             self.notify("message")
             return None
         warning = ""
-        on_copy = self.on_pattern_copy(refs)  # decision 18 (U55): the pattern drives a copy, so a dimension on one is driven, always
-        if not driven and (on_copy or dimension.id in report.redundant or report.dof >= before.dof):
+        before_dof = judged.dof_without if judged is not None else self._dof_before(before, report)
+        if not driven and (on_copy or dimension.id in report.redundant or report.dof >= before_dof):
             # item E9: what already sets the measure, named in the headless words and the typed refusal
-            self.over_constrained_by = () if on_copy else tuple(self._already_setting(sketch, dimension.id))
+            self.over_constrained_by = () if on_copy else tuple(judged.named if judged is not None else self._already_setting(sketch, dimension.id))
             if confirm_driven is not None:
                 if not confirm_driven():
                     self.sketch = Sketch.from_params(snapshot)  # Cancel: nothing created, nothing pushed
@@ -1608,6 +1621,9 @@ class SketchEditor:
                 by = self.words_for(self.over_constrained_by, refs) if self.over_constrained_by else self.SET_BY_OTHERS
                 warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id, by=by)
             dimension.driven = True
+            report = solve_sketch(sketch)
+        elif judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
+            judged.take(sketch)
             report = solve_sketch(sketch)
         self.report = self._word(report, refs)
         if self.commit(f"Add {dimension.id}").status in ("failed", "degenerate"):
@@ -1734,18 +1750,29 @@ class SketchEditor:
         dimension.expr = self.sketch.plain_expr(dimension.type, number_text(dimension.value))
         if dimension.driven:
             dimension.driven = False
-            report = self._word(solve_sketch(self.sketch), dimension.refs)
-            if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before.dof:
+            # past the bound its piece's own count judges it (item E14, decision 481), as a new dimension is judged
+            trial = self._trial("driving", f"Toggle Driving on {name}", f"{name} was not made driving", dimension.id, snapshot)
+            if self._probing:  # the window's look before the add ends here (``probe``)
+                return False
+            judged = self._judged(trial) if trial is not None else None
+            report = self._word(solve_sketch(self.sketch) if judged is None else judged.report, dimension.refs)
+            before_dof = judged.dof_without if judged is not None else self._dof_before(before, report)
+            if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before_dof:
                 self.sketch = Sketch.from_params(snapshot)
                 self.report = self._word(solve_sketch(self.sketch))
                 self.message = f"{name} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
                 self.notify("sketch")
                 self.notify("message")
                 return False
+            if judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
+                judged.take(self.sketch)
+                report = self._word(solve_sketch(self.sketch), dimension.refs)
             self.report = report
             self.message = ""
             self.commit(f"Toggle Driving {name}")
             return True
+        if self._probing:  # driving to driven takes no judgement: judged at once, the window's look ends here
+            return False
         dimension.driven = True
         self.report = self._word(solve_sketch(self.sketch))
         self.message = ""

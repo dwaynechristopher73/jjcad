@@ -53,13 +53,25 @@ class ConstraintTool(SketchTool):
 
     def _operate(self, picks: list[str]) -> None:
         """The picks handed to the constraint's typed operation (Phase 2.5 item E5c), one execute and one undo step;
-        what it said of the constraint: a refusal goes with the tool, a note on one added stays (U88, decision 57)."""
+        what it said of the constraint: a refusal goes with the tool, a note on one added stays (U88, decision 57). On a
+        piece past the bound it is judged by the piece's own count in a worker first (item E14, decision 481), and the
+        operation runs once the answer comes."""
+        from jjcad.plugins.sketch.judging import run_judged
+
+        params = {"refs": list(picks)}
+        waited = [False]
+        if not run_judged(self.session, self.spec_command, params, lambda: self._invoke(params, later=waited[0])):
+            waited[0] = True
+
+    def _invoke(self, params: dict[str, Any], later: bool = False) -> None:
+        """``later``: once a check's answer came, when the tool may have ended meanwhile and its words outlive it."""
         from jjcad.core.execute import CommandRefused
 
         try:
-            result = self.session.invoke(self.spec_command, {"refs": list(picks)})
+            result = self.session.invoke(self.spec_command, params)
         except CommandRefused as exc:
-            self.say(worded_error(exc.error))
+            words = worded_error(exc.error)
+            self.say(words) if not later or self.editor.tool is self else self.tell(words)
             return
         message = result.get("message", "") if isinstance(result, dict) else ""
         if message:

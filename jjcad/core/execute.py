@@ -203,6 +203,9 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
         code, words, there = _NEEDS[need]
         if not there(session):
             return _refused(command_id, code, f"{spec.label} needs {words}.")
+    if getattr(session, "held", "") and (spec.permission == "edit" or command_id in MOVES):
+        # an edit waits on a check in a worker (item E14, decision 481): the design takes no other edit meanwhile
+        return _refused(command_id, "command.held", str(session.held))
     available, reason = spec.availability(session, given)
     if not available:
         return _refused(command_id, "command.unavailable", reason)

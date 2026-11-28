@@ -505,13 +505,20 @@ def toggle_driven(session: Session) -> None:
     if dimension_id is None:
         raise SketchError("Select one dimension to toggle it between driven and driving")
     from jjcad.core.execute import CommandRefused
+    from jjcad.plugins.sketch.judging import run_judged
 
     editor = session.active_sketch
-    try:  # the collector (item E5c): the selected dimension, handed to the typed operation
-        session.invoke("sketch.toggle_driven", {"dimension": dimension_id})
-    except CommandRefused as exc:  # its words stay until the next command (decision 60), as the sketch's own did
-        editor.message = worded_error(exc.error)
-        editor.notify("message")
+    params = {"dimension": dimension_id}
+
+    def go() -> None:
+        try:  # the collector (item E5c): the selected dimension, handed to the typed operation
+            session.invoke("sketch.toggle_driven", params)
+        except CommandRefused as exc:  # its words stay until the next command (decision 60), as the sketch's own did
+            editor.message = worded_error(exc.error)
+            editor.notify("message")
+
+    # on a piece past the bound, driving is judged by the piece's own count in a worker first (item E14, decision 481)
+    run_judged(session, "sketch.toggle_driven", params, go)
 
 
 def _typed(command_id: str):

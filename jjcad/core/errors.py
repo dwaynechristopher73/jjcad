@@ -32,6 +32,7 @@ INTERNAL_SENTENCE = "JJ CAD met a fault of its own and could not finish. The log
 # Every code with one line saying what it means, exported with the registry (``Registry.to_json``). A class's general
 # code comes first in its group; the finer ones under it are given at a raise site.
 CATALOGUE: dict[str, str] = {
+    "command.held": "An edit was not run: the design takes no other edit while a check it waits on runs in a worker (a new constraint on a large sketch piece); its sentence says how to go on.",
     "command.not_executable": "The command is one of the window's own controls (a switch, a dialog's shell, a key inside a running tool): it runs from the window only.",
     "command.params.invalid": "The values given to a command do not fit its parameters; its sentence names each.",
     "command.record.invalid": "The command's own record is not whole, so it cannot be run the typed way; its sentence says what is wrong.",
