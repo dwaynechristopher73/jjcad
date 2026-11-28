@@ -4880,7 +4880,7 @@
    "chunk": "phase-2-5",
    "title": "The sketch's two costs",
    "spec": "docs/specs/phase-2-5.md#e14",
-   "status": "in-progress",
+   "status": "blocked",
    "route": "B",
    "sessions": [
     "PP37",
@@ -4889,7 +4889,12 @@
     "PP40"
    ],
    "started": "2026-11-26",
-   "blocked_by": null
+   "blocked_by": [
+    "Q28"
+   ],
+   "questions": [
+    "Q28"
+   ]
   },
   {
    "id": "E15",
