@@ -493,3 +493,76 @@ def test_a_cancel_clicked_as_the_answer_comes_is_still_a_cancel(window, canvas, 
         full_status(window)
     )
     key(qtbot, window, Qt.Key.Key_Escape)
+
+
+@pytest.fixture
+def smooth_tangent(manager):
+    """An add-on's Tangent that takes a spline too (API 1.7: its constraint, tool and command, on the Constraints
+    panel's drop-down), planted before the window builds its toolbar. It is the window's way to a Tangent refused
+    because its two curves share no end, whose fix joins their nearest ends (``SketchEditor._no_shared_end``): the
+    built-in Tangent takes lines, circles and arcs, which are tangent without sharing an end (session PP42, S220)."""
+    from dataclasses import replace
+
+    from jjcad.api import PluginContext
+    from jjcad.core.sketch.constraints import spec_by_type
+    from jjcad.plugins.sketch import _tool_command
+    from jjcad.plugins.sketch.constraint_ops import CONSTRAINT_PARAMS, CONSTRAINT_RESULT, constraint_operation
+    from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
+
+    kinds = ("line", "circle", "arc", "spline")
+    spec = replace(spec_by_type("tangent"), type="smooth_tangent", steps=(kinds, kinds), resolve_type=lambda _sketch, _refs: "tangent")
+    ctx = PluginContext(manager.registry, "smooth")
+    ctx.register_command(
+        "smooth.tangent", "Tangent (any curve)", _tool_command("constraint.smooth_tangent"), "Sketch", kind="operation", permission="edit",
+        needs=("design", "sketch"), params=CONSTRAINT_PARAMS, result=CONSTRAINT_RESULT, execute=constraint_operation("smooth_tangent"),
+    )  # fmt: skip
+    ctx.register_sketch_tool("constraint.smooth_tangent", "smooth.tangent", constraint_tool_factory(spec))
+    ctx.register_sketch_constraint("smooth_tangent", spec, "smooth.tangent")
+    ctx.add_to_panel("sketch.constraints", "smooth.tangent", 99)
+    yield
+    manager.registry.unregister_owner("smooth")
+
+
+def test_a_fix_offered_for_a_piece_past_the_bound_is_checked_in_a_worker(smooth_tangent, window, canvas, session, qtbot, monkeypatch):
+    """The ``hamilton`` subagent's FAIL in its check of ``33ec74a`` (S219 (1), decision 514): a fix the status bar offers
+    ran through ``controller.run_fix``, which invoked its command at once, so a Coincident it added to a piece past the
+    bound was judged on the window's thread (a solve and two counts of the piece, no progress, no Cancel, no hold). A
+    Tangent between L1 of the free outline and a separate spline is refused (their ends do not meet); "Fix: join the
+    nearest ends", clicked, is checked in a worker as the Coincident tool's pick is: the bar says so with Cancel beside
+    it and nothing of the piece is diagnosed on this thread; the check's answer then joins the two ends. Before: the
+    click judged the Coincident at once on this thread and the bar never said it was checking."""
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    typed(session, "sketch.spline", {"points": [{"at": [-40.0, -45.0]}, {"at": [-32.0, -40.0]}, {"at": [-24.0, -45.0]}]})
+    settle(qtbot, canvas, 3)
+    toolbar_run(qtbot, window, "smooth.tangent")
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, -35.0, -29.0))  # L1's middle
+    click(qtbot, canvas, at(canvas, session, -32.0, -40.0))  # the spline, at its middle fit point
+    settle(qtbot, canvas, 3)
+    assert full_status(window).startswith("Tangent cannot be added: this line and this spline can be tangent only where"), full_status(window)
+    offer = offer_drawn(window, "Fix: join the nearest ends")
+    job = held_job(monkeypatch, session)
+    diagnosed: list[int] = []
+    real = PlaneGCSBackend._diagnose
+
+    def counted(self):
+        diagnosed.append(len(self._order))
+        return real(self)
+
+    monkeypatch.setattr(PlaneGCSBackend, "_diagnose", counted)
+    params = ed.sketch.to_params()
+    qtbot.mouseClick(offer, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert job.kind == "sketch.judge" and full_status(window).startswith("Checking Coincident against a piece of 5 curves"), (job.kind, full_status(window))
+    cancel_drawn(window, qtbot)
+    assert not diagnosed, f"a piece was diagnosed on the window's thread when the fix was clicked: {diagnosed}"
+    assert ed.sketch.to_params() == params, "the fix changed the sketch before its check's answer"
+    answer_held(job)
+    diagnosed.clear()
+    qtbot.waitUntil(lambda: any(c.type == "coincident" and "S1.p0" in c.refs for c in ed.sketch.constraints.values()), timeout=3000)
+    joined = ed.sketch.point("L1.start"), ed.sketch.point("S1.p0")
+    assert abs(joined[0][0] - joined[1][0]) < 1e-6 and abs(joined[0][1] - joined[1][1]) < 1e-6, joined
+    assert not diagnosed, f"a piece was diagnosed on the window's thread when the check's answer was taken: {diagnosed}"
+    key(qtbot, window, Qt.Key.Key_Escape)

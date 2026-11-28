@@ -93,19 +93,36 @@ def _status(session, text: str, ms: int | None = None) -> None:
         offer(f"Fix: {fix.label}", lambda: run_fix(session, fix))
 
 
+def judged_in_the_window(command_id: str) -> bool:
+    """Whether ``command_id`` adds what is judged by a piece's own count past the bound (item E14, decision 481): a
+    sketch constraint, a dimension or Toggle Driving, which the window hands to ``judging.run_judged`` first."""
+    return command_id.startswith("sketch.constraint.") or command_id in ("sketch.dimension", "sketch.toggle_driven")
+
+
 def run_fix(session, fix: Fix) -> None:
     """An offered fix clicked: its command run on its values, one execute and one undo step; a refusal of the fix
-    itself is said in the status bar as any refusal is."""
+    itself is said in the status bar as any refusal is. A constraint, a dimension or Toggle Driving goes through the
+    window's look first, as its tool's pick does (item E14, decision 514; the ``hamilton`` subagent's FAIL, S219 (1)):
+    on a piece past the bound it is checked in a worker and runs with the answer, never judged on this thread."""
     from jjcad.core.execute import CommandRefused
 
     from jjcad.core.errors import INTERNAL, KERNEL
+    from jjcad.plugins.sketch.judging import run_judged
 
-    try:
-        session.invoke(fix.command, dict(fix.params))
-    except CommandRefused as exc:
-        if exc.error.code in (INTERNAL, KERNEL):
-            raise  # a fault, not a refusal: the window's own box, as say_refusal sends one
-        _status(session, worded_error(exc.error))
+    params = dict(fix.params)
+
+    def go() -> None:
+        try:
+            session.invoke(fix.command, params)
+        except CommandRefused as exc:
+            if exc.error.code in (INTERNAL, KERNEL):
+                raise  # a fault, not a refusal: the window's own box, as say_refusal sends one
+            _status(session, worded_error(exc.error))
+
+    if judged_in_the_window(fix.command):
+        run_judged(session, fix.command, params, go)
+    else:
+        go()
 
 
 class PlanePick:
