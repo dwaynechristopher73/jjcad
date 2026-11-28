@@ -82,7 +82,9 @@ class SolveReport:
         if self.status == "degenerate" or self.flipped:
             return f"{sketch_name}: {self.message}"
         if self.uncounted and self.ok:
-            return f"{sketch_name}: {uncounted_words(self.uncounted)}"
+            # short: the bar's message says the whole sentence; the whole of it here left a 1024 px bar no room for a
+            # refusal and its offered fix beside it (session PP39's small-screen gate)
+            return f"{sketch_name}: Degrees of freedom not counted"
         if self.fully_constrained:
             return f"{sketch_name}: Fully constrained"
         unit = "degree" if self.dof == 1 else "degrees"

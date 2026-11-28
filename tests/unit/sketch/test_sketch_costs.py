@@ -51,7 +51,7 @@ def test_a_2000_segment_free_outline_is_solved_within_its_bound_and_says_its_fre
     record(f"2000-segment free outline, solve with its count deferred: {min(times) * 1000:.0f} ms, the faster of 2 "
            f"(the slower {max(times) * 1000:.0f} ms; limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)")
     assert report.ok and report.uncounted == 2000 and not report.fully_constrained
-    assert report.label("Sketch1") == "Sketch1: Degrees of freedom not counted: a piece of 2,000 curves is too large to count at each change"
+    assert report.label("Sketch1") == "Sketch1: Degrees of freedom not counted"
     assert report.message == "Degrees of freedom not counted: a piece of 2,000 curves is too large to count at each change"
     assert not any(report.constrained.values())  # not known to be determined: drawn as free
     assert min(times) <= limit

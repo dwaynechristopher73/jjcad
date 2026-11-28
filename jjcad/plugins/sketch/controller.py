@@ -427,6 +427,7 @@ class SketchSelect:
             return
         if isinstance(result, dict) and result.get("moved") and result.get("message"):
             _status(self.session, result["message"])
+            controller(self.session)._offer_count(str(result["message"]))  # a drag's words: a short report's sentence and offer kept (E14)
 
     def _apply(self, items: list[str], event) -> None:
         if event.ctrl:
@@ -848,10 +849,11 @@ class SketchController:
         self._count_offered = report
         sentence, offered = short
         bar = getattr(self.session.ui, "statusBar", None)
-        if not words:  # a new report after the tool's words (the history event's): the sentence still follows them
-            standing = getattr(bar(), "standing", None) if callable(bar) else None
-            words = standing() if callable(standing) else ""
-        _status(self.session, joined(words, sentence))
+        said = getattr(bar(), "said", None) if callable(bar) else None
+        if words or sentence not in (said() if callable(said) else ""):
+            # a later report of the same reading (the history event's) leaves the words the sentence follows; any other
+            # time the sentence is said alone, never after words that no longer hold (session PP39's review round 2)
+            _status(self.session, joined(words, sentence))
         offer = getattr(bar(), "offer", None) if callable(bar) else None
         if offered and callable(offer):  # the command, as a typed or scripted count runs it (a read: no line in the record)
             offer("Count them", lambda: self.session.invoke("sketch.count_freedoms"))
@@ -921,7 +923,11 @@ class SketchController:
             self.tool_boxes.sync(self.editor.tool)
         elif event == "message" and self.editor.message:
             _status(self.session, self.editor.message)
-            self._offer_count(self.editor.message)  # a short report's sentence and offer after the tool's words
+            words = self.editor.message
+            if words != self.editor.tool_words and not getattr(words, "error_fixes", None):
+                # a commit's own words: a short report's sentence and offer after them; a tool's prompt or refusal keeps
+                # its own rules (it goes when the tool ends, P38) and a refusal its offered fix (item E6b)
+                self._offer_count(words)
         elif event == "options":
             self.update_grid()
             self.show_active_sketch()
