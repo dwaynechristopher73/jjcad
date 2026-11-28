@@ -878,7 +878,8 @@ class SketchController:
             if not job.done:
                 return
             timer.stop()
-            self._count_timer = self._count_editor = None
+            if getattr(self, "_count_timer", None) is timer:  # a later count's own marker stays while that count runs
+                self._count_timer = self._count_editor = None
             if job.result is None:
                 _status(self.session, f"The degrees of freedom of {editor.name} could not be counted: {job.message or job.state}")
             elif editor is not self.editor or editor.sketch.to_params() != params:

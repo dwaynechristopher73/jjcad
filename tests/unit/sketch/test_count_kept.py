@@ -304,8 +304,8 @@ def test_a_move_rotate_or_scale_beside_a_piece_past_the_bound_never_diagnoses_it
     """Decision 469 (a), Mr. Hamilton's FAIL of session PP39 (his row 1): ``relocate.settle`` solved the whole working
     copy with two full diagnoses, so a Move, a Rotate or a Scale of a small line beside a large free outline diagnosed
     the outline on the window's thread (at least 2 x 31.9 s at 2,000 segments). Past the bound the held solve makes no
-    diagnosis; a failed one that must name what to drop is diagnosed after all, as the gated full path names a failed
-    solve, so the same links go. The translate Move goes past where B can follow: it slides and is held short (both of
+    diagnosis; a failed one that must name what to drop has the pieces it failed in diagnosed, as the gated full path
+    names a failed piece, so the same links go and the outline is never diagnosed. The translate Move goes past where B can follow: it slides and is held short (both of
     ``landed``'s settles and the trials). Each ends where it ends with the bound out of reach, the same links dropped."""
     from jjcad.core.sketch.move import MoveSpec, move_entities
     from jjcad.core.sketch.scale import scale_entities
@@ -329,10 +329,9 @@ def test_a_move_rotate_or_scale_beside_a_piece_past_the_bound_never_diagnoses_it
     assert full_large, "with the bound out of reach the whole copy, outline and all, is diagnosed"
     assert bool(full_removed) == (how == "rotate, a link dropped"), full_removed
     gated, removed, large = run(BOUND)
-    if how == "rotate, a link dropped":  # its one failed round named as the full form names it, the round after it not
-        assert 0 < len(large) < len(full_large), (large, full_large)
-    else:
-        assert not large, f"the outline was diagnosed: {large}"
+    # a failed round that must name its links diagnoses only the piece it failed in, never the outline beside it
+    # (session PP40's review round 5, blocker 1: the whole copy was diagnosed again, the FAIL's own cost)
+    assert not large, f"the outline was diagnosed: {large}"
     assert removed == full_removed and gated == pytest.approx(full, abs=1e-6)
 
 
@@ -360,6 +359,113 @@ def test_a_piece_past_the_bound_that_a_loader_turned_is_solved_and_written_as_it
     report = solve_sketch(past)
     assert report.ok and report.uncounted, (report.status, report.uncounted)
     assert numbers(past) == pytest.approx(numbers(full), abs=1e-9), (past.entities["A2"].to_dict(), full.entities["A2"].to_dict())
+
+
+def test_a_rotate_that_takes_a_segment_of_the_outline_with_it_never_diagnoses_the_outline(monkeypatch, diagnoses):
+    """Session PP40's review round 6, blocker 1: a failed round past the bound diagnosed every piece holding a selected
+    entity, at any size, so a Rotate of the chain's line A and one segment of the 40-segment outline, whose closing
+    link must drop, diagnosed the outline piece though its equations were met once its free neighbours followed. A
+    piece past the bound is diagnosed only when its own solve fails; the same links drop as with the bound out of reach."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    def run(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        a = beside_the_outline(s, closing=True)
+        assert solve_sketch(s).ok
+        diagnoses.clear()
+        result = move_entities(s, [a, "L1"], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{a}.start"))
+        return numbers(s), list(result.removed), [size for size in diagnoses if size >= 40]
+
+    full, full_removed, full_large = run(10**15)
+    assert full_large and full_removed, (full_large, full_removed)
+    gated, removed, large = run(BOUND)
+    assert not large, f"the outline was diagnosed: {large}"
+    assert removed == full_removed and gated == pytest.approx(full, abs=1e-6)
+
+
+def test_a_failed_piece_past_the_bound_is_named_as_the_gated_full_path_names_it(monkeypatch, diagnoses):
+    """Decision 469 (a)'s "as the gated full path does": the chain joined to the outline is one piece past the bound;
+    a Rotate whose closing link must drop fails in it, so that piece alone is diagnosed after its quick solve fails, as
+    the full path diagnoses a failed piece, its round only, and the same link drops as with the bound out of reach."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    def run(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        a = beside_the_outline(s, closing=True)
+        s.add_constraint("coincident", ["L1.start", "L21.start"])  # the outline's first vertex on F's start: one piece
+        assert solve_sketch(s).ok
+        diagnoses.clear()
+        result = move_entities(s, [a], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{a}.start"))
+        return numbers(s), list(result.removed), [size for size in diagnoses if size >= 40]
+
+    full, full_removed, full_large = run(10**15)
+    gated, removed, large = run(BOUND)
+    assert full_removed and removed == full_removed, (removed, full_removed)
+    assert 0 < len(large) < len(full_large), (large, full_large)  # the failed round's piece, not every round's
+    assert gated == pytest.approx(full, abs=1e-6)
+
+
+@pytest.mark.parametrize("how", ["rotate", "translate"])
+def test_a_piece_past_the_bound_whose_quick_solve_stalls_takes_its_diagnosed_solve(monkeypatch, how):
+    """Session PP40's review round 7, majors 1 and 2: the chain joined to the outline is one piece past the bound, and a
+    stand-in makes every undiagnosed solve holding the moved line stall where it starts. As the gated full path takes a
+    failed quick solve's diagnosed one, the piece takes its diagnosed solve's answer whatever the round (a Rotate's drop
+    round, a translate Move's ``landed`` with nothing to drop): the Rotate drops nothing and the translate lands, not
+    slid, each where it lands with the bound out of reach."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.solver.backend import SolveResult
+
+    real = PlaneGCSBackend.solve
+
+    def stalled(self, probe=True, diagnose=True, **kwargs):
+        if not diagnose and moved in self._order:  # the stop point a stalled solve leaves: nothing moved, failed
+            return SolveResult("failed", 0)
+        return real(self, probe=probe, diagnose=diagnose, **kwargs)
+
+    def run(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        a = beside_the_outline(s)
+        s.add_constraint("coincident", ["L1.start", "L21.start"])  # the outline's first vertex on F's start: one piece
+        assert solve_sketch(s).ok
+        spec = MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{a}.start") if how == "rotate" else MoveSpec("translate", dx=2.0)
+        return a, s, spec
+
+    moved, s, spec = run(10**15)
+    full = move_entities(s, [moved], spec)
+    full_numbers = numbers(s)
+    _a, s, spec = run(BOUND)
+    monkeypatch.setattr(PlaneGCSBackend, "solve", stalled)
+    gated = move_entities(s, [moved], spec)
+    assert (gated.removed, gated.slid) == (full.removed, full.slid) == ([], False), (gated.removed, gated.slid, full.slid)
+    assert numbers(s) == pytest.approx(full_numbers, abs=1e-6)
+
+
+def test_a_moved_piece_under_the_bound_is_solved_with_its_diagnosis_past_it_too(monkeypatch):
+    """Session PP40's review round 6, major 2: past the bound the copy was solved undiagnosed and only the conflicts
+    taken from each failed piece's diagnosed solve, so where the undiagnosed solve stopped short but the diagnosed one
+    solves (it leaves out what it reads redundant at the start), links the full form keeps were dropped by the residuals
+    of the stop point. A stand-in makes every undiagnosed solve holding the moved line fail where it starts: the Rotate
+    beside the outline drops nothing, as with the bound out of reach, since that small piece is solved as below it."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.solver.backend import SolveResult
+
+    real = PlaneGCSBackend.solve
+
+    def stalled(self, probe=True, diagnose=True, **kwargs):
+        if not diagnose and moved in self._order:  # the stop point a stalled solve leaves: nothing moved, failed
+            return SolveResult("failed", 0)
+        return real(self, probe=probe, diagnose=diagnose, **kwargs)
+
+    s = Sketch()
+    moved = beside_the_outline(s)
+    assert solve_sketch(s).ok
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    monkeypatch.setattr(PlaneGCSBackend, "solve", stalled)
+    result = move_entities(s, [moved], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{moved}.start"))
+    assert result.removed == [], result.removed
 
 
 def test_a_commit_taken_back_with_its_transaction_leaves_no_push_in_flight(session):

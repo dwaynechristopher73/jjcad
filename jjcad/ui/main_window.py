@@ -163,14 +163,16 @@ class StatusBar(QStatusBar):
             super().showMessage(shown, timeout)
         finally:
             self._showing = False
+        self._shown = getattr(self, "_shown", 0) + 1  # this showing's number: a timer clears its own showing alone
         if text and not shown and timeout > 0:
             # Qt's timer clears an empty message without a word, so a timed message shown as nothing goes on its own timer
             # (session PP40's review round 4, major 1: its whole text and tooltip stayed for good)
-            QTimer.singleShot(timeout, self, lambda: self._expired(text))
+            showing = self._shown
+            QTimer.singleShot(timeout, self, lambda: self._expired(showing))
         self._place_offer()
 
-    def _expired(self, text: str) -> None:
-        if getattr(self, "_full", "") == text and not self.currentMessage():
+    def _expired(self, showing: int) -> None:
+        if getattr(self, "_shown", 0) == showing and not self.currentMessage():
             self._full = ""
             self.setToolTip("")
 

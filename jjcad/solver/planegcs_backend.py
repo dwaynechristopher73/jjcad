@@ -882,12 +882,12 @@ class PlaneGCSBackend:
                 joined.add((jrefs[0], jrefs[1]))
                 joined.add((jrefs[1], jrefs[0]))
         tags: list[int] = []
-        for n, instance in enumerate(copies):  # every copy point, the seed point it copies and its instance (``_clear_pattern_joints``)
+        for number, instance in enumerate(copies):  # every copy point, its seed point and its instance (``_clear_pattern_joints``)
             for seed, copy in zip(seeds, instance):
                 for role in self._roles_of(seed):
                     point = f"{copy}.{role}" if role else copy
                     self._pattern_pairs.append((point, f"{seed}.{role}" if role else seed))
-                    self._pattern_instance[point] = (cid, n)
+                    self._pattern_instance[point] = (cid, number)
         if kind == "rectangular":
             d1, d2 = p["direction1"], p["direction2"]
             s1 = step_of(float(d1["distance"]), int(d1["quantity"]), p.get("distance_type", "extent"))

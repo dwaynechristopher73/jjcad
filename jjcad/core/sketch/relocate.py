@@ -29,7 +29,7 @@ from jjcad.core.sketch.describe import describe_constraints
 from jjcad.core.sketch import solve as solve_module
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.solve import build_backend, write_back
-from jjcad.solver.backend import AXES, ORIGIN
+from jjcad.solver.backend import AXES, ORIGIN, SketchSolverBackend
 
 FRAME_TYPES = ("horizontal", "vertical", "fix", "distance_x", "distance_y")
 RESIDUAL = 1e-6  # a constraint whose worst equation error is above this is not met (the second judge)
@@ -194,6 +194,58 @@ def fits(sketch: Sketch, selection: Sequence[str], off_side: Collection[str] = (
     return links_off_their_side(solved) <= set(off_side)
 
 
+class _Pieces(NamedTuple):
+    """A held solve past the bound, piece by piece (``_held_pieces``): the round's reading and what writes it back."""
+
+    status: str
+    conflicting: list[str]
+    left_out: bool  # a diagnosed piece's solve that met its equations only by leaving some out (``SolveResult.unmet``)
+    unmet: list[str]  # each piece's constraints and dimensions its own solve left unmet
+    solved: list[tuple[Sketch, SketchSolverBackend]]  # each solved piece's own sketch and backend
+
+
+def _held_pieces(sketch: Sketch, held: Sequence[str]) -> _Pieces:
+    """A held solve past the bound (item E14, decision 469 (a)), piece by piece as ``solve._solve`` solves a sketch: the
+    pieces share no equation (decision 104). Each piece is loaded alone, its held entities held. One under the bound is
+    solved with its diagnosis, as the whole copy is under it. One past it is solved without one, as the full path's gate
+    solves a piece too large to diagnose at each change, and solved again with its diagnosis only when that solve is not
+    ok, its answer taken, as the gated full path takes a failed quick solve's (round 7, major 2); one that holds nothing of
+    the selection and stands where its equations meet (a large free outline beside it) is left as it stands. Before, the whole copy was solved undiagnosed
+    and then diagnosed again whole, or each piece holding a held entity diagnosed at any size (session PP40's review
+    rounds 5 and 6), and only the conflicts were taken from a diagnosed solve, never its result (round 6, major 2)."""
+    known = items(sketch)
+    results, unmet, solved = [], [], []
+    for piece in solve_module._split(sketch):
+        mine = [eid for eid in held if eid in piece.entities]
+        part = Sketch(dict(sketch.plane))
+        part.entities.update((eid, sketch.entities[eid]) for eid in piece.entities)
+        part.constraints.update((c.id, c) for c in piece.constraints)
+        part.dimensions.update((d.id, d) for d in piece.dimensions)
+
+        def load(part=part, mine=mine):
+            backend = build_backend(part, held=mine)
+            for eid in mine:
+                backend.hold_entity(eid)
+            return backend
+
+        backend = load()
+        if backend.diagnosis_work() > solve_module.COUNT_LIMIT:
+            if not mine and backend.settled():
+                continue  # untouched by the change and standing where its equations meet: nothing to solve or write
+            result = backend.solve(probe=False, diagnose=False)
+            if result.status != "ok":  # as the gated full path takes a quick solve that fails: diagnosed, its answer taken
+                backend = load()
+                result = backend.solve(probe=False, diagnose=True)
+        else:
+            result = backend.solve(probe=False, diagnose=True)
+        results.append(result)
+        solved.append((part, backend))
+        unmet += [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+    statuses = {r.status for r in results}
+    status = "failed" if "failed" in statuses else "degenerate" if "degenerate" in statuses else "ok"
+    return _Pieces(status, [c for r in results for c in r.conflicting], any(r.unmet for r in results), unmet, solved)
+
+
 def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
     """Hold the (already rewritten) ``selection`` where it is and solve the rest; with ``drop``, the crossing
     constraints the solve cannot keep go, round by round, until it solves, and the solved rest is written back.
@@ -204,30 +256,28 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
         backend = build_backend(sketch, held=held)
         for eid in held:
             backend.hold_entity(eid)
-        # Past the bound (item E14, decision 469 (a)) the working copy is solved with no diagnosis, as the full path's
-        # gate solves a piece too large to diagnose at each change, and judged by its residuals: two diagnoses of a
-        # 2,000-segment free outline beside the selection were 2 x 31.9 s on the window's thread (Mr. Hamilton's FAIL of
-        # session PP39). A failed solve whose crossing constraints must be named for a drop is diagnosed after all, as
-        # the gated full path names a failed solve, so the same links go.
-        gated = backend.diagnosis_work() > solve_module.COUNT_LIMIT
-        result = backend.solve(probe=False, diagnose=not gated)
-        if gated and drop and result.status != "ok":
-            backend = build_backend(sketch, held=held)
-            for eid in held:
-                backend.hold_entity(eid)
-            result = backend.solve(probe=False, diagnose=True)
+        # Past the bound (item E14, decision 469 (a)) the copy is solved piece by piece, none diagnosed where the full
+        # path's gate would not diagnose it (``_held_pieces``): two diagnoses of a 2,000-segment free outline beside the
+        # selection were 2 x 31.9 s on the window's thread (Mr. Hamilton's FAIL of session PP39).
         known = items(sketch)
-        unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
-        if result.status == "ok" and not unmet:
-            write_back(sketch, backend)
+        if backend.diagnosis_work() > solve_module.COUNT_LIMIT:
+            pieces = _held_pieces(sketch, held)
+            status, conflicting, left_out, unmet, solved = pieces.status, pieces.conflicting, pieces.left_out, pieces.unmet, pieces.solved
+        else:
+            result = backend.solve(probe=False, diagnose=True)
+            status, conflicting, left_out, solved = result.status, result.conflicting, result.unmet, [(sketch, backend)]
+            unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+        if status == "ok" and not unmet:
+            for part, solver in solved:
+                write_back(part, solver)
             return SettleResult("ok", dropped, rounds)
         # A solve that says "ok" with a constraint unmet: PlaneGCS skips a constraint whose parameters are all held
         # when nothing else is free (KB A5, A6), so a Horizontal on a turned line reads "ok" with nothing named when
         # the selection is the whole sketch (item 9's smoke run); the residuals judge an "ok" solve too. Since item
         # E22 the backend judges every solve so and calls that one failed, ``unmet``: the same case, the same word here.
         if not drop:
-            return SettleResult("unmet" if result.status == "ok" or result.unmet else result.status, dropped, rounds)
-        named = [cid for cid in result.conflicting if cid in known]
+            return SettleResult("unmet" if status == "ok" or left_out else status, dropped, rounds)
+        named = [cid for cid in conflicting if cid in known]
         crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
         if not crossing:  # the second judge: each constraint's residual after the held solve
             named = unmet

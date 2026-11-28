@@ -277,6 +277,51 @@ def test_a_timed_message_shortened_to_nothing_goes_on_its_timer(window, qtbot, m
     assert bar.said() == ""
 
 
+def test_a_message_shown_again_outlives_the_first_showings_timer(window, qtbot, monkeypatch):
+    """Session PP40's review round 5, a note: the timer of a message shown as nothing cleared the whole text of a later
+    showing of the same words with no timer. Shown on a timer, then again with none: it stands past the first's time."""
+    from jjcad.ui.main_window import StatusBar
+
+    monkeypatch.setattr(StatusBar, "message_room", lambda self: 0)
+    bar = window.statusBar()
+    bar.showMessage("Saved Bracket.jjcad", 100)
+    bar.showMessage("Saved Bracket.jjcad", 0)
+    qtbot.wait(400)
+    assert bar.toolTip() == bar.said() == "Saved Bracket.jjcad", (bar.toolTip(), bar.said())
+
+
+def test_a_second_count_still_running_when_the_first_ends_offers_no_count(window, canvas, session, qtbot, monkeypatch):
+    """Session PP40's review round 5, a note: the first count's end cleared the running count's marker, so a tool ended
+    during the second count offered "Count them" again. Two counts held unfinished, the first then ended: Sketch
+    Dimension by its key, Escape; the bar says the second count is running, and offers nothing."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
+    settle(qtbot, canvas, 3)
+    jobs = [SimpleNamespace(id=f"held{n}", done=False, result=None, message="stopped by the test", state="cancelled") for n in (1, 2)]
+    queue = list(jobs)
+    monkeypatch.setattr(session.jobs, "start", lambda kind, params: queue.pop(0))
+    counting = "Counting the degrees of freedom of Sketch1..."
+    try:
+        qtbot.mouseClick(offer_drawn(window), Qt.MouseButton.LeftButton)
+        session.invoke("sketch.count_freedoms")  # the second, from the command, while the first runs
+        jobs[0].done = True
+        qtbot.waitUntil(lambda: "could not be counted" in full_status(window), timeout=3000)  # the first one's end
+        key(qtbot, window, Qt.Key.Key_D)
+        settle(qtbot, canvas, 3)
+        key(qtbot, window, Qt.Key.Key_Escape)
+        settle(qtbot, canvas, 3)
+        offer = window.statusBar().findChild(QToolButton, "status_offer")
+        assert ed.tool is None and full_status(window) == counting, full_status(window)
+        assert offer is None or not offer.isVisible(), "the count was offered again while the second count ran"
+    finally:
+        jobs[1].done = True
+        qtbot.waitUntil(lambda: "could not be counted" in full_status(window), timeout=3000)
+
+
 def test_a_tool_ended_while_the_persons_count_runs_offers_no_second_count(window, canvas, session, qtbot, monkeypatch):
     """Session PP40's review round 4, major 2: the bar's sentence said again when a tool ends offered "Count them" while
     the person's own count was still running (the tool's start had cleared "Counting..."), so a second click started a
