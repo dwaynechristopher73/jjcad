@@ -163,7 +163,16 @@ class StatusBar(QStatusBar):
             super().showMessage(shown, timeout)
         finally:
             self._showing = False
+        if text and not shown and timeout > 0:
+            # Qt's timer clears an empty message without a word, so a timed message shown as nothing goes on its own timer
+            # (session PP40's review round 4, major 1: its whole text and tooltip stayed for good)
+            QTimer.singleShot(timeout, self, lambda: self._expired(text))
         self._place_offer()
+
+    def _expired(self, text: str) -> None:
+        if getattr(self, "_full", "") == text and not self.currentMessage():
+            self._full = ""
+            self.setToolTip("")
 
     def offer(self, label: str, run: Callable[[], None]) -> None:
         """A refusal's fix offered beside its sentence (Phase 2.5 item E6b): a small button, ``label`` on it, right after
@@ -233,15 +242,16 @@ class StatusBar(QStatusBar):
         self._until_command = text
 
     def said(self) -> str:
-        """The message the bar holds in full, or "" once it is cleared (item E14: a later report finds its sentence already
-        said)."""
+        """The message the bar holds in full (shortened to fit, even to nothing where it has no room), or "" once it is
+        cleared (item E14: a later report finds its sentence already said)."""
         return getattr(self, "_full", "")
 
     def command_started(self) -> None:
-        """A command started: a message shown until then goes."""
+        """A command started: a message shown until then goes, its whole text and tooltip with it (a message shortened to
+        nothing is not cleared by Qt's ``clearMessage``, which says nothing then: session PP40's review round 4, major 1)."""
         if getattr(self, "_until_command", ""):
             self._until_command = ""
-            self.clearMessage()
+            self.showMessage("", 0)
 
     def show_window_note(self, text: str, timeout: int) -> None:
         """A message about the window, not the document (the saved layout could not be used): a document opened at

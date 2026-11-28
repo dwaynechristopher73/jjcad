@@ -71,6 +71,11 @@ def controller(session) -> SketchController:
     return ctl
 
 
+def counting_words(name: str) -> str:
+    """The status bar's words while the person's count of sketch ``name`` runs in a worker (item E14)."""
+    return f"Counting the degrees of freedom of {name}..."
+
+
 def _status(session, text: str, ms: int | None = None) -> None:
     """A sketch message in the status bar. With no ``ms`` it stays until the next message replaces it or the next
     command starts, never on a timer (decision 57: Rotate's 37 words were gone in the old 4 s, Dwayne's finding F5)."""
@@ -865,7 +870,7 @@ class SketchController:
 
         params = editor.sketch.to_params()
         job = self.session.jobs.start("sketch.count", {"sketch": params})
-        _status(self.session, f"Counting the degrees of freedom of {editor.name}...")
+        _status(self.session, counting_words(editor.name))
         timer = QTimer()
         timer.setInterval(100)
 
@@ -873,7 +878,7 @@ class SketchController:
             if not job.done:
                 return
             timer.stop()
-            self._count_timer = None
+            self._count_timer = self._count_editor = None
             if job.result is None:
                 _status(self.session, f"The degrees of freedom of {editor.name} could not be counted: {job.message or job.state}")
             elif editor is not self.editor or editor.sketch.to_params() != params:
@@ -885,7 +890,7 @@ class SketchController:
 
         timer.timeout.connect(poll)
         timer.start()
-        self._count_timer = timer  # kept alive while it runs
+        self._count_timer, self._count_editor = timer, editor  # kept alive while it runs; whose count it is
 
     def _update_selection_label(self) -> None:
         """The status bar's selection label describes sketch items while a sketch is open."""
@@ -903,10 +908,14 @@ class SketchController:
             ended(words)
             said = getattr(bar(), "said", None)
             if callable(said) and not said():
-                # the tool's words had taken a short report's sentence and offer (item E14); the bar empty again, they
-                # are said again (session PP39's review round 3, its note: else they were gone until the next change)
-                self._count_offered = None
-                self._offer_count()
+                # the bar empty (the tool's words gone, or cleared before): a short report's sentence and offer, which the
+                # tool's words had taken (item E14), are said again (session PP39's review round 3, its note); while the
+                # person's own count of this sketch runs, its words, and no second offer (session PP40's round 4, major 2)
+                if getattr(self, "_count_timer", None) is not None and getattr(self, "_count_editor", None) is self.editor:
+                    _status(self.session, counting_words(self.editor.name))
+                else:
+                    self._count_offered = None
+                    self._offer_count()
 
     def _on_editor_event(self, event: str) -> None:
         if self.editor is None:

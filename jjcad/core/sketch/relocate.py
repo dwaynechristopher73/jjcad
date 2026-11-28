@@ -26,6 +26,7 @@ from collections.abc import Collection, Sequence
 from typing import NamedTuple
 
 from jjcad.core.sketch.describe import describe_constraints
+from jjcad.core.sketch import solve as solve_module
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.solve import build_backend, write_back
 from jjcad.solver.backend import AXES, ORIGIN
@@ -203,7 +204,18 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
         backend = build_backend(sketch, held=held)
         for eid in held:
             backend.hold_entity(eid)
-        result = backend.solve(probe=False, diagnose=True)
+        # Past the bound (item E14, decision 469 (a)) the working copy is solved with no diagnosis, as the full path's
+        # gate solves a piece too large to diagnose at each change, and judged by its residuals: two diagnoses of a
+        # 2,000-segment free outline beside the selection were 2 x 31.9 s on the window's thread (Mr. Hamilton's FAIL of
+        # session PP39). A failed solve whose crossing constraints must be named for a drop is diagnosed after all, as
+        # the gated full path names a failed solve, so the same links go.
+        gated = backend.diagnosis_work() > solve_module.COUNT_LIMIT
+        result = backend.solve(probe=False, diagnose=not gated)
+        if gated and drop and result.status != "ok":
+            backend = build_backend(sketch, held=held)
+            for eid in held:
+                backend.hold_entity(eid)
+            result = backend.solve(probe=False, diagnose=True)
         known = items(sketch)
         unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
         if result.status == "ok" and not unmet:

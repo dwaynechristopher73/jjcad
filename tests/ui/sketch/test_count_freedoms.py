@@ -235,6 +235,80 @@ def test_a_commits_words_cleared_by_the_next_command_never_come_back_before_the_
     offer_drawn(window)
 
 
+def test_a_message_shortened_to_nothing_is_cleared_with_the_next_command_too(window, canvas, session, qtbot, monkeypatch):
+    """Session PP40's review round 4, major 1: where the bar has no room the message is shortened to nothing and its
+    whole text kept (its tooltip), and Qt's clear of an empty message says nothing, so the next command left the whole
+    text standing: after Trim's words, Escape and Ctrl+Z by key the tooltip still read "Trimmed this line. <sentence>",
+    past the next command (decision 57). With the bar's room at 0: the tooltip holds the sentence alone."""
+    from jjcad.ui.main_window import StatusBar
+
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 0.0)
+    monkeypatch.setattr(StatusBar, "message_room", lambda self: 0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    fixed_joined_and_free(session)
+    assert session.execute("sketch.line", {"points": [{"at": [-12.0, -25.0]}, {"at": [-12.0, -15.0]}]}).ok  # crossing L3
+    settle(qtbot, canvas, 3)
+    toolbar_run(qtbot, window, "sketch.trim")
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, -12.0, -23.0))  # the piece of L4 below L3
+    settle(qtbot, canvas, 3)
+    bar = window.statusBar()
+    words = ed.message.rstrip()
+    assert words and not bar.currentMessage() and bar.toolTip().startswith(words), (bar.currentMessage(), bar.toolTip())
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    settle(qtbot, canvas, 3)
+    assert low_end_of_the_crossing_line(ed) == pytest.approx(-25.0), "the trim was not undone"
+    assert bar.toolTip() == PARTIAL, bar.toolTip()
+
+
+def test_a_timed_message_shortened_to_nothing_goes_on_its_timer(window, qtbot, monkeypatch):
+    """Session PP40's review round 4, major 1: a message on a timer, shortened to nothing where the bar has no room,
+    kept its whole text and tooltip for good, since Qt's timer clears an empty message without a word. Its own timer
+    takes them."""
+    from jjcad.ui.main_window import StatusBar
+
+    monkeypatch.setattr(StatusBar, "message_room", lambda self: 0)
+    bar = window.statusBar()
+    bar.showMessage("Saved Bracket.jjcad", 150)
+    assert not bar.currentMessage() and bar.toolTip() == bar.said() == "Saved Bracket.jjcad", (bar.currentMessage(), bar.toolTip())
+    qtbot.waitUntil(lambda: bar.toolTip() == "", timeout=3000)
+    assert bar.said() == ""
+
+
+def test_a_tool_ended_while_the_persons_count_runs_offers_no_second_count(window, canvas, session, qtbot, monkeypatch):
+    """Session PP40's review round 4, major 2: the bar's sentence said again when a tool ends offered "Count them" while
+    the person's own count was still running (the tool's start had cleared "Counting..."), so a second click started a
+    second worker. The count held unfinished: a click on the offer, Sketch Dimension by its key, Escape; the bar says
+    the count is running again, and offers nothing."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    assert session.execute("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [20.0, 0.0]}]}).ok
+    assert session.execute("sketch.line", {"points": [{"at": [20.0, 0.0], "joins": "L1.end"}, {"at": [20.0, 15.0]}]}).ok
+    settle(qtbot, canvas, 3)
+    held = SimpleNamespace(id="held", done=False, result=None, message="stopped by the test", state="cancelled")
+    started = []
+    monkeypatch.setattr(session.jobs, "start", lambda kind, params: started.append(kind) or held)
+    counting = "Counting the degrees of freedom of Sketch1..."
+    try:
+        qtbot.mouseClick(offer_drawn(window), Qt.MouseButton.LeftButton)
+        assert started == ["sketch.count"] and full_status(window) == counting, (started, full_status(window))
+        key(qtbot, window, Qt.Key.Key_D)
+        settle(qtbot, canvas, 3)
+        assert ed.tool is not None and full_status(window) == ed.tool_words, full_status(window)
+        key(qtbot, window, Qt.Key.Key_Escape)
+        settle(qtbot, canvas, 3)
+        offer = window.statusBar().findChild(QToolButton, "status_offer")
+        assert ed.tool is None and full_status(window) == counting, full_status(window)
+        assert offer is None or not offer.isVisible(), "the count was offered again while the person's own count ran"
+    finally:
+        held.done = True  # the poll ends ("could not be counted") and stops its timer
+        qtbot.waitUntil(lambda: "could not be counted" in full_status(window), timeout=3000)
+
+
 def test_a_drag_after_a_count_with_the_colours_cut_short_says_the_sentence_alone(window, canvas, session, qtbot, monkeypatch):
     """Session PP39's review round 3, major 2: the drag test above passed against round 2's old code too, since a drag's
     own message is the sentence there and wrote over the joined words. With the probe cut short a drag says nothing of

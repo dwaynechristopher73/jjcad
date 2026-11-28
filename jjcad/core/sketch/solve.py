@@ -707,10 +707,17 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             # its freedoms and colours left for the person's ask (sketch.count_freedoms); a failed solve is diagnosed
             # after all, so what failed is named. One standing where every equation is met is left there: PlaneGCS's
             # solve of a 2,000-segment free outline took 15.6 s with nothing to move
-            quick = _standing(backend) if backend.settled() else backend.solve(probe=False, diagnose=False)
+            standing = backend.settled()
+            quick = _standing(backend) if standing else backend.solve(probe=False, diagnose=False)
             if quick.status == "ok":
                 quick.constrained, quick.dof = {}, 0
                 uncounted.append(full_piece)
+                results.append(quick)
+                solved.append((piece, backend))
+                continue
+            if standing and quick.status == "degenerate":
+                # its collapse named where it stands is the piece's result: loaded again and solved in full it was two
+                # diagnoses past the bound on the calling thread to name the same collapse (Mr. Hamilton's PP39 row 3)
                 results.append(quick)
                 solved.append((piece, backend))
                 continue

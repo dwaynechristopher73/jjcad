@@ -428,12 +428,20 @@ def test_a_fixed_curves_own_equations_are_not_made_either(monkeypatch):
     assert state(planned) == state(full) and planned.dof == 4, (state(planned), state(full))
 
 
-@pytest.mark.parametrize("case", ["a pinned fixed B-spline", "a pinned fixed line", "a joint a sweep parts at the load"])
+LONE = ("a lone pinned fixed B-spline", "a lone pinned fixed line", "a pinned fixed line joined only to fixed geometry")
+
+
+@pytest.mark.parametrize("case", ["a pinned fixed B-spline", "a pinned fixed line", "a joint a sweep parts at the load", *LONE])
 def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case, monkeypatch):
     """Decision 445 (a)'s planned equations made after all at the hold, held to the full form (session PP38's review,
     major 13): a drag pins a point of a planned fixed curve before the first solve, so it is not held and its Fix and its
     own equations are made there; a sweep dimension writes a fixed arc's end at the load, so the joint planned between it
-    and a fixed line no longer meets and is made there. The pin's solve, or the sketch's, reads as the full form's."""
+    and a fixed line no longer meets and is made there. The pin's solve, or the sketch's, reads as the full form's.
+    The first two join the fixed curve to a free line, which leaves it nothing planned (Mr. Hamilton's PP39 row 2): the
+    lone cases are a fixed curve whose Fix is its only use, and one joined only to fixed geometry, each pinned before the
+    first solve, so the hold makes the deferred own equations and the planned Fix; each is judged on its status, dof,
+    worst residual, its redundant and partially redundant lists and its diagnosis work, and the redundancy the drag's pin
+    makes of the Fix (S212 (4)'s note) reads as the full form's."""
     from jjcad.core.sketch import solve as solve_module
 
     def sketch() -> Sketch:
@@ -446,11 +454,17 @@ def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case,
             s.add_constraint("fix", [line.id])
             s.add_dimension("sweep", [arc.id], 1.5)
             return s
-        if case == "a pinned fixed B-spline":
+        if "B-spline" in case:
             curve = s.add_bspline([(0.0, 0.0), (5.0, 6.0), (12.0, 1.0)], [0.0, 1.0], [3, 3], 2)
         else:
             curve = s.add_line((0.0, 0.0), (12.0, 1.0))
         s.add_constraint("fix", [curve.id])
+        if case in LONE:
+            if case == "a pinned fixed line joined only to fixed geometry":
+                other = s.add_line((12.0, 1.0), (20.0, 8.0))
+                s.add_constraint("fix", [other.id])
+                s.add_constraint("coincident", [f"{curve.id}.end", f"{other.id}.start"], badge=False)
+            return s
         free = s.add_line((12.0, 1.0), (20.0, 8.0))
         s.add_constraint("coincident", [f"{curve.id}.end", f"{free.id}.start"], badge=False)
         return s
@@ -461,9 +475,11 @@ def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case,
             report = solve_sketch(s)
             return report.status, sorted(report.conflicting), report.dof
         backend = build_backend(s)
-        backend.pin("B1.start" if case == "a pinned fixed B-spline" else "L1.start")
+        backend.pin("B1.start" if "B-spline" in case else "L1.start")
         result = backend.solve(probe=False)
         worst = max(backend.residuals().values(), default=0.0)
+        if case in LONE:  # with the bound's own measure, which counts the curve's own equations made at the hold
+            return result.status, result.dof, round(worst, 9), sorted(result.redundant), sorted(result.partially_redundant), backend.diagnosis_work()
         return result.status, result.dof, round(worst, 9)
 
     planned = outcome()

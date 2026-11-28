@@ -224,14 +224,18 @@ def collapse(report) -> tuple:
     return report.status, report.degenerate, report.closed
 
 
-def test_a_settled_piece_past_the_bound_with_a_collapsed_line_reads_degenerate_as_its_full_form(monkeypatch):
+def test_a_settled_piece_past_the_bound_with_a_collapsed_line_reads_degenerate_as_its_full_form(monkeypatch, diagnoses):
     """Mr. Hamilton's row 3, the deferred branch: a piece past the bound that stands where its equations are met was
-    taken "ok" with no solve, so the collapse check the solve makes was never made; the full form reads it degenerate."""
+    taken "ok" with no solve, so the collapse check the solve makes was never made; the full form reads it degenerate.
+    The collapse read where the piece stands is the piece's result (Mr. Hamilton's PP39 row 3): it was loaded again and
+    solved in full, two diagnoses past the bound on the calling thread to name a collapse already named."""
     params = polygon(40, collapsed=5).to_params()
     full = solve_sketch(Sketch.from_params(params))
     assert full.status == "degenerate" and full.degenerate == ["L6"], collapse(full)
     monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    diagnoses.clear()
     assert collapse(solve_sketch(Sketch.from_params(params))) == collapse(full)
+    assert 40 not in diagnoses, f"the collapsed piece was diagnosed past the bound: {diagnoses}"
 
 
 def test_a_settled_piece_moved_into_a_collapse_reads_degenerate_on_the_value_only_path():
@@ -249,3 +253,96 @@ def test_a_settled_piece_moved_into_a_collapse_reads_degenerate_on_the_value_onl
     fresh = solve_sketch(Sketch.from_params(s.to_params()))
     assert fresh.status == "degenerate" and fresh.degenerate == [free.id], collapse(fresh)
     assert collapse(solve_sketch(s, previous=report)) == collapse(fresh)
+
+
+def beside_the_outline(sketch: Sketch, closing: bool = False) -> str:
+    """The free 40-segment outline (past ``BOUND``) and apart from it a chain: a fixed line F, two links B and C from F's
+    end, each dimensioned 10 long (A's start reaches no farther than 20 from F's end), and the free line A from C's end,
+    the one moved; with ``closing``, a line E from A's end back to F's start, dimensioned to its length, so A's end
+    cannot turn about A's start without parting from E. A's id."""
+    outline(sketch, 40, fixed=False)
+    f = sketch.add_line((40.0, 0.0), (50.0, 0.0))
+    sketch.add_constraint("fix", [f.id])
+    start = f"{f.id}.end"
+    for a_, b_ in (((50.0, 0.0), (50.0, 10.0)), ((50.0, 10.0), (60.0, 10.0))):
+        link = sketch.add_line(a_, b_)
+        sketch.add_constraint("coincident", [start, f"{link.id}.start"])
+        sketch.add_dimension("distance", [f"{link.id}.start", f"{link.id}.end"], 10.0)
+        start = f"{link.id}.end"
+    a = sketch.add_line((60.0, 10.0), (70.0, 10.0))
+    sketch.add_constraint("coincident", [start, f"{a.id}.start"])
+    if closing:
+        e = sketch.add_line((70.0, 10.0), (40.0, 0.0))
+        sketch.add_constraint("coincident", [f"{a.id}.end", f"{e.id}.start"])
+        sketch.add_constraint("coincident", [f"{e.id}.end", f"{f.id}.start"])
+        sketch.add_dimension("distance", [f"{e.id}.start", f"{e.id}.end"], math.dist((70.0, 10.0), (40.0, 0.0)))
+    return a.id
+
+
+def numbers(sketch: Sketch) -> list[float]:
+    """Every coordinate the sketch's entities are saved with, in order (``pytest.approx`` over flat data, B27)."""
+    out: list[float] = []
+
+    def walk(value) -> None:
+        if isinstance(value, bool):
+            return
+        if isinstance(value, (int, float)):
+            out.append(float(value))
+        elif isinstance(value, dict):
+            for key in sorted(value):
+                walk(value[key])
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+
+    walk([sketch.entities[e].to_dict() for e in sorted(sketch.entities)])
+    return out
+
+
+@pytest.mark.parametrize("how", ["translate", "rotate", "rotate, a link dropped", "scale"])
+def test_a_move_rotate_or_scale_beside_a_piece_past_the_bound_never_diagnoses_it(monkeypatch, diagnoses, how):
+    """Decision 469 (a), Mr. Hamilton's FAIL of session PP39 (his row 1): ``relocate.settle`` solved the whole working
+    copy with two full diagnoses, so a Move, a Rotate or a Scale of a small line beside a large free outline diagnosed
+    the outline on the window's thread (at least 2 x 31.9 s at 2,000 segments). Past the bound the held solve makes no
+    diagnosis; a failed one that must name what to drop is diagnosed after all, as the gated full path names a failed
+    solve, so the same links go. The translate Move goes past where B can follow: it slides and is held short (both of
+    ``landed``'s settles and the trials). Each ends where it ends with the bound out of reach, the same links dropped."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.scale import scale_entities
+
+    def run(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        a = beside_the_outline(s, closing=how == "rotate, a link dropped")
+        assert solve_sketch(s).ok
+        diagnoses.clear()
+        if how == "scale":
+            result = scale_entities(s, [a], f"{a}.start", 2.0)
+        elif how == "translate":
+            result = move_entities(s, [a], MoveSpec("translate", dx=30.0))
+            assert result.slid, "the move was not held short"
+        else:
+            result = move_entities(s, [a], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{a}.start"))
+        return numbers(s), list(result.removed), [size for size in diagnoses if size >= 40]
+
+    full, full_removed, full_large = run(10**15)
+    assert full_large, "with the bound out of reach the whole copy, outline and all, is diagnosed"
+    assert bool(full_removed) == (how == "rotate, a link dropped"), full_removed
+    gated, removed, large = run(BOUND)
+    if how == "rotate, a link dropped":  # its one failed round named as the full form names it, the round after it not
+        assert 0 < len(large) < len(full_large), (large, full_large)
+    else:
+        assert not large, f"the outline was diagnosed: {large}"
+    assert removed == full_removed and gated == pytest.approx(full, abs=1e-6)
+
+
+def test_a_commit_taken_back_with_its_transaction_leaves_no_push_in_flight(session):
+    """S212 (4)'s note: a commit inside a transaction that is then taken back never sees its history event, which is held
+    back and dropped with the transaction, so the params it pushed stayed as this editor's own (``_pushing``) and a later
+    history event landing on the same params would be read as its own commit, the last report carried over. Taken back,
+    the working copy reverts and nothing is in flight."""
+    editor = session.active_sketch
+    result = session.batch("Two steps", [("sketch.line", {"points": [{"at": [0.0, 0.0]}, {"at": [10.0, 0.0]}]}),
+                                         ("sketch.constraint.fix", {"refs": ["no such line"]})])
+    assert not result.ok and not editor.sketch.entities, (result.error, list(editor.sketch.entities))
+    assert editor._pushing is None, "a taken-back commit's params are still read as this editor's own push"
