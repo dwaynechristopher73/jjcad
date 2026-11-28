@@ -336,6 +336,32 @@ def test_a_move_rotate_or_scale_beside_a_piece_past_the_bound_never_diagnoses_it
     assert removed == full_removed and gated == pytest.approx(full, abs=1e-6)
 
 
+def test_a_piece_past_the_bound_that_a_loader_turned_is_solved_and_written_as_its_full_form(monkeypatch):
+    """S211 (8)'s open survivor at ``planegcs_backend.py:1354`` (now :1360): two arcs held Symmetric about a line, the
+    second drawn with its end a whole turn off the first's sweep, so the loader puts its end angle a turn round before any
+    solve (``_symmetric_arcs``). Its points meet every equation there, yet what the backend holds is not what the sketch
+    holds, so the piece is not settled; past the bound the second arc is saved as the full form saves it, its end a turn
+    round. (A piece left standing is written from its backend too, which holds the turned angle, so the survivor's
+    mutant, the turn not marked, saves the same here: it is argued equivalent in S213, this test holds the save.)"""
+    def sketch() -> Sketch:
+        s = Sketch()
+        axis = s.add_line((0.0, -20.0), (0.0, 20.0))
+        s.add_constraint("fix", [axis.id])
+        first = s.add_arc((10.0, 0.0), 5.0, 0.3, 2.0)
+        start, end = math.pi - 2.0, math.pi - 0.3 - 2 * math.pi  # the mirror image's angles, its end a turn round
+        other = s.add_arc((-10.0, 0.0), 5.0, start, end)
+        s.add_constraint("symmetric", [first.id, other.id, axis.id])
+        return s
+
+    full = sketch()
+    assert solve_sketch(full).ok
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    past = sketch()
+    report = solve_sketch(past)
+    assert report.ok and report.uncounted, (report.status, report.uncounted)
+    assert numbers(past) == pytest.approx(numbers(full), abs=1e-9), (past.entities["A2"].to_dict(), full.entities["A2"].to_dict())
+
+
 def test_a_commit_taken_back_with_its_transaction_leaves_no_push_in_flight(session):
     """S212 (4)'s note: a commit inside a transaction that is then taken back never sees its history event, which is held
     back and dropped with the transaction, so the params it pushed stayed as this editor's own (``_pushing``) and a later

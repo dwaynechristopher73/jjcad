@@ -143,6 +143,43 @@ def test_a_value_only_edit_of_an_offset_links_distance_reads_as_a_fresh_solve():
     assert len(mine) == len(theirs) and all(_close(e, f) for e, f in zip(mine, theirs))
 
 
+def test_a_value_only_edit_that_moves_an_offset_source_refits_and_seats_its_copy_as_the_full_path(monkeypatch):
+    """Session PP38's review round 1, major 12, as round 2 left it open: the test above edits the link's own distance,
+    which the seat before the solve meets, so the value-only path never re-fitted a copy nor seated the joints on it
+    (``_seat_again``, reached by no test). A length edit moves a fit-point spline's first fit point, so the solve moves
+    the source, its offset copy is re-fitted after it, and a free line joined to the copy is seated by one more solve:
+    every entity where the full path, solving the same edit with no last report, puts it."""
+    from jjcad.core.sketch import solve as solve_module
+    from jjcad.core.sketch.curve_types import make_spline
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("coincident", [f"{line.id}.start", "origin"])
+    s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="dline")
+    spline = make_spline(s, [(10.0, 0.0), (15.0, 4.0), (22.0, 1.0)])
+    s.add_constraint("coincident", [f"{line.id}.end", f"{spline.id}.p0"])
+    made = offset_entities(s, spline.id, 2.0, 1)  # the chain: the line and the spline, each copied
+    copy = next(c for c in made.copies if s.entities[c].type == "spline")
+    free = s.add_line(s.point(f"{copy}.p2"), (30.0, 12.0))
+    s.add_constraint("coincident", [f"{copy}.p2", f"{free.id}.start"])
+    first = solve_sketch(s)
+    assert first.ok and first.piece_dof, first.message
+    before = s.to_params()
+    seated: list[int] = []
+    real = solve_module._seat_again
+    monkeypatch.setattr(solve_module, "_seat_again", lambda sketch: (seated.append(1), real(sketch))[1])
+    s.dimensions["dline"].value = 12.0
+    edited = solve_sketch(s, previous=first)
+    assert edited.ok and seated == [1], (edited.status, seated)  # the value-only path's own write and second seating
+    full = Sketch.from_params(before)
+    full.dimensions["dline"].value = 12.0
+    assert state(solve_sketch(full)) == state(edited)
+    mine, theirs = s.to_params()["entities"], full.to_params()["entities"]
+    assert len(mine) == len(theirs) and all(_close(e, f) for e, f in zip(mine, theirs))
+
+
 def test_count_freedoms_typed_and_as_a_job_gives_the_full_count(monkeypatch):
     """Count Freedoms through ``Session.execute`` (at once) and the ``sketch.count`` job a worker runs give the full
     count of a sketch whose count was deferred, the editor's report taking it (item E14)."""
@@ -178,10 +215,18 @@ def test_count_freedoms_typed_and_as_a_job_gives_the_full_count(monkeypatch):
 
 
 def test_the_probe_starts_no_diagnosis_its_budget_cannot_finish():
-    """A chain of 400 free lines from a fixed point, whose one diagnosis (about 40 ms on this PC) is several times a
-    5 ms budget: the probe gives up at once, coloured as it was when one diagnosis overran it (every line free), and
-    says so; before, it started one and ran to that diagnosis's end. The faster of two probes judged (decision 168)."""
-    budget = 0.005
+    """A chain of 400 free lines from a fixed point, its budget a quarter of one diagnosis of it measured in this run
+    (about 40 ms on this PC; Mr. Hamilton's PP38 row 11: a fixed 5 ms held only while a diagnosis took longer): the probe
+    gives up at once, coloured as it was when one diagnosis overran it (every line free), and says so; before, it
+    started one and ran to that diagnosis's end. The faster of two probes judged (decision 168)."""
+    diagnoses = []
+    for _ in range(2):  # the faster of two diagnoses of the same chain (decision 168)
+        timer = create_backend()
+        _chain(timer, 400)
+        t0 = time.perf_counter()
+        timer.diagnose()
+        diagnoses.append(time.perf_counter() - t0)
+    budget = min(diagnoses) / 4
     seconds, results = [], []
     for _ in range(2):
         backend = create_backend()
@@ -190,7 +235,8 @@ def test_the_probe_starts_no_diagnosis_its_budget_cannot_finish():
         seconds.append(result.probe_seconds)
         results.append(result)
     result = results[0]
-    record(f"probe of a 400-line free chain, budget 5 ms: {min(seconds) * 1000:.2f} ms, the faster of 2 (the slower {max(seconds) * 1000:.2f} ms)")
+    record(f"probe of a 400-line free chain, budget {budget * 1000:.2f} ms (a quarter of one diagnosis, {min(diagnoses) * 1000:.2f} ms): "
+           f"{min(seconds) * 1000:.2f} ms, the faster of 2 (the slower {max(seconds) * 1000:.2f} ms)")
     assert result.ok and result.probe_complete is False
     assert not any(result.constrained[f"L{i}"] for i in range(1, 401))
     assert min(seconds) < budget
@@ -383,6 +429,33 @@ def test_fixed_geometry_nothing_else_names_makes_no_equations(monkeypatch):
     unplanned._sketch = _Counting(unplanned._sketch, full_calls)  # type: ignore[attr-defined]
     build_backend(constants_sketch(), unplanned)
     assert unplanned.solve(probe=True).ok and full_calls["clear_by_tag"] > 0 and full_calls["coincident"] > 0, dict(full_calls)
+
+
+def test_a_planned_joint_still_joins_its_points_for_a_tangent_as_the_full_form(monkeypatch):
+    """S211 (8)'s open survivor at ``planegcs_backend.py:406`` (now :407): a joint planned away between fixed geometry
+    makes no equation but still joins its two points for what reads the joints (the coincidence groups), so a Tangent
+    between a fixed line and a fixed spline whose end the joint holds on the line's reads them joined, not touching:
+    its report, its ``holding`` among it, as the full form's."""
+    from jjcad.core.sketch import solve as solve_module
+    from jjcad.core.sketch.curve_types import make_spline
+
+    def sketch() -> Sketch:
+        s = Sketch()
+        line = s.add_line((-10.0, 0.0), (0.0, 0.0))
+        spline = make_spline(s, [(0.0, 0.0), (6.0, 0.5), (12.0, 3.0)])
+        s.add_constraint("coincident", [f"{line.id}.end", f"{spline.id}.p0"], badge=False)
+        s.add_constraint("fix", [line.id])
+        s.add_constraint("fix", [spline.id])
+        s.add_constraint("tangent", [line.id, spline.id])
+        return s
+
+    def outcome() -> tuple:
+        report = solve_sketch(sketch())
+        return state(report), sorted(report.holding.items()), report.status, sorted(report.redundant)
+
+    planned = outcome()
+    monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
+    assert planned == outcome(), planned
 
 
 def curves_sketch() -> Sketch:

@@ -318,6 +318,23 @@ def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
         assert_close(geometry(full), geometry(placed), name)
 
 
+@pytest.mark.parametrize("place", [True, False], ids=["placed", "the full form"])
+def test_a_joint_across_two_instances_that_cannot_hold_is_named_in_either_form(place, monkeypatch):
+    """Session PP38's review round 1, major 6, as round 2 left it open (``_placing``'s instance check survived): the
+    backend cleared a joint between any two copy points whose seed points are joined, as if implied, though only a joint
+    within one instance is (its own words, ``_clear_pattern_joints``), so a joint across two instances the pattern holds
+    a step apart was dropped unsaid and the sketch read "ok", placed and in its full form alike. It is a conflict there,
+    named with the pattern, and the seed and its copies stay as drawn."""
+    monkeypatch.setattr(solve_module, "PLACE_COPIES", place)
+    s = CASES["a joint across two instances that the pattern parts"]()
+    joint = list(s.constraints)[-1]  # ``join_parted``'s, the last made
+    assert s.constraints[joint].type == "coincident", s.constraints[joint]
+    drawn = geometry(s)
+    report = solve_sketch(s)
+    assert report.status == "failed" and joint in report.conflicting, (report.status, report.conflicting, joint)
+    assert_close(geometry(s), drawn, "a failed solve moved the sketch")
+
+
 def test_an_uncounted_patterns_copies_are_never_coloured_fixed(monkeypatch):
     """Session PP38's review, major 5: a pattern of a constrained seed in a piece too large to count at each change (the
     bound set low) has no colours read, so no copy may take a fixed colour from a seed that has none."""

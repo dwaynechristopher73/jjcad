@@ -137,6 +137,7 @@ class PlaneGCSBackend:
         self._mirror_pairs: list[tuple[str, str, str]] = []  # (point, its mirror image, axis) for every Symmetry (chunk 5 item 6)
         self._mirror_joints_checked = False
         self._pattern_pairs: list[tuple[str, str]] = []  # (a copy's point, the seed point it copies) for every pattern (chunk 5 item 7)
+        self._pattern_instance: dict[str, tuple[str, int]] = {}  # a copy's point -> its pattern and instance (item E14)
         self._pattern_joints_checked = False
         self.constant_entities: list[str] = []
         self._constants_held = False
@@ -881,10 +882,12 @@ class PlaneGCSBackend:
                 joined.add((jrefs[0], jrefs[1]))
                 joined.add((jrefs[1], jrefs[0]))
         tags: list[int] = []
-        for instance in copies:  # every copy point and the seed point it copies (``_clear_pattern_joints`` reads them)
+        for n, instance in enumerate(copies):  # every copy point, the seed point it copies and its instance (``_clear_pattern_joints``)
             for seed, copy in zip(seeds, instance):
                 for role in self._roles_of(seed):
-                    self._pattern_pairs.append((f"{copy}.{role}" if role else copy, f"{seed}.{role}" if role else seed))
+                    point = f"{copy}.{role}" if role else copy
+                    self._pattern_pairs.append((point, f"{seed}.{role}" if role else seed))
+                    self._pattern_instance[point] = (cid, n)
         if kind == "rectangular":
             d1, d2 = p["direction1"], p["direction2"]
             s1 = step_of(float(d1["distance"]), int(d1["quantity"]), p.get("distance_type", "extent"))
@@ -992,7 +995,10 @@ class PlaneGCSBackend:
             if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
                 continue
             a, b = refs
-            if a in seed_of and b in seed_of and find(seed_of[a]) == find(seed_of[b]) and seed_of[a] != seed_of[b]:
+            # within one instance only: a joint across two instances is no copy of a seed's joint, and the pattern may part
+            # it (session PP38's review round 1, major 6: it was cleared, so one that cannot hold read "ok")
+            if (a in seed_of and b in seed_of and find(seed_of[a]) == find(seed_of[b]) and seed_of[a] != seed_of[b]
+                    and self._pattern_instance[a] == self._pattern_instance[b]):
                 self._clear(cid)
 
     def _translate_legs(self, spid: int, sparams, cpid: int, cparams, legs, phi: dict[int, int], zero: int, driving: bool) -> list[int]:
