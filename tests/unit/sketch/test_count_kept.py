@@ -372,3 +372,35 @@ def test_a_commit_taken_back_with_its_transaction_leaves_no_push_in_flight(sessi
                                          ("sketch.constraint.fix", {"refs": ["no such line"]})])
     assert not result.ok and not editor.sketch.entities, (result.error, list(editor.sketch.entities))
     assert editor._pushing is None, "a taken-back commit's params are still read as this editor's own push"
+
+
+def test_a_settled_piece_past_the_bound_keeps_its_tangents_holding_as_its_full_form(monkeypatch):
+    """Mr. Hamilton's check of session PP40, note 3: a piece past the bound left standing (``_standing``) dropped the
+    backend's ``holding``, so a Tangent holding two touching points read as holding none and the editor's words on it
+    went unsaid. Solved once in full, then its params read again past the bound: the same holding."""
+    s = polygon(40)
+    (x, y) = s.entities["L1"].end
+    spline = make_spline(s, [(x, y), (x + 4.0, y + 6.0), (x + 2.0, y + 12.0)])
+    s.add_constraint("tangent", ["L1", spline.id])
+    full = solve_sketch(s)
+    assert full.ok and full.holding, (full.status, full.holding)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    past = solve_sketch(Sketch.from_params(s.to_params()))
+    assert past.ok and past.uncounted and past.holding == full.holding, (past.uncounted, past.holding, full.holding)
+
+
+def test_a_counted_piece_past_the_bound_holding_a_met_sweep_keeps_its_count_at_an_edit_beside_it(session):
+    """Mr. Hamilton's check of session PP40, row 1: S211 (8)'s argued equivalent at ``planegcs_backend.py:1044`` (now
+    :1050) does not hold. A driving sweep its arc already meets moves nothing at the load; read as moved, a counted piece
+    past the bound holding one was not settled, so an edit beside it sent it to the full path, uncounted again. Counted,
+    then the other piece's dimension edited: the count stands."""
+    editor = session.active_sketch
+    names = two_pieces(editor.sketch)
+    arc = next(e for e in editor.sketch.entities.values() if e.type == "arc")  # one of the outline's semicircles
+    editor.sketch.add_dimension("sweep", [arc.id], arc.end_angle - arc.start_angle)
+    editor.commit("Edit sketch")
+    counted = count(session, "at once")
+    assert not counted.uncounted and counted.piece_dof, counted
+    assert session.execute("sketch.dimension.set", {"dimension": names["line"], "value": "12"}).ok
+    report = editor.report
+    assert (report.uncounted, report.dof, report.piece_dof) == (0, counted.dof, counted.piece_dof), report

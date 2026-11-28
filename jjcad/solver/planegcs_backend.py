@@ -2077,6 +2077,13 @@ class PlaneGCSBackend:
         a solve makes at its solution, for a piece left standing unsolved (item E14, ``core.sketch.solve._standing``)."""
         return self._degenerate()
 
+    def holding(self) -> dict[str, tuple[str, str]]:
+        """Each Tangent and Curvature holding two touching points, as read so far (``SolveResult.holding``): a piece left
+        standing unsolved reports it as a solve would (Mr. Hamilton's check of session PP40, note 3)."""
+        self._realise_tangents()
+        self._realise_curvatures()
+        return dict(self._holding)
+
     def _degenerate(self) -> tuple[list[str], list[str]]:
         """The entities the solution collapses, and among them the arcs it closes into a full circle (item E27)."""
         out: list[str] = []

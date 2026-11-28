@@ -319,10 +319,7 @@ def _placing(sketch: Sketch, selection: Iterable[str] = ()) -> _Placing:
         (pa, _sa, ia), (pb, _sb, ib) = copy_of[owner(joint.refs[0])], copy_of[owner(joint.refs[1])]
         sa, sb = seed_point(joint.refs[0]), seed_point(joint.refs[1])
         if pa is pb and ia == ib and sa != sb and find(sa) == find(sb):
-            implied.add(joint.id)
-        else:
-            hold(owner(joint.refs[0]))
-            hold(owner(joint.refs[1]))
+            implied.add(joint.id)  # any other joint holds both its copies through the loop below, as every constraint does
     for constraint in sketch.constraints.values():
         if constraint.id in implied:
             continue
@@ -764,7 +761,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
 def _standing(backend: SketchSolverBackend) -> SolveResult:
     """A settled piece left where it stands, unsolved (item E14): judged as a solve would judge it there, its collapses
     named (Mr. Hamilton's row 3 of session PP38: the shortcut skipped the check the solve makes, architecture rule 5)."""
-    out = SolveResult("ok", 0)
+    out = SolveResult("ok", 0, holding=backend.holding())  # its Tangents' touching points too (Mr. Hamilton, PP40 note 3)
     out.degenerate, out.closed = backend.collapsed()
     if out.degenerate:
         out.status = "degenerate"
