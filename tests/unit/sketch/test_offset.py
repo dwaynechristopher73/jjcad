@@ -255,14 +255,18 @@ def rounded_loop(fix: bool = True) -> Sketch:
 
 
 @pytest.mark.parametrize("fix", [True, False])
-def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_nothing(fix):
+def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_nothing(fix, monkeypatch):
     """Item E26 (queue row Q22's fault, S195): inward by 5 the loop's right and top copies turn round and go, and what
     is left is three pieces of three sources that are not neighbours (the left's, the bottom's, the fillet's), meeting
     at three crossings. A crossing is a corner, never a chain's smooth joint read from the sources' nearest ends: the
     geometry Offset writes meets the link's equations as it stands, so the solve moves neither a source nor a copy, the
-    copies stay joined, and the params solve the same when read back."""
+    copies stay joined, and the params solve the same when read back. Every probe has the time it needs, so the colours
+    compared are the true ones: within its 50 ms the runner's read-back probe gave up once and coloured L1 free (run
+    1122; a probe cut short shows nothing fixed, decision 444), as run 1099's did."""
+    from jjcad.core.sketch import solve as solve_module
     from jjcad.core.sketch.solve import build_backend
 
+    monkeypatch.setattr(solve_module, "DEFAULT_PROBE_BUDGET_S", 60.0)
     editor, _session = make(rounded_loop(fix))
     sources = {e.id: copy.deepcopy(e.points()) for e in editor.sketch.entities.values()}
     dof = editor.report.dof
@@ -285,6 +289,7 @@ def test_a_cut_down_results_copies_meet_where_they_cross_and_the_solve_moves_not
     read_back = Sketch.from_params(editor.feature.params)
     assert build_backend(read_back).worst_residual() <= 1e-9, "the params as written do not meet their own equations when loaded"
     again = solve_sketch(read_back)
+    assert again.probe_complete and editor.report.probe_complete, (again.probe_complete, editor.report.probe_complete)
     assert (again.status, again.dof, again.constrained) == ("ok", dof, editor.report.constrained)
 
 
