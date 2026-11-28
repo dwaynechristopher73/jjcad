@@ -14,6 +14,8 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
   param     a parameter change on the n-segment chain (``SetParameterExpression``) at 50, 100, 200 and 400 (decision 350)
   import    a dimension edit beside an 8,000-segment import, and ``Document.check`` on it (decision 372)
   drag      a drag whose moves fail to solve, at 400 lines, with and without the second tries (decision 400)
+  look      the window's look before a new constraint (decision 481) beside an 8,000-segment import and on a free
+            2,000-segment outline, and the add itself, on this sha or one before the look (decision 514)
 
 Each figure is the faster of two timings (decision 168), the slower printed beside it."""
 
@@ -332,6 +334,68 @@ def part_hold_beziers() -> None:
     solve_module.PLAN_CONSTANTS = True
 
 
+# -- the window's look before an add (decision 481) ------------------------------------------------------------------
+
+
+def part_look() -> None:
+    """Mr. Hamilton's row 5 of session PP41 (S219 (2), decision 514): what the window's thread spends on a new
+    constraint with the look decision 481 put before it (``SketchEditor.probe``, made as ``judging.run_judged`` makes
+    it: a deep copy of the working copy, the add's own run up to where it would be judged, the piece's load and, past
+    the bound, its two cuts), and on a sha before the look (``0dc9ef8``), where the add ran alone. Two cases, each the
+    faster of two timings, each on a fresh session: Horizontal on a free line beside an 8,000-segment import (below the
+    bound: the look finds no trial and the add runs at once), and Horizontal on a line of a free 2,000-segment outline
+    (past the bound: the look, then the add with the worker's answer taken, the answer made first and not timed;
+    before the look the add ran at once, judged by a report that leaves the piece's freedoms out)."""
+    import copy
+
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+    from tests.unit.sketch.test_pieces import outline
+
+    command = "sketch.constraint.horizontal_vertical"
+
+    def beside_import(s: Sketch) -> str:
+        outline(s, 8000)
+        return s.add_line((0.0, 0.0), (10.0, 3.0)).id
+
+    def free_outline(s: Sketch) -> str:
+        return outline(s, 2000, fixed=False)[0]
+
+    def once(build) -> dict[str, float]:
+        session = headless_session()
+        editor = session.active_sketch
+        line = build(editor.sketch)
+        editor.commit("Edit sketch")
+        params = {"refs": [line]}
+        out: dict[str, float] = {}
+        if hasattr(editor, "probe"):  # the look (decision 481), timed as the window makes it
+            t0 = time.perf_counter()
+            copy.deepcopy(editor.sketch)
+            out["deep copy"] = time.perf_counter() - t0
+            spec = session.registry.command(command)
+            values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+            t0 = time.perf_counter()
+            trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+            out["look"] = time.perf_counter() - t0
+            if trial is not None:
+                from jjcad.core.sketch.judgement import judge
+
+                editor.judged = (trial.params, judge(trial.params))  # the worker's answer, not the window's time
+        t0 = time.perf_counter()
+        result = session.execute(command, params)
+        out["add"] = time.perf_counter() - t0
+        editor.judged = None
+        assert result.ok or result.error is not None
+        out["ok"] = float(result.ok)
+        return out
+
+    for name, build in (("beside an 8,000-segment import (below the bound)", beside_import), ("on a free 2,000-segment outline (past the bound)", free_outline)):
+        runs = [once(build) for _ in range(2)]
+        parts = ", ".join(f"{part} {ms(min(r[part] for r in runs))} (the slower {ms(max(r[part] for r in runs))})" for part in runs[0] if part != "ok")
+        total = [sum(v for k, v in r.items() if k in ("look", "add")) for r in runs]
+        print(f"Horizontal {name}: {parts}; the window's thread {ms(min(total))} (the slower {ms(max(total))}); added: {bool(runs[0]['ok'])}", flush=True)
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -461,6 +525,7 @@ PARTS = {
     "import": part_import,
     "check": part_check,
     "drag": part_drag,
+    "look": part_look,
 }
 
 if __name__ == "__main__":

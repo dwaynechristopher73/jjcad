@@ -131,6 +131,16 @@ STEPS = [
         'a box in the view, the title marked changed, no "Command failed" box (before E3a the search ran Box\'s Phase 0 callback with the session alone '
         "and it failed). Ctrl+Z: the box gone.",
     ),
+    (
+        16,
+        "E14 (decisions 481 and 514): Ctrl+N; Ctrl+O on tests/data/free_outline.jjcad (tests/data/make_free_outline.py writes it), double-click Sketch1 "
+        "in the Browser: a free closed outline of 1,000 small lines and arcs round a circle and a long free line from its first point, one piece too "
+        "large to count at each change (the status bar says so, with Count them). Horizontal/Vertical, a click on the long line: the status bar reads "
+        "'Checking Horizontal against a piece of 1,001 curves', with its progress and a Cancel button beside it; while the check runs a turn of the "
+        "wheel zooms the view, and Ctrl+Z is refused in one sentence ('Wait for the check of Horizontal to finish, or Cancel it: the sketch takes no "
+        "other edit while it runs.'). When the check's answer comes the long line is level and the checking words and Cancel go (before decision 481 "
+        "the click held the window for the whole count and refused the constraint as already satisfied).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -146,6 +156,7 @@ STEP_TITLES = {
     12: "E19: an opened STEP model saved as a design with the sketch on its face; reopened with the STEP file gone; the file's own unit",
     13: "E10: a dimension edit keeps the sketch's side: the triangle there and back, the tangent line's radius from 40 to 2",
     15: "E3a: Box picked in the S search makes a box",
+    16: "E14: a new constraint on a piece too large to count, checked in a worker: its words and Cancel, the view live, Ctrl+Z held, the answer",
 }
 
 
@@ -1490,6 +1501,121 @@ def step_7(run: Run) -> None:
     )
 
 
+FREE_OUTLINE = REPO / "tests" / "data" / "free_outline.jjcad"  # step 16's design (item E14, tests/data/make_free_outline.py)
+LONG_LINE = "L501"  # its free line from the chain's first point, 80 mm out and 30 up
+CHECK_LIMIT_S = 180.0  # the worker's check of 1,001 curves: about 13 s in a process alone here, with the worker's start and the PC's load
+
+
+def step_16(run: Run) -> None:
+    r = run.begin("16", "Ctrl+N; Ctrl+O free_outline.jjcad; Sketch1; Horizontal/Vertical on the long line; its check: the words, Cancel, the wheel, Ctrl+Z; the answer", STEP_TEXT[16])
+    if not FREE_OUTLINE.is_file():
+        r.check(False, f"{FREE_OUTLINE} is missing (run tests/data/make_free_outline.py)")
+        return
+    if not new_document(run, r) or not open_by_dialog(run, r, FREE_OUTLINE):
+        return
+    deadline = time.time() + 20
+    while time.time() < deadline and not (run.app.read().get("browser_sketches") or {}).get("Sketch1"):
+        time.sleep(0.3)
+    run.app.activate()
+    time.sleep(0.8)
+    if not open_from_browser(run, r, "Sketch1"):
+        return
+    run.park()
+    run.view(
+        r,
+        "step_16_open",
+        "Sketch1 open: a closed outline of 1,000 small lines and arcs round a circle and one long line from its first point, out and up to the right, "
+        "every curve in the free colour; the status bar says the freedoms are not counted (a piece of 1,001 curves too large to count at each change), "
+        "with Count them beside it.",
+        settle=0.6,
+    )
+    data = run.app.read()
+    words = data.get("status_full", "")
+    r.check("a piece of 1,001 curves is too large to count at each change" in words, f"the status bar says the piece is not counted ('{words}')")
+    points = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+    if "start" not in points or "end" not in points:
+        r.check(False, f"no {LONG_LINE} in the sketch")
+        return
+    (sx, sy), (ex, ey) = points["start"], points["end"]
+    middle = ((sx + ex) / 2, (sy + ey) / 2)
+    if not p2c5.click_button(run, r, "sketch.constraint.horizontal_vertical", "constraint.horizontal_vertical"):
+        return
+    clicked = time.perf_counter()
+    run.click_mm(*middle)
+    while time.perf_counter() - clicked < 10.0 and not run.app.read().get("status_full", "").startswith("Checking Horizontal"):
+        time.sleep(0.1)
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_16_checking",
+        "Horizontal picked on the long line: the status bar 'Checking Horizontal against a piece of 1,001 curves' (with its progress) and a Cancel "
+        "button right after it; the long line still sloped as drawn, the outline as it was.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    data = run.app.read()
+    words, offer, label = data.get("status_full", ""), data.get("status_offer"), data.get("status_offer_text", "")
+    lit = bright_in(shot, origin, offer) if offer else 0
+    r.check(words.startswith("Checking Horizontal against a piece of 1,001 curves"), f"the status bar says the check runs ('{words}')")
+    r.check(label == "Cancel" and lit >= 40, f"Cancel is drawn beside it ('{label}', {lit} light pixels in its box {offer})")
+    # the window answers while the check runs: a wheel turn zooms in on the long line and the view redraws it
+    near, far = run.at(sx, sy), run.at(ex, ey)
+    run.wheel(2, at=run.at(*middle))
+    time.sleep(0.5)
+    near2, far2 = run.at(sx, sy), run.at(ex, ey)
+    still = run.app.read().get("status_full", "").startswith("Checking")
+    r.check(math.dist(near2, far2) > math.dist(near, far) + 10, f"the wheel zoomed the view while the check ran ({math.dist(near, far):.0f} px to {math.dist(near2, far2):.0f} px)")
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.5)
+    data = run.app.read()
+    held = data.get("status_full", "")
+    r.check(
+        still and held.startswith("Wait for the check of Horizontal to finish, or Cancel it") and data.get("status_offer_text") == "Cancel",
+        f"Ctrl+Z refused while the check runs, Cancel still offered ('{held}', '{data.get('status_offer_text')}')",
+    )
+    run.park()
+    run.view(
+        r,
+        "step_16_held",
+        "While the check runs: the view zoomed in round the long line, which is still sloped; Ctrl+Z refused, the status bar 'Wait for the check of "
+        "Horizontal to finish, or Cancel it: the sketch takes no other edit while it runs.' with Cancel still beside it.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    level = False
+    while time.perf_counter() - clicked < CHECK_LIMIT_S:
+        line = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+        if line and abs(line["start"][1] - line["end"][1]) < 1e-6:
+            level = True
+            break
+        time.sleep(0.5)
+    elapsed = time.perf_counter() - clicked
+    print(f"step 16: Horizontal checked on 1,001 curves in a worker, the click to the line level {elapsed:.1f} s (limit {CHECK_LIMIT_S:.0f} s)", flush=True)
+    r.check(level, f"the check's answer made the long line level ({elapsed:.1f} s from the click)")
+    time.sleep(0.5)
+    data = run.app.read()
+    r.check(
+        not data.get("status_full", "").startswith("Checking") and data.get("status_offer_text") != "Cancel",
+        f"the checking words and Cancel are gone ('{data.get('status_full', '')}', '{data.get('status_offer_text')}')",
+    )
+    press("esc")
+    run.park()
+    run.view(
+        r,
+        "step_16_level",
+        "The check's answer: the long line level, out to the right of the outline's first point, in the free colour; the outline as it was; the "
+        "checking words and Cancel gone.",
+        settle=0.6,
+        mask_status_message=True,
+    )
+    p2c5.finish_sketch(run, r)
+    r.note(
+        "Item E14 (decisions 481 and 514): on a piece past COUNT_LIMIT a new constraint, a new dimension, Toggle Driving, Fix and a refusal's fix are "
+        "judged by the piece's own count in a worker (jjcad/core/sketch/judgement.py, jjcad/plugins/sketch/judging.py); tests/ui/sketch/"
+        "test_judged_in_a_worker.py and tests/unit/sketch/test_judged_past_the_bound.py hold it on the bound set low."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -1677,7 +1803,7 @@ def step_12(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16}
 
 
 def main(argv: list[str] | None = None) -> int:
