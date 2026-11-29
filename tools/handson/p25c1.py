@@ -135,7 +135,8 @@ STEPS = [
         16,
         "E14 (decisions 481 and 514): Ctrl+N; Ctrl+O on tests/data/free_outline.jjcad (tests/data/make_free_outline.py writes it), double-click Sketch1 "
         "in the Browser: a free closed outline of 1,000 small lines and arcs round a circle and a long free line from its first point, one piece too "
-        "large to count at each change (the status bar says so, with Count them). Horizontal/Vertical, a click on the long line: the status bar reads "
+        "large to count at each change (the freedoms label says so). L and a short line apart from it, inside the outline (its own small piece, one "
+        "undo step). Horizontal/Vertical, a click on the long line: the status bar reads "
         "'Checking Horizontal against a piece of 1,001 curves', with its progress and a Cancel button beside it; while the check runs a turn of the "
         "wheel zooms the view, and Ctrl+Z is refused in one sentence ('Wait for the check of Horizontal to finish, or Cancel it: the sketch takes no "
         "other edit while it runs.'). When the check's answer comes the long line is level and the checking words and Cancel go (before decision 481 "
@@ -1524,14 +1525,15 @@ def step_16(run: Run) -> None:
     run.view(
         r,
         "step_16_open",
-        "Sketch1 open: a closed outline of 1,000 small lines and arcs round a circle and one long line from its first point, out and up to the right, "
-        "every curve in the free colour; the status bar says the freedoms are not counted (a piece of 1,001 curves too large to count at each change), "
-        "with Count them beside it.",
+        "Sketch1 open and fitted (F6): a closed outline of 1,000 small lines and arcs round a circle and one long line from its first point, out "
+        "and up to the right, every curve in the free colour; the status bar's freedoms label reads that they are not counted.",
         settle=0.6,
     )
-    data = run.app.read()
-    words = data.get("status_full", "")
-    r.check("a piece of 1,001 curves is too large to count at each change" in words, f"the status bar says the piece is not counted ('{words}')")
+    # F6's Fit starts a command, which takes the sketch's message off the bar (KB B15); the label holds it
+    label = solve_state(run).get("label", "")
+    r.check("not counted" in label, f"the sketch's freedoms are not counted at each change ('{label}')")
+    # a line of its own, apart from the outline (a piece below the bound, committed at once): the undo step Ctrl+Z is held from below
+    draw_line(run, [(-60.0, -40.0), (-30.0, -40.0)])
     points = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
     if "start" not in points or "end" not in points:
         r.check(False, f"no {LONG_LINE} in the sketch")
