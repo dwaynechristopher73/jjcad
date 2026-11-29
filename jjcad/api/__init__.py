@@ -679,6 +679,23 @@ Version history:
            that records base bodies needs ``base``, which gives each body
            from its record (``fileformat.load`` reads them from the
            file); without it such a history is refused.
+    1.40.0 Phase 2.5 item E14: a sketch piece too large to count at each
+           change (past ``jjcad.core.sketch.solve.COUNT_LIMIT``). The
+           command ``sketch.count_freedoms`` counts its degrees of freedom
+           on the person's ask, at once by the typed way and in a worker
+           from the window (the job kind ``sketch.count``). A new
+           constraint (Fix included), a new dimension or Toggle Driving on
+           such a piece is judged by the piece's own count
+           (``jjcad.core.sketch.judgement``): at once by the typed way, in
+           a worker from the window (the job kind ``sketch.judge``, a
+           refusal's offered fix included), the design held meanwhile:
+           while ``Session.held`` holds a sentence, every other edit
+           command and Undo and Redo is refused in it with the code
+           ``command.held``. Such an add judged at once while a window is
+           open logs a warning naming its command
+           (``jjcad.core.sketch.editor.AT_ONCE_IN_THE_WINDOW``): in the
+           window, add through its collectors (a registered constraint's
+           tool, the Dimension tool, Toggle Driving's entry, a ``Fix``).
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -764,7 +781,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.39.0"
+API_VERSION = "1.40.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
