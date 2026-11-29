@@ -37,6 +37,14 @@ log = logging.getLogger(__name__)
 UNKNOWN_NAME = "{name} is not a parameter or dimension name. Type a value, a dimension's name or Name=value to make a parameter"
 
 
+def _refusal(exc: Exception) -> str:
+    """A refused set's words, an unknown name's in the box's own."""
+    fault = exc.error if isinstance(exc, CommandRefused) else error_of(exc)
+    if fault.code == "expression.name.unknown" and fault.params:
+        return UNKNOWN_NAME.format(name=fault.params[0])
+    return fault.message
+
+
 def edit_text(dimension, display_unit) -> str:
     """What the box opens with: the expression when there is one, else the value."""
     if is_expression(dimension.expr):
@@ -167,6 +175,11 @@ class DimensionValueBox:
             self.close(keep=True)
             return
         text = text.strip()
+        from jjcad.plugins.sketch.controller import controller
+
+        if controller(self.session).judging is not None:  # another check runs (item E14b): the held sentence, the box kept
+            self._keep_open(self.session.held)
+            return
         made_parameter = False
         try:
             # each a typed edit (Phase 2.5 item E5c), run as the box's Enter: inside what is running, so no command
@@ -184,17 +197,41 @@ class DimensionValueBox:
                 self.session.execute("parameters.set", {"name": name, "expression": expr}).unwrap()
                 made_parameter = True
                 text = name
-            self.session.invoke("sketch.dimension.set", {"sketch": editor.name, "dimension": dimension_id, "value": text})
+            if not self._set_value({"sketch": editor.name, "dimension": dimension_id, "value": text}, made_parameter):
+                # on a piece past the bound the value is solved in a worker first (item E14b, decision 524 (c)): the box
+                # closes on the check's words and its Cancel, and the value is set or refused when the answer comes
+                self.close()
+                return
         except (CommandRefused, ExpressionError, SketchError, KeyError, ValueError) as exc:
             if made_parameter:
                 self.session.do_undo()  # the parameter was made for this dimension; a refused set takes it back
-            fault = exc.error if isinstance(exc, CommandRefused) else error_of(exc)
-            message = fault.message
-            if fault.code == "expression.name.unknown" and fault.params:
-                message = UNKNOWN_NAME.format(name=fault.params[0])
-            self._keep_open(message)
+            self._keep_open(_refusal(exc))
             return
         self.close()
+
+    def _set_value(self, params: dict[str, Any], made_parameter: bool) -> bool:
+        """The set, through the window's look (``judging.run_judged``): True when it ran now (below the bound, or no
+        window), its refusal raised to the caller; False when it waits on a check in a worker, its answer then setting
+        the value or refusing it in the status bar (a ``Name=value`` parameter taken back with it)."""
+        from jjcad.plugins.sketch.judging import run_judged
+
+        later = [False]
+
+        def go() -> None:
+            if not later[0]:
+                self.session.invoke("sketch.dimension.set", params)
+                return
+            try:
+                self.session.invoke("sketch.dimension.set", params)
+            except (CommandRefused, ExpressionError, SketchError, KeyError, ValueError) as exc:
+                if made_parameter:
+                    self.session.do_undo()
+                self._status(_refusal(exc))
+
+        if run_judged(self.session, "sketch.dimension.set", params, go):
+            return True
+        later[0] = True
+        return False
 
     def _keep_open(self, message: str) -> None:
         """A refused Enter: its words on the status bar, the box open with its text ready to be replaced."""

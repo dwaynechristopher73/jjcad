@@ -519,9 +519,50 @@ def part_unmet() -> None:
         result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": str(round(length + 1.0, 3))})
         return time.perf_counter() - t0, result.ok, (result.error.message if result.error is not None else editor.message)
 
-    runs = [once() for _ in range(2)]
-    print(f"a value a 2,000-segment piece cannot meet: the calling thread {ms(min(r[0] for r in runs))} (the slower "
-          f"{ms(max(r[0] for r in runs))}); done: {runs[0][1]}; said: {runs[0][2][:160]}", flush=True)
+    if "--before" in sys.argv:  # the typed way, judged at once on the calling thread (about 4 minutes a timing)
+        runs = [once() for _ in range(2)]
+        print(f"a value a 2,000-segment piece cannot meet, typed: the calling thread {ms(min(r[0] for r in runs))} (the slower "
+              f"{ms(max(r[0] for r in runs))}); done: {runs[0][1]}; said: {runs[0][2][:160]}", flush=True)
+    # the window's way since item E14b: the look, then the run with the worker's answer taken (the answer made once here,
+    # untimed: it is the worker's time, not the window's)
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+    from jjcad.core.sketch.judgement import judge
+
+    session = headless_session()
+    editor = session.active_sketch
+    ids = outline(editor.sketch, 2000, fixed=False)
+    s = editor.sketch
+    s.add_constraint("fix", [f"{ids[0]}.start"])
+    s.add_constraint("fix", [f"{ids[0]}.end"])
+    length = math.dist(s.point(f"{ids[0]}.start"), s.point(f"{ids[0]}.end"))
+    s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1", driven=True)
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions["d1"].driven = False
+    editor.commit("Edit sketch")
+    params = {"dimension": "d1", "value": str(round(length + 1.0, 3))}
+    spec = session.registry.command("sketch.dimension.set")
+    values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+    looks, trial = [], None
+    for _ in range(2):
+        t0 = time.perf_counter()
+        trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+        looks.append(time.perf_counter() - t0)
+    assert trial is not None and trial.kind == "value", trial
+    t0 = time.perf_counter()
+    answer = judge(trial.params)
+    worker = time.perf_counter() - t0
+    taken = []
+    for _ in range(2):
+        editor.judged = (trial.params, answer)
+        t0 = time.perf_counter()
+        result = session.execute("sketch.dimension.set", params)
+        taken.append(time.perf_counter() - t0)
+        editor.judged = None
+    print(f"a value a 2,000-segment piece cannot meet, the window's way: the look {ms(min(looks))} (the slower {ms(max(looks))}), "
+          f"the run with the answer {ms(min(taken))} (the slower {ms(max(taken))}); the window's thread {ms(min(looks) + min(taken))}; "
+          f"the worker's judge {ms(worker)} (one timing), its answer {answer['status']} {answer['conflicting']}; done: {result.ok}; "
+          f"said: {(result.error.message if result.error is not None else editor.message)[:160]}", flush=True)
 
 
 # -- a parameter change ----------------------------------------------------------------------------------------------

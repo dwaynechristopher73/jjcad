@@ -457,7 +457,7 @@ class SketchEditor:
             raise coded(SketchError(f"{trial.undone}: the sketch changed while it was checked, so nothing changed. Try it again."), "sketch.edit.unsolved")
         report = SolveReport(
             answer["status"], int(answer["dof"]), list(answer["conflicting"]), list(answer["redundant"]), list(answer["partially_redundant"]),
-            list(answer["degenerate"]), closed=list(answer["closed"]), reach=str(answer["reach"]),
+            list(answer["degenerate"]), closed=list(answer["closed"]), reach=str(answer["reach"]), flipped=bool(answer.get("flipped", False)),
         )  # fmt: skip
         if report.reach:
             report.message = report.reach
@@ -1746,8 +1746,18 @@ class SketchEditor:
         for other in self.sketch.dimensions.values():  # the dimensions whose expressions name it move with it (item E10)
             if other.id != dimension_id and not other.driven and other.parameter_name in evaluated:
                 other.value = evaluated[other.parameter_name]
+        # past the bound the piece's own solve judges the value (item E14b, decision 524 (c)): the window's worker's, or
+        # at once here (the typed way). A value a 2,000-segment piece cannot meet held the window's thread 241 s (its
+        # quick solve failed in 41 s, its diagnosis took 121 s and two second tries 39 s each: session PP44)
+        trial = self._trial("value", f"{name} = {text}", f"{name} was not changed", dimension_id, snapshot)
+        if self._probing:  # the window's look before the edit ends here (``probe``)
+            return False
+        judged = self._judged(trial) if trial is not None else None
+        if judged is not None and judged.report.ok:
+            judged.take(self.sketch)  # the piece as its solve left it, every equation met: nothing of it solved here
         # a solve that would turn the sketch over is stepped from the old value, or refused (item E10)
-        report = self._word(self._solved(self.sketch, previous=self.report, keep_sides=True), dimension.refs)
+        solved = judged.report if judged is not None and not judged.report.ok else self._solved(self.sketch, previous=self.report, keep_sides=True)
+        report = self._word(solved, dimension.refs)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(self._solved(self.sketch))

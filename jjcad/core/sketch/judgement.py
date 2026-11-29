@@ -36,7 +36,9 @@ NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; p
 class Trial:
     """A new item past the bound, to be judged by its piece's own count: the job's values and the words around it."""
 
-    kind: str  # "constraint", "dimension", "driving" (Toggle Driving) or "fix" (Fix, judged by its solve alone)
+    # "constraint", "dimension", "driving" (Toggle Driving), "fix" (Fix, judged by its solve alone) or "value" (a
+    # dimension's new value, judged by its solve alone with the sketch's sides kept: item E14b, decision 524 (c))
+    kind: str
     what: str  # what is checked, in the status bar's words: "Horizontal", "the dimension d3", "Toggle Driving on d3"
     undone: str  # what did not happen when the check does not end with it: "Horizontal was not added"
     # the job's: the piece with the item ("with"), without it ("without", None for a Fix), "item", "counted", "naming",
@@ -54,15 +56,17 @@ def trial(
     sets it. Both sides are cut to the piece: the pieces share no equation (decision 104). A Fix (``kind`` "fix") takes
     no judgement by the freedoms (reference 9.3: only a conflict or a collapse refuses it), so its trial is the piece
     solved with it, counted on neither side (``counted`` False; decision 514, Mr. Hamilton's row 6); ``also``, the other
-    Fixes of one Fix on several items, whose pieces past the bound join the cut."""
+    Fixes of one Fix on several items, whose pieces past the bound join the cut. A dimension's new value (``kind``
+    "value", item E14b) is judged as a Fix is, by the piece solved with it, its sides kept as the editor's own solve
+    keeps them (item E10)."""
     found = pieces_past_bound(sketch, (item, *also))
     if found is None:
         return None
     keep = set(found)
-    counted = kind != "fix"
+    counted = kind not in ("fix", "value")
     params = {
         "with": cut(sketch.to_params(), keep), "without": cut(before, keep) if counted else None, "item": item, "counted": counted,
-        "naming": naming, "budget": float(budget),
+        "naming": naming, "budget": float(budget), "keep_sides": kind == "value",
     }  # fmt: skip
     return Trial(kind, what, undone, params, len(keep))
 
@@ -99,7 +103,7 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
     counted = bool(params.get("counted", True))
     tell(0.0, "Counting the piece's degrees of freedom with it" if counted else "Solving the piece with it")
     solved = Sketch.from_params(params["with"])
-    found = solve_sketch(solved, probe=False, count_all=counted)
+    found = solve_sketch(solved, probe=False, count_all=counted, keep_sides=bool(params.get("keep_sides")))
     dof_without = found.dof
     if counted and found.ok:
         tell(0.5, "Counting them without it")
@@ -110,7 +114,7 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
     return {
         "status": found.status, "dof": found.dof, "dof_without": dof_without, "conflicting": list(found.conflicting),
         "redundant": list(found.redundant), "partially_redundant": list(found.partially_redundant), "degenerate": list(found.degenerate),
-        "closed": list(found.closed), "reach": str(found.reach), "named": named,
+        "closed": list(found.closed), "reach": str(found.reach), "flipped": bool(found.flipped), "named": named,
         "entities": [entity.to_dict() for entity in solved.entities.values()] if found.ok else [],
     }  # fmt: skip
 

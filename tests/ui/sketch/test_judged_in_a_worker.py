@@ -611,3 +611,69 @@ def test_a_fix_offered_for_a_piece_past_the_bound_is_checked_in_a_worker(smooth_
     assert abs(joined[0][0] - joined[1][0]) < 1e-6 and abs(joined[0][1] - joined[1][1]) < 1e-6, joined
     assert not diagnosed, f"a piece was diagnosed on the window's thread when the check's answer was taken: {diagnosed}"
     key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_dimensions_new_value_past_the_bound_is_checked_in_a_worker_with_cancel(window, canvas, session, qtbot, monkeypatch):
+    """Item E14b (decision 524 (c)): a new value typed in a dimension's value box on a piece past the bound is solved by
+    the piece's own solve in a worker (the ``sketch.judge`` job), the status bar saying so with Cancel drawn beside it,
+    and nothing of the piece is solved on the window's thread, before the answer or after it; Cancel leaves the sketch as
+    it was and says so; the answer sets the value and L2 is drawn at its new length. Before: the value was solved on the
+    window's thread (a value a 2,000-segment piece cannot meet held it 241 s, session PP44)."""
+    from jjcad.core.sketch.judgement import judge
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+    from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
+
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    monkeypatch.setattr(ctl, "DIALOG_ANSWER", lambda: False)
+    job = held_job(monkeypatch, session)
+    held_dimension(qtbot, window, canvas, session)
+    answer_held(job)
+    qtbot.waitUntil(lambda: bool(ed.sketch.dimensions), timeout=3000)
+    (made,) = ed.sketch.dimensions
+    key(qtbot, window, Qt.Key.Key_Escape)  # the value box opened over its text on placement: closed
+    move_to(canvas, at(canvas, session, -10.0, -45.0))
+    settle(qtbot, canvas, 3)
+    params = ed.sketch.to_params()
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+
+    def counted(self, *args, **kwargs):
+        solved.append(len(self._order))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", counted)
+
+    def enter(text: str) -> None:
+        qtbot.mouseDClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, text_centre(window, made))
+        settle(qtbot, canvas)
+        open_box(window)
+        type_text(qtbot, text)
+        focused_key(qtbot, Qt.Key.Key_Return)
+        settle(qtbot, canvas)
+
+    job = held_job(monkeypatch, session)
+    enter("25")
+    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = 25 against a piece of 4 curves"), (job.kind, full_status(window))
+    qtbot.mouseClick(cancel_drawn(window, qtbot), Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: "check was cancelled" in full_status(window), timeout=3000)
+    assert full_status(window) == f"{made} was not changed: its check was cancelled, so the sketch is as it was.", full_status(window)
+    assert ed.sketch.to_params() == params and session.document.features[-1].params == params
+    job = held_job(monkeypatch, session)
+    enter("20")
+    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = 20 against a piece of 4 curves"), (job.kind, full_status(window))
+    cancel_drawn(window, qtbot)
+    assert not solved, f"the piece was solved on the window's thread while its value was checked: {solved}"
+    answer = judge(job.params)  # what the worker answers, made here by the test: its own solves are not the window's
+    solved.clear()
+    job.result, job.state, job.done = answer, "done", True
+    from jjcad.core.sketch.dimensions import measure
+
+    # the dimension placed right of L2 measures its vertical span: set, the geometry now at 20
+    qtbot.waitUntil(lambda: abs(measure(ed.sketch, ed.sketch.dimensions[made]) - 20.0) < 1e-6, timeout=3000)
+    settle(qtbot, canvas, 3)
+    assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
+    (x0, y0), (x1, y1) = ed.sketch.entities["L2"].start, ed.sketch.entities["L2"].end
+    inside = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (0.15, 0.85)]  # clear of its ends' markers
+    shown = drawn_share(window, canvas, session, qtbot, inside[0], inside[1], is_sketch_blue)
+    assert shown >= 0.75, f"L2 is not drawn at its new length ({shown:.2f} of its samples in the sketch blue)"

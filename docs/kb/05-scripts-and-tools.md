@@ -80,7 +80,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/hook_on_failure.py` | 78 | Decision 434's proof (with 435 (b)): a PreToolUse guard hook that cannot start blocks the tool call only with ``onFailure: "block"``. |
 | `tools/spikes/offscreen_route.py` | 89 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
 | `tools/spikes/redraw_fault/repro_m4.py` | 42 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
-| `tools/spikes/sketch_costs.py` | 664 | Item E14's spike (Phase 2.5, session PP37, 2026-11-26): the sketch's costs, measured on this PC before any change. |
+| `tools/spikes/sketch_costs.py` | 705 | Item E14's spike (Phase 2.5, session PP37, 2026-11-26): the sketch's costs, measured on this PC before any change. |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
 | `tools/spikes/sketch_dimension_paint.py` | 198 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |

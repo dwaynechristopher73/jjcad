@@ -943,6 +943,10 @@ def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str]) -> list[str] | No
     wanted = set(item_ids)
     apply_setting_dimensions(sketch)
     seat(sketch)
+    if any(isinstance(e, (Circle, Arc)) and e.radius <= 0 for e in sketch.entities.values()):
+        # an offset distance that collapses a copy (a dimension's new value, item E14b): the solve names the collapse
+        # before it loads anything, past the bound as within it; the solver cannot load the curve to judge it
+        return None
     placing = _placing(sketch)
     found: list[str] = []
     for full_piece in _split(sketch):

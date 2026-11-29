@@ -756,3 +756,82 @@ def test_the_names_search_reads_the_new_items_piece_alone():
     params = piece_params(Sketch.from_params(sketch.to_params()), new)
     assert {e["id"] for e in params["entities"]} == {"L1", "L2", "L3"}, [e["id"] for e in params["entities"]]
     assert all(apart.id not in {r.split(".")[0] for r in row["refs"]} for row in (*params["constraints"], *params["dimensions"])), params
+
+
+@pytest.mark.parametrize("fixed", [False, True], ids=["a value the piece meets", "a value the piece cannot meet"])
+def test_a_dimensions_new_value_past_the_bound_is_judged_by_its_pieces_own_solve(make_session, monkeypatch, fixed):
+    """Item E14b (decision 524 (c)): a driving dimension's new value on a piece past the bound is judged by the piece's
+    own solve (``judgement.judge``, the job the window runs in a worker), in the same words as within the bound: a value
+    the piece meets is set, the line at its length; one it cannot meet (the line's two ends fixed) is refused naming what
+    it conflicts with, the sketch as it was. Fails first today: the value is solved by the whole sketch's solve on the
+    calling thread, never by the piece's own (judged 0 times), which held the window 241 s at 2,000 segments."""
+    from jjcad.core.sketch import judgement
+
+    judged: list[str] = []
+    real = judgement.judge
+    monkeypatch.setattr(judgement, "judge", lambda params, report=None: judged.append(str(params["item"])) or real(params, report))
+
+    def case(session, ids):
+        judged.clear()
+        editor = session.active_sketch
+        s = editor.sketch
+        line = ids[0]
+        if fixed:
+            s.add_constraint("fix", [f"{line}.start"])
+            s.add_constraint("fix", [f"{line}.end"])
+        length = math.dist(s.point(f"{line}.start"), s.point(f"{line}.end"))
+        s.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, driven=True, dimension_id="d1")
+        assert editor.commit("Edit sketch").ok
+        editor.sketch.dimensions["d1"].driven = False
+        assert editor.commit("Edit sketch").ok
+        kept = editor.sketch.to_params()
+        value = round(length + 1.0 if fixed else length * 1.5, 6)
+        out = [said(session.execute("sketch.dimension.set", {"dimension": "d1", "value": f"{value}"}))]
+        out.append(round(math.dist(editor.sketch.point(f"{line}.start"), editor.sketch.point(f"{line}.end")), 6))
+        out.append(round(value, 6) if not fixed else round(length, 6))
+        out.append(editor.sketch.to_params() == kept)
+        out.append(list(judged))
+        return out
+
+    past, within = both(make_session, case)
+    assert past[4] == ["d1"] and within[4] == [], (past[4], within[4])
+    assert past[:4] == within[:4], (past, within)
+    if fixed:
+        assert not past[0][0] and "conflicts with the Fix constraints" in past[0][2] and past[3], past
+    else:
+        assert past[0][0] and past[1] == past[2] and not past[3], past
+
+
+def test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_within_it(monkeypatch):
+    """Item E14b (decision 524 (c)): ``relocate.settle``'s failed quick solve past the bound, reached. A free 40-segment
+    outline with A1 fixed; L1, joined to A1, moved 5 mm and held: past the bound the piece's quick solve fails, the piece
+    is diagnosed to name what fails, and the joint that crosses the selection's edge (K1) is dropped, as within the bound,
+    in the same two rounds. This path still runs on the calling thread (a Move or a Scale in the window): its cost past
+    2 s goes to the planner chat (S230); this test holds what it answers."""
+    from jjcad.core.sketch import Sketch, relocate
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    real = PlaneGCSBackend.solve
+    solves: list[tuple[bool, str]] = []
+
+    def spied(self, *args, **kwargs):
+        out = real(self, *args, **kwargs)
+        solves.append((bool(kwargs.get("diagnose", True)), out.status))
+        return out
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", spied)
+    answers = []
+    for limit in (BOUND, OUT_OF_REACH):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        sketch = Sketch()
+        ids = outline(sketch, 40, fixed=False)
+        sketch.add_constraint("fix", [ids[1]])
+        assert solve_module.solve_sketch(sketch).ok
+        line = sketch.entities[ids[0]]
+        line.start, line.end = (line.start[0] + 5.0, line.start[1] + 5.0), (line.end[0] + 5.0, line.end[1] + 5.0)
+        solves.clear()
+        answers.append((relocate.settle(sketch, [ids[0]]), list(solves)))
+    (past, past_solves), (within, _within_solves) = answers
+    assert past == within and past.status == "ok" and past.dropped == ["K1"] and past.rounds == 2, (past, within)
+    # past the bound: the quick solve without a diagnosis failed, then the piece was solved with its diagnosis
+    assert past_solves[:2] == [(False, "failed"), (True, "failed")], past_solves
