@@ -175,8 +175,18 @@ def one_mutant_a_line(path: Path, rel: str, lines: list[int]) -> list[Mutant]:
     mutants = []
     for number, mid in sorted(first.items()):
         mutated, _count = mutate(Context(source=source, filename=str(path), mutation_id=mid))
-        mutants.append(Mutant(rel, number, original[number - 1].strip(), mutated.split("\n")[number - 1].strip(), mutated))
+        mutants.append(Mutant(rel, number, original[number - 1].strip(), mutated_text(original, mutated.split("\n"), number), mutated))
     return mutants
+
+
+def mutated_text(original: list[str], mutated: list[str], number: int) -> str:
+    """The mutant's line as shown: line ``number`` of the mutated file; where the mutation joined a statement's lines
+    into one (a dict written over several lines, given at its last line: session PP42, M33), the mutated file is
+    shorter, so the mutated line where the two files first differ."""
+    if len(mutated) == len(original):
+        return mutated[number - 1].strip()
+    parted = next((i for i, (a, b) in enumerate(zip(original, mutated)) if a != b), min(len(original), len(mutated)) - 1)
+    return mutated[parted].strip()
 
 
 def map_lines(copy: Path, files: list[str], tests: list[str], runner: Runner, broken: list[str]) -> dict[tuple[str, int], list[str]]:

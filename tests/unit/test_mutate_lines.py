@@ -119,6 +119,18 @@ def test_a_line_run_only_at_import_is_judged_by_the_whole_set_never_called_unrea
     assert [(m.line, m.outcome) for m in result.mutants] == [(1, "killed")], result.mutants
 
 
+def test_a_mutant_that_joins_a_statements_lines_is_made_and_shown(tmp_path):
+    """Session PP42 (M33): mutmut's mutant of a dict written over several lines puts the whole dict on one line, so the
+    mutated file is shorter than the original and its line at the dict's last line is past its end; the step crashed
+    there (IndexError) on E14's ``judgement.py``. The mutant is made, its text shown from where the files part."""
+    path = tmp_path / "joined.py"
+    path.write_text('def f(a):\n    out = {\n        "a": a,\n        "b": 2,\n    }\n    return out\n', encoding="utf-8")
+    mutants = mutate_lines.one_mutant_a_line(path, "joined.py", [5])
+    assert len(mutants) == 1 and mutants[0].line == 5, mutants
+    (mutant,) = mutants
+    assert len(mutant.source.split("\n")) < 7 and mutant.after and mutant.after != mutant.before, (mutant.before, mutant.after, mutant.source)
+
+
 def test_an_item_that_changes_no_core_line_runs_nothing(tmp_path):
     base = repo_with_a_change(tmp_path, {"docs/notes.md": "a note\n", "jjcad/plugins/tool.py": "x = 1\n"})
     calls = []
