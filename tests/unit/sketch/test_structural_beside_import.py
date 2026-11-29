@@ -11,6 +11,8 @@ one piece and one profile, small enough to run in the suite; what is counted is 
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from jjcad.core.sketch import profiles as profiles_module
@@ -42,12 +44,13 @@ def make_session():
         manager.unload_all()
 
 
-def beside_import(session) -> dict:
-    """The import (a fixed, joined outline: one piece, one profile) and the touched piece's sketch beside it: a free
-    line, a fixed level line with a driving dimension d1, a spare free line to delete; committed."""
+def beside_import(session, fixed: bool = True) -> dict:
+    """The import (a joined outline, fixed unless ``fixed`` is False: one piece, one profile) and the touched piece's
+    sketch beside it: a free line, a fixed level line with a driving dimension d1, a spare free line to delete;
+    committed. A fixed import holds no unknown, so only a free one is past any bound."""
     editor = session.active_sketch
     s = editor.sketch
-    ids = {"import": outline(s, IMPORT)}
+    ids = {"import": outline(s, IMPORT, fixed=fixed)}
     free = s.add_line((0.0, 0.0), (10.0, 3.0))
     held = s.add_line((20.0, 0.0), (30.0, 0.0))
     s.add_constraint("fix", [f"{held.id}.start"])
@@ -60,14 +63,23 @@ def beside_import(session) -> dict:
 
 
 def _look_and_run(session, command: str, params: dict):
-    """The window's way for a command it looks before (decision 481): the look, then the command."""
+    """The window's way for a command it looks before (decision 481): the look, then the command; past the bound with
+    the worker's answer to the look's trial (made here, as the worker makes it)."""
     from jjcad.core.execute import ExecuteContext, with_defaults
     from jjcad.core.schema import empty
+    from jjcad.core.sketch.judgement import judge
 
+    editor = session.active_sketch
     spec = session.registry.command(command)
     values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
-    assert session.active_sketch.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values)) is None
-    return session.execute(command, params)
+    trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+    if trial is None:
+        return session.execute(command, params)
+    editor.judged = (trial.params, judge(trial.params))
+    try:
+        return session.execute(command, params)
+    finally:
+        editor.judged = None
 
 
 def _add(session, ids):
@@ -112,13 +124,23 @@ EDITS = [
 ]
 
 
-@pytest.mark.parametrize(("name", "before", "edit"), EDITS, ids=[e[0] for e in EDITS])
-def test_a_structural_edit_beside_an_import_loads_only_the_pieces_it_touches(make_session, monkeypatch, name, before, edit):
+# below the bound each edit beside a fixed import; past it (every piece too large to count) beside a free one, but for the
+# drag, whose moves solve a backend of the whole sketch and write the free import's every point (S230 (5) (b))
+CASES = [(*edit, None) for edit in EDITS] + [(*edit, 1) for edit in EDITS if edit[1] is None]
+
+
+@pytest.mark.parametrize(("name", "before", "edit", "bound"), CASES, ids=[f"{c[0]}, {'past' if c[3] else 'below'} the bound" for c in CASES])
+def test_a_structural_edit_beside_an_import_loads_only_the_pieces_it_touches(make_session, monkeypatch, name, before, edit, bound):
     """The import's piece is never loaded into a backend and its profile face is never built again: each of the
     edit's solves carries the import's last proven solve, and the regeneration keeps its face. Fails first today:
-    the import's piece is loaded in each solve and its face built again."""
+    the import's piece is loaded in each solve and its face built again. Past the bound (every piece too large to count
+    at each change, the import left standing uncounted) the same."""
+    if bound is not None:
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", bound)
     session = make_session()
-    ids = beside_import(session)
+    ids = beside_import(session, fixed=bound is None)  # past the bound a free import, left standing uncounted
+    if bound is not None:
+        assert session.active_sketch.report.uncounted >= IMPORT, session.active_sketch.report.uncounted
     if before is not None:
         before(session, ids)
     imported = set(ids["import"])
@@ -202,3 +224,108 @@ def test_the_carried_report_is_the_one_a_whole_solve_makes(make_session):
     report = editor.report
     for field in ("status", "dof", "redundant", "partially_redundant", "conflicting", "degenerate", "constrained", "probe_complete", "holding", "uncounted"):
         assert getattr(report, field) == getattr(fresh, field), field
+
+
+# -- the mutation step's survivors on E14b's lines, killed (S231) ------------------------------------------------------
+
+
+def test_proven_pieces_keep_the_latest_and_drop_the_oldest_unread():
+    """The proofs a sketch keeps are capped (``ProvenPieces.LIMIT``): past it the oldest unread goes, never the one just
+    proven (the next solve of an unchanged import needs it), and a proof read is kept as the latest."""
+    from jjcad.core.sketch.solve import ProvenPieces, _Proof
+
+    proof = _Proof(0, (), (), {}, True, {}, False)
+    kept = ProvenPieces()
+    for i in range(ProvenPieces.LIMIT + 1):
+        kept.put(i.to_bytes(2, "big"), proof)
+        if i == 1:
+            assert kept.get((0).to_bytes(2, "big")) is proof  # the first read again: kept as the latest
+    assert len(kept) == ProvenPieces.LIMIT
+    assert kept.get((0).to_bytes(2, "big")) is proof
+    assert kept.get((1).to_bytes(2, "big")) is None  # the oldest unread, dropped
+    assert kept.get(ProvenPieces.LIMIT.to_bytes(2, "big")) is proof  # the one just proven
+
+
+def test_a_piece_found_standing_by_a_value_edit_is_carried_without_its_colours_then_coloured_afresh():
+    """The value-only path proves a piece it finds standing where it was moved (a Move since), without its colours: a
+    later solve that asks no colours carries it unloaded, one that asks them loads it and colours it as a whole solve
+    does (a fixed line, fully determined)."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.solve import ProvenPieces, solve_sketch
+
+    s = Sketch()
+    held = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [held.id])
+    other = s.add_line((20.0, 0.0), (30.0, 5.0))
+    s.add_dimension("distance", [f"{other.id}.start", f"{other.id}.end"], math.dist((20.0, 0.0), (30.0, 5.0)), dimension_id="d1")
+    proven = ProvenPieces()
+    first = solve_sketch(s, proven=proven)
+    line = s.entities[held.id]
+    line.start, line.end = (0.0, 5.0), (10.0, 5.0)  # moved where it still stands
+    s.dimensions["d1"].value += 2.0
+    assert solve_sketch(s, previous=first, proven=proven).ok
+    loads: list[int] = []
+    real = solve_module._load
+
+    def load(backend, sketch, entities, constraints, dimensions):
+        entities = list(entities)
+        loads.extend(1 for e in entities if e == held.id)
+        return real(backend, sketch, entities, constraints, dimensions)
+
+    solve_module._load = load
+    try:
+        assert solve_sketch(Sketch.from_params(s.to_params()), write=False, probe=False, proven=proven).ok
+        assert not loads, "the piece the value edit found standing was loaded again"
+        carried = solve_sketch(s, proven=proven)
+    finally:
+        solve_module._load = real
+    fresh = solve_sketch(Sketch.from_params(s.to_params()))
+    assert carried.constrained == fresh.constrained and carried.constrained[held.id], (carried.constrained, fresh.constrained)
+
+
+def _first_solve_fails(monkeypatch):
+    """The editor's next solve fails with nothing named (PlaneGCS not converging); every one after it is the real one."""
+    import jjcad.core.sketch.editor as editor_module
+    from jjcad.core.sketch.solve import SolveReport
+
+    real, calls = editor_module.solve_sketch, []
+
+    def first_fails(sketch, *args, **kwargs):
+        calls.append(1)
+        return SolveReport("failed", 0) if len(calls) == 1 else real(sketch, *args, **kwargs)
+
+    monkeypatch.setattr(editor_module, "solve_sketch", first_fails)
+
+
+# the editor's own calls: a command's refusal is also taken back by its transaction, whose history event reads the report
+# again, so only the editor's call shows the report the refusal itself left
+REFUSED = [
+    ("a Fix", lambda s, ed: ed.fix_items(["L1.end"]), True),
+    ("a Fix on several", lambda s, ed: ed.fix_items(["L1.end", "L2.start"]), True),
+    ("a dimension", lambda s, ed: ed.add_dimension("distance", ["L1.start", "L1.end"]), True),
+    ("a dimension made driven, Cancel", lambda s, ed: ed.add_dimension("distance", ["L3.start", "L3.end"], confirm_driven=lambda: False), False),
+    ("Toggle Driving", lambda s, ed: ed.toggle_driven("d1"), True),
+]
+
+
+@pytest.mark.parametrize(("name", "refuse", "failing"), REFUSED, ids=[r[0] for r in REFUSED])
+def test_a_refused_edit_leaves_the_editors_report_the_sketchs_as_it_was(make_session, monkeypatch, name, refuse, failing):
+    """Each refusal puts the working copy back and solves it for the editor's report, which the status bar's label
+    reads: a report of the sketch as it was, never none."""
+    session = make_session()
+    editor = session.active_sketch
+    s = editor.sketch
+    s.add_line((0.0, 0.0), (10.0, 3.0))  # L1, free
+    s.add_line((20.0, 0.0), (30.0, 4.0))  # L2, free, with a driven dimension d1
+    s.add_dimension("distance", ["L2.start", "L2.end"], math.dist((20.0, 0.0), (30.0, 4.0)), driven=True, dimension_id="d1")
+    s.add_line((40.0, 0.0), (50.0, 0.0))  # L3, fixed: its length already set
+    s.add_constraint("fix", ["L3"])
+    assert editor.commit("Edit sketch").ok
+    kept = editor.sketch.to_params()
+    expected = solve_module.solve_sketch(type(editor.sketch).from_params(kept), write=False)
+    if failing:
+        _first_solve_fails(monkeypatch)
+    refuse(session, editor)
+    assert editor.sketch.to_params() == kept, f"{name} changed the sketch"
+    assert editor.report is not None and (editor.report.status, editor.report.dof) == (expected.status, expected.dof), editor.report
+    assert editor.label().startswith(editor.name)

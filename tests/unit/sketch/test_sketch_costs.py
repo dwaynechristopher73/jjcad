@@ -65,6 +65,9 @@ def test_the_uncounted_sentence_names_the_pieces_as_they_are():
     piece of 2,002 curves")."""
     from jjcad.core.sketch.solve import joined, short_words
 
+    from jjcad.core.sketch.solve import uncounted_words
+
+    assert uncounted_words(1001) == "Degrees of freedom not counted: a piece of 1,001 curves is too large to count at each change"
     one = Sketch()
     outline(one, 1001, fixed=False)
     report = solve_sketch(one)
