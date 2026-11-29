@@ -16,6 +16,10 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
   drag      a drag whose moves fail to solve, at 400 lines, with and without the second tries (decision 400)
   look      the window's look before a new constraint (decision 481) beside an 8,000-segment import and on a free
             2,000-segment outline, and the add itself, on this sha or one before the look (decision 514)
+  structural  item E14b's root-cause step (decisions 516 and 524 (c)): the add, a delete, Toggle Driving, a Fix and a
+            drag's end beside the 8,000-segment import and on the small sketch alone, each with the window's look where
+            the window makes one, and a profile of the add
+  unmet     item E14b (decision 524 (c)): a dimension's value edit that a 2,000-segment piece cannot meet
 
 Each figure is the faster of two timings (decision 168), the slower printed beside it."""
 
@@ -396,6 +400,130 @@ def part_look() -> None:
         print(f"Horizontal {name}: {parts}; the window's thread {ms(min(total))} (the slower {ms(max(total))}); added: {bool(runs[0]['ok'])}", flush=True)
 
 
+# -- the structural edits beside a large import (item E14b) ----------------------------------------------------------
+
+# The five edits E14b's SPEC names, each through ``Session.execute`` as a typed step makes it; the three the window
+# looks before (decision 481) take the look first, made as ``judging.run_judged`` makes it.
+STRUCTURAL = (
+    ("the add (Horizontal)", "sketch.constraint.horizontal_vertical", lambda ids: {"refs": [ids["free"]]}, True),
+    ("a delete", "edit.delete", lambda ids: {"items": [ids["spare"]]}, False),
+    ("Toggle Driving", "sketch.toggle_driven", lambda ids: {"dimension": "d1"}, True),
+    ("a Fix", "sketch.constraint.fix", lambda ids: {"refs": [f"{ids['free']}.end"]}, True),
+    ("a drag's end", "sketch.drag", lambda ids: {"item": f"{ids['free']}.end", "start": [10.0, 3.0], "path": [[11.0, 4.0], [12.0, 5.0]]}, False),
+)
+
+
+def small_sketch(s: Sketch) -> dict[str, str]:
+    """The touched piece: a free line, a fixed level line with a driving dimension d1, a spare free line to delete."""
+    free = s.add_line((0.0, 0.0), (10.0, 3.0))
+    held = s.add_line((20.0, 0.0), (30.0, 0.0))
+    s.add_constraint("fix", [f"{held.id}.start"])
+    s.add_constraint("horizontal", [held.id])
+    s.add_dimension("distance", [f"{held.id}.start", f"{held.id}.end"], 10.0, dimension_id="d1")
+    spare = s.add_line((40.0, 0.0), (50.0, 5.0))
+    return {"free": free.id, "held": held.id, "spare": spare.id}
+
+
+def structural_once(beside: bool, command: str, params_of, looked: bool) -> dict[str, float]:
+    import copy
+
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+    from tests.unit.sketch.test_pieces import outline
+
+    session = headless_session()
+    editor = session.active_sketch
+    if beside:
+        outline(editor.sketch, 8000)
+    ids = small_sketch(editor.sketch)
+    assert editor.commit("Edit sketch").ok
+    params = params_of(ids)
+    out: dict[str, float] = {}
+    if looked:
+        spec = session.registry.command(command)
+        values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+        t0 = time.perf_counter()
+        copy.deepcopy(editor.sketch)
+        trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+        out["look"] = time.perf_counter() - t0
+        assert trial is None, "below the bound the look finds no trial"
+    t0 = time.perf_counter()
+    result = session.execute(command, params)
+    out["edit"] = time.perf_counter() - t0
+    assert result.ok, (command, result.error)
+    return out
+
+
+def part_structural() -> None:
+    from jjcad.core.sketch import solve as solve_module
+
+    loads = {"n": 0, "entities": 0}
+    real = solve_module._load
+
+    def counted(backend, sketch, entities, constraints, dimensions):
+        entities = list(entities)
+        loads["n"] += 1
+        loads["entities"] += len(entities)
+        return real(backend, sketch, entities, constraints, dimensions)
+
+    for beside in (True, False):
+        where = "beside the 8,000-segment import" if beside else "on the small sketch alone"
+        for name, command, params_of, looked in STRUCTURAL:
+            runs = []
+            for _ in range(2):
+                solve_module._load = counted
+                loads.update(n=0, entities=0)
+                try:
+                    runs.append((structural_once(beside, command, params_of, looked), dict(loads)))
+                finally:
+                    solve_module._load = real
+            total = [sum(r.values()) for r, _l in runs]
+            parts = ", ".join(f"{part} {ms(min(r[part] for r, _l in runs))}" for part in runs[0][0])
+            print(f"{name} {where}: the window's thread {ms(min(total))} (the slower {ms(max(total))}; {parts}); "
+                  f"piece loads in the setup and the edit {runs[0][1]['n']}, {runs[0][1]['entities']:,} entities loaded", flush=True)
+
+    from jjcad.core.execute import ExecuteContext  # noqa: F401  (the profile below runs the add alone)
+    from tests.unit.sketch.test_pieces import outline
+
+    session = headless_session()
+    editor = session.active_sketch
+    outline(editor.sketch, 8000)
+    ids = small_sketch(editor.sketch)
+    assert editor.commit("Edit sketch").ok
+    print(profile_top(lambda: session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids["free"]]}), 40), flush=True)
+
+
+def part_unmet() -> None:
+    """Decision 524 (c): a dimension's value edit that a 2,000-segment piece cannot meet, timed on the calling thread (the
+    window's, today): a free 2,000-segment outline, one segment's two ends fixed and a driving dimension between them
+    at their distance, then set to a value the fixes cannot meet."""
+    import math
+
+    from tests.unit.sketch.test_pieces import outline
+
+    def once() -> tuple[float, bool, str]:
+        session = headless_session()
+        editor = session.active_sketch
+        ids = outline(editor.sketch, 2000, fixed=False)
+        s = editor.sketch
+        line = ids[0]
+        s.add_constraint("fix", [f"{line}.start"])
+        s.add_constraint("fix", [f"{line}.end"])
+        length = math.dist(s.point(f"{line}.start"), s.point(f"{line}.end"))
+        s.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, dimension_id="d1", driven=True)
+        assert editor.commit("Edit sketch").ok
+        s = editor.sketch
+        s.dimensions["d1"].driven = False
+        editor.commit("Edit sketch")
+        t0 = time.perf_counter()
+        result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": str(round(length + 1.0, 3))})
+        return time.perf_counter() - t0, result.ok, (result.error.message if result.error is not None else editor.message)
+
+    runs = [once() for _ in range(2)]
+    print(f"a value a 2,000-segment piece cannot meet: the calling thread {ms(min(r[0] for r in runs))} (the slower "
+          f"{ms(max(r[0] for r in runs))}); done: {runs[0][1]}; said: {runs[0][2][:160]}", flush=True)
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -526,6 +654,8 @@ PARTS = {
     "check": part_check,
     "drag": part_drag,
     "look": part_look,
+    "structural": part_structural,
+    "unmet": part_unmet,
 }
 
 if __name__ == "__main__":

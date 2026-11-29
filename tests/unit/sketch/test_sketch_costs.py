@@ -58,6 +58,32 @@ def test_a_2000_segment_free_outline_is_solved_within_its_bound_and_says_its_fre
     assert min(times) <= limit
 
 
+def test_the_uncounted_sentence_names_the_pieces_as_they_are():
+    """Item E14b (decision 524 (b), the ``hamilton`` subagent's FLAG row 3 of S228): one piece too large to count reads
+    "a piece of N curves"; several read "K pieces of N curves in all", never one piece of all their curves. Two separate
+    free 1,001-curve outlines (each past ``COUNT_LIMIT``) read "2 pieces of 2,002 curves in all". Fails first today ("a
+    piece of 2,002 curves")."""
+    from jjcad.core.sketch.solve import joined, short_words
+
+    one = Sketch()
+    outline(one, 1001, fixed=False)
+    report = solve_sketch(one)
+    assert report.ok and report.uncounted == 1001
+    assert report.message == "Degrees of freedom not counted: a piece of 1,001 curves is too large to count at each change"
+    two = Sketch()
+    outline(two, 1001, fixed=False)
+    outline(two, 1001, fixed=False)  # the same places, joined to nothing of the first: a piece of its own
+    report = solve_sketch(two)
+    assert report.ok and report.uncounted == 2002
+    sentence = "Degrees of freedom not counted: 2 pieces of 2,002 curves in all are too large to count at each change"
+    assert report.message == sentence
+    assert short_words(report) == (sentence, True)
+    # the bar's sentence after a tool's words, once: an earlier report's one-piece sentence there goes
+    stale = "Degrees of freedom not counted: a piece of 1,001 curves is too large to count at each change"
+    assert joined(f"Horizontal was added. {stale}", sentence) == f"Horizontal was added. {sentence}"
+    assert joined(f"Horizontal was added. {sentence}", sentence) == f"Horizontal was added. {sentence}"
+
+
 def test_a_deferred_count_counted_on_demand_is_the_fresh_count(monkeypatch):
     """With the bound set low a 40-segment free outline beside a constrained line is deferred; counted on demand (the
     typed Count Freedoms, ``count_all``) it reads what an ordinary count reads with the bound back."""

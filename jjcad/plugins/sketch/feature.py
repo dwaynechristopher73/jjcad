@@ -28,8 +28,8 @@ from jjcad.core.expressions import number_text
 from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.dimensions import unit_of
 from jjcad.core.sketch.model import Sketch
-from jjcad.core.sketch.profiles import build_result, plane_from_params
-from jjcad.core.sketch.solve import SolveReport, solve_sketch
+from jjcad.core.sketch.profiles import SketchResult, build_result, plane_from_params
+from jjcad.core.sketch.solve import ProvenPieces, SolveReport, solve_sketch
 
 
 def structure_key(params: dict[str, Any]) -> str:
@@ -51,6 +51,10 @@ class SketchFeature(Feature):
             self.params = Sketch().to_params()
         self._solve_cache: tuple[str, SolveReport] | None = None  # (structure key, last good report)
         self.last_solve_was_value_only = False
+        # each piece's last proven solve, by its params (item E14b): this feature's solves, the editor's and the
+        # regeneration's, carry a piece a change did not touch instead of loading it again
+        self.proven = ProvenPieces()
+        self._built: SketchResult | None = None  # the last regeneration's result: its faces kept where nothing changed (E14b)
 
     def sketch(self) -> Sketch:
         """A working copy of the stored sketch."""
@@ -63,12 +67,12 @@ class SketchFeature(Feature):
         previous = self._solve_cache[1] if self._solve_cache is not None and self._solve_cache[0] == key else None
         # the stored geometry is the last edit's solution; a parameter's change of a dimension's value since is solved
         # keeping its sides, or the report is failed and flipped (item E10)
-        report = solve_sketch(sketch, previous=previous, keep_sides=True)
+        report = solve_sketch(sketch, previous=previous, keep_sides=True, proven=self.proven)
         self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
         if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
             sketch = self.sketch()
-        ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
+        self._built = ctx.sketches[self.name] = build_result(self.name, sketch, plane, report, previous=self._built)
 
     def id_counters(self) -> dict[str, int]:
         """The sketch's own counters (``next_ids``): the design keeps each as a mark an undo does not lower."""

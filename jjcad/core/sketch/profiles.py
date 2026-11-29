@@ -189,6 +189,11 @@ class SketchResult:
     profile_names: NameMap = field(default_factory=NameMap)  # the faces' edges: E:<sketch>:<entity> when whole, E:<sketch>:<entity>#k per piece
     open_wires: list[TopoDS_Shape] = field(default_factory=list)
     names: NameMap = field(default_factory=NameMap)
+    # what the next build may keep where nothing changed (item E14b): the faces' piece edges by (entity, piece) with the
+    # piece as split, their vertices by place, and each face built with the pieces round it
+    piece_shapes: dict[tuple[str, int], tuple[tuple, TopoDS_Shape]] = field(default_factory=dict)
+    piece_vertices: dict[tuple[float, float], TopoDS_Vertex] = field(default_factory=dict)
+    faces: dict[str, tuple[tuple, TopoDS_Shape]] = field(default_factory=dict)
 
     def edge(self, entity_id: str) -> TopoDS_Shape:
         return self.edges[entity_id]
@@ -350,21 +355,36 @@ class _PieceEdges:
     them as they are. Named ``E:<sketch>:<entity>`` when the entity is
     whole, ``E:<sketch>:<entity>#k`` for its k-th piece."""
 
-    def __init__(self, result: SketchResult, found: list[Region]) -> None:
+    def __init__(self, result: SketchResult, found: list[Region], kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
         self.result = result
         self.pieces: dict[str, int] = {}
         for region in found:
             for edge in list(region.boundary) + [e for hole in region.holes for e in hole]:
                 self.pieces[edge.entity_id] = max(self.pieces.get(edge.entity_id, 0), edge.index + 1)
         self.shapes: dict[tuple[str, int], TopoDS_Shape] = {}
-        self.vertices: dict[tuple[float, float], TopoDS_Vertex] = {}
+        self.vertices: dict[tuple[float, float], TopoDS_Vertex] = result.piece_vertices  # this build's, which the next may keep
+        # the last build's pieces and vertices, kept for an entity whose geometry is the same and a piece split the same
+        # (item E14b): a new piece meeting a kept one at a node takes the kept vertex, so the faces still share it
+        self.kept = kept.piece_shapes if kept is not None else {}
+        self.kept_vertices = kept.piece_vertices if kept is not None else {}
+        self.unchanged = unchanged
 
     def vertex(self, point: tuple[float, float]) -> TopoDS_Vertex:
         vertex = self.vertices.get(point)
         if vertex is None:
-            vertex = BRepBuilderAPI_MakeVertex(self.result.plane.pnt(*point)).Vertex()
+            vertex = self.kept_vertices.get(point) or BRepBuilderAPI_MakeVertex(self.result.plane.pnt(*point)).Vertex()
             self.vertices[point] = vertex
         return vertex
+
+    def signature(self, edge: SubEdge) -> tuple:
+        """A piece as split: equal for the same entity's geometry split at the same places (the curve itself is the
+        entity's, unchanged where ``unchanged`` holds the entity)."""
+        return (edge.kind, edge.start, edge.end, edge.center, edge.radius, edge.a0, edge.a1, edge.u0, edge.u1)
+
+    def keeps(self, edge: SubEdge) -> bool:
+        """The last build's piece serves: its entity unchanged and the piece split the same."""
+        kept = self.kept.get((edge.entity_id, edge.index))
+        return kept is not None and edge.entity_id in self.unchanged and kept[0] == self.signature(edge)
 
     def _build(self, edge: SubEdge) -> TopoDS_Shape:
         plane = self.result.plane
@@ -399,7 +419,13 @@ class _PieceEdges:
         key = (edge.entity_id, edge.index)
         shape = self.shapes.get(key)
         if shape is None:
-            shape = self._build(edge)
+            if self.keeps(edge):
+                shape = self.kept[key][1]
+                for end in (edge.start, edge.end):  # its own vertices, which a new piece at its ends takes
+                    self.vertex(end)
+            else:
+                shape = self._build(edge)
+            self.result.piece_shapes[key] = (self.signature(edge), shape)
             if self.pieces.get(edge.entity_id, 1) == 1:
                 name = f"E:{self.result.name}:{edge.entity_id}"
             else:
@@ -427,14 +453,27 @@ def _needle(entity: Any) -> bool:
     return small <= big * sys.float_info.epsilon
 
 
-def _region_faces(result: SketchResult, found: list[Region]) -> None:
+def _region_faces(result: SketchResult, found: list[Region], kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
     """One face per region, holes included; a region whose face OCCT rejects
-    is left out with a log line rather than refusing the whole sketch."""
-    pieces = _PieceEdges(result, found)
+    is left out with a log line rather than refusing the whole sketch.
+
+    With ``kept`` (the last build's result, item E14b) a region whose pieces are all the last build's, each entity's
+    geometry the same and each split at the same places, keeps the face that build made and checked: an edit beside an
+    8,000-segment import built the import's face again, 4.4 s of the edit's 9 s (session PP44's root-cause step)."""
+    pieces = _PieceEdges(result, found, kept, unchanged)
     for region, key in zip(found, profile_keys(found)):
         needle = next((eid for eid in region.entity_ids if _needle(result.sketch.entities.get(eid))), None)
         if needle is not None:  # item E23: OCCT's face maker never returns on it, so it is not asked
             log.warning("%s: the profile made of %s is left out: %s is an ellipse too thin for the geometry kernel to fill", result.name, ", ".join(region.entity_ids), needle)
+            continue
+        edges = [*region.boundary, *(e for hole in region.holes for e in hole)]
+        shape = (tuple((e.entity_id, e.index, pieces.signature(e)) for e in region.boundary),
+                 tuple(tuple((e.entity_id, e.index, pieces.signature(e)) for e in hole) for hole in region.holes))
+        before = kept.faces.get(key) if kept is not None else None
+        if before is not None and before[0] == shape and all(pieces.keeps(e) for e in edges):
+            for edge in edges:  # its pieces kept and named in this build, as a face built here names them
+                pieces.shape(edge)
+            _take_face(result, region, key, before[1], shape)
             continue
         try:
             face_maker = BRepBuilderAPI_MakeFace(result.plane.gp_plane(), pieces.wire(region.boundary), True)
@@ -451,14 +490,28 @@ def _region_faces(result: SketchResult, found: list[Region]) -> None:
         if not BRepCheck_Analyzer(face).IsValid():
             log.warning("%s: the profile made of %s is not a valid face and is left out", result.name, ", ".join(region.entity_ids))
             continue
-        result.profiles.append(face)
-        result.profile_loops.append(list(region.entity_ids))
-        result.regions.append(region)
-        result.profile_ids.append(key)
+        _take_face(result, region, key, face, shape)
 
 
-def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport) -> SketchResult:
-    """Edges, profiles, wires and names for a solved sketch."""
+def _take_face(result: SketchResult, region: Region, key: str, face: TopoDS_Shape, shape: tuple) -> None:
+    result.profiles.append(face)
+    result.profile_loops.append(list(region.entity_ids))
+    result.regions.append(region)
+    result.profile_ids.append(key)
+    result.faces[key] = (shape, face)
+
+
+def _unchanged(sketch: Sketch, kept: SketchResult | None, plane: SketchPlane, name: str) -> frozenset[str]:
+    """The entities whose geometry is the one the last build read (item E14b), on the same plane and sketch; none else."""
+    if kept is None or kept.plane != plane or kept.name != name:
+        return frozenset()
+    before = kept.sketch.entities
+    return frozenset(eid for eid, entity in sketch.entities.items() if eid in before and before[eid].to_dict() == entity.to_dict())
+
+
+def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport, previous: SketchResult | None = None) -> SketchResult:
+    """Edges, profiles, wires and names for a solved sketch. With ``previous`` (the same sketch's last build, item E14b)
+    a profile whose pieces did not change keeps the face that build made and checked."""
     result = SketchResult(name, plane, sketch, report)
     builder = BRep_Builder()
     compound = TopoDS_Compound()
@@ -491,7 +544,8 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
             result.names.assign(start_vertex, f"V:{name}:{entity.id}.{start_role}")
             result.names.assign(end_vertex, f"V:{name}:{entity.id}.{end_role}")
     result.compound = compound
-    _region_faces(result, regions(sketch))
+    kept = previous if previous is not None and previous.plane == plane and previous.name == name else None  # a plane moved: nothing kept
+    _region_faces(result, regions(sketch), kept, _unchanged(sketch, kept, plane, name))
     _loops, chains = find_loops(sketch)
     for chain in chains:
         try:

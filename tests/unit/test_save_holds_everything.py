@@ -55,6 +55,8 @@ NOT_SAVED: dict[tuple, str] = {
     ("document", "source"): "the file an unsaved design was made from by opening it, its title until it has a file of its own: a saved design's name is its file's (item E19)",
     ("feature:Sketch", "_solve_cache"): "the last good solve, kept to skip the probe on a value-only change: a cache, made again at the first solve",
     ("feature:Sketch", "last_solve_was_value_only"): "how the last solve ran, for its tests: made again at every solve",
+    ("feature:Sketch", "proven"): "each piece's last proven solve (item E14b): a cache, made again by the solves after the open",
+    ("feature:Sketch", "_built"): "the last regeneration's result, whose faces the next keeps where nothing changed (item E14b): a cache",
     ("sketch", "length_unit"): "the design's unit while the sketch is edited: the editor sets it from the design's own, which is saved",
     ("dimension", "quadrant", tuple(t for t in DIMENSION_TYPES if t != "angle")): (
         "which of the four angles between two lines an angle measures: only an angle has them, so only an angle's is written"
@@ -112,6 +114,12 @@ def changed(value: Any, key: str = "") -> Any:
             return {"e24": 1}
         inner = {k: v if v == [] else changed(v, k) for k, v in value.items()}  # a member that is an empty list stays so
         return inner if type(value) is dict else type(value)(inner)
+    from jjcad.core.sketch.solve import ProvenPieces, _Proof
+
+    if isinstance(value, ProvenPieces):  # a sketch feature's proven pieces (item E14b): given one proof more
+        out = ProvenPieces()
+        out.put(b"e24", _Proof(3, (), (), None, True, {}, False))
+        return out
     raise AssertionError(f"{key} holds a {type(value).__name__}, which this test cannot change: teach changed() its kind")
 
 

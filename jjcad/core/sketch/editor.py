@@ -167,7 +167,7 @@ class SketchEditor:
         self.name = feature.name
         self.sketch = Sketch.from_params(feature.params)
         # the stored geometry with the values a parameter may have changed since: solved keeping its sides (item E10)
-        self.report: SolveReport = self._word(solve_sketch(self.sketch, keep_sides=True))
+        self.report: SolveReport = self._word(self._solved(self.sketch, keep_sides=True))
         self._kept_ids: tuple[int, dict[str, int]] | None = None
         self._pushing: dict | None = None  # the params this editor's commit is pushing, while it pushes them (item E14)
         self._keep_ids()
@@ -211,6 +211,13 @@ class SketchEditor:
     def _word(self, report: SolveReport, picked: Sequence[str] = ()) -> SolveReport:
         """Word the report's message relative to the picked items and in the document's unit."""
         return word_report(report, self.sketch, picked, self._length)
+
+    def _solved(self, sketch: Sketch, **kwargs: Any) -> SolveReport:
+        """``solve_sketch`` with the sketch feature's proven pieces (item E14b, decision 516): every solve an edit makes
+        (its own, the commit's, the commit's read-back, the history event's) carries a piece standing at params a solve
+        proved, never loading it again; a piece the edit touched, or one anything else wrote into, is solved as before,
+        so the commit's safety net still proves it (decision 52)."""
+        return solve_sketch(sketch, proven=getattr(self.feature, "proven", None), **kwargs)
 
     def words_for(self, ids: Sequence[str], picked: Sequence[str] = ()) -> str:
         """Constraints and dimensions in words ("the Fix constraints on this line's two ends", "d1 (40 mm)")."""
@@ -256,7 +263,7 @@ class SketchEditor:
             # as the regeneration solved it (item E10); this editor's own commit, the params it has just solved, read again
             # through the value-only path, which keeps a count the person asked for where its piece stands as counted
             # (item E14: re-solved whole, a counted piece past the bound was uncounted again at every commit)
-            self.report = self._word(solve_sketch(self.sketch, previous=self.report if own else None, keep_sides=True))
+            self.report = self._word(self._solved(self.sketch, previous=self.report if own else None, keep_sides=True))
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection
@@ -272,7 +279,7 @@ class SketchEditor:
 
     # -- the working copy -------------------------------------------------------------
     def solve(self) -> SolveReport:
-        self.report = self._word(solve_sketch(self.sketch))
+        self.report = self._word(self._solved(self.sketch))
         self.notify("sketch")
         return self.report
 
@@ -291,7 +298,7 @@ class SketchEditor:
         if self._probing:  # the window's look before an add reached no judgement: refused here, it is judged at once (``probe``)
             return SolveReport("failed", self.report.dof)
         try:
-            report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
+            report = self._word(self._solved(self.sketch, previous=None if structural else self.report))
         except SolverError as exc:
             if apart_of(exc) is None:
                 raise
@@ -305,7 +312,7 @@ class SketchEditor:
         if new_params != self.feature.params:
             read_back = Sketch.from_params(new_params)
             try:
-                again = word_report(solve_sketch(read_back, write=False, probe=False, previous=report), read_back, (), self._length)
+                again = word_report(self._solved(read_back, write=False, probe=False, previous=report), read_back, (), self._length)
             except Exception:  # noqa: BLE001 - the safety net: params the solver cannot even load are refused like any other (item E22 (b))
                 log.exception("The commit safety net refused %s: its params could not be read back", label)
                 return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the result could not be read back after an undo, a redo or a reload.", said=True)
@@ -357,7 +364,7 @@ class SketchEditor:
         leaves no mark (item E3a's rule for a commit refused outside a transaction; item E5b)."""
         self._put_back_ids()
         self.sketch = Sketch.from_params(self.feature.params)
-        self.report = self._word(solve_sketch(self.sketch, keep_sides=True))
+        self.report = self._word(self._solved(self.sketch, keep_sides=True))
         self.message = report.message = message
         log.info("Sketch edit refused: %s", message)
         self._refresh_regions()
@@ -374,7 +381,7 @@ class SketchEditor:
         self._pushing = None  # a push taken back with its transaction never sees its history event (S212 (4))
         self.sketch = Sketch.from_params(self.feature.params)
         self._keep_ids()
-        self.report = self._word(solve_sketch(self.sketch, keep_sides=True))
+        self.report = self._word(self._solved(self.sketch, keep_sides=True))
         self._refresh_regions()
         self.notify("sketch")
 
@@ -1244,7 +1251,7 @@ class SketchEditor:
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
     # item E9: the approved words with the constraints that already set it named (better than Fusion, decision 290)
     REDUNDANT_NAMED = "Already satisfied by the existing constraints ({names}), so nothing was added"
-    NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; past it none is named (S156)
+    NAMING_BUDGET_S = judgement.NAMING_BUDGET_S  # defined once, in judgement (decision 524 (d)); a test may set this copy
 
     def add_constraint(self, spec: ConstraintSpec, refs: list[str]) -> bool:
         """Write one geometric constraint from a tool's picks and solve. A
@@ -1301,7 +1308,7 @@ class SketchEditor:
             if self._probing:  # the window's look before the add ends here (``probe``)
                 return False
             judged = self._judged(trial) if trial is not None else None
-            report = solve_sketch(sketch) if judged is None else judged.report
+            report = self._solved(sketch) if judged is None else judged.report
         except SolverError as exc:
             # the constraint's own move (Coincident's and Equal's second pick, a Midpoint's point, a Concentric arc)
             # parted the ends a Tangent already there holds touching (item E22's review, round 2); or the new one is a
@@ -1334,7 +1341,7 @@ class SketchEditor:
             return False
         if judged is not None:  # the piece as its count solved it: every equation met, so nothing of it is solved here
             judged.take(sketch)
-            report = solve_sketch(sketch)
+            report = self._solved(sketch)
         self.report = self._word(report, refs)
         self.message = ""
         committed = self.commit(f"Add {label}")
@@ -1354,7 +1361,7 @@ class SketchEditor:
         """A refused constraint's working copy as it was before it (item E27): read again from ``snapshot``, the
         params taken before the constraint's own move, and solved for its report."""
         self.sketch = Sketch.from_params(snapshot)
-        self.report = self._word(solve_sketch(self.sketch))
+        self.report = self._word(self._solved(self.sketch))
 
     def _code_commit_refusal(self) -> None:
         """A commit's own sentence (a result that would not solve again, a rebuild that raised) coded as the edit it
@@ -1457,7 +1464,7 @@ class SketchEditor:
         # in Fusion (9.3); only a conflict or a collapse refuses it.
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self.report = self._word(self._solved(self.sketch))
             others = [c for c in report.conflicting if c != constraint.id]
             self.message = f"Fix cannot be added: it conflicts with {self.words_for(others, [item]) or 'the existing constraints'}"
             self.notify("sketch")
@@ -1476,7 +1483,7 @@ class SketchEditor:
             return judged.report
         if judged is not None:
             judged.take(self.sketch)
-        return solve_sketch(self.sketch)
+        return self._solved(self.sketch)
 
     def _committed(self, label: str) -> bool:
         """Fix's and UnFix's commit: True when it kept the change; a commit that refused it (the safety net) answers
@@ -1517,7 +1524,7 @@ class SketchEditor:
         report = self._fixed(trial)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self.report = self._word(self._solved(self.sketch))
             others = [c for c in report.conflicting if c in self.sketch.constraints or c in self.sketch.dimensions]  # the ones that were there before
             self.message = f"Fix cannot be added: it conflicts with {self.words_for(others, items) or 'the existing constraints'}"
             self.notify("sketch")
@@ -1628,10 +1635,10 @@ class SketchEditor:
         if self._probing:  # the window's look before the add ends here (``probe``)
             return None
         judged = self._judged(trial) if trial is not None else None
-        report = solve_sketch(sketch) if judged is None else judged.report
+        report = self._solved(sketch) if judged is None else judged.report
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self.report = self._word(self._solved(self.sketch))
             self.message = (error_codes.said(f"{dimension.id} cannot be added: {report.reach}", "sketch.reach") if report.reach
                             else f"{dimension.id} cannot be added: the sketch cannot be solved with it")
             self.notify("sketch")
@@ -1645,7 +1652,7 @@ class SketchEditor:
             if confirm_driven is not None:
                 if not confirm_driven():
                     self.sketch = Sketch.from_params(snapshot)  # Cancel: nothing created, nothing pushed
-                    self.report = self._word(solve_sketch(self.sketch))
+                    self.report = self._word(self._solved(self.sketch))
                     self.message = ""
                     self.notify("sketch")
                     return None
@@ -1653,9 +1660,9 @@ class SketchEditor:
                 by = self.words_for(self.over_constrained_by, refs) if self.over_constrained_by else self.SET_BY_OTHERS
                 warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id, by=by)
             dimension.driven = True
-            report = solve_sketch(sketch)
+            report = self._solved(sketch)
         elif judged is not None:  # at its measured value it holds where the piece stands: the solve moves nothing of it
-            report = solve_sketch(sketch)
+            report = self._solved(sketch)
         self.report = self._word(report, refs)
         if self.commit(f"Add {dimension.id}").status in ("failed", "degenerate"):
             return None  # refused: the working copy is back and the commit's words stand (decision 52)
@@ -1740,10 +1747,10 @@ class SketchEditor:
             if other.id != dimension_id and not other.driven and other.parameter_name in evaluated:
                 other.value = evaluated[other.parameter_name]
         # a solve that would turn the sketch over is stepped from the old value, or refused (item E10)
-        report = self._word(solve_sketch(self.sketch, previous=self.report, keep_sides=True), dimension.refs)
+        report = self._word(self._solved(self.sketch, previous=self.report, keep_sides=True), dimension.refs)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = self._word(solve_sketch(self.sketch))
+            self.report = self._word(self._solved(self.sketch))
             self.message = f"{name} cannot be {text}: {report.message}"
             if report.flipped:
                 self.message = error_codes.said(self.message, "sketch.dimension.flips", params=("value",), ids=(dimension_id,))
@@ -1786,17 +1793,17 @@ class SketchEditor:
             if self._probing:  # the window's look before the add ends here (``probe``)
                 return False
             judged = self._judged(trial) if trial is not None else None
-            report = self._word(solve_sketch(self.sketch) if judged is None else judged.report, dimension.refs)
+            report = self._word(self._solved(self.sketch) if judged is None else judged.report, dimension.refs)
             before_dof = judged.dof_without if judged is not None else self._dof_before(before, report)
             if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before_dof:
                 self.sketch = Sketch.from_params(snapshot)
-                self.report = self._word(solve_sketch(self.sketch))
+                self.report = self._word(self._solved(self.sketch))
                 self.message = f"{name} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
                 self.notify("sketch")
                 self.notify("message")
                 return False
             if judged is not None:  # driving at its measured value it holds where the piece stands: the solve moves nothing
-                report = self._word(solve_sketch(self.sketch), dimension.refs)
+                report = self._word(self._solved(self.sketch), dimension.refs)
             self.report = report
             self.message = ""
             self.commit(f"Toggle Driving {name}")
@@ -1804,7 +1811,7 @@ class SketchEditor:
         if self._probing:  # driving to driven takes no judgement: judged at once, the window's look ends here
             return False
         dimension.driven = True
-        self.report = self._word(solve_sketch(self.sketch))
+        self.report = self._word(self._solved(self.sketch))
         self.message = ""
         self.commit(f"Toggle Driven {name}")
         return True
@@ -2154,7 +2161,7 @@ class SketchEditor:
                         if curve in sketch.entities and not sketch.is_point_ref(curve) and curve == sketch.entity_of(other) and cid in sketch.constraints:
                             sketch.drop_constraint(cid)
         constraint = sketch.add_constraint("coincident", list(refs), badge=False)
-        report = solve_sketch(sketch)
+        report = self._solved(sketch)
         if report.status in ("failed", "degenerate"):
             mine = describe_ref(sketch, drag.item, [drag.item]).capitalize()
             others = [c for c in report.conflicting if c != constraint.id]

@@ -4946,8 +4946,13 @@
    "chunk": "phase-2-5",
    "title": "Structural edits beside a large import",
    "spec": "docs/specs/phase-2-5.md#e14b",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP44"
+   ],
+   "started": "2026-11-29",
+   "blocked_by": null
   },
   {
    "id": "E15",

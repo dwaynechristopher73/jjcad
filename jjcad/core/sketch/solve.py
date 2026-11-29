@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
 import re
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Iterable, NamedTuple
 
@@ -64,6 +66,7 @@ class SolveReport:
     piece_dof: dict[str, int] = field(default_factory=dict)  # each piece's own freedoms, by its first entity: the value-only path's judge (item E14)
     piece_marks: dict[str, int] = field(default_factory=dict)  # each piece's geometry as written when these were read (``_mark``)
     uncounted: int = 0  # the curves of the pieces whose freedoms are not counted, too large to count at each change (item E14)
+    uncounted_pieces: int = 0  # how many pieces those curves make (item E14b: two read as two, never as one of all their curves)
     counted: bool = False  # the person's own count (Count them): a colouring it left partial is that count's end, never offered again
 
     @property
@@ -103,9 +106,16 @@ COUNT_LIMIT = 3_000_000_000
 PLAN_CONSTANTS = True
 
 
-def uncounted_words(curves: int) -> str:
-    """The status bar's one sentence for a sketch whose freedoms wait for the person's ask (item E14)."""
+def uncounted_words(curves: int, pieces: int = 1) -> str:
+    """The status bar's one sentence for a sketch whose freedoms wait for the person's ask (item E14), naming the pieces
+    as they are (item E14b, decision 524 (b)): one reads "a piece of N curves", several "K pieces of N curves in all"."""
+    if pieces > 1:
+        return f"Degrees of freedom not counted: {pieces:,} pieces of {curves:,} curves in all are too large to count at each change"
     return f"Degrees of freedom not counted: a piece of {curves:,} curves is too large to count at each change"
+
+
+# any of ``uncounted_words``' sentences, as the bar may still hold an earlier report's
+UNCOUNTED_SENTENCE = re.compile(r"Degrees of freedom not counted: (?:a piece of [\d,]+ curves is|[\d,]+ pieces of [\d,]+ curves in all are) too large to count at each change")
 
 
 # Decision 444: the probe that colours the fixed curves stopped at its budget, so the curves it did not reach are drawn
@@ -128,7 +138,7 @@ def short_words(report: SolveReport | None) -> tuple[str, bool] | None:
     if report is None or not report.ok:
         return None
     if report.uncounted:
-        return uncounted_words(report.uncounted), True
+        return uncounted_words(report.uncounted, report.uncounted_pieces), True
     if not report.probe_complete:
         return (COUNT_PARTIAL_WORDS, False) if report.counted else (PARTIAL_WORDS, True)
     return None
@@ -140,7 +150,7 @@ def joined(words: str, sentence: str) -> str:
     for other in (PARTIAL_WORDS, COUNT_PARTIAL_WORDS):
         if other != sentence:
             words = words.replace(other, "")
-    words = re.sub(r"Degrees of freedom not counted: a piece of [\d,]+ curves is too large to count at each change", lambda m: m.group(0) if m.group(0) == sentence else "", words)
+    words = UNCOUNTED_SENTENCE.sub(lambda m: m.group(0) if m.group(0) == sentence else "", words)
     words = words.rstrip()
     if not words or sentence in words:
         return words or sentence
@@ -167,7 +177,7 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
         return report
     report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length, report.closed)
     if report.uncounted and report.ok and not report.message:  # a piece too large to count at each change (item E14)
-        report.message = uncounted_words(report.uncounted)
+        report.message = uncounted_words(report.uncounted, report.uncounted_pieces)
     report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
     return report
 
@@ -231,6 +241,90 @@ def pieces(sketch: Sketch) -> list[list[str]]:
     """The sketch's independent connected pieces (decision 104): entities joined by a constraint or a dimension,
     each piece in the sketch's order, the pieces in the order of their first entity."""
     return [piece.entities for piece in _split(sketch)]
+
+
+# -- each piece's last proven solve (item E14b, decisions 516 and 524) -------------------------------------------------
+
+
+class _Proof(NamedTuple):
+    """What a solve read of one piece standing where it left it: every equation met there, so a solve of the same params
+    reads the same and moves nothing."""
+
+    dof: int
+    redundant: tuple[str, ...]
+    partially_redundant: tuple[str, ...]
+    constrained: dict[str, bool] | None  # the probe's colours; None when read without the probe (a probe asked for loads it)
+    probe_complete: bool
+    holding: dict[str, tuple[str, str]]
+    uncounted: bool  # past the bound: solved without a diagnosis, its freedoms left for the person's ask (item E14)
+
+
+class ProvenPieces:
+    """Each piece's last proven solve, by its params (item E14b, decision 516): a piece is proven where a solve loaded it,
+    found every equation met where it stands and read it ok; a solve given these carries a piece whose params are exactly
+    those (its entities, constraints and dimensions as saved, and the bound and the hold of constants that decide how it
+    is solved), so it is not loaded into a backend again; any other piece, one a change touched or moved or one a fault
+    wrote into, is solved as before. A solve that moves a piece proves nothing of where it wrote it: the next solve of
+    those params loads it (item E9's a.4, a written collapse the commit's solve refuses). Pieces share no equation (decision 104), so a
+    carried piece is the one a whole solve would leave where it stands, and decision 52's safety net still proves every
+    piece the change touched. Kept by a sketch feature for its own solves (the editor's and the regeneration's); content
+    keyed, so a copy shares it and an undo finds the params it proved before. Before, an edit beside an 8,000-segment
+    import loaded the import in each of its five solves (S223 (1), S227 (4); session PP44's root-cause step)."""
+
+    LIMIT = 64  # proofs kept, the latest used first; an import is one piece, a sketch a few hundred at most
+
+    def __init__(self) -> None:
+        self._proofs: OrderedDict[bytes, _Proof] = OrderedDict()
+
+    def get(self, key: bytes) -> _Proof | None:
+        proof = self._proofs.get(key)
+        if proof is not None:
+            self._proofs.move_to_end(key)
+        return proof
+
+    def put(self, key: bytes, proof: _Proof) -> None:
+        self._proofs[key] = proof
+        self._proofs.move_to_end(key)
+        while len(self._proofs) > self.LIMIT:
+            self._proofs.popitem(last=False)
+
+    def __len__(self) -> int:
+        return len(self._proofs)
+
+    def __deepcopy__(self, memo: dict) -> ProvenPieces:
+        return self  # content keyed: what it proved holds of those params wherever they stand
+
+    def __reduce__(self) -> tuple:
+        return (ProvenPieces, ())  # a pickled feature starts with none: a worker proves its own
+
+
+def _provable(piece: _Piece, placing: _Placing) -> bool:
+    """A piece whose solve is carried whole when its params are proven: not one holding an offset link (its copies are
+    re-fitted after the solve from the backend that holds the link) nor a placed pattern's member (placed from its seed)."""
+    if any(c.type in ("offset", "pattern") for c in piece.constraints):
+        return False
+    return not any(e in placing.copies for e in piece.entities)
+
+
+def _proof_key(sketch: Sketch, piece: _Piece) -> bytes:
+    """The piece's params as they stand, with the settings that decide how it is solved: equal keys, equal solves."""
+    text = repr((
+        [sketch.entities[e].to_dict() for e in piece.entities], [c.to_dict() for c in piece.constraints],
+        [d.to_dict() for d in piece.dimensions], COUNT_LIMIT, PLAN_CONSTANTS,
+    ))
+    return hashlib.blake2b(text.encode("utf-8"), digest_size=20).digest()
+
+
+def _carried(proof: _Proof, probe: bool) -> SolveResult:
+    """A proven piece's result as a solve of it would give it, nothing loaded or moved."""
+    colours = dict(proof.constrained) if probe and proof.constrained is not None else {}
+    return SolveResult("ok", 0 if proof.uncounted else proof.dof, [], list(proof.redundant), list(proof.partially_redundant), [], colours,
+                       proof.probe_complete, holding=dict(proof.holding))
+
+
+def _proof_of(result: SolveResult, probe: bool, uncounted: bool) -> _Proof:
+    return _Proof(result.dof, tuple(result.redundant), tuple(result.partially_redundant), dict(result.constrained) if probe else None,
+                  result.probe_complete, dict(result.holding), uncounted)
 
 
 # -- a pattern's copies placed from their seeds (item E14) -------------------------------------------------------------
@@ -570,7 +664,7 @@ def measure_driven(sketch: Sketch) -> None:
 
 
 def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None, keep_sides: bool = False,
-                 count_all: bool = False) -> SolveReport:
+                 count_all: bool = False, proven: ProvenPieces | None = None) -> SolveReport:
     """Solve ``sketch`` in place (unless ``write`` is False) and report. The
     backend diagnoses again at the solution, so the dof and the redundant
     list are those of the solved geometry (a second Collinear on the same
@@ -596,17 +690,26 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     there is refused: the report is ``failed`` with ``reach``, its message the plain sentence coded ``sketch.reach``,
     so the commit that asked for it is refused before anything changes. The solved places stay in ``sketch`` (no copy
     is kept on the way): the editor's refusal reads its working copy again, the rebuild builds the stored geometry,
-    and ``Session.push`` takes back a step whose rebuild left a sketch past it."""
+    and ``Session.push`` takes back a step whose rebuild left a sketch past it.
+
+    With ``proven`` (a sketch feature's ``ProvenPieces``, item E14b) a piece whose params are the ones its last written
+    solve left is carried, not loaded, and each piece this solve writes is proven for the next; a count (``count_all``)
+    reads every piece."""
     far = past_reach(sketch)
     if far:
         return _past_reach(sketch, previous, far)
     if keep_sides and write and sketch.entities:
         values = changing(sketch)
-        report = _solve_keeping_sides(sketch, probe, previous, values) if values else _solve(sketch, write, probe, previous)
+        report = _solve_keeping_sides(sketch, probe, previous, values, proven) if values else _solve_with(sketch, write, probe, previous, proven)
     else:  # the ordinary call kept as it was (a test's stand-in for _solve takes its four)
-        report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve(sketch, write, probe, previous)
+        report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve_with(sketch, write, probe, previous, proven)
     far = past_reach(sketch) if write and report.ok else []
     return _past_reach(sketch, previous or report, far) if far else report
+
+
+def _solve_with(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, proven: ProvenPieces | None) -> SolveReport:
+    """``_solve`` with the proven pieces when there are any; called with its four otherwise (a test's stand-in takes them)."""
+    return _solve(sketch, write, probe, previous, proven=proven) if proven is not None else _solve(sketch, write, probe, previous)
 
 
 def _past_reach(sketch: Sketch, previous: SolveReport | None, far: list[str]) -> SolveReport:
@@ -644,13 +747,14 @@ def _changing_part(sketch: Sketch, values: dict[str, tuple[float, float]]) -> Sk
     return part
 
 
-def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | None, values: dict[str, tuple[float, float]]) -> SolveReport:
+def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | None, values: dict[str, tuple[float, float]],
+                         proven: ProvenPieces | None = None) -> SolveReport:
     """``solve_sketch`` with ``keep_sides`` once a value changed: see there. The steps solve only the pieces that hold
     the changing dimensions, a jump judged against their size; the report is the direct solve's (the same equations,
     the stepped geometry)."""
     start = snapshot(sketch)
     held = sides(signature(sketch))
-    report = _solve(sketch, True, probe, previous)
+    report = _solve_with(sketch, True, probe, previous, proven)
     if not report.ok:
         return report  # a solve that fails writes nothing: refused as before, in its own words
     if not turned(held, signature(sketch)):
@@ -669,7 +773,8 @@ def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | No
     return word_report(SolveReport("failed", dof, constrained=constrained, flipped=True), sketch)
 
 
-def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, count_all: bool = False) -> SolveReport:
+def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, count_all: bool = False,
+           proven: ProvenPieces | None = None) -> SolveReport:
     """``solve_sketch`` without the sides kept."""
     apply_setting_dimensions(sketch)
     if not sketch.entities:
@@ -686,7 +791,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
         return word_report(report, sketch)
     if previous is not None and previous.status == "ok" and previous.piece_dof:
-        carried = _value_only(sketch, write, previous)
+        carried = _value_only(sketch, write, previous, proven)
         if carried is not None:
             return carried
     placing = _placing(sketch)
@@ -696,7 +801,18 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     results: list[SolveResult] = []
     uncounted: list[_Piece] = []
     spent = 0.0
+    # each piece found standing where every equation is met and read ok, by its params as loaded (item E14b): proven
+    to_prove: list[tuple[bytes, SolveResult, bool]] = []
     for full_piece in whole:
+        key = _proof_key(sketch, full_piece) if proven is not None and not count_all and _provable(full_piece, placing) else None
+        if key is not None and proven is not None:
+            proof = proven.get(key)
+            if proof is not None and (not probe or (proof.constrained is not None and proof.probe_complete)):
+                # standing where a solve found every equation met (item E14b, decision 516): read as that solve read it
+                results.append(_carried(proof, probe))
+                if proof.uncounted:
+                    uncounted.append(full_piece)
+                continue
         piece = _without_copies(full_piece, placing)  # a placed pattern's copies wait for their solved seeds (item E14)
         backend = _load(create_backend(), sketch, *piece)
         if not count_all and backend.diagnosis_work() > COUNT_LIMIT:
@@ -711,6 +827,8 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
                 uncounted.append(full_piece)
                 results.append(quick)
                 solved.append((piece, backend))
+                if key is not None and standing:  # left where it stands: what any solve of these params reads
+                    to_prove.append((key, quick, True))
                 continue
             if standing and quick.status == "degenerate":
                 # its collapse named where it stands is the piece's result: loaded again and solved in full it was two
@@ -723,12 +841,18 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
         # asked for (Count them), the probe runs to its end in the worker: a colouring cut short is never the answer (decision 444)
         budget = COUNT_PROBE_BUDGET_S if count_all else max(0.0, DEFAULT_PROBE_BUDGET_S - spent)
+        # a piece is proven only where it stands with every equation met as loaded: a solve that moves it proves
+        # nothing of where it wrote it (a free rectangle's sides made perpendicular solved and wrote two collapsed lines,
+        # which the commit's solve of the written params then refuses: item E9's a.4)
+        stood = key is not None and backend.settled()
         result = backend.solve(probe=probe, probe_budget_s=budget)
         if result.status == "failed":
             backend, result = _try_again(sketch, piece, backend, result, probe, budget)
         spent += result.probe_seconds
         results.append(result)
         solved.append((piece, backend))
+        if stood and key is not None:
+            to_prove.append((key, result, False))
     result = _merge(results)
     flags = dict(result.constrained)
     degenerate, closed = list(result.degenerate), list(result.closed)
@@ -748,6 +872,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         result.probe_complete, result.seconds, result.probe_seconds, closed=closed, holding=dict(result.holding),
         piece_dof={full_piece.entities[0]: r.dof for full_piece, r in zip(whole, results) if full_piece not in uncounted} if result.status == "ok" else {},
         uncounted=sum(len(p.entities) for p in uncounted) if result.status == "ok" else 0,
+        uncounted_pieces=len(uncounted) if result.status == "ok" else 0,
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
@@ -755,7 +880,17 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         if _write_pieces(sketch, solved, placing, turns):
             _seat_again(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
+    if proven is not None:
+        _prove(proven, to_prove, probe)
     return report
+
+
+def _prove(proven: ProvenPieces, read: list[tuple[bytes, SolveResult, bool]], probe: bool) -> None:
+    """Each piece a solve found standing where every equation is met as loaded and read ok (item E14b): proven at the
+    params it stood at. Pieces share no equation (decision 104), so another piece's failure takes nothing from it."""
+    for key, result, uncounted in read:
+        if result.status == "ok" and not result.unmet:
+            proven.put(key, _proof_of(result, probe, uncounted))
 
 
 def _standing(backend: SketchSolverBackend) -> SolveResult:
@@ -832,7 +967,7 @@ def _mark(sketch: Sketch, piece: _Piece) -> int:
     return hash(repr([sketch.entities[e].to_dict() for e in piece.entities]))
 
 
-def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveReport | None:
+def _value_only(sketch: Sketch, write: bool, previous: SolveReport, proven: ProvenPieces | None = None) -> SolveReport | None:
     """``solve_sketch``'s value-only path (a dimension's or a parameter's edit, or a commit's params read back), piece by
     piece (item E14, decisions 350 and 372): each piece is loaded, and one whose every equation is met where it stands
     keeps its freedoms, redundancy and colours as the last report read them, nothing solved; one a change moved is
@@ -842,7 +977,9 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
     on a solve that fails, None, and the full solve names what changed. The pieces share no equation (decision 104), so
     a piece left where it stood is the one a whole solve would leave there: before, one backend held the whole sketch and
     an 8,000-segment import beside a dimensioned line made the line's edit 15.4 s, all of it the import's solve and
-    diagnosis (S172's 15 s)."""
+    diagnosis (S172's 15 s). With ``proven`` (item E14b) a piece standing at params a solve proved (``ProvenPieces``) is
+    not loaded, while that proof reads as the last report does; a piece this path finds standing where every equation is
+    met and diagnoses is proven, without its colours (a solve asked to colour it loads it)."""
     placing = _placing(sketch)
     turns = _turns(sketch, placing)
     whole = _split(sketch)
@@ -851,9 +988,16 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
     redundant = set(previous.redundant)
     holding = dict(previous.holding)
     solved: list[tuple[_Piece, SketchSolverBackend]] = []
+    read: list[tuple[bytes, SolveResult, bool]] = []
     seconds = 0.0
     for full_piece in whole:
         key = full_piece.entities[0]
+        proof_key = _proof_key(sketch, full_piece) if proven is not None and _provable(full_piece, placing) else None
+        if proof_key is not None and proven is not None:
+            proof = proven.get(proof_key)
+            ids = {c.id for c in full_piece.constraints} | {d.id for d in full_piece.dimensions}
+            if proof is not None and not proof.uncounted and proof.dof == previous.piece_dof[key] and set(proof.redundant) == redundant & ids:
+                continue  # proven where it stands, and read as the last report reads it (item E14b)
         piece = _without_copies(full_piece, placing)
         backend = _load(create_backend(), sketch, *piece)
         settled = backend.settled()
@@ -882,6 +1026,8 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
             holding.update(quick.holding)
             seconds += quick.seconds
             solved.append((piece, backend))
+        elif proof_key is not None:  # standing where every equation is met as loaded, and read: proven (item E14b)
+            read.append((proof_key, SolveResult("ok", at.dof, [], list(at.redundant), list(at.partially_redundant), holding=backend.holding()), False))
     report = SolveReport(
         "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
         dict(previous.constrained), previous.probe_complete, seconds, 0.0, previous.message, previous.conflict_words,
@@ -893,4 +1039,6 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport) -> SolveRepo
         elif not solved:
             measure_driven(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
+    if proven is not None:
+        _prove(proven, read, probe=False)
     return report
