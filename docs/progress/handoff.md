@@ -1,17 +1,17 @@
-# Hand-off note: build session PP43 (Phase 2.5: E14's mutant ledger closed, the hamilton check, E14 passed), 2026-11-29
+# Hand-off note: build session PP44 (Phase 2.5: decisions 516 to 524; 432 (b) and 433 (a)'s dry run passed; E14b in progress), 2026-11-29
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 515 and S1 to S228 of `docs/status/phase-2-5-decisions.md` in force; M1 to M33. Decision 515 recorded verbatim (record only: item E14b, its SPEC section and `items.json` entry for a later planner file).
-- The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it: route B as the header named it. No summary of the context.
-- E14 passed (S227, S228): the run on `31079a8`'s 101 not killed closed in `docs/status/phase-2-5-e14-ledger.md` (517: 467 killed, 35 equivalent read by the `hamilton` subagent, 8 boundary, 7 cannot compile; 51 killed by tests seen failing on the mutants themselves); p25c1 by real input as a whole script, its 13 views read PASS and promoted; the `hamilton` subagent on the final code: FLAG, no FAIL; `items.py pass E14` on `af1db16`'s full gate (4627 passed). The pass holds only once Mr. Hamilton's own chat has read the final code (decision 473).
+- Branch `phase-2-5`; decisions 1 to 524 and S1 to S232 of `docs/status/phase-2-5-decisions.md` in force; M1 to M33. The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it: route B. No summary of the context.
+- Decisions 432 (b) and 433 (a)'s dry run passed (S229): a typed `agent()` binds its file's `tools` and `model`; the checker guard refuses the `hamilton` agent's write and gate inside a workflow.
+- E14b in progress (S230 to S232): the cure (`579a73b`), H3 (`7609850`), the mutation ledger (`ac9d6bb`), major 2's fix (`38d2859`); the reviewer's round 1: 1 blocker and majors 3 to 6 open.
 ## Items left
-- 2 items in `docs/progress/items.json`'s order: E15 (F); E16 (B) in the close-out; and E14b (B, decision 515) once a planner file writes its SPEC section and entry.
+- E14b (B, in progress); E15 (F); E16 (B) in the close-out; `item-check` and `fault-hunt` (decision 432 (c)) once a planner file writes them.
 ## Open points for Dwayne
-- For the next session's first method step: decisions 432 (b) and 433 (a)'s dry run, not run in PP43: it needs the Workflow tool, which the harness runs only on Dwayne's own opt-in in his words (S228 (3)).
-- For the planner chat: the `hamilton` subagent's FLAGs on E14's final code (S228 (2)): a failed quick solve past the bound still diagnosed on the window's thread (with P100); the uncounted sentence adding several pieces' curves under "a piece" (E14b or an item of its own); a night's run with no sha; ledger row 85 settled by a second reading on 30 runs.
-- For the planner chat: the mutation step maps no test to the last line of a statement written over several lines, so 7 of E14's 101 were false survivors (S227 (3)); the step took 88.9 minutes on E14's 1,209 lines, not 83 (decision 341; S228 (2) row 4).
-- Carried for the planner chat: the sweep's `set_point` (S213 (6)); `fits()` and `seat_dragged` (P100). For Dwayne: the worktree record at `b1910ec` (S204); 7 p2c6b step 29 hands-on candidates pending in `golden_pending/handson` since 2026-11-24 (not this session's).
+- For the next session: E14b's blocker 1 first (the value box outside a sketch and Change Parameters still solve a failed piece past the bound on the window's thread), its fix reviewed once more; then majors 3 to 6 and S232 (4)'s notes (e), (g), (h), (j), (k).
+- For the planner chat: S230 (5): the add, Toggle Driving and a Fix beside the 8,000-segment import at 2.26 to 2.45 s (whole-sketch passes, profile in S230); a drag's first move 7.2 s and its end loading a free import once (S231 (3)); settle's failed quick solve past the bound on the calling thread; `_seat_again`'s whole-sketch load (S232 (4) (c)).
+- For the planner chat: decision 432 (c)'s `item-check` and `fault-hunt` method items need their SPEC sections and `items.json` entries (S229 (5)).
+- Carried: the sweep's `set_point` (S213 (6)); `fits()` and `seat_dragged` (P100). For Dwayne: the worktree record at `b1910ec` (S204); 7 p2c6b step 29 hands-on candidates pending in `golden_pending/handson` since 2026-11-24 (not this session's).
 ## Minors decided
-- No reviewer round this session (tests and docs only, decision 138). Noted for E14b (S227 (4)): a new dimension's add makes one whole-sketch solve before its commit and three or four in and after it.
+- The reviewer's notes S232 (4): (a), (b) taken as they are; (c) for the planner chat; (d) S231's `:1002` reason corrected; (l) done in `ac9d6bb`; (e) to (k) the next session's with blocker 1 and its majors.
 ## Method changes
 - None this session.
