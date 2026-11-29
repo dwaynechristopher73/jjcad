@@ -737,7 +737,7 @@ Build session PP44 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14b: the mutation ledger (S231) | `ac9d6bb` | quick: 94 passed in 43.75 s; screen: 855 passed in 1109.67 s | 1152 (46300256657), attempt 1, red: 1 failed, 3795 passed in 911.95 s, `test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece` (3807.9 ms against 3701.4 ms) on a runner slow through the whole job, the test timing both full solves before both edits |
 | fix run 1152: the full solve and the edit timed in turn | `22747eb` | quick: 94 passed in 43.19 s | 1153 (46304406188), attempt 1, green, 4633 passed (headless 3796 in 749.75 s, ui 837: shard 1 277 in 847.89 s, shard 2 279 in 646.33 s, shard 3 281 in 875.04 s) |
 | E14b: the review's major 2, the proofs' cap (S232) | `38d2859` | quick: 2639 passed in 1236.91 s | 1154 (46306488688), attempt 1, green, 3797 passed in 744.25 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `8e5eb97` | full on its tree before the commit (`.gate/records`, tree `1e96e4d`): 4652 passed in 1729.19 s; quick on the closing tree: 13 passed in 13.79 s (session PP45's setup) | 1155 (46310713893), attempt 1, green, 4634 passed (headless 3797 in 911.45 s, ui 837: shard 1 277 in 895.58 s, shard 2 279 in 748.69 s, shard 3 281 in 879.31 s), read by session PP45 with `python tools/run_count.py 46310713893` |
 
 ## Next step
 
