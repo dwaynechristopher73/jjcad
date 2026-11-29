@@ -722,7 +722,7 @@ Build session PP43 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14: the ledger of the 101, 44 killed by tests seen failing on the mutants (S227) | `11868ae` | quick: 141 passed in 51.29 s | 1144 (46235194331), attempt 1, green, 3769 passed in 851.74 s, ui skipped |
 | E14: the reading of the equivalents, five more killed, p25c1's whole run and its 13 views (S227) | `af1db16` | full: 4627 passed in 1737.44 s | 1145 (46238727937), attempt 1, green, 3773 passed in 896.49 s, ui skipped |
 | E14 passed (S228) | `f4a0c2c` | quick: 347 passed in 131.87 s | 1146 (46239082001), attempt 1, green, 3773 passed in 738.25 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `d26c376` | full on its tree before the commit (`.gate/records`, tree `a2eb5e2`): 4627 passed in 1740.03 s; quick on the closing tree: 13 passed in 13.97 s (session PP44's setup) | 1147 (46242502328), attempt 1, green, 4609 passed (headless 3773 in 880.39 s, ui 836: shard 1 277 in 871.27 s, shard 2 280 in 757.95 s, shard 3 279 in 701.81 s), read by session PP44 with `python tools/run_count.py 46242502328` |
 
 ## Next step
 

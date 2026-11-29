@@ -4942,6 +4942,14 @@
    "passed": "2026-11-29"
   },
   {
+   "id": "E14b",
+   "chunk": "phase-2-5",
+   "title": "Structural edits beside a large import",
+   "spec": "docs/specs/phase-2-5.md#e14b",
+   "status": "todo",
+   "route": "B"
+  },
+  {
    "id": "E15",
    "chunk": "phase-2-5",
    "title": "Import hardening",

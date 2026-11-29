@@ -749,6 +749,25 @@ Amended 2026-11-23 (decision 372): a fifth cost: a dimension edit on a sketch th
 
 Amended 2026-11-27 (decisions 444 and 445): a probe that did not finish never shows a settled reading (its entities never shown fixed; the status bar's one sentence and "Count them"), one test seen failing first on a budget too small to finish; fixed geometry that nothing else names makes no equations (S203 (4)'s 1.1 s), measured before and after and held to the full form; departure 43's cap stands (decision 443).
 
+### E14b. Structural edits beside a large import (route B)
+
+**ITEM E14b:** Every structural edit through `SketchEditor.commit` beside a large import costs the window's thread no more than the pieces it touches, the commit's safety net still proves the whole params solve, and the uncounted sentence names several pieces truly.
+
+**Behaviour.** (Decisions 515, 516, 522 and 524, word for word where quoted.) "Every structural edit through SketchEditor.commit beside a large import (the 16 callers at 219b165) costs the window's thread no more than the pieces it touches. The root-cause step times, before the change and each the faster of two timings, the add, a delete, Toggle Driving, a Fix and a drag's end beside the 8,000-segment import. The commit safety net (decision 52) still proves that the whole params solve again: a piece is skipped only when its params are unchanged since its last proven solve, with a test that a change which breaks an untouched piece's solve is still refused." Root cause first (S223 (1): 9.1 s for one added constraint beside the 8,000-segment import, over repeated loads of the import's equations, the region split, the state's keys and the reach check; S227 (4): a new dimension's add makes one whole-sketch solve before its commit and three or four in and after it), then the piece-by-piece path the dimension edit already has (decisions 372 and 445 (a)), so a piece the change does not touch is not loaded again and keeps its freedoms, redundancy and colours. "Also time, the faster of two, a dimension's value edit that a 2,000-segment piece cannot meet; past 2 s on the window's thread, the failed piece is diagnosed in a worker with the bar's words and Cancel, test first, with a test that reaches settle's failed quick solve past the bound." "The uncounted sentence names the pieces as they are: one piece reads 'a piece of N curves'; several read 'K pieces of N curves in all'. A test seen failing first on two separate 1,001-curve pieces." `NAMING_BUDGET_S` is defined once, in `judgement.py`, and `editor.py` names that copy. Ways through (516): (a) the cure lands in `commit` itself, all callers at once, one parametrized test; (b) if the root cause shows the callers differ, E14b keeps the add and the dimension, and E14c, right after it, takes the rest with its own figures. A figure still past 2 s on the window's thread after the change comes back to the planner chat with its profile (decision 481's close-out line).
+
+**Source.** Decisions 515, 516, 522 and 524; S223 (1), S227 (4), S228 (2); `hamilton-log-2026-11-29.md` sections 2 and 3. Not a Fusion behaviour: a hold of the window below Fusion's (decision 290).
+
+**Tests.**
+- Each of the add, a delete, Toggle Driving, a Fix and a drag's end beside the 8,000-segment import, parametrized over the callers: the window's thread loads only the touched pieces. Fails first today (every piece is loaded again).
+- A change that breaks an untouched piece's solve is still refused by the commit's safety net. Seen failing with the skip stubbed to skip every piece.
+- A dimension's value a 2,000-segment piece cannot meet: past 2 s, the diagnosis runs in a worker with the bar's words and Cancel; a test reaches settle's failed quick solve past the bound. Fails first today (diagnosed on the window's thread).
+- Two separate 1,001-curve pieces read "2 pieces of 2,002 curves in all"; one reads "a piece of 1,001 curves". Fails first today ("a piece of 2,002 curves").
+- The figures before and after, beside the 8,000-segment import and on a small sketch, each the faster of two timings, in the report.
+
+**Hands-on.** `p25c1` step 16's views read again where the sentence's words change.
+
+**Depends on.** E14.
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
