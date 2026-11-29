@@ -797,14 +797,25 @@ def piece_past_bound(sketch: Sketch, item_id: str) -> list[str] | None:
     freedoms are not counted, so a new constraint, a new dimension or Toggle Driving is judged by that piece's own count
     (item E14, decision 481; ``core.sketch.judgement``). Loading the piece realises its Tangents, so one whose touching
     ends a move parted raises the solver's error here, as the solve would."""
+    return pieces_past_bound(sketch, (item_id,))
+
+
+def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str]) -> list[str] | None:
+    """The entities of every piece that holds one of ``item_ids`` (constraints or dimensions) and is past the bound, as
+    ``piece_past_bound`` reads one; None when none is. The sketch is made ready and split once and each such piece
+    loaded once, however many of the items it holds (Fix on several items: the review's blocker on ``4cbf66c``, one load
+    for each Fix before)."""
+    wanted = set(item_ids)
     apply_setting_dimensions(sketch)
     seat(sketch)
     placing = _placing(sketch)
+    found: list[str] = []
     for full_piece in _split(sketch):
-        if any(c.id == item_id for c in full_piece.constraints) or any(d.id == item_id for d in full_piece.dimensions):
+        if any(c.id in wanted for c in full_piece.constraints) or any(d.id in wanted for d in full_piece.dimensions):
             backend = _load(create_backend(), sketch, *_without_copies(full_piece, placing))
-            return list(full_piece.entities) if backend.diagnosis_work() > COUNT_LIMIT else None
-    return None
+            if backend.diagnosis_work() > COUNT_LIMIT:
+                found.extend(full_piece.entities)
+    return found or None
 
 
 def marks(sketch: Sketch) -> dict[str, int]:

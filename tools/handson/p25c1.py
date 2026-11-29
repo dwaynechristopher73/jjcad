@@ -1564,7 +1564,8 @@ def step_16(run: Run) -> None:
     time.sleep(0.5)
     near2, far2 = run.at(sx, sy), run.at(ex, ey)
     still = run.app.read().get("status_full", "").startswith("Checking")
-    r.check(math.dist(near2, far2) > math.dist(near, far) + 10, f"the wheel zoomed the view while the check ran ({math.dist(near, far):.0f} px to {math.dist(near2, far2):.0f} px)")
+    # two notches of 1.15 each: about 1.32 times as large, read as a ratio, so it holds whatever the view's first scale
+    r.check(math.dist(near2, far2) > 1.2 * math.dist(near, far), f"the wheel zoomed the view while the check ran ({math.dist(near, far):.0f} px to {math.dist(near2, far2):.0f} px)")
     pyautogui.hotkey("ctrl", "z")
     time.sleep(0.5)
     data = run.app.read()

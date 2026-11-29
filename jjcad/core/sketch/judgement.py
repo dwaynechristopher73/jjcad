@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from jjcad.core.sketch.model import Sketch, SketchError
-from jjcad.core.sketch.solve import _split, piece_past_bound, solve_sketch
+from jjcad.core.sketch.solve import _split, pieces_past_bound, solve_sketch
 
 NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; past it none is named (S156)
 
@@ -55,10 +55,10 @@ def trial(
     no judgement by the freedoms (reference 9.3: only a conflict or a collapse refuses it), so its trial is the piece
     solved with it, counted on neither side (``counted`` False; decision 514, Mr. Hamilton's row 6); ``also``, the other
     Fixes of one Fix on several items, whose pieces past the bound join the cut."""
-    found = [entities for entities in (piece_past_bound(sketch, i) for i in (item, *also)) if entities is not None]
-    if not found:
+    found = pieces_past_bound(sketch, (item, *also))
+    if found is None:
         return None
-    keep = set().union(*found)
+    keep = set(found)
     counted = kind != "fix"
     params = {
         "with": cut(sketch.to_params(), keep), "without": cut(before, keep) if counted else None, "item": item, "counted": counted,

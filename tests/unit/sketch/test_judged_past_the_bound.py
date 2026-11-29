@@ -9,6 +9,7 @@ and with the bound out of reach, and the two answers must be the same, word for 
 
 from __future__ import annotations
 
+import math
 import re
 
 import pytest
@@ -420,6 +421,107 @@ def test_an_add_judged_at_once_with_a_window_open_is_said_and_fails_its_ui_test(
     assert len(found) == 1 and "by sketch.constraint.horizontal_vertical" in found[0] and "piece of 40 curves" in found[0], found
     with pytest.raises(pytest.fail.Exception, match="sketch.constraint.horizontal_vertical"):
         judged_at_once.fail_on(found)
+
+
+def test_fix_on_many_items_of_one_piece_loads_that_piece_once(make_session, monkeypatch):
+    """The review's round on the final code ``4cbf66c``, blocker 1: Fix on several items (a box round everything, then
+    Fix) made its trial by loading the piece of each new Fix alone, nothing kept, so the window's look and the run each
+    loaded one piece as many times as there were Fixes, on the window's thread. The look of Fix on 20 lines of the
+    outline loads that piece once."""
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    loads: list[int] = []
+    real = solve_module._load
+    monkeypatch.setattr(solve_module, "_load", lambda *a, **k: loads.append(1) or real(*a, **k))
+    lines = [i for i in ids if i.startswith("L")][:20]
+    trial = look(session, "sketch.constraint.fix", {"refs": lines})
+    assert trial is not None and trial.kind == "fix" and trial.curves == 40, trial
+    assert len(loads) == 1, f"the look loaded the piece {len(loads)} times for 20 Fixes"
+
+
+def test_fix_on_items_of_several_pieces_cuts_every_piece_past_the_bound_and_none_below_it(make_session, monkeypatch):
+    """The review's round on blocker 1's fix, major 1: Fix on several items whose picks lie in several pieces (a lone line
+    below the bound picked first, then a line of each of two separate outlines past it) makes one trial of the two
+    large pieces, each loaded once, the lone line's piece loaded and left out; the lone line alone makes none."""
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    first = outline(editor.sketch, 40, fixed=False)
+    second = outline(editor.sketch, 40, fixed=False)
+    lone = editor.sketch.add_line((300.0, 0.0), (310.0, 4.0)).id
+    editor.commit("Edit sketch")
+    loads: list[int] = []
+    real = solve_module._load
+    monkeypatch.setattr(solve_module, "_load", lambda *a, **k: loads.append(1) or real(*a, **k))
+    trial = look(session, "sketch.constraint.fix", {"refs": [lone, first[0], second[0]]})
+    assert trial is not None and trial.kind == "fix" and trial.curves == 80, trial
+    cut = {e["id"] for e in trial.params["with"]["entities"]}
+    assert lone not in cut and set(first) <= cut and set(second) <= cut, sorted(cut)[:6]
+    assert len(loads) == 3, f"the look loaded {len(loads)} pieces for picks in 3"
+    assert look(session, "sketch.constraint.fix", {"refs": [lone, f"{lone}.start"]}) is None
+
+
+def test_fix_on_several_items_given_an_answer_for_another_trial_is_refused_in_its_own_code(make_session, monkeypatch):
+    """The review's round on ``4cbf66c``, major 2: Fix on several items refused because the window's answer was for
+    another trial keeps its code (``sketch.edit.unsolved``), as one constraint's and a dimension's do, never the
+    values' ``command.params.invalid`` that blames the person's picks."""
+    from jjcad.core.sketch import judgement
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = session.active_sketch
+    params = editor.sketch.to_params()
+    monkeypatch.setattr(judgement, "judge", lambda given, report=None: {})
+    editor.judged = ({"with": {}, "without": None, "item": "K999"}, {})
+    result = session.execute("sketch.constraint.fix", {"refs": [ids[0], ids[2]]})
+    assert not result.ok and result.error.code == "sketch.edit.unsolved" and "changed while it was checked" in result.error.message, result
+    assert editor.sketch.to_params() == params
+
+
+def test_fix_refused_past_the_bound_says_what_it_conflicts_with_as_below_it(make_session, monkeypatch):
+    """The review's round on ``4cbf66c``, major 3: Fix's one judgement (reference 9.3) is its refusal. L1's start fixed,
+    L1 made level (or upright) and dimensioned, its end pulled off its place, then Fix on that end: refused, "Fix cannot
+    be added: it conflicts with ...", past the bound in the same words as below it; and with the window's answer given
+    for that trial, nothing of the piece is judged or diagnosed on this thread."""
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.constraints import spec_by_type
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    fix = spec_by_type("fix")
+
+    def pulled(session, ids):
+        editor = session.active_sketch
+        line = editor.sketch.entities[ids[0]]
+        editor.add_constraint(fix, [f"{ids[0]}.start"])
+        editor.add_constraint(spec_by_type("horizontal_vertical"), [ids[0]])
+        length = math.dist(line.start, line.end)
+        editor.sketch.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1")
+        editor.commit("Add d1")
+        x, y = editor.sketch.entities[ids[0]].end
+        editor.sketch.set_point(f"{ids[0]}.end", x + 5.0, y + 3.0)  # off its determined place, then pinned there
+        return editor
+
+    def case(session, ids):
+        editor = pulled(session, ids)
+        return [editor.add_constraint(fix, [f"{ids[0]}.end"]), editor.message]
+
+    past, within = both(make_session, case)
+    assert past[0] is False and past[1].startswith("Fix cannot be added: it conflicts with "), past
+    assert past == within, (past, within)
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    editor = pulled(session, ids)
+    end = f"{ids[0]}.end"
+    trial = editor.probe(lambda: editor.add_constraint(fix, [end]))
+    assert trial is not None and trial.kind == "fix", trial
+    answer = judgement.judge(trial.params)
+    judged: list[str] = []
+    real = PlaneGCSBackend._diagnose
+    monkeypatch.setattr(judgement, "judge", lambda given, report=None: judged.append("judge") or {})
+    monkeypatch.setattr(PlaneGCSBackend, "_diagnose", lambda self: judged.append("diagnose") or real(self))
+    editor.judged = (trial.params, answer)
+    refused = editor.add_constraint(fix, [end])
+    assert refused is False and editor.message == past[1], editor.message
+    assert not judged, f"the piece was judged or diagnosed on this thread with the answer given: {judged}"
 
 
 def test_a_dimension_given_an_answer_for_another_trial_is_refused_in_its_own_code(make_session, monkeypatch):

@@ -684,18 +684,21 @@ Version history:
            command ``sketch.count_freedoms`` counts its degrees of freedom
            on the person's ask, at once by the typed way and in a worker
            from the window (the job kind ``sketch.count``). A new
-           constraint (Fix included), a new dimension or Toggle Driving on
-           such a piece is judged by the piece's own count
-           (``jjcad.core.sketch.judgement``): at once by the typed way, in
-           a worker from the window (the job kind ``sketch.judge``, a
-           refusal's offered fix included), the design held meanwhile:
+           constraint, a new dimension or Toggle Driving on such a piece is
+           judged by the piece's own count, and the Fix constraint by the
+           piece's solve with it alone (reference 9.3: only a conflict
+           refuses it) (``jjcad.core.sketch.judgement``): at once by the
+           typed way, in a worker from the window (the job kind
+           ``sketch.judge``, a refusal's offered ``Fix`` that runs one of
+           these commands included), the design held meanwhile:
            while ``Session.held`` holds a sentence, every other edit
            command and Undo and Redo is refused in it with the code
            ``command.held``. Such an add judged at once while a window is
            open logs a warning naming its command
            (``jjcad.core.sketch.editor.AT_ONCE_IN_THE_WINDOW``): in the
            window, add through its collectors (a registered constraint's
-           tool, the Dimension tool, Toggle Driving's entry, a ``Fix``).
+           tool, the Dimension tool, Toggle Driving's entry, a refusal's
+           offered ``Fix``).
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

@@ -187,6 +187,8 @@ def constraint_operation(type_name: str):
             try:
                 done = editor.fix_items(picks)
             except SketchError as exc:
+                if "code" in vars(exc):  # a refusal with its own code (an answer given for another trial): kept, never the picks'
+                    raise
                 raise coded(exc, "command.params.invalid", params=("refs",)) from None
         else:
             refs = spec.refs_for(sketch, picks)

@@ -1897,3 +1897,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-28 16:14 gate full: passed, 4583 passed in 1720.2 s, 28.9 min (run 20261128-161428783058-15564)
 - 2026-11-28 16:38 gate quick: passed, 13 passed in 13.85 s, 0.3 min (run 20261128-163849643315-14636)
 - 2026-11-28 16:39 start E14: continued in session PP42
+- 2026-11-28 16:40 gate quick: passed, 13 passed in 13.67 s, 0.3 min (run 20261128-164030942205-29564)
+- 2026-11-28 16:53 gate quick: passed, 488 passed in 240.9 s, 4.5 min (run 20261128-165355222636-4524)
+- 2026-11-28 17:21 gate quick: passed, 2139 passed in 1128.35 s, 19.3 min (run 20261128-172157257497-10080)
+- 2026-11-28 17:51 gate quick: passed, 2775 passed in 1394.1 s, 23.7 min (run 20261128-175155216908-8084)
+- 2026-11-28 18:26 gate quick: passed, 2860 passed in 1398.2 s, 23.8 min (run 20261128-182629177278-17972)
+- 2026-11-28 18:56 gate full: failed, 4590 passed in 1729.91 s, 7 failed, 4590 passed in 1729.91s (0:28:49), 29.1 min (run 20261128-185658617324-10308)
+- 2026-11-28 19:27 gate full: passed, 4597 passed in 1728.1 s, 29.1 min (run 20261128-192719080316-9952)
+- 2026-11-28 19:30 gate quick: passed, 67 passed in 39.34 s, 1.1 min (run 20261128-193026178385-17880)
+- 2026-11-28 20:00 gate full: passed, 4597 passed in 1727.58 s, 29.1 min (run 20261128-200007063808-13228)
+- 2026-11-28 20:31 gate quick: passed, 3020 passed in 1488.67 s, 25.3 min (run 20261128-203100838370-8236)
+- 2026-11-28 20:31 method M33 (session PP42, 7089f36): Before: tools/mutate_lines.py showed each mutant's line as line N of the mutated file, which a mutant that joins a statement's lines (mutmut's mutant of a dict 
