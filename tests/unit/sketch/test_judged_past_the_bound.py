@@ -22,12 +22,17 @@ OUT_OF_REACH = 10**15
 
 @pytest.fixture
 def make_session(monkeypatch):
-    """A fresh session with an open sketch, the bound set to ``limit``."""
+    """A fresh session with an open sketch, the bound set to ``limit``. The names' search budget (``NAMING_BUDGET_S``,
+    S156: past it none is named) is out of reach, so the two answers compared word for word name the same whatever the
+    machine's speed: on the hosted runner the search below the bound spent its 0.3 s and named none, past it the
+    worker's named the Vertical (run 1136)."""
     from jjcad.core.plugins import PluginManager
     from jjcad.core.registry import Registry
     from jjcad.core.session import Session
+    from jjcad.core.sketch.editor import SketchEditor
 
     managers = []
+    monkeypatch.setattr(SketchEditor, "NAMING_BUDGET_S", 120.0)
 
     def make(limit: int):
         monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
