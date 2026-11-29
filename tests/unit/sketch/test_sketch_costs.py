@@ -663,20 +663,19 @@ def test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece():
     s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d1")
     params = s.to_params()
     full_times, edit_times = [], []
-    first = None
+    # the full solve and the edit timed in turn, so a slow stretch of the runner falls on both sides of the ratio (run 1152:
+    # both full solves first, then both edits, read 3808 ms against 2468 ms where the same code read 1531 against 1687)
     for _ in range(2):
         trial = Sketch.from_params(params)
         t0 = time.perf_counter()
         first = solve_sketch(trial)
         full_times.append(time.perf_counter() - t0)
-    solved = trial.to_params()
-    for _ in range(2):
-        trial = Sketch.from_params(solved)
-        trial.dimensions["d1"].value = 11.0
+        edited = Sketch.from_params(trial.to_params())
+        edited.dimensions["d1"].value = 11.0
         t0 = time.perf_counter()
-        report = solve_sketch(trial, previous=first)
+        report = solve_sketch(edited, previous=first)
         edit_times.append(time.perf_counter() - t0)
-        assert report.ok and report.dof == 0 and trial.entities[line.id].end == pytest.approx((11.0, 0.0))
+        assert report.ok and report.dof == 0 and edited.entities[line.id].end == pytest.approx((11.0, 0.0))
     full, edit = min(full_times), min(edit_times)
     limit = 1.5 * full
     record(
