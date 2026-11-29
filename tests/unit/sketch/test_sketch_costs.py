@@ -612,7 +612,9 @@ def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case,
         worst = max(backend.residuals().values(), default=0.0)
         if case in LONE:  # with the bound's own measure, which counts the curve's own equations made at the hold
             return result.status, result.dof, round(worst, 9), sorted(result.redundant), sorted(result.partially_redundant), backend.diagnosis_work()
-        return result.status, result.dof, round(worst, 9)
+        # what it names redundant too: PlaneGCS names a dependent group's member by the equations' order, which the
+        # hold keeps as the load's (session PP43's ledger, ``planegcs_backend.py:1719``, the ``hamilton`` subagent's reading)
+        return result.status, result.dof, round(worst, 9), sorted(result.redundant), sorted(result.partially_redundant)
 
     planned = outcome()
     monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)

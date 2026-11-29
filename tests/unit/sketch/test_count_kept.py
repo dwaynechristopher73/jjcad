@@ -551,6 +551,44 @@ def test_a_move_beside_a_settled_piece_past_the_bound_leaves_that_piece_unsolved
     assert solved and 40 not in solved, f"the curves of each solve's backend: {solved}"
 
 
+@pytest.mark.parametrize("held, limit", [("a line of the chain", BOUND), ("a segment of the outline", BOUND), ("a line of the chain", 10**15)])
+def test_a_held_solve_colours_nothing_on_any_path(monkeypatch, held, limit):
+    """``relocate.py:235``, ``:240`` and ``:267`` (the ``hamilton`` subagent's reading of session PP43, row 49): a Move's,
+    a Rotate's or a Scale's held solve reads only the solve's status, conflicts and residuals, never the colours, so it
+    runs no constrained probe: past the bound neither on a piece under it (each probe up to 50 ms of diagnoses, a piece
+    and a round each, on the window's thread) nor on one past it, nor on the whole copy under the bound."""
+    from jjcad.core.sketch.relocate import settle
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+    s = Sketch()
+    a = beside_the_outline(s)
+    assert solve_sketch(s).ok
+    moved = a if held == "a line of the chain" else "L1"
+    line = s.entities[moved]
+    line.start, line.end = (line.start[0] + 0.5, line.start[1]), (line.end[0] + 0.5, line.end[1])  # rewritten, as a Move rewrites it
+    probes: list[int] = []
+    real = PlaneGCSBackend._probe_constrained
+    monkeypatch.setattr(PlaneGCSBackend, "_probe_constrained", lambda self, *args, **kw: probes.append(len(self._order)) or real(self, *args, **kw))
+    result = settle(s, [moved])
+    assert result.status == "ok", result
+    assert probes == [], f"probes of backends of these curves: {probes}"
+
+
+def test_a_moved_piece_past_the_bound_is_solved_with_no_probe(monkeypatch):
+    """``solve.py:708`` (the ``hamilton`` subagent's reading of session PP43, row 73): a piece past the bound that a change
+    moved off its solution is solved without a diagnosis and its colours wait for the person's count, so no probe runs
+    and the report's probe time is nought (``SketchFeature.execute`` reads it: a solve with no probe time is read as a
+    value-only one)."""
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    s = Sketch()
+    ids = outline(s, 40, fixed=False)
+    line = s.entities[ids[0]]
+    line.end = (line.end[0] + 0.3, line.end[1] + 0.2)  # off its joint: the piece is not settled
+    report = solve_sketch(s)
+    assert report.ok and report.uncounted == 40, (report.status, report.uncounted)
+    assert report.probe_seconds == 0.0, report.probe_seconds
+
+
 def test_a_held_solve_past_the_bound_that_fails_says_failed_as_below_it(monkeypatch):
     """``relocate.py:245``: a held solve that cannot keep a joint (a line moved off the end of a fixed line it is joined
     to) answers "failed", past the bound as below it, so its caller says the change cannot be made."""

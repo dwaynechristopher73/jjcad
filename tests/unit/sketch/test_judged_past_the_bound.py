@@ -660,15 +660,25 @@ def test_the_judge_tells_its_job_each_step_as_it_starts_it(counted):
 def test_the_judge_and_its_names_search_colour_nothing(monkeypatch):
     """``judgement.py:102``: the judge's answer carries no colours, so none of its solves runs the constrained probe,
     whose budget in a count is ten minutes (``COUNT_PROBE_BUDGET_S``: a large anchored piece's probe is one 31.9 s
-    diagnosis a split at 2,000 segments), the names' search's solves among them."""
+    diagnosis a split at 2,000 segments), the names' search's solves among them; and only its first solve, whose
+    geometry the answer carries, writes it (``judgement.py:218``: a check's write-back, marks and seat come out of the
+    names' 0.3 s budget, the ``hamilton`` subagent's reading of session PP43)."""
     from jjcad.core.sketch import judgement
 
     params, first = judged_twice()
     real = judgement.solve_sketch
     probes: list[bool] = []
-    monkeypatch.setattr(judgement, "solve_sketch", lambda sketch, **kw: probes.append(kw.get("probe", True)) or real(sketch, **kw))
+    writes: list[bool] = []
+
+    def spied(sketch, **kw):
+        probes.append(kw.get("probe", True))
+        writes.append(kw.get("write", True))
+        return real(sketch, **kw)
+
+    monkeypatch.setattr(judgement, "solve_sketch", spied)
     assert judgement.judge({**params, "budget": 120.0})["named"] == [first]
     assert len(probes) > 2 and not any(probes), probes
+    assert writes[0] and not any(writes[1:]), writes
 
 
 def triangle() -> tuple:
