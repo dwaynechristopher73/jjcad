@@ -160,6 +160,9 @@ def test_the_status_bars_sentence_offers_the_count_until_the_persons_own_count_h
     assert session.execute("sketch.count_freedoms", {}).ok
     assert editor.report.counted and not editor.report.probe_complete and not editor.report.uncounted, editor.report
     assert short_words(editor.report) == (COUNT_PARTIAL_WORDS, False)
+    # word for word, as the bar shows them (session PP43's ledger, ``solve.py:116`` and ``:120``)
+    assert COUNT_PARTIAL_WORDS == "Constraint colours not complete: the count's check of which curves are fixed did not finish in its 10 minutes"
+    assert PARTIAL_WORDS == "Constraint colours not complete: the check of which curves are fixed ran out of time at this change"
     assert session.execute("sketch.dimension.set", {"dimension": names["line"], "value": "12"}).ok
     assert short_words(editor.report) == (COUNT_PARTIAL_WORDS, False), "an edit beside the count brought the offer back"
     monkeypatch.setattr(solve_module, "COUNT_LIMIT", 10**15)
@@ -510,3 +513,117 @@ def test_a_counted_piece_past_the_bound_holding_a_met_sweep_keeps_its_count_at_a
     assert session.execute("sketch.dimension.set", {"dimension": names["line"], "value": "12"}).ok
     report = editor.report
     assert (report.uncounted, report.dof, report.piece_dof) == (0, counted.dof, counted.piece_dof), report
+
+
+# -- session PP43's ledger of the mutation run on ``31079a8`` (decision 469 (b)) ---------------------------------------
+
+
+def test_count_freedoms_at_once_says_its_count_and_tells_the_window(session):
+    """``editor.py:486`` and ``:487``: Count Freedoms at once takes the count as the editor's own: the editor's words
+    (the status bar's) are the count's and the window is told the sketch changed, so its colours and label follow."""
+    editor = session.active_sketch
+    two_pieces(editor.sketch)
+    editor.commit("Edit sketch")
+    assert editor.report.uncounted == 40, editor.report.uncounted
+    told: list[str] = []
+    editor.subscribe(told.append)
+    editor.message = "an earlier tool's words"
+    report = editor.count_freedoms()
+    assert report.counted and not report.uncounted and isinstance(editor.message, str) and editor.message == report.message, (editor.message, report.message)
+    assert "sketch" in told, told
+
+
+def test_a_move_beside_a_settled_piece_past_the_bound_leaves_that_piece_unsolved(monkeypatch):
+    """``relocate.py:233``: a held solve past the bound leaves a piece that holds nothing of the selection and stands
+    where its equations meet as it stands, unsolved (PlaneGCS's solve of a 2,000-segment free outline with nothing to
+    move took 15.6 s); the chain holding the moved line is solved, the move made."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    s = Sketch()
+    a = beside_the_outline(s)
+    assert solve_sketch(s).ok
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *args, **kw: solved.append(len(self._order)) or real(self, *args, **kw))
+    result = move_entities(s, [a], MoveSpec("translate", dx=2.0))
+    assert not result.removed and not result.slid, (result.removed, result.slid)
+    assert solved and 40 not in solved, f"the curves of each solve's backend: {solved}"
+
+
+def test_a_held_solve_past_the_bound_that_fails_says_failed_as_below_it(monkeypatch):
+    """``relocate.py:245``: a held solve that cannot keep a joint (a line moved off the end of a fixed line it is joined
+    to) answers "failed", past the bound as below it, so its caller says the change cannot be made."""
+    from jjcad.core.sketch.relocate import settle
+
+    def run(limit: int) -> str:
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        outline(s, 40, fixed=False)
+        f = s.add_line((40.0, 0.0), (50.0, 0.0))
+        s.add_constraint("fix", [f.id])
+        a = s.add_line((50.0, 0.0), (60.0, 0.0))
+        s.add_constraint("coincident", [f"{f.id}.end", f"{a.id}.start"])
+        assert solve_sketch(s).ok
+        moved = s.entities[a.id]
+        moved.start, moved.end = (55.0, 5.0), (65.0, 5.0)  # rewritten off the joint, as a Move rewrites its selection
+        return settle(s, [a.id], drop=False).status
+
+    assert run(10**15) == "failed"
+    assert run(BOUND) == "failed"
+
+
+def test_a_rotate_past_the_bound_drops_the_level_constraint_it_breaks_though_a_piece_after_it_is_met(monkeypatch):
+    """``relocate.py:243``: past the bound each piece's constraints are judged by their residuals too, every piece's
+    unmet ones kept: a Rotate of a level line (its Horizontal unmet, the solve naming no conflict, since PlaneGCS skips an
+    equation whose every parameter is held) drops that Horizontal as with the bound out of reach, though a free line after
+    it, a piece of its own, is met."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    def run(limit: int):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        s = Sketch()
+        level = s.add_line((0.0, 100.0), (10.0, 100.0))
+        horizontal = s.add_constraint("horizontal", [level.id])
+        s.add_line((0.0, 120.0), (10.0, 125.0))  # a piece after it, free
+        outline(s, 40, fixed=False)
+        assert solve_sketch(s).ok
+        result = move_entities(s, [level.id], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{level.id}.start"))
+        return numbers(s), list(result.removed), horizontal.id
+
+    full, full_removed, horizontal = run(10**15)
+    assert full_removed == [horizontal], full_removed
+    gated, removed, _horizontal = run(BOUND)
+    assert removed == full_removed and gated == pytest.approx(full, abs=1e-6), removed
+
+
+def test_a_settled_collapsed_piece_past_the_bound_leaves_the_pieces_after_it_judged(monkeypatch):
+    """``solve.py:720``: a piece past the bound left standing with a collapse is that piece's result, and the pieces
+    after it are still solved and named as the full form names them: a line apart held to two lengths at once."""
+
+    def sketch() -> Sketch:
+        s = polygon(40, collapsed=5)
+        line = s.add_line((100.0, 0.0), (110.0, 0.0))
+        s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0)
+        s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 20.0)
+        return s
+
+    full = solve_sketch(sketch())
+    assert full.status == "failed" and full.conflicting, (full.status, full.conflicting)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    gated = solve_sketch(sketch())
+    assert (gated.status, gated.conflicting) == (full.status, full.conflicting), (gated.status, gated.conflicting)
+
+
+def test_the_bars_sentence_comes_once_after_a_tools_words_and_takes_the_place_of_another():
+    """``solve.py:141`` to ``:147`` (``joined``, session PP38's review, blocker 2): the status bar's one sentence after a
+    tool's own words, a full stop between them; never twice; another short sentence an earlier report left in the words
+    (a colouring cut short, a count's, a count deferred for another size) goes; alone, it is the whole message."""
+    from jjcad.core.sketch.solve import COUNT_PARTIAL_WORDS, PARTIAL_WORDS, joined, uncounted_words
+
+    assert joined("Line drawn", PARTIAL_WORDS) == f"Line drawn. {PARTIAL_WORDS}"
+    assert joined("Line drawn.", PARTIAL_WORDS) == f"Line drawn. {PARTIAL_WORDS}"
+    assert joined("", PARTIAL_WORDS) == PARTIAL_WORDS
+    assert joined(f"Line drawn. {PARTIAL_WORDS}", PARTIAL_WORDS) == f"Line drawn. {PARTIAL_WORDS}"
+    assert joined(f"Line drawn. {COUNT_PARTIAL_WORDS}", PARTIAL_WORDS) == f"Line drawn. {PARTIAL_WORDS}"
+    assert joined(f"Line drawn. {uncounted_words(2000)}", uncounted_words(40)) == f"Line drawn. {uncounted_words(40)}"

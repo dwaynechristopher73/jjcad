@@ -5,6 +5,7 @@ dimension edit beside an 8,000-segment import no longer solves and diagnoses the
 
 from __future__ import annotations
 
+import math
 import os
 import time
 from collections import Counter
@@ -499,6 +500,64 @@ def test_a_fixed_curves_own_equations_are_not_made_either(monkeypatch):
     monkeypatch.setattr(solve_module, "PLAN_CONSTANTS", False)
     full = solve_sketch(Sketch.from_params(params))
     assert state(planned) == state(full) and planned.dof == 4, (state(planned), state(full))
+    # the full form makes the curves' own equations (session PP43's ledger, ``solve.py:461``: with the switch off read
+    # as on, the comparison above held the planned form to itself)
+    full_calls: Counter = Counter()
+    unplanned = create_backend()
+    unplanned._sketch = _Counting(unplanned._sketch, full_calls)  # type: ignore[attr-defined]
+    build_backend(curves_sketch(), unplanned)
+    assert unplanned.solve(probe=True).ok and full_calls["point_on_bspline"] > 0, dict(full_calls)
+
+
+def test_the_joints_of_fixed_geometry_make_no_equation_whatever_their_place_in_the_list():
+    """Session PP43's ledger, ``planegcs_backend.py:1751``: decision 445 (a)'s plan reads the whole list for the joints
+    between fixed geometry, so an outline whose Fixes come before its joints makes no joint equation and clears none
+    either (``outline`` adds its joints first)."""
+    s = Sketch()
+    count = 40
+    vertices = [(20.0 * math.cos(2 * math.pi * i / count), 20.0 * math.sin(2 * math.pi * i / count)) for i in range(count)]
+    ids = [s.add_line(vertices[i], vertices[(i + 1) % count]).id for i in range(count)]
+    for eid in ids:
+        s.add_constraint("fix", [eid])
+    for i in range(count):
+        s.add_constraint("coincident", [f"{ids[i]}.end", f"{ids[(i + 1) % count]}.start"], badge=False)
+    calls: Counter = Counter()
+    backend = create_backend()
+    backend._sketch = _Counting(backend._sketch, calls)  # type: ignore[attr-defined]
+    build_backend(s, backend)
+    assert backend.solve(probe=True).ok and calls["coincident"] == 0 and calls["clear_by_tag"] == 0, dict(calls)
+
+
+def test_a_value_edit_of_a_circular_patterns_arc_places_its_copies_as_a_fresh_solve():
+    """Session PP43's ledger, ``solve.py:847``: the value-only path places a moved piece's pattern copies as the full
+    path does, a circular copy's arc turned with its place (``_turns``, read before the solve): the seed's radius set
+    from 5 to 6, each copy's angles and place as a fresh solve of the same params gives them."""
+    from jjcad.core.sketch.pattern import default_params, pattern_entities
+
+    def flat(value) -> list[float]:
+        if isinstance(value, dict):
+            return [x for key in sorted(value) for x in flat(value[key])]
+        if isinstance(value, (list, tuple)):
+            return [x for item in value for x in flat(item)]
+        return [float(value)] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
+
+    s = Sketch()
+    arc = s.add_arc((30.0, 0.0), 5.0, 0.2, 1.4)
+    radius = s.add_dimension("radius", [arc.id], 5.0)
+    params = default_params("circular")
+    params.update(quantity=3, spacing="full", angle=math.radians(90.0), center="origin")
+    pattern_entities(s, "circular", [arc.id], params)
+    report = solve_sketch(s)
+    assert report.ok and report.piece_dof, report
+    s.dimensions[radius.id].value = 6.0
+    fresh = Sketch.from_params(s.to_params())
+    assert solve_sketch(s, previous=report).ok
+    assert solve_sketch(fresh).ok
+    copies = sorted(e for e in s.entities if e != arc.id)
+    assert copies, list(s.entities)
+    got = [s.entities[e].to_dict() for e in sorted(s.entities)]
+    want = [fresh.entities[e].to_dict() for e in sorted(fresh.entities)]
+    assert flat(got) and flat(got) == pytest.approx(flat(want), abs=1e-9), (got, want)
 
 
 LONE = ("a lone pinned fixed B-spline", "a lone pinned fixed line", "a pinned fixed line joined only to fixed geometry")

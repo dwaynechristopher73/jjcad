@@ -217,11 +217,15 @@ def test_a_redundant_dimension_past_the_bound_is_made_driven_naming_what_sets_it
     assert past == within, (past, within)
 
 
-def test_an_answer_given_for_another_trial_is_refused_and_never_judged_here(make_session, monkeypatch):
+def test_an_answer_given_for_another_trial_is_refused_and_never_judged_here(make_session, monkeypatch, caplog):
     """The window hands the add the answer its worker gave (``SketchEditor.judged``); one given for another trial is
-    refused in one sentence, nothing changed, and the piece is not counted on this thread instead."""
+    refused in one sentence, nothing changed, and the piece is not counted on this thread instead; the log says so
+    (session PP43's ledger, ``editor.py:449``)."""
+    import logging
+
     from jjcad.core.sketch import judgement
 
+    caplog.set_level(logging.WARNING, logger="jjcad.core.sketch.editor")
     session = make_session(BOUND)
     ids = free_outline(session)
     editor = session.active_sketch
@@ -231,6 +235,9 @@ def test_an_answer_given_for_another_trial_is_refused_and_never_judged_here(make
     editor.judged = ({"with": {}, "without": {}, "item": "K999"}, {})
     result = session.execute("sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})
     assert not result.ok and result.error.code == "sketch.edit.unsolved" and "changed while it was checked" in result.error.message, result
+    # the whole sentence (session PP43's ledger, ``editor.py:450``)
+    assert re.fullmatch(r"(Horizontal|Vertical) was not added: the sketch changed while it was checked, so nothing changed\. Try it again\.", result.error.message), result.error.message
+    assert [m for m in caplog.messages if re.fullmatch(r"A check's answer was given for another change than (Horizontal|Vertical): refused", m)], caplog.messages
     assert not counted, f"the piece was counted on this thread: {counted}"
     assert editor.sketch.to_params() == params
 
@@ -419,6 +426,10 @@ def test_an_add_judged_at_once_with_a_window_open_is_said_and_fails_its_ui_test(
         judged_at_once.fail_on(found)
         return
     assert len(found) == 1 and "by sketch.constraint.horizontal_vertical" in found[0] and "piece of 40 curves" in found[0], found
+    # the whole sentence (session PP43's ledger, ``editor.py:73`` and ``:74``)
+    assert re.fullmatch(
+        r"(Horizontal|Vertical) on a piece of 40 curves was judged at once on the window's thread, by sketch\.constraint\.horizontal_vertical: "
+        r"a window's add past the bound goes through its look first \(jjcad\.plugins\.sketch\.judging\.run_judged\)", found[0]), found[0]
     with pytest.raises(pytest.fail.Exception, match="sketch.constraint.horizontal_vertical"):
         judged_at_once.fail_on(found)
 
@@ -538,3 +549,200 @@ def test_a_dimension_given_an_answer_for_another_trial_is_refused_in_its_own_cod
     result = session.execute("sketch.dimension", {"type": "distance", "refs": [f"{ids[2]}.start", f"{ids[2]}.end"]})
     assert not result.ok and result.error.code == "sketch.edit.unsolved" and "changed while it was checked" in result.error.message, result
     assert editor.sketch.to_params() == params
+
+
+# -- session PP43's ledger of the mutation run on ``31079a8`` (decision 469 (b)) ---------------------------------------
+
+
+def test_a_trials_job_holds_its_own_piece_alone(make_session):
+    """``judgement.py:77`` and ``:78``: the job a trial makes for the worker is the piece that holds the new item, its
+    entities, constraints and dimensions alone (decision 104: the pieces share no equation); a line apart, level and
+    dimensioned, is sent neither with the new item nor without it."""
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    ids = outline(editor.sketch, 40, fixed=False)
+    line = editor.sketch.add_line((300.0, 0.0), (310.0, 0.0))
+    editor.sketch.add_constraint("horizontal", [line.id])
+    editor.sketch.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d1")
+    editor.commit("Edit sketch")
+    trial = look(session, "sketch.constraint.horizontal_vertical", {"refs": [ids[0]]})
+    assert trial is not None and trial.curves == 40, trial
+    mine = set(ids)
+    for side in ("with", "without"):
+        job = trial.params[side]
+        assert {e["id"] for e in job["entities"]} == mine, side
+        others = [c["id"] for c in job["constraints"] if not {r.split(".")[0] for r in c["refs"]} <= mine]
+        assert others == [] and job.get("dimensions", []) == [], (side, others, job.get("dimensions"))
+
+
+@pytest.mark.parametrize("add", ["dimension", "driving"])
+@pytest.mark.parametrize("limit", [OUT_OF_REACH, BOUND])
+def test_a_new_dimension_or_toggle_driving_solves_the_working_copy_once_before_its_commit(make_session, monkeypatch, add, limit):
+    """``editor.py:1657``, ``:1798`` and ``:1799``: a new dimension and Toggle Driving solve the working copy once
+    before their commit, below the bound to judge it and past it where its piece stands with the answer taken (the
+    judgement's own counts are the judge's); a second solve, or none, is a whole sketch's load and solve on the window's
+    thread, or a report the commit was never given."""
+    from jjcad.core.sketch import editor as editor_module
+
+    session = make_session(limit)
+    ids = free_outline(session)
+    command_id, params = adds(session, ids)[add]
+    calls: list[str] = []
+    solve = editor_module.solve_sketch
+    commit = editor_module.SketchEditor.commit
+    monkeypatch.setattr(editor_module, "solve_sketch", lambda *a, **k: calls.append("solve") or solve(*a, **k))
+    monkeypatch.setattr(editor_module.SketchEditor, "commit", lambda self, *a, **k: calls.append("commit") or commit(self, *a, **k))
+    result = session.execute(command_id, params)
+    assert result.ok and "commit" in calls, (result.error, calls)
+    assert calls[: calls.index("commit")] == ["solve"], calls
+
+
+def test_the_trial_the_look_found_cannot_be_changed():
+    """``judgement.py:35``: the trial the window's look found is the record its worker's answer is matched against when
+    the add runs (``SketchEditor._judged``), so nothing may change it in between: it is frozen."""
+    import dataclasses
+
+    from jjcad.core.sketch.judgement import Trial
+
+    trial = Trial("constraint", "Horizontal", "Horizontal was not added", {"item": "K1"}, 40)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        trial.params = {"item": "K2"}  # type: ignore[misc]
+
+
+def judged_twice() -> tuple[dict, str]:
+    """A judge's job, as ``judgement.trial`` makes it: the free 40-segment outline with a Horizontal on L1, and a second
+    Horizontal on L1, which the first already sets. The first's id."""
+    from jjcad.core.sketch import Sketch
+
+    sketch = Sketch()
+    ids = outline(sketch, 40, fixed=False)
+    first = sketch.add_constraint("horizontal", [ids[0]])
+    without = sketch.to_params()
+    again = sketch.add_constraint("horizontal", [ids[0]])
+    return {"with": sketch.to_params(), "without": without, "item": again.id, "counted": True, "naming": True}, first.id
+
+
+def test_the_judge_names_what_sets_the_item_only_within_its_jobs_own_budget():
+    """``judgement.py:98``: the names' search spends the budget the trial gives the job (the editor's own
+    ``NAMING_BUDGET_S``), never the module's default: a job whose budget is spent before the search names none, one with
+    time to spare names the Horizontal that already sets the new one."""
+    from jjcad.core.sketch.judgement import judge
+
+    params, first = judged_twice()
+    assert judge({**params, "budget": 120.0})["named"] == [first]
+    spent = judge({**params, "budget": -1.0})
+    assert spent["status"] == "ok" and spent["named"] == [] and spent["dof"] >= spent["dof_without"], spent
+
+
+@pytest.mark.parametrize("counted", [True, False])
+def test_the_judge_tells_its_job_each_step_as_it_starts_it(counted):
+    """``judgement.py:100`` and ``:105``: the ``sketch.judge`` job tells the Job class each step as it starts it, the
+    window's bar showing the words and the share done: at the start the count with the new item, halfway the count
+    without it; a Fix's trial (``counted`` False) is its solve alone."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.judgement import judge
+
+    if counted:
+        params, _first = judged_twice()
+    else:
+        sketch = Sketch()
+        ids = outline(sketch, 40, fixed=False)
+        fix = sketch.add_constraint("fix", [ids[0]])
+        params = {"with": sketch.to_params(), "without": None, "item": fix.id, "counted": False, "naming": False}
+    told: list[tuple] = []
+    judge({**params, "budget": 120.0}, lambda fraction, message: told.append((fraction, message)))
+    if counted:
+        assert told == [(0.0, "Counting the piece's degrees of freedom with it"), (0.5, "Counting them without it")], told
+    else:
+        assert told == [(0.0, "Solving the piece with it")], told
+
+
+def test_the_judge_and_its_names_search_colour_nothing(monkeypatch):
+    """``judgement.py:102``: the judge's answer carries no colours, so none of its solves runs the constrained probe,
+    whose budget in a count is ten minutes (``COUNT_PROBE_BUDGET_S``: a large anchored piece's probe is one 31.9 s
+    diagnosis a split at 2,000 segments), the names' search's solves among them."""
+    from jjcad.core.sketch import judgement
+
+    params, first = judged_twice()
+    real = judgement.solve_sketch
+    probes: list[bool] = []
+    monkeypatch.setattr(judgement, "solve_sketch", lambda sketch, **kw: probes.append(kw.get("probe", True)) or real(sketch, **kw))
+    assert judgement.judge({**params, "budget": 120.0})["named"] == [first]
+    assert len(probes) > 2 and not any(probes), probes
+
+
+def triangle() -> tuple:
+    """A triangle whose base is fixed whole and whose other two sides are dimensioned, with a new length on the base:
+    the base's Fix sets it."""
+    from jjcad.core.sketch import Sketch
+
+    s = Sketch()
+    corners = [(0.0, 0.0), (10.0, 0.0), (4.0, 7.0)]
+    sides = [s.add_line(corners[i], corners[(i + 1) % 3]).id for i in range(3)]
+    for i in range(3):
+        s.add_constraint("coincident", [f"{sides[i]}.end", f"{sides[(i + 1) % 3]}.start"], badge=False)
+    fix = s.add_constraint("fix", [sides[0]])
+    s.add_dimension("distance", [f"{sides[1]}.start", f"{sides[1]}.end"], math.dist(corners[1], corners[2]))
+    s.add_dimension("distance", [f"{sides[2]}.start", f"{sides[2]}.end"], math.dist(corners[2], corners[0]))
+    new = s.add_dimension("distance", [f"{sides[0]}.start", f"{sides[0]}.end"], 10.0)
+    return s, new.id, fix.id
+
+
+def held_two_ways() -> tuple:
+    """The same triangle, its base's start fixed and on the origin, its base's end joined to the second side's fixed
+    start, the second side fixed whole and dimensioned, the third side's start fixed; a new length on the base (a case
+    of session PP43's random search, seed 4343): the base's start Fix, the joint and the second side's start Fix set it."""
+    from jjcad.core.sketch import Sketch
+
+    s = Sketch()
+    corners = [(0.0, 0.0), (10.0, 0.0), (4.0, 7.0)]
+    l1, l2, l3 = (s.add_line(corners[i], corners[(i + 1) % 3]).id for i in range(3))
+    s.add_constraint("coincident", [f"{l2}.end", f"{l3}.start"], badge=False)
+    named = [s.add_constraint("fix", [f"{l1}.start"]).id]
+    named.append(s.add_constraint("coincident", [f"{l1}.end", f"{l2}.start"], badge=False).id)
+    named.append(s.add_constraint("fix", [f"{l2}.start"]).id)
+    s.add_constraint("fix", [l2])
+    s.add_constraint("coincident", [f"{l3}.end", f"{l1}.start"], badge=False)
+    s.add_constraint("fix", [f"{l3}.start"])
+    s.add_constraint("coincident", [f"{l1}.start", "origin"], badge=False)
+    s.add_dimension("distance", [f"{l2}.start", f"{l2}.end"], math.dist(corners[1], corners[2]))
+    new = s.add_dimension("distance", [f"{l1}.start", f"{l1}.end"], 10.0)
+    return s, new.id, named
+
+
+@pytest.mark.parametrize("case, checks_made", [("the base fixed whole", 3), ("held two ways", 12)])
+def test_the_names_search_tries_the_new_items_neighbours_first_and_stops_at_the_set_it_finds(monkeypatch, case, checks_made):
+    """``judgement.py:140``, ``:156``, ``:166``, ``:168`` and ``:169``: what already sets a new item is searched among
+    its neighbours first (what shares an entity with it, read from its point references too); the set found is tried
+    alone each time a candidate is kept and once the last neighbour is dropped, the search ending there. Past the bound
+    each check is a count of seconds within the search's 0.3 s budget (S156), so a search that tries the far candidates
+    first, tries its set alone at other times or never stops early names none there. The triangle's base length fixed
+    whole: its Fix named after three checks (the new length alone, the Fix dropped, the Fix alone); held two ways,
+    the base's start Fix, the joint and the second side's start Fix, after twelve."""
+    from jjcad.core.sketch import Sketch, judgement
+
+    if case == "the base fixed whole":
+        sketch, new, fix = triangle()
+        named = [fix]
+    else:
+        sketch, new, named = held_two_ways()
+    real = judgement.redundant_without
+    checks: list[int] = []
+    monkeypatch.setattr(judgement, "redundant_without", lambda *a, **k: checks.append(1) or real(*a, **k))
+    assert judgement.already_setting(Sketch.from_params(sketch.to_params()), new, 120.0) == named
+    assert len(checks) == checks_made, f"{len(checks)} checks"
+
+
+def test_the_names_search_reads_the_new_items_piece_alone():
+    """``judgement.py:187``: the search counts only the piece that holds the new item (decision 104), its entities, its
+    constraints and its dimensions; a line apart, level and dimensioned, adds no unknown to each of its counts."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.judgement import piece_params
+
+    sketch, new, _fix = triangle()
+    apart = sketch.add_line((100.0, 0.0), (110.0, 0.0))
+    sketch.add_constraint("horizontal", [apart.id])
+    sketch.add_dimension("distance", [f"{apart.id}.start", f"{apart.id}.end"], 10.0)
+    params = piece_params(Sketch.from_params(sketch.to_params()), new)
+    assert {e["id"] for e in params["entities"]} == {"L1", "L2", "L3"}, [e["id"] for e in params["entities"]]
+    assert all(apart.id not in {r.split(".")[0] for r in row["refs"]} for row in (*params["constraints"], *params["dimensions"])), params

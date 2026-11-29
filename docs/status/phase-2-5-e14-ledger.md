@@ -66,3 +66,115 @@ Session PP40, 2026-11-28. One row for each of the 56 mutants session PP38 left (
 **The 4 rows past 56 in PP39's 60.** PP39's count (27 killed, 3 gone, 3 cannot compile, 22 equivalent, 5 open) took its 22 from K1's 27 SURVIVED rows less the 5 open, so it counted again four that K2 and K3 later killed: solve.py:690 (K1:27, killed at K2:4), :691 (K1:28, K3:3), :774 (K1:40, K2:6) and backend.py:1840 (K1:52, K2:9). S211 (8) argues 18 equivalents in all.
 
 **Counts (the 56).** Killed 26 (PP39's 27 less :783, which was never a kill, the four run as twins elsewhere and :289, gone with its branch: 22; with PP40's :283, :786, :406 and :1044: 26). Gone 5 (:719, :724, :725; :288 and :289 with the cut branch). Cannot compile 2 (:314, :315). Equivalent 15. Boundary 3 (:94, :113, backend :1855). Open 5 (:672, :748, :783, backend :1717, :1871), for decision 467 (a)'s run on the final code. 26 + 5 + 2 + 15 + 3 + 5 = 56.
+
+## The run of every mutant on the final code `31079a8` (decision 467 (a); session PP43)
+
+Session PP43, 2026-11-29. Session PP42's run of all 517 mutants of E14's 1,209 changed core and solver lines since `59f5056`, on `31079a8` (`.gate/review/E14-mutants-31079a8.md`, kept on this PC; jjcad unchanged since, `git diff --stat 31079a8 HEAD -- jjcad` empty): 416 killed, 92 survived, 2 timed out, 7 errors. One row for each of the 101 not killed. Each kill was seen by running the mutant itself, rebuilt with `tools/mutate_lines.one_mutant_a_line` over the checkout's file, against the named test, the file put back after (`.gate/pp43_killcheck.py`; its tables `.gate/pp43-kc1.md` to `-kc5.md`, PK1 to PK5 below, each with the failing line; jjcad clean after each). Lines are `31079a8`'s. `TJ` is `tests/unit/sketch/test_judged_past_the_bound.py`, `TK` `tests/unit/sketch/test_count_kept.py`, `TS` `tests/unit/sketch/test_sketch_costs.py`, `TPF` as above. "Row N" is the 56-row table's: an equivalent carried from it is the same mutant of the same text, moved, whose argument the `hamilton` subagent held under 469 (c) (S213 (6)). **The mapping gap:** the mutation step maps each line to the tests that run it, and Python's line events never name the last line of a statement written over several lines (a closing `)` or `}`), so such a line's mutant ran only against the two files named for unreached lines and "survived"; PK1 ran each against the tests that reach its statement and every one was killed (rows 3, 11, 28, 42, 43, 68 here; and 101, the timed-out row).
+
+| # | place | mutant (short) | status | the test or the one-line reason | source |
+|---|---|---|---|---|---|
+| 1 | editor.py:73 | `AT_ONCE_IN_THE_WINDOW`'s first line "XX…XX" | killed | `TJ::test_an_add_judged_at_once_with_a_window_open_is_said_and_fails_its_ui_test[True]` (the whole sentence) | PK2 |
+| 2 | editor.py:74 | its second line "XX…XX" | killed | as row 1 | PK2 |
+| 3 | editor.py:75 | `AT_ONCE_IN_THE_WINDOW = None` | killed | as row 1 (the warning's `None % args` raises in the watcher); the gap | PK1 |
+| 4 | editor.py:161 | `Trial \| None` to `Trial & None` (an annotation) | equivalent | an annotation on an attribute set inside a method is never evaluated (PEP 526), so the `&` is never computed | PP43 |
+| 5 | editor.py:164 | `… \| None` to `& None` (an annotation) | equivalent | as row 4 | PP43 |
+| 6 | editor.py:172 | `dict \| None` to `dict & None` (an annotation) | equivalent | as row 4 | PP43 |
+| 7 | editor.py:292 | commit's "failed" while looking to "XXfailedXX" | equivalent | reached only inside the window's look (`probe`), which drops its run's answer and refusal and puts back the working copy, report, words, tool words and d-number counter (editor.py:413-422), and nothing is told while it looks (238); no caller does more than set those after a commit's answer | PP43 |
+| 8 | editor.py:319 | `_pushing = None` to `""` | equivalent | `_pushing` is read only at line 253, compared with the feature's params, a dict, which never equals `""`, and set back to None there | PP43 |
+| 9 | editor.py:449 | the other trial's log line "XX…XX" | killed | `TJ::test_an_answer_given_for_another_trial_is_refused_and_never_judged_here` (the log's words) | PK3 |
+| 10 | editor.py:450 | the other trial's refusal "XX…XX" | killed | as row 9 (the whole sentence) | PK2, PK3 |
+| 11 | editor.py:454 | `report = None` over the judged `SolveReport(…)` | killed | `TJ::test_horizontal_on_a_line_of_a_free_outline_past_the_bound_is_added`; the gap | PK1 |
+| 12 | editor.py:456 | `report.message = report.reach` to `None` | equivalent | a judged answer carries reach words only when its solve failed, and every refusal words them from `report.reach` itself (editor.py:1319, 1635) or in its own sentence (1462, 1522, 1794), the report replaced by the put-back copy's solve (1357, 1460, 1520, 1634, 1793) before it is shown | PP43 |
+| 13 | editor.py:474 | the count's solve `write=True` | equivalent | carried: row 1 (the count solves a throwaway copy; `take_count` writes the marks) | row 1 |
+| 14 | editor.py:486 | `take_count`'s `self.message = None` | killed | `TK::test_count_freedoms_at_once_says_its_count_and_tells_the_window` | PK2 |
+| 15 | editor.py:487 | `notify("XXsketchXX")` | killed | as row 14 | PK2 |
+| 16 | editor.py:1302 | a constraint's look ends `return True` | equivalent | inside the window's look only, which drops its run's answer and refusal alike (editor.py:416-419) and puts back what the run changed; after a True the command's execute only reads the copy (constraint_ops.py:200-208, 362-365) | PP43 |
+| 17 | editor.py:1443 | UnFix's look ends `return True` | equivalent | as row 16 | PP43 |
+| 18 | editor.py:1453 | Fix's look ends `return True` | equivalent | as row 16 | PP43 |
+| 19 | editor.py:1506 | UnFix on several items' look `return True` | equivalent | as row 16 | PP43 |
+| 20 | editor.py:1516 | Fix on several items' look `return True` | equivalent | as row 16 | PP43 |
+| 21 | editor.py:1657 | `elif judged is None:` (the solve before a dimension's commit) | killed | `TJ::test_a_new_dimension_or_toggle_driving_solves_the_working_copy_once_before_its_commit[…-dimension]` (two solves below the bound, none past it) | PK5 |
+| 22 | editor.py:1787 | Toggle Driving's look ends `return True` | equivalent | as row 16 | PP43 |
+| 23 | editor.py:1798 | `if judged is None:` (Toggle Driving's) | killed | as row 21, `[…-driving]` | PK5 |
+| 24 | editor.py:1799 | `report = None` (Toggle Driving's solve past the bound) | killed | as row 21, `[10000-driving]` (no solve before the commit) | PK5 |
+| 25 | editor.py:1805 | driving-to-driven's look ends `return True` | equivalent | as row 16 | PP43 |
+| 26 | judgement.py:32 | `NAMING_BUDGET_S = 1.3` | equivalent | the module's default is never read: the editor passes its own `NAMING_BUDGET_S` to `trial` (editor.py:432) and `already_setting` (1417), and every job carries its `budget` (judgement.py:65), which `judge` passes on (109) | PP43 |
+| 27 | judgement.py:35 | `@dataclass(frozen=False)` | killed | `TJ::test_the_trial_the_look_found_cannot_be_changed` | PK4 |
+| 28 | judgement.py:66 | `params = None` over the job's dict | killed | `TJ::test_horizontal_on_a_line_of_a_free_outline_past_the_bound_is_added`; the gap | PK1 |
+| 29 | judgement.py:77 | the cut's key "XXconstraintsXX" | killed | `TJ::test_a_trials_job_holds_its_own_piece_alone` | PK2 |
+| 30 | judgement.py:78 | the cut's key "XXdimensionsXX" | killed | as row 29 | PK2 |
+| 31 | judgement.py:98 | `params.get("XXbudgetXX", …)` | killed | `TJ::test_the_judge_names_what_sets_the_item_only_within_its_jobs_own_budget` | PK2 |
+| 32 | judgement.py:100 | `tell(1.0, …)` | killed | `TJ::test_the_judge_tells_its_job_each_step_as_it_starts_it[True]` | PK2 |
+| 33 | judgement.py:102 | the judge's solve `probe=True` | killed | `TJ::test_the_judge_and_its_names_search_colour_nothing` | PK2 |
+| 34 | judgement.py:105 | `tell(1.5, …)` | killed | as row 32 | PK2 |
+| 35 | judgement.py:140 | `touched` split on "XX.XX" | killed | `TJ::test_the_names_search_tries_the_new_items_neighbours_first_and_stops_at_the_set_it_finds[the base fixed whole-3]` (5 checks) | PK2, PK3 |
+| 36 | judgement.py:156 | `index - 1 != len(near)` | killed | as row 35, `[held two ways-12]` (13 checks; the same names in all of session PP43's 394 random cases, one check more in 45) | PK3 |
+| 37 | judgement.py:166 | `if kept: continue` | killed | as row 35 (7 checks) | PK2, PK3 |
+| 38 | judgement.py:167 | `continue` to `break` | equivalent | reached only when nothing is kept once the last neighbour is dropped: then no constraint touching the new item's entities is needed, so none farther, which touches none of its unknowns, can be kept, and the answer is `[]` either way (the mutant only skips the checks that drop them one by one) | PP43 |
+| 39 | judgement.py:168 | `if c in kept` | killed | as row 35 (7 checks) | PK2, PK3 |
+| 40 | judgement.py:169 | `if others & set(kept)` | killed | as row 35 (7 checks) | PK2, PK3 |
+| 41 | judgement.py:187 | `piece_params`'s key "XXentitiesXX" | killed | `TJ::test_the_names_search_reads_the_new_items_piece_alone` | PK2 |
+| 42 | judgement.py:212 | `without = None` | killed | `TJ::test_a_truly_redundant_constraint_is_still_refused_after_a_count_too`; the gap | PK1 |
+| 43 | judgement.py:217 | `alone = None` | killed | as row 42; the gap | PK1 |
+| 44 | judgement.py:218 | `redundant_without`'s solve `write=True` | equivalent | it solves a sketch made from params for this one check (`Sketch.from_params(without)`), which nothing keeps | PP43 |
+| 45 | relocate.py:232 | `diagnosis_work() >= COUNT_LIMIT` | boundary | differs only at a piece's diagnosis work of exactly 3,000,000,000 (an integer product) | PP43 |
+| 46 | relocate.py:233 | `if mine and backend.settled()` | killed | `TK::test_a_move_beside_a_settled_piece_past_the_bound_leaves_that_piece_unsolved` (the outline solved: `[40, 4]`) | PK2 |
+| 47 | relocate.py:235 | the quick solve `probe=True` | equivalent | with no diagnosis on a backend just loaded the dof is 0 and the probe answers at once with no diagnosis (planegcs_backend.py:2141); `_held_pieces` reads only status, conflicting and unmet | PP43 |
+| 48 | relocate.py:238 | the diagnosed solve `probe=True` | equivalent | the probe only colours, which `settle` never reads, within its 50 ms budget, starting no diagnosis the last one's time says would pass it (planegcs_backend.py:2134-2166; KB A24, decision 444) | PP43 |
+| 49 | relocate.py:240 | the solve under the bound `probe=True` | equivalent | as row 48 | PP43 |
+| 50 | relocate.py:243 | `unmet = […]` for `+=` | killed | `TK::test_a_rotate_past_the_bound_drops_the_level_constraint_it_breaks_though_a_piece_after_it_is_met` (SketchError: the rotation cannot be made) | PK2 |
+| 51 | relocate.py:245 | `status = "XXfailedXX"` | killed | `TK::test_a_held_solve_past_the_bound_that_fails_says_failed_as_below_it` | PK2 |
+| 52 | relocate.py:263 | `diagnosis_work() >= COUNT_LIMIT` | boundary | as row 45, for the whole copy | PP43 |
+| 53 | relocate.py:267 | the whole copy's solve `probe=True` | equivalent | as row 48 | PP43 |
+| 54 | relocate.py:269 | `error >= RESIDUAL` | boundary | differs only at a residual of exactly 1e-6 | PP43 |
+| 55 | solve.py:64 | `piece_dof` default None | equivalent | carried: row 4 | row 4 |
+| 56 | solve.py:65 | `piece_marks` default None | equivalent | carried: row 5 | row 5 |
+| 57 | solve.py:98 | `COUNT_LIMIT = 3000000001` | boundary | carried: row 6 | row 6 |
+| 58 | solve.py:116 | `PARTIAL_WORDS` "XX…XX" | killed | `TK::test_the_status_bars_sentence_offers_the_count_until_the_persons_own_count_has_run` (word for word) | PK2 |
+| 59 | solve.py:117 | `COUNT_PROBE_BUDGET_S = 601.0` | boundary | carried: row 8 | row 8 |
+| 60 | solve.py:120 | `COUNT_PARTIAL_WORDS` "XX…XX" | killed | as row 58 | PK2 |
+| 61 | solve.py:141 | `joined`'s `if other == sentence` | killed | `TK::test_the_bars_sentence_comes_once_after_a_tools_words_and_takes_the_place_of_another` | PK2 |
+| 62 | solve.py:142 | `replace(other, "XXXX")` | killed | as row 61 | PK2 |
+| 63 | solve.py:143 | the uncounted sentence's pattern "XX…XX" | killed | as row 61 | PK2 |
+| 64 | solve.py:144 | `words = None` | killed | as row 61 | PK2 |
+| 65 | solve.py:145 | `if words or sentence in words` | killed | as row 61 | PK2 |
+| 66 | solve.py:146 | `return words and sentence` | killed | as row 61 | PK2 |
+| 67 | solve.py:147 | `'XXXX' if words.endswith(…)` | killed | as row 61 | PK2 |
+| 68 | solve.py:381 | `_GEOMETRY = None` | killed | `TPF[167 …]`; the gap | PK1 |
+| 69 | solve.py:399 | Arc check `and` to `or` | equivalent | carried: row 16 | row 16 |
+| 70 | solve.py:421 | `flags.get(line, True)` | equivalent | carried: row 17 | row 17 |
+| 71 | solve.py:433 | `flags.get(centre, True)` | equivalent | carried: row 20 | row 20 |
+| 72 | solve.py:461 | `PLAN_CONSTANTS or callable(expect)` | killed | `TS::test_a_fixed_curves_own_equations_are_not_made_either` (the full form makes the curves' own equations) | PK2 |
+| 73 | solve.py:708 | the quick solve past the bound `probe=True` | equivalent | as row 47 (a backend just loaded: dof 0, the probe answers at once), and its flags are cleared on an ok solve (solve.py:710) | PP43 |
+| 74 | solve.py:720 | the standing collapse's `continue` to `break` | killed | `TK::test_a_settled_collapsed_piece_past_the_bound_leaves_the_pieces_after_it_judged` (`('degenerate', [])`) | PK2 |
+| 75 | solve.py:816 | `diagnosis_work() >= COUNT_LIMIT` (`pieces_past_bound`) | boundary | as row 45 | PP43 |
+| 76 | solve.py:847 | the value-only path's `turns = None` | killed | `TS::test_a_value_edit_of_a_circular_patterns_arc_places_its_copies_as_a_fresh_solve` (the copies' arcs not turned); closes the 56's open row 34 | PK2 |
+| 77 | solve.py:854 | `seconds = 1.0` | equivalent | carried: row 35 | row 35 |
+| 78 | solve.py:862 | `diagnosis_work() >= COUNT_LIMIT` (the value-only path) | boundary | as row 45 | PP43 |
+| 79 | solve.py:871 | the value-only quick solve `probe=True` | equivalent | carried: row 36 | row 36 |
+| 80 | solve.py:878 | `seconds = at.seconds` | equivalent | carried: row 37 | row 37 |
+| 81 | solve.py:883 | `seconds = quick.seconds` | equivalent | carried: row 39 | row 39 |
+| 82 | solve.py:893 | `elif solved:` | equivalent | carried: row 42 | row 42 |
+| 83 | backend.py:149 | `_diagnosis_s = 1.0` | equivalent | carried: row 43 | row 43 |
+| 84 | backend.py:1360 | `_moved_at_load = False` | equivalent | carried: row 46 | row 46 |
+| 85 | backend.py:1719 | `expect_constants`' owners split on "XX.XX" | equivalent | it changes only `_expected`, which puts a fixed curve's own equations off to the hold, and the hold makes them for every curve it does not hold (planegcs_backend.py:1813-1817), so the same equations are solved, made later (`TS::test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold` holds a pinned fixed B-spline to the full form) | PP43 |
+| 86 | backend.py:1751 | `plan_constants`' joint loop `break` | killed | `TS::test_the_joints_of_fixed_geometry_make_no_equation_whatever_their_place_in_the_list`; closes the 56's open row 47 | PK2 |
+| 87 | backend.py:1817 | `_entity_tags[entity_id] = None` (a deferred curve's tags) | equivalent | `_entity_tags` is read only by `_hold_entity` (planegcs_backend.py:1846), which after the hold runs only for an offset link's copies (1827), each named by its link so never expected (1724) nor in this branch | PP43 |
+| 88 | backend.py:1818 | `_deferred_own = None` | equivalent | the hold runs once (`_constants_held`, 1792), after every entity is loaded, and nothing reads or adds to `_deferred_own` after it (1730, 1813) | PP43 |
+| 89 | backend.py:1822 | `remove((refs[1], refs[1]))` | equivalent | carried: row 49 | row 49 |
+| 90 | backend.py:1896 | `worst_residual() < RESIDUAL_TOLERANCE` | boundary | carried: row 51 | row 51 |
+| 91 | backend.py:1905 | `atan2(y1 + y0, …)` | equivalent | carried: row 52 | row 52 |
+| 92 | backend.py:1912 | the helper left free in `finally` | equivalent | its equation is cleared in the same `finally` (1913), so the helper is an unknown with no equation: `direction_fixed`'s two diagnoses compare with each other, a later call's too, and the backend is read after `_copy_flags` only for its values (`write_back`), never diagnosed again; closes the 56's open row 53 | PP43 |
+| 93 | judgement.py:58, error | `(item, /also)` | cannot compile | SyntaxError at line 58 (pytest exit 4; `compile()` of the mutant, `.gate/pp43_compile.py`) | PP43 |
+| 94 | judgement.py:141, error | `reversed([/rows, …` | cannot compile | SyntaxError at line 141 | PP43 |
+| 95 | judgement.py:186, error | `{*params, "entities": …}` | cannot compile | SyntaxError at line 187 | PP43 |
+| 96 | judgement.py:209, error | `{*params, "constraints": …}` | cannot compile | SyntaxError at line 210 | PP43 |
+| 97 | judgement.py:214, error | `{*without, …}` | cannot compile | SyntaxError at line 215 | PP43 |
+| 98 | solve.py:350, error | `refs=[/seeds, …` | cannot compile | SyntaxError at line 350 (row 54's) | PP43 |
+| 99 | solve.py:351, error | `params={*pattern.params, …}` | cannot compile | SyntaxError at line 351 (row 55's) | PP43 |
+| 100 | judgement.py:199, timed out | `grown = named <= found` | killed by its timeout | the loop cannot end: whenever a pass names nothing new (an item nothing names, every check's case), `grown` stays True and `found` stays the same (decision 467 (b)) | PP43 |
+| 101 | solve.py:304, timed out | `x = None` (`find`) | killed | run alone with no limit: `TPF[169 a joined rectangle 2 x 2]` in 2.1 s (row 56's); the 600 s went on another of its 18 tests | PK1 |
+
+**The 56's five open rows** close in this run: :672 (now solve.py:721, `backend = None`) and :783 (now :889, `report = None`) were killed in it; :748 (row 76), backend :1717 (row 86) and :1871 (row 92) above.
+
+**Counts (the 101).** The 92 survivors (rows 1 to 92): killed 44, each by a test seen failing on the mutant itself (38 by session PP43's new tests or new checks, 6 by tests already there through the mapping gap: rows 3, 11, 28, 42, 43, 68); equivalent 40 (15 carried from the 56's table: rows 13, 55, 56, 69 to 71, 77, 79 to 84, 89, 91; 25 argued here, for the `hamilton` subagent's reading under 469 (c)); boundary 8 (3 carried: rows 57, 59, 90; 5 here: rows 45, 52, 54, 75, 78); 44 + 40 + 8 = 92. The 7 errors cannot compile (rows 93 to 99). The 2 timed out are killed (row 100 by its timeout, row 101 alone by a test). The whole run: 416 + 44 + 2 = 462 killed, 40 equivalent, 8 boundary, 7 cannot compile; 462 + 40 + 8 + 7 = 517, none open and none not run.
