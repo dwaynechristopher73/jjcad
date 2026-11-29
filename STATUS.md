@@ -710,7 +710,7 @@ Build session PP42 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | M33: the mutation step makes a mutant that joins a statement's lines | `7089f36` | quick: 3020 passed in 1488.67 s | 1139 (46211572889), attempt 1, green, 3744 passed in 687.67 s, ui skipped |
 | E14: the routine's review on `4cbf66c` and the round on its blocker's fix, S224, S225 | `31079a8` | full: 4602 passed in 1727.47 s; screen: 854 passed in 1110.34 s | 1140 (46214569746), attempt 1, green, 3748 passed in 866.4 s, ui skipped |
 | E14: p25c1 step 16's two expectations (S226 (2)) | `fa68d76` | quick: 3736 passed in 1455.25 s | 1141 (46226532712), attempt 1, green, 3748 passed in 907.88 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `219b165` | full on its tree before the commit (`.gate/records`, tree `b5c3e2a`): 4602 passed in 1731.04 s; quick on the closing tree: 13 passed in 13.73 s (session PP43's setup) | 1142 (46229980919), attempt 1, green, 4584 passed (headless 3748 in 722.96 s, ui 836: shard 1 277 in 816.19 s, shard 2 280 in 923.95 s, shard 3 279 in 883.48 s), read by session PP43 with `python tools/run_count.py 46229980919` |
 
 ## Next step
 

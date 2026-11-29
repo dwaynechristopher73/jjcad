@@ -1908,3 +1908,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-28 20:00 gate full: passed, 4597 passed in 1727.58 s, 29.1 min (run 20261128-200007063808-13228)
 - 2026-11-28 20:31 gate quick: passed, 3020 passed in 1488.67 s, 25.3 min (run 20261128-203100838370-8236)
 - 2026-11-28 20:31 method M33 (session PP42, 7089f36): Before: tools/mutate_lines.py showed each mutant's line as line N of the mutated file, which a mutant that joins a statement's lines (mutmut's mutant of a dict 
+- 2026-11-28 21:10 gate full: passed, 4602 passed in 1727.47 s, 29.1 min (run 20261128-211017734624-30320)
+- 2026-11-28 23:13 gate screen: passed, 854 passed in 1110.34 s, 18.8 min (run 20261128-231338293822-12296)
+- 2026-11-28 23:49 gate quick: passed, 3736 passed in 1455.25 s, 28.7 min (3.9 min of it the idle-input wait) (run 20261128-234954376907-7504)
+- 2026-11-29 00:37 gate full: passed, 4602 passed in 1731.04 s, 29.1 min (run 20261129-003737836005-2036)
+- 2026-11-29 01:16 gate quick: passed, 13 passed in 13.73 s, 0.3 min (run 20261129-011656116778-7236)
+- 2026-11-28 22:43 nightly 2026-11-28 (night 20261128-224049): property, the deep profile: 6 passed in 154.68s (0:02:34) (passed, 156.2 s); 0 defect(s)
+- 2026-11-28 22:50 nightly 2026-11-28 (night 20261128-224325): random order, seeds 189613 to 189812: 6 passed in 410.49s (0:06:50) (passed, 411.9 s); 0 defect(s)
+- 2026-11-29 01:17 start E14: continued in session PP43
