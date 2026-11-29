@@ -240,10 +240,15 @@ def test_proven_pieces_keep_the_latest_and_drop_the_oldest_unread():
         kept.put(i.to_bytes(2, "big"), proof)
         if i == 1:
             assert kept.get((0).to_bytes(2, "big")) is proof  # the first read again: kept as the latest
+    kept.trim()  # a solve trims once it has read and proven its pieces
     assert len(kept) == ProvenPieces.LIMIT
     assert kept.get((0).to_bytes(2, "big")) is proof
     assert kept.get((1).to_bytes(2, "big")) is None  # the oldest unread, dropped
     assert kept.get(ProvenPieces.LIMIT.to_bytes(2, "big")) is proof  # the one just proven
+    for i in range(1000, 1010):  # a solve of more pieces than the cap keeps every one it read or proved
+        kept.put(i.to_bytes(2, "big"), proof)
+    kept.trim(ProvenPieces.LIMIT + 10)
+    assert len(kept) == ProvenPieces.LIMIT + 10
 
 
 def test_a_piece_found_standing_by_a_value_edit_is_carried_without_its_colours_then_coloured_afresh():
@@ -329,3 +334,34 @@ def test_a_refused_edit_leaves_the_editors_report_the_sketchs_as_it_was(make_ses
     assert editor.sketch.to_params() == kept, f"{name} changed the sketch"
     assert editor.report is not None and (editor.report.status, editor.report.dof) == (expected.status, expected.dof), editor.report
     assert editor.label().startswith(editor.name)
+
+
+def test_an_edit_beside_an_import_and_a_hundred_other_pieces_loads_none_of_them(make_session, monkeypatch):
+    """The review's major 2 (S232): a DXF plate or a leather pattern arrives with every entity fixed and only meeting
+    ends joined, so each hole is a piece of its own; beside 100 of them an edit still loads none of the pieces it does not
+    touch. Fails first today: the cap of 64 proofs dropped, at the end of each solve, the first pieces it had read, so
+    every other solve of an edit loaded the import again."""
+    session = make_session()
+    ids = beside_import(session)
+    editor = session.active_sketch
+    s = editor.sketch
+    others = []
+    for i in range(100):
+        line = s.add_line((100.0 + 3.0 * i, 50.0), (101.0 + 3.0 * i, 50.0))
+        s.add_constraint("fix", [line.id])
+        others.append(line.id)
+    assert editor.commit("Edit sketch").ok
+    untouched = set(ids["import"]) | set(others)
+    loaded: list[int] = []
+    real_load = solve_module._load
+
+    def load(backend, sketch, entities, constraints, dimensions):
+        entities = list(entities)
+        mine = untouched.intersection(entities)
+        if mine:
+            loaded.append(len(mine))
+        return real_load(backend, sketch, entities, constraints, dimensions)
+
+    monkeypatch.setattr(solve_module, "_load", load)
+    assert _add(session, ids)
+    assert not loaded, f"the add loaded {len(loaded)} untouched pieces ({sum(loaded)} curves)"

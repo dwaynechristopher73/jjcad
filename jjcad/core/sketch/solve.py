@@ -271,7 +271,7 @@ class ProvenPieces:
     keyed, so a copy shares it and an undo finds the params it proved before. Before, an edit beside an 8,000-segment
     import loaded the import in each of its five solves (S223 (1), S227 (4); session PP44's root-cause step)."""
 
-    LIMIT = 64  # proofs kept, the latest used first; an import is one piece, a sketch a few hundred at most
+    LIMIT = 64  # proofs kept at the least, the latest used first; a solve keeps every piece it read (``trim``)
 
     def __init__(self) -> None:
         self._proofs: OrderedDict[bytes, _Proof] = OrderedDict()
@@ -285,7 +285,12 @@ class ProvenPieces:
     def put(self, key: bytes, proof: _Proof) -> None:
         self._proofs[key] = proof
         self._proofs.move_to_end(key)
-        while len(self._proofs) > self.LIMIT:
+
+    def trim(self, keep: int = 0) -> None:
+        """Past the cap the oldest go, never one of the ``keep`` latest: a solve's own pieces, each read (``get``) or
+        proven (``put``) in it, are the latest. Before, the cap of 64 dropped the first pieces a solve of a sketch of more
+        read, so beside 100 fixed holes every other solve loaded the import again (the review's major 2, S232)."""
+        while len(self._proofs) > max(self.LIMIT, keep):
             self._proofs.popitem(last=False)
 
     def __len__(self) -> int:
@@ -881,16 +886,18 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             _seat_again(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     if proven is not None:
-        _prove(proven, to_prove, probe)
+        _prove(proven, to_prove, probe, len(whole))
     return report
 
 
-def _prove(proven: ProvenPieces, read: list[tuple[bytes, SolveResult, bool]], probe: bool) -> None:
+def _prove(proven: ProvenPieces, read: list[tuple[bytes, SolveResult, bool]], probe: bool, pieces: int) -> None:
     """Each piece a solve found standing where every equation is met as loaded and read ok (item E14b): proven at the
-    params it stood at. Pieces share no equation (decision 104), so another piece's failure takes nothing from it."""
+    params it stood at. Pieces share no equation (decision 104), so another piece's failure takes nothing from it. The
+    proofs are then trimmed keeping twice the solve's pieces, so none it read or proved goes (and a read-back's few more)."""
     for key, result, uncounted in read:
         if result.status == "ok" and not result.unmet:
             proven.put(key, _proof_of(result, probe, uncounted))
+    proven.trim(2 * pieces)
 
 
 def _standing(backend: SketchSolverBackend) -> SolveResult:
@@ -1044,5 +1051,5 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport, proven: Prov
             measure_driven(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     if proven is not None:
-        _prove(proven, read, probe=False)
+        _prove(proven, read, False, len(whole))
     return report
