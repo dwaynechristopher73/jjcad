@@ -1,17 +1,17 @@
-# Hand-off note: build session PP41 (Phase 2.5: E14, decision 481 built, stopped on a Hamilton FAIL), 2026-11-28
+# Hand-off note: build session PP42 (Phase 2.5: E14, Mr. Hamilton's rows fixed and reviewed, the routine run to the mutation ledger), 2026-11-28
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 482 and S1 to S219 of `docs/status/phase-2-5-decisions.md` in force; M1 to M32. Decisions 473 to 482 recorded verbatim; Q28 answered by decision 481.
+- Branch `phase-2-5`; decisions 1 to 514 and S1 to S226 of `docs/status/phase-2-5-decisions.md` in force; M1 to M33. Decisions 483 to 514 recorded verbatim; Q28's sentence as decision 507 words it.
 - The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it: route B as the header named it. No summary of the context.
-- E14 (S216 to S219): decision 481 built test first, the review's two rounds fixed test first; the `hamilton` subagent's check of `33ec74a` FAIL (row 1: the status bar's offered fix, `run_fix`, bypasses the window's check); E14 stopped at `33ec74a`, in progress.
+- E14 (S220 to S226): decision 514's row 1 fixed and reviewed (1 major, fixed), rows 2 to 10 taken test first; the routine's review on the final code (1 blocker, 3 majors) and its round on the blocker's fix (1 major) fixed test first; the final code `31079a8`: full gate, `gate.py screen`, property, random order, the figures, p25c1 steps 7 and 16 by real input, all PASS; the mutation run of every mutant: 517, 416 killed, 92 survived, 2 timed out, 7 errors. E14 in progress at its survivors; no `hamilton` check this session.
 ## Items left
-- 3 items, in `docs/progress/items.json`'s order: E14 (B, in progress: the planner chat's decision on the FAIL, then row 1's fix and its routine on the final code, S219 (5)); E15 (F); E16 (B) in the close-out.
+- 3 items, in `docs/progress/items.json`'s order: E14 (B, in progress: the 92 survivors into the ledger, then the `hamilton` subagent on the final code and the pass only on no FAIL, S226 (3)); E15 (F); E16 (B) in the close-out.
 ## Open points for Dwayne
-- For the planner chat: the `hamilton` subagent's FAIL on E14 (its check of `33ec74a`, row 1 in four parts, S219 (1)): never planned past without your recorded decision (invariant 11, decision 474).
-- For the planner chat also: S219 (2)'s FLAGs to keep or drop (rows 2 to 6: the at-once judgement's warning, the window-only core lines before the mutation run, a p25c1 step for decision 481, the look's figure, Fix in the worker).
-- For E14's builder, once decided: row 1's fix test first with a review round, the FLAGs kept, then the routine on the final code (full gate, reviewer, `hamilton`, the mutation run of every mutant, property, the figures, `gate.py screen`, p25c1 step 7) and the pass only on no FAIL.
+- For E14's builder: the 92 survivors on `31079a8` (`.gate/review/E14-mutants-31079a8.md`: 25 editor, 19 judgement, 10 relocate, 28 solve, 10 backend), each into `docs/status/phase-2-5-e14-ledger.md` as a killing test or a one-line equivalent, the equivalents read by the `hamilton` subagent (decision 469 (b), (c)); the 2 timed out and 7 errors read; then `hamilton` on the final code and the pass on no FAIL.
+- For E14's builder also: step 16's four NEW-VIEW pictures (read PASS, S226 (2)) promoted from a whole p25c1 run, not a lone `--steps` run.
+- For the planner chat: a new constraint beside an 8,000-segment import takes 9.1 s on the window's thread, on `0dc9ef8` and now alike (S223 (1)): JJ CAD's own code, decision 372's class of cost, options in the report; and the mutation step's 83 minutes on E14's 1,209 lines (decision 341).
 - Carried for the planner chat: the sweep's `set_point` (S213 (6)); `fits()` and `seat_dragged` (P100). For Dwayne: the worktree record at `b1910ec` (S204).
 ## Minors decided
-- The review's notes: round 1's eight (four taken as changes, held by tests in round 2; four answered), round 2's six (one taken, five answered), each a line in S217 (2), (3) and S218 (2); S219 (3)'s lows left to the builder.
+- The reviewer's notes: on `534638d` five (one taken, four answered, S222 (1)); on `4cbf66c` six (two taken, four answered, S224 (5)); on the blocker's fix three (answered, S225 (2)).
 ## Method changes
-- None this session.
+- M33: the mutation step makes a mutant that joins a statement's lines (`7089f36`).
