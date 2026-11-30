@@ -60,8 +60,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import item_check  # noqa: E402  (decision 535, item M-R13: the pass reads the item-check record)
 
 REPO = Path(__file__).resolve().parents[1]
-_HAMILTON_FAIL = re.compile(r"^\W*FAIL\b", re.IGNORECASE)
-_SETTLED = re.compile(r"\bfixed in [0-9a-f]{7,40}\b|\bdecision \d+\b", re.IGNORECASE)
+# Decision 535 for --sequential: a FAIL anywhere in Mr. Hamilton's verdict ("Overall: FAIL", "1 FAIL, 2 FLAG"), but
+# "no FAIL", "0 FAIL" or "not FAIL", holds the pass unless the verdict says "fixed in <sha>" or "decided by decision N".
+_HAMILTON_FAIL = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bnot )\bFAIL\b")
+_SETTLED = re.compile(r"\bfixed in [0-9a-f]{7,40}\b|\bdecided by decision \d+\b", re.IGNORECASE)
 ITEMS = Path("docs") / "progress" / "items.json"
 LOG = Path("docs") / "progress" / "log.md"
 QUEUE = Path("docs") / "decisions" / "queue.md"
@@ -380,10 +382,13 @@ def checked(repo: Path, item_id: str, sequential: tuple[str, str] | None) -> str
     reviewer, hamilton = (" ".join(v.split()) for v in sequential)
     if not reviewer or not hamilton:
         raise ItemsError(f"{item_id}'s --sequential names the reviewer's verdict and then Mr. Hamilton's, both")
-    if _HAMILTON_FAIL.match(hamilton) and not _SETTLED.search(hamilton):
+    held = item_check.hold_sentence(item_id, item_check.load(repo, item_id))  # an earlier item-check's open FAIL still holds
+    if held:
+        raise ItemsError(held)
+    if _HAMILTON_FAIL.search(hamilton) and not _SETTLED.search(hamilton):
         raise ItemsError(
-            f"{item_id} holds Mr. Hamilton's FAIL neither fixed nor decided ({hamilton[:120]}): fix it and name 'fixed in <sha>', or name the "
-            "planner chat's decision, or stop the item for it (invariant 11)"
+            f"{item_id} holds Mr. Hamilton's FAIL neither fixed nor decided ({hamilton[:120]}): fix it and name 'fixed in <sha>', or name "
+            "'decided by decision <N>' for the planner chat's decision, or stop the item for it (invariant 11)"
         )
     return f"sequential: the reviewer {reviewer}; hamilton {hamilton}"
 

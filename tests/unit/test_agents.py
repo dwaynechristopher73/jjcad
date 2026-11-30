@@ -97,6 +97,17 @@ def test_no_agent_but_the_checkers_holds_a_tool_that_edits_or_runs():
             assert not beyond, f"{path.name} holds {sorted(beyond)}: a subagent reads, and the session edits, commits and pushes (decision 142)"
 
 
+def test_every_agent_with_a_shell_is_held_by_the_checker_guard():
+    """M-R13's review note: an agent file with a shell is one of tools/hooks/checker_guard.py's CHECKERS, so its shell is
+    held to reads whatever an agent() call gives it (decisions 433, 435 and 535)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("checker_guard_for_agents", ROOT / "tools" / "hooks" / "checker_guard.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    assert set(CHECKER_SHELLS) <= guard.CHECKERS, f"{sorted(set(CHECKER_SHELLS) - guard.CHECKERS)} hold a shell the checker guard does not hold"
+
+
 def test_claude_mds_subagents_rule_names_each_agent():
     rules = [line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Subagents")]
     assert len(rules) == 1, "CLAUDE.md has one Subagents rule"

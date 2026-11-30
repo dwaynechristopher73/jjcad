@@ -12,27 +12,32 @@ export const meta = {
 //        efforts: {reviewer, hamilton, verifier}}. The merge is tools/item_check.py's, from this run's record (decision 535):
 // the labels below are what it reads ("verify <lens> <index>" ties a verifier to its finding).
 const MAX_VERIFIERS = 3 // decision 428's guardrail 2: the script caps its own agent count (2 lenses + 3 verifiers)
-const SEVERITIES = ['FAIL', 'FLAG', 'PASS', 'blocker', 'major', 'minor', 'note', 'not checked']
+// each lens its own words: the reviewer's blockers, majors and notes; Mr. Hamilton's FAIL, FLAG and PASS (decision 535:
+// a verifier may drop a Hamilton FLAG or a reviewer blocker or major, never a Hamilton FAIL)
+const REVIEWER_SEVERITIES = ['blocker', 'major', 'minor', 'note', 'not checked']
+const HAMILTON_SEVERITIES = ['FAIL', 'FLAG', 'PASS', 'note', 'not checked']
 const RANK = { FAIL: 0, blocker: 1, major: 2, FLAG: 3 }
-const LENS = {
-  type: 'object',
-  properties: {
-    overall: { type: 'string', enum: ['PASS', 'FLAG', 'FAIL'] },
-    findings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          severity: { type: 'string', enum: SEVERITIES },
-          finding: { type: 'string' },
-          evidence: { type: 'string' },
-          fix: { type: 'string' },
+function lensSchema(severities) {
+  return {
+    type: 'object',
+    properties: {
+      overall: { type: 'string', enum: ['PASS', 'FLAG', 'FAIL'] },
+      findings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            severity: { type: 'string', enum: severities },
+            finding: { type: 'string' },
+            evidence: { type: 'string' },
+            fix: { type: 'string' },
+          },
+          required: ['severity', 'finding', 'evidence'],
         },
-        required: ['severity', 'finding', 'evidence'],
       },
     },
-  },
-  required: ['overall', 'findings'],
+    required: ['overall', 'findings'],
+  }
 }
 const VERDICT = {
   type: 'object',
@@ -46,8 +51,10 @@ if (!args || !args.item || !args.reviewer || !args.hamilton || !args.verify || !
 
 phase('Lenses')
 const [reviewer, hamilton] = await parallel([
-  () => agent(args.reviewer, { label: `reviewer ${args.item}`, phase: 'Lenses', agentType: 'reviewer', schema: LENS, effort: args.efforts.reviewer }),
-  () => agent(args.hamilton, { label: `hamilton ${args.item}`, phase: 'Lenses', agentType: 'hamilton', schema: LENS, effort: args.efforts.hamilton }),
+  () =>
+    agent(args.reviewer, { label: `reviewer ${args.item}`, phase: 'Lenses', agentType: 'reviewer', schema: lensSchema(REVIEWER_SEVERITIES), effort: args.efforts.reviewer }),
+  () =>
+    agent(args.hamilton, { label: `hamilton ${args.item}`, phase: 'Lenses', agentType: 'hamilton', schema: lensSchema(HAMILTON_SEVERITIES), effort: args.efforts.hamilton }),
 ])
 // a barrier: the cap takes the most severe findings across both lenses
 const asked = []

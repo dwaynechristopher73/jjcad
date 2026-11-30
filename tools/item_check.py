@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +44,10 @@ MAX_VERIFIERS = 3
 MAX_AGENTS = len(LENSES) + MAX_VERIFIERS  # decision 428's guardrail 2: the script caps its own agent count
 ORDER = ("FAIL", "blocker", "major", "FLAG", "minor", "note", "not checked", "PASS")
 VERIFIED = ("FAIL", "blocker", "major", "FLAG")
+# Decision 535: a verifier may drop a Hamilton FLAG, never a FAIL; a Hamilton row past FLAG (a stray blocker or major)
+# is held as a FAIL is. The reviewer's file runs at xhigh; hamilton and the verifiers at the session's effort.
+HAMILTON_HOLDS = ("FAIL", "blocker", "major")
+FILE_EFFORT = {"reviewer": "xhigh"}
 CHECK_DIR = Path(".gate") / "review"
 PROJECTS = Path.home() / ".claude" / "projects"
 _VERIFY_LABEL = re.compile(r"^verify (?P<lens>reviewer|hamilton) (?P<index>\d+)\b")
@@ -83,19 +88,25 @@ def tokens_of(transcript: Path) -> dict[str, int]:
 
 
 def read_run(run_dir: Path) -> list[dict]:
-    """Each agent the run started, in order: its label, phase, type, model, effort as recorded, result and tokens."""
-    agents: dict[str, dict] = {}
+    """Each agent call the run made, in order: its label, phase, type, model, effort as recorded, result and tokens. A call
+    is keyed by the journal's ``key``, so a resumed run that starts a call again counts it once, its last start kept."""
+    calls: dict[str, dict] = {}
     try:
         lines = (run_dir / "journal.jsonl").read_text(encoding="utf-8").splitlines()
     except OSError as exc:
         raise CheckError(f"{run_dir / 'journal.jsonl'} cannot be read ({exc})") from None
-    for line in lines:
-        event = json.loads(line)
+    for number, line in enumerate(lines, 1):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            raise CheckError(f"{run_dir / 'journal.jsonl'} cannot be read: its line {number} is not whole") from None
         agent_id = event.get("agentId")
+        key = event.get("key") or agent_id
         if event.get("type") == "started" and agent_id:
-            agents[agent_id] = {"id": agent_id, "label": event.get("label", ""), "phase": event.get("phase", ""), "result": None}
-        elif event.get("type") == "result" and agent_id in agents:
-            agents[agent_id]["result"] = event.get("result")
+            calls[key] = {"id": agent_id, "label": event.get("label", ""), "phase": event.get("phase", ""), "result": None}
+        elif event.get("type") == "result" and key in calls and calls[key]["id"] == agent_id:
+            calls[key]["result"] = event.get("result")
+    agents = {call["id"]: call for call in calls.values()}
     for agent_id, agent in agents.items():
         try:
             meta = json.loads((run_dir / f"agent-{agent_id}.meta.json").read_text(encoding="utf-8"))
@@ -127,9 +138,11 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
     if unknown:
         raise CheckError(f"every agent item-check starts is typed reviewer, hamilton or verifier (decision 535): {', '.join(unknown)} is not")
     unshown = [a["label"] for a in agents if not a.get("effort")]
-    if unshown and session_effort != "xhigh":
+    below = [f"{a['label']} at {a['effort']}" for a in agents if a.get("effort") and a["effort"] != FILE_EFFORT.get(a.get("type"), session_effort)]
+    if (unshown or below) and session_effort != "xhigh":
+        why = f"does not show the effort of {', '.join(unshown)}" if unshown else f"shows {', '.join(below)}, not its file's effort"
         raise CheckError(
-            f"the run record does not show the effort of {', '.join(unshown)}, so item-check stands only in a session at effort xhigh, "
+            f"the run record {why}, so item-check stands only in a session at effort xhigh, "
             f"and this session is at {session_effort}: keep the sequential trial (decision 535)"
         )
     lenses: dict[str, dict] = {}
@@ -148,6 +161,8 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
             "overall": overall.get("overall") if isinstance(overall, dict) else None,
             "tokens": (agent or {}).get("tokens"),
         }
+        if lens == "hamilton" and lenses[lens]["overall"] == "FAIL" and not any(str(f.get("severity")) in HAMILTON_HOLDS for f in findings):
+            findings = [*findings, {"severity": "FAIL", "finding": "Mr. Hamilton's overall verdict is FAIL with no FAIL row", "evidence": "the lens's overall"}]
         for index, finding in enumerate(findings):
             rows.append(
                 {
@@ -180,8 +195,8 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
             "tokens": agent.get("tokens"),
         }
         if verdict == "dropped":
-            if row["lens"] == "hamilton" and row["severity"] == "FAIL":
-                row["disproof"] = row["verifier"]["reason"]  # a verifier never drops a Hamilton FAIL (decision 535)
+            if row["lens"] == "hamilton" and row["severity"] in HAMILTON_HOLDS:
+                row["disproof"] = row["verifier"]["reason"]  # a verifier drops a Hamilton FLAG alone, never a FAIL (decision 535)
             else:
                 row["dropped"] = True
     rows.sort(key=lambda r: (ORDER.index(r["severity"]) if r["severity"] in ORDER else len(ORDER), LENSES.index(r["lens"]), r["index"]))
@@ -213,7 +228,9 @@ def table(check: dict) -> list[str]:
     for r in check["rows"]:
         v = r["verifier"]
         out.append(
-            f"| {r['row']} | {r['lens']} | {r['severity']} | {' '.join(r['finding'].split())[:160]} | {v['verdict'] if v else '-'} | {'yes' if r['dropped'] else 'no'} |"
+            f"| {r['row']} | {r['lens']} | {r['severity']}{' (carried from ' + r['carried_from'] + ')' if r.get('carried_from') else ''} | "
+            f"{' '.join(r['finding'].split())[:160]} | {v['verdict'] + ' (' + str(v['model']) + ' at ' + str(v['effort']) + ')' if v else '-'} | "
+            f"{'yes' if r['dropped'] else 'no'} |"
         )
         if r.get("disproof"):
             out.append(f"|   | | | the verifier's disproof (the FAIL stands, decision 535): {' '.join(r['disproof'].split())[:300]} | | |")
@@ -228,6 +245,23 @@ def write(repo: Path, check: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(check, indent=1), encoding="utf-8")
     return path
+
+
+def open_holds(record: dict | None) -> list[dict]:
+    """The record's Hamilton rows a pass cannot go past: a FAIL (or a row past FLAG) neither fixed nor decided."""
+    return [r for r in (record or {}).get("rows", []) if r.get("lens") == "hamilton" and r.get("severity") in HAMILTON_HOLDS and not r.get("resolution")]
+
+
+def record_run(repo: Path, record: dict) -> dict:
+    """Write a run's record, carrying forward every open Hamilton FAIL of the item's earlier record: decision 323's
+    further round runs on the fix alone and cannot see it, and only a fix or a decision ends it (decision 535)."""
+    carried = [{**row, "carried_from": row.get("carried_from") or earlier.get("run")} for earlier in [load(repo, record["item"]) or {}] for row in open_holds(earlier)]
+    if carried:
+        record["rows"] = [*carried, *record["rows"]]
+        for number, row in enumerate(record["rows"], 1):
+            row["row"] = number
+    write(repo, record)
+    return record
 
 
 def load(repo: Path, item_id: str) -> dict | None:
@@ -265,13 +299,17 @@ def check(repo: Path, item_id: str) -> str | None:
             return (
                 f"{item_id}'s {lens} lens was {state}: a lens that returns nothing is never PASS, and the item does not pass on it (decision 428's guardrail 4)"
             )
-    for row in record.get("rows", []):
-        if row.get("lens") == "hamilton" and row.get("severity") == "FAIL" and not row.get("resolution"):
-            return (
-                f"{item_id} holds Mr. Hamilton's FAIL (row {row.get('row')}: {' '.join(str(row.get('finding', '')).split())[:120]}) neither fixed "
-                "nor decided: fix it root cause first and test first, then item_check.py resolve --fixed, or stop the item for the planner "
-                "chat's decision (invariant 11)"
-            )
+    return hold_sentence(item_id, record)
+
+
+def hold_sentence(item_id: str, record: dict | None) -> str | None:
+    """The refusal for a record's open Hamilton FAIL, or None; read by the sequential trial too (decision 535)."""
+    for row in open_holds(record):
+        return (
+            f"{item_id} holds Mr. Hamilton's FAIL (row {row.get('row')}: {' '.join(str(row.get('finding', '')).split())[:120]}) neither fixed "
+            "nor decided: fix it root cause first and test first, then item_check.py resolve --fixed, or stop the item for the planner "
+            "chat's decision (invariant 11)"
+        )
     return None
 
 
@@ -295,8 +333,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "record":
             record = merge(args.item, read_run(find_run(args.run, args.projects)), args.run, args.session_effort)
-            print(f"written: {write(repo, record).relative_to(repo).as_posix()}")
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True)
+            record["head"] = head.stdout.strip() if head.returncode == 0 else None  # the commit the lenses read
+            record_run(repo, record)
+            print(f"written: {check_path(repo, args.item).relative_to(repo).as_posix()}")
         elif args.command == "resolve":
+            if args.fixed and subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{args.fixed}^{{commit}}"], cwd=repo, capture_output=True).returncode:
+                raise CheckError(f"{args.fixed} is not a commit here: --fixed names the fix's commit")
             record = resolve(repo, args.item, args.row, args.fixed, args.decided)
         else:
             record = load(repo, args.item)

@@ -35,17 +35,18 @@ def lens(overall: str, *findings: dict) -> dict:
     return {"overall": overall, "findings": list(findings)}
 
 
-def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | None = "xhigh") -> Path:
-    """A run record: one (type, label, result) per agent, in the journal's order."""
-    run = tmp_path / "projects" / "proj" / "sess" / "subagents" / "workflows" / "wf_test-1"
+def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | None = "xhigh", run_id: str = "wf_test-1", efforts=None) -> Path:
+    """A run record: one (type, label, result) per agent, in the journal's order; ``efforts`` a recorded effort by label."""
+    run = tmp_path / "projects" / "proj" / "sess" / "subagents" / "workflows" / run_id
     run.mkdir(parents=True)
     lines = [{"type": "launched"}]
     for n, (kind, label, result) in enumerate(agents):
         agent_id = f"a{n:03d}"
-        lines.append({"type": "started", "agentId": agent_id, "label": label, "phase": "Verify" if kind == "verifier" else "Lenses"})
+        lines.append({"type": "started", "key": f"v2:{label}", "agentId": agent_id, "label": label, "phase": "Verify" if kind == "verifier" else "Lenses"})
         if result is not None:
-            lines.append({"type": "result", "agentId": agent_id, "result": result})
-        meta = {"agentType": kind, "model": "claude-opus-5-5", **({"effort": effort} if effort else {})}
+            lines.append({"type": "result", "key": f"v2:{label}", "agentId": agent_id, "result": result})
+        recorded_effort = (efforts or {}).get(label, effort)
+        meta = {"agentType": kind, "model": "claude-opus-5-5", **({"effort": recorded_effort} if recorded_effort else {})}
         (run / f"agent-{agent_id}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
         usage = {"message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 5}}}
         (run / f"agent-{agent_id}.jsonl").write_text(json.dumps(usage) + "\n", encoding="utf-8")
@@ -53,8 +54,8 @@ def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | N
     return run
 
 
-def recorded(tmp_path: Path, agents, session_effort: str = "xhigh", effort: str | None = "xhigh") -> dict:
-    run = a_run(tmp_path, agents, effort)
+def recorded(tmp_path: Path, agents, session_effort: str = "xhigh", effort: str | None = "xhigh", efforts=None) -> dict:
+    run = a_run(tmp_path, agents, effort, efforts=efforts)
     found = item_check.find_run("wf_test-1", tmp_path / "projects")
     assert found == run
     record = item_check.merge("T1", item_check.read_run(found), "wf_test-1", session_effort)
@@ -148,3 +149,79 @@ def test_a_pass_names_its_check_the_record_or_the_sequential_trials_two_verdicts
     with pytest.raises(items.ItemsError, match="FAIL neither fixed nor decided"):
         items.cmd_pass(repo, "T1", ["1111111"], "PASS", None, sequential=("PASS", "FAIL: the refusal loads the sketch"))
     assert items.checked(repo, "T1", ("PASS", "FAIL fixed in abcdef1")).startswith("sequential: the reviewer PASS; hamilton FAIL fixed in")
+
+
+# The reviewer's round 1 on M-R13 (S238): a blocker and majors 2, 3, 4 and 6, each test seen failing first.
+LENSES_PASS = [("reviewer", "reviewer T1", lens("PASS")), ("hamilton", "hamilton T1", lens("PASS"))]
+
+
+def test_a_later_record_carries_an_open_hamilton_fail_forward_until_it_is_resolved(tmp_path):
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    first = item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r1", [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FAIL", FAIL))], run_id="wf_1")), "wf_1", "xhigh")
+    item_check.record_run(repo, first)
+    second = item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r2", LENSES_PASS, run_id="wf_2")), "wf_2", "xhigh")
+    kept = item_check.record_run(repo, second)  # decision 323's further round, on the fix alone, sees no FAIL
+    carried = [r for r in kept["rows"] if r.get("carried_from") == "wf_1"]
+    assert [(r["lens"], r["severity"]) for r in carried] == [("hamilton", "FAIL")], kept["rows"]
+    assert "Mr. Hamilton's FAIL" in item_check.check(repo, "T1")
+    item_check.resolve(repo, "T1", carried[0]["row"], decided="decision 999")
+    third = item_check.record_run(repo, item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r3", LENSES_PASS, run_id="wf_3")), "wf_3", "xhigh"))
+    assert item_check.check(repo, "T1") is None and not [r for r in third["rows"] if r.get("carried_from")]
+
+
+def test_the_sequential_trial_still_refuses_an_open_hamilton_fail_in_the_record(tmp_path):
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    recorded(repo, [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FAIL", FAIL))])
+    with pytest.raises(items.ItemsError, match="Mr. Hamilton's FAIL"):
+        items.checked(repo, "T1", ("PASS", "FLAG"))
+
+
+def test_a_hamilton_overall_fail_or_a_hamilton_row_past_flag_is_never_dropped(tmp_path):
+    record = recorded(tmp_path, [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FAIL"))])
+    assert [(r["lens"], r["severity"]) for r in record["rows"]] == [("hamilton", "FAIL")], record["rows"]
+    assert "Mr. Hamilton's FAIL" in item_check.check(tmp_path, "T1")
+    stray = {**FAIL, "severity": "blocker"}
+    record = recorded(
+        tmp_path / "b",
+        [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FLAG", stray)), ("verifier", "verify hamilton 0", {"verdict": "dropped", "reason": "x"})],
+    )
+    assert record["rows"][0]["dropped"] is False and record["rows"][0]["disproof"] == "x"
+    assert "Mr. Hamilton's" in item_check.check(tmp_path / "b", "T1")
+    workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
+    assert "const HAMILTON_SEVERITIES = ['FAIL', 'FLAG', 'PASS', 'note', 'not checked']" in workflow
+    assert "schema: lensSchema(HAMILTON_SEVERITIES)" in workflow
+
+
+@pytest.mark.parametrize("verdict", ["Overall: FAIL", "1 FAIL, 2 FLAG", "FAIL: below Fusion (decision 290)", "FLAG; FAIL on row 2"])
+def test_a_sequential_fail_anywhere_is_refused_unless_it_says_fixed_in_or_decided_by(tmp_path, verdict):
+    with pytest.raises(items.ItemsError, match="FAIL neither fixed nor decided"):
+        items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict))
+
+
+@pytest.mark.parametrize("verdict", ["FLAG, no FAIL", "PASS, 0 FAIL", "FAIL fixed in abcdef1", "FAIL decided by decision 541"])
+def test_a_sequential_verdict_with_no_open_fail_goes_through(tmp_path, verdict):
+    assert items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict)).startswith("sequential:")
+
+
+def test_the_workflow_caps_its_verifiers_before_they_start():
+    workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
+    assert "const picked = asked.slice(0, MAX_VERIFIERS)" in workflow and "picked.map((q) =>" in workflow
+
+
+def test_a_recorded_effort_below_the_lens_files_needs_a_session_at_xhigh(tmp_path):
+    with pytest.raises(item_check.CheckError, match="keep the sequential trial"):
+        recorded(tmp_path, LENSES_PASS, session_effort="high", effort="high")  # the reviewer's file says xhigh
+    ok = recorded(tmp_path / "b", LENSES_PASS, session_effort="high", effort="high", efforts={"reviewer T1": "xhigh"})
+    assert ok["lenses"]["reviewer"]["effort"] == "xhigh" and ok["lenses"]["hamilton"]["effort"] == "high"
+
+
+def test_a_restarted_agent_of_a_resumed_run_counts_once_and_a_cut_journal_line_is_a_sentence(tmp_path):
+    run = a_run(tmp_path, LENSES_PASS)
+    journal = run / "journal.jsonl"
+    restarted = {"type": "started", "key": "v2:hamilton T1", "agentId": "a009", "label": "hamilton T1", "phase": "Lenses"}
+    (run / "agent-a009.meta.json").write_text(json.dumps({"agentType": "hamilton", "model": "claude-opus-5-5", "effort": "xhigh"}), encoding="utf-8")
+    journal.write_text(journal.read_text(encoding="utf-8") + json.dumps(restarted) + "\n" + json.dumps({"type": "result", "key": "v2:hamilton T1", "agentId": "a009", "result": lens("PASS")}) + "\n", encoding="utf-8")
+    assert [a["label"] for a in item_check.read_run(run)] == ["reviewer T1", "hamilton T1"]
+    journal.write_text(journal.read_text(encoding="utf-8") + '{"type": "res', encoding="utf-8")
+    with pytest.raises(item_check.CheckError, match="cannot be read"):
+        item_check.read_run(run)
