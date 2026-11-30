@@ -768,6 +768,97 @@ Amended 2026-11-27 (decisions 444 and 445): a probe that did not finish never sh
 
 **Depends on.** E14.
 
+Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes moved: the whole-sketch passes and the value set beside the import to E14c; `relocate.settle`'s failed held solve past the bound to E14d; Change Parameters to E14e.
+
+### M-R13. item-check: the item's lenses in parallel, verified (route B)
+
+**ITEM M-R13:** `item-check` runs the `reviewer` and `hamilton` lenses in parallel as typed agents, sends each FAIL, FLAG, blocker or major to a typed read-only verifier (at most 3), merges one table by script, and `items.py pass` refuses an item whose check is missing, has a lens not checked, or holds a Hamilton FAIL not fixed or decided.
+
+**Behaviour.** Decisions 535 and 537 bind word for word (in `docs/status/phase-2-5-decisions.md`), with decision 427 (a) and (b) and decision 428's guardrails 2, 4 and 5. In short: the merge is the script's, not an agent's; "a verifier never drops a FAIL from the `hamilton` lens"; every agent started is typed, with a file that binds read-only tools and a type `checker_guard.py` holds (a new `verifier` file joins `CHECKERS` with a test seen failing first and an M-entry naming decisions 433 and 435); the merged table and each lens's state go to `.gate/review/<id>-check.json`; `--sequential` names the sequential trial's two verdicts instead; the item routine calls `item-check` in place of the reviewer then the `hamilton` subagent; decision 323's further round on a blocker's fix is an `item-check` run on the fix; the effort each lens and verifier ran at is shown, and where `agent()` cannot set it, `item-check` runs only in a session whose own effort is xhigh. M-R13 also adds decision 537's line as the first line of `docs/prompt-template.md`: "Dwayne: I opt in to the Workflow tool in this session for item-check and fault-hunt.", with a test that a made prompt opens with it and a `tools/lint_prompt.py` check. Decision 537's line is each made prompt's first line and the `[From:` header its second: `tools/lint_prompt.py` (its header rows and `body_digest`, which then leaves out the first two lines), `tools/make_prompt.py`'s digest and `tools/session_start.py`'s `header()` read the header there, each held by a test seen failing first, with an M-entry; a made prompt whose first line is not decision 537's line fails lint. Each item's swarm usage is in the report (decision 428's guardrail 5). Without the opt-in, the item routine runs the sequential trial and the report says so; nobody waits for Dwayne.
+
+**Source.** Decisions 427, 428, 432 (c), 433, 435, 474, 525 (a), 535, 537, 541 (g); S228 (3), S229; `hamilton-log-2026-11-29.md` section 8 (K5 to K9). Not a Fusion behaviour.
+
+**Tests.**
+- On E14b's final code, a stubbed `hamilton` lens returning one FAIL and a stubbed verifier disproving it: the FAIL stands and `items.py pass`, on a scratch copy of the records holding a test item in progress, refuses (E14b has passed earlier in this session). Seen failing with the drop allowed. `cmd_pass`'s refusal seen failing with it stubbed out.
+- A lens stubbed to return nothing reads "not checked" and the pass is refused. Seen failing with the check stubbed out.
+- The agent cap holds; a verifier's Write and its `python tools/gate.py quick` are both refused, as in S229 (3).
+- A made prompt opens with decision 537's line and its header on line 2; `lint_prompt.py` fails a prompt without the line; `session_start.py` reads the header on line 2.
+
+**Hands-on.** None (no window change).
+
+**Depends on.** Decision 432 (b)'s dry run (S229).
+
+### M-R14. fault-hunt: three investigators on one fault (route B)
+
+**ITEM M-R14:** When a fault survives one root-cause pass, `fault-hunt` runs three typed read-only investigators, on Fable 5.2 where the agent file can name it, each owning one named cause and returning 15 lines or fewer; a fault that survives it stops the session at that item's last commit for a Hamilton helper's root cause.
+
+**Behaviour.** Decisions 535 and 540 (a) bind word for word, with decision 427 (c) and decision 336. The session decides and fixes, test first. The investigators run as a new `investigator` agent file (model `claude-fable-5-2`, read-only tools as `hamilton`'s file has them), added to `checker_guard.py`'s `CHECKERS` as decision 535 sets for `verifier`, with a test seen failing first and an M-entry naming decisions 433, 435 and 540; the run record names `claude-fable-5-2` for each investigator, read by a test. Where the run record names another model, decision 540 (b) applies (decision 541 (f)).
+
+**Source.** Decisions 336, 427 (c), 433, 435, 529, 535, 540, 541 (f); the swarm doc's S1-b; `hamilton-log-2026-11-29.md` section 8 (K10). Not a Fusion behaviour.
+
+**Tests.**
+- The trial on run 1152's fault: "The investigators read the code only at `ac9d6bb` (`git show ac9d6bb:<path>`) and the failed log saved under `.gate/` beforehand. `docs/status`, `docs/progress` and history after `ac9d6bb` are off their list. The trial passes when the merged verdict names the cause on record and fails otherwise. If the reading cannot be fenced, the report says the trial shows the mechanics (three investigators, 15 lines, the cap) and not the diagnosis."
+- An investigator returning nothing reads "not checked". Seen failing with the check stubbed out.
+- An investigator's Write is refused.
+
+**Hands-on.** None.
+
+**Depends on.** M-R13.
+
+### E14d. Moves and scales past the bound off the window's thread (route B)
+
+**ITEM E14d:** A Move of any type (Translate, Point to Point, Point to Position, Free Move, Rotate) or a Scale never solves or diagnoses a piece past `COUNT_LIMIT` on the window's thread: held pieces under the bound solve alone at once, and a relocation whose held pieces include one past it runs whole in the `sketch.judge` worker with the bar and Cancel.
+
+**Behaviour.** Decisions 534 and 541 (d) bind word for word. Root cause first: the relocate path is profiled under decision 539's 10-minute cap (PP45's one timing, 17,852,334.7 ms, no profile, `.gate/pp45-relocate.log`, is where it starts; the "before" figure is the capped run's lower bound, "more than 600 s", with the profile of the part that ran, decision 541 (d)). The root cause also finds why the failed held solve past the bound takes about five hours at 2,000 segments, and bounds it where our own code is the cause (the solver's own share reported with options, decision 372's practice). The worker's own time for that relocation, the faster of two under decision 539's 40-minute limit (past it, a lower bound with the profile of the part that ran), is in the report. A worker time past that limit comes back to the planner chat with its profile, and the item does not pass until the planner chat has read it (a bar that runs for hours is below Fusion, decision 290). Where no piece holding the selection is past the bound, `settle`, `fits()` and `seat_dragged` solve only the pieces holding it; where one is, the operation, its held selection and its rounds of dropped constraints run in the worker with the bar's words and Cancel as decisions 481 and 524 (c) set them; the answer in the same words as within the bound; Cancel leaves the sketch as it was. The interactive drag's per-move solve is E14c's. U143's question gains decision 534's words; the wait is labelled a departure on U143. P100's rows 2 and 3 and the relocation part of decision 523's row 1 close with this item.
+
+**Source.** Decisions 481, 523, 524 (c), 534, 539, 541; S215 (2), S230 (5) (c), S234; P100. Not a Fusion behaviour beyond U143: a hold of the window below Fusion's (decision 290).
+
+**Tests.**
+- Beside a free outline past the bound, one case each: a translate held short (`fits()` and `seat_dragged`), a Rotate whose dropped rounds reach the outline, and a Scale, each counted with no solve or diagnosis of the outline on the calling thread. Fails first today.
+- A Move whose held pieces include the outline is judged in the worker and named as within the bound; Cancel leaves the sketch unchanged.
+- The window answers input while the relocation is judged (rendered pixels, real input, invariant 4).
+- The figures before (the lower bound) and after, each the faster of two, the worker's own time beside the 8,000-segment import included, in the report; a figure past 1 s on the window's thread comes back with its profile; a worker time past decision 539's limit comes back to the planner chat with its profile, and the item does not pass until the planner chat has read it.
+
+**Hands-on.** A `p25c1` step for the Move's bar and Cancel, its views read.
+
+**Depends on.** E14b.
+
+### E14c. Edits and drags beside a large import, piece by piece (route F)
+
+**ITEM E14c:** Every edit, dimension value set and drag beside a large import costs the window's thread no more than the pieces it touches and the whole-sketch checks that guard it (decision 52's read-back and each piece's content key), the transaction's change record proved equal to the whole form's.
+
+**Behaviour.** Decisions 533 and 541 (c) bind word for word. Each whole-sketch pass S230 (5) (a) names (the region split, the reach check, `Sketch.from_params` beyond the safety net's one read-back, the edges' names, `_split`, `find_loops`) is made for the touched pieces only, or its figure (the faster of two) and its profile come back to the planner chat; the safety net's read-back and `_proof_key` stay whole, each timed and reported, neither counted as a pass; `state.entity_keys` is made for the touched pieces only where the equality test holds. A drag solves only the dragged piece (its first move 7.2 s and its end loading a free import once, S230 (5) (b), S231 (3); a drag with its end 9,401.7 ms, PP45); `_seat_again`'s whole-sketch load after an offset copy moved goes (S232 (4) (c)); a dimension's value set beside the import, inside (2,447.6 ms) and outside the sketch (2,613.4 ms), is in scope. The value set's own whole-sketch passes (the flip guard's sides' `signature`, twice 0.45 s, and the editor's reload on the history event, 0.42 s; S234 (6) (c)) join S230 (5) (a)'s list: each is made for the touched pieces only, or its figure and its profile come back. Root cause first.
+
+**Source.** Decisions 52, 481, 515, 533, 539, 541; S230 (5) (a) and (b), S231 (3), S232 (4) (c), S234; Nielsen Norman Group, "Response Times: The 3 Important Limits" (0.1 s, 1 s). Not a Fusion behaviour: a hold of the window below Fusion's (decision 290).
+
+**Tests.**
+- The named passes counted per call, for each of the add, a delete, Toggle Driving, a Fix, a dimension's value set, a drag's first move and its end beside the 8,000-segment import, fixed and free. Fails first today.
+- The transaction's `Changed` (added, removed, modified) and the untouched pieces' edge names and region keys equal those of the whole form, kept as the full form to check against as `PLACE_COPIES = False` keeps the pattern's, for each of the four edits, a dimension's value set inside and outside the sketch, and a drag's end; seen failing with one untouched member's change left out of the cure.
+- An offset copy's move beside the import loads no other piece.
+- The figures before and after, each the faster of two, beside the 8,000-segment import and on the small sketch alone, in the report; an edit past 1 s or a drag's move past 0.1 s on the window's thread comes back with its profile, and the item may pass with it once it and its profile are in the report.
+
+**Hands-on.** None: a cost item, held by its counted passes and its figures.
+
+**Depends on.** E14b, E14d.
+
+### E14e. Change Parameters past the bound off the window's thread (route F)
+
+**ITEM E14e:** A Change Parameters or any parameter command whose new value a sketch's piece past `COUNT_LIMIT` cannot meet never solves or diagnoses that piece on the window's thread; its refusal is in the regeneration's own words, and Cancel leaves the value and the design as they were.
+
+**Behaviour.** Decision 541 (b) binds word for word. Root cause first; S234 (2)'s way through is judged first: the window's look before `parameters.set` finds each sketch whose dimension values would change in a piece past the bound, the worker solves those pieces (`judgement.judge`, kind "value"), and the answer is given to that sketch feature for the one regeneration that follows, which reads a given piece's result in place of solving it; a given result is used only by the regeneration it was made for and only while the piece's content key matches. A user parameter moving dimensions in several sketches is covered. U143's question gains "and Change Parameters"; the wait is labelled a departure on U143.
+
+**Source.** Decisions 481, 524 (c), 534, 539, 540, 541; S234 (2), S236 (1). Not a Fusion behaviour beyond U143 (decision 290).
+
+**Tests.**
+- Change Parameters on a dimension's row, a value a 2,000-segment piece cannot meet: no solve or diagnosis of that piece on the calling thread (counted); the refusal in the regeneration's own words; the window answers input while it is judged (rendered pixels, real input, invariant 4); Cancel leaves the value and the design unchanged. Fails first today.
+- A user parameter moving two sketches' dimensions, one piece past the bound.
+- A regeneration with no given result, or with one whose content key no longer matches, solves as today. Seen failing with the key check stubbed out. Where S234 (2)'s way is taken; if the root cause shows another way, its own test that a regeneration the judged command did not prompt solves as today, seen failing first, with the way's reason in an S-entry.
+- The figures before (PP45's 249,702.0 ms) and after, each the faster of two, in the report; a figure past 1 s on the window's thread comes back with its profile.
+
+**Hands-on.** A `p25c1` step for Change Parameters' bar and Cancel, its views read.
+
+**Depends on.** E14b, E14c.
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.

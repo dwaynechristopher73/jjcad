@@ -4956,6 +4956,46 @@
    "blocked_by": null
   },
   {
+   "id": "M-R13",
+   "chunk": "phase-2-5",
+   "title": "item-check: the item's lenses in parallel, verified",
+   "spec": "docs/specs/phase-2-5.md#m-r13",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R14",
+   "chunk": "phase-2-5",
+   "title": "fault-hunt: three investigators on one fault",
+   "spec": "docs/specs/phase-2-5.md#m-r14",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "E14d",
+   "chunk": "phase-2-5",
+   "title": "Moves and scales past the bound off the window's thread",
+   "spec": "docs/specs/phase-2-5.md#e14d",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "E14c",
+   "chunk": "phase-2-5",
+   "title": "Edits and drags beside a large import, piece by piece",
+   "spec": "docs/specs/phase-2-5.md#e14c",
+   "status": "todo",
+   "route": "F"
+  },
+  {
+   "id": "E14e",
+   "chunk": "phase-2-5",
+   "title": "Change Parameters past the bound off the window's thread",
+   "spec": "docs/specs/phase-2-5.md#e14e",
+   "status": "todo",
+   "route": "F"
+  },
+  {
    "id": "E15",
    "chunk": "phase-2-5",
    "title": "Import hardening",
