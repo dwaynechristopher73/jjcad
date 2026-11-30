@@ -1,17 +1,17 @@
-# Hand-off note: build session PP44 (Phase 2.5: decisions 516 to 524; 432 (b) and 433 (a)'s dry run passed; E14b in progress), 2026-11-29
+# Hand-off note: build session PP45 (Phase 2.5: E14b in progress, one decision from its pass), 2026-11-30
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 524 and S1 to S232 of `docs/status/phase-2-5-decisions.md` in force; M1 to M33. The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it: route B. No summary of the context.
-- Decisions 432 (b) and 433 (a)'s dry run passed (S229): a typed `agent()` binds its file's `tools` and `model`; the checker guard refuses the `hamilton` agent's write and gate inside a workflow.
-- E14b in progress (S230 to S232): the cure (`579a73b`), H3 (`7609850`), the mutation ledger (`ac9d6bb`), major 2's fix (`38d2859`); the reviewer's round 1: 1 blocker and majors 3 to 6 open.
+- Branch `phase-2-5`; decisions 1 to 524 and S1 to S236 of `docs/status/phase-2-5-decisions.md` in force; M1 to M33. The session ran on Fable 5.2 (`claude-fable-5-2`) at effort high as `get_session` read it: Dwayne's own choice in place of route B (S233). No summary of the context.
+- E14b in progress (S234 to S236): the reviewer's round 1 worked through (`85e0c86`: the value box outside a sketch checked in the worker, 244446.8 ms to 327.8 ms on the window's thread; a fault of `7609850` in the flip guard's start fixed; majors 3 to 6), the mutation ledger (`05b990e`), the reviewer's round 2 PASS (`ab1f7a1`), the `hamilton` subagent's check FLAG with no FAIL, rows 3 and 4 fixed (`d4e5b0a`).
+- Not recorded as passed: Change Parameters still holds the window's thread 249702.0 ms on the same value; the planner chat decides that route before E14b is called whole (S236 (1)).
 ## Items left
-- E14b (B, in progress); E15 (F); E16 (B) in the close-out; `item-check` and `fault-hunt` (decision 432 (c)) once a planner file writes them.
+- E14b (B, in progress, waiting on the planner chat's decision); E15 (F); E16 (B) in the close-out; `item-check` and `fault-hunt` (decision 432 (c)) once a planner file writes them.
 ## Open points for Dwayne
-- For the next session: E14b's blocker 1 first (the value box outside a sketch and Change Parameters still solve a failed piece past the bound on the window's thread), its fix reviewed once more; then majors 3 to 6 and S232 (4)'s notes (e), (g), (h), (j), (k).
-- For the planner chat: S230 (5): the add, Toggle Driving and a Fix beside the 8,000-segment import at 2.26 to 2.45 s (whole-sketch passes, profile in S230); a drag's first move 7.2 s and its end loading a free import once (S231 (3)); settle's failed quick solve past the bound on the calling thread; `_seat_again`'s whole-sketch load (S232 (4) (c)).
-- For the planner chat: decision 432 (c)'s `item-check` and `fault-hunt` method items need their SPEC sections and `items.json` entries (S229 (5)).
-- Carried: the sweep's `set_point` (S213 (6)); `fits()` and `seat_dragged` (P100). For Dwayne: the worktree record at `b1910ec` (S204); 7 p2c6b step 29 hands-on candidates pending in `golden_pending/handson` since 2026-11-24 (not this session's).
+- For the planner chat, before any E14b pass: Change Parameters (`parameters.set`, the regeneration's own solve) at 249702.0 ms for a value a 2,000-segment piece cannot meet: accepted as it stands, an item of its own, or cured inside E14b (S234 (2), S236 (1)).
+- For the next session, on that decision: accepted or an item of its own: the full gate, `p25c1` steps 7 and 16 by real input and `items.py pass E14b` on the tree as it then is; cured inside E14b: test first, then the item routine again from its full gate.
+- For the planner chat: `relocate.settle`'s failed held solve past the bound, one timing of 17852334.7 ms, a hang of the window (S234 (6) (b)); the figures past 2 s beside the 8,000-segment import (S234 (6) (c), S236 (2)); S236 (6), S230 (5), S232 (4) (c), S229 (5).
+- For Dwayne: the session's model was his choice (S233). The worktree record at `b1910ec` (S204); 7 p2c6b step 29 and 2 `p25c1` step 7 hands-on candidates pending. Carried: `set_point` (S213 (6)); `fits()` and `seat_dragged` (P100).
 ## Minors decided
-- The reviewer's notes S232 (4): (a), (b) taken as they are; (c) for the planner chat; (d) S231's `:1002` reason corrected; (l) done in `ac9d6bb`; (e) to (k) the next session's with blocker 1 and its majors.
+- The reviewer's round 2 notes (S235 (4)): 1, 2, 4 and 7 taken with tests; 3 taken as a guard; 5 and 8 corrected in words; 6 answered (no second relocate timing or profile: five hours a run). Mr. Hamilton's rows 1 to 5 in S236.
 ## Method changes
 - None this session.
