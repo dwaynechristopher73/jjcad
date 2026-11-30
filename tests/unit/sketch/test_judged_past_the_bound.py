@@ -1039,3 +1039,35 @@ def test_an_offset_distances_new_value_reaches_its_solve_as_a_changing_value(mon
     s = editor.sketch
     assert xs_ys(s) == ([-8.0, 48.0], [-8.0, 28.0]) and the_link(s).params["distance"] == pytest.approx(8.0)
     assert {line: (s.entities[line].start, s.entities[line].end) for line in SOURCE} == source
+
+
+def test_a_cleaned_offsets_new_distance_past_the_bound_is_taken_with_its_link_distance_as_within_it(monkeypatch):
+    """Session PP45's ledger of the mutation step (``editor.py:94`` to ``:96``, ``judgement.py:122``): the answer's
+    offset link distances are taken with its geometry. A cleaned offset (the dumbbell's, eight copies of twelve
+    sources, not one copy a source) is seated by a shift along its normals from the distance its link holds, so with
+    the solved copies taken and the link's distance left at the old one the next solve shifted them a second time.
+    The new distance past the bound leaves every curve where the same edit leaves it within the bound, the sources
+    where they were."""
+    from tests.golden.sketch.offset_shapes import dumbbell
+    from tests.unit.sketch.test_constraints import make
+    from tests.unit.sketch.test_offset import the_link
+
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch import offset as off
+
+    results = []
+    for limit in (OUT_OF_REACH, 1):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+        s = Sketch()
+        ids = dumbbell(s)
+        editor, _session = make(s)
+        assert editor.offset(ids[0], 1.5, -1), editor.message
+        assert not off.one_to_one(the_link(editor.sketch))
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        (dimension,) = editor.sketch.dimensions.values()
+        assert editor.set_dimension_expression(dimension.id, "1.2"), editor.message
+        now = editor.sketch
+        results.append(({e.id: {role: tuple(round(v, 6) for v in p) for role, p in e.points().items()} for e in now.entities.values()}, the_link(now).params["distance"]))
+    (within, within_distance), (past, past_distance) = results
+    assert past_distance == pytest.approx(1.2) and within_distance == pytest.approx(1.2)
+    assert past == within, {e: (past[e], within[e]) for e in past if past[e] != within.get(e)}

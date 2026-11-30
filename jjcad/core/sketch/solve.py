@@ -933,21 +933,16 @@ def counted_report(fields: dict) -> SolveReport:
     return out
 
 
-def piece_past_bound(sketch: Sketch, item_id: str) -> list[str] | None:
-    """The entities of the piece that holds the constraint or dimension ``item_id`` when that piece's diagnosis would
-    pass ``COUNT_LIMIT``, read as the full path's gate reads it (``_solve``: the setting dimensions applied, the offsets
-    seated, a placed pattern's copies left out); else None. There a change is solved without a diagnosis and its
-    freedoms are not counted, so a new constraint, a new dimension or Toggle Driving is judged by that piece's own count
-    (item E14, decision 481; ``core.sketch.judgement``). Loading the piece realises its Tangents, so one whose touching
-    ends a move parted raises the solver's error here, as the solve would."""
-    return pieces_past_bound(sketch, (item_id,))
-
-
-def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str], seated: bool = True) -> list[str] | None:
-    """The entities of every piece that holds one of ``item_ids`` (constraints or dimensions) and is past the bound, as
-    ``piece_past_bound`` reads one; None when none is. The sketch is made ready and split once and each such piece
-    loaded once, however many of the items it holds (Fix on several items: the review's blocker on ``4cbf66c``, one load
-    for each Fix before). With ``seated`` False (a dimension's new value, item E14b) nothing of the sketch is made ready
+def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str], seated: bool) -> list[str] | None:
+    """The entities of every piece that holds one of ``item_ids`` (constraints or dimensions) and whose diagnosis would
+    pass ``COUNT_LIMIT``; None when none does. With ``seated`` it is read as the full path's gate reads it (``_solve``:
+    the setting dimensions applied, the offsets seated, a placed pattern's copies left out). There a change is solved
+    without a diagnosis and its freedoms are not counted, so a new constraint, a new dimension or Toggle Driving is
+    judged by that piece's own count (item E14, decision 481; ``core.sketch.judgement``). Loading a piece realises its
+    Tangents, so one whose touching ends a move parted raises the solver's error here, as the solve would. The sketch is
+    made ready and split once and each such piece loaded once, however many of the items it holds (Fix on several
+    items: the review's blocker on ``4cbf66c``, one load for each Fix before). With ``seated`` False (a dimension's new
+    value, item E14b; the caller says which, there is no default) nothing of the sketch is made ready
     or moved: a diagnosis's work is its piece's unknowns and equations, the same wherever its geometry stands, and the
     solve that follows must find the geometry as the old value left it, since that is how it reads what is changing and
     which sides to keep (item E10; the review's note (g), S232: seated first, an offset distance's edit reached its solve

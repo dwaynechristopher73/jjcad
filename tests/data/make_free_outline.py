@@ -16,7 +16,7 @@ from jjcad.core.fileformat import save
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry
 from jjcad.core.sketch import Sketch
-from jjcad.core.sketch.solve import piece_past_bound
+from jjcad.core.sketch.solve import pieces_past_bound
 from jjcad.plugins.sketch.feature import SketchFeature
 
 OUT = Path(__file__).with_name("free_outline.jjcad")
@@ -50,7 +50,7 @@ def main() -> None:
     manager.load("jjcad.plugins.sketch", "builtin")
     trial, line = sketch_of()
     constraint = trial.add_constraint("horizontal", [line])
-    assert piece_past_bound(trial, constraint.id) is not None, "the outline is not past the bound: a new constraint on it would be judged at once"
+    assert pieces_past_bound(trial, (constraint.id,), seated=True) is not None, "the outline is not past the bound: a new constraint on it would be judged at once"
     document = build()
     document.regenerate()
     save(document, OUT)
