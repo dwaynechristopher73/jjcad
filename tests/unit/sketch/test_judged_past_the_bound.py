@@ -1046,8 +1046,8 @@ def test_a_cleaned_offsets_new_distance_past_the_bound_is_taken_with_its_link_di
     offset link distances are taken with its geometry. A cleaned offset (the dumbbell's, eight copies of twelve
     sources, not one copy a source) is seated by a shift along its normals from the distance its link holds, so with
     the solved copies taken and the link's distance left at the old one the next solve shifted them a second time.
-    The new distance past the bound leaves every curve where the same edit leaves it within the bound, the sources
-    where they were."""
+    The new distance past the bound leaves every curve, source and copy, where the same edit leaves it within the
+    bound."""
     from tests.golden.sketch.offset_shapes import dumbbell
     from tests.unit.sketch.test_constraints import make
     from tests.unit.sketch.test_offset import the_link
@@ -1071,3 +1071,38 @@ def test_a_cleaned_offsets_new_distance_past_the_bound_is_taken_with_its_link_di
     (within, within_distance), (past, past_distance) = results
     assert past_distance == pytest.approx(1.2) and within_distance == pytest.approx(1.2)
     assert past == within, {e: (past[e], within[e]) for e in past if past[e] != within.get(e)}
+
+
+@pytest.mark.parametrize("source, copy, radius", [("C1", "C2", 3.0), ("A1", "A2", 5.0)])
+def test_an_offset_distance_that_collapses_the_copy_is_refused_past_the_bound_in_the_words_within_it(monkeypatch, source, copy, radius):
+    """The reviewer's round 2, note 1: since a value's look seats nothing, an offset distance that would collapse its
+    copy (a circle of radius 3, an arc of radius 5, offset 1 inward, the distance set to 5) is no longer refused before
+    any trial past the bound: its piece's own solve names the collapse, in the words used within the bound, and
+    nothing changes. Seen failing with the collapse left out of the judge's answer."""
+    from jjcad.core.sketch import Sketch, judgement
+    from tests.unit.sketch.test_constraints import make
+
+    judged: list[str] = []
+    real = judgement.judge
+    monkeypatch.setattr(judgement, "judge", lambda params, report=None: judged.append(str(params["item"])) or real(params, report))
+    answers = []
+    for limit in (OUT_OF_REACH, 1):
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+        s = Sketch()
+        if source == "C1":
+            s.add_circle((0.0, 0.0), radius)
+        else:
+            s.add_arc((0.0, 0.0), radius, 0.0, 1.0)
+        editor, session = make(s)
+        assert editor.offset(source, 1.0, -1, "one"), editor.message
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+        (dimension,) = editor.sketch.dimensions.values()
+        before, pushed = editor.feature.params, len(session.pushed)
+        judged.clear()
+        done = editor.set_dimension_expression(dimension.id, "5")
+        kept = editor.feature.params == before and len(session.pushed) == pushed and editor.sketch.dimensions[dimension.id].value == 1.0
+        answers.append((done, str(editor.message), kept, editor.sketch.entities[copy].radius, bool(judged)))
+    within, past = answers
+    assert within[4] is False and past[4] is True, (within[4], past[4])
+    assert past[0] is False and "cannot be 5: The solution would collapse" in past[1] and "to nothing" in past[1] and past[2], past
+    assert past[:4] == within[:4], (past, within)

@@ -952,8 +952,9 @@ def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str], seated: bool) -> 
         apply_setting_dimensions(sketch)
         seat(sketch)
     if any(isinstance(e, (Circle, Arc)) and e.radius <= 0 for e in sketch.entities.values()):
-        # an offset distance that collapses a copy: the solve names the collapse before it loads anything, past the
-        # bound as within it; the solver cannot load the curve to judge it
+        # a seat that leaves a curve with no radius cannot be loaded, so no trial is made of it and the solve names the
+        # collapse. A dimension's new value seats nothing here (``seated`` False): an offset distance that would
+        # collapse its copy past the bound is named by its piece's own solve, in the worker, in the same words
         return None
     placing = _placing(sketch)
     found: list[str] = []

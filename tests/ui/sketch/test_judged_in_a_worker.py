@@ -709,6 +709,14 @@ def enter_value(qtbot, window, canvas, centre: QPoint, text: str) -> None:
     settle(qtbot, canvas)
 
 
+def editors_listening(session) -> list:
+    """The sketch editors still subscribed to the session's events: one made for a single edit of a finished sketch
+    (the value box's own, the one ``run_judged`` lends the command) is left when that edit ends, so none listens then."""
+    from jjcad.core.sketch.editor import SketchEditor
+
+    return [c.__self__ for c in session._listeners if isinstance(getattr(c, "__self__", None), SketchEditor)]
+
+
 def shown_outside(qtbot, window, canvas, session, monkeypatch, past: bool = True):
     """``dimensioned``, then the sketch finished, its Browser Show Dimensions on and the view from the top, zoomed out, so
     the dimension's text is drawn outside the sketch: the editor that was open, the dimension's id, the sketch's feature
@@ -764,6 +772,7 @@ def test_a_value_typed_outside_the_sketch_past_the_bound_is_checked_in_a_worker(
     settle(qtbot, canvas, 3)
     assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
     assert session.mode == "" and session.sketch_on_loan is None and not session.held
+    assert not editors_listening(session), "the editor made for the edit still listens to the session after its answer was taken"
     assert session.undo.labels()[0][-1] == f"Set {made} ({name})", session.undo.labels()[0][-3:]
     line = session.document.sketches[name].sketch.entities["L2"]
     assert line.length == pytest.approx(40.0, abs=1e-6)
@@ -854,6 +863,7 @@ def test_a_design_replaced_while_a_value_outside_the_sketch_is_checked_ends_the_
     assert job.state == "cancelled", job.state
     assert full_status(window) == f"{made} was not changed: the design changed while it was checked.", full_status(window)
     assert session.sketch_on_loan is None
+    assert not editors_listening(session), "the editor made for the edit still listens to the session after its check ended"
     assert session.execute("sketch.create", {"plane": "XY"}).ok
 
 
@@ -900,3 +910,29 @@ def test_a_value_typed_outside_the_sketch_below_the_bound_is_set_at_once_on_the_
     assert feature.params["dimensions"][0]["value"] == pytest.approx(40.0), full_status(window)
     assert made_editors == [ed.name], f"Enter made {len(made_editors)} editors for the finished sketch"
     assert session.sketch_on_loan is None and session.mode == ""
+    assert not editors_listening(session), "the editor made for the edit still listens to the session after the set"
+
+
+def test_a_check_that_cannot_start_says_so_and_holds_nothing(window, canvas, session, qtbot, monkeypatch):
+    """The reviewer's round 2, note 4: a check whose job could not start (the worker's process refused) left the window
+    waiting on a check that did not exist: every later add was refused in an empty held sentence. Horizontal picked past
+    the bound with the job's start failing: the bar says in one sentence that nothing was added and why, nothing is
+    held, and the next add is checked as ever. Fails first today: the failure escaped the click and the check stayed."""
+    ed = opened(qtbot, window, canvas, session, monkeypatch)
+    params = ed.sketch.to_params()
+
+    def refused(kind, params=None, **_options):
+        raise OSError("no worker could be started")
+
+    monkeypatch.setattr(session.jobs, "start", refused)
+    horizontal_on_l1(qtbot, window, canvas, session)
+    settle(qtbot, canvas)
+    said = full_status(window)
+    assert said in ("Horizontal was not added: its check could not start. no worker could be started", "Vertical was not added: its check could not start. no worker could be started"), said
+    assert not session.held and ctl.controller(session).judging is None and ed.sketch.to_params() == params
+    job = held_job(monkeypatch, session)
+    click(qtbot, canvas, at(canvas, session, -35.0, -29.0))  # the tool still runs: L1 picked again
+    assert job.kind == "sketch.judge" and full_status(window).startswith("Checking "), (job.kind, full_status(window))
+    job.cancel()
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    key(qtbot, window, Qt.Key.Key_Escape)

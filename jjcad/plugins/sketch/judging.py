@@ -114,8 +114,16 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
             session.sketch_on_loan = None
             editor.leave()
         return True
-    ctl.judging = Check(session, ctl, editor, trial, go, lent=lent, undone=undone)
-    ctl.judging.start()
+    check = Check(session, ctl, editor, trial, go, lent=lent, undone=undone)
+    try:
+        check.start()
+    except Exception as exc:  # noqa: BLE001 - the job could not start: nothing is checked, so nothing may stay held
+        # said in one sentence, what was made for the add taken back; before, the failure escaped the click and the
+        # window waited on a check that did not exist (the reviewer's round 2, note 4)
+        session.held = ""
+        check.not_done(f"{trial.undone}: its check could not start. {exc}")
+        return False
+    ctl.judging = check
     return False
 
 
@@ -192,11 +200,13 @@ class Check:
         one it was asked on (before the words, which an undo would clear), a lent editor is left, and the bar says why."""
         from jjcad.plugins.sketch.controller import _status
 
-        if self.undone is not None and self.session.document is self.document:
-            self.undone()
-        if self.lent:
-            self.editor.leave()
-        _status(self.session, words)
+        try:
+            if self.undone is not None and self.session.document is self.document:
+                self.undone()
+        finally:  # whatever the take-back does, the lent editor is left and the bar says why nothing changed
+            if self.lent:
+                self.editor.leave()
+            _status(self.session, words)
 
     def poll(self) -> None:
         left = self.left()
