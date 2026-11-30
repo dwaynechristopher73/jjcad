@@ -5017,6 +5017,37 @@
    "chunk": "phase-2-5",
    "title": "fault-hunt: three investigators on one fault",
    "spec": "docs/specs/phase-2-5.md#m-r14",
+   "status": "passed",
+   "route": "B",
+   "sessions": [
+    "PP46"
+   ],
+   "started": "2026-11-30",
+   "blocked_by": null,
+   "commits": [
+    "01fdf84",
+    "42fd540",
+    "0bb3f8c",
+    "cc2a11f"
+   ],
+   "gate": {
+    "tree": "520d909e96ecc9b8ba33ca8842d35b81d5358e56",
+    "full": {
+     "count": 4732,
+     "seconds": 1751.09,
+     "head": "cc2a11f",
+     "date": "2026-11-30T17:11:59"
+    }
+   },
+   "reviewer": "One round on af1ac3d..42fd540: 0 blockers, 1 major (a run off Fable 5.2 still named a cause), fixed test first in 0bb3f8c; 9 notes, 7 taken, 2 corrected in words (S242). The hamilton subagent on af1ac3d..0bb3f8c: FLAG, no FAIL; rows 1 to 3 taken test first in cc2a11f (an investigator runs no tests; each run keeps its own record; the second halves seen failing), notes 5 and 6 taken, 4 and 7 answered (S243). The trial on run 1152's fault (wf_67731a7b-fb1, S241): three typed investigators, each on claude-fable-5-2 in its meta.json and all 132 model fields of the transcripts, 15 lines each; the merged verdict did not name the cause on record (cause 2 disproved, causes 1 and 3 not settled); the fence held by words alone, so the trial shows the mechanics and not the diagnosis. Full gate on cc2a11f's tree 4732 passed in 1751.09 s.",
+   "check": "sequential: the reviewer One round: 0 blockers, 1 major fixed in 0bb3f8c, notes decided (S242); hamilton FLAG, no FAIL: rows 1 to 3 fixed in cc2a11f, notes decided (S243)",
+   "passed": "2026-11-30"
+  },
+  {
+   "id": "E14d",
+   "chunk": "phase-2-5",
+   "title": "Moves and scales past the bound off the window's thread",
+   "spec": "docs/specs/phase-2-5.md#e14d",
    "status": "in-progress",
    "route": "B",
    "sessions": [
@@ -5024,14 +5055,6 @@
    ],
    "started": "2026-11-30",
    "blocked_by": null
-  },
-  {
-   "id": "E14d",
-   "chunk": "phase-2-5",
-   "title": "Moves and scales past the bound off the window's thread",
-   "spec": "docs/specs/phase-2-5.md#e14d",
-   "status": "todo",
-   "route": "B"
   },
   {
    "id": "E14c",

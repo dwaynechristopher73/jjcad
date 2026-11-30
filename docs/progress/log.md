@@ -1973,3 +1973,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-30 15:44 start M-R14: started in session PP46
 - 2026-11-30 15:48 gate quick: passed, 200 passed in 74.63 s, 1.7 min (run 20261130-154826386942-32872)
 - 2026-11-30 15:49 method M37 (session PP46, 01fdf84): Before: tools/hooks/checker_guard.py held three checkers read-only (hamilton, the reviewer and item-check's verifier), and a fault that survived one root-cause 
+- 2026-11-30 15:53 gate quick: passed, 13 passed in 14.67 s, 0.3 min (run 20261130-155307685818-14252)
+- 2026-11-30 16:22 gate full: passed, 4725 passed in 1746.81 s, 29.4 min (run 20261130-162252970165-8684)
+- 2026-11-30 16:32 gate quick: passed, 53 passed in 36.82 s, 1.2 min (run 20261130-163238556821-2336)
+- 2026-11-30 16:42 gate quick: passed, 146 passed in 36.61 s, 1.1 min (run 20261130-164214844086-2932)
+- 2026-11-30 17:11 gate full: passed, 4732 passed in 1751.09 s, 29.5 min (run 20261130-171159289869-18768)
+- 2026-11-30 17:12 pass M-R14: 01fdf84, 42fd540, 0bb3f8c, cc2a11f; full 4732 passed in 1751.09 s at cc2a11f; reviewer: One round on af1ac3d..42fd540: 0 blockers, 1 major (a run off Fable 5.2 still named a cause), fixed test first in 0bb3f8c; 9 notes, 7 taken, 2 corrected in words (S242). The hamilton subagent on af1ac3d..0bb3f8c: FLAG, no FAIL; rows 1 to 3 taken test first in cc2a11f (an investigator runs no tests; each run keeps its own record; the second halves seen failing), notes 5 and 6 taken, 4 and 7 answered (S243). The trial on run 1152's fault (wf_67731a7b-fb1, S241): three typed investigators, each on claude-fable-5-2 in its meta.json and all 132 model fields of the transcripts, 15 lines each; the merged verdict did not name the cause on record (cause 2 disproved, causes 1 and 3 not settled); the fence held by words alone, so the trial shows the mechanics and not the diagnosis. Full gate on cc2a11f's tree 4732 passed in 1751.09 s.
+- 2026-11-30 17:12 start E14d: started in session PP46
