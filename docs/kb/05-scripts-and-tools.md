@@ -52,6 +52,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/push_gate.py` | 305 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
+| `tools/hooks/time_limit_guard.py` | 87 | PreToolUse hook (``Bash\|PowerShell``): a background Python run goes through ``tools/time_limit.py`` (decision 539). |
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
 | `tools/items.py` | 647 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1227 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
@@ -105,6 +106,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/uia_names.py` | 312 | Spike T3a (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``): what pywinauto 0.6.9's UI Automation backend shows of JJ CAD's Qt controls, read only, while the real app is driven by p2c5's own steps with pyautogui under the input guard (KB B10). |
 | `tools/static_checks.py` | 226 | The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ruff, import-linter's layers contract and pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do. Since Phase 2.5 item E18 import-linter holds a second contract, the kernel boundary (OCP is imported only under ``jjcad/kernel``, decision 234); "the contract" below is both, and ``tests/unit/test_kernel_boundary.py`` counts what import-linter cannot. |
 | `tools/stream.py` | 301 | The side streams (chunk 6 item B11, ``docs/streams.md``): one more Claude Code session in its own worktree. |
+| `tools/time_limit.py` | 211 | Run one command under a hard time limit, with a sampled profile of the part that ran (decision 539). |
 | `tools/ui_durations.py` | 106 | The timings file of the hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289). |
 | `tools/upstream_digest.py` | 413 | The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I. |
 | `tools/usage_report.py` | 311 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |

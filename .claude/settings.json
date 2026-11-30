@@ -47,6 +47,13 @@
             "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/commit_guard.py"],
             "timeout": 30,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/time_limit_guard.py"],
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       },
