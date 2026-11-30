@@ -19,10 +19,12 @@ EXPECTED = {
     "reviewer": ("opus", "xhigh", ("Read", "Grep", "Glob", "PowerShell")),
     # decision 425 (a): the file as the role doc's section 5 writes it, with no effort line (it runs at its caller's)
     "hamilton": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
+    # decision 535 (item M-R13): item-check's verifier, read-only as hamilton's file, at its caller's effort
+    "verifier": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
 }
 READ_ONLY = {"Read", "Grep", "Glob", "WebSearch", "WebFetch"}
 # The shells a checker holds, each held to read-only commands by a guard hook (decisions 425 (a), 433 (b), 435 (a)).
-CHECKER_SHELLS = {"reviewer": ({"PowerShell"}, "reviewer_guard.py"), "hamilton": ({"Bash"}, None)}
+CHECKER_SHELLS = {"reviewer": ({"PowerShell"}, "reviewer_guard.py"), "hamilton": ({"Bash"}, None), "verifier": ({"Bash"}, None)}
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -98,7 +100,7 @@ def test_no_agent_but_the_checkers_holds_a_tool_that_edits_or_runs():
 def test_claude_mds_subagents_rule_names_each_agent():
     rules = [line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Subagents")]
     assert len(rules) == 1, "CLAUDE.md has one Subagents rule"
-    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer", "`hamilton`"):
+    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer", "`hamilton`", "`verifier`"):
         assert name in rules[0], f"CLAUDE.md's Subagents rule does not name {name}, so a session cannot tell which work goes to it"
     for name, (model, effort, _) in EXPECTED.items():
         at = f"at {effort}" if effort else "at the session's effort"

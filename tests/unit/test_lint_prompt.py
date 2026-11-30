@@ -20,7 +20,8 @@ lint_prompt = importlib.util.module_from_spec(spec)
 sys.modules["lint_prompt"] = lint_prompt
 spec.loader.exec_module(lint_prompt)
 
-PROMPT = """[From: CAD/CAM BUILD Project planner chat | Step: harness build session B | main @ e18e190, phase-2-chunk-6 @ 6bdecd3, run 366 (40865000000) on 6bdecd3]
+PROMPT = """Dwayne: I opt in to the Workflow tool in this session for item-check and fault-hunt.
+[From: CAD/CAM BUILD Project planner chat | Step: harness build session B | main @ e18e190, phase-2-chunk-6 @ 6bdecd3, run 366 (40865000000) on 6bdecd3]
 
 WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `python tools/stream.py where`; stop on anything but this PC's checkout.
 

@@ -5,7 +5,8 @@ section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110).
 
 One row per check, PASS or FAIL, and exit 1 on any FAIL:
 
-- the header: the first line starts ``[From:``; ``main @ <commit>`` is ``origin/main``'s tip; any other
+- decision 537's opt-in line, word for word, is the first line (``OPT_IN``, item M-R13);
+- the header: the second line starts ``[From:``; ``main @ <commit>`` is ``origin/main``'s tip; any other
   ``<branch> @ <commit>`` is on ``origin/<branch>``; every ``run N (id)`` it names matches ``gh``, and so does the
   commit after ``on``;
 - the WHERE YOU RUN guard: its section is there with its five commands (``pwd``,
@@ -73,6 +74,16 @@ _CHUNK = re.compile(r"\| Step: ([\w.-]+), session ")
 _LIST = re.compile(r"\bdecisions? (\d+(?: to \d+)?(?:(?:,| and|, and) \d+(?: to \d+)?)*)", re.IGNORECASE)
 _NUMBERED = re.compile(r"^(\d+)\. ")
 GENERATED = "[From: tools/make_prompt.py"
+# Decision 537: Dwayne's opt-in for the Workflow tool is each made prompt's first line, word for word, and the
+# ``[From:`` header its second (decision 541 (g), item M-R13); the body's digest leaves out both.
+OPT_IN = "Dwayne: I opt in to the Workflow tool in this session for item-check and fault-hunt."
+HEADER_LINE = 1
+
+
+def header_of(text: str) -> str:
+    """The prompt's header: its second line, below decision 537's opt-in line (decision 541 (g))."""
+    lines = text.splitlines()
+    return lines[HEADER_LINE] if len(lines) > HEADER_LINE else ""
 
 
 def word_count(text: str) -> int:
@@ -110,8 +121,9 @@ def numbered(text: str) -> list[int]:
 
 
 def body_digest(text: str) -> str:
-    """The digest of a prompt below its header line, its lines' trailing space and the file's newlines left out."""
-    body = "\n".join(line.rstrip() for line in text.splitlines()[1:]).strip()
+    """The digest of a prompt below its opt-in and header lines (decision 541 (g)), its lines' trailing space and the
+    file's newlines left out."""
+    body = "\n".join(line.rstrip() for line in text.splitlines()[HEADER_LINE + 1 :]).strip()
     return hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
 
 
@@ -121,7 +133,7 @@ def item_ids(text: str) -> list[str]:
 
 def record_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
     """Decision 218's checks against the repository's records, for a prompt whose header names its chunk."""
-    header = text.splitlines()[0] if text.strip() else ""
+    header = header_of(text)
     m = _CHUNK.search(header)
     if not m:
         return []
@@ -179,7 +191,7 @@ def route_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
     if ids:
         listed = "; ".join(f"route {r} at {e}: {', '.join(i for i in ids if levels.get(i) == (r, e))}" for r, e in kinds)
         rows.append(Row(ROUTE_ROW, len(kinds) == 1 and not problems, problems[0] if problems else listed))
-    header = text.splitlines()[0] if text.strip() else ""
+    header = header_of(text)
     found = routes.HEADER_ROUTE.search(header)
     if header.startswith(GENERATED) or found:
         want = kinds[0] if len(kinds) == 1 else (None if ids else (routes.DEFAULT, routes.ROUTES[routes.DEFAULT].effort))
@@ -210,8 +222,10 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
             return None
 
     lines = [line for line in text.splitlines() if line.strip()]
-    header = lines[0] if lines else ""
-    rows.append(Row("header starts with [From:", header.startswith("[From:"), header[:80]))
+    first = text.splitlines()[0] if text else ""
+    rows.append(Row("first line is decision 537's opt-in", first == OPT_IN, first[:80]))
+    header = header_of(text)
+    rows.append(Row("header on line 2 starts with [From:", header.startswith("[From:"), header[:80]))
     for branch, sha in re.findall(r"([\w./-]+) @ ([0-9a-f]{7,40})\b", header):
         if branch == "main":
             tip = ask(["git", "rev-parse", "origin/main"]) or ""
@@ -255,7 +269,7 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
     )
     # decision 215's idle-input check (the 30-second warning's successor) is not an idle session
     # read below the header: the header quotes commit subjects word for word, provenance and no instruction (M5)
-    body = "\n".join(lines[1:])
+    body = "\n".join(lines[HEADER_LINE + 1 :])
     idle = re.findall(r"[^.\n]*\bidle\b(?![- ]input)[^.\n]*", body, re.IGNORECASE)
     rows.append(Row("no idle session", not idle, idle[0].strip()[:80] if idle else "the word never appears"))
     rules = parts.get("STANDING RULES", "")

@@ -2,8 +2,8 @@
 (a), 433 (b) and 435 (a)).
 
 A tool call made inside a subagent carries its ``agent_type`` in the hook's input (Anthropic's hooks page:
-"Present when the session uses --agent or the hook fires inside a subagent"). For the two checkers, ``hamilton`` and
-``reviewer``, this guard holds the read-only rule whatever tools a caller gave them (their own files' ``tools`` lines,
+"Present when the session uses --agent or the hook fires inside a subagent"). For the checkers, ``hamilton``,
+``reviewer`` and ``verifier`` (``item-check``'s, decision 535, item M-R13), this guard holds the read-only rule whatever tools a caller gave them (their own files' ``tools`` lines,
 or a workflow's ``agent()`` that may not bind them, decision 432):
 
 - a tool that writes, starts an agent or reaches outside the repository (Write, Edit, MultiEdit, NotebookEdit, Agent,
@@ -36,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from reviewer_guard import GLOBAL_OPTIONS, READ_COMMANDS, TEXTCONV_COMMANDS, writing_option  # noqa: E402
 
-CHECKERS = frozenset({"hamilton", "reviewer"})
+CHECKERS = frozenset({"hamilton", "reviewer", "verifier"})  # the verifier: item-check's (decision 535, item M-R13)
+WHO = {"hamilton": "Mr. Hamilton", "reviewer": "The reviewer", "verifier": "The verifier"}
 REFUSED_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit", "Agent", "Task", "Workflow"})
 SHELLS = frozenset({"Bash", "PowerShell"})
 TEST_FOLDERS = ("tests/unit", "tests/golden", "tests/regen")
@@ -148,7 +149,7 @@ def decide(payload: dict) -> str | None:
     if checker is None:
         return None
     tool = str(payload.get("tool_name") or "")
-    who = "Mr. Hamilton" if checker == "hamilton" else "The reviewer"
+    who = WHO[checker]
     if tool in REFUSED_TOOLS or tool.startswith("mcp__"):
         return f"{who} reads only (decisions 425 and 433): {tool} is refused; the builder edits, runs the gate and drives the window."
     if tool not in SHELLS:

@@ -50,6 +50,7 @@ def write(path: Path, text: str) -> None:
 def prompt_text(sha: str, chunk: str = BRANCH, route: str = "") -> str:
     """The header make_prompt.py writes; ``route`` its route part (item M-R1), as ``| Route F: /model ..., /effort ... |``."""
     return (
+        "Dwayne: I opt in to the Workflow tool in this session for item-check and fault-hunt.\n"
         f"[From: tools/make_prompt.py, 2026-11-10, body 0123456789ab | Step: {chunk}, session A3: K1, K2 {route or '|'} main @ 1111111, {chunk} @ {sha[:7]} "
         f'("P9: chunk 1 A2 the item", run 11 (4099) on {sha[:7]} green) plus the closing commit on top of it, which carries this prompt and whose own '
         "run the setup reads]\n\nWHERE YOU RUN. The body.\n\nEND OF PROMPT. If this line did not reach you, STOP.\n"
@@ -218,7 +219,7 @@ def test_a_prompt_made_for_another_commit_stops(made):
     write(made.repo / "docs" / "research" / "next-session-prompt.md", "WHERE YOU RUN. A prompt written by hand.\n")
     commit(made.repo, "P9: chunk 1 session A4 hand-off: a prompt without its header")
     push(made.repo)
-    assert "does not start with the header tools/make_prompt.py writes" in made.stop()
+    assert "does not carry the header tools/make_prompt.py writes on its second line" in made.stop()
 
 
 @pytest.mark.parametrize(
@@ -344,7 +345,7 @@ def test_a_missing_record_fails_closed(made, tmp_path, capsys):
 def test_the_real_records_are_read_as_the_tools_write_them():
     verify = load("verify_report", TOOLS / "verify_report.py")
     assert start.HANDOFF_SUBJECT.pattern == verify.HANDOFF_SUBJECT.pattern, "the start check and the report check read a hand-off subject alike"
-    first = (REPO / "docs" / "research" / "next-session-prompt.md").read_text(encoding="utf-8").splitlines()[0]
+    first = start.header_line((REPO / "docs" / "research" / "next-session-prompt.md").read_text(encoding="utf-8"))
     found = start.HEADER.match(first)
     assert found, f"the committed prompt's header is not read: {first[:200]}"
     assert found["chunk"].startswith("phase-") and found["session"] and len(found["sha"]) >= 7

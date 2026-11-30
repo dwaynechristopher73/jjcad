@@ -23,6 +23,7 @@ def _load():
 
 
 items = _load()
+SEQUENTIAL = ("PASS, no findings", "PASS")  # decision 535 (item M-R13): a pass names its check; these tests use the sequential trial's
 TREE = "ab" * 20
 HEAD = "cd" * 20
 
@@ -117,7 +118,7 @@ def test_pass_records_the_commits_the_full_gate_and_the_reviewer_and_logs_it(tmp
     repo = make_repo(tmp_path)
     full_record(repo, 1576, 423.44)
     items.cmd_start(repo, "I1", "B")
-    out = items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, runner=fake_git())
+    out = items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     item = status_of(repo, "I1")
     assert item["status"] == "passed" and item["commits"] == ["1111111", "2222222"]
     assert item["gate"]["full"] == {"count": 1576, "seconds": 423.44, "head": HEAD[:7], "date": "2026-10-29T12:00:00"}
@@ -136,7 +137,7 @@ def test_pass_writes_the_full_gates_counts_into_the_rising_counts_where_they_ros
     counts.parent.mkdir(parents=True)
     counts.write_bytes(b"# the counts\r\nunit 10\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n")
     items.cmd_start(repo, "I1", "B")
-    out = items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    out = items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     assert out[1:] == ["the counts that only rise, written in tests/rising_counts.txt: unit 10 to 12"], out
     assert counts.read_bytes() == b"# the counts\r\nunit 12\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n"
     assert "counts" not in status_of(repo, "I1")["gate"], "the counts were copied into items.json"
@@ -153,7 +154,7 @@ def test_a_counts_file_that_cannot_be_written_leaves_the_item_in_progress(tmp_pa
     os.chmod(counts, stat.S_IREAD)
     try:
         with pytest.raises(items.ItemsError, match="could not be written"):
-            items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+            items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     finally:
         os.chmod(counts, stat.S_IREAD | stat.S_IWRITE)
     assert status_of(repo, "I1")["status"] == "in-progress"
@@ -164,7 +165,7 @@ def test_pass_refuses_an_item_with_no_full_gate_record_of_heads_tree(tmp_path):
     repo = make_repo(tmp_path)
     items.cmd_start(repo, "I1", "B")
     with pytest.raises(items.ItemsError, match="has no `gate.py full` record"):
-        items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+        items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     assert status_of(repo, "I1")["status"] == "in-progress"
 
 
@@ -172,9 +173,9 @@ def test_a_fix_after_a_pass_counts_as_rework(tmp_path):
     repo = make_repo(tmp_path)
     full_record(repo)
     items.cmd_start(repo, "I1", "B")
-    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     assert "reopened for a fix" in items.cmd_start(repo, "I1", "B")[0]
-    items.cmd_pass(repo, "I1", ["2222222"], "the fix reviewed", None, runner=fake_git())
+    items.cmd_pass(repo, "I1", ["2222222"], "the fix reviewed", None, sequential=SEQUENTIAL, runner=fake_git())
     item = status_of(repo, "I1")
     assert item["commits"] == ["1111111"] and item["rework"] == ["2222222"]
     metrics = items.cmd_metrics(repo, offline=True)
@@ -232,7 +233,7 @@ def test_an_answer_gives_the_dwayne_minutes(tmp_path):
     items.cmd_answer(repo, "Q1", "116", "2026-10-29 09:12")
     assert items.queue_rows(repo)[0]["decision"] == "116"
     items.cmd_start(repo, "I1", "B")
-    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
     assert "Dwayne-minutes per item: 12.0 (1 answered question(s), 12 min from asked to answered; target under 10)" in items.cmd_metrics(repo, offline=True)
 
 
@@ -294,7 +295,7 @@ def test_the_red_run_rate_is_read_from_each_commits_runs(tmp_path):
             "2222222": [{"number": 371, "databaseId": 40870000002, "status": "completed", "conclusion": "failure", "attempt": 1}]}
     runner = fake_git(runs=runs)
     items.cmd_start(repo, "I1", "B")
-    items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, runner=runner)
+    items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, sequential=SEQUENTIAL, runner=runner)
     line = next(x for x in items.cmd_metrics(repo, runner=runner) if x.startswith("red runs"))
     assert line == "red runs: 1 of 2 completed runs on the items' commits (50 %; target under 10 %): run 371 (40870000002)"
 
@@ -396,6 +397,6 @@ def test_a_digest_run_on_an_items_commit_is_not_one_of_its_runs(tmp_path):
         return plain(command)
 
     items.cmd_start(repo, "I1", "B")
-    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=runner)
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=runner)
     line = next(x for x in items.cmd_metrics(repo, runner=runner) if x.startswith("red runs"))
     assert line.startswith("red runs: 0 of 1 completed runs"), line

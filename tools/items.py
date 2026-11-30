@@ -4,7 +4,7 @@
                                                                 level, item M-R1), session, commits, title
     python tools/items.py start ID --session S                  the item in progress; refuses a sixth item in session S
                                                                 (decision 54) and a second item in progress at once
-    python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT]
+    python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT] [--sequential REVIEWER HAMILTON]
                                                                 passed, with its commits, the `gate.py full` record of
                                                                 HEAD's tree (and the `screen` record, if any) and the verdicts;
                                                                 the full record's counts written into
@@ -55,7 +55,13 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import item_check  # noqa: E402  (decision 535, item M-R13: the pass reads the item-check record)
+
 REPO = Path(__file__).resolve().parents[1]
+_HAMILTON_FAIL = re.compile(r"^\W*FAIL\b", re.IGNORECASE)
+_SETTLED = re.compile(r"\bfixed in [0-9a-f]{7,40}\b|\bdecision \d+\b", re.IGNORECASE)
 ITEMS = Path("docs") / "progress" / "items.json"
 LOG = Path("docs") / "progress" / "log.md"
 QUEUE = Path("docs") / "decisions" / "queue.md"
@@ -363,7 +369,28 @@ def raise_counts(repo: Path, measured: dict | None) -> list[str]:
     return [f"the counts that only rise, written in {gate_counts.COUNTS_FILE}: " + ", ".join(rose)] if rose else []
 
 
-def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explore: str | None, runner: Runner = run) -> list[str]:
+def checked(repo: Path, item_id: str, sequential: tuple[str, str] | None) -> str:
+    """The item's check as decision 535 has it: its item-check record, or the sequential trial's two verdicts named;
+    the sentence that refuses the pass otherwise (item M-R13)."""
+    if sequential is None:
+        why = item_check.check(repo, item_id)
+        if why:
+            raise ItemsError(why)
+        return f"item-check {(item_check.load(repo, item_id) or {}).get('run', '?')}"
+    reviewer, hamilton = (" ".join(v.split()) for v in sequential)
+    if not reviewer or not hamilton:
+        raise ItemsError(f"{item_id}'s --sequential names the reviewer's verdict and then Mr. Hamilton's, both")
+    if _HAMILTON_FAIL.match(hamilton) and not _SETTLED.search(hamilton):
+        raise ItemsError(
+            f"{item_id} holds Mr. Hamilton's FAIL neither fixed nor decided ({hamilton[:120]}): fix it and name 'fixed in <sha>', or name the "
+            "planner chat's decision, or stop the item for it (invariant 11)"
+        )
+    return f"sequential: the reviewer {reviewer}; hamilton {hamilton}"
+
+
+def cmd_pass(
+    repo: Path, item_id: str, commits: list[str], reviewer: str, explore: str | None, runner: Runner = run, sequential: tuple[str, str] | None = None
+) -> list[str]:
     data = load(repo)
     item = find(data, item_id)
     if item["status"] != "in-progress":
@@ -372,6 +399,7 @@ def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explor
         raise ItemsError(f"{item_id} needs its commits (--commit SHA)")
     if not reviewer.strip():
         raise ItemsError(f"{item_id} needs the reviewer's verdict (--reviewer)")
+    check = checked(repo, item_id, sequential)
     short = []
     for sha in commits:
         code, out = runner(["git", "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}"])
@@ -386,6 +414,7 @@ def cmd_pass(repo: Path, item_id: str, commits: list[str], reviewer: str, explor
     item["status"] = "passed"
     item["gate"] = gate
     item["reviewer"] = cell(reviewer)
+    item["check"] = cell(check)
     if explore is not None:
         item["explore"] = cell(explore)
     item.setdefault("passed", now()[:10])
@@ -594,6 +623,12 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     p.add_argument("id")
     p.add_argument("--commit", action="append", default=[])
     p.add_argument("--reviewer", required=True, help="the reviewer's verdict, with its findings fixed or answered")
+    p.add_argument(
+        "--sequential",
+        nargs=2,
+        metavar=("REVIEWER", "HAMILTON"),
+        help="the sequential trial's two verdicts (the reviewer's, then Mr. Hamilton's), in place of the item-check record (decision 535)",
+    )
     p.add_argument("--explore", help="the explore pass's verdict (UI items, once T4 exists)")
     p = sub.add_parser("block")
     p.add_argument("id")
@@ -623,7 +658,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         elif args.command == "start":
             lines = cmd_start(repo, args.id, args.session)
         elif args.command == "pass":
-            lines = cmd_pass(repo, args.id, args.commit, args.reviewer, args.explore)
+            lines = cmd_pass(repo, args.id, args.commit, args.reviewer, args.explore, sequential=tuple(args.sequential) if args.sequential else None)
         elif args.command == "block":
             lines = cmd_block(repo, args.id, args.question, args.option)
         elif args.command == "answer":

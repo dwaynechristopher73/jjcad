@@ -1,0 +1,77 @@
+export const meta = {
+  name: 'item-check',
+  description: "JJ CAD item-check (decision 535, M-R13): the reviewer and hamilton lenses in parallel, at most 3 typed read-only verifiers; the table merged by tools/item_check.py",
+  whenToUse: "The item routine's check of one build item after its full gate, in place of the reviewer then the hamilton subagent, on Dwayne's opt-in line (decision 537)",
+  phases: [
+    { title: 'Lenses', detail: 'the reviewer and hamilton, typed, in parallel' },
+    { title: 'Verify', detail: 'one typed verifier per FAIL, blocker, major or FLAG, at most 3' },
+  ],
+}
+
+// args: {item, reviewer: <the reviewer's prompt>, hamilton: <Mr. Hamilton's prompt>, verify: <the verifiers' common prompt>,
+//        efforts: {reviewer, hamilton, verifier}}. The merge is tools/item_check.py's, from this run's record (decision 535):
+// the labels below are what it reads ("verify <lens> <index>" ties a verifier to its finding).
+const MAX_VERIFIERS = 3 // decision 428's guardrail 2: the script caps its own agent count (2 lenses + 3 verifiers)
+const SEVERITIES = ['FAIL', 'FLAG', 'PASS', 'blocker', 'major', 'minor', 'note', 'not checked']
+const RANK = { FAIL: 0, blocker: 1, major: 2, FLAG: 3 }
+const LENS = {
+  type: 'object',
+  properties: {
+    overall: { type: 'string', enum: ['PASS', 'FLAG', 'FAIL'] },
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          severity: { type: 'string', enum: SEVERITIES },
+          finding: { type: 'string' },
+          evidence: { type: 'string' },
+          fix: { type: 'string' },
+        },
+        required: ['severity', 'finding', 'evidence'],
+      },
+    },
+  },
+  required: ['overall', 'findings'],
+}
+const VERDICT = {
+  type: 'object',
+  properties: { verdict: { type: 'string', enum: ['stands', 'dropped'] }, reason: { type: 'string' } },
+  required: ['verdict', 'reason'],
+}
+
+if (!args || !args.item || !args.reviewer || !args.hamilton || !args.verify || !args.efforts) {
+  throw new Error('item-check needs args {item, reviewer, hamilton, verify, efforts: {reviewer, hamilton, verifier}}')
+}
+
+phase('Lenses')
+const [reviewer, hamilton] = await parallel([
+  () => agent(args.reviewer, { label: `reviewer ${args.item}`, phase: 'Lenses', agentType: 'reviewer', schema: LENS, effort: args.efforts.reviewer }),
+  () => agent(args.hamilton, { label: `hamilton ${args.item}`, phase: 'Lenses', agentType: 'hamilton', schema: LENS, effort: args.efforts.hamilton }),
+])
+// a barrier: the cap takes the most severe findings across both lenses
+const asked = []
+for (const [name, out] of [['reviewer', reviewer], ['hamilton', hamilton]]) {
+  if (!out) {
+    log(`${name}: returned nothing, so it is not checked (decision 428's guardrail 4)`)
+    continue
+  }
+  out.findings.forEach((f, index) => {
+    if (f.severity in RANK) asked.push({ lens: name, index, finding: f })
+  })
+}
+asked.sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity])
+const picked = asked.slice(0, MAX_VERIFIERS)
+if (asked.length > picked.length) log(`${asked.length - picked.length} finding(s) past the cap of ${MAX_VERIFIERS} verifiers go unverified`)
+
+phase('Verify')
+await parallel(
+  picked.map((q) => () =>
+    agent(
+      `${args.verify}\n\nThe finding, raised by the ${q.lens} lens as ${q.finding.severity}:\n${q.finding.finding}\nIts evidence: ${q.finding.evidence}` +
+        (q.finding.fix ? `\nIts fix: ${q.finding.fix}` : ''),
+      { label: `verify ${q.lens} ${q.index}`, phase: 'Verify', agentType: 'verifier', schema: VERDICT, effort: args.efforts.verifier },
+    ),
+  ),
+)
+return { item: args.item, lenses: { reviewer: !!reviewer, hamilton: !!hamilton }, verified: picked.length, unverified: asked.length - picked.length }

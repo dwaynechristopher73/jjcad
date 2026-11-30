@@ -113,6 +113,16 @@ def test_a_tool_that_writes_or_reaches_the_screen_is_refused_for_a_checker(agent
     assert guard.decide(call(tool, agent=agent, file_path=str(ROOT / ".pytest_tmp" / "x.txt"), content="x"))
 
 
+def test_the_verifier_is_a_checker_its_write_and_its_gate_refused():
+    """Decision 535 (item M-R13): item-check's verifier joins CHECKERS, so its Write and its quick gate are refused
+    whatever an agent() call gives it, as S229 (3) showed for hamilton (decisions 433 and 435)."""
+    write = guard.decide(call("Write", agent="verifier", file_path=str(ROOT / ".pytest_tmp" / "x.txt"), content="x"))
+    gate = guard.decide(call("Bash", ".venv/Scripts/python.exe tools/gate.py quick", "verifier"))
+    assert write and write.startswith("The verifier reads only"), write
+    assert gate and "neither a read-only git command nor the venv's pytest" in gate, gate
+    assert guard.decide(call("Bash", "git --no-optional-locks status --short", "verifier")) is None
+
+
 @pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
 def test_a_checker_reads(tool):
     assert guard.decide(call(tool, file_path=str(ROOT / "CLAUDE.md"))) is None

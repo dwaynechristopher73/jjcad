@@ -73,7 +73,9 @@ MAX_BLOCKED = 3
 QUOTE_CHARS = 160
 # A closing commit's subject, as tools/verify_report.py reads it (a test holds the two equal).
 HANDOFF_SUBJECT = re.compile(r"\bsession [A-Za-z0-9]+ hand-off\b", re.IGNORECASE)
-# The first line tools/make_prompt.py writes: "... | Step: <chunk>, session <S>: <items> | main @ <sha>, <branch> @ <sha> (".
+# The header tools/make_prompt.py writes on a prompt's second line, below decision 537's opt-in line (decision 541 (g)):
+# "... | Step: <chunk>, session <S>: <items> | main @ <sha>, <branch> @ <sha> (".
+HEADER_LINE = 1
 HEADER = re.compile(
     r"^\[From: tools/make_prompt\.py, .*? \| Step: (?P<chunk>[^,\s]+), session (?P<session>[A-Za-z0-9]+): .*? \| "
     r"main @ [0-9a-f]+, (?P<branch>\S+) @ (?P<sha>[0-9a-f]{7,40}) \("
@@ -119,11 +121,19 @@ def read(repo: Path, path: Path, what: str) -> str:
         raise Stop(f"{path.as_posix()} ({what}) is missing or cannot be read.") from None
 
 
+def header_line(text: str) -> str:
+    """The prompt's header line: its second, below decision 537's opt-in line (decision 541 (g), item M-R13)."""
+    lines = text.splitlines()
+    return lines[HEADER_LINE] if len(lines) > HEADER_LINE else ""
+
+
 def header(repo: Path) -> re.Match[str]:
-    lines = read(repo, PROMPT, "the next session's prompt").splitlines()
-    found = HEADER.match(lines[0]) if lines else None
+    found = HEADER.match(header_line(read(repo, PROMPT, "the next session's prompt")))
     if not found:
-        raise Stop(f"{PROMPT.as_posix()} does not start with the header tools/make_prompt.py writes, so its chunk and commit cannot be read.")
+        raise Stop(
+            f"{PROMPT.as_posix()} does not carry the header tools/make_prompt.py writes on its second line, below the opt-in line,"
+            " so its chunk and commit cannot be read."
+        )
     return found
 
 
@@ -277,7 +287,7 @@ def no_other_session_is_at_work(repo: Path, git: Runner, gh: Runner) -> None:
 def the_route_holds(repo: Path, route: str | None = None, model: str | None = None, effort: str | None = None, now: datetime | None = None) -> str:
     """The twelfth stop (item M-R2, decision 318): the route the prompt runs on, the out marks considered. Returns the GO
     line's words on it ("route F: run on claude-fable-5-2 at medium"), or "" for a header with no route checked by hand."""
-    first = (read(repo, PROMPT, "the next session's prompt").splitlines() or [""])[0]
+    first = header_line(read(repo, PROMPT, "the next session's prompt"))
     parts = routes.HEADER_ROUTE.findall(first)
     if len(parts) > 1:
         raise Stop(f"{PROMPT.as_posix()}'s header names {len(parts)} routes; a prompt names one (item M-R1).")

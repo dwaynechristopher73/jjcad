@@ -28,7 +28,11 @@ MAIN = "e18e190a1b2c3d4e5f60718293a4b5c6d7e8f901"
 HEAD = "3eb88f84f2e533120c24a17ff8ae987568565294"
 RUN = {"number": 441, "databaseId": 41204625027, "status": "completed", "conclusion": "success"}
 IDS = ("M-C", "M-D", "M-E", "D1", "D2", "D3", "D4")
-TEMPLATE = """{{HEADER}}
+OPT_IN = "Dwayne: I opt in to the Workflow tool in this session for item-check and fault-hunt."
+TEMPLATE = (
+    OPT_IN
+    + """
+{{HEADER}}
 
 WHERE YOU RUN. This PC's checkout, {{ROUTE}}. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
 
@@ -52,6 +56,7 @@ STANDING RULES (CLAUDE.md applies in full)
 
 END OF PROMPT. If this line did not reach you, STOP.
 """
+)
 HANDOFF = """# Hand-off: session M1 (2026-10-31)
 
 ## State
@@ -131,7 +136,7 @@ def recorded(args):
 def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_linter(tmp_path):
     repo = a_repo(tmp_path)
     text, notes = make_prompt.build(repo, recorded)
-    header = text.splitlines()[0]
+    header = text.splitlines()[1]
     assert (
         header.startswith("[From: tools/make_prompt.py, ")
         and f"main @ {MAIN[:7]}, phase-2-chunk-6 @ {HEAD[:7]}" in header
@@ -179,7 +184,7 @@ def test_fewer_items_are_taken_when_the_word_limit_would_be_passed(tmp_path):
     text, notes = make_prompt.build(repo, recorded)
     assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM M-C", "ITEM M-D"]
     assert notes[0].startswith("items taken: M-C, M-D (2 of 7 todo") and notes[1] == "items left for a later prompt: M-E, D1, D2, D3, D4"
-    assert "session M2: M-C, M-D |" in text.splitlines()[0]  # the header names the items taken, not the five
+    assert "session M2: M-C, M-D |" in text.splitlines()[1]  # the header names the items taken, not the five
     assert lint_prompt.word_count(text) <= lint_prompt.MAX_WORDS
     one = a_repo(tmp_path / "one", words_per_item=1500)  # one item always goes in, over the limit, and the linter says so
     text, _notes = make_prompt.build(one, recorded)
@@ -291,7 +296,7 @@ def test_the_close_out_prompt_carries_decision_182s_merge_block(tmp_path):
     (repo / "docs" / "prompt-template.md").write_text(real, encoding="utf-8")
     text, notes = make_prompt.build(repo, recorded, session="M9", branch="c6")
     assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM CLOSE-OUT"]
-    assert "session M9: CLOSE-OUT |" in text.splitlines()[0] and "SPEC `docs/specs/c6.md`" in text
+    assert "session M9: CLOSE-OUT |" in text.splitlines()[1] and "SPEC `docs/specs/c6.md`" in text
     block = merge_section(text)
     assert block.startswith("MERGE (decision 182). ")
     for words in (
@@ -478,7 +483,7 @@ def test_a_hand_edit_of_a_generated_prompt_fails_the_linter(tmp_path):
     below it fails the linter, while a prompt the planner chat writes itself has no digest to check."""
     repo = a_repo(tmp_path)
     text, _notes = make_prompt.build(repo, recorded)
-    assert lint_prompt.body_digest(text) in text.splitlines()[0]
+    assert lint_prompt.body_digest(text) in text.splitlines()[1]
     assert lint_prompt.body_digest(text.replace("\n", "  \r\n")) == lint_prompt.body_digest(text)  # a CRLF checkout, trailing spaces
     edited = text.replace("ITEM M-D: word0", "ITEM M-D: word0 edited")
     assert failed(edited, repo) == ["no hand edit: the body matches the header's digest"]
@@ -520,17 +525,17 @@ def test_a_prompt_holds_the_items_of_one_route_and_names_its_model_and_effort(tm
     text, notes = make_prompt.build(repo, recorded)
     assert taken(text) == ["M-C", "M-D"]  # a B item followed by an F item: the prompt holds the B items alone
     assert notes == ["items taken: M-C, M-D (2 of 7 todo; 5 at most, under 1200 words)", "items left for a later prompt: M-E, D1, D2, D3, D4 (M-E is route F at medium: a prompt holds one route at one level)"]
-    assert "| Route B: /model claude-opus-5-5, /effort xhigh |" in text.splitlines()[0]
+    assert "| Route B: /model claude-opus-5-5, /effort xhigh |" in text.splitlines()[1]
     assert "route B (decision 318): Opus 5.5 (`claude-opus-5-5`) at effort xhigh" in lint_prompt.sections(text)["WHERE YOU RUN"]
     assert not failed(text, repo)
     set_items(repo, **{"M-C": {"status": "passed"}, "M-D": {"status": "passed"}})
     text, notes = make_prompt.build(repo, recorded)
-    assert taken(text) == ["M-E", "D1"] and "| Route F: /model claude-fable-5-2, /effort medium |" in text.splitlines()[0]
+    assert taken(text) == ["M-E", "D1"] and "| Route F: /model claude-fable-5-2, /effort medium |" in text.splitlines()[1]
     assert "route F (decision 318): Fable 5.2 (`claude-fable-5-2`) at effort medium" in lint_prompt.sections(text)["WHERE YOU RUN"]
     assert not failed(text, repo)
     set_items(repo, **{"M-E": {"status": "in-progress", "effort": "high", "effort_reason": "its review found a blocker"}})
     text, notes = make_prompt.build(repo, recorded)
-    assert taken(text) == ["M-E"] and "| Route F: /model claude-fable-5-2, /effort high |" in text.splitlines()[0]
+    assert taken(text) == ["M-E"] and "| Route F: /model claude-fable-5-2, /effort high |" in text.splitlines()[1]
     assert "Fable 5.2 (`claude-fable-5-2`) at effort high (raised: its review found a blocker)" in lint_prompt.sections(text)["WHERE YOU RUN"]
     assert notes[1] == "items left for a later prompt: D1, D2, D3, D4 (D1 is route F at medium: a prompt holds one route at one level)"
     assert not failed(text, repo)
@@ -591,7 +596,7 @@ def test_the_linter_fails_a_prompt_that_mixes_routes_or_names_another_route_in_i
     detail = next(r.detail for r in lint_prompt.lint(text, recorded, repo) if r.claim == row)
     assert detail.startswith("an item's route or level is refused: M-C has route 'Q'"), detail
     set_items(repo, **{"M-C": {"route": "B"}})
-    hand = "[From: the planner chat]\n" + "\n".join(text.splitlines()[1:])  # a hand-written prompt: the mix still fails
+    hand = OPT_IN + "\n[From: the planner chat]\n" + "\n".join(text.splitlines()[2:])  # a hand-written prompt: the mix still fails
     assert "BUILD ITEMS of one route" in failed(hand.replace("ITEM M-D:", "ITEM M-E: by hand.\nITEM M-D:"), repo)
     assert row not in failed(hand, repo)
 
@@ -604,11 +609,32 @@ def test_the_start_check_reads_the_header_this_tool_writes(tmp_path):
     sys.modules["session_start"] = start
     start_spec.loader.exec_module(start)
     repo = a_repo(tmp_path)
-    first = make_prompt.build(repo, recorded)[0].splitlines()[0]
+    first = make_prompt.build(repo, recorded)[0].splitlines()[1]
     found = start.HEADER.match(first)
     assert found and (found["chunk"], found["session"], found["sha"]) == ("c6", "M2", HEAD[:7]), first
     route = start.routes.HEADER_ROUTE.search(first)
     assert route and (route["route"], route["model"], route["effort"]) == ("B", "claude-opus-5-5", "xhigh")
+
+
+def test_a_made_prompt_opens_with_the_opt_in_line_and_carries_its_header_on_line_2(tmp_path):
+    """Decision 537 and 541 (g), item M-R13: the template's first line is Dwayne's opt-in for the Workflow tool, word for
+    word, so every made prompt opens with it; the header is the second line, the digest leaves out both, a prompt
+    without the line fails the linter, and the start check reads the header there."""
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8").splitlines()
+    assert real[:2] == [OPT_IN, "{{HEADER}}"], real[:2]
+    assert lint_prompt.OPT_IN == OPT_IN
+    repo = a_repo(tmp_path)
+    text, _notes = make_prompt.build(repo, recorded)
+    lines = text.splitlines()
+    assert lines[0] == OPT_IN and lines[1].startswith("[From: tools/make_prompt.py, "), lines[:2]
+    assert not failed(text, repo)
+    assert lint_prompt.body_digest(text) == lint_prompt.body_digest("another first line\n" + "\n".join(lines[1:]))
+    assert failed("\n".join(lines[1:]), repo)[:1] == ["first line is decision 537's opt-in"]
+    start_spec = importlib.util.spec_from_file_location("session_start", REPO / "tools" / "session_start.py")
+    start = importlib.util.module_from_spec(start_spec)
+    sys.modules["session_start"] = start
+    start_spec.loader.exec_module(start)
+    assert start.header_line(text) == lines[1]
 
 
 def test_a_digest_run_on_head_is_never_read_as_heads_run(tmp_path):
