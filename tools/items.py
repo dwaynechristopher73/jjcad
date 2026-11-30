@@ -62,7 +62,7 @@ import item_check  # noqa: E402  (decision 535, item M-R13: the pass reads the i
 REPO = Path(__file__).resolve().parents[1]
 # Decision 535 for --sequential: a FAIL anywhere in Mr. Hamilton's verdict ("Overall: FAIL", "1 FAIL, 2 FLAG"), but
 # "no FAIL", "0 FAIL" or "not FAIL", holds the pass unless the verdict says "fixed in <sha>" or "decided by decision N".
-_HAMILTON_FAIL = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bnot )\bFAIL\b")
+_HAMILTON_FAIL = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bnot )\bFAIL\b", re.IGNORECASE)
 _SETTLED = re.compile(r"\bfixed in [0-9a-f]{7,40}\b|\bdecided by decision \d+\b", re.IGNORECASE)
 ITEMS = Path("docs") / "progress" / "items.json"
 LOG = Path("docs") / "progress" / "log.md"

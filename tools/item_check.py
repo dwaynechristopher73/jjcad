@@ -162,7 +162,7 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
             "tokens": (agent or {}).get("tokens"),
         }
         if lens == "hamilton" and lenses[lens]["overall"] == "FAIL" and not any(str(f.get("severity")) in HAMILTON_HOLDS for f in findings):
-            findings = [*findings, {"severity": "FAIL", "finding": "Mr. Hamilton's overall verdict is FAIL with no FAIL row", "evidence": "the lens's overall"}]
+            findings = [*findings, {"severity": "FAIL", "finding": "Mr. Hamilton's overall verdict is FAIL with no FAIL row", "evidence": "the lens's overall", "overall": True}]
         for index, finding in enumerate(findings):
             rows.append(
                 {
@@ -174,6 +174,7 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
                     "fix": str(finding.get("fix", "")),
                     "verifier": None,
                     "dropped": False,
+                    "overall": bool(finding.get("overall")),
                 }
             )
     by_key = {(r["lens"], r["index"]): r for r in rows}
@@ -202,7 +203,6 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
     rows.sort(key=lambda r: (ORDER.index(r["severity"]) if r["severity"] in ORDER else len(ORDER), LENSES.index(r["lens"]), r["index"]))
     for number, row in enumerate(rows, 1):
         row["row"] = number
-    asked = [r for r in rows if r["severity"] in VERIFIED]
     return {
         "item": item_id,
         "run": run_id,
@@ -210,7 +210,7 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
         "agents": len(agents),
         "lenses": lenses,
         "rows": rows,
-        "unverified": [r["row"] for r in asked if r["verifier"] is None],
+        "unverified": unverified(rows),
         "tokens": {k: sum((a.get("tokens") or {}).get(k, 0) for a in agents) for k in ("input", "output")},
         "recorded": datetime.now().isoformat(timespec="seconds"),
     }
@@ -255,13 +255,25 @@ def open_holds(record: dict | None) -> list[dict]:
 def record_run(repo: Path, record: dict) -> dict:
     """Write a run's record, carrying forward every open Hamilton FAIL of the item's earlier record: decision 323's
     further round runs on the fix alone and cannot see it, and only a fix or a decision ends it (decision 535)."""
-    carried = [{**row, "carried_from": row.get("carried_from") or earlier.get("run")} for earlier in [load(repo, record["item"]) or {}] for row in open_holds(earlier)]
+    earlier = load(repo, record["item"]) or {}
+    # a run recorded again carries nothing of its own (its rows are there already), only what it carried before
+    carried = [
+        {**row, "carried_from": row.get("carried_from") or earlier.get("run")}
+        for row in open_holds(earlier)
+        if (row.get("carried_from") or earlier.get("run")) != record["run"]
+    ]
     if carried:
         record["rows"] = [*carried, *record["rows"]]
         for number, row in enumerate(record["rows"], 1):
             row["row"] = number
+        record["unverified"] = unverified(record["rows"])
     write(repo, record)
     return record
+
+
+def unverified(rows: list[dict]) -> list[int]:
+    """The rows a verifier would have been asked about but was not: past the cap, carried or never asked."""
+    return [r["row"] for r in rows if r["severity"] in VERIFIED and r["verifier"] is None and not r.get("overall") and not r.get("carried_from")]
 
 
 def load(repo: Path, item_id: str) -> dict | None:
@@ -313,7 +325,7 @@ def hold_sentence(item_id: str, record: dict | None) -> str | None:
     return None
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser = argparse.ArgumentParser(prog="item_check.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("record")
@@ -329,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("show")
     p.add_argument("item")
     args = parser.parse_args(argv)
-    repo = Path(__file__).resolve().parents[1]
+    repo = repo or Path(__file__).resolve().parents[1]
     try:
         if args.command == "record":
             record = merge(args.item, read_run(find_run(args.run, args.projects)), args.run, args.session_effort)

@@ -215,6 +215,31 @@ def test_a_recorded_effort_below_the_lens_files_needs_a_session_at_xhigh(tmp_pat
     assert ok["lenses"]["reviewer"]["effort"] == "xhigh" and ok["lenses"]["hamilton"]["effort"] == "high"
 
 
+def test_the_record_command_carries_an_open_fail_once_and_names_the_unverified_rows_as_written(tmp_path, capsys):
+    """The round 2 notes on M-R13 (S239): the command itself goes through record_run; recording the same run twice carries
+    nothing; ``unverified`` names rows as the written table numbers them."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    a_run(tmp_path, [("reviewer", "reviewer T1", lens("FLAG", MAJOR)), ("hamilton", "hamilton T1", lens("FAIL", FAIL))], run_id="wf_1")
+    args = ["record", "T1", "--run", "wf_1", "--session-effort", "xhigh", "--projects", str(tmp_path / "projects")]
+    assert item_check.main(args, repo=repo) == 0
+    assert item_check.main(args, repo=repo) == 0  # the same run again
+    rows = item_check.load(repo, "T1")["rows"]
+    assert [(r["lens"], r["severity"]) for r in rows] == [("hamilton", "FAIL"), ("reviewer", "major")], rows
+    a_run(tmp_path / "b", [("reviewer", "reviewer T1", lens("FLAG", MAJOR)), ("hamilton", "hamilton T1", lens("PASS"))], run_id="wf_2")
+    args = ["record", "T1", "--run", "wf_2", "--session-effort", "xhigh", "--projects", str(tmp_path / "b" / "projects")]
+    assert item_check.main(args, repo=repo) == 0
+    record = item_check.load(repo, "T1")
+    by_row = {r["row"]: r for r in record["rows"]}
+    assert [by_row[n]["severity"] for n in record["unverified"]] == ["major"], record
+    assert "Mr. Hamilton's FAIL" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("verdict", ["Overall: fail", "Fail: the refusal loads the sketch"])
+def test_a_sequential_fail_in_any_case_is_refused(tmp_path, verdict):
+    with pytest.raises(items.ItemsError, match="FAIL neither fixed nor decided"):
+        items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict))
+
+
 def test_a_restarted_agent_of_a_resumed_run_counts_once_and_a_cut_journal_line_is_a_sentence(tmp_path):
     run = a_run(tmp_path, LENSES_PASS)
     journal = run / "journal.jsonl"
