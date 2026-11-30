@@ -3,7 +3,8 @@
 
 A tool call made inside a subagent carries its ``agent_type`` in the hook's input (Anthropic's hooks page:
 "Present when the session uses --agent or the hook fires inside a subagent"). For the checkers, ``hamilton``,
-``reviewer`` and ``verifier`` (``item-check``'s, decision 535, item M-R13), this guard holds the read-only rule whatever tools a caller gave them (their own files' ``tools`` lines,
+``reviewer``, ``verifier`` (``item-check``'s, decision 535, item M-R13) and ``investigator`` (``fault-hunt``'s, item M-R14),
+this guard holds the read-only rule whatever tools a caller gave them (their own files' ``tools`` lines,
 or a workflow's ``agent()`` that may not bind them, decision 432):
 
 - a tool that writes, starts an agent or reaches outside the repository (Write, Edit, MultiEdit, NotebookEdit, Agent,
@@ -36,8 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from reviewer_guard import GLOBAL_OPTIONS, READ_COMMANDS, TEXTCONV_COMMANDS, writing_option  # noqa: E402
 
-CHECKERS = frozenset({"hamilton", "reviewer", "verifier"})  # the verifier: item-check's (decision 535, item M-R13)
-WHO = {"hamilton": "Mr. Hamilton", "reviewer": "The reviewer", "verifier": "The verifier"}
+# the verifier: item-check's (decision 535, item M-R13); the investigator: fault-hunt's (decisions 535 and 540, item M-R14)
+CHECKERS = frozenset({"hamilton", "reviewer", "verifier", "investigator"})
+WHO = {"hamilton": "Mr. Hamilton", "reviewer": "The reviewer", "verifier": "The verifier", "investigator": "The investigator"}
 REFUSED_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit", "Agent", "Task", "Workflow"})
 SHELLS = frozenset({"Bash", "PowerShell"})
 TEST_FOLDERS = ("tests/unit", "tests/golden", "tests/regen")

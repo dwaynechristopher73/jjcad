@@ -123,6 +123,15 @@ def test_the_verifier_is_a_checker_its_write_and_its_gate_refused():
     assert guard.decide(call("Bash", "git --no-optional-locks status --short", "verifier")) is None
 
 
+def test_the_investigator_is_a_checker_its_write_refused():
+    """Item M-R14 (decisions 535 and 540): fault-hunt's investigator joins CHECKERS, so its Write and its gate are refused."""
+    write = guard.decide(call("Write", agent="investigator", file_path=str(ROOT / ".pytest_tmp" / "x.txt"), content="x"))
+    gate = guard.decide(call("Bash", ".venv/Scripts/python.exe tools/gate.py quick", "investigator"))
+    assert write and write.startswith("The investigator reads only"), write
+    assert gate and "neither a read-only git command nor the venv's pytest" in gate, gate
+    assert guard.decide(call("Bash", "git show --no-textconv ac9d6bb:tools/gate.py", "investigator")) is None
+
+
 @pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
 def test_a_checker_reads(tool):
     assert guard.decide(call(tool, file_path=str(ROOT / "CLAUDE.md"))) is None

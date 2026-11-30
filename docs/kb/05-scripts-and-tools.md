@@ -16,6 +16,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
+| `tools/fault_hunt.py` | 129 | ``fault-hunt``'s merge and its record (decisions 336, 427 (c), 535 and 540; item M-R14), made by this script. |
 | `tools/gate.py` | 631 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_counts.py` | 414 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
@@ -44,7 +45,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/handson/uia.py` | 189 | Read-only UI Automation for the hands-on scripts (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``): a Qt control found by its objectName and read (its rectangle, Name, value, checked state). Nothing here sends input: every click and key stays pyautogui through ``driver.guard_input`` at the found control's rectangle (KB B10), and this module imports no input module, which ``tests/unit/test_handson_report.py`` holds. |
 | `tools/handson/views.py` | 402 | The hands-on views against their hands-on goldens (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``, D4). |
 | `tools/handson_check.py` | 53 | Automated hands-on check: launches the real app and performs the chunk's hands-on checklist with OS-level input (pyautogui), judging every step from screenshot pixels and Windows OCR. The code lives in ``tools/handson/``: ``driver.py`` (launch, input, OCR, pixels, report) and one module of steps per chunk (``chunk5.py``, ``p2c1.py``, ``p2c2.py``, ``p2c3.py``, ``p2c4.py``, ``p2c5.py``, ``p2c6.py``, ``p2c6b.py``). |
-| `tools/hooks/checker_guard.py` | 192 | PreToolUse hook of every tool call (``.claude/settings.json``, matcher ``*``): the checkers read only (decisions 425 (a), 433 (b) and 435 (a)). |
+| `tools/hooks/checker_guard.py` | 194 | PreToolUse hook of every tool call (``.claude/settings.json``, matcher ``*``): the checkers read only (decisions 425 (a), 433 (b) and 435 (a)). |
 | `tools/hooks/commit_guard.py` | 264 | PreToolUse hook (``Bash\|PowerShell``): a commit whose message holds a placeholder marker is blocked (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tools/hooks/edit_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): no edit to this worktree's files while a gate run reads them (chunk 6 item B5; the rule "no tracked-file edits during a local full run" enforced by code). |
 | `tools/hooks/no_compact.py` | 48 | PreCompact hook: no compaction in the jjcad folder, manual or automatic (Phase 2.5 method item M-R7, decision 315). |

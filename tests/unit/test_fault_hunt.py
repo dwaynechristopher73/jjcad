@@ -1,0 +1,68 @@
+"""Item M-R14 (decisions 336, 535 and 540): ``fault-hunt``'s merge (``tools/fault_hunt.py``) on run records made here as the
+Workflow tool writes them: an investigator that returns nothing is "not checked", the run record's model is read for
+each investigator, the cap and the typed agents hold, an answer over 15 lines is named, and the merged verdict names a
+cause only when its owner says it holds and no other investigator disproved it."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import fault_hunt  # noqa: E402
+import item_check  # noqa: E402
+
+
+def answer(own: str, *others: tuple[int, str], lines: int = 3) -> dict:
+    return {"own": own, "others": [{"cause": c, "verdict": v} for c, v in others], "lines": "\n".join(f"line {n}" for n in range(lines))}
+
+
+def a_hunt(tmp_path: Path, results: list, model: str = "claude-fable-5-2", kind: str = "investigator") -> list[dict]:
+    run = tmp_path / "projects" / "p" / "s" / "subagents" / "workflows" / "wf_hunt"
+    run.mkdir(parents=True)
+    lines = [{"type": "launched"}]
+    for n, result in enumerate(results, 1):
+        agent_id = f"b{n:03d}"
+        lines.append({"type": "started", "key": f"v2:{n}", "agentId": agent_id, "label": f"investigate {n}", "phase": "Investigate"})
+        if result is not None:
+            lines.append({"type": "result", "key": f"v2:{n}", "agentId": agent_id, "result": result})
+        (run / f"agent-{agent_id}.meta.json").write_text(json.dumps({"agentType": kind, "model": model}), encoding="utf-8")
+    (run / "journal.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n", encoding="utf-8")
+    return item_check.read_run(item_check.find_run("wf_hunt", tmp_path / "projects"))
+
+
+def test_the_merged_verdict_names_the_cause_its_owner_holds_and_no_other_disproves(tmp_path):
+    record = fault_hunt.merge(
+        "run-1", a_hunt(tmp_path, [answer("holds", (2, "disproved"), (3, "disproved")), answer("holds", (1, "not settled")), answer("disproved")]), "wf_hunt"
+    )
+    assert record["named"] == [1] and not record["survives"], record
+    assert [c["model"] for c in record["causes"]] == ["claude-fable-5-2"] * 3 and not any(c["off_model"] for c in record["causes"])
+    assert fault_hunt.table(record)[-1] == "verdict: cause 1 holds, undisproved"
+
+
+def test_an_investigator_that_returns_nothing_reads_not_checked_and_a_fault_no_cause_holds_survives(tmp_path):
+    record = fault_hunt.merge("run-1", a_hunt(tmp_path, [None, answer("not settled"), answer("disproved")]), "wf_hunt")
+    assert record["causes"][0]["state"].startswith("not checked") and record["causes"][0]["own"] is None, record["causes"][0]
+    assert record["survives"] and "the fault survives fault-hunt" in fault_hunt.table(record)[-1]
+
+
+def test_an_investigator_off_fable_and_an_answer_over_15_lines_are_named(tmp_path):
+    record = fault_hunt.merge(
+        "run-1", a_hunt(tmp_path, [answer("holds", lines=16), answer("disproved"), answer("disproved")], model="claude-opus-5-5"), "wf_hunt"
+    )
+    assert record["causes"][0]["over_lines"] and record["causes"][0]["off_model"]
+    assert "(over 15 lines) (on claude-opus-5-5, not claude-fable-5-2: decision 540 (b))" in fault_hunt.table(record)[1]
+
+
+def test_the_cap_and_the_type_hold(tmp_path):
+    with pytest.raises(fault_hunt.HuntError, match="past fault-hunt's cap of 3"):
+        fault_hunt.merge("run-1", a_hunt(tmp_path, [answer("holds")] * 4), "wf_hunt")
+    with pytest.raises(fault_hunt.HuntError, match="typed investigator"):
+        fault_hunt.merge("run-1", a_hunt(tmp_path / "b", [answer("holds")], kind="general-purpose"), "wf_hunt")
+    workflow = (ROOT / ".claude" / "workflows" / "fault-hunt.js").read_text(encoding="utf-8")
+    assert "const INVESTIGATORS = 3" in workflow and "args.causes.slice(0, INVESTIGATORS)" in workflow and "agentType: 'investigator'" in workflow

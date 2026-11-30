@@ -1962,3 +1962,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-30 13:33 gate quick: passed, 836 passed in 245.25 s, 4.6 min (run 20261130-133306123769-33752)
 - 2026-11-30 13:34 method M35 (session PP46, 0008ec6): Before: tools/hooks/checker_guard.py held two checkers read-only (hamilton and the reviewer, decisions 433 and 435), and the item routine ran the reviewer then 
 - 2026-11-30 13:34 method M36 (session PP46, 0008ec6): Before: a made prompt's first line was its [From: header; tools/lint_prompt.py read the header and took the body's digest below line 1, tools/session_start.py r
+- 2026-11-30 13:35 gate quick: passed, 13 passed in 16.03 s, 0.4 min (run 20261130-133544967925-12456)
+- 2026-11-30 14:05 gate full: passed, 4693 passed in 1744.42 s, 29.4 min (run 20261130-140523598331-6632)
+- 2026-11-30 14:20 gate quick: passed, 756 passed in 244.95 s, 4.5 min (run 20261130-142039249566-33760)
+- 2026-11-30 14:50 gate full: passed, 4708 passed in 1748.49 s, 29.4 min (run 20261130-145036483603-10172)
+- 2026-11-30 15:01 gate quick: passed, 750 passed in 245.65 s, 4.6 min (run 20261130-150106588805-16660)
+- 2026-11-30 15:14 gate quick: passed, 758 passed in 245.0 s, 4.5 min (run 20261130-151427559001-6992)
+- 2026-11-30 15:44 gate full: passed, 4719 passed in 1753.38 s, 29.5 min (run 20261130-154414548545-24512)
+- 2026-11-30 15:44 pass M-R13: 0008ec6, 1479ac9, cf325bd, 170668b, af1ac3d; full 4719 passed in 1753.38 s at af1ac3d; reviewer: Round 1 on 82bcec3..1479ac9: 1 blocker (a recorded Hamilton FAIL stopped holding the pass), 5 majors, all fixed test first or answered in cf325bd (S238); round 2 on the blocker's fix: PASS, its 8 notes taken (170668b) or answered (S239). The hamilton subagent on 82bcec3..170668b: FLAG, no FAIL; 6 findings the reviewer did not raise, 4 fixed test first in af1ac3d, 2 taken as evidence (S240). Full gate on af1ac3d's tree 4719 passed in 1753.38 s; live proofs wf_c9812183-f12, wf_930807eb-83f, wf_1a22a9aa-e1c (S237, S238); item-check's record refused at this session's effort (high), so its own check is the sequential trial.
+- 2026-11-30 15:44 start M-R14: started in session PP46

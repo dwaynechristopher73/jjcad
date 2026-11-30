@@ -21,10 +21,17 @@ EXPECTED = {
     "hamilton": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
     # decision 535 (item M-R13): item-check's verifier, read-only as hamilton's file, at its caller's effort
     "verifier": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
+    # decision 540 (a) (item M-R14): fault-hunt's investigator on Fable 5.2, read-only as hamilton's file
+    "investigator": ("claude-fable-5-2", None, ("Read", "Grep", "Glob", "Bash")),
 }
 READ_ONLY = {"Read", "Grep", "Glob", "WebSearch", "WebFetch"}
 # The shells a checker holds, each held to read-only commands by a guard hook (decisions 425 (a), 433 (b), 435 (a)).
-CHECKER_SHELLS = {"reviewer": ({"PowerShell"}, "reviewer_guard.py"), "hamilton": ({"Bash"}, None), "verifier": ({"Bash"}, None)}
+CHECKER_SHELLS = {
+    "reviewer": ({"PowerShell"}, "reviewer_guard.py"),
+    "hamilton": ({"Bash"}, None),
+    "verifier": ({"Bash"}, None),
+    "investigator": ({"Bash"}, None),
+}
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -49,7 +56,7 @@ def tools_of(head: dict[str, str]) -> tuple[str, ...]:
     return tuple(tool.strip() for tool in head.get("tools", "").split(",") if tool.strip())
 
 
-MODEL_NAMES = {"haiku": "Haiku 5.5", "opus": "Opus 5.5"}  # what CLAUDE.md's rule calls each alias
+MODEL_NAMES = {"haiku": "Haiku 5.5", "opus": "Opus 5.5", "claude-fable-5-2": "Fable 5.2"}  # what CLAUDE.md's rule calls each alias
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -111,7 +118,7 @@ def test_every_agent_with_a_shell_is_held_by_the_checker_guard():
 def test_claude_mds_subagents_rule_names_each_agent():
     rules = [line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Subagents")]
     assert len(rules) == 1, "CLAUDE.md has one Subagents rule"
-    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer", "`hamilton`", "`verifier`"):
+    for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer", "`hamilton`", "`verifier`", "`investigator`"):
         assert name in rules[0], f"CLAUDE.md's Subagents rule does not name {name}, so a session cannot tell which work goes to it"
     for name, (model, effort, _) in EXPECTED.items():
         at = f"at {effort}" if effort else "at the session's effort"
