@@ -68,6 +68,7 @@ class SolveReport:
     uncounted: int = 0  # the curves of the pieces whose freedoms are not counted, too large to count at each change (item E14)
     uncounted_pieces: int = 0  # how many pieces those curves make (item E14b: two read as two, never as one of all their curves)
     counted: bool = False  # the person's own count (Count them): a colouring it left partial is that count's end, never offered again
+    value_only: bool = False  # made by the value-only path (``_value_only``): the last report carried, nothing diagnosed in full
 
     @property
     def ok(self) -> bool:
@@ -942,17 +943,22 @@ def piece_past_bound(sketch: Sketch, item_id: str) -> list[str] | None:
     return pieces_past_bound(sketch, (item_id,))
 
 
-def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str]) -> list[str] | None:
+def pieces_past_bound(sketch: Sketch, item_ids: Iterable[str], seated: bool = True) -> list[str] | None:
     """The entities of every piece that holds one of ``item_ids`` (constraints or dimensions) and is past the bound, as
     ``piece_past_bound`` reads one; None when none is. The sketch is made ready and split once and each such piece
     loaded once, however many of the items it holds (Fix on several items: the review's blocker on ``4cbf66c``, one load
-    for each Fix before)."""
+    for each Fix before). With ``seated`` False (a dimension's new value, item E14b) nothing of the sketch is made ready
+    or moved: a diagnosis's work is its piece's unknowns and equations, the same wherever its geometry stands, and the
+    solve that follows must find the geometry as the old value left it, since that is how it reads what is changing and
+    which sides to keep (item E10; the review's note (g), S232: seated first, an offset distance's edit reached its solve
+    with nothing changing and went unguarded, within the bound too)."""
     wanted = set(item_ids)
-    apply_setting_dimensions(sketch)
-    seat(sketch)
+    if seated:
+        apply_setting_dimensions(sketch)
+        seat(sketch)
     if any(isinstance(e, (Circle, Arc)) and e.radius <= 0 for e in sketch.entities.values()):
-        # an offset distance that collapses a copy (a dimension's new value, item E14b): the solve names the collapse
-        # before it loads anything, past the bound as within it; the solver cannot load the curve to judge it
+        # an offset distance that collapses a copy: the solve names the collapse before it loads anything, past the
+        # bound as within it; the solver cannot load the curve to judge it
         return None
     placing = _placing(sketch)
     found: list[str] = []
@@ -1042,7 +1048,7 @@ def _value_only(sketch: Sketch, write: bool, previous: SolveReport, proven: Prov
     report = SolveReport(
         "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
         dict(previous.constrained), previous.probe_complete, seconds, 0.0, previous.message, previous.conflict_words,
-        holding=holding, piece_dof=dict(previous.piece_dof), counted=previous.counted,
+        holding=holding, piece_dof=dict(previous.piece_dof), counted=previous.counted, value_only=True,
     )
     if write:
         if solved and _write_pieces(sketch, solved, placing, turns):

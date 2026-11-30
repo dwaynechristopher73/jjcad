@@ -83,11 +83,17 @@ class _Judged(NamedTuple):
     dof_without: int
     named: list[str]
     entities: list[dict[str, Any]]
+    links: dict[str, float]  # each offset link's distance as that solve left it (item E14b)
 
     def take(self, sketch: Sketch) -> None:
-        """The piece's solved entities into ``sketch``, where every equation is met: its solve then moves nothing."""
+        """The piece's solved entities into ``sketch``, where every equation is met: its solve then moves nothing. An
+        offset link's distance comes with its copies, so the next solve finds them seated and shifts them no further."""
         for data in self.entities:
             sketch.entities[data["id"]] = entity_from_dict(data)
+        for link_id, distance in self.links.items():
+            link = sketch.constraints.get(link_id)
+            if link is not None:
+                link.params["distance"] = float(distance)
 
 
 def turned_over(document: Document) -> list[str]:
@@ -461,7 +467,7 @@ class SketchEditor:
         )  # fmt: skip
         if report.reach:
             report.message = report.reach
-        return _Judged(report, int(answer["dof_without"]), list(answer["named"]), list(answer["entities"]))
+        return _Judged(report, int(answer["dof_without"]), list(answer["named"]), list(answer["entities"]), dict(answer.get("links") or {}))
 
     def _dof_before(self, before: SolveReport, after: SolveReport) -> int:
         """``before``'s degrees of freedom over the pieces ``after`` counts (item E14, decision 481): the person's own
@@ -1743,13 +1749,17 @@ class SketchEditor:
             raise carry(SketchError(errors[name]), errors[name])
         snapshot = self.sketch.to_params()
         dimension.expr, dimension.value = text, value
+        follow: list[str] = []
         for other in self.sketch.dimensions.values():  # the dimensions whose expressions name it move with it (item E10)
             if other.id != dimension_id and not other.driven and other.parameter_name in evaluated:
+                if other.value != evaluated[other.parameter_name]:
+                    follow.append(other.id)
                 other.value = evaluated[other.parameter_name]
         # past the bound the piece's own solve judges the value (item E14b, decision 524 (c)): the window's worker's, or
         # at once here (the typed way). A value a 2,000-segment piece cannot meet held the window's thread 241 s (its
-        # quick solve failed in 41 s, its diagnosis took 121 s and two second tries 39 s each: session PP44)
-        trial = self._trial("value", f"{name} = {text}", f"{name} was not changed", dimension_id, snapshot)
+        # quick solve failed in 41 s, its diagnosis took 121 s and two second tries 39 s each: session PP44). The pieces
+        # of the dimensions that follow it are judged with it, each past the bound cut into the same trial
+        trial = self._trial("value", f"{name} = {text}", f"{name} was not changed", dimension_id, snapshot, also=tuple(follow))
         if self._probing:  # the window's look before the edit ends here (``probe``)
             return False
         judged = self._judged(trial) if trial is not None else None

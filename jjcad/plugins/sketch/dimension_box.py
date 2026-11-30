@@ -85,10 +85,16 @@ class DimensionValueBox:
     def is_open(self) -> bool:
         return self.box is not None and self.box.is_open
 
-    def _status(self, text: str) -> None:
+    def _say(self, text: str) -> bool:
+        """``text`` on the status bar, no timer clearing it (decision 60); False with no bar."""
         bar = getattr(self.session.ui, "statusBar", None)
         if callable(bar):
-            (getattr(bar(), "show_until_next_command", None) or bar().showMessage)(text)  # no timer (decision 60)
+            (getattr(bar(), "show_until_next_command", None) or bar().showMessage)(text)
+        return callable(bar)
+
+    def _status(self, text: str) -> None:
+        """A refusal of the open box: said, and kept as the box's own, so it goes once the box reads or closes."""
+        if self._say(text):
             self.refusal = text
 
     def _reads(self, text: str) -> bool:
@@ -212,10 +218,16 @@ class DimensionValueBox:
     def _set_value(self, params: dict[str, Any], made_parameter: bool) -> bool:
         """The set, through the window's look (``judging.run_judged``): True when it ran now (below the bound, or no
         window), its refusal raised to the caller; False when it waits on a check in a worker, its answer then setting
-        the value or refusing it in the status bar (a ``Name=value`` parameter taken back with it)."""
+        the value or refusing it in the status bar. A ``Name=value`` parameter made for the set is taken back with a
+        later refusal, and with a check that ends without an answer taken (Cancel, a check that did not finish, the
+        sketch left: the review's major 3 on item E14b, S232). The later refusal is said after the box closed, so it is
+        the bar's until the next command, never the next box's own to drop."""
         from jjcad.plugins.sketch.judging import run_judged
 
         later = [False]
+
+        def take_back() -> None:
+            self.session.do_undo()
 
         def go() -> None:
             if not later[0]:
@@ -225,10 +237,11 @@ class DimensionValueBox:
                 self.session.invoke("sketch.dimension.set", params)
             except (CommandRefused, ExpressionError, SketchError, KeyError, ValueError) as exc:
                 if made_parameter:
-                    self.session.do_undo()
-                self._status(_refusal(exc))
+                    take_back()
+                self._say(_refusal(exc))
 
-        if run_judged(self.session, "sketch.dimension.set", params, go):
+        ran = run_judged(self.session, "sketch.dimension.set", params, go, undone=take_back) if made_parameter else run_judged(self.session, "sketch.dimension.set", params, go)
+        if ran:
             return True
         later[0] = True
         return False

@@ -835,3 +835,207 @@ def test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_
     assert past == within and past.status == "ok" and past.dropped == ["K1"] and past.rounds == 2, (past, within)
     # past the bound: the quick solve without a diagnosis failed, then the piece was solved with its diagnosis
     assert past_solves[:2] == [(False, "failed"), (True, "failed")], past_solves
+
+
+# -- session PP45: the review's round 1 on item E14b (S232) ------------------------------------------------------------
+
+
+def dimensioned(session, ids, fixed: bool = False) -> float:
+    """A driving distance dimension d1 on the outline's first line at its length (with ``fixed`` the line's two ends are
+    fixed first), placed driven and then made driving on the working copy, so no judgement stands in its way: the
+    line's length."""
+    editor = session.active_sketch
+    s = editor.sketch
+    line = ids[0]
+    if fixed:
+        s.add_constraint("fix", [f"{line}.start"])
+        s.add_constraint("fix", [f"{line}.end"])
+    length = math.dist(s.point(f"{line}.start"), s.point(f"{line}.end"))
+    s.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, driven=True, dimension_id="d1")
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions["d1"].driven = False
+    assert editor.commit("Edit sketch").ok
+    return length
+
+
+def test_a_value_set_on_a_finished_sketch_is_looked_at_and_taken_by_the_editor_on_loan(make_session, monkeypatch):
+    """The review's round 1 on item E14b, blocker 1 (S232): the value box over a shown dimension outside its sketch
+    (reference 10.2) sets the value through ``sketch.dimension.set`` naming a finished sketch, which made an editor of
+    its own for the edit: that editor neither looked nor was given the worker's answer, so the piece was judged on the
+    window's thread (241 s at 2,000 segments for a value it cannot meet). The window lends the command the editor it
+    made for the edit (``Session.sketch_on_loan``): the look on it stops at the trial with nothing set, and with the
+    answer given to it the set takes the answer and judges nothing here. Fails first today: the look found no trial
+    (the command's own editor set the value and judged the piece at once)."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.editor import SketchEditor
+
+    session = make_session(BOUND)
+    ids = free_outline(session)
+    length = dimensioned(session, ids)
+    name = session.active_sketch.name
+    assert session.execute("sketch.finish", {}).ok
+    feature = next(f for f in session.document.features if f.name == name)
+    kept, depth = feature.params, session.undo.depth
+    judged: list[str] = []
+    real = judgement.judge
+    monkeypatch.setattr(judgement, "judge", lambda params, report=None: judged.append(str(params["item"])) or real(params, report))
+    params = {"sketch": name, "dimension": "d1", "value": f"{round(length * 1.5, 6)}"}
+    spec = session.registry.command("sketch.dimension.set")
+    values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+    lent = SketchEditor(session, feature)
+    session.sketch_on_loan = lent
+    try:
+        trial = lent.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+        assert trial is not None and trial.kind == "value" and trial.curves == 40, trial
+        assert feature.params == kept and session.undo.depth == depth and not judged, (judged, session.undo.depth - depth)
+        lent.judged = (trial.params, real(trial.params))
+        result = session.execute("sketch.dimension.set", params)
+    finally:
+        session.sketch_on_loan = None
+        lent.judged = None
+        lent.leave()
+    assert result.ok, result.error
+    assert not judged, f"the piece was judged on this thread with the answer given to the editor on loan: {judged}"
+    line = session.document.sketches[name].sketch.entities[ids[0]]
+    assert math.dist(line.start, line.end) == pytest.approx(length * 1.5, abs=1e-6)
+    # with no editor on loan (a script, the assistant) the command's own editor judges at once, as before
+    again = session.execute("sketch.dimension.set", {**params, "value": f"{round(length * 1.2, 6)}"})
+    assert again.ok and judged == ["d1"], (again.error, judged)
+
+
+def test_an_editor_on_loan_serves_its_own_sketch_alone_and_never_beside_an_open_one(make_session):
+    """The editor on loan is the command's only for the finished sketch it was made for, and only while no sketch is
+    open: another name makes the command's own editor, and so does a sketch open at the time."""
+    from types import SimpleNamespace
+
+    from jjcad.core.execute import ExecuteContext
+    from jjcad.core.sketch.editor import SketchEditor
+    from jjcad.plugins.sketch.constraint_ops import _editor_for
+
+    session = make_session(OUT_OF_REACH)
+    first = session.active_sketch.name
+    session.active_sketch.sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    session.active_sketch.commit("Edit sketch")
+    assert session.execute("sketch.finish", {}).ok
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    second = session.active_sketch.name
+    assert session.execute("sketch.finish", {}).ok
+    feature = next(f for f in session.document.features if f.name == first)
+    lent = SketchEditor(session, feature)
+    ctx = ExecuteContext(session, "user", False)
+    try:
+        session.sketch_on_loan = lent
+        assert _editor_for(ctx, first) == (lent, False)
+        other, temporary = _editor_for(ctx, second)
+        assert other is not lent and temporary and other.name == second
+        other.leave()
+        session.sketch_on_loan = SimpleNamespace(name=first, feature=object())  # of a sketch no longer in the design
+        gone, temporary = _editor_for(ctx, first)
+        assert temporary and isinstance(gone, SketchEditor)
+        gone.leave()
+        session.sketch_on_loan = lent
+        assert session.execute("sketch.edit", {"sketch": second}).ok
+        own, temporary = _editor_for(ctx, first)
+        assert own is not lent and temporary
+        own.leave()
+    finally:
+        session.sketch_on_loan = None
+        lent.leave()
+
+
+def test_a_value_another_dimension_follows_into_a_second_piece_past_the_bound_cuts_that_piece_too(make_session, monkeypatch):
+    """The review's note (f) on item E14b (S232): a dimension whose expression names the one set follows it, and where
+    it lies in another piece past the bound that piece's solve was the window's thread's (the value's trial cut the set
+    dimension's piece alone). Two separate 40-segment outlines, d2 on the second reading d1 on the first: the trial of
+    d1's new value cuts both pieces, and with the worker's answer given nothing of either is solved here. Fails first
+    today: a piece of 40 curves, the second solved on this thread."""
+    from jjcad.core.sketch import judgement
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    first = outline(editor.sketch, 40, fixed=False)
+    second = outline(editor.sketch, 40, fixed=False)
+    s = editor.sketch
+    ends = {line: (f"{line}.start", f"{line}.end") for line in (first[0], second[0])}
+    a, b = (math.dist(s.point(start), s.point(end)) for start, end in ends.values())
+    s.add_dimension("distance", list(ends[first[0]]), a, driven=True, dimension_id="d1")
+    s.add_dimension("distance", list(ends[second[0]]), b, driven=True, dimension_id="d2")
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions["d1"].driven = False
+    editor.sketch.dimensions["d2"].driven = False
+    editor.sketch.dimensions["d2"].expr = f"d1 * {b / a!r}"
+    assert editor.commit("Edit sketch").ok
+    params = {"dimension": "d1", "value": f"{round(a * 1.5, 6)}"}
+    trial = look(session, "sketch.dimension.set", params)
+    assert trial is not None and trial.kind == "value" and trial.curves == 80, trial
+    answer = judgement.judge(trial.params)
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *args, **kwargs: solved.append(len(self._order)) or real(self, *args, **kwargs))
+    editor.judged = (trial.params, answer)
+    result = session.execute("sketch.dimension.set", params)
+    editor.judged = None
+    assert result.ok, result.error
+    assert not solved, f"a piece was solved on this thread with the answer given: {solved}"
+    now = editor.sketch
+    lengths = [math.dist(now.point(start), now.point(end)) for start, end in ends.values()]
+    assert lengths == pytest.approx([a * 1.5, b * 1.5], abs=1e-5), lengths
+
+
+def test_a_value_only_the_mirror_solves_is_refused_past_the_bound_as_within_it(make_session, monkeypatch):
+    """The review's major 5 on item E14b (S232): a value that would turn the sketch over (item E10's four-bar, its crank
+    to 340 degrees) is refused past the bound by the piece's own solve in the same words and code as within it, the
+    sketch as it was. Seen failing with ``flipped`` left out of the judge's answer."""
+    from jjcad.core.sketch import judgement
+    from tests.unit.sketch.test_flip_guard import FLIP_WORDS, four_bar
+
+    judged: list[str] = []
+    real = judgement.judge
+    monkeypatch.setattr(judgement, "judge", lambda params, report=None: judged.append(str(params["item"])) or real(params, report))
+    answers = []
+    for limit in (1, OUT_OF_REACH):
+        session = make_session(limit)
+        editor = session.active_sketch
+        editor.feature.params = {**four_bar().to_params(), "plane": editor.feature.params["plane"]}
+        session.document.regenerate()
+        editor.revert()
+        before = editor.sketch.to_params()
+        judged.clear()
+        result = session.execute("sketch.dimension.set", {"dimension": "d1", "value": "340"})
+        answers.append((said(result), editor.sketch.to_params() == before, list(judged)))
+    past, within = answers
+    assert past[2] == ["d1"] and within[2] == [], (past[2], within[2])
+    assert past[0] == (False, "sketch.dimension.flips", f"d1 cannot be 340: {FLIP_WORDS}") and past[1], past
+    assert past[:2] == within[:2], (past, within)
+
+
+@pytest.mark.parametrize("limit", [OUT_OF_REACH, 1], ids=["within the bound", "past the bound"])
+def test_an_offset_distances_new_value_reaches_its_solve_as_a_changing_value(monkeypatch, limit):
+    """The review's note (g) on item E14b (S232): the value's trial read whether the piece is past the bound on the
+    working copy itself, seating the offset's copies at the new distance before the solve, so the solve that keeps the
+    sketch's sides (item E10) found no value changing and an offset distance's edit went unguarded, within the bound
+    too. The trial of a value seats nothing: the solve is given the change (5 to 8), the copies go out to 8 and the
+    source stays where it is; past the bound the answer's link distance is taken with its geometry. Fails first today:
+    the guard was given no changing value."""
+    from tests.unit.sketch.test_offset import SOURCE, offset_rectangle, the_link, xs_ys
+
+    editor, _session = offset_rectangle()
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", limit)
+    (dimension,) = editor.sketch.dimensions.values()
+    source = {line: (editor.sketch.entities[line].start, editor.sketch.entities[line].end) for line in SOURCE}
+    seen: list[dict] = []
+    real = solve_module._solve_keeping_sides
+
+    def spied(sketch, probe, previous, values, proven=None):
+        seen.append(dict(values))
+        return real(sketch, probe, previous, values, proven)
+
+    monkeypatch.setattr(solve_module, "_solve_keeping_sides", spied)
+    assert editor.set_dimension_expression(dimension.id, "8"), editor.message
+    assert seen and seen[0] == {dimension.id: (5.0, 8.0)}, seen
+    s = editor.sketch
+    assert xs_ys(s) == ([-8.0, 48.0], [-8.0, 28.0]) and the_link(s).params["distance"] == pytest.approx(8.0)
+    assert {line: (s.entities[line].start, s.entities[line].end) for line in SOURCE} == source

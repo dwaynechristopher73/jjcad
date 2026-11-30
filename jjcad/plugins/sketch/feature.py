@@ -68,7 +68,8 @@ class SketchFeature(Feature):
         # the stored geometry is the last edit's solution; a parameter's change of a dimension's value since is solved
         # keeping its sides, or the report is failed and flipped (item E10)
         report = solve_sketch(sketch, previous=previous, keep_sides=True, proven=self.proven)
-        self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
+        # by the path taken (the review's note (e), S232): a full solve that carries every piece probes nothing either
+        self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.value_only and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
         if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
             sketch = self.sketch()

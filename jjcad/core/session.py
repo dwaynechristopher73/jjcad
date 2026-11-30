@@ -250,6 +250,10 @@ class Session:
         # while a check runs in a worker that an edit waits on (item E14, decision 481: a new constraint on a large sketch
         # piece), the sentence every other edit and Undo or Redo is refused with (``command.held``); "" when none runs
         self.held = ""
+        # a finished sketch's editor the window made for one edit and lends the command that makes it (item E14b: the
+        # value box over a shown dimension outside its sketch, reference 10.2), so the window's look before the edit
+        # and its worker's answer reach the editor the command runs on; None but for that look and that run
+        self.sketch_on_loan: Any = None
         self.recovery = recovery.Recovery(self)  # the open design's recovery copy, in JJ CAD's own folder (item E13)
         self.recovered_from: tuple[str, ...] = ()  # the recovery copies the open design came from, kept until it is saved
         self.previous_problem = ""  # why the last save could not keep the file's previous version; "" when it did

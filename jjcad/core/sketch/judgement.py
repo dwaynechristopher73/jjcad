@@ -58,8 +58,10 @@ def trial(
     solved with it, counted on neither side (``counted`` False; decision 514, Mr. Hamilton's row 6); ``also``, the other
     Fixes of one Fix on several items, whose pieces past the bound join the cut. A dimension's new value (``kind``
     "value", item E14b) is judged as a Fix is, by the piece solved with it, its sides kept as the editor's own solve
-    keeps them (item E10)."""
-    found = pieces_past_bound(sketch, (item, *also))
+    keeps them (item E10); ``also``, the dimensions whose expressions name it and follow it, whose pieces past the
+    bound join the cut (the review's note (f), S232). A value's look moves nothing of the working copy (``seated``
+    False): the solve reads what is changing from the geometry as the old value left it."""
+    found = pieces_past_bound(sketch, (item, *also), seated=kind != "value")
     if found is None:
         return None
     keep = set(found)
@@ -116,6 +118,8 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
         "redundant": list(found.redundant), "partially_redundant": list(found.partially_redundant), "degenerate": list(found.degenerate),
         "closed": list(found.closed), "reach": str(found.reach), "flipped": bool(found.flipped), "named": named,
         "entities": [entity.to_dict() for entity in solved.entities.values()] if found.ok else [],
+        # each offset link's distance as the solve left it: taken with the geometry, so the next solve seats nothing
+        "links": {c.id: float(c.params.get("distance", 0.0)) for c in solved.constraints.values() if c.type == "offset"} if found.ok else {},
     }  # fmt: skip
 
 

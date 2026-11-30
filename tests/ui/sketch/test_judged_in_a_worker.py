@@ -677,3 +677,226 @@ def test_a_dimensions_new_value_past_the_bound_is_checked_in_a_worker_with_cance
     inside = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (0.15, 0.85)]  # clear of its ends' markers
     shown = drawn_share(window, canvas, session, qtbot, inside[0], inside[1], is_sketch_blue)
     assert shown >= 0.75, f"L2 is not drawn at its new length ({shown:.2f} of its samples in the sketch blue)"
+
+
+# -- session PP45: the review's round 1 on item E14b (S232) ------------------------------------------------------------
+
+
+def dimensioned(qtbot, window, canvas, session, monkeypatch, fixed: bool = False, past: bool = True):
+    """The sketch open with the free outline and a driving distance dimension on L2, its text right of the line (with
+    ``fixed`` L2's two ends are fixed after it, so no other length can be met), all made within the bound; then, with
+    ``past``, the bound at 1, every piece past it. The editor and the dimension's id."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    free_outline(session)
+    made = typed(session, "sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"], "text": [-15.0, -19.0]})["dimension"]
+    if fixed:
+        typed(session, "sketch.constraint.fix", {"refs": ["L2.start", "L2.end"]})
+    if past:
+        monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    settle(qtbot, canvas, 3)
+    return ed, made
+
+
+def enter_value(qtbot, window, canvas, centre: QPoint, text: str) -> None:
+    """A double-click on a dimension's text at ``centre``, ``text`` typed in the value box that opens, then Enter."""
+    from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
+
+    qtbot.mouseDClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)
+    settle(qtbot, canvas)
+    open_box(window)
+    type_text(qtbot, text)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+
+
+def shown_outside(qtbot, window, canvas, session, monkeypatch, past: bool = True):
+    """``dimensioned``, then the sketch finished, its Browser Show Dimensions on and the view from the top, zoomed out, so
+    the dimension's text is drawn outside the sketch: the editor that was open, the dimension's id, the sketch's feature
+    and the text's box on the canvas."""
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch, past=past)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    typed(session, "sketch.show_dimensions", {"sketch": ed.name, "shown": True})
+    session.run("view.top")  # Finish restored the saved camera; look down on the plane so the text is on screen
+    canvas.scene.zoom(0.5)
+    settle(qtbot, canvas, 3)
+    feature = next(f for f in session.document.features if f.name == ed.name)
+    return ed, made, feature, painter(window).external_boxes[(ed.name, made)]
+
+
+def test_a_value_typed_outside_the_sketch_past_the_bound_is_checked_in_a_worker(window, canvas, session, qtbot, monkeypatch):
+    """The review's round 1 on item E14b, blocker 1 (S232): the value box over a shown dimension outside its sketch
+    (reference 10.2: the sketch finished, its Browser Show Dimensions on, the text double-clicked) solved the piece on
+    the window's thread, the look reaching only the box inside an open sketch. A new value typed there on a piece past
+    the bound is solved in a worker, the bar saying so with Cancel drawn beside it, the sketch still closed and nothing
+    of the piece solved on the window's thread before the answer or after it; the answer sets the value, one undo step
+    named as below the bound, and L2 is drawn at its new length: the part of it that lies clear of where any line stood
+    before, background then, is drawn now. Fails first today: no job started (the value was set at once, judged on the
+    window's thread)."""
+    import math
+
+    from jjcad.core.sketch.judgement import judge
+    from jjcad.solver.planegcs_backend import PlaneGCSBackend
+    from tests.ui.sketch.conftest import is_background
+
+    ed, made, feature, rect = shown_outside(qtbot, window, canvas, session, monkeypatch)
+    name, params = ed.name, feature.params
+    before, ratio = grab_canvas(window, canvas)
+
+    def place(x: float, y: float) -> tuple[float, float]:
+        p = canvas.project_to_screen(*ed.plane.to_3d(x, y))
+        return p.x(), p.y()
+
+    stood = [(place(*e.start), place(*e.end)) for e in session.document.sketches[name].sketch.entities.values()]
+    solved: list[int] = []
+    real = PlaneGCSBackend.solve
+    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *args, **kwargs: solved.append(len(self._order)) or real(self, *args, **kwargs))
+    job = held_job(monkeypatch, session)
+    enter_value(qtbot, window, canvas, rect.center().toPoint(), "40")
+    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = 40 against a piece of 4 curves"), (job.kind, full_status(window))
+    cancel_drawn(window, qtbot)
+    assert session.mode == "" and feature.params == params, "the value was set, or the sketch opened, before its check's answer"
+    assert not solved, f"the piece was solved on the window's thread while its value was checked: {solved}"
+    answer = judge(job.params)  # what the worker answers, made here by the test: its own solves are not the window's
+    solved.clear()
+    job.result, job.state, job.done = answer, "done", True
+    qtbot.waitUntil(lambda: feature.params["dimensions"][0]["value"] == pytest.approx(40.0), timeout=3000)
+    settle(qtbot, canvas, 3)
+    assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
+    assert session.mode == "" and session.sketch_on_loan is None and not session.held
+    assert session.undo.labels()[0][-1] == f"Set {made} ({name})", session.undo.labels()[0][-3:]
+    line = session.document.sketches[name].sketch.entities["L2"]
+    assert line.length == pytest.approx(40.0, abs=1e-6)
+
+    def clear_of_the_old(p: tuple[float, float]) -> bool:
+        """Whether a canvas place is 6 px or more from every line as it stood before the value was set."""
+        for (ax, ay), (bx, by) in stood:
+            t = max(0.0, min(1.0, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+            if math.hypot(p[0] - (ax + t * (bx - ax)), p[1] - (ay + t * (by - ay))) < 6.0:
+                return False
+        return True
+
+    (x0, y0), (x1, y1) = line.start, line.end
+    along = [place(x0 + (x1 - x0) * k / 60.0, y0 + (y1 - y0) * k / 60.0) for k in range(4, 57)]  # clear of its ends' markers
+    fresh = [QPoint(math.floor(x), math.floor(y)) for x, y in along if clear_of_the_old((x, y))]
+    assert len(fresh) >= 8, f"L2 at its new length lies where the lines stood before ({len(fresh)} of its places clear of them)"
+    assert all(is_background(pixel(before, ratio, p)) for p in fresh), "the canvas was not bare where L2 now runs"
+    drawn = 0
+    for _ in range(11):  # a grab compared for a change is polled for up to a second
+        after, ratio = grab_canvas(window, canvas)
+        # the line's own colour: the profile's fill beside it is drawn there too, and is not the line (seen passing on
+        # the fill alone with the curves drawn blank)
+        drawn = sum(any(is_sketch_blue(pixel(after, ratio, p + QPoint(dx, dy))) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for p in fresh)
+        if drawn >= 0.75 * len(fresh):
+            break
+        qtbot.wait(100)
+    assert drawn >= 0.75 * len(fresh), f"L2 is not drawn at its new length outside the sketch ({drawn} of {len(fresh)} of its new places in the sketch blue)"
+
+
+def test_a_name_value_parameter_is_taken_back_when_its_check_is_cancelled(window, canvas, session, qtbot, monkeypatch):
+    """The review's major 3 on item E14b (S232): ``Name=value`` typed in the box makes its parameter before the set, and
+    on a piece past the bound the set waits on a check: Cancel left the parameter in the design, though nothing was set
+    to it (a refusal takes it back). ``w=25`` typed, the check held, Cancel clicked: the bar says so, the design holds
+    no ``w`` and no undo step more than before. Fails first today: ``w`` stayed."""
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch)
+    params, depth = ed.sketch.to_params(), session.undo.depth
+    job = held_job(monkeypatch, session)
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=25")
+    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = w against a piece of 4 curves"), (job.kind, full_status(window))
+    assert "w" in session.document.parameters  # made for the set, before its check
+    qtbot.mouseClick(cancel_drawn(window, qtbot), Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    settle(qtbot, canvas)
+    assert full_status(window) == f"{made} was not changed: its check was cancelled, so the sketch is as it was.", full_status(window)
+    assert "w" not in session.document.parameters, "the parameter made for a set that was cancelled is still in the design"
+    assert session.undo.depth == depth and ed.sketch.to_params() == params
+
+
+def test_a_value_the_piece_cannot_meet_is_refused_on_the_bar_when_its_answer_comes(window, canvas, session, qtbot, monkeypatch):
+    """The review's major 4 on item E14b (S232): the later refusal was reached by no test. L2's two ends fixed and its
+    length dimensioned, ``w=30`` typed in the box: the check's answer is that the piece cannot meet it, so the bar
+    says so in the words used below the bound, naming the Fix constraints; the parameter made for it is taken back,
+    the sketch is as it was, and the words are the bar's, not the closed box's own to drop. Seen failing with the
+    later refusal stubbed out."""
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+    from tests.ui.sketch.test_sketch_chunk3_value_box import value_box
+
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch, fixed=True)
+    params, depth = ed.sketch.to_params(), session.undo.depth
+    job = held_job(monkeypatch, session)
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=30")
+    assert job.kind == "sketch.judge" and "w" in session.document.parameters, (job.kind, full_status(window))
+    answer_held(job)
+    assert job.result["status"] == "failed", job.result["status"]
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    settle(qtbot, canvas)
+    said = full_status(window)
+    assert said.startswith(f"{made} cannot be w: ") and "conflicts with the Fix constraints" in said, said
+    assert "w" not in session.document.parameters, "the parameter made for a refused set is still in the design"
+    assert session.undo.depth == depth and ed.sketch.to_params() == params
+    box = value_box(window)
+    assert not box.is_open and box.refusal == "", box.refusal
+
+
+def test_a_design_replaced_while_a_value_outside_the_sketch_is_checked_ends_the_check_and_says_so(window, canvas, session, qtbot, monkeypatch):
+    """Blocker 1's check on a finished sketch has no open sketch to be left, so it ends when its design is replaced: a
+    new design while the value is checked stops the job, lifts the hold at once, leaves the editor made for the edit,
+    and the bar says in one sentence that nothing changed; the new design takes an edit. Seen failing with the check
+    never reading a finished sketch's design as left."""
+    _ed, made, _feature, rect = shown_outside(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    enter_value(qtbot, window, canvas, rect.center().toPoint(), "40")
+    assert job.kind == "sketch.judge" and session.held, (job.kind, full_status(window))
+    session.new_document()
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    assert job.state == "cancelled", job.state
+    assert full_status(window) == f"{made} was not changed: the design changed while it was checked.", full_status(window)
+    assert session.sketch_on_loan is None
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+
+
+def test_a_name_value_checked_as_the_design_is_replaced_undoes_nothing_in_the_new_design(window, canvas, session, qtbot, monkeypatch):
+    """The parameter a ``Name=value`` made is taken back by an undo only in the design it was made in: with a new design
+    opened while the value is checked, the check ends in its sentence and no undo runs (the new design's steps are not
+    this edit's). Seen failing with the take-back run whatever the design."""
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+
+    _ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch)
+    job = held_job(monkeypatch, session)
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=25")
+    assert job.kind == "sketch.judge" and "w" in session.document.parameters, (job.kind, full_status(window))
+    undone: list[int] = []
+    real = session.do_undo
+    monkeypatch.setattr(session, "do_undo", lambda: undone.append(1) or real())
+    session.new_document()
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    assert full_status(window) == f"{made} was not changed: the sketch was closed while it was checked.", full_status(window)
+    assert not undone, "an undo ran in the new design for a parameter made in the one before"
+
+
+def test_a_value_typed_outside_the_sketch_below_the_bound_is_set_at_once_on_the_editor_that_looked(window, canvas, session, qtbot, monkeypatch):
+    """Below the bound the look finds no trial and the value is set at once, as before, on the editor the look was made
+    on: Enter makes one editor for the finished sketch, not one for the look and another for the set (each is a solve
+    of the whole sketch on the window's thread: 0.2 s beside an 8,000-segment import). Fails first with the set left
+    to an editor of its own: two made."""
+    from jjcad.core.sketch.editor import SketchEditor
+
+    ed, made, feature, rect = shown_outside(qtbot, window, canvas, session, monkeypatch, past=False)
+    job = held_job(monkeypatch, session)
+    qtbot.mouseDClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, rect.center().toPoint())
+    settle(qtbot, canvas)
+    made_editors: list[str] = []
+    real = SketchEditor.__init__
+    monkeypatch.setattr(SketchEditor, "__init__", lambda self, *args, **kwargs: made_editors.append(args[1].name) or real(self, *args, **kwargs))
+    from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
+
+    open_box(window)
+    type_text(qtbot, "40")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    assert job.kind == "" and not session.held, (job.kind, full_status(window))
+    assert feature.params["dimensions"][0]["value"] == pytest.approx(40.0), full_status(window)
+    assert made_editors == [ed.name], f"Enter made {len(made_editors)} editors for the finished sketch"
+    assert session.sketch_on_loan is None and session.mode == ""

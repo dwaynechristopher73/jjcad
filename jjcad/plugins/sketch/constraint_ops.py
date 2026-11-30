@@ -307,7 +307,9 @@ def dimension_of(editor: SketchEditor, given: str) -> str:
 
 def _editor_for(ctx: ExecuteContext, name: str | None) -> tuple[SketchEditor, bool]:
     """The open sketch's editor, or for a finished sketch named ``name`` an editor made for this edit alone (the
-    value box over a shown dimension outside the sketch, reference 10.2), which the caller leaves afterwards."""
+    value box over a shown dimension outside the sketch, reference 10.2), which the caller leaves afterwards. With no
+    sketch open, the editor the window made for that sketch and lends for this edit (``Session.sketch_on_loan``, item
+    E14b) is the one: its look and its worker's answer are that editor's, and the window leaves it."""
     from jjcad.plugins.sketch.feature import SketchFeature
 
     session = ctx.session
@@ -318,6 +320,9 @@ def _editor_for(ctx: ExecuteContext, name: str | None) -> tuple[SketchEditor, bo
                 SketchError("Name the sketch the dimension belongs to (sketch), or edit that sketch first"), "command.params.invalid", params=("sketch",)
             )
         return active, False
+    lent = getattr(session, "sketch_on_loan", None)
+    if lent is not None and active is None and lent.name == name and any(f is lent.feature for f in session.document.features):
+        return lent, False
     feature = next((f for f in session.document.features if f.name == name and isinstance(f, SketchFeature)), None)
     if feature is None:
         raise coded(SketchError(f"There is no sketch called {name}"), "handle.gone", params=("sketch",), ids=(name,))

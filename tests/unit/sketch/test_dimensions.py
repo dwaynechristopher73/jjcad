@@ -467,3 +467,21 @@ def test_a_structural_change_solves_in_full_again(sketch_registry):
     undo.push(SetParameterExpression(doc, "seg", "12"))
     assert feature.last_solve_was_value_only is True
     assert doc.sketches["Sketch1"].report.dof == 1
+
+
+def test_a_full_solve_that_carries_every_piece_is_not_read_as_the_value_only_path(sketch_registry, monkeypatch):
+    """The review's note (e) on item E14b (S232): ``last_solve_was_value_only`` read the report's probe time, zero on the
+    value-only path, and zero too on a full solve that carries every piece from its proofs (item E14b), which loads
+    and probes nothing. It is set from the path taken: the same params regenerated through the full path, every piece
+    carried, read False. Fails first today: read True."""
+    from jjcad.core.sketch import solve
+
+    doc, _undo = chain_document(sketch_registry, 5)
+    feature = doc.features[0]
+    monkeypatch.setattr(solve, "_value_only", lambda *args, **kwargs: None)  # the value-only path steps aside
+    loads: list[int] = []
+    real = solve._load
+    monkeypatch.setattr(solve, "_load", lambda *args, **kwargs: loads.append(1) or real(*args, **kwargs))
+    doc.regenerate()
+    assert doc.sketches["Sketch1"].report.status == "ok" and not loads, loads
+    assert feature.last_solve_was_value_only is False

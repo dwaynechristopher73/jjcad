@@ -15,6 +15,14 @@ as the worker solved it, and a dimension (or one made driving) holds at its meas
 nothing of the piece is solved on the window's thread. Cancel leaves the sketch as it was before the
 add, and the bar says so in one sentence.
 
+A dimension's new value goes the same way (item E14b, decision 524 (c)): typed in its value box, it is judged by its
+piece's own solve, sides kept, in the worker, with the pieces of the dimensions that follow it; the answer sets the
+value, the pieces taken as solved, or refuses it in the words used below the bound. The value box over a shown dimension
+outside its sketch (reference 10.2) sets it on a finished sketch: ``run_judged`` then makes the sketch's editor for
+this one edit and lends it to the command (``Session.sketch_on_loan``), so the look and the answer are that editor's,
+and leaves it when the edit ends. A ``Name=value`` parameter made for the edit is taken back when the check ends
+without setting the value (``undone``).
+
 What Fusion shows while it judges a new constraint on a very large sketch is not settled by an Autodesk source
 (Confirm row U143), so the wait's words, progress and Cancel are a departure on U143 until it is settled (decision 481).
 """
@@ -46,17 +54,32 @@ def cancelled_words(trial: Trial) -> str:
     return f"{trial.undone}: its check was cancelled, so the sketch is as it was."
 
 
-def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callable[[], None]) -> bool:
+def finished_sketch(session: Any, params: dict[str, Any]) -> Any:
+    """The finished sketch's feature an edit names (``params["sketch"]``) while no sketch is open, or None."""
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    name = params.get("sketch")
+    if not isinstance(name, str) or session.active_sketch is not None:
+        return None
+    return next((f for f in session.document.features if f.name == name and isinstance(f, SketchFeature)), None)
+
+
+def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callable[[], None], undone: Callable[[], None] | None = None) -> bool:
     """A collector's add on its way to ``command_id`` with ``params``; ``go`` is the collector's own run of it (its invoke
     and what it does with the answer). True when ``go`` ran now: judged at once, below the bound, or with no window.
     False when it waits on a check in a worker (``go`` runs with its answer once it comes), or a check already runs, when
-    the add is refused in the held sentence."""
+    the add is refused in the held sentence. ``undone`` runs when a check ends without ``go`` (cancelled, not finished,
+    the sketch left) while the design is still the one it was asked on: the collector takes back what it made for the
+    add (a ``Name=value`` parameter). An edit that names a finished sketch with none open is looked at and run on an
+    editor made for it here and lent to the command (``Session.sketch_on_loan``)."""
     from jjcad.core.execute import ExecuteContext, with_defaults
     from jjcad.core.schema import empty
+    from jjcad.core.sketch.editor import SketchEditor
     from jjcad.plugins.sketch.controller import _status, controller
 
     editor = session.active_sketch
-    if editor is None or session.ui is None or session.view is None:
+    feature = finished_sketch(session, params) if editor is None else None
+    if (editor is None and feature is None) or session.ui is None or session.view is None:
         go()
         return True
     ctl = controller(session)
@@ -65,18 +88,33 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
         return False
     spec = session.registry.command(command_id)
     values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
-    # a drag held while the add starts is dropped first, as the add's own execute drops it (``_working_copy_way_back``),
-    # and a dimension's text being dragged goes back: the look then leaves the working copy as the run will find it, and
-    # the add commits no motion its line in the record does not hold
-    editor.cancel_drag()
-    drop_text = getattr(getattr(session.view, "interaction", None), "drop_text_drag", None)
-    if callable(drop_text):
-        drop_text()
-    trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+    lent = editor is None
+    if lent:
+        editor = session.sketch_on_loan = SketchEditor(session, feature)
+    else:
+        # a drag held while the add starts is dropped first, as the add's own execute drops it
+        # (``_working_copy_way_back``), and a dimension's text being dragged goes back: the look then leaves the working
+        # copy as the run will find it, and the add commits no motion its line in the record does not hold
+        editor.cancel_drag()
+        drop_text = getattr(getattr(session.view, "interaction", None), "drop_text_drag", None)
+        if callable(drop_text):
+            drop_text()
+    try:
+        trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+    finally:
+        session.sketch_on_loan = None
     if trial is None:
-        go()
+        if not lent:
+            go()
+            return True
+        session.sketch_on_loan = editor  # judged at once: the run is made on the editor the look was, not on a third
+        try:
+            go()
+        finally:
+            session.sketch_on_loan = None
+            editor.leave()
         return True
-    ctl.judging = Check(session, ctl, editor, trial, go)
+    ctl.judging = Check(session, ctl, editor, trial, go, lent=lent, undone=undone)
     ctl.judging.start()
     return False
 
@@ -85,12 +123,16 @@ class Check:
     """One trial counted in a worker for the window: the job, the status bar's words and Cancel, the hold on other edits,
     and the collector's run once the answer comes."""
 
-    def __init__(self, session: Any, ctl: Any, editor: Any, trial: Trial, go: Callable[[], None]) -> None:
+    def __init__(self, session: Any, ctl: Any, editor: Any, trial: Trial, go: Callable[[], None], lent: bool = False,
+                 undone: Callable[[], None] | None = None) -> None:
         self.session = session
         self.ctl = ctl
         self.editor = editor
         self.trial = trial
         self.go = go
+        self.lent = lent  # the editor was made for this edit of a finished sketch (``run_judged``): left when it ends
+        self.undone = undone  # what the collector takes back when the check ends without its run
+        self.document = session.document
         self.job: Any = None
         self.timer: Any = None
         self.said = ""  # the checking words last said, so a progress figure replaces them and nothing else
@@ -137,8 +179,27 @@ class Check:
         if self.job is not None:
             self.job.cancel()
 
+    def left(self) -> bool:
+        """Whether the sketch the check was asked on is no longer the one to edit: the open sketch closed or another
+        opened; for a finished sketch's edit, its design replaced, the sketch gone from it, or a sketch opened."""
+        if not self.lent:
+            return self.session.active_sketch is not self.editor
+        document = self.session.document
+        return document is not self.document or self.session.active_sketch is not None or not any(f is self.editor.feature for f in document.features)
+
+    def not_done(self, words: str) -> None:
+        """The check ended without the collector's run: what it made for the add is taken back while the design is the
+        one it was asked on (before the words, which an undo would clear), a lent editor is left, and the bar says why."""
+        from jjcad.plugins.sketch.controller import _status
+
+        if self.undone is not None and self.session.document is self.document:
+            self.undone()
+        if self.lent:
+            self.editor.leave()
+        _status(self.session, words)
+
     def poll(self) -> None:
-        left = self.session.active_sketch is not self.editor
+        left = self.left()
         if not self.job.done and not left:
             self.show()
             return
@@ -152,23 +213,28 @@ class Check:
     def end(self) -> None:
         """The check has ended: its answer handed to the collector's run, or the bar's one sentence on why nothing was
         added (cancelled, the worker's failure, the sketch left meanwhile)."""
-        from jjcad.plugins.sketch.controller import _status
-
         trial = self.trial
         if self._bar() is None:
+            if self.lent:
+                self.editor.leave()
             return
-        if self.session.active_sketch is not self.editor:
-            _status(self.session, f"{trial.undone}: the sketch was closed while it was checked.")
+        if self.left():
+            self.not_done(f"{trial.undone}: the {'design changed' if self.lent else 'sketch was closed'} while it was checked.")
             return
         if self.cancelled or self.job.state == "cancelled":
-            _status(self.session, cancelled_words(trial))
+            self.not_done(cancelled_words(trial))
             return
         if self.job.result is None:
             error = getattr(self.job, "error", None)
-            _status(self.session, f"{trial.undone}: its check did not finish. {getattr(error, 'message', '') or self.job.message or self.job.state}")
+            self.not_done(f"{trial.undone}: its check did not finish. {getattr(error, 'message', '') or self.job.message or self.job.state}")
             return
         self.editor.judged = (trial.params, self.job.result)
+        if self.lent:
+            self.session.sketch_on_loan = self.editor
         try:
             self.go()
         finally:
             self.editor.judged = None
+            if self.lent:
+                self.session.sketch_on_loan = None
+                self.editor.leave()

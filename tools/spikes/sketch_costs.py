@@ -20,6 +20,10 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
             drag's end beside the 8,000-segment import and on the small sketch alone, each with the window's look where
             the window makes one, and a profile of the add
   unmet     item E14b (decision 524 (c)): a dimension's value edit that a 2,000-segment piece cannot meet
+  routes    item E14b, the review's round 1 (S232): that value set from the box outside the sketch (the window's way;
+            with ``--before`` at once on the calling thread, and Change Parameters, ``--profile`` for a profile of each),
+            and the look on every Enter beside an 8,000-segment import, inside the sketch and outside it
+  relocate  item E14b, note (h): a Move whose held solve fails past the bound at 2,000 segments (``relocate.settle``)
 
 Each figure is the faster of two timings (decision 168), the slower printed beside it."""
 
@@ -565,6 +569,160 @@ def part_unmet() -> None:
           f"said: {(result.error.message if result.error is not None else editor.message)[:160]}", flush=True)
 
 
+def unmet_session(finished: bool = False):
+    """``part_unmet``'s case on a fresh session: the free 2,000-segment outline, its first line's two ends fixed and a
+    driving dimension d1 between them at their distance; with ``finished`` the sketch is finished. The session, the
+    sketch's name and a value the fixes cannot meet."""
+    import math
+
+    from tests.unit.sketch.test_pieces import outline
+
+    session = headless_session()
+    editor = session.active_sketch
+    ids = outline(editor.sketch, 2000, fixed=False)
+    s = editor.sketch
+    s.add_constraint("fix", [f"{ids[0]}.start"])
+    s.add_constraint("fix", [f"{ids[0]}.end"])
+    length = math.dist(s.point(f"{ids[0]}.start"), s.point(f"{ids[0]}.end"))
+    s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1", driven=True)
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions["d1"].driven = False
+    editor.commit("Edit sketch")
+    if finished:
+        assert session.execute("sketch.finish", {}).ok
+    return session, editor.name, str(round(length + 1.0, 3))
+
+
+def part_routes() -> None:
+    """Item E14b, the review's round 1 (S232): the routes to a dimension's value beside the value box inside an open
+    sketch, each the faster of two timings.
+
+    The value box over a shown dimension outside its sketch (blocker 1; ``sketch.dimension.set`` naming a finished
+    sketch): the window's way since session PP45, the editor made for the edit and lent to the command, its look, then
+    the run with the worker's answer taken (the answer made once here, untimed: the worker's time). With ``--before``
+    the same set at once on the calling thread, as the window made it before (about 4 minutes a timing), and Change
+    Parameters (``parameters.set`` on the dimension's row, the regeneration's own solve), which is still the calling
+    thread's: its figure and profile go to the planner chat. Then the look on every Enter beside an 8,000-segment
+    import (note (j)): a dimensioned line's value set inside the open sketch and outside it."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
+    from jjcad.core.sketch.editor import SketchEditor
+    from jjcad.core.sketch.judgement import judge
+    from tests.unit.sketch.test_pieces import outline
+
+    def values_of(session, params):
+        spec = session.registry.command("sketch.dimension.set")
+        return spec, with_defaults(dict(params), spec.params if spec.params is not None else empty())
+
+    if "--before" in sys.argv:
+        for label, command, params_of in (
+            ("the value box outside the sketch, at once", "sketch.dimension.set", lambda name, value: {"sketch": name, "dimension": "d1", "value": value}),
+            ("Change Parameters on the dimension's row", "parameters.set", lambda name, value: {"name": "d1", "expression": value}),
+        ):
+            runs = []
+            for _ in range(2):
+                session, name, value = unmet_session(finished=True)
+                t0 = time.perf_counter()
+                result = session.execute(command, params_of(name, value))
+                runs.append((time.perf_counter() - t0, result))
+            said = runs[0][1].error.message if runs[0][1].error is not None else ""
+            print(f"a value a 2,000-segment piece cannot meet, {label}: the calling thread {ms(min(r[0] for r in runs))} (the slower "
+                  f"{ms(max(r[0] for r in runs))}); done: {runs[0][1].ok}; said: {said[:160]}", flush=True)
+            if "--profile" in sys.argv:
+                session, name, value = unmet_session(finished=True)
+                print(profile_top(lambda: session.execute(command, params_of(name, value)), 40), flush=True)
+
+    # the window's way on a finished sketch: the editor made for the edit and lent, its look, the run with the answer
+    session, name, value = unmet_session(finished=True)
+    feature = next(f for f in session.document.features if f.name == name)
+    params = {"sketch": name, "dimension": "d1", "value": value}
+    spec, values = values_of(session, params)
+    looks, taken, answer, worker, result = [], [], None, 0.0, None
+    for _ in range(2):
+        t0 = time.perf_counter()
+        lent = session.sketch_on_loan = SketchEditor(session, feature)
+        trial = lent.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+        looks.append(time.perf_counter() - t0)
+        assert trial is not None and trial.kind == "value", trial
+        if answer is None:
+            t0 = time.perf_counter()
+            answer = judge(trial.params)
+            worker = time.perf_counter() - t0
+        lent.judged = (trial.params, answer)
+        t0 = time.perf_counter()
+        result = session.execute("sketch.dimension.set", params)
+        taken.append(time.perf_counter() - t0)
+        lent.judged, session.sketch_on_loan = None, None
+        lent.leave()
+    print(f"a value a 2,000-segment piece cannot meet, the value box outside the sketch, the window's way: the editor made and its look "
+          f"{ms(min(looks))} (the slower {ms(max(looks))}), the run with the answer {ms(min(taken))} (the slower {ms(max(taken))}); the window's "
+          f"thread {ms(min(looks) + min(taken))}; the worker's judge {ms(worker)} (one timing), its answer {answer['status']} {answer['conflicting']}; "
+          f"done: {result.ok}; said: {(result.error.message if result.error is not None else '')[:160]}", flush=True)
+
+    # note (j): the look on every Enter beside an 8,000-segment import, below the bound (no trial: the set runs at once)
+    def beside_import(finished: bool):
+        session = headless_session()
+        editor = session.active_sketch
+        outline(editor.sketch, 8000)
+        line = editor.sketch.add_line((0.0, 0.0), (10.0, 3.0)).id
+        editor.commit("Edit sketch")
+        made = session.execute("sketch.dimension", {"type": "distance", "refs": [f"{line}.start", f"{line}.end"]})
+        assert made.ok, made.error
+        if finished:
+            assert session.execute("sketch.finish", {}).ok
+        return session, editor.name, made.value["dimension"]
+
+    for label, finished in (("inside the open sketch", False), ("outside the sketch", True)):
+        figures = []
+        for _ in range(2):
+            session, name, dimension = beside_import(finished)
+            params = {"dimension": dimension, "value": "12"} if not finished else {"sketch": name, "dimension": dimension, "value": "12"}
+            spec, values = values_of(session, params)
+            t0 = time.perf_counter()
+            if finished:
+                feature = next(f for f in session.document.features if f.name == name)
+                editor = session.sketch_on_loan = SketchEditor(session, feature)
+            else:
+                editor = session.active_sketch
+            trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+            look = time.perf_counter() - t0
+            assert trial is None, trial
+            t0 = time.perf_counter()
+            result = session.execute("sketch.dimension.set", params)  # outside: on the editor still on loan, as the window runs it
+            figures.append((look, time.perf_counter() - t0))
+            session.sketch_on_loan = None
+            if finished:
+                editor.leave()
+            assert result.ok, result.error
+        print(f"a dimension's value beside an 8,000-segment import, {label}: the look {ms(min(f[0] for f in figures))} (the slower "
+              f"{ms(max(f[0] for f in figures))}), the set {ms(min(f[1] for f in figures))} (the slower {ms(max(f[1] for f in figures))}); the window's "
+              f"thread {ms(min(f[0] for f in figures) + min(f[1] for f in figures))}", flush=True)
+
+
+def part_relocate() -> None:
+    """Item E14b, the review's note (h) (S232; S230 (5) (c)): ``relocate.settle``'s failed quick solve past the bound on
+    the calling thread, at 2,000 segments: a free outline with its first arc fixed, its first line (joined to that arc)
+    moved 5 mm and held, the case ``test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_within_it``
+    holds at 40. The faster of two timings; minutes each."""
+    from jjcad.core.sketch import relocate
+    from tests.unit.sketch.test_pieces import outline
+
+    runs = []
+    for _ in range(2):
+        sketch = Sketch()
+        ids = outline(sketch, 2000, fixed=False)
+        sketch.add_constraint("fix", [ids[1]])
+        assert solve_sketch(sketch).ok
+        line = sketch.entities[ids[0]]
+        line.start, line.end = (line.start[0] + 5.0, line.start[1] + 5.0), (line.end[0] + 5.0, line.end[1] + 5.0)
+        t0 = time.perf_counter()
+        settled = relocate.settle(sketch, [ids[0]])
+        runs.append((time.perf_counter() - t0, settled))
+        print(f"  one timing {ms(runs[-1][0])}", flush=True)
+    print(f"a Move whose held solve fails past the bound, 2,000 segments (relocate.settle): the calling thread {ms(min(r[0] for r in runs))} "
+          f"(the slower {ms(max(r[0] for r in runs))}); {runs[0][1].status}, dropped {runs[0][1].dropped}, rounds {runs[0][1].rounds}", flush=True)
+
+
 # -- a parameter change ----------------------------------------------------------------------------------------------
 
 
@@ -697,6 +855,8 @@ PARTS = {
     "look": part_look,
     "structural": part_structural,
     "unmet": part_unmet,
+    "routes": part_routes,
+    "relocate": part_relocate,
 }
 
 if __name__ == "__main__":
