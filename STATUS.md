@@ -774,7 +774,7 @@ Build session PP46 (Opus 5.5: `claude-opus-5-5`, at effort high, as `get_session
 | M-R14: the review's round (S242) | `0bb3f8c` | quick: 53 passed in 36.82 s | 1173 (46517878971), attempt 1, green, 3867 passed in 906.02 s, ui skipped |
 | M-R14: Mr. Hamilton's check (S243) | `cc2a11f` | quick: 146 passed in 36.61 s; full: 4732 passed in 1751.09 s | 1174 (46519547671), attempt 1, green, 3870 passed in 556.08 s, ui skipped |
 | E14d: the root cause (S244); M-R14's pass | `68ca950` | quick (docs): 106 passed in 80.01 s | 1175 (46526948256), attempt 1, green, 3870 passed in 697.37 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `265c163` | full on its tree before the commit (`.gate/records`, tree `8ad05ed`): 4732 passed in 1750.56 s; quick on the closing tree: 13 passed in 13.98 s (session PP47's setup) | 1176 (46534104602), attempt 1, green, 4714 passed (headless 3870 in 714.55 s, ui 844: shard 1 280 in 838.75 s, shard 2 281 in 897.36 s, shard 3 283 in 749.0 s), read by session PP47 with `python tools/run_count.py 46534104602` |
 
 ## Next step
 
