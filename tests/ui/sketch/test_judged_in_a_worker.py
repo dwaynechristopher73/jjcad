@@ -613,6 +613,56 @@ def test_a_fix_offered_for_a_piece_past_the_bound_is_checked_in_a_worker(smooth_
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+def lines_as_drawn(canvas, plane, sketch) -> list:
+    """Each line of ``sketch`` as the canvas places of its two ends."""
+
+    def place(point) -> tuple[float, float]:
+        p = canvas.project_to_screen(*plane.to_3d(*point))
+        return p.x(), p.y()
+
+    return [(place(e.start), place(e.end)) for e in sketch.entities.values() if e.type == "line"]
+
+
+def new_places(canvas, plane, line, stood: list, clear: float = 6.0) -> list[QPoint]:
+    """The canvas pixels along ``line`` (clear of its ends' markers) that lie ``clear`` px or more from every line as it
+    ``stood`` before: where the line is now and nothing was. A check read on the line's whole length passes on a canvas
+    that never redrew wherever the new line lies along the old one (Mr. Hamilton's row 3 on item E14b, session PP45)."""
+    import math
+
+    def far(x: float, y: float) -> bool:
+        for (ax, ay), (bx, by) in stood:
+            t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (((bx - ax) ** 2 + (by - ay) ** 2) or 1.0)))
+            if math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay))) < clear:
+                return False
+        return True
+
+    (x0, y0), (x1, y1) = line.start, line.end
+    out: list[QPoint] = []
+    for k in range(4, 57):
+        p = canvas.project_to_screen(*plane.to_3d(x0 + (x1 - x0) * k / 60.0, y0 + (y1 - y0) * k / 60.0))
+        pixel_at = QPoint(math.floor(p.x()), math.floor(p.y()))
+        if far(p.x(), p.y()) and pixel_at not in out:
+            out.append(pixel_at)
+    return out
+
+
+def blue_at(image, ratio, place: QPoint) -> bool:
+    """Whether the sketch blue is drawn on ``place`` or a pixel beside it."""
+    return any(is_sketch_blue(pixel(image, ratio, place + QPoint(dx, dy))) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def drawn_blue(window, canvas, qtbot, places: list) -> int:
+    """How many of ``places`` are drawn in the sketch blue on a canvas grab, polled for up to a second for three in four."""
+    drawn = 0
+    for _ in range(11):
+        image, ratio = grab_canvas(window, canvas)
+        drawn = sum(blue_at(image, ratio, p) for p in places)
+        if drawn >= 0.75 * len(places):
+            break
+        qtbot.wait(100)
+    return drawn
+
+
 def test_a_dimensions_new_value_past_the_bound_is_checked_in_a_worker_with_cancel(window, canvas, session, qtbot, monkeypatch):
     """Item E14b (decision 524 (c)): a new value typed in a dimension's value box on a piece past the bound is solved by
     the piece's own solve in a worker (the ``sketch.judge`` job), the status bar saying so with Cancel drawn beside it,
@@ -659,9 +709,11 @@ def test_a_dimensions_new_value_past_the_bound_is_checked_in_a_worker_with_cance
     qtbot.waitUntil(lambda: "check was cancelled" in full_status(window), timeout=3000)
     assert full_status(window) == f"{made} was not changed: its check was cancelled, so the sketch is as it was.", full_status(window)
     assert ed.sketch.to_params() == params and session.document.features[-1].params == params
+    stood = lines_as_drawn(canvas, ed.plane, ed.sketch)
+    before, before_ratio = grab_canvas(window, canvas)
     job = held_job(monkeypatch, session)
-    enter("20")
-    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = 20 against a piece of 4 curves"), (job.kind, full_status(window))
+    enter("30")
+    assert job.kind == "sketch.judge" and full_status(window).startswith(f"Checking {made} = 30 against a piece of 4 curves"), (job.kind, full_status(window))
     cancel_drawn(window, qtbot)
     assert not solved, f"the piece was solved on the window's thread while its value was checked: {solved}"
     answer = judge(job.params)  # what the worker answers, made here by the test: its own solves are not the window's
@@ -669,14 +721,16 @@ def test_a_dimensions_new_value_past_the_bound_is_checked_in_a_worker_with_cance
     job.result, job.state, job.done = answer, "done", True
     from jjcad.core.sketch.dimensions import measure
 
-    # the dimension placed right of L2 measures its vertical span: set, the geometry now at 20
-    qtbot.waitUntil(lambda: abs(measure(ed.sketch, ed.sketch.dimensions[made]) - 20.0) < 1e-6, timeout=3000)
+    # the dimension placed right of L2 measures its vertical span: set, the geometry now at 30
+    qtbot.waitUntil(lambda: abs(measure(ed.sketch, ed.sketch.dimensions[made]) - 30.0) < 1e-6, timeout=3000)
     settle(qtbot, canvas, 3)
     assert not solved, f"the piece was solved on the window's thread after its answer: {solved}"
-    (x0, y0), (x1, y1) = ed.sketch.entities["L2"].start, ed.sketch.entities["L2"].end
-    inside = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (0.15, 0.85)]  # clear of its ends' markers
-    shown = drawn_share(window, canvas, session, qtbot, inside[0], inside[1], is_sketch_blue)
-    assert shown >= 0.75, f"L2 is not drawn at its new length ({shown:.2f} of its samples in the sketch blue)"
+    # read where L2 is now and no line stood before: its whole length passed on a canvas that never redrew
+    fresh = new_places(canvas, ed.plane, ed.sketch.entities["L2"], stood)
+    assert len(fresh) >= 8, f"L2 at its new length lies where the lines stood before ({len(fresh)} of its places clear of them)"
+    assert not any(blue_at(before, before_ratio, p) for p in fresh), "a curve was drawn before where L2 now runs"
+    drawn = drawn_blue(window, canvas, qtbot, fresh)
+    assert drawn >= 0.75 * len(fresh), f"L2 is not drawn at its new length ({drawn} of {len(fresh)} of its new places in the sketch blue)"
 
 
 # -- session PP45: the review's round 1 on item E14b (S232) ------------------------------------------------------------
@@ -741,8 +795,6 @@ def test_a_value_typed_outside_the_sketch_past_the_bound_is_checked_in_a_worker(
     named as below the bound, and L2 is drawn at its new length: the part of it that lies clear of where any line stood
     before, background then, is drawn now. Fails first today: no job started (the value was set at once, judged on the
     window's thread)."""
-    import math
-
     from jjcad.core.sketch.judgement import judge
     from jjcad.solver.planegcs_backend import PlaneGCSBackend
     from tests.ui.sketch.conftest import is_background
@@ -750,12 +802,7 @@ def test_a_value_typed_outside_the_sketch_past_the_bound_is_checked_in_a_worker(
     ed, made, feature, rect = shown_outside(qtbot, window, canvas, session, monkeypatch)
     name, params = ed.name, feature.params
     before, ratio = grab_canvas(window, canvas)
-
-    def place(x: float, y: float) -> tuple[float, float]:
-        p = canvas.project_to_screen(*ed.plane.to_3d(x, y))
-        return p.x(), p.y()
-
-    stood = [(place(*e.start), place(*e.end)) for e in session.document.sketches[name].sketch.entities.values()]
+    stood = lines_as_drawn(canvas, ed.plane, session.document.sketches[name].sketch)
     solved: list[int] = []
     real = PlaneGCSBackend.solve
     monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *args, **kwargs: solved.append(len(self._order)) or real(self, *args, **kwargs))
@@ -776,29 +823,12 @@ def test_a_value_typed_outside_the_sketch_past_the_bound_is_checked_in_a_worker(
     assert session.undo.labels()[0][-1] == f"Set {made} ({name})", session.undo.labels()[0][-3:]
     line = session.document.sketches[name].sketch.entities["L2"]
     assert line.length == pytest.approx(40.0, abs=1e-6)
-
-    def clear_of_the_old(p: tuple[float, float]) -> bool:
-        """Whether a canvas place is 6 px or more from every line as it stood before the value was set."""
-        for (ax, ay), (bx, by) in stood:
-            t = max(0.0, min(1.0, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
-            if math.hypot(p[0] - (ax + t * (bx - ax)), p[1] - (ay + t * (by - ay))) < 6.0:
-                return False
-        return True
-
-    (x0, y0), (x1, y1) = line.start, line.end
-    along = [place(x0 + (x1 - x0) * k / 60.0, y0 + (y1 - y0) * k / 60.0) for k in range(4, 57)]  # clear of its ends' markers
-    fresh = [QPoint(math.floor(x), math.floor(y)) for x, y in along if clear_of_the_old((x, y))]
+    fresh = new_places(canvas, ed.plane, line, stood)
     assert len(fresh) >= 8, f"L2 at its new length lies where the lines stood before ({len(fresh)} of its places clear of them)"
     assert all(is_background(pixel(before, ratio, p)) for p in fresh), "the canvas was not bare where L2 now runs"
-    drawn = 0
-    for _ in range(11):  # a grab compared for a change is polled for up to a second
-        after, ratio = grab_canvas(window, canvas)
-        # the line's own colour: the profile's fill beside it is drawn there too, and is not the line (seen passing on
-        # the fill alone with the curves drawn blank)
-        drawn = sum(any(is_sketch_blue(pixel(after, ratio, p + QPoint(dx, dy))) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for p in fresh)
-        if drawn >= 0.75 * len(fresh):
-            break
-        qtbot.wait(100)
+    # the line's own colour: the profile's fill beside it is drawn there too, and is not the line (seen passing on the
+    # fill alone with the curves drawn blank)
+    drawn = drawn_blue(window, canvas, qtbot, fresh)
     assert drawn >= 0.75 * len(fresh), f"L2 is not drawn at its new length outside the sketch ({drawn} of {len(fresh)} of its new places in the sketch blue)"
 
 
@@ -913,11 +943,15 @@ def test_a_value_typed_outside_the_sketch_below_the_bound_is_set_at_once_on_the_
     assert not editors_listening(session), "the editor made for the edit still listens to the session after the set"
 
 
-def test_a_check_that_cannot_start_says_so_and_holds_nothing(window, canvas, session, qtbot, monkeypatch):
+def test_a_check_that_cannot_start_says_so_and_holds_nothing(window, canvas, session, qtbot, monkeypatch, caplog):
     """The reviewer's round 2, note 4: a check whose job could not start (the worker's process refused) left the window
     waiting on a check that did not exist: every later add was refused in an empty held sentence. Horizontal picked past
-    the bound with the job's start failing: the bar says in one sentence that nothing was added and why, nothing is
-    held, and the next add is checked as ever. Fails first today: the failure escaped the click and the check stayed."""
+    the bound with the job's start failing: the bar says in one plain sentence that nothing was added, the cause goes
+    to the log with its traceback (Mr. Hamilton's row 4), nothing is held, and the next add is checked as ever. Fails
+    first today: the failure escaped the click and the check stayed."""
+    import logging
+
+    caplog.set_level(logging.ERROR, logger="jjcad.plugins.sketch.judging")
     ed = opened(qtbot, window, canvas, session, monkeypatch)
     params = ed.sketch.to_params()
 
@@ -928,7 +962,9 @@ def test_a_check_that_cannot_start_says_so_and_holds_nothing(window, canvas, ses
     horizontal_on_l1(qtbot, window, canvas, session)
     settle(qtbot, canvas)
     said = full_status(window)
-    assert said in ("Horizontal was not added: its check could not start. no worker could be started", "Vertical was not added: its check could not start. no worker could be started"), said
+    assert said in ("Horizontal was not added: its check could not start, so the sketch is as it was. Try it again.", "Vertical was not added: its check could not start, so the sketch is as it was. Try it again."), said
+    logged = [r for r in caplog.records if "could not start" in r.getMessage()]
+    assert len(logged) == 1 and logged[0].exc_info is not None and "no worker could be started" in str(logged[0].exc_info[1]), caplog.messages
     assert not session.held and ctl.controller(session).judging is None and ed.sketch.to_params() == params
     job = held_job(monkeypatch, session)
     click(qtbot, canvas, at(canvas, session, -35.0, -29.0))  # the tool still runs: L1 picked again

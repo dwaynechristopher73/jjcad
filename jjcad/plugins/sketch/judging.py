@@ -29,11 +29,13 @@ What Fusion shows while it judges a new constraint on a very large sketch is not
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.sketch.judgement import Trial
 
+log = logging.getLogger(__name__)
 CANCEL = "Cancel"
 POLL_MS = 100
 
@@ -117,11 +119,17 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
     check = Check(session, ctl, editor, trial, go, lent=lent, undone=undone)
     try:
         check.start()
-    except Exception as exc:  # noqa: BLE001 - the job could not start: nothing is checked, so nothing may stay held
-        # said in one sentence, what was made for the add taken back; before, the failure escaped the click and the
-        # window waited on a check that did not exist (the reviewer's round 2, note 4)
+    except Exception:  # noqa: BLE001 - the job could not start: nothing is checked, so nothing may stay held
+        # said in one plain sentence, the cause logged with its traceback, a job that did start told to stop, and what
+        # was made for the add taken back; before, the failure escaped the click and the window waited on a check that
+        # did not exist (the reviewer's round 2, note 4; Mr. Hamilton's row 4)
+        log.exception("The check of %s could not start", trial.what)
+        if check.job is not None:
+            check.job.cancel()
+        if check.timer is not None:
+            check.timer.stop()
         session.held = ""
-        check.not_done(f"{trial.undone}: its check could not start. {exc}")
+        check.not_done(f"{trial.undone}: its check could not start, so the sketch is as it was. Try it again.")
         return False
     ctl.judging = check
     return False
