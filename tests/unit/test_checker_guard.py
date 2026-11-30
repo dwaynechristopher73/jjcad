@@ -132,6 +132,16 @@ def test_the_investigator_is_a_checker_its_write_refused():
     assert guard.decide(call("Bash", "git show --no-textconv ac9d6bb:tools/gate.py", "investigator")) is None
 
 
+def test_an_investigator_runs_no_tests_while_a_verifier_still_does():
+    """Mr. Hamilton's row 1 on M-R14 (S243): three investigators run at once, so their pytest runs would share
+    .pytest_tmp and contend for the timings a fault turns on; an investigator reads code and logs, the builder runs the
+    tests it asks for."""
+    command = ".venv/Scripts/python.exe -m pytest tests/unit/sketch/test_sketch_costs.py -q"
+    refused = guard.decide(call("Bash", command, "investigator"))
+    assert refused and "runs no tests" in refused, refused
+    assert guard.decide(call("Bash", command, "verifier")) is None
+
+
 @pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
 def test_a_checker_reads(tool):
     assert guard.decide(call(tool, file_path=str(ROOT / "CLAUDE.md"))) is None

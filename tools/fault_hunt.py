@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -52,6 +54,8 @@ def merge(name: str, agents: list[dict], run_id: str) -> dict:
         label = str(agent.get("label", ""))
         if not label.startswith("investigate ") or not label.split()[-1].isdigit():
             raise HuntError(f"the investigator {label!r} names no cause")
+        if not 1 <= int(label.split()[-1]) <= MAX_INVESTIGATORS:
+            raise HuntError(f"the investigator {label!r} names cause {label.split()[-1]}, outside 1 to {MAX_INVESTIGATORS}")
         if int(label.split()[-1]) in by_cause:
             raise HuntError(f"two investigators own cause {label.split()[-1]} twice over; each owns one cause (decision 336)")
         by_cause[int(label.split()[-1])] = agent
@@ -66,7 +70,7 @@ def merge(name: str, agents: list[dict], run_id: str) -> dict:
                 "cause": number,
                 "state": "returned" if returned else ("not checked: the investigator returned nothing" if agent else "not checked: no investigator ran"),
                 "own": result.get("own") if returned else None,
-                "others": [o for o in result.get("others", []) if isinstance(o, dict)] if returned else [],
+                "others": [o for o in (result.get("others") or []) if isinstance(o, dict) and str(o.get("cause", "")).isdigit()] if returned else [],
                 "lines": lines,
                 "over_lines": len(lines) > MAX_LINES,
                 "model": (agent or {}).get("model"),
@@ -134,13 +138,19 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     except AttributeError:
         pass
     try:
+        if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", args.name) or ".." in args.name:
+            raise HuntError(f"the fault's name {args.name!r} is letters, digits, '.', '_' and '-' alone: its record stays in .gate/review")
         record = merge(args.name, item_check.read_run(item_check.find_run(args.run, args.projects)), args.run)
     except (HuntError, item_check.CheckError) as exc:
         print(f"fault_hunt: {exc}.", file=sys.stderr)
         return 2
-    path = repo / item_check.CHECK_DIR / f"fault-{args.name}.json"
+    # each run keeps its own record, written whole or not at all: a later run never overwrites a survival or a route F stop
+    # (Mr. Hamilton's row 2 on M-R14, S243; invariant 5: a rerun is not evidence)
+    path = repo / item_check.CHECK_DIR / f"fault-{args.name}-{args.run}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    os.replace(part, path)
     print(f"written: {path.relative_to(repo).as_posix()}")
     print("\n".join(table(record)))
     return 0

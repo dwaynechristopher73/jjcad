@@ -170,6 +170,10 @@ def decide(payload: dict) -> str | None:
     head = words[0].lower()
     if head in ("git", "git.exe"):
         why = git_command(words, tool)
+    elif len(words) >= 3 and words[1:3] == ["-m", "pytest"] and checker == "investigator":
+        # three investigators run at once: their pytest runs would share .pytest_tmp, which a run clears at its start,
+        # and contend for the timings a fault turns on (Mr. Hamilton's row 1 on M-R14, S243); the builder runs them
+        why = "an investigator runs no tests (three run at once and would share .pytest_tmp and the machine's timings): it reads code and logs, and the builder runs what it asks for"
     elif len(words) >= 3 and words[1:3] == ["-m", "pytest"]:
         why = pytest_command(words)
     else:

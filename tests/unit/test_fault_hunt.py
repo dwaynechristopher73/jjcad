@@ -22,8 +22,8 @@ def answer(own: str, *others: tuple[int, str], lines: int = 3) -> dict:
     return {"own": own, "others": [{"cause": c, "verdict": v} for c, v in others], "lines": "\n".join(f"line {n}" for n in range(lines))}
 
 
-def a_hunt(tmp_path: Path, results: list, model: str = "claude-fable-5-2", kind: str = "investigator") -> list[dict]:
-    run = tmp_path / "projects" / "p" / "s" / "subagents" / "workflows" / "wf_hunt"
+def a_hunt(tmp_path: Path, results: list, model: str = "claude-fable-5-2", kind: str = "investigator", run_id: str = "wf_hunt") -> list[dict]:
+    run = tmp_path / "projects" / "p" / "s" / "subagents" / "workflows" / run_id
     run.mkdir(parents=True)
     lines = [{"type": "launched"}]
     for n, result in enumerate(results, 1):
@@ -33,7 +33,7 @@ def a_hunt(tmp_path: Path, results: list, model: str = "claude-fable-5-2", kind:
             lines.append({"type": "result", "key": f"v2:{n}", "agentId": agent_id, "result": result})
         (run / f"agent-{agent_id}.meta.json").write_text(json.dumps({"agentType": kind, "model": model}), encoding="utf-8")
     (run / "journal.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n", encoding="utf-8")
-    return item_check.read_run(item_check.find_run("wf_hunt", tmp_path / "projects"))
+    return item_check.read_run(item_check.find_run(run_id, tmp_path / "projects"))
 
 
 def test_the_merged_verdict_names_the_cause_its_owner_holds_and_no_other_disproves(tmp_path):
@@ -94,6 +94,28 @@ def test_the_record_command_writes_its_file_and_refuses_a_run_it_cannot_find(tmp
     a_hunt(tmp_path, [answer("holds"), answer("disproved"), answer("disproved")])
     args = ["record", "run-1", "--run", "wf_hunt", "--projects", str(tmp_path / "projects")]
     assert fault_hunt.main(args, repo=tmp_path) == 0
-    assert json.loads((tmp_path / ".gate" / "review" / "fault-run-1.json").read_text(encoding="utf-8"))["named"] == [1]
+    assert json.loads((tmp_path / ".gate" / "review" / "fault-run-1-wf_hunt.json").read_text(encoding="utf-8"))["named"] == [1]
     assert "verdict: cause 1 holds, undisproved" in capsys.readouterr().out
     assert fault_hunt.main(["record", "run-1", "--run", "wf_none", "--projects", str(tmp_path / "projects")], repo=tmp_path) == 2
+
+
+# Mr. Hamilton's check of M-R14 (S243): row 2 and notes 5 and 6, each test seen failing first.
+def test_each_run_keeps_its_own_record_so_a_later_run_never_overwrites_a_survival(tmp_path):
+    a_hunt(tmp_path / "a", [None, answer("not settled"), answer("disproved")], run_id="wf_a")
+    a_hunt(tmp_path / "b", [answer("holds"), answer("disproved"), answer("disproved")], run_id="wf_b")
+    for run, root in (("wf_a", "a"), ("wf_b", "b")):
+        assert fault_hunt.main(["record", "run-1", "--run", run, "--projects", str(tmp_path / root / "projects")], repo=tmp_path) == 0
+    kept = {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (tmp_path / ".gate" / "review").glob("fault-run-1*.json")}
+    assert sorted(kept) == ["fault-run-1-wf_a.json", "fault-run-1-wf_b.json"], sorted(kept)
+    assert kept["fault-run-1-wf_a.json"]["survives"] and kept["fault-run-1-wf_b.json"]["named"] == [1]
+
+
+def test_a_name_outside_the_review_folder_and_a_cause_outside_one_to_three_are_refused(tmp_path):
+    a_hunt(tmp_path, [answer("holds"), answer("disproved"), answer("disproved")])
+    assert fault_hunt.main(["record", "../outside", "--run", "wf_hunt", "--projects", str(tmp_path / "projects")], repo=tmp_path) == 2
+    assert not list(tmp_path.glob("**/outside*.json"))
+    run = a_hunt(tmp_path / "b", [answer("holds"), {"own": "disproved", "others": None, "lines": "x"}])
+    assert fault_hunt.merge("run-1", run, "wf_hunt")["causes"][1]["others"] == []
+    run[1]["label"] = "investigate 4"
+    with pytest.raises(fault_hunt.HuntError, match="cause 4"):
+        fault_hunt.merge("run-1", run, "wf_hunt")
