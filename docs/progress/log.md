@@ -1940,3 +1940,18 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-29 17:27 gate quick: passed, 13 passed in 13.79 s, 0.4 min (run 20261129-172709576597-25836)
 - 2026-11-29 14:17 nightly 2026-11-29 (night 20261129-141441): property, the deep profile: 6 passed in 188.40s (0:03:08) (passed, 189.9 s); 0 defect(s)
 - 2026-11-29 17:27 start E14b: continued in session PP45
+- 2026-11-29 17:28 gate quick: passed, 13 passed in 13.55 s, 0.3 min (run 20261129-172805686817-29488)
+- 2026-11-30 04:17 gate quick: passed, 3711 passed in 1450.91 s, 33.8 min (9.0 min of it the idle-input wait) (run 20261130-041754920115-31872)
+- 2026-11-30 04:24 gate quick: passed, 13 passed in 13.7 s, 0.3 min (run 20261130-042402488076-6304)
+- 2026-11-30 04:53 gate full: passed, 4665 passed in 1736.98 s, 29.2 min (run 20261130-045339640749-22420)
+- 2026-11-30 05:32 gate quick: passed, 3688 passed in 1420.17 s, 24.1 min (run 20261130-053215018524-11824)
+- 2026-11-30 06:21 gate full: passed, 4669 passed in 1738.58 s, 29.3 min (run 20261130-062143871455-30096)
+- 2026-11-30 07:05 gate quick: passed, 2665 passed in 1268.95 s, 21.7 min (run 20261130-070509231335-4292)
+- 2026-11-30 07:24 gate screen: passed, 862 passed in 1122.34 s, 19.0 min (run 20261130-072429371621-23456)
+- 2026-11-30 07:59 gate full: passed, 4669 passed in 1743.85 s, 29.5 min (0.1 min of it the idle-input wait) (run 20261130-075939218123-32124)
+- 2026-11-30 12:21 gate quick: passed, 13 passed in 13.72 s, 0.3 min (run 20261130-122102028567-10368)
+- 2026-11-30 12:22 gate quick: passed, 13 passed in 13.56 s, 0.3 min (run 20261130-122242793552-17724)
+- 2026-11-30 12:44 gate quick: passed, 379 passed in 123.01 s, 2.5 min (run 20261130-124440539242-2808)
+- 2026-11-30 05:35 nightly 2026-11-30 (night 20261130-053238): property, the deep profile: 6 passed in 178.22s (0:02:58) (passed, 179.7 s); 0 defect(s)
+- 2026-11-30 12:45 method M34 (session PP46, 057e17f): Before: a session timed a slow path in the background with no limit and could end its turn waiting on it (PP45 waited about five hours on a run it expected to t
+- 2026-11-30 12:45 start E14b: continued in session PP46
