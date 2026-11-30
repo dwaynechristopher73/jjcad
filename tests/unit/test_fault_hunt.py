@@ -66,3 +66,34 @@ def test_the_cap_and_the_type_hold(tmp_path):
         fault_hunt.merge("run-1", a_hunt(tmp_path / "b", [answer("holds")], kind="general-purpose"), "wf_hunt")
     workflow = (ROOT / ".claude" / "workflows" / "fault-hunt.js").read_text(encoding="utf-8")
     assert "const INVESTIGATORS = 3" in workflow and "args.causes.slice(0, INVESTIGATORS)" in workflow and "agentType: 'investigator'" in workflow
+
+
+# The reviewer's round on M-R14 (S242): the major and notes 2 to 5 and 9, each test seen failing first.
+def test_a_run_off_fable_stops_for_route_f_and_names_no_cause(tmp_path):
+    record = fault_hunt.merge("run-1", a_hunt(tmp_path, [answer("holds"), answer("disproved"), answer("disproved")], model="claude-opus-5-5"), "wf_hunt")
+    assert record["stop"] == "decision 540 (b)" and record["named"] == [], record
+    assert fault_hunt.table(record)[-1].startswith("verdict: the investigators did not run on claude-fable-5-2: decision 540 (b)"), fault_hunt.table(record)[-1]
+
+
+def test_a_run_where_no_investigator_returned_says_it_did_not_run_and_a_named_cause_lists_the_unchecked(tmp_path):
+    record = fault_hunt.merge("run-1", a_hunt(tmp_path, [None, None, None]), "wf_hunt")
+    assert record["stop"] == "not run" and fault_hunt.table(record)[-1].startswith("verdict: fault-hunt did not run"), fault_hunt.table(record)[-1]
+    record = fault_hunt.merge("run-1", a_hunt(tmp_path / "b", [answer("holds"), answer("disproved"), None]), "wf_hunt")
+    assert fault_hunt.table(record)[-1] == "verdict: cause 1 holds, undisproved (cause 3 not checked)", fault_hunt.table(record)[-1]
+
+
+def test_two_investigators_on_one_cause_are_refused_and_an_answer_of_15_lines_is_within(tmp_path):
+    run = a_hunt(tmp_path, [answer("holds", lines=15), answer("disproved"), answer("disproved")])
+    assert not fault_hunt.merge("run-1", run, "wf_hunt")["causes"][0]["over_lines"]
+    run[1]["label"] = "investigate 1"
+    with pytest.raises(fault_hunt.HuntError, match="cause 1 twice"):
+        fault_hunt.merge("run-1", run, "wf_hunt")
+
+
+def test_the_record_command_writes_its_file_and_refuses_a_run_it_cannot_find(tmp_path, capsys):
+    a_hunt(tmp_path, [answer("holds"), answer("disproved"), answer("disproved")])
+    args = ["record", "run-1", "--run", "wf_hunt", "--projects", str(tmp_path / "projects")]
+    assert fault_hunt.main(args, repo=tmp_path) == 0
+    assert json.loads((tmp_path / ".gate" / "review" / "fault-run-1.json").read_text(encoding="utf-8"))["named"] == [1]
+    assert "verdict: cause 1 holds, undisproved" in capsys.readouterr().out
+    assert fault_hunt.main(["record", "run-1", "--run", "wf_none", "--projects", str(tmp_path / "projects")], repo=tmp_path) == 2

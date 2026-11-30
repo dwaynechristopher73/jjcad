@@ -52,6 +52,8 @@ def merge(name: str, agents: list[dict], run_id: str) -> dict:
         label = str(agent.get("label", ""))
         if not label.startswith("investigate ") or not label.split()[-1].isdigit():
             raise HuntError(f"the investigator {label!r} names no cause")
+        if int(label.split()[-1]) in by_cause:
+            raise HuntError(f"two investigators own cause {label.split()[-1]} twice over; each owns one cause (decision 336)")
         by_cause[int(label.split()[-1])] = agent
     causes = []
     for number in range(1, MAX_INVESTIGATORS + 1):
@@ -73,13 +75,23 @@ def merge(name: str, agents: list[dict], run_id: str) -> dict:
             }
         )
     disproved = {int(o.get("cause", 0)) for c in causes for o in c["others"] if o.get("verdict") == "disproved"}
-    named = [c["cause"] for c in causes if c["own"] == "holds" and c["cause"] not in disproved]
+    # decision 540 (b): an investigator off Fable 5.2 stops the session for route F, whatever it found; a run where none
+    # returned did not hunt the fault, so it is run again rather than sent on as a fault that survived (S242)
+    if any(c["off_model"] for c in causes):
+        stop = "decision 540 (b)"
+    elif not any(c["state"] == "returned" for c in causes):
+        stop = "not run"
+    else:
+        stop = None
+    named = [] if stop else [c["cause"] for c in causes if c["own"] == "holds" and c["cause"] not in disproved]
     return {
         "fault": name,
         "run": run_id,
         "causes": causes,
         "named": named,
-        "survives": not named,
+        "stop": stop,
+        "unchecked": [c["cause"] for c in causes if c["state"] != "returned"],
+        "survives": not named and not stop,
         "tokens": {k: sum((c["tokens"] or {}).get(k, 0) for c in causes) for k in ("input", "output")},
     }
 
@@ -90,12 +102,21 @@ def table(record: dict) -> list[str]:
         others = ", ".join(f"cause {o.get('cause')} {o.get('verdict')}" for o in c["others"]) or "-"
         flags = (" (over 15 lines)" if c["over_lines"] else "") + (f" (on {c['model']}, not {MODEL}: decision 540 (b))" if c["off_model"] else "")
         out.append(f"- cause {c['cause']}: {c['state']}, own {c['own'] or '-'}; of the others: {others}; {c['model'] or '-'}{flags}")
-    if record["survives"]:
+    unchecked = f" (cause {', '.join(map(str, record['unchecked']))} not checked)" if record.get("unchecked") else ""
+    if record.get("stop") == "decision 540 (b)":
+        out.append(
+            f"verdict: the investigators did not run on {MODEL}: decision 540 (b): stop at the item's last commit and hand off with the stuck "
+            "point named, for route F; no cause is taken from this run"
+        )
+    elif record.get("stop") == "not run":
+        out.append("verdict: fault-hunt did not run (no investigator returned): run it again before the fault goes anywhere")
+    elif record["survives"]:
         out.append(
             "verdict: no cause holds undisproved; the fault survives fault-hunt: stop at the item's last commit and hand off with it named (decision 535)"
+            + unchecked
         )
     else:
-        out.append(f"verdict: cause {', '.join(map(str, record['named']))} holds, undisproved")
+        out.append(f"verdict: cause {', '.join(map(str, record['named']))} holds, undisproved{unchecked}")
     return out
 
 
