@@ -67,6 +67,8 @@ def a_repo_with_t1_in_progress(tmp_path: Path) -> Path:
     data = {"schema": 1, "items": [{"id": "T1", "chunk": "c6", "title": "t", "spec": "docs/specs/c6.md", "status": "in-progress"}], "findings": []}
     (tmp_path / "docs" / "progress").mkdir(parents=True)
     (tmp_path / "docs" / "progress" / "items.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "docs" / "status").mkdir(parents=True)
+    (tmp_path / "docs" / "status" / "c6-decisions.md").write_text("# Decisions\n\n999. A decision the tests resolve a FAIL by.\n", encoding="utf-8")
     return tmp_path
 
 
@@ -238,6 +240,47 @@ def test_the_record_command_carries_an_open_fail_once_and_names_the_unverified_r
 def test_a_sequential_fail_in_any_case_is_refused(tmp_path, verdict):
     with pytest.raises(items.ItemsError, match="FAIL neither fixed nor decided"):
         items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict))
+
+
+# Mr. Hamilton's check of M-R13 (S240): rows 1, 2, 3 and 6, each test seen failing first.
+@pytest.mark.parametrize("verdict", ["not checked: the lens returned nothing", "x", "2 FAILs, 1 FLAG", "FAILED on row 3"])
+def test_a_sequential_hamilton_verdict_with_no_overall_word_or_a_fail_by_another_ending_is_refused(tmp_path, verdict):
+    with pytest.raises(items.ItemsError, match="decision 428's guardrail 4|FAIL neither fixed nor decided"):
+        items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict))
+
+
+def test_a_cut_record_refuses_the_pass_and_a_new_record_rather_than_reading_as_none(tmp_path):
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    recorded(repo, [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FAIL", FAIL))])
+    path = item_check.check_path(repo, "T1")
+    path.write_text(path.read_text(encoding="utf-8")[:200], encoding="utf-8")  # cut off, as an interrupted write leaves it
+    assert "cannot be read" in item_check.check(repo, "T1")
+    with pytest.raises(items.ItemsError, match="cannot be read"):
+        items.checked(repo, "T1", ("PASS", "PASS"))
+    later = item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r2", LENSES_PASS, run_id="wf_2")), "wf_2", "xhigh")
+    with pytest.raises(item_check.CheckError, match="cannot be read"):
+        item_check.record_run(repo, later)
+
+
+def test_the_table_prints_a_findings_own_characters_through_a_cp1252_pipe(tmp_path, monkeypatch):
+    import io
+
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    recorded(repo, [("reviewer", "reviewer T1", lens("FLAG", {**MAJOR, "finding": "the cap ≤ 3 → four agents"})), LENSES_PASS[1]])
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    assert item_check.main(["show", "T1"], repo=repo) == 0
+    sys.stdout.flush()
+    assert b"the cap ? 3 ? four agents" in raw.getvalue()
+
+
+@pytest.mark.parametrize("decided, why", [("the planner chat said so", "names its decision"), ("decision 12345", "no decision 12345")])
+def test_a_fail_is_decided_only_by_a_numbered_decision_on_record(tmp_path, decided, why):
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    recorded(repo, [LENSES_PASS[0], ("hamilton", "hamilton T1", lens("FAIL", FAIL))])
+    with pytest.raises(item_check.CheckError, match=why):
+        item_check.resolve(repo, "T1", 1, decided=decided)
+    assert item_check.check(repo, "T1") is not None
 
 
 def test_a_restarted_agent_of_a_resumed_run_counts_once_and_a_cut_journal_line_is_a_sentence(tmp_path):

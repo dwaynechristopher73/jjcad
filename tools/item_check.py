@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -241,9 +242,13 @@ def table(check: dict) -> list[str]:
 
 
 def write(repo: Path, check: dict) -> Path:
+    """Write the record whole or not at all: a temporary file beside it, then a replace (an interrupted write leaves the
+    old record, never a cut one)."""
     path = check_path(repo, check["item"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(check, indent=1), encoding="utf-8")
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(check, indent=1), encoding="utf-8")
+    os.replace(part, path)
     return path
 
 
@@ -277,15 +282,30 @@ def unverified(rows: list[dict]) -> list[int]:
 
 
 def load(repo: Path, item_id: str) -> dict | None:
-    try:
-        return json.loads(check_path(repo, item_id).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    """The item's record, or None when it has none; a record that is there but cannot be read raises, never reads as
+    none, so an open FAIL in it is not lost (Mr. Hamilton's row 2 on M-R13)."""
+    path = check_path(repo, item_id)
+    if not path.exists():
         return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise CheckError(f"{item_id}'s item-check record ({path.name}) cannot be read ({exc}): repair it by hand, or move it aside and run item-check again; the pass waits, so an open FAIL in it is not lost") from None
+    if not isinstance(record, dict):
+        raise CheckError(f"{item_id}'s item-check record ({path.name}) cannot be read: it holds no record")
+    return record
 
 
 def resolve(repo: Path, item_id: str, row: int, fixed: str | None = None, decided: str | None = None) -> dict:
     if bool(fixed) == bool(decided):
         raise CheckError("a row is resolved by its fix commit (--fixed) or by the planner chat's decision (--decided), one of the two")
+    if decided:
+        named = re.search(r"\bdecision (\d+)\b", decided)
+        if not named:
+            raise CheckError(f"--decided names its decision by number ('decision N', invariant 11): {decided[:80]!r} does not")
+        numbered = {m.group(1) for f in (repo / "docs" / "status").glob("*-decisions.md") for m in re.finditer(r"^(\d+)\. ", f.read_text(encoding="utf-8"), re.M)}
+        if named.group(1) not in numbered:
+            raise CheckError(f"there is no decision {named.group(1)} on record in docs/status: the planner chat's decision is recorded first")
     check = load(repo, item_id)
     if check is None:
         raise CheckError(f"{item_id} has no item-check record to resolve")
@@ -299,7 +319,10 @@ def resolve(repo: Path, item_id: str, row: int, fixed: str | None = None, decide
 
 def check(repo: Path, item_id: str) -> str | None:
     """Why ``items.py pass`` refuses the item on its item-check record, or None when the record lets it pass."""
-    record = load(repo, item_id)
+    try:
+        record = load(repo, item_id)
+    except CheckError as exc:
+        return str(exc)
     if record is None or record.get("item") != item_id:
         return (
             f"{item_id} has no item-check record ({check_path(repo, item_id).relative_to(repo).as_posix()}): run item-check, "
@@ -342,6 +365,10 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     p.add_argument("item")
     args = parser.parse_args(argv)
     repo = repo or Path(__file__).resolve().parents[1]
+    try:  # the agents' words reach a cp1252 pipe here: a character it lacks prints as "?", never raises (row 3)
+        sys.stdout.reconfigure(errors="replace")  # type: ignore[union-attr]
+    except AttributeError:
+        pass
     try:
         if args.command == "record":
             record = merge(args.item, read_run(find_run(args.run, args.projects)), args.run, args.session_effort)
