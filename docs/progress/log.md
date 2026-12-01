@@ -1996,3 +1996,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-01 08:45 gate quick: passed, 13 passed in 13.8 s, 0.3 min (run 20261201-084540289469-22696)
 - 2026-12-01 04:59 nightly 2026-12-01 (night 20261201-045735): property, the deep profile: 6 passed in 121.51s (0:02:01) (passed, 123.1 s); 0 defect(s)
 - 2026-12-01 08:46 start E14d: continued in session PP48
+- 2026-12-01 08:46 gate quick: passed, 13 passed in 13.56 s, 0.3 min (run 20261201-084630214477-37116)
+- 2026-12-01 10:10 gate quick: passed, 2857 passed in 1372.26 s, 23.4 min (run 20261201-101029174243-34304)
+- 2026-12-01 10:57 gate quick: passed, 2861 passed in 1374.91 s, 23.4 min (run 20261201-105718567198-27472)
+- 2026-12-01 11:46 gate quick: passed, 2963 passed in 1406.4 s, 27.3 min (3.4 min of it the idle-input wait) (run 20261201-114624597344-7244)
+- 2026-12-01 12:05 gate screen: passed, 866 passed in 1134.79 s, 19.2 min (run 20261201-120556254512-33492)
+- 2026-12-01 12:39 gate full: passed, 4783 passed in 1740.31 s, 29.3 min (run 20261201-123934117605-25676)
+- 2026-12-01 12:08 nightly 2026-12-01 (night 20261201-120607): property, the deep profile: 6 passed in 164.91s (0:02:44) (passed, 166.4 s); 0 defect(s)
+- 2026-12-01 12:39 pass E14d: d439601, 81a3feb, 7cdc3f2, a2a1a80, 24e50a8, bd5d462, 85af0fc; full 4783 passed in 1740.31 s at 85af0fc; reviewer: item-check: round 1 (wf_dc056004-ec0) FAIL, Mr. Hamilton's FAIL and the reviewer's blocker fixed root cause first in 7cdc3f2 (resolved), the major and FLAGs taken (S247); round 2 (wf_7d5ed79a-b46) the fix's blocker and major fixed in a2a1a80 (S248); round 3 (wf_111837ed-333) reviewer PASS, Mr. Hamilton FLAG, no FAIL: rows 2 to 4 taken test first and S248's five FLAGs in 24e50a8, row 1 answered as U132's refusal (decision 353) with a test, for the planner chat (S249); mutation survivors killed or answered in bd5d462 (S250)

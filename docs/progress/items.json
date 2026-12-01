@@ -5048,7 +5048,7 @@
    "chunk": "phase-2-5",
    "title": "Moves and scales past the bound off the window's thread",
    "spec": "docs/specs/phase-2-5.md#e14d",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP46",
@@ -5056,7 +5056,35 @@
     "PP48"
    ],
    "started": "2026-11-30",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d439601",
+    "81a3feb",
+    "7cdc3f2",
+    "a2a1a80",
+    "24e50a8",
+    "bd5d462",
+    "85af0fc"
+   ],
+   "gate": {
+    "tree": "a6d822ca2f52794a1d52a6fbb456ee653aa36894",
+    "full": {
+     "count": 4783,
+     "seconds": 1740.31,
+     "head": "85af0fc",
+     "date": "2026-12-01T12:39:34"
+    },
+    "screen": {
+     "count": 866,
+     "seconds": 1134.79,
+     "head": "85af0fc",
+     "date": "2026-12-01T12:05:56"
+    }
+   },
+   "reviewer": "item-check: round 1 (wf_dc056004-ec0) FAIL, Mr. Hamilton's FAIL and the reviewer's blocker fixed root cause first in 7cdc3f2 (resolved), the major and FLAGs taken (S247); round 2 (wf_7d5ed79a-b46) the fix's blocker and major fixed in a2a1a80 (S248); round 3 (wf_111837ed-333) reviewer PASS, Mr. Hamilton FLAG, no FAIL: rows 2 to 4 taken test first and S248's five FLAGs in 24e50a8, row 1 answered as U132's refusal (decision 353) with a test, for the planner chat (S249); mutation survivors killed or answered in bd5d462 (S250)",
+   "check": "item-check wf_111837ed-333",
+   "explore": "p25c1 step 17 by real input PASS (.gate/pp48-e14d-step17-3.log), every check ok, its six views read at full size each PASS, none promoted (decision 536 (b)); two script fixes before it in 85af0fc (S251)",
+   "passed": "2026-12-01"
   },
   {
    "id": "E14c",
