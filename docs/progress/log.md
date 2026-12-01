@@ -1984,3 +1984,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-30 18:09 gate full: passed, 4732 passed in 1750.56 s, 29.5 min (run 20261130-180952706541-14644)
 - 2026-11-30 18:55 gate quick: passed, 13 passed in 13.98 s, 0.3 min (run 20261130-185501305626-8756)
 - 2026-11-30 18:55 start E14d: continued in session PP47
+- 2026-11-30 18:55 gate quick: passed, 13 passed in 13.73 s, 0.3 min (run 20261130-185542900501-11680)
+- 2026-12-01 03:30 gate quick: passed, 3011 passed in 27893.71 s, 465.4 min (run 20261201-033052078085-31820)
+- 2026-12-01 04:00 gate full: passed, 4748 passed in 1724.72 s, 29.0 min (run 20261201-040017885115-28800)
+- 2026-12-01 04:28 gate quick: passed, 608 passed in 323.97 s, 5.9 min (run 20261201-042859387162-35232)
+- 2026-12-01 04:41 gate quick: passed, 609 passed in 323.85 s, 5.9 min (run 20261201-044129987013-36084)
+- 2026-12-01 06:02 gate quick: passed, 2852 passed in 1381.57 s, 23.6 min (run 20261201-060259627019-33032)
+- 2026-12-01 06:47 gate quick: failed, 2845 passed in 1367.81 s, 5 failed, 2845 passed in 1367.81s (0:22:47), 23.2 min (run 20261201-064726793471-2808)
+- 2026-12-01 07:11 gate quick: passed, 2850 passed in 1374.01 s, 23.4 min (run 20261201-071126437726-33456)
+- 2026-12-01 07:57 gate full: passed, 4771 passed in 1729.39 s, 29.1 min (run 20261201-075757888237-22684)
+- 2026-12-01 08:45 gate quick: passed, 13 passed in 13.8 s, 0.3 min (run 20261201-084540289469-22696)
+- 2026-12-01 04:59 nightly 2026-12-01 (night 20261201-045735): property, the deep profile: 6 passed in 121.51s (0:02:01) (passed, 123.1 s); 0 defect(s)
+- 2026-12-01 08:46 start E14d: continued in session PP48

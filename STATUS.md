@@ -787,7 +787,7 @@ Build session PP47 (Opus 5.5: `claude-opus-5-5`, at effort xhigh, as `get_sessio
 | E14d: the survivors (S246) | `81a3feb` | quick: 609 passed in 323.85 s | 1179 (46619055668), attempt 1, green, 3897 passed in 713.73 s, ui skipped |
 | E14d: item-check round 1 (S247) | `7cdc3f2` | quick: 2852 passed in 1381.57 s | 1180 (46632674852), attempt 1, green, 3903 passed in 800.51 s, ui skipped |
 | E14d: item-check round 2 (S248) | `a2a1a80` | quick: 2850 passed in 1374.01 s (a run before it disturbed by input, 5 failed, no record) | 1181 (46643698848), attempt 1, green, 3905 passed in 868.17 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `fb29f6b` | full on its tree before the commit (`.gate/records`, tree `7769bfa`): 4771 passed in 1729.39 s; quick on the closing tree: 13 passed in 13.8 s (session PP48's setup) | 1182 (46651470660), attempt 1, green, 4753 passed (headless 3905 in 867.72 s, ui 848: shard 1 281 in 703.08 s, shard 2 284 in 936.87 s, shard 3 283 in 714.03 s), read by session PP48 with `python tools/run_count.py 46651470660` |
 
 ## Next step
 
