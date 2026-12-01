@@ -144,9 +144,11 @@ STEPS = [
     ),
     (
         17,
-        "E14d (decision 534): Ctrl+N; Ctrl+O on tests/data/free_outline.jjcad, double-click Sketch1 in the Browser (step 16's design: the long line "
-        "is joined to the outline, so the piece a Move holds is 1,001 curves, too large to diagnose at each change). M, a click on the long line, Move "
-        "Type Translate, X Distance 5, OK: the status bar reads 'Checking the move against a piece of 1,001 curves' with a Cancel button beside it, "
+        "E14d (decision 534): Ctrl+N; Ctrl+O on tests/data/free_outline_2000.jjcad, double-click Sketch1 in the Browser (step 16's design at 2,000 segments, S251: the long line "
+        "is joined to the outline, so the piece a Move holds is 2,001 curves, too large to diagnose at each change, its check about 16 s). L and a "
+        "short line apart from it, inside the outline (its own small piece, one undo step, as in step 16). M, a click "
+        "on the long line, Move "
+        "Type Translate, X Distance 5, OK: the status bar reads 'Checking the move against a piece of 2,001 curves' with a Cancel button beside it, "
         "the long line still where it was drawn; while the check runs a turn of the wheel zooms the view, and Ctrl+Z is refused in one sentence "
         "('Wait for the check of the move to finish, or Cancel it: the sketch takes no other edit while it runs.'). A click on Cancel: the status "
         "bar 'The move was not made: its check was cancelled, so the sketch is as it was.', the long line as it was. The same move again, left to "
@@ -1632,7 +1634,12 @@ def step_16(run: Run) -> None:
 
 
 MOVE_DIALOG = "move_dialog"
-MOVE_LIMIT_S = 180.0  # the worker's held solve of 1,001 curves: seconds alone here, with the worker's start and the PC's load
+MOVE_LIMIT_S = 180.0  # the worker's held solve of 2,001 curves: about 16 s alone here, with the worker's start and the PC's load
+# step 17's design (S251): at 1,000 segments the Move's check ended about 3 s after OK, before the step's Ctrl+Z, which the window then took
+# as an undo of the move it had just made (`.gate/pp48-e14d-step17-timing.log`); at 2,000 the worker's run is about 16 s
+# (`.gate/pp48-e14d-step17-scaling.log`), long enough for the views, the wheel, Ctrl+Z and Cancel
+FREE_OUTLINE_2000 = REPO / "tests" / "data" / "free_outline_2000.jjcad"  # tests/data/make_free_outline.py --long
+LONG_LINE_2000 = "L1001"  # its free line from the chain's first point, 80 mm out and 30 up
 
 
 def translate_long_line(run: Run, r: Result, middle: tuple[float, float]) -> bool:
@@ -1653,11 +1660,11 @@ def translate_long_line(run: Run, r: Result, middle: tuple[float, float]) -> boo
 
 
 def step_17(run: Run) -> None:
-    r = run.begin("17", "Ctrl+N; Ctrl+O free_outline.jjcad; Sketch1; M, the long line, Translate 5, OK; its check: the words, Cancel, the wheel, Ctrl+Z; Cancel; the move again, its answer", STEP_TEXT[17])
-    if not FREE_OUTLINE.is_file():
-        r.check(False, f"{FREE_OUTLINE} is missing (run tests/data/make_free_outline.py)")
+    r = run.begin("17", "Ctrl+N; Ctrl+O free_outline_2000.jjcad; Sketch1; M, the long line, Translate 5, OK; its check: the words, Cancel, the wheel, Ctrl+Z; Cancel; the move again, its answer", STEP_TEXT[17])
+    if not FREE_OUTLINE_2000.is_file():
+        r.check(False, f"{FREE_OUTLINE_2000} is missing (run tests/data/make_free_outline.py --long)")
         return
-    if not new_document(run, r) or not open_by_dialog(run, r, FREE_OUTLINE):
+    if not new_document(run, r) or not open_by_dialog(run, r, FREE_OUTLINE_2000):
         return
     deadline = time.time() + 20
     while time.time() < deadline and not (run.app.read().get("browser_sketches") or {}).get("Sketch1"):
@@ -1666,9 +1673,12 @@ def step_17(run: Run) -> None:
     time.sleep(0.8)
     if not open_from_browser(run, r, "Sketch1"):
         return
-    points = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+    # a line of its own, apart from the outline (a piece below the bound, committed at once), as in step 16: the undo step
+    # Ctrl+Z is held from while the move is checked; with none, Undo says "Nothing to undo" first (S251)
+    draw_line(run, [(-60.0, -40.0), (-30.0, -40.0)])
+    points = ((mm_lines(run).get(LONG_LINE_2000) or {}).get("points")) or {}
     if "start" not in points or "end" not in points:
-        r.check(False, f"no {LONG_LINE} in the sketch")
+        r.check(False, f"no {LONG_LINE_2000} in the sketch")
         return
     (sx, sy), (ex, ey) = points["start"], points["end"]
     middle = ((sx + ex) / 2, (sy + ey) / 2)
@@ -1681,7 +1691,7 @@ def step_17(run: Run) -> None:
     shot, origin = run.view(
         r,
         "step_17_checking",
-        "The Move's OK on the long line: the status bar 'Checking the move against a piece of 1,001 curves' and a Cancel button right after it; "
+        "The Move's OK on the long line: the status bar 'Checking the move against a piece of 2,001 curves' and a Cancel button right after it; "
         "the Move/Copy dialog closed; the long line still where it was drawn, the outline as it was.",
         settle=0.3,
         mask_status_message=True,
@@ -1689,7 +1699,7 @@ def step_17(run: Run) -> None:
     data = run.app.read()
     words, offer, label = data.get("status_full", ""), data.get("status_offer"), data.get("status_offer_text", "")
     lit = bright_in(shot, origin, offer) if offer else 0
-    r.check(words.startswith("Checking the move against a piece of 1,001 curves"), f"the status bar says the move is checked ('{words}')")
+    r.check(words.startswith("Checking the move against a piece of 2,001 curves"), f"the status bar says the move is checked ('{words}')")
     r.check(label == "Cancel" and lit >= 40, f"Cancel is drawn beside it ('{label}', {lit} light pixels in its box {offer})")
     # the window answers while the check runs: a wheel turn zooms in on the long line and the view redraws it
     near, far = run.at(sx, sy), run.at(ex, ey)
@@ -1724,7 +1734,7 @@ def step_17(run: Run) -> None:
     while time.time() < deadline and "check was cancelled" not in run.app.read().get("status_full", ""):
         time.sleep(0.1)
     data = run.app.read()
-    still = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+    still = ((mm_lines(run).get(LONG_LINE_2000) or {}).get("points")) or {}
     r.check(
         data.get("status_full", "") == "The move was not made: its check was cancelled, so the sketch is as it was.",
         f"Cancel: the status bar says the move was not made ('{data.get('status_full', '')}')",
@@ -1744,13 +1754,13 @@ def step_17(run: Run) -> None:
     clicked = time.perf_counter()
     moved = False
     while time.perf_counter() - clicked < MOVE_LIMIT_S:
-        line = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+        line = ((mm_lines(run).get(LONG_LINE_2000) or {}).get("points")) or {}
         if line and abs(line["start"][0] - (sx + 5.0)) < 1e-6 and abs(line["start"][1] - sy) < 1e-6:
             moved = True
             break
         time.sleep(0.5)
     elapsed = time.perf_counter() - clicked
-    print(f"step 17: a Move of the long line checked on 1,001 curves in a worker, OK to the line moved {elapsed:.1f} s (limit {MOVE_LIMIT_S:.0f} s)", flush=True)
+    print(f"step 17: a Move of the long line checked on 2,001 curves in a worker, OK to the line moved {elapsed:.1f} s (limit {MOVE_LIMIT_S:.0f} s)", flush=True)
     r.check(moved, f"the check's answer moved the long line 5 mm along X ({elapsed:.1f} s from OK)")
     time.sleep(0.5)
     data = run.app.read()
@@ -1762,7 +1772,8 @@ def step_17(run: Run) -> None:
     run.view(
         r,
         "step_17_moved",
-        "The check's answer: the long line 5 mm to the right of where it was, in the free colour, the outline's first point following its start; the "
+        "The check's answer: the long line 5 mm to the right of where it was, in the free colour, the outline's first point following its start, the "
+        "short line inside the outline as drawn; the "
         "status bar 'Moved this line 5 mm along X and 0 mm along Y', no Cancel button.",
         settle=0.6,
         mask_status_message=True,
