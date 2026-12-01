@@ -401,8 +401,8 @@ def stuck(sketch: Sketch, held: Collection[str], backend: SketchSolverBackend) -
 
 class _AloneIndex:
     """What ``_kept_alone`` reads of a sketch, read once for every candidate of one ``stuck`` (S248 (5)): the items by id,
-    each entity's place in the sketch's order, the constraints and driving dimensions naming each item, the Fixes on each
-    entity, and the entities a Fix holds whole."""
+    each entity's place in the sketch's order, the driving dimensions naming each item (an offset link's distance; no
+    constraint names an item, ``Sketch._check_refs``), the Fixes on each entity, and the entities a Fix holds whole."""
 
     def __init__(self, sketch: Sketch, held: Collection[str]) -> None:
         self.known = items(sketch)
@@ -410,9 +410,6 @@ class _AloneIndex:
         self.naming: dict[str, set[str]] = {}
         self.fixes: dict[str, set[str]] = {}
         for c in sketch.constraints.values():
-            for ref in c.refs:
-                if ref in self.known:
-                    self.naming.setdefault(ref, set()).add(c.id)
             if c.type == "fix":
                 for eid in {sketch.entity_of(r) for r in c.refs}:
                     self.fixes.setdefault(eid, set()).add(c.id)

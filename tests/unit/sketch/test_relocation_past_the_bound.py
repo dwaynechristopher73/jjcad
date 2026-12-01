@@ -1060,3 +1060,111 @@ def test_the_confirming_solves_read_the_sketch_once(monkeypatch):
     limit = 1.2 if (os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI")) else 0.4
     print(f"\nstuck() over a 2,000-line chain rotated whole: {min(spent) * 1000:.1f} ms, the slower {max(spent) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)")
     assert min(spent) <= limit, f"stuck() took {min(spent) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)"
+
+
+# -- the mutation step's survivors on the fixes' lines, killed (session PP48, S250) ------------------------------------
+
+
+def _failed_held_solves(monkeypatch) -> list[int]:
+    """The entities of each failed solve but the confirming solves of an item alone (``_kept_alone``)."""
+    import traceback
+
+    failed: list[int] = []
+    real = PlaneGCSBackend.solve
+
+    def spied(self, *args, **kwargs):
+        out = real(self, *args, **kwargs)
+        if out.status != "ok" and "_kept_alone" not in [frame.name for frame in traceback.extract_stack()]:
+            failed.append(len(self._order))
+        return out
+
+    monkeypatch.setattr(PlaneGCSBackend, "solve", spied)
+    return failed
+
+
+def test_kept_pieces_gives_an_outer_relocation_its_split_back(monkeypatch):
+    """The mutation step's survivors (``kept_pieces``' restore, S250): a relocation run inside another keeps its own split
+    while it runs and gives the outer one's back when it ends; none is kept once the outer ends. The outer sketch is split
+    once while both run, the inner once, and again only after the outer ends."""
+    from jjcad.core.sketch import Sketch, relocate
+
+    splits: list[str] = []
+    real = solve_module._split
+    outer, inner = Sketch(), Sketch()
+    monkeypatch.setattr(solve_module, "_split", lambda sketch: splits.append("outer" if sketch is outer else "inner") or real(sketch))
+    a, b = outer.add_line((0.0, 0.0), (1.0, 0.0)), inner.add_line((0.0, 0.0), (1.0, 0.0))
+    with relocate.kept_pieces(outer):
+        relocate.holding(outer, [a.id])
+        with relocate.kept_pieces(inner):
+            relocate.holding(inner, [b.id])
+        relocate.holding(outer, [a.id])
+    relocate.holding(outer, [a.id])
+    assert splits == ["outer", "inner", "outer"], splits
+
+
+def test_only_what_the_piece_reads_unmet_is_confirmed_alone(monkeypatch):
+    """The mutation step's survivor (``stuck``'s unmet, S250): an item between constants that the piece's backend does
+    not read unmet (one it does not load reports no residual) is neither confirmed alone nor dropped. S244's joint K1,
+    L1 moved apart from the fixed arc: read with the piece's residuals empty, nothing is confirmed and nothing is stuck;
+    read as they are, K1 is confirmed and stuck."""
+    from jjcad.core.sketch import Sketch, relocate
+    from jjcad.core.sketch.solve import build_backend
+
+    sketch = Sketch()
+    ids = outline(sketch, 40, fixed=False)
+    sketch.add_constraint("fix", [ids[1]])
+    assert solve_module.solve_sketch(sketch).ok
+    line = sketch.entities[ids[0]]
+    line.start, line.end = (line.start[0] + 5.0, line.start[1] + 5.0), (line.end[0] + 5.0, line.end[1] + 5.0)
+    backend = build_backend(sketch, held=[ids[0]])
+    backend.hold_entity(ids[0])
+    confirmed: list[str] = []
+    real = relocate._kept_alone
+    monkeypatch.setattr(relocate, "_kept_alone", lambda *a: confirmed.append(a[1]) or real(*a))
+    assert relocate.stuck(sketch, [ids[0]], backend) == ["K1"] and confirmed == ["K1"], confirmed
+    confirmed.clear()
+    monkeypatch.setattr(backend, "residuals", lambda: {})
+    assert relocate.stuck(sketch, [ids[0]], backend) == [] and not confirmed, confirmed
+
+
+def test_a_joint_to_a_point_a_fix_holds_is_confirmed_with_that_fix(monkeypatch):
+    """The mutation step's survivor (``_AloneIndex``'s Fixes, S250): the confirming solve loads a Fix on a point of an
+    entity the item names, not only one that holds an entity whole. L1 joined at its end to L2's start, a Fix on that point
+    alone; L1 moved 5 mm up and held: the joint is confirmed not kept and dropped before the piece's held solve, so no held
+    solve fails."""
+    from jjcad.core.sketch import Sketch, relocate
+
+    s = Sketch()
+    l1, l2 = s.add_line((0.0, 0.0), (10.0, 0.0)), s.add_line((10.0, 0.0), (10.0, 10.0))
+    joint = s.add_constraint("coincident", [f"{l1.id}.end", f"{l2.id}.start"])
+    s.add_constraint("fix", [f"{l2.id}.start"])
+    assert solve_module.solve_sketch(s).ok
+    l1.start, l1.end = (0.0, 5.0), (10.0, 5.0)
+    failed = _failed_held_solves(monkeypatch)
+    settled = relocate.settle(s, [l1.id])
+    assert settled.status == "ok" and settled.dropped == [joint.id], settled
+    assert not failed, f"failed held solves, of {failed} entities"
+
+
+def test_a_patterns_held_copies_are_loaded_with_their_ties_in_the_confirming_solve(monkeypatch):
+    """The mutation step's survivor (``_kept_alone``'s held copies, S250): a pattern's copies the relocation holds keep
+    their instances' ties in the confirming solve, as in the piece's (decision 19, session PP38's blocker 3), so the
+    pattern of a fixed line with both copies moved 1 mm off their steps is confirmed not kept: ``settle`` without drops
+    reads failed and ``fits()`` False, with no held solve that fails."""
+    from jjcad.core.sketch import Sketch, relocate
+    from jjcad.core.sketch.pattern import pattern_entities
+    from jjcad.core.sketch.transform import transformed, translation
+    from tests.unit.sketch.test_pattern import rect
+
+    s = Sketch()
+    l1 = s.add_line((0.0, 0.0), (5.0, 0.0))
+    s.add_constraint("fix", [l1.id])
+    made = pattern_entities(s, "rectangular", [l1.id], rect(3, 1))
+    copies = [c for instance in made.copies for c in instance]
+    assert solve_module.solve_sketch(s).ok and len(copies) == 2, copies
+    for eid in copies:
+        s.entities[eid] = transformed(s.entities[eid], translation(0.0, 1.0), eid)
+    failed = _failed_held_solves(monkeypatch)
+    assert relocate.settle(s, copies, drop=False).status == "failed"
+    assert relocate.fits(s, copies) is False
+    assert not failed, f"failed held solves, of {failed} entities"
