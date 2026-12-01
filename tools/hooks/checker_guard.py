@@ -18,7 +18,9 @@ or a workflow's ``agent()`` that may not bind them, decision 432):
   rewrite into ``-O``), or the venv's Python running ``-m pytest`` on paths under ``tests/unit``, ``tests/golden`` or
   ``tests/regen`` alone, with only the options listed in ``PYTEST_FLAGS`` (no ``-p`` but ``-p no:cacheprovider``, no
   ``-c``, ``-o`` or ``--basetemp``), so never ``tools/gate.py``, a window test or a real-input run, which hold the
-  desktop lock and the screen and belong to the builder;
+  desktop lock and the screen and belong to the builder; a ``verifier``'s run, and only its, names its own temp folder
+  once, ``--basetemp=.pytest_tmp/verify-<n>`` with n from 1 to 3, and is refused without it (decision 542 (a):
+  item-check's verifiers run at once and pytest empties its base temp folder at its start, S243 row 1);
 - every other tool (Read, Grep, Glob, the hand-back) goes through.
 
 A call with no ``agent_type``, or another agent's, goes through untouched: the main session's own guards are the other
@@ -70,6 +72,9 @@ PYTEST_FLAGS = frozenset(
 _PLAIN = re.compile(r"\A[A-Za-z0-9 ._/:=^~+%\\-]+\Z")
 _MAXFAIL = re.compile(r"^--maxfail=\d+$")
 _KEYWORD = re.compile(r"^[A-Za-z0-9_]+$")
+# decision 542 (a): a verifier's own temp folder, n its number in item-check's run (at most three verifiers, decision 535)
+_OWN_TEMP = re.compile(r"^--basetemp=\.pytest_tmp[/\\]verify-[1-3]$")
+OWN_TEMP_FORM = "--basetemp=.pytest_tmp/verify-<n>"
 
 
 def repo_python() -> str:
@@ -92,18 +97,25 @@ def test_path(word: str) -> bool:
     return any(path == folder or path.startswith(folder + "/") for folder in TEST_FOLDERS)
 
 
-def pytest_command(words: list[str]) -> str | None:
-    """Why a ``python -m pytest`` command is refused, or None when it is the allowed form."""
+def pytest_command(words: list[str], own_temp: bool = False) -> str | None:
+    """Why a ``python -m pytest`` command is refused, or None when it is the allowed form.
+
+    ``own_temp`` (a verifier's run, decision 542 (a)): the run names its own temp folder, once."""
     python = words[0].replace("\\", "/").lower()
     if python not in PYTHONS and python != repo_python():
         return f"{words[0]} is not the venv's Python (.venv\\Scripts\\python.exe)"
     if words[1:3] != ["-m", "pytest"]:
         return "the venv's Python runs -m pytest alone"
     paths = 0
+    temps = 0
     rest = words[3:]
     i = 0
     while i < len(rest):
         word = rest[i]
+        if own_temp and _OWN_TEMP.match(word):
+            temps += 1
+            i += 1
+            continue
         if word.lower() in PYTEST_FLAGS or _MAXFAIL.match(word):
             i += 1
             continue
@@ -119,6 +131,11 @@ def pytest_command(words: list[str]) -> str | None:
             return f"{word} is not under tests/unit, tests/golden or tests/regen (the window tests and the gate are the builder's)"
         paths += 1
         i += 1
+    if own_temp and temps != 1:
+        return (
+            f"a verifier's pytest run names its own temp folder once, {OWN_TEMP_FORM} with n its number from 1 to 3 "
+            "(decision 542 (a): the verifiers run at once and a run empties its base temp folder at its start)"
+        )
     return None if paths else "a checker's pytest run names its test paths under tests/unit, tests/golden or tests/regen"
 
 
@@ -175,7 +192,7 @@ def decide(payload: dict) -> str | None:
         # and contend for the timings a fault turns on (Mr. Hamilton's row 1 on M-R14, S243); the builder runs them
         why = "an investigator runs no tests (three run at once and would share .pytest_tmp and the machine's timings): it reads code and logs, and the builder runs what it asks for"
     elif len(words) >= 3 and words[1:3] == ["-m", "pytest"]:
-        why = pytest_command(words)
+        why = pytest_command(words, own_temp=checker == "verifier")
     else:
         why = f"{words[0]} is neither a read-only git command nor the venv's pytest on the headless tests"
     return f"{who} reads only (decision 435): {why}." if why else None

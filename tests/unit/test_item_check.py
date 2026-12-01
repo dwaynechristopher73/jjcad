@@ -207,7 +207,7 @@ def test_a_sequential_verdict_with_no_open_fail_goes_through(tmp_path, verdict):
 
 def test_the_workflow_caps_its_verifiers_before_they_start():
     workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
-    assert "const picked = asked.slice(0, MAX_VERIFIERS)" in workflow and "picked.map((q) =>" in workflow
+    assert "const picked = asked.slice(0, MAX_VERIFIERS)" in workflow and "picked.map((q, n) =>" in workflow
 
 
 def test_a_recorded_effort_below_the_lens_files_needs_a_session_at_xhigh(tmp_path):
@@ -293,3 +293,16 @@ def test_a_restarted_agent_of_a_resumed_run_counts_once_and_a_cut_journal_line_i
     journal.write_text(journal.read_text(encoding="utf-8") + '{"type": "res', encoding="utf-8")
     with pytest.raises(item_check.CheckError, match="cannot be read"):
         item_check.read_run(run)
+
+
+def test_each_verifier_is_given_its_own_temp_folder_by_the_workflow_and_its_file():
+    """Decision 542 (a): the verifiers run at once and pytest clears its base temp folder at its start, so the workflow
+    numbers each verifier it starts (1 to 3) and tells it its folder; the verifier's own file and the item routine's
+    sequential trial say the same form; the checker guard (tests/unit/test_checker_guard.py) refuses any other."""
+    workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
+    assert "picked.map((q, n) => () =>" in workflow
+    assert "--basetemp=.pytest_tmp/verify-${n + 1}" in workflow
+    verifier = (ROOT / ".claude" / "agents" / "verifier.md").read_text(encoding="utf-8")
+    assert "--basetemp=.pytest_tmp/verify-<n>" in verifier and "decision 542" in verifier
+    routine = (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    assert "--basetemp=.pytest_tmp/verify-<n>" in routine

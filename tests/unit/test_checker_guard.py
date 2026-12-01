@@ -139,7 +139,55 @@ def test_an_investigator_runs_no_tests_while_a_verifier_still_does():
     command = ".venv/Scripts/python.exe -m pytest tests/unit/sketch/test_sketch_costs.py -q"
     refused = guard.decide(call("Bash", command, "investigator"))
     assert refused and "runs no tests" in refused, refused
-    assert guard.decide(call("Bash", command, "verifier")) is None
+    assert guard.decide(call("Bash", command + " --basetemp=.pytest_tmp/verify-1", "verifier")) is None
+
+
+VERIFIERS_RUN = ".venv/Scripts/python.exe -m pytest tests/unit/sketch/test_sketch_costs.py -q"
+
+
+def test_a_verifiers_test_run_names_its_own_temp_folder():
+    """Decision 542 (a): item-check's verifiers run their tests at the same time, and a pytest run clears its base temp
+    folder at its start (S243 row 1), so each verifier's run names its own, .pytest_tmp/verify-<n>, n its number in the
+    run (1 to 3): a run without one, which would clear another's .pytest_tmp, is refused in words that say the form."""
+    refused = guard.decide(call("Bash", VERIFIERS_RUN, "verifier"))
+    assert refused and "--basetemp=.pytest_tmp/verify-<n>" in refused and "decision 542" in refused, refused
+    for n in (1, 2, 3):
+        assert guard.decide(call("Bash", f"{VERIFIERS_RUN} --basetemp=.pytest_tmp/verify-{n}", "verifier")) is None
+        assert guard.decide(call("PowerShell", f"{VERIFIERS_RUN} --basetemp=.pytest_tmp\\verify-{n}", "verifier")) is None
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        "--basetemp=.pytest_tmp",
+        "--basetemp=.pytest_tmp/verify-0",
+        "--basetemp=.pytest_tmp/verify-4",
+        "--basetemp=.pytest_tmp/verify-1/../../jjcad",
+        "--basetemp=.pytest_tmp/verify-1/x",
+        "--basetemp=C:/x",
+        "--basetemp=tests",
+        "--basetemp=.pytest_tmp/verify-1 --basetemp=.pytest_tmp/verify-2",
+        "--basetemp .pytest_tmp/verify-1",
+    ],
+)
+def test_a_verifiers_temp_folder_is_one_of_its_three_and_named_once(option):
+    """pytest empties the folder --basetemp names, so no other folder is ever named (decision 542 (a))."""
+    assert guard.decide(call("Bash", f"{VERIFIERS_RUN} {option}", "verifier")), f"{option!r} went through"
+
+
+@pytest.mark.parametrize("agent", ["hamilton", "reviewer"])
+def test_a_lens_runs_alone_and_names_no_temp_folder(agent):
+    """The two lenses' runs stay as they were: no --basetemp, their runs not three at once (decision 542 (a) names the verifiers)."""
+    assert guard.decide(call("Bash", VERIFIERS_RUN, agent)) is None
+    assert guard.decide(call("Bash", f"{VERIFIERS_RUN} --basetemp=.pytest_tmp/verify-1", agent))
+
+
+@pytest.mark.parametrize("path", ["tests/ui/test_viewer.py", "tests/ui/sketch", "tests", "tools/handson"])
+def test_a_verifier_runs_no_window_or_real_input_test_whatever_its_temp_folder(path):
+    """Decision 542 (a): "and runs no real-input window test": its own temp folder opens no path outside the headless tests."""
+    command = f".venv/Scripts/python.exe -m pytest {path} -q --basetemp=.pytest_tmp/verify-1"
+    refused = guard.decide(call("Bash", command, "verifier"))
+    assert refused and "tests/unit, tests/golden or tests/regen" in refused, refused
 
 
 @pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])

@@ -73,9 +73,11 @@ if (asked.length > picked.length) log(`${asked.length - picked.length} finding(s
 
 phase('Verify')
 await parallel(
-  picked.map((q) => () =>
+  picked.map((q, n) => () =>
     agent(
-      `${args.verify}\n\nThe finding, raised by the ${q.lens} lens as ${q.finding.severity}:\n${q.finding.finding}\nIts evidence: ${q.finding.evidence}` +
+      // decision 542 (a): the verifiers run at once and pytest empties its base temp folder at its start, so each has its own
+      `${args.verify}\n\nYou are verifier ${n + 1}: every pytest run of yours carries --basetemp=.pytest_tmp/verify-${n + 1} ` +
+        `(the checker guard refuses a run without it), and you run no window or real-input test.\n\nThe finding, raised by the ${q.lens} lens as ${q.finding.severity}:\n${q.finding.finding}\nIts evidence: ${q.finding.evidence}` +
         (q.finding.fix ? `\nIts fix: ${q.finding.fix}` : ''),
       { label: `verify ${q.lens} ${q.index}`, phase: 'Verify', agentType: 'verifier', schema: VERDICT, effort: args.efforts.verifier },
     ),
