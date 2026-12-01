@@ -1156,7 +1156,7 @@ class SketchEditor:
         if not refusal(self.sketch, entity_ids, point_ref, factor):
             objects = objects_of(self.sketch, entity_ids)
             op = {"kind": "scale", "items": objects, "point": point_ref, "factor": float(factor)}
-            trial = self._relocation_trial("the scale", "The scale was not made", objects, (point_ref,), op)
+            trial = self._relocation_trial("the scale", "The scale was not made", objects, op)
         if self._probing:  # the window's look before the scale ends here (``probe``)
             return False
         answer = self._answer(trial) if trial is not None else None
@@ -1233,8 +1233,7 @@ class SketchEditor:
             objects = objects_of(self.sketch, entity_ids)
             noun = "the rotation" if spec.move_type == "rotate" else "the move"
             op = {"kind": "move", "items": objects, "spec": {k: list(v) if isinstance(v, tuple) else v for k, v in spec._asdict().items()}}
-            # every point the spec names goes with the cut: a Free Move reads its pivot even with no turn
-            trial = self._relocation_trial(noun, f"{noun[0].upper()}{noun[1:]} was not made", objects, (spec.pivot_ref, spec.from_ref, spec.to_ref), op)
+            trial = self._relocation_trial(noun, f"{noun[0].upper()}{noun[1:]} was not made", objects, op)
         if self._probing:  # the window's look before the move ends here (``probe``)
             return False
         answer = self._answer(trial) if trial is not None else None
@@ -1284,11 +1283,11 @@ class SketchEditor:
 
         return self._modify("Move/Copy", change)
 
-    def _relocation_trial(self, what: str, undone: str, objects: list[str], points: tuple[str | None, ...], op: dict[str, Any]) -> judgement.Trial | None:
+    def _relocation_trial(self, what: str, undone: str, objects: list[str], op: dict[str, Any]) -> judgement.Trial | None:
         """Where a Move or a Scale is judged (item E14d, decision 534): its trial when a piece holding ``objects`` is past
         the bound (``judgement.relocation``), else None, run at once. While the window looks (``probe``) what is found
         here is kept for the look."""
-        found = judgement.relocation(what, undone, self.sketch, objects, points, op)
+        found = judgement.relocation(what, undone, self.sketch, objects, op)
         if self._probing:
             self._looked = found
         return found
@@ -1305,7 +1304,7 @@ class SketchEditor:
             code = error.get("code")
             if code:
                 fixes = [Fix(str(f["command"]), dict(f.get("params") or {}), str(f.get("label", ""))) for f in error.get("fixes") or []]
-                raised = coded(raised, code, params=error.get("params") or (), ids=error.get("ids") or (), fixes=fixes)
+                raised = coded(raised, code, params=error.get("params") or (), ids=error.get("ids") or (), fixes=fixes, detail=str(error.get("detail") or ""))
             raise raised
         if answer["status"] == "apart":
             from jjcad.solver.backend import ends_apart
@@ -1313,19 +1312,19 @@ class SketchEditor:
             parted = ends_apart(str(error.get("message", "")), str(error.get("constraint", "")))
             raise parted
         after = Sketch.from_params(answer["after"])
-        cut = trial.params["with"]
-        for row in cut["entities"]:
-            sketch.entities[row["id"]] = after.entities[row["id"]]
-        for row in cut["constraints"]:
-            if row["id"] in after.constraints:
-                sketch.constraints[row["id"]] = after.constraints[row["id"]]
+        cut = trial.params["cut"]
+        for eid in cut["entities"]:
+            sketch.entities[eid] = after.entities[eid]
+        for cid in cut["constraints"]:
+            if cid in after.constraints:
+                sketch.constraints[cid] = after.constraints[cid]
             else:
-                sketch.constraints.pop(row["id"], None)
-        for row in cut.get("dimensions", []):
-            if row["id"] in after.dimensions:
-                sketch.dimensions[row["id"]] = after.dimensions[row["id"]]
+                sketch.constraints.pop(cid, None)
+        for did in cut["dimensions"]:
+            if did in after.dimensions:
+                sketch.dimensions[did] = after.dimensions[did]
             else:
-                sketch.dimensions.pop(row["id"], None)
+                sketch.dimensions.pop(did, None)
         return dict(answer["result"])
 
     def _shift_words(self, shift: tuple[float, float]) -> str:

@@ -32,7 +32,7 @@ from typing import NamedTuple
 from jjcad.core.errors import said
 from jjcad.core.expressions import number_text
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import follow_offsets, settle
+from jjcad.core.sketch.relocate import follow_offsets, kept_pieces, settle
 from jjcad.core.sketch.transform import TRANSFORMABLE, scaling_about, transformed
 
 SCALABLE = TRANSFORMABLE
@@ -165,7 +165,8 @@ def scale_entities(sketch: Sketch, ids, point_ref: str, factor: float) -> ScaleR
                 params[which] = {**params[which], "distance": float(params[which]["distance"]) * factor}
             constraint.params = params
     follow_offsets(sketch, objects, sim)  # an offset partner left behind would be read as cut from its link (X15)
-    settled = settle(sketch, objects, drop=True, what="scale")
+    with kept_pieces(sketch):
+        settled = settle(sketch, objects, drop=True, what="scale")
     return ScaleResult(objects, rescaled, settled.dropped)
 
 

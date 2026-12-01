@@ -22,7 +22,9 @@ A6), so a Rotate of a whole sketch would keep its Horizontal and the commit's fr
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Sequence
+import threading
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
 from typing import NamedTuple
 
 from jjcad.core.sketch.describe import describe_constraints
@@ -252,7 +254,9 @@ def _held_pieces(sketch: Sketch, held: Sequence[str]) -> _Pieces:
 def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
     """Hold the (already rewritten) ``selection`` where it is and solve the rest; with ``drop``, the crossing
     constraints the solve cannot keep go, round by round, until it solves, and the solved rest is written back.
-    Raises ``SketchError`` when the solve names nothing crossing (``what`` names the operation in the message)."""
+    Raises ``SketchError`` when the solve names nothing crossing (``what`` names the operation in the message). Only
+    the pieces holding the selection are loaded and solved (item E14d, decision 534): a piece beside it is left as it
+    stands, met or not, as the change leaves it."""
     held = [i for i in dict.fromkeys(selection) if i in sketch.entities]
     dropped: list[str] = []
     for rounds in range(1, MAX_ROUNDS + 1):
@@ -320,12 +324,39 @@ def _drop(sketch: Sketch, cid: str) -> list[str]:
     return []
 
 
+_KEPT = threading.local()  # while a relocation runs (``kept_pieces``): its sketch, the ids its split was made for, the split
+
+
+@contextmanager
+def kept_pieces(sketch: Sketch) -> Iterator[None]:
+    """While a Move or a Scale runs, ``holding`` splits ``sketch`` once and again only when its entities, constraints or
+    dimensions change (a round's drop): split at every held solve, a held-short translate beside an 8,000-segment import
+    split it 63 times, 2.9 s of the window's thread (item-check's round 1, row 9, S247)."""
+    before = getattr(_KEPT, "now", None)
+    _KEPT.now = [sketch, None, None]
+    try:
+        yield
+    finally:
+        _KEPT.now = before
+
+
+def _split_of(sketch: Sketch) -> list:
+    kept = getattr(_KEPT, "now", None)
+    if kept is None or kept[0] is not sketch:
+        return solve_module._split(sketch)
+    ids = (tuple(sketch.entities), tuple(sketch.constraints), tuple(sketch.dimensions))
+    if kept[1] != ids:
+        kept[1], kept[2] = ids, solve_module._split(sketch)
+    return kept[2]
+
+
 def holding(sketch: Sketch, held: Collection[str]) -> Sketch:
     """The pieces of ``sketch`` that hold any of ``held``, as a sketch of their own sharing its objects, each in the
     sketch's order (item E14d, decision 534): the pieces share no equation (decision 104), so a relocation solves only
-    these and leaves a piece beside them as it stands."""
+    these and leaves a piece beside them as it stands. Only the pieces' ids are read from the split, so one kept while a
+    relocation runs (``kept_pieces``) serves however its entities are rewritten."""
     wanted = set(held)
-    pieces = [piece for piece in solve_module._split(sketch) if wanted.intersection(piece.entities)]
+    pieces = [piece for piece in _split_of(sketch) if wanted.intersection(piece.entities)]
     entities = {eid for piece in pieces for eid in piece.entities}
     named = {item.id for piece in pieces for item in (*piece.constraints, *piece.dimensions)}
     part = Sketch(dict(sketch.plane))
@@ -357,7 +388,34 @@ def stuck(sketch: Sketch, held: Collection[str], backend: SketchSolverBackend) -
     if not candidates:
         return []
     errors = backend.residuals()
-    return [cid for cid in candidates if errors.get(cid, 0.0) > RESIDUAL]
+    # an item may carry a free parameter of its own (an offset link with no driving dimension keeps its distance free;
+    # Equal, a slot, a polygon, a pattern have helpers too), so unmet where it stands is not yet unkeepable: each is
+    # confirmed by a solve of it alone (item-check's round 1, Mr. Hamilton's FAIL, S247)
+    return [cid for cid in candidates if errors.get(cid, 0.0) > RESIDUAL and not _kept_alone(sketch, cid, inside)]
+
+
+def _kept_alone(sketch: Sketch, cid: str, held: Collection[str]) -> bool:
+    """Whether a solve can keep the crossing item ``cid`` with its own entities where they stand: the entities it names,
+    the held ones held, the Fixes on them, the item and every driving dimension that names it (an offset link's), loaded
+    alone and solved without a diagnosis; a few equations, so its failure costs nothing like the piece's (S247)."""
+    item = items(sketch)[cid]
+    owners = {sketch.entity_of(r) for r in item.refs if r != ORIGIN and r not in AXES} & set(sketch.entities)
+    part = Sketch(dict(sketch.plane))
+    part.entities.update((eid, entity) for eid, entity in sketch.entities.items() if eid in owners)
+    for c in sketch.constraints.values():
+        if c.id == cid or cid in c.refs or (c.type == "fix" and all(sketch.entity_of(r) in owners for r in c.refs)):
+            part.constraints[c.id] = c
+    for d in sketch.dimensions.values():
+        if d.id == cid or (cid in d.refs and not d.driven):
+            part.dimensions[d.id] = d
+    part = part.copy()  # nothing of the sketch's own objects in the trial
+    mine = [eid for eid in owners if eid in held]
+    alone = build_backend(part, held=mine)
+    for eid in mine:
+        alone.hold_entity(eid)
+    if alone.solve(probe=False, diagnose=False).status != "ok":
+        return False
+    return alone.residuals().get(cid, 0.0) <= RESIDUAL
 
 
 def held_past_bound(sketch: Sketch, selection: Collection[str]) -> list[str] | None:
@@ -387,5 +445,5 @@ def held_past_bound(sketch: Sketch, selection: Collection[str]) -> list[str] | N
 
 __all__ = [
     "FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "fixed_entities", "follow_joints", "follow_offsets", "held_past_bound", "holding", "is_boundary",
-    "items", "links_off_their_side", "seat_dragged", "settle", "stuck",
+    "items", "kept_pieces", "links_off_their_side", "seat_dragged", "settle", "stuck",
 ]  # fmt: skip

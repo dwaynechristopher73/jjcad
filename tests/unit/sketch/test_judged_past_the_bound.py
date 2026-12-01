@@ -816,7 +816,8 @@ def test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_
 
     def spied(self, *args, **kwargs):
         out = real(self, *args, **kwargs)
-        solves.append((bool(kwargs.get("diagnose", True)), out.status))
+        if len(self._order) >= 40:  # the piece's solves; S247's confirming solve of K1 alone is not one
+            solves.append((bool(kwargs.get("diagnose", True)), out.status))
         return out
 
     monkeypatch.setattr(PlaneGCSBackend, "solve", spied)

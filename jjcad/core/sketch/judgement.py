@@ -19,9 +19,9 @@ search's budget (``NAMING_BUDGET_S``, S156) is spent by the judgement's own two 
 bound where a large piece's first check spends it.
 
 A Move of any type or a Scale whose held pieces include one past the bound is judged here too, whole (item E14d, decision
-534): ``relocation`` makes its trial, the pieces holding the selection (and those holding a point it names) cut from the
-sketch; ``relocate`` is the worker's run of the same model operation on them, its rounds of dropped constraints
-included, and answers with the pieces as it left them, or the refusal in its own words and code. The window takes the
+534): ``relocation`` makes its trial, the whole sketch and the pieces holding the selection named; ``relocate`` is the
+worker's run of the same model operation on it, its rounds of dropped constraints included (only the held pieces are
+solved), and answers with those pieces as it left them, or the refusal in its own words and code. The window takes the
 answer and solves nothing of those pieces itself.
 """
 
@@ -92,19 +92,20 @@ def cut(params: dict[str, Any], entities: set[str]) -> dict[str, Any]:
     }
 
 
-def relocation(what: str, undone: str, sketch: Sketch, selection: list[str], points: tuple[str | None, ...], op: dict[str, Any]) -> Trial | None:
+def relocation(what: str, undone: str, sketch: Sketch, selection: list[str], op: dict[str, Any]) -> Trial | None:
     """A Move's or a Scale's trial (item E14d, decision 534) when a piece holding ``selection`` is past the bound
     (``relocate.held_past_bound``), else None: it is run at once, its held pieces solved alone. ``op`` is the operation
-    as the worker runs it (``relocate``); ``points``, the points it names (a pivot, a point moved or moved onto, the
-    point scaled about), whose pieces go with the cut so the worker reads them where they stand."""
+    as the worker runs it (``relocate``) on the whole sketch; ``cut`` names the held pieces' items it answers with."""
     from jjcad.core.sketch.relocate import held_past_bound, holding
 
     found = held_past_bound(sketch, selection)
     if found is None:
         return None
-    keep = set(found) | {sketch.entity_of(ref) for ref in points if ref and not sketch.is_origin(ref) and sketch.entity_of(ref) in sketch.entities}
-    cut_params = {**holding(sketch, keep).to_params(), "options": dict(sketch.options), "next_ids": dict(sketch.next_ids)}
-    return Trial("relocate", what, undone, {"relocate": dict(op), "with": cut_params, "item": "", "counted": False}, len(found))
+    # the worker runs on the whole sketch, so a refusal it raises names each entity by its place in the sketch, as within
+    # the bound (Mr. Hamilton's row 5, S247); it answers with the held pieces alone, the ones the relocation can change
+    held = holding(sketch, set(found))
+    cut = {"entities": list(held.entities), "constraints": list(held.constraints), "dimensions": list(held.dimensions)}
+    return Trial("relocate", what, undone, {"relocate": dict(op), "with": sketch.to_params(), "cut": cut, "item": "", "counted": False}, len(found))
 
 
 def _refusal(exc: BaseException) -> dict[str, Any]:
@@ -115,6 +116,7 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
     return {
         "message": str(exc), "code": code_of(exc), "params": [str(p) for p in getattr(exc, "error_params", ())],
         "ids": [str(i) for i in getattr(exc, "error_ids", ())], "fixes": [f.to_dict() for f in getattr(exc, "error_fixes", ())],
+        "detail": str(getattr(exc, "detail", "") or ""),
     }  # fmt: skip
 
 
@@ -143,7 +145,13 @@ def relocate(params: dict[str, Any], report: Callable[[float | None, str], None]
             raise
         return {"status": "apart", "error": {**_refusal(exc), "constraint": apart_of(exc)}}
     fields = {key: list(value) if isinstance(value, tuple) else value for key, value in result._asdict().items()}
-    return {"status": "ok", "after": sketch.to_params(), "result": fields}
+    cut = params["cut"]
+    after = {
+        "entities": [e.to_dict() for eid, e in sketch.entities.items() if eid in set(cut["entities"])],
+        "constraints": [c.to_dict() for cid, c in sketch.constraints.items() if cid in set(cut["constraints"])],
+        "dimensions": [d.to_dict() for did, d in sketch.dimensions.items() if did in set(cut["dimensions"])],
+    }
+    return {"status": "ok", "after": {**params["with"], **after}, "result": fields}
 
 
 def _quiet(_fraction: float | None, _message: str) -> None:

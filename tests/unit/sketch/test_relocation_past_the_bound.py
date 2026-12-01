@@ -335,7 +335,8 @@ def test_a_joint_between_a_held_line_and_a_fixed_arc_left_apart_is_dropped_befor
 
     def spied(self, *args, **kwargs):
         out = real(self, *args, **kwargs)
-        solves.append(out.status)
+        if len(self._order) >= 40:  # the piece's held solves; S247's confirming solve of the joint alone is not one
+            solves.append(out.status)
         return out
 
     def moved() -> tuple[Sketch, str]:
@@ -525,7 +526,8 @@ def test_a_rounds_dropped_items_add_to_those_dropped_before_it():
 
 def test_a_line_moved_off_the_origin_it_is_joined_to_reads_unmet_with_no_solve(monkeypatch):
     """``relocate.py:350``: the origin is a constant, so a held line whose start is joined to it and moved off it reads
-    unmet (the held solve's own word where every side is held, the origin or an axis) with no solve made."""
+    unmet (the held solve's own word where every side is held, the origin or an axis) with no held solve made (the joint's
+    own small confirming solve, S247, is not one: it makes no diagnosis)."""
     from jjcad.core.sketch import Sketch, relocate
 
     s = Sketch()
@@ -536,7 +538,7 @@ def test_a_line_moved_off_the_origin_it_is_joined_to_reads_unmet_with_no_solve(m
     moved.start, moved.end = (5.0, 5.0), (15.0, 5.0)
     solves: list[str] = []
     real = PlaneGCSBackend.solve
-    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *a, **k: solves.append("solve") or real(self, *a, **k))
+    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *a, **k: (k.get("diagnose", True) and solves.append("solve")) or real(self, *a, **k))
     assert relocate.settle(s, [line.id], drop=False).status == "unmet"
     assert not solves, solves
 
@@ -615,3 +617,160 @@ def test_a_source_dragged_by_its_corner_with_its_far_end_fixed_takes_its_copy_on
     a, b, c = s.entities[l1.id].start, s.entities[l1.id].end, s.entities[copy].start
     side = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / math.dist(a, b)
     assert side == pytest.approx(2.0, abs=1e-6), side
+
+
+# -- item-check's round 1 (S247): Mr. Hamilton's FAIL row 1 and the reviewer's blocker ------------------------------------
+
+
+def test_an_offset_link_with_no_driving_dimension_follows_a_translate_of_its_copy():
+    """Mr. Hamilton's FAIL (row 1) and the reviewer's blocker (row 2): an offset link with no driving dimension carries a
+    free distance of its own, so a copy moved away from its fixed source keeps the link at the new distance, as before
+    item E14d. L1 fixed, L2 its copy 2 mm off with no dimension, L2 translated 1 mm farther: the move is made whole and
+    the link holds 3 mm. Fails first on 81a3feb: the link read as unmet between two constants, the move refused."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    l1 = s.add_line((0.0, 0.0), (20.0, 0.0))
+    s.add_constraint("fix", [l1.id])
+    made = offset_entities(s, l1.id, 2.0, 1, dimension=False)
+    copy = made.copies[0]
+    assert solve_module.solve_sketch(s).ok
+    away = 1.0 if s.entities[copy].start[1] > 0 else -1.0
+    result = move_entities(s, [copy], MoveSpec("translate", 0.0, away))
+    assert not result.slid and not result.removed, result
+    assert abs(s.entities[copy].start[1]) == pytest.approx(3.0, abs=1e-6), s.entities[copy].start
+    assert s.constraints[made.constraint_id].params["distance"] == pytest.approx(3.0, abs=1e-6)
+
+
+def test_a_scaled_offset_copy_of_a_fixed_circle_keeps_its_link():
+    """The blocker's second case: C1 fixed, C2 its offset copy with no dimension, C2 scaled 1.5 about its own centre: the
+    link's free distance follows (the radii's difference), so nothing is dropped. Fails first on 81a3feb: the link was
+    dropped and named."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.offset import offset_entities
+    from jjcad.core.sketch.scale import scale_entities
+
+    s = Sketch()
+    c1 = s.add_circle((0.0, 0.0), 10.0)
+    s.add_constraint("fix", [c1.id])
+    made = offset_entities(s, c1.id, 2.0, 1, dimension=False)
+    copy = made.copies[0]
+    assert solve_module.solve_sketch(s).ok
+    result = scale_entities(s, [copy], f"{copy}.center", 1.5)
+    assert result.removed == [] and made.constraint_id in s.constraints, result
+
+
+def test_the_worker_runs_the_relocation_on_the_whole_sketch_and_answers_with_its_held_pieces(make_session):
+    """Mr. Hamilton's FLAG (row 5): a refusal the worker raises names entities by their place in the sketch it runs on
+    ("the first arc"), so the worker runs on the whole sketch, as within the bound, and answers with the held pieces
+    only. A lone arc before S244's outline: the job's sketch holds it, the answer's does not. Fails first on 81a3feb: the
+    job held the cut alone, so the outline's first arc was the worker's first arc, the sketch's second."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.sketch.judgement import judge
+
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    lone = editor.sketch.add_arc((-90.0, -90.0), 3.0, 0.0, 1.0)
+    _ring, command, params = s244_rotate(session)
+    spec = session.registry.command(command)
+    trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), with_defaults(dict(params), spec.params)))
+    assert trial is not None
+    assert {row["id"] for row in trial.params["with"]["entities"]} == set(editor.sketch.entities), "the job's sketch is not the whole sketch"
+    answer = judge(trial.params)
+    assert answer["status"] == "ok" and lone.id not in {row["id"] for row in answer["after"]["entities"]}, answer["status"]
+
+
+def test_a_refusals_detail_comes_back_from_the_worker():
+    """The reviewer's note and Mr. Hamilton's (rows 18 and 24): a refusal's detail, which ``carry`` and ``worded`` keep at
+    once, is carried through the worker's JSON. Fails first on 81a3feb: the detail was left out."""
+    import json
+
+    from jjcad.core.errors import coded
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.model import SketchError
+
+    refused = coded(SketchError("The scale cannot be made"), "sketch.refused", detail="dof -1")
+    assert json.loads(json.dumps(judgement._refusal(refused)))["detail"] == "dof -1"
+
+
+def beyond_reach(session):
+    """The free outline; X from L1's start straight out, joined there; M from X's end up 10, joined to it, its far end
+    fixed and its length d1 10; X turned 30 degrees about its start: M cannot reach X's end, a joint between free
+    geometry, so the held solve fails and its diagnosis names the joint, which crosses the selection's edge."""
+    editor = session.active_sketch
+    s = editor.sketch
+    ring = outline(s, 40, fixed=False)
+    start = s.point(f"{ring[0]}.start")
+    x = s.add_line(start, (start[0] + 20.0, start[1]))
+    s.add_constraint("coincident", [f"{ring[0]}.start", f"{x.id}.start"])
+    m = s.add_line((start[0] + 20.0, start[1]), (start[0] + 20.0, start[1] + 10.0))
+    s.add_constraint("coincident", [f"{x.id}.end", f"{m.id}.start"])
+    s.add_constraint("fix", [f"{m.id}.end"])
+    s.add_dimension("distance", [f"{m.id}.start", f"{m.id}.end"], 10.0, dimension_id="d1")
+    assert editor.commit("Edit sketch").ok
+    return ring, "sketch.move", {"items": [x.id], "type": "rotate", "angle": math.radians(30.0), "pivot": f"{x.id}.start"}
+
+
+def test_a_held_solve_that_fails_past_the_bound_is_diagnosed_in_the_worker_and_answers_as_within(make_session, monkeypatch):
+    """Mr. Hamilton's FLAG (row 10): a failed held solve past the bound that no constant decides (S244 (4) (b) catches
+    only those) is reached: in the worker the piece's quick solve fails, the piece is diagnosed, the joint it names is
+    dropped, and the answer is the one within the bound, word for word."""
+    from jjcad.core.sketch import judgement
+
+    seen: list[tuple[bool, str]] = []
+    real_judge = judgement.judge
+    real = PlaneGCSBackend.solve
+
+    def spied(self, *args, **kwargs):
+        out = real(self, *args, **kwargs)
+        if len(self._order) >= 40:
+            seen.append((bool(kwargs.get("diagnose", True)), out.status))
+        return out
+
+    def judged(params, report=None):
+        monkeypatch.setattr(PlaneGCSBackend, "solve", spied)
+        try:
+            return real_judge(params, report)
+        finally:
+            monkeypatch.setattr(PlaneGCSBackend, "solve", real)
+
+    monkeypatch.setattr(judgement, "judge", judged)
+    past = make_session(BOUND)
+    _ring, command, params = beyond_reach(past)
+    result, trial = window_way(past, command, params)
+    assert trial is not None and seen[:2] == [(False, "failed"), (True, "failed")], (trial, seen)
+    within = make_session(OUT_OF_REACH)
+    _ring, command, params = beyond_reach(within)
+    result_within = within.execute(command, params)
+    assert said(result) == said(result_within) and result.ok, (said(result), said(result_within))
+    assert numbers(past.active_sketch.sketch) == pytest.approx(numbers(within.active_sketch.sketch), abs=1e-6)
+
+
+def test_a_held_short_translate_copies_and_splits_only_what_it_holds(monkeypatch):
+    """Mr. Hamilton's FLAG (row 9) and the reviewer's note (row 20): beside an 8,000-segment import a held-short translate
+    held the window's thread 8,961.0 ms at once, its own work: every share put the whole sketch back by a deep copy of
+    each entity (6.5 s under cProfile) and split the whole sketch at each held solve (63 splits, 2.9 s). Beside the free
+    outline: no entity of the outline is copied, and the sketch is split once for the relocation, again only when a
+    dropped constraint changes it. Fails first on 81a3feb."""
+    from types import SimpleNamespace
+
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch import move as move_module
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    s = Sketch()
+    a = beside_the_outline(s)
+    ring = set(list(s.entities)[:40])
+    assert solve_module.solve_sketch(s).ok
+    copied: list[str] = []
+    real_copy = move_module.copy.deepcopy
+    monkeypatch.setattr(move_module, "copy", SimpleNamespace(deepcopy=lambda x: copied.append(getattr(x, "id", "")) or real_copy(x)))
+    splits: list[int] = []
+    real_split = solve_module._split
+    monkeypatch.setattr(solve_module, "_split", lambda sketch: splits.append(1) or real_split(sketch))
+    result = move_entities(s, [a], MoveSpec("translate", dx=30.0))
+    assert result.slid, "the move was not held short"
+    assert not ring.intersection(copied), f"the outline's entities were copied {sum(c in ring for c in copied)} times"
+    assert len(splits) <= 2, f"the sketch was split {len(splits)} times"

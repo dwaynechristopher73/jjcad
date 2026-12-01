@@ -48,7 +48,7 @@ from typing import Any, Callable, NamedTuple
 from jjcad.core.errors import carry, said
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, links_off_their_side, seat_dragged, settle
+from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, holding, kept_pieces, links_off_their_side, seat_dragged, settle
 from jjcad.core.sketch.scale import plain_number
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
 
@@ -265,8 +265,17 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
     sim = similarity(sketch, objects, spec)
     if spec.copy:
         return _copy(sketch, objects, sim, allocate)
+    with kept_pieces(sketch):
+        return _relocated(sketch, objects, spec, sim)
+
+
+def _relocated(sketch: Sketch, objects: list[str], spec: MoveSpec, sim: Similarity) -> MoveResult:
+    """``move_entities`` past its copy: the selection moved and the rest settled, every split of the sketch kept for it
+    (``relocate.kept_pieces``)."""
     before = centre_of(sketch, objects)
-    start = {eid: copy.deepcopy(e) for eid, e in sketch.entities.items()}
+    # only the pieces holding the selection change (item E14d): each share puts back their entities alone (every one of
+    # the sketch's was copied back at each share, 6.5 s beside an 8,000-segment import; item-check's row 9, S247)
+    start = {eid: copy.deepcopy(e) for eid, e in holding(sketch, objects).entities.items()}
     off_side = links_off_their_side(sketch)  # already so: the move answers only for what it changes
 
     def place(step: Similarity, joined: bool = False) -> None:
