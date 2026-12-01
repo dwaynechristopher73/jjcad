@@ -435,11 +435,11 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:662`) |
 | Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:675`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:407`) |
-| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:496`) |
+| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:500`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:457`) |
 | Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:647`) |
 | Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:643`) |
-| Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:278`) |
+| Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:280`) |
 | Setup Curvature Display | `sketch.spline.comb_setup` | sketch | `comb_dialog` (`jjcad/plugins/sketch/comb_dialog.py:154`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:358`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:362`) |

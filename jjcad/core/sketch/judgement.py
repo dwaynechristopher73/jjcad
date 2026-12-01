@@ -17,6 +17,12 @@ The search for what already sets a new item (``already_setting``, item E9) lives
 every piece counted; the editor calls it the same way below the bound. Past the bound one count costs seconds, so the
 search's budget (``NAMING_BUDGET_S``, S156) is spent by the judgement's own two counts and none is named, as below the
 bound where a large piece's first check spends it.
+
+A Move of any type or a Scale whose held pieces include one past the bound is judged here too, whole (item E14d, decision
+534): ``relocation`` makes its trial, the pieces holding the selection (and those holding a point it names) cut from the
+sketch; ``relocate`` is the worker's run of the same model operation on them, its rounds of dropped constraints
+included, and answers with the pieces as it left them, or the refusal in its own words and code. The window takes the
+answer and solves nothing of those pieces itself.
 """
 
 from __future__ import annotations
@@ -36,8 +42,9 @@ NAMING_BUDGET_S = 0.3  # the time the names' search may take on a large piece; p
 class Trial:
     """A new item past the bound, to be judged by its piece's own count: the job's values and the words around it."""
 
-    # "constraint", "dimension", "driving" (Toggle Driving), "fix" (Fix, judged by its solve alone) or "value" (a
-    # dimension's new value, judged by its solve alone with the sketch's sides kept: item E14b, decision 524 (c))
+    # "constraint", "dimension", "driving" (Toggle Driving), "fix" (Fix, judged by its solve alone), "value" (a
+    # dimension's new value, judged by its solve alone with the sketch's sides kept: item E14b, decision 524 (c)) or
+    # "relocate" (a Move or a Scale run whole: item E14d, decision 534)
     kind: str
     what: str  # what is checked, in the status bar's words: "Horizontal", "the dimension d3", "Toggle Driving on d3"
     undone: str  # what did not happen when the check does not end with it: "Horizontal was not added"
@@ -85,6 +92,63 @@ def cut(params: dict[str, Any], entities: set[str]) -> dict[str, Any]:
     }
 
 
+def relocation(what: str, undone: str, sketch: Sketch, selection: list[str], points: tuple[str | None, ...], op: dict[str, Any]) -> Trial | None:
+    """A Move's or a Scale's trial (item E14d, decision 534) when a piece holding ``selection`` is past the bound
+    (``relocate.held_past_bound``), else None: it is run at once, its held pieces solved alone. ``op`` is the operation
+    as the worker runs it (``relocate``); ``points``, the points it names (a pivot, a point moved or moved onto, the
+    point scaled about), whose pieces go with the cut so the worker reads them where they stand."""
+    from jjcad.core.sketch.relocate import held_past_bound, holding
+
+    found = held_past_bound(sketch, selection)
+    if found is None:
+        return None
+    keep = set(found) | {sketch.entity_of(ref) for ref in points if ref and not sketch.is_origin(ref) and sketch.entity_of(ref) in sketch.entities}
+    cut_params = {**holding(sketch, keep).to_params(), "options": dict(sketch.options), "next_ids": dict(sketch.next_ids)}
+    return Trial("relocate", what, undone, {"relocate": dict(op), "with": cut_params, "item": "", "counted": False}, len(found))
+
+
+def _refusal(exc: BaseException) -> dict[str, Any]:
+    """A refusal raised in the worker as JSON: its words, its code and what is at fault, so the window says it as the
+    model operation would have at once."""
+    from jjcad.core.errors import code_of
+
+    return {
+        "message": str(exc), "code": code_of(exc), "params": [str(p) for p in getattr(exc, "error_params", ())],
+        "ids": [str(i) for i in getattr(exc, "error_ids", ())], "fixes": [f.to_dict() for f in getattr(exc, "error_fixes", ())],
+    }  # fmt: skip
+
+
+def relocate(params: dict[str, Any], report: Callable[[float | None, str], None] | None = None) -> dict[str, Any]:
+    """The worker's run of a Move or a Scale past the bound (item E14d, decision 534): the model operation on the cut
+    pieces (``relocation``), its held solves and rounds of dropped constraints, as it runs at once within the bound. The
+    answer: "ok" with the pieces as it left them and the operation's result; "refused" with the refusal's words and code;
+    "apart" with a Tangent's parted ends (the solver's error the window words). Any other error fails the job."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.scale import scale_entities
+    from jjcad.solver.backend import SolverError, apart_of
+
+    tell = report or _quiet
+    op = params["relocate"]
+    tell(None, "Settling the sketch round the moved selection")  # no figure: a held solve gives none along the way
+    sketch = Sketch.from_params(params["with"])
+    try:
+        if op["kind"] == "scale":
+            result: Any = scale_entities(sketch, list(op["items"]), str(op["point"]), float(op["factor"]))
+        else:
+            spec = dict(op["spec"])
+            if spec.get("position") is not None:
+                spec["position"] = tuple(spec["position"])
+            result = move_entities(sketch, list(op["items"]), MoveSpec(**spec))
+    except SketchError as exc:
+        return {"status": "refused", "error": _refusal(exc)}
+    except SolverError as exc:
+        if apart_of(exc) is None:
+            raise
+        return {"status": "apart", "error": {**_refusal(exc), "constraint": apart_of(exc)}}
+    fields = {key: list(value) if isinstance(value, tuple) else value for key, value in result._asdict().items()}
+    return {"status": "ok", "after": sketch.to_params(), "result": fields}
+
+
 def _quiet(_fraction: float | None, _message: str) -> None:
     return None
 
@@ -98,6 +162,8 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
     own, so the piece without it is not counted (Mr. Hamilton's row 8: a count never read), ``dof_without`` then the
     solve's; a Fix's trial (``counted`` False) is the solve alone, a failed one diagnosed to name what it conflicts with,
     as at a commit past the bound."""
+    if "relocate" in params:  # a Move or a Scale past the bound, run whole (item E14d)
+        return relocate(params, report)
     tell = report or _quiet
     start = time.perf_counter()
     item = str(params["item"])

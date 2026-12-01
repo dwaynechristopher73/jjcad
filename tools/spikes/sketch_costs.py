@@ -23,7 +23,10 @@ Run from the repo root inside the venv: ``python tools/spikes/sketch_costs.py <p
   routes    item E14b, the review's round 1 (S232): that value set from the box outside the sketch (the window's way;
             with ``--before`` at once on the calling thread, and Change Parameters, ``--profile`` for a profile of each),
             and the look on every Enter beside an 8,000-segment import, inside the sketch and outside it
-  relocate  item E14b, note (h): a Move whose held solve fails past the bound at 2,000 segments (``relocate.settle``)
+  relocate  item E14b, note (h): a Move whose held solve fails past the bound at 2,000 segments (``relocate.settle``);
+            since item E14d the after figures: that held solve (S244 (4) (b)), and a Rotate of it the window's way (the
+            look and the run with the answer on the window's thread, the worker's own run), alone and beside an
+            8,000-segment import; ``--before`` gives the held solve alone, as PP46 capped it
 
 Each figure is the faster of two timings (decision 168), the slower printed beside it."""
 
@@ -700,11 +703,16 @@ def part_routes() -> None:
 
 
 def part_relocate() -> None:
-    """Item E14b, the review's note (h) (S232; S230 (5) (c)): ``relocate.settle``'s failed quick solve past the bound on
-    the calling thread, at 2,000 segments: a free outline with its first arc fixed, its first line (joined to that arc)
-    moved 5 mm and held, the case ``test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_within_it``
-    holds at 40. The faster of two timings; minutes each."""
+    """Item E14b, the review's note (h) (S232; S230 (5) (c)), and item E14d (decision 534; S244): ``relocate.settle``'s
+    held solve past the bound at 2,000 segments, a free outline with its first arc fixed, its first line (joined to that
+    arc) moved 5 mm and held. Before E14d (S244) it ran more than 600 s, every sample in PlaneGCS's DogLeg on a system it
+    cannot meet. After: the same held solve, then a Rotate of that line 20 degrees about its start the window's way: the
+    look (the trial made) and the run with the worker's answer on the window's thread, the worker's own run of the
+    relocation (``judgement.judge``), alone and beside an 8,000-segment fixed import. Each figure the faster of two."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.schema import empty
     from jjcad.core.sketch import relocate
+    from jjcad.core.sketch.judgement import judge
     from tests.unit.sketch.test_pieces import outline
 
     runs = []
@@ -719,8 +727,46 @@ def part_relocate() -> None:
         settled = relocate.settle(sketch, [ids[0]])
         runs.append((time.perf_counter() - t0, settled))
         print(f"  one timing {ms(runs[-1][0])}", flush=True)
-    print(f"a Move whose held solve fails past the bound, 2,000 segments (relocate.settle): the calling thread {ms(min(r[0] for r in runs))} "
+    print(f"a Move whose held solve met a joint it cannot keep past the bound, 2,000 segments (relocate.settle): {ms(min(r[0] for r in runs))} "
           f"(the slower {ms(max(r[0] for r in runs))}); {runs[0][1].status}, dropped {runs[0][1].dropped}, rounds {runs[0][1].rounds}", flush=True)
+    if "--before" in sys.argv:
+        return
+
+    def made(beside: bool):
+        session = headless_session()
+        editor = session.active_sketch
+        if beside:
+            outline(editor.sketch, 8000)  # the fixed import
+        ids = outline(editor.sketch, 2000, fixed=False)
+        editor.sketch.add_constraint("fix", [ids[1]])
+        assert editor.commit("Edit sketch").ok
+        return session, ids[0]
+
+    for label, beside in (("alone", False), ("beside an 8,000-segment import", True)):
+        looks, workers, taken = [], [], []
+        result = None
+        for _ in range(2):
+            session, line = made(beside)
+            editor = session.active_sketch
+            params = {"items": [line], "type": "rotate", "angle": 0.3490658503988659, "pivot": f"{line}.start"}
+            spec = session.registry.command("sketch.move")
+            values = with_defaults(dict(params), spec.params if spec.params is not None else empty())
+            t0 = time.perf_counter()
+            trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), values))
+            looks.append(time.perf_counter() - t0)
+            assert trial is not None and trial.kind == "relocate", trial
+            t0 = time.perf_counter()
+            answer = judge(trial.params)
+            workers.append(time.perf_counter() - t0)
+            editor.judged = (trial.params, answer)
+            t0 = time.perf_counter()
+            result = session.execute("sketch.move", params)
+            taken.append(time.perf_counter() - t0)
+            editor.judged = None
+            print(f"  one timing ({label}): the look {ms(looks[-1])}, the worker {ms(workers[-1])}, the run with the answer {ms(taken[-1])}", flush=True)
+        print(f"a Rotate of L1 off the fixed arc, 2,000 segments, {label}, the window's way: the look {ms(min(looks))} (the slower {ms(max(looks))}), "
+              f"the run with the answer {ms(min(taken))} (the slower {ms(max(taken))}); the window's thread {ms(min(looks) + min(taken))}; the worker's "
+              f"own run {ms(min(workers))} (the slower {ms(max(workers))}); done: {result.ok}; said: {(result.value or {}).get('message', '')[:140] if result.ok else result.error.message[:140]}", flush=True)
 
 
 # -- a parameter change ----------------------------------------------------------------------------------------------

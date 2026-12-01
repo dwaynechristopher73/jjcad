@@ -450,9 +450,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:806`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1166`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1314`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:833`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:1193`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1341`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:160`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:378`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:651`) | Diameter (mm, diameter) |

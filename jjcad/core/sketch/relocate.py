@@ -144,17 +144,18 @@ def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str
     for the held solve, the side check in ``fits`` and the caller's judging what comes of it."""
     from jjcad.core.sketch.offset import members, one_to_one, seat_copies
 
-    links = [c for c in sketch.constraints.values() if c.type == "offset" and one_to_one(c) and not set(members(c)[0]) <= set(moved)]
+    part = holding(sketch, selection)  # only the pieces holding the selection: never a large piece beside it (E14d)
+    links = [c for c in part.constraints.values() if c.type == "offset" and one_to_one(c) and not set(members(c)[0]) <= set(moved)]
     if not links:
         return
-    trial = sketch.copy()
+    trial = part.copy()
     for link in links:
         trial.drop_constraint(link.id)
-    backend = build_backend(trial, held=selection)
-    for eid in dict.fromkeys(selection):
-        if eid in trial.entities:
-            backend.hold_entity(eid)
-    if backend.solve(probe=False, diagnose=False).status != "ok":
+    held = [eid for eid in dict.fromkeys(selection) if eid in trial.entities]
+    backend = build_backend(trial, held=held)
+    for eid in held:
+        backend.hold_entity(eid)
+    if stuck(trial, held, backend) or backend.solve(probe=False, diagnose=False).status != "ok":
         return
     write_back(trial, backend)
     keep = {*selection, *fixed_entities(sketch)}
@@ -179,17 +180,20 @@ def links_off_their_side(sketch: Sketch) -> set[str]:
 
 def fits(sketch: Sketch, selection: Sequence[str], off_side: Collection[str] = ()) -> bool:
     """Whether the rest can be solved with the (already rewritten) selection held where it is, every constraint
-    met and no offset link off its side but those in ``off_side``: a held move's trial, without a diagnosis (X15)."""
-    backend = build_backend(sketch, held=selection)  # a held copy keeps its pattern's ties (E14)
-    for eid in dict.fromkeys(selection):
-        if eid in sketch.entities:
-            backend.hold_entity(eid)
-    if backend.solve(probe=False, diagnose=False).status != "ok":
+    met and no offset link off its side but those in ``off_side``: a held move's trial, without a diagnosis (X15). Only
+    the pieces holding the selection are solved (item E14d, decision 534): a piece beside them is untouched by the move,
+    and a 2,000-segment free outline beside a held-short translate was solved whole at each of up to 40 shares (P100)."""
+    part = holding(sketch, selection)
+    held = [eid for eid in dict.fromkeys(selection) if eid in part.entities]
+    backend = build_backend(part, held=held)  # a held copy keeps its pattern's ties (E14)
+    for eid in held:
+        backend.hold_entity(eid)
+    if stuck(part, held, backend) or backend.solve(probe=False, diagnose=False).status != "ok":
         return False
-    known = items(sketch)
+    known = items(part)
     if not all(error <= RESIDUAL for cid, error in backend.residuals().items() if cid in known):
         return False
-    solved = sketch.copy()
+    solved = part.copy()
     write_back(solved, backend)
     return links_off_their_side(solved) <= set(off_side)
 
@@ -209,10 +213,11 @@ def _held_pieces(sketch: Sketch, held: Sequence[str]) -> _Pieces:
     pieces share no equation (decision 104). Each piece is loaded alone, its held entities held. One under the bound is
     solved with its diagnosis, as the whole copy is under it. One past it is solved without one, as the full path's gate
     solves a piece too large to diagnose at each change, and solved again with its diagnosis only when that solve is not
-    ok, its answer taken, as the gated full path takes a failed quick solve's (round 7, major 2); one that holds nothing of
-    the selection and stands where its equations meet (a large free outline beside it) is left as it stands. Before, the whole copy was solved undiagnosed
-    and then diagnosed again whole, or each piece holding a held entity diagnosed at any size (session PP40's review
-    rounds 5 and 6), and only the conflicts were taken from a diagnosed solve, never its result (round 6, major 2)."""
+    ok, its answer taken, as the gated full path takes a failed quick solve's (round 7, major 2). ``settle`` gives it only
+    the pieces that hold the selection (``holding``, item E14d): a large free outline beside it is never loaded. Before,
+    the whole copy was solved undiagnosed and then diagnosed again whole, or each piece holding a held entity diagnosed at
+    any size (session PP40's review rounds 5 and 6), and only the conflicts were taken from a diagnosed solve, never its
+    result (round 6, major 2)."""
     known = items(sketch)
     results, unmet, solved = [], [], []
     for piece in solve_module._split(sketch):
@@ -230,8 +235,6 @@ def _held_pieces(sketch: Sketch, held: Sequence[str]) -> _Pieces:
 
         backend = load()
         if backend.diagnosis_work() > solve_module.COUNT_LIMIT:
-            if not mine and backend.settled():
-                continue  # untouched by the change and standing where its equations meet: nothing to solve or write
             result = backend.solve(probe=False, diagnose=False)
             if result.status != "ok":  # as the gated full path takes a quick solve that fails: diagnosed, its answer taken
                 backend = load()
@@ -253,23 +256,40 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     held = [i for i in dict.fromkeys(selection) if i in sketch.entities]
     dropped: list[str] = []
     for rounds in range(1, MAX_ROUNDS + 1):
-        backend = build_backend(sketch, held=held)
+        # only the pieces holding the selection (item E14d, decision 534): the rest is untouched by the change
+        part = holding(sketch, held)
+        backend = build_backend(part, held=held)
         for eid in held:
             backend.hold_entity(eid)
+        known = items(part)
+        # S244 (4) (b): a crossing constraint between two constant sides, unmet as they stand, cannot be kept by any
+        # solve; it is dropped as a round's crossing constraint is, before the solve (with it, a 2,000-segment piece's
+        # held solve ran more than 600 s in PlaneGCS's DogLeg, on a system it cannot meet)
+        gone = stuck(part, held, backend)
+        if gone:
+            if not drop:  # the held solve's own word: "unmet" where every side is held (PlaneGCS skips such an
+                # equation and says ok, KB A5 and A6), "failed" where a Fix holds a side (its equations conflict)
+                fixed = [r for cid in gone for r in known[cid].refs if r != ORIGIN and r not in AXES and part.entity_of(r) not in held]
+                return SettleResult("failed" if fixed else "unmet", dropped, rounds)
+            for cid in gone:
+                dropped += _drop(sketch, cid)
+            continue
         # Past the bound (item E14, decision 469 (a)) the copy is solved piece by piece, none diagnosed where the full
         # path's gate would not diagnose it (``_held_pieces``): two diagnoses of a 2,000-segment free outline beside the
-        # selection were 2 x 31.9 s on the window's thread (Mr. Hamilton's FAIL of session PP39).
-        known = items(sketch)
+        # selection were 2 x 31.9 s on the window's thread (Mr. Hamilton's FAIL of session PP39). The window runs a
+        # relocation whose held pieces include one past the bound in a worker (``held_past_bound``, item E14d).
         if backend.diagnosis_work() > solve_module.COUNT_LIMIT:
-            pieces = _held_pieces(sketch, held)
+            pieces = _held_pieces(part, held)
             status, conflicting, left_out, unmet, solved = pieces.status, pieces.conflicting, pieces.left_out, pieces.unmet, pieces.solved
         else:
             result = backend.solve(probe=False, diagnose=True)
-            status, conflicting, left_out, solved = result.status, result.conflicting, result.unmet, [(sketch, backend)]
+            status, conflicting, left_out, solved = result.status, result.conflicting, result.unmet, [(part, backend)]
             unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
         if status == "ok" and not unmet:
-            for part, solver in solved:
-                write_back(part, solver)
+            for piece, solver in solved:
+                write_back(piece, solver)
+                # what the write-back put in a piece's own tables (a re-fitted offset copy) is the sketch's
+                sketch.entities.update(piece.entities)
             return SettleResult("ok", dropped, rounds)
         # A solve that says "ok" with a constraint unmet: PlaneGCS skips a constraint whose parameters are all held
         # when nothing else is free (KB A5, A6), so a Horizontal on a turned line reads "ok" with nothing named when
@@ -286,12 +306,86 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
             words = describe_constraints(sketch, named) if named else "its constraints"
             raise SketchError(f"The {what} cannot be made: {words} cannot be kept")
         for cid in crossing:
-            if cid in sketch.constraints:
-                dropped += sketch.drop_constraint(cid)
-            elif cid in sketch.dimensions:
-                del sketch.dimensions[cid]
-                dropped.append(cid)
+            dropped += _drop(sketch, cid)
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
-__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "fixed_entities", "follow_joints", "follow_offsets", "is_boundary", "items", "links_off_their_side", "seat_dragged", "settle"]
+def _drop(sketch: Sketch, cid: str) -> list[str]:
+    """A crossing constraint or dimension dropped: every ID removed with it (an offset link's dimension)."""
+    if cid in sketch.constraints:
+        return sketch.drop_constraint(cid)
+    if cid in sketch.dimensions:
+        del sketch.dimensions[cid]
+        return [cid]
+    return []
+
+
+def holding(sketch: Sketch, held: Collection[str]) -> Sketch:
+    """The pieces of ``sketch`` that hold any of ``held``, as a sketch of their own sharing its objects, each in the
+    sketch's order (item E14d, decision 534): the pieces share no equation (decision 104), so a relocation solves only
+    these and leaves a piece beside them as it stands."""
+    wanted = set(held)
+    pieces = [piece for piece in solve_module._split(sketch) if wanted.intersection(piece.entities)]
+    entities = {eid for piece in pieces for eid in piece.entities}
+    named = {item.id for piece in pieces for item in (*piece.constraints, *piece.dimensions)}
+    part = Sketch(dict(sketch.plane))
+    part.entities.update((eid, entity) for eid, entity in sketch.entities.items() if eid in entities)
+    part.constraints.update((cid, c) for cid, c in sketch.constraints.items() if cid in named)
+    part.dimensions.update((did, d) for did, d in sketch.dimensions.items() if did in named)
+    return part
+
+
+def stuck(sketch: Sketch, held: Collection[str], backend: SketchSolverBackend) -> list[str]:
+    """S244 (4) (b): the crossing constraints and driving dimensions (``is_boundary``) whose every reference is a
+    constant, unmet as they stand: no solve can keep one, so a held solve that loads it can only fail, and past the
+    bound PlaneGCS's DogLeg spent more than 600 s failing on one (a line moved off the fixed arc it is joined to, at
+    2,000 segments). A reference is a constant when it is the origin or an axis, or its entity is held (the selection,
+    held where the change put it) or fixed whole, or it is a point a Fix names. Read from the loaded ``backend``'s
+    residuals where the geometry stands, nothing solved."""
+    inside = set(held)
+    fixed = {ref for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs}
+
+    def constant(ref: str) -> bool:
+        if ref == ORIGIN or ref in AXES:
+            return True
+        if ref in sketch.constraints or ref in sketch.dimensions:
+            return False
+        owner = sketch.entity_of(ref)
+        return owner in inside or owner in fixed or ref in fixed
+
+    candidates = [cid for cid, item in items(sketch).items() if item.refs and all(constant(r) for r in item.refs) and is_boundary(sketch, cid, inside)]
+    if not candidates:
+        return []
+    errors = backend.residuals()
+    return [cid for cid in candidates if errors.get(cid, 0.0) > RESIDUAL]
+
+
+def held_past_bound(sketch: Sketch, selection: Collection[str]) -> list[str] | None:
+    """The entities of the pieces holding ``selection`` when one of them, loaded with the selection held as a relocation
+    holds it, would pass ``COUNT_LIMIT``; None when none does (item E14d, decision 534). Past it the window runs the
+    whole relocation in the ``sketch.judge`` worker; under it the pieces holding the selection solve at once."""
+    wanted = [eid for eid in dict.fromkeys(selection) if eid in sketch.entities]
+    found: list[str] = []
+    past = False
+    for piece in solve_module._split(sketch):
+        mine = [eid for eid in wanted if eid in piece.entities]
+        if not mine:
+            continue
+        found.extend(piece.entities)
+        if past:
+            continue
+        part = Sketch(dict(sketch.plane))
+        part.entities.update((eid, sketch.entities[eid]) for eid in piece.entities)
+        part.constraints.update((c.id, c) for c in piece.constraints)
+        part.dimensions.update((d.id, d) for d in piece.dimensions)
+        backend = build_backend(part, held=mine)
+        for eid in mine:
+            backend.hold_entity(eid)
+        past = backend.diagnosis_work() > solve_module.COUNT_LIMIT
+    return found if past else None
+
+
+__all__ = [
+    "FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "fixed_entities", "follow_joints", "follow_offsets", "held_past_bound", "holding", "is_boundary",
+    "items", "links_off_their_side", "seat_dragged", "settle", "stuck",
+]  # fmt: skip

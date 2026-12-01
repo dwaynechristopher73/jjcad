@@ -207,9 +207,13 @@ class MoveTool(SketchTool):
         if why:
             self.say(why)
             return self._refuse()
-        if self.run_typed(move_params(self.objects, self.spec())) is None:  # the typed operation (item E5d)
+        # the typed operation (item E5d), through the window's look: past the bound it is run in a worker first (item E14d)
+        outcome = self.run_judged_typed(move_params(self.objects, self.spec()))
+        if outcome == "refused":
             return self._refuse()
-        self._close()
+        if outcome == "held":  # another check runs: refused in its sentence, the dialog stays
+            return False
+        self._close()  # done, or waiting on its check, the bar's words and Cancel carrying it
         self.editor.set_tool(None)
         self.editor.set_selection([])
         return True

@@ -142,6 +142,17 @@ STEPS = [
         "other edit while it runs.'). When the check's answer comes the long line is level and the checking words and Cancel go (before decision 481 "
         "the click held the window for the whole count and refused the constraint as already satisfied).",
     ),
+    (
+        17,
+        "E14d (decision 534): Ctrl+N; Ctrl+O on tests/data/free_outline.jjcad, double-click Sketch1 in the Browser (step 16's design: the long line "
+        "is joined to the outline, so the piece a Move holds is 1,001 curves, too large to diagnose at each change). M, a click on the long line, Move "
+        "Type Translate, X Distance 5, OK: the status bar reads 'Checking the move against a piece of 1,001 curves' with a Cancel button beside it, "
+        "the long line still where it was drawn; while the check runs a turn of the wheel zooms the view, and Ctrl+Z is refused in one sentence "
+        "('Wait for the check of the move to finish, or Cancel it: the sketch takes no other edit while it runs.'). A click on Cancel: the status "
+        "bar 'The move was not made: its check was cancelled, so the sketch is as it was.', the long line as it was. The same move again, left to "
+        "finish: the long line 5 mm to the right, the outline following its first point, the status bar 'Moved this line 5 mm along X and 0 mm "
+        "along Y' (before decision 534 the OK held the window for the whole held solve of the outline).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -157,6 +168,7 @@ STEP_TITLES = {
     12: "E19: an opened STEP model saved as a design with the sketch on its face; reopened with the STEP file gone; the file's own unit",
     13: "E10: a dimension edit keeps the sketch's side: the triangle there and back, the tangent line's radius from 40 to 2",
     15: "E3a: Box picked in the S search makes a box",
+    17: "E14d: a Move of a line joined to a piece too large to diagnose, run in a worker: its words and Cancel, the view live, Ctrl+Z held, the move made",
     16: "E14: a new constraint on a piece too large to count, checked in a worker: its words and Cancel, the view live, Ctrl+Z held, the answer",
 }
 
@@ -1619,6 +1631,150 @@ def step_16(run: Run) -> None:
     )
 
 
+MOVE_DIALOG = "move_dialog"
+MOVE_LIMIT_S = 180.0  # the worker's held solve of 1,001 curves: seconds alone here, with the worker's start and the PC's load
+
+
+def translate_long_line(run: Run, r: Result, middle: tuple[float, float]) -> bool:
+    """M, a click on the long line at ``middle``, Move Type Translate, X Distance 5, OK."""
+    run.key_tool("m", "move")
+    if run.wait_dialog(MOVE_DIALOG) is None:
+        run.fail(r, "no_move_dialog", "the Move/Copy dialog did not open")
+        return False
+    time.sleep(0.4)
+    run.click_mm(*middle)
+    time.sleep(0.4)
+    if not p2c5.pick_combo(run, r, MOVE_DIALOG, "type", 1, "Translate"):
+        return False
+    if not p2c5.type_field(run, r, MOVE_DIALOG, "dx", "5"):
+        return False
+    time.sleep(0.4)
+    return p2c5.ok_dialog(run, r, MOVE_DIALOG)
+
+
+def step_17(run: Run) -> None:
+    r = run.begin("17", "Ctrl+N; Ctrl+O free_outline.jjcad; Sketch1; M, the long line, Translate 5, OK; its check: the words, Cancel, the wheel, Ctrl+Z; Cancel; the move again, its answer", STEP_TEXT[17])
+    if not FREE_OUTLINE.is_file():
+        r.check(False, f"{FREE_OUTLINE} is missing (run tests/data/make_free_outline.py)")
+        return
+    if not new_document(run, r) or not open_by_dialog(run, r, FREE_OUTLINE):
+        return
+    deadline = time.time() + 20
+    while time.time() < deadline and not (run.app.read().get("browser_sketches") or {}).get("Sketch1"):
+        time.sleep(0.3)
+    run.app.activate()
+    time.sleep(0.8)
+    if not open_from_browser(run, r, "Sketch1"):
+        return
+    points = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+    if "start" not in points or "end" not in points:
+        r.check(False, f"no {LONG_LINE} in the sketch")
+        return
+    (sx, sy), (ex, ey) = points["start"], points["end"]
+    middle = ((sx + ex) / 2, (sy + ey) / 2)
+    if not translate_long_line(run, r, middle):
+        return
+    clicked = time.perf_counter()
+    while time.perf_counter() - clicked < 10.0 and not run.app.read().get("status_full", "").startswith("Checking the move"):
+        time.sleep(0.1)
+    run.park()
+    shot, origin = run.view(
+        r,
+        "step_17_checking",
+        "The Move's OK on the long line: the status bar 'Checking the move against a piece of 1,001 curves' and a Cancel button right after it; "
+        "the Move/Copy dialog closed; the long line still where it was drawn, the outline as it was.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    data = run.app.read()
+    words, offer, label = data.get("status_full", ""), data.get("status_offer"), data.get("status_offer_text", "")
+    lit = bright_in(shot, origin, offer) if offer else 0
+    r.check(words.startswith("Checking the move against a piece of 1,001 curves"), f"the status bar says the move is checked ('{words}')")
+    r.check(label == "Cancel" and lit >= 40, f"Cancel is drawn beside it ('{label}', {lit} light pixels in its box {offer})")
+    # the window answers while the check runs: a wheel turn zooms in on the long line and the view redraws it
+    near, far = run.at(sx, sy), run.at(ex, ey)
+    run.wheel(2, at=run.at(*middle))
+    time.sleep(0.5)
+    near2, far2 = run.at(sx, sy), run.at(ex, ey)
+    r.check(math.dist(near2, far2) > 1.2 * math.dist(near, far), f"the wheel zoomed the view while the move was checked ({math.dist(near, far):.0f} px to {math.dist(near2, far2):.0f} px)")
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.5)
+    data = run.app.read()
+    held = data.get("status_full", "")
+    r.check(
+        held.startswith("Wait for the check of the move to finish, or Cancel it") and data.get("status_offer_text") == "Cancel",
+        f"Ctrl+Z refused while the move is checked, Cancel still offered ('{held}', '{data.get('status_offer_text')}')",
+    )
+    run.park()
+    run.view(
+        r,
+        "step_17_held",
+        "While the move is checked: the view zoomed in round the long line, which is still where it was drawn; Ctrl+Z refused, the status bar 'Wait "
+        "for the check of the move to finish, or Cancel it: the sketch takes no other edit while it runs.' with Cancel still beside it.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    offer = run.app.read().get("status_offer")
+    if not offer:
+        r.check(False, "no Cancel to click on the status bar")
+        return
+    pyautogui.moveTo(offer[0] + offer[2] // 2, offer[1] + offer[3] // 2, duration=0.25)
+    pyautogui.click()
+    deadline = time.time() + 5.0
+    while time.time() < deadline and "check was cancelled" not in run.app.read().get("status_full", ""):
+        time.sleep(0.1)
+    data = run.app.read()
+    still = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+    r.check(
+        data.get("status_full", "") == "The move was not made: its check was cancelled, so the sketch is as it was.",
+        f"Cancel: the status bar says the move was not made ('{data.get('status_full', '')}')",
+    )
+    r.check(still.get("start") == [sx, sy] or tuple(still.get("start") or ()) == (sx, sy), f"Cancel left the long line where it was ({still.get('start')} against {(sx, sy)})")
+    run.park()
+    run.view(
+        r,
+        "step_17_cancelled",
+        "Cancel clicked: the status bar 'The move was not made: its check was cancelled, so the sketch is as it was.', no Cancel button; the long "
+        "line where it was drawn, the outline as it was.",
+        settle=0.4,
+        mask_status_message=True,
+    )
+    if not translate_long_line(run, r, middle):
+        return
+    clicked = time.perf_counter()
+    moved = False
+    while time.perf_counter() - clicked < MOVE_LIMIT_S:
+        line = ((mm_lines(run).get(LONG_LINE) or {}).get("points")) or {}
+        if line and abs(line["start"][0] - (sx + 5.0)) < 1e-6 and abs(line["start"][1] - sy) < 1e-6:
+            moved = True
+            break
+        time.sleep(0.5)
+    elapsed = time.perf_counter() - clicked
+    print(f"step 17: a Move of the long line checked on 1,001 curves in a worker, OK to the line moved {elapsed:.1f} s (limit {MOVE_LIMIT_S:.0f} s)", flush=True)
+    r.check(moved, f"the check's answer moved the long line 5 mm along X ({elapsed:.1f} s from OK)")
+    time.sleep(0.5)
+    data = run.app.read()
+    r.check(
+        data.get("status_full", "").startswith("Moved this line 5 mm along X and 0 mm along Y") and data.get("status_offer_text") != "Cancel",
+        f"the status bar names the move, as within the bound, and Cancel is gone ('{data.get('status_full', '')}', '{data.get('status_offer_text')}')",
+    )
+    run.park()
+    run.view(
+        r,
+        "step_17_moved",
+        "The check's answer: the long line 5 mm to the right of where it was, in the free colour, the outline's first point following its start; the "
+        "status bar 'Moved this line 5 mm along X and 0 mm along Y', no Cancel button.",
+        settle=0.6,
+        mask_status_message=True,
+    )
+    p2c5.finish_sketch(run, r)
+    r.note(
+        "Item E14d (decision 534): a Move or a Scale whose held pieces include one past COUNT_LIMIT runs whole in the sketch.judge worker "
+        "(jjcad/core/sketch/judgement.py, relocation and relocate; jjcad/core/sketch/editor.py, _take_relocation); tests/ui/sketch/"
+        "test_relocation_in_a_worker.py and tests/unit/sketch/test_relocation_past_the_bound.py hold it on the bound set low."
+    )
+
+
 def crossing(a, c, b, d) -> tuple[float, float]:
     """Where the line through ``a`` and ``c`` crosses the line through ``b`` and ``d``."""
     (ux, uy), (vx, vy) = (c[0] - a[0], c[1] - a[1]), (d[0] - b[0], d[1] - b[1])
@@ -1806,7 +1962,7 @@ def step_12(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17}
 
 
 def main(argv: list[str] | None = None) -> int:

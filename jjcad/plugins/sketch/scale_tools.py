@@ -114,9 +114,11 @@ class ScaleTool(SketchTool):
         if why:
             self.say(why)
             return False
-        if self.run_typed({"items": list(self.entities), "point": self.point_ref, "factor": float(self.factor)}) is None:  # item E5d
+        # the typed operation (item E5d), through the window's look: past the bound it is run in a worker first (item E14d)
+        outcome = self.run_judged_typed({"items": list(self.entities), "point": self.point_ref, "factor": float(self.factor)})
+        if outcome in ("refused", "held"):  # a refusal, or another check runs: refused in its sentence, the dialog stays
             return False
-        self._close()
+        self._close()  # done, or waiting on its check, the bar's words and Cancel carrying it
         self.editor.set_tool(None)
         self.editor.set_selection([])
         return True

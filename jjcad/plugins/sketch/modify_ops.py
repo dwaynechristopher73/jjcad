@@ -296,10 +296,10 @@ def _answer(editor: Any, before: list[str], done: bool) -> dict[str, Any]:
     if not done:
         raise _refused(editor)
     after = _ids(editor.sketch)
-    kept = set(after)
+    kept, was = set(after), set(before)  # each made once: made for every id, 20.4 s beside an 8,000-segment import (E14d)
     return {
         "sketch": editor.name,
-        "added": [i for i in after if i not in set(before)],
+        "added": [i for i in after if i not in was],
         "removed": [i for i in before if i not in kept],
         "message": editor.message,
     }

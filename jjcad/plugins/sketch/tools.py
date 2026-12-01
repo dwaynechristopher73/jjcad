@@ -437,6 +437,33 @@ class SketchTool:
             return None
         return result if isinstance(result, dict) else {}
 
+    def run_judged_typed(self, params: dict[str, Any]) -> str:
+        """A dialog's end through the window's look (item E14d, decision 534): ``run_typed``, at once below the bound;
+        past it (a Move or a Scale whose held pieces include a piece too large to diagnose at each change) the operation
+        is run whole in a worker first (``judging.run_judged``), with the bar's words and Cancel, and runs with its
+        answer once it comes, its refusal then said in the bar, since the tool has ended. "done" or "refused" when it ran
+        now; "waiting" while its check runs; "held" when another check runs and the edit was refused in its sentence."""
+        from jjcad.core.execute import CommandRefused
+        from jjcad.plugins.sketch.controller import controller
+        from jjcad.plugins.sketch.judging import run_judged
+
+        state: dict[str, Any] = {"later": False, "result": None}
+
+        def go() -> None:
+            if not state["later"]:
+                state["result"] = self.run_typed(params)
+                return
+            try:
+                self.session.invoke(self.command_id, params)
+            except CommandRefused as exc:  # the tool ended when the check began: the words outlive it
+                self.tell(worded_error(exc.error))
+
+        if run_judged(self.session, self.command_id, params, go):
+            return "done" if state["result"] is not None else "refused"
+        state["later"] = True
+        check = controller(self.session).judging
+        return "waiting" if check is not None and check.go is go else "held"
+
     # the tool's operation (Phase 2.5 item E5b) -------------------------------------------------------------------
     @property
     def command_id(self) -> str:

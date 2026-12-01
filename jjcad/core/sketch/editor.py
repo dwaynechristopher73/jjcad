@@ -447,20 +447,24 @@ class SketchEditor:
             self._looked = found
         return found
 
-    def _judged(self, trial: judgement.Trial) -> _Judged:
-        """A trial's answer: the window's worker's (``judged``), or at once in this process (the typed way: a script,
-        the assistant); one the window gave for another trial is refused, never judged here on the window's thread."""
+    def _answer(self, trial: judgement.Trial) -> dict[str, Any]:
+        """A trial's answer as the job gives it: the window's worker's (``judged``), or at once in this process (the
+        typed way: a script, the assistant); one the window gave for another trial is refused, never judged here on the
+        window's thread."""
         if self.judged is None:
             if getattr(self.session, "ui", None) is not None:  # a window is open: said, naming the command
                 journal = getattr(self.session, "journal", None)
                 command = journal.running_command() if journal is not None else ""
                 log.warning(AT_ONCE_IN_THE_WINDOW, trial.what, f"{trial.curves:,}", command or "no command")
-            answer = judgement.judge(trial.params)
-        elif self.judged[0] == trial.params:
-            answer = self.judged[1]
-        else:
-            log.warning("A check's answer was given for another change than %s: refused", trial.what)
-            raise coded(SketchError(f"{trial.undone}: the sketch changed while it was checked, so nothing changed. Try it again."), "sketch.edit.unsolved")
+            return judgement.judge(trial.params)
+        if self.judged[0] == trial.params:
+            return self.judged[1]
+        log.warning("A check's answer was given for another change than %s: refused", trial.what)
+        raise coded(SketchError(f"{trial.undone}: the sketch changed while it was checked, so nothing changed. Try it again."), "sketch.edit.unsolved")
+
+    def _judged(self, trial: judgement.Trial) -> _Judged:
+        """A trial's answer (``_answer``) as the add reads it."""
+        answer = self._answer(trial)
         report = SolveReport(
             answer["status"], int(answer["dof"]), list(answer["conflicting"]), list(answer["redundant"]), list(answer["partially_redundant"]),
             list(answer["degenerate"]), closed=list(answer["closed"]), reach=str(answer["reach"]), flipped=bool(answer.get("flipped", False)),
@@ -1144,12 +1148,25 @@ class SketchEditor:
         """Scale (6.6): the selected entities rewritten about ``point_ref`` by ``factor``, keeping their IDs; the
         constraints among them kept, the plain-number length dimensions among them rescaled, an expression-driven
         one refused by name, the links to the rest the solve cannot keep dropped and named (U39, departure 41);
-        one commit."""
-        from jjcad.core.sketch.scale import scale_entities
+        one commit. Past the bound (a piece holding the selection too large to diagnose at each change) the scale is run
+        whole in the window's worker first and its answer taken here (item E14d, decision 534)."""
+        from jjcad.core.sketch.scale import ScaleResult, objects_of, refusal, scale_entities
+
+        trial = None
+        if not refusal(self.sketch, entity_ids, point_ref, factor):
+            objects = objects_of(self.sketch, entity_ids)
+            op = {"kind": "scale", "items": objects, "point": point_ref, "factor": float(factor)}
+            trial = self._relocation_trial("the scale", "The scale was not made", objects, (point_ref,), op)
+        if self._probing:  # the window's look before the scale ends here (``probe``)
+            return False
+        answer = self._answer(trial) if trial is not None else None
 
         def change(sketch: Sketch) -> str:
             before = Sketch.from_params(sketch.to_params())
-            result = scale_entities(sketch, entity_ids, point_ref, float(factor))
+            if trial is not None and answer is not None:
+                result = ScaleResult(**self._take_relocation(sketch, trial, answer))
+            else:
+                result = scale_entities(sketch, entity_ids, point_ref, float(factor))
             picked = list(result.scaled)
             what = describe_entities(before, picked, picked) if len(picked) == 1 else f"{len(picked)} objects"
             words = f"Scaled {what} by {number_text(float(factor))} about {describe_ref(before, point_ref, [point_ref])}"
@@ -1206,12 +1223,29 @@ class SketchEditor:
         their IDs; Translate, a Free Move with no turn, Point to Point and Point to Position honour the constraints
         (held short, the selection moves whole as far as they allow, or the move is refused, X15), Rotate and a Free Move with a turn drop the links to the rest
         that forbid it and name them (U40, U65, decision 40, departure 41); a Fix among the selection goes with it (decision 39); Create Copy leaves the originals and
-        copies the constraints and plain-number dimensions among the selection onto the copies; one commit."""
-        from jjcad.core.sketch.move import centre_of, degrees_text, move_entities, similarity
+        copies the constraints and plain-number dimensions among the selection onto the copies; one commit. Past the bound
+        (a piece holding the selection too large to diagnose at each change) a move that settles the sketch is run whole
+        in the window's worker first and its answer taken here (item E14d, decision 534); a copy settles nothing."""
+        from jjcad.core.sketch.move import MoveResult, centre_of, degrees_text, move_entities, objects_of, refusal, similarity
+
+        trial = None
+        if not spec.copy and not refusal(self.sketch, entity_ids, spec):
+            objects = objects_of(self.sketch, entity_ids)
+            noun = "the rotation" if spec.move_type == "rotate" else "the move"
+            op = {"kind": "move", "items": objects, "spec": {k: list(v) if isinstance(v, tuple) else v for k, v in spec._asdict().items()}}
+            # every point the spec names goes with the cut: a Free Move reads its pivot even with no turn
+            trial = self._relocation_trial(noun, f"{noun[0].upper()}{noun[1:]} was not made", objects, (spec.pivot_ref, spec.from_ref, spec.to_ref), op)
+        if self._probing:  # the window's look before the move ends here (``probe``)
+            return False
+        answer = self._answer(trial) if trial is not None else None
 
         def change(sketch: Sketch) -> str:
             before = Sketch.from_params(sketch.to_params())
-            result = move_entities(sketch, entity_ids, spec, allocate=self.session.document.allocate_dimension_id)
+            if trial is not None and answer is not None:
+                fields = self._take_relocation(sketch, trial, answer)
+                result = MoveResult(**{**fields, "shift": tuple(fields["shift"])})
+            else:
+                result = move_entities(sketch, entity_ids, spec, allocate=self.session.document.allocate_dimension_id)
             picked = [i for i in dict.fromkeys(entity_ids) if i in before.entities]
             what = describe_entities(before, picked, picked) if len(picked) == 1 else f"{len(picked)} objects"
             sim = similarity(before, picked, spec)
@@ -1249,6 +1283,50 @@ class SketchEditor:
             return words
 
         return self._modify("Move/Copy", change)
+
+    def _relocation_trial(self, what: str, undone: str, objects: list[str], points: tuple[str | None, ...], op: dict[str, Any]) -> judgement.Trial | None:
+        """Where a Move or a Scale is judged (item E14d, decision 534): its trial when a piece holding ``objects`` is past
+        the bound (``judgement.relocation``), else None, run at once. While the window looks (``probe``) what is found
+        here is kept for the look."""
+        found = judgement.relocation(what, undone, self.sketch, objects, points, op)
+        if self._probing:
+            self._looked = found
+        return found
+
+    def _take_relocation(self, sketch: Sketch, trial: judgement.Trial, answer: dict[str, Any]) -> dict[str, Any]:
+        """A relocation's answer from the worker (``judgement.relocate``) taken into ``sketch``: the cut pieces as the
+        worker left them (moved, settled, the crossing constraints it dropped gone), nothing of them solved here; its
+        result's fields returned. A refusal is raised in its own words and code, a Tangent's parted ends as the
+        solver's error, as the model operation raises them at once."""
+        error = answer.get("error") or {}
+        # each is the worker's own error, made (and counted) where the model operation raises it, raised again here
+        if answer["status"] == "refused":
+            raised = SketchError(str(error.get("message", "")))
+            code = error.get("code")
+            if code:
+                fixes = [Fix(str(f["command"]), dict(f.get("params") or {}), str(f.get("label", ""))) for f in error.get("fixes") or []]
+                raised = coded(raised, code, params=error.get("params") or (), ids=error.get("ids") or (), fixes=fixes)
+            raise raised
+        if answer["status"] == "apart":
+            from jjcad.solver.backend import ends_apart
+
+            parted = ends_apart(str(error.get("message", "")), str(error.get("constraint", "")))
+            raise parted
+        after = Sketch.from_params(answer["after"])
+        cut = trial.params["with"]
+        for row in cut["entities"]:
+            sketch.entities[row["id"]] = after.entities[row["id"]]
+        for row in cut["constraints"]:
+            if row["id"] in after.constraints:
+                sketch.constraints[row["id"]] = after.constraints[row["id"]]
+            else:
+                sketch.constraints.pop(row["id"], None)
+        for row in cut.get("dimensions", []):
+            if row["id"] in after.dimensions:
+                sketch.dimensions[row["id"]] = after.dimensions[row["id"]]
+            else:
+                sketch.dimensions.pop(row["id"], None)
+        return dict(answer["result"])
 
     def _shift_words(self, shift: tuple[float, float]) -> str:
         return f"{self._length(shift[0])} along X and {self._length(shift[1])} along Y"

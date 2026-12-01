@@ -329,7 +329,8 @@ def test_a_move_rotate_or_scale_beside_a_piece_past_the_bound_never_diagnoses_it
         return numbers(s), list(result.removed), [size for size in diagnoses if size >= 40]
 
     full, full_removed, full_large = run(10**15)
-    assert full_large, "with the bound out of reach the whole copy, outline and all, is diagnosed"
+    # item E14d (decision 534): only the pieces holding the selection are solved, within the bound too
+    assert not full_large, f"with the bound out of reach the outline was diagnosed: {full_large}"
     assert bool(full_removed) == (how == "rotate, a link dropped"), full_removed
     gated, removed, large = run(BOUND)
     # a failed round that must name its links diagnoses only the piece it failed in, never the outline beside it

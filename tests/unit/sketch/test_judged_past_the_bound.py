@@ -804,10 +804,10 @@ def test_a_dimensions_new_value_past_the_bound_is_judged_by_its_pieces_own_solve
 
 def test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_within_it(monkeypatch):
     """Item E14b (decision 524 (c)): ``relocate.settle``'s failed quick solve past the bound, reached. A free 40-segment
-    outline with A1 fixed; L1, joined to A1, moved 5 mm and held: past the bound the piece's quick solve fails, the piece
-    is diagnosed to name what fails, and the joint that crosses the selection's edge (K1) is dropped, as within the bound,
-    in the same two rounds. This path still runs on the calling thread (a Move or a Scale in the window): its cost past
-    2 s goes to the planner chat (S230); this test holds what it answers."""
+    outline with A1 fixed; L1, joined to A1, moved 5 mm and held: the joint that crosses the selection's edge (K1) is
+    dropped, as within the bound, in the same two rounds. Since item E14d (S244 (4) (b)) K1, between two constants and
+    unmet as they stand, is dropped before any solve, so the piece's quick solve meets every equation at once (it failed,
+    and was diagnosed to name K1, before); the window runs this relocation in its worker (decision 534)."""
     from jjcad.core.sketch import Sketch, relocate
     from jjcad.solver.planegcs_backend import PlaneGCSBackend
 
@@ -833,8 +833,8 @@ def test_a_move_whose_held_solve_fails_past_the_bound_is_diagnosed_and_named_as_
         answers.append((relocate.settle(sketch, [ids[0]]), list(solves)))
     (past, past_solves), (within, _within_solves) = answers
     assert past == within and past.status == "ok" and past.dropped == ["K1"] and past.rounds == 2, (past, within)
-    # past the bound: the quick solve without a diagnosis failed, then the piece was solved with its diagnosis
-    assert past_solves[:2] == [(False, "failed"), (True, "failed")], past_solves
+    # past the bound: K1 dropped before any solve, the quick solve without a diagnosis met every equation
+    assert past_solves == [(False, "ok")], past_solves
 
 
 # -- session PP45: the review's round 1 on item E14b (S232) ------------------------------------------------------------
