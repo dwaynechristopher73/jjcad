@@ -306,6 +306,11 @@ def _relocated(sketch: Sketch, objects: list[str], spec: MoveSpec, sim: Similari
     if slid:  # held short: the selection moves whole as far along the move as its constraints allow, or not at all (X15)
         lo, hi, along = 0.0, 1.0, False
         for _ in range(HELD_STEPS):
+            # no share up to the least move can be taken (it is refused below), so none is tried: under RESIDUAL a
+            # crossing link reads met, and the piece's held solve of a fixed outline's whole offset copy failed there in
+            # PlaneGCS's DogLeg, 3.6 s at 80 segments on the window's thread, more than 900 s at 500 (S248 (5), S249)
+            if math.hypot(*sim.shift) * hi <= HELD_LEAST:
+                break
             mid = (lo + hi) / 2
             step = translation(sim.shift[0] * mid, sim.shift[1] * mid)
             for joined in (False, True):  # each share from either start, as the whole move was

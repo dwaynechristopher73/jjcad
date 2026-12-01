@@ -807,11 +807,15 @@ def test_a_curvature_between_a_turned_spline_and_a_fixed_line_is_dropped_with_it
 
 
 def test_a_dimensioned_offset_link_moved_off_its_fixed_source_is_refused_with_no_held_solve(monkeypatch):
-    """The round-1 fix's major (item-check's round 2, S248): a link held by its driving offset dimension cannot follow
-    its copy, so the confirming solve loads that dimension and the link is dropped (Rotate) or refused (Translate)
-    before any held solve of the piece: L2, the copy 2 mm off the fixed L1 with its dimension, translated 1 mm away,
-    reads failed and ``fits()`` is False, the link confirmed not kept alone (so no held solve meets it), and the move
-    is refused. Seen failing with the dimension left out of the confirming solve."""
+    """The round-1 fix's major (item-check's round 2, S248), its asserts made what its name says by round 3 (Mr.
+    Hamilton's row 4, the reviewer's note 10, S249): a link held by its driving offset dimension cannot follow its copy,
+    so the confirming solve loads that dimension and the link goes before any held solve of the piece. L2, the copy
+    2 mm off the fixed L1 with its dimension: translated 1 mm away, ``settle`` without drops reads failed and ``fits()``
+    is False with no solve but the confirming ones, and the move is refused in the held words; turned 10 degrees about
+    its start, the Rotate drops the link and its dimension with no held solve that fails. Seen failing with the
+    dimension left out of the confirming solve."""
+    import traceback
+
     from jjcad.core.sketch import Sketch, relocate
     from jjcad.core.sketch.move import MoveSpec, move_entities
     from jjcad.core.sketch.model import SketchError
@@ -821,20 +825,238 @@ def test_a_dimensioned_offset_link_moved_off_its_fixed_source_is_refused_with_no
         s = Sketch()
         l1 = s.add_line((0.0, 0.0), (20.0, 0.0))
         s.add_constraint("fix", [l1.id])
-        copy = offset_entities(s, l1.id, 2.0, 1, dimension=True).copies[0]
-        assert solve_module.solve_sketch(s).ok and s.dimensions, s.dimensions
-        return s, copy
+        offset = offset_entities(s, l1.id, 2.0, 1, dimension=True)
+        assert solve_module.solve_sketch(s).ok and offset.dimension_id in s.dimensions, s.dimensions
+        return s, offset.copies[0], offset
 
-    s, copy = made()
+    solves: list[str] = []  # each solve but the confirming solves of an item alone, by its status
+    real = PlaneGCSBackend.solve
+
+    def spied(self, *args, **kwargs):
+        out = real(self, *args, **kwargs)
+        if "_kept_alone" not in [frame.name for frame in traceback.extract_stack()]:
+            solves.append(out.status)
+        return out
+
+    s, copy, _offset = made()
     away = 1.0 if s.entities[copy].start[1] > 0 else -1.0
     line = s.entities[copy]
     line.start, line.end = (line.start[0], line.start[1] + away), (line.end[0], line.end[1] + away)
-    answers: list[bool] = []
-    real = relocate._kept_alone
-    monkeypatch.setattr(relocate, "_kept_alone", lambda *a: answers.append(real(*a)) or answers[-1])
+    monkeypatch.setattr(PlaneGCSBackend, "solve", spied)
     assert relocate.settle(s, [copy], drop=False).status == "failed"
     assert relocate.fits(s, [copy]) is False
-    assert answers and not any(answers), f"the dimensioned link was confirmed kept alone: {answers}"
-    s, copy = made()
+    assert not solves, f"held solves of the piece: {solves}"
+    s, copy, _offset = made()
     with pytest.raises(SketchError, match="cannot move that way"):
         move_entities(s, [copy], MoveSpec("translate", 0.0, away))
+    s, copy, offset = made()
+    solves.clear()
+    result = move_entities(s, [copy], MoveSpec("rotate", angle=math.radians(10.0), pivot_ref=f"{copy}.start"))
+    assert {offset.constraint_id, offset.dimension_id} <= set(result.removed), result.removed
+    assert "failed" not in solves, f"the held solves' answers: {solves}"
+
+
+# -- item-check's round 3 and S248's FLAGs (session PP48, S249) --------------------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["scale", "translate"])
+def test_a_curvature_between_a_scaled_or_moved_spline_and_a_fixed_line_answers_as_its_rule_says(how):
+    """Round 2's blocker, its other two cases (item-check's round 3, Mr. Hamilton's rows 1 and 3, the reviewer's notes 7
+    and 9, S249). S1 moved 1 mm across L1 is refused in the held words: a Translate's path, ``fits()`` and ``settle``
+    without drops, reaches the confirming solve's parted ends, read as not kept. S1 scaled 1.5 about its middle fit point
+    keeps the Curvature met (a similarity keeps the end's angle and the line's zero curvature), so only the joint is
+    unmet and dropped, and the next round's load parts the Curvature's ends: the Scale is refused as Confirm row U132
+    has it (decision 353), the solver's parted ends that the window words, as before E14d, where the residual judge read
+    the same; the round-2 reviewer's reading that both are dropped holds for the Rotate alone. Whether a Move or a Scale
+    should drop such a Curvature instead is U132's question, for the planner chat (S249). Seen failing with the parted
+    ends raised again in the confirming solve (the Translate) and with them dropped in ``settle``'s round (the Scale)."""
+    from jjcad.core.sketch.model import SketchError
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.scale import scale_entities
+    from jjcad.solver.backend import SolverError, apart_of
+
+    s, _joint, curvature = _curvature_joined()
+    if how == "scale":
+        with pytest.raises(SolverError) as raised:
+            scale_entities(s, ["S1"], "S1.p1", 1.5)
+        assert apart_of(raised.value) == curvature, raised.value
+    else:
+        with pytest.raises(SketchError, match="^This spline cannot move that way"):
+            move_entities(s, ["S1"], MoveSpec("translate", 0.0, 1.0))
+
+
+def test_a_refusals_detail_from_the_worker_is_raised_with_it_by_the_window(make_session):
+    """S248 (9) (Mr. Hamilton's FLAG and the reviewer's note 15 of round 2): the window's half of carrying a refusal's
+    detail: ``_take_relocation`` raises the worker's refusal with the detail it carried, its words and code, as the
+    operation raises it at once. Seen failing with the detail left out of the window's ``coded``."""
+    from jjcad.core.errors import code_of, coded
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.model import SketchError
+
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    refused = coded(SketchError("The scale cannot be made"), "sketch.refused", detail="dof -1")
+    answer = {"status": "refused", "error": judgement._refusal(refused)}
+    trial = judgement.Trial("relocate", "the scale", "The scale was not made", {"cut": {"entities": [], "constraints": [], "dimensions": []}}, 40)
+    with pytest.raises(SketchError) as raised:
+        editor._take_relocation(editor.sketch, trial, answer)
+    assert str(raised.value) == "The scale cannot be made" and code_of(raised.value) == "sketch.refused", raised.value
+    assert getattr(raised.value, "detail", "") == "dof -1", "the refusal's detail was lost in the window"
+
+
+def test_the_workers_answer_takes_its_held_pieces_in_one_pass(monkeypatch):
+    """S248 (4) (Mr. Hamilton's FLAG and the reviewer's note 12 of round 2): the worker's answer made the set of the cut's
+    ids again for every entity, constraint and dimension of the whole sketch, as ``modify_ops._answer`` did (S245 (5)).
+    Here 12,000 lines, every one in the cut, the operation itself left out: the answer, the faster of two timings under
+    its tier's limit, every line in it. Fails first today."""
+    import os
+    import time
+
+    from jjcad.core.sketch import Sketch, judgement
+    from jjcad.core.sketch import move as move_module
+    from jjcad.core.sketch.move import MoveResult
+
+    sketch = Sketch()
+    for k in range(12000):
+        sketch.add_line((float(k), 0.0), (float(k), 1.0))
+    ids = list(sketch.entities)
+    monkeypatch.setattr(move_module, "move_entities", lambda s, chosen, spec: MoveResult(list(chosen), {}, [], [], [], False, (0.0, 0.0)))
+    params = {
+        "relocate": {"kind": "move", "items": ids[:1], "spec": {"move_type": "translate", "dx": 1.0}},
+        "with": sketch.to_params(),
+        "cut": {"entities": ids, "constraints": [], "dimensions": []},
+    }
+    timings = []
+    for _ in range(2):
+        t0 = time.perf_counter()
+        answer = judgement.relocate(params)
+        timings.append(time.perf_counter() - t0)
+    limit = 1.5 if (os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI")) else 0.5
+    print(f"\nthe worker's answer over 12,000 lines: {min(timings) * 1000:.1f} ms, the slower {max(timings) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)")
+    assert answer["status"] == "ok" and [row["id"] for row in answer["after"]["entities"]] == ids, answer["status"]
+    assert min(timings) <= limit, f"the worker's answer took {min(timings) * 1000:.1f} ms over 12,000 lines (limit {limit * 1000:.0f} ms)"
+
+
+def _offset_of_a_fixed_outline(segments: int, moved: bool = True):
+    """A fixed outline of ``segments`` and its offset copy, no dimension; with ``moved`` the whole copy moved 0.7 mm each
+    way: its link, between the fixed source and the held copy, is unmet where they stand and no solve of it alone keeps
+    it."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.offset import offset_entities
+    from jjcad.core.sketch.transform import transformed, translation
+
+    s = Sketch()
+    outline(s, segments, fixed=True)
+    copies = list(offset_entities(s, next(iter(s.entities)), 2.0, 1, dimension=False).copies)
+    assert solve_module.solve_sketch(s).ok
+    for eid in copies if moved else ():
+        s.entities[eid] = transformed(s.entities[eid], translation(0.7, 0.7), eid)
+    return s, copies
+
+
+def test_a_held_short_search_tries_no_share_it_could_not_take(monkeypatch):
+    """S249 (S248 (5)'s measurement, `.gate/pp48-e14d-confirm-b-profile.log`): a translate held short halved the move
+    twenty times, though a share of at most ``HELD_LEAST`` is refused whatever it reads; under ``RESIDUAL`` the offset
+    link of a fixed outline's whole copy reads met, so the piece's held solve ran there and failed in PlaneGCS's DogLeg,
+    3.6 s twice at 80 segments on the window's thread (the piece within the bound), more than 900 s at 500 in the
+    worker. The whole copy of a fixed 80-segment outline translated 0.7 mm each way: refused in the held words, with no
+    failed held solve of the piece. Fails first today."""
+    import time
+    import traceback
+
+    from jjcad.core.sketch.model import SketchError
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    failed: list[int] = []  # the entities of each failed held solve but the confirming solves of an item alone
+    real = PlaneGCSBackend.solve
+
+    def spied(self, *args, **kwargs):
+        out = real(self, *args, **kwargs)
+        if out.status != "ok" and "_kept_alone" not in [frame.name for frame in traceback.extract_stack()]:
+            failed.append(len(self._order))
+        return out
+
+    s, copies = _offset_of_a_fixed_outline(80, moved=False)
+    monkeypatch.setattr(PlaneGCSBackend, "solve", spied)
+    t0 = time.perf_counter()
+    with pytest.raises(SketchError, match="^40 objects cannot move that way: their constraints hold them where they are"):
+        move_entities(s, copies, MoveSpec("translate", 0.7, 0.7))
+    print(f"\na held-short translate of a fixed 80-segment outline's whole copy, refused: {(time.perf_counter() - t0) * 1000:.1f} ms")
+    assert not failed, f"failed held solves of the piece ({len(failed)}), of {failed[:2]} entities"
+
+
+def test_the_confirming_solve_holds_a_fixed_source_as_the_pieces_solve_does():
+    """S248 (5) (Mr. Hamilton's FLAG of round 2): the confirming solve loaded a fixed entity free under its Fix's
+    equations, so the offset link of a fixed outline's whole copy moved off it was a solve of every source parameter,
+    which PlaneGCS could not meet: 3.7 s a solve at 80 segments, at each of a held-short translate's 40 shares, the piece
+    within the bound (147.4 s of the window's thread, `.gate/pp48-e14d-confirm-b-phases.log`). Held as the piece's own
+    solve holds it, only the link's own distance is free. The copy of a fixed 80-segment outline moved and held:
+    ``fits()`` reads False, the faster of two timings under its tier's limit. Fails first today."""
+    import os
+    import time
+
+    from jjcad.core.sketch import relocate
+
+    timings, answers = [], []
+    for _ in range(2):
+        s, copies = _offset_of_a_fixed_outline(80)
+        t0 = time.perf_counter()
+        answers.append(relocate.fits(s, copies))
+        timings.append(time.perf_counter() - t0)
+    limit = 2.5 if (os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI")) else 1.0
+    print(f"\nfits() of a fixed 80-segment outline's moved copy: {min(timings) * 1000:.1f} ms, the slower {max(timings) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)")
+    assert answers == [False, False], answers
+    assert min(timings) <= limit, f"fits() took {min(timings) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)"
+
+
+def _staircase(lines: int):
+    """A chain of ``lines`` lines joined end to end, each held level or plumb in turn."""
+    from jjcad.core.sketch import Sketch
+
+    s = Sketch()
+    ids: list[str] = []
+    x = y = 0.0
+    for k in range(lines):
+        end = (x + 2.0, y) if k % 2 == 0 else (x, y + 2.0)
+        line = s.add_line((x, y), end)
+        s.add_constraint("horizontal" if k % 2 == 0 else "vertical", [line.id], badge=False)
+        if ids:
+            s.add_constraint("coincident", [f"{ids[-1]}.end", f"{line.id}.start"], badge=False)
+        ids.append(line.id)
+        x, y = end
+    assert solve_module.solve_sketch(s).ok
+    return s, ids
+
+
+def test_the_confirming_solves_read_the_sketch_once(monkeypatch):
+    """S248 (5), the reviewer's notes 13 and 19 of round 2: ``_kept_alone`` read the whole sketch again for each
+    candidate (its items, every constraint and dimension, its entities), so a Rotate of a chain whose every line is held
+    level or plumb spent time growing with the square of the chain (47.0 ms at 500 lines, 156.3 ms at 1,000,
+    `.gate/pp48-e14d-confirm-cost.log`). A chain of 2,000 lines rotated whole 30 degrees: every Horizontal and Vertical
+    dropped, and ``stuck``'s time, the faster of two moves, under its tier's limit. Fails first today."""
+    import os
+    import time
+
+    from jjcad.core.sketch import relocate
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    real = relocate.stuck
+    spent: list[float] = []
+
+    def timed(*args):
+        t0 = time.perf_counter()
+        try:
+            return real(*args)
+        finally:
+            spent[-1] += time.perf_counter() - t0
+
+    monkeypatch.setattr(relocate, "stuck", timed)
+    for _ in range(2):
+        s, ids = _staircase(2000)
+        frames = {c.id for c in s.constraints.values() if c.type in ("horizontal", "vertical")}
+        spent.append(0.0)
+        result = move_entities(s, ids, MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{ids[0]}.start"))
+        assert frames <= set(result.removed), sorted(frames - set(result.removed))[:4]
+    limit = 1.2 if (os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI")) else 0.4
+    print(f"\nstuck() over a 2,000-line chain rotated whole: {min(spent) * 1000:.1f} ms, the slower {max(spent) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)")
+    assert min(spent) <= limit, f"stuck() took {min(spent) * 1000:.1f} ms (limit {limit * 1000:.0f} ms)"

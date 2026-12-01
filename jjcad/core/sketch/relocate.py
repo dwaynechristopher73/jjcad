@@ -266,9 +266,9 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
         for eid in held:
             backend.hold_entity(eid)
         known = items(part)
-        # S244 (4) (b): a crossing constraint between two constant sides, unmet as they stand, cannot be kept by any
-        # solve; it is dropped as a round's crossing constraint is, before the solve (with it, a 2,000-segment piece's
-        # held solve ran more than 600 s in PlaneGCS's DogLeg, on a system it cannot meet)
+        # S244 (4) (b): a crossing constraint between two constant sides, unmet as they stand, that a solve of it alone
+        # does not keep (``stuck``, S247) is dropped as a round's crossing constraint is, before the piece's held solve
+        # (with it, a 2,000-segment piece's held solve ran more than 600 s in PlaneGCS's DogLeg, on a system it cannot meet)
         gone = stuck(part, held, backend)
         if gone:
             if not drop:  # the held solve's own word: "unmet" where every side is held (PlaneGCS skips such an
@@ -388,38 +388,71 @@ def stuck(sketch: Sketch, held: Collection[str], backend: SketchSolverBackend) -
     if not candidates:
         return []
     errors = backend.residuals()
+    unmet = [cid for cid in candidates if errors.get(cid, 0.0) > RESIDUAL]
+    if not unmet:
+        return []
     # an item may carry a free parameter of its own (an offset link with no driving dimension keeps its distance free;
     # Equal, a slot, a polygon, a pattern have helpers too), so unmet where it stands is not yet unkeepable: each is
-    # confirmed by a solve of it alone (item-check's round 1, Mr. Hamilton's FAIL, S247)
-    return [cid for cid in candidates if errors.get(cid, 0.0) > RESIDUAL and not _kept_alone(sketch, cid, inside)]
+    # confirmed by a solve of it alone (item-check's round 1, Mr. Hamilton's FAIL, S247), the sketch read once for all
+    # of them (S248 (5): read again for each, a Rotate of 1,000 lines each held level or plumb spent 156.3 ms on it)
+    index = _AloneIndex(sketch, inside)
+    return [cid for cid in unmet if not _kept_alone(sketch, cid, inside, index)]
 
 
-def _kept_alone(sketch: Sketch, cid: str, held: Collection[str]) -> bool:
+class _AloneIndex:
+    """What ``_kept_alone`` reads of a sketch, read once for every candidate of one ``stuck`` (S248 (5)): the items by id,
+    each entity's place in the sketch's order, the constraints and driving dimensions naming each item, the Fixes on each
+    entity, and the entities a Fix holds whole."""
+
+    def __init__(self, sketch: Sketch, held: Collection[str]) -> None:
+        self.known = items(sketch)
+        self.place = {key: k for table in (sketch.entities, sketch.constraints, sketch.dimensions) for k, key in enumerate(table)}
+        self.naming: dict[str, set[str]] = {}
+        self.fixes: dict[str, set[str]] = {}
+        for c in sketch.constraints.values():
+            for ref in c.refs:
+                if ref in self.known:
+                    self.naming.setdefault(ref, set()).add(c.id)
+            if c.type == "fix":
+                for eid in {sketch.entity_of(r) for r in c.refs}:
+                    self.fixes.setdefault(eid, set()).add(c.id)
+        for d in sketch.dimensions.values():
+            for ref in d.refs:
+                if ref in self.known and not d.driven:
+                    self.naming.setdefault(ref, set()).add(d.id)
+        self.constant = {*held, *(ref for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs if ref in sketch.entities)}
+
+
+def _kept_alone(sketch: Sketch, cid: str, held: Collection[str], index: _AloneIndex | None = None) -> bool:
     """Whether a solve can keep the crossing item ``cid`` with its own entities where they stand: the entities it names,
-    the held ones held, the Fixes on them, the item and every driving dimension that names it (an offset link's), loaded
-    alone and solved without a diagnosis; a few equations, so its failure costs nothing like the piece's (S247)."""
-    item = items(sketch)[cid]
-    owners = {sketch.entity_of(r) for r in item.refs if r != ORIGIN and r not in AXES} & set(sketch.entities)
+    the held ones and those a Fix holds whole held, the Fixes on them, the item and every driving dimension that names it
+    (an offset link's), loaded alone and solved without a diagnosis; a few unknowns, so its failure costs nothing like
+    the piece's (S247). A fixed entity is held as the piece's solve holds it: loaded free under its Fix's equations, the
+    offset link of a fixed 80-segment outline's whole copy took 3.7 s a solve, at each of a held-short translate's 40
+    shares (S248 (5))."""
+    index = index or _AloneIndex(sketch, held)
+    item = index.known[cid]
+    mine = {sketch.entity_of(r) for r in item.refs if r != ORIGIN and r not in AXES} & sketch.entities.keys()
+    # the item, what names it (a driving dimension of an offset link), and the Fixes on its entities alone
+    chosen = {cid, *index.naming.get(cid, ())}
+    chosen |= {fid for eid in mine for fid in index.fixes.get(eid, ()) if all(sketch.entity_of(r) in mine for r in sketch.constraints[fid].refs)}
+    owners = sorted(mine, key=index.place.__getitem__)  # each table in the sketch's own order, as the piece loads it
     part = Sketch(dict(sketch.plane))
-    part.entities.update((eid, entity) for eid, entity in sketch.entities.items() if eid in owners)
-    for c in sketch.constraints.values():
-        if c.id == cid or cid in c.refs or (c.type == "fix" and all(sketch.entity_of(r) in owners for r in c.refs)):
-            part.constraints[c.id] = c
-    for d in sketch.dimensions.values():
-        if d.id == cid or (cid in d.refs and not d.driven):
-            part.dimensions[d.id] = d
+    part.entities.update((eid, sketch.entities[eid]) for eid in owners)
+    part.constraints.update((k, sketch.constraints[k]) for k in sorted(chosen & sketch.constraints.keys(), key=index.place.__getitem__))
+    part.dimensions.update((k, sketch.dimensions[k]) for k in sorted(chosen & sketch.dimensions.keys(), key=index.place.__getitem__))
     part = part.copy()  # nothing of the sketch's own objects in the trial
-    mine = [eid for eid in owners if eid in held]
+    still = [eid for eid in owners if eid in index.constant]
     try:
-        alone = build_backend(part, held=mine)
-        for eid in mine:
+        alone = build_backend(part, held=[eid for eid in owners if eid in held])
+        for eid in still:
             alone.hold_entity(eid)
         if alone.solve(probe=False, diagnose=False).status != "ok":
             return False
     except SolverError as exc:
         # an item whose own form needs a joint it does not load alone (a Curvature or a Tangent read at a spline's end,
-        # the ends a move parted) is not kept: the joint itself is a crossing item between constants, dropped with it,
-        # as the residual judge dropped both before (item-check's round 2, the reviewer's blocker, S248)
+        # the ends a move parted) is not kept: where that joint is between constants it is a crossing item dropped with
+        # it, as the residual judge dropped both before (item-check's round 2, the reviewer's blocker, S248)
         if apart_of(exc) is None:
             raise
         return False

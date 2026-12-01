@@ -121,9 +121,10 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
 
 
 def relocate(params: dict[str, Any], report: Callable[[float | None, str], None] | None = None) -> dict[str, Any]:
-    """The worker's run of a Move or a Scale past the bound (item E14d, decision 534): the model operation on the cut
-    pieces (``relocation``), its held solves and rounds of dropped constraints, as it runs at once within the bound. The
-    answer: "ok" with the pieces as it left them and the operation's result; "refused" with the refusal's words and code;
+    """The worker's run of a Move or a Scale past the bound (item E14d, decision 534): the model operation on the whole
+    sketch (``relocation``: a refusal names each entity by its place in it, as within the bound, S247 (5)), its held
+    solves and rounds of dropped constraints, as it runs at once within the bound. The answer: "ok" with the held pieces
+    (the trial's ``cut``) as it left them and the operation's result; "refused" with the refusal's words and code;
     "apart" with a Tangent's parted ends (the solver's error the window words). Any other error fails the job."""
     from jjcad.core.sketch.move import MoveSpec, move_entities
     from jjcad.core.sketch.scale import scale_entities
@@ -145,11 +146,13 @@ def relocate(params: dict[str, Any], report: Callable[[float | None, str], None]
             raise
         return {"status": "apart", "error": {**_refusal(exc), "constraint": apart_of(exc)}}
     fields = {key: list(value) if isinstance(value, tuple) else value for key, value in result._asdict().items()}
-    cut = params["cut"]
+    # each of the cut's tables made a set once (S248 (4): made again for each entity, constraint and dimension of the
+    # whole sketch, as ``modify_ops._answer``'s was, S245 (5))
+    cut = {key: set(params["cut"][key]) for key in ("entities", "constraints", "dimensions")}
     after = {
-        "entities": [e.to_dict() for eid, e in sketch.entities.items() if eid in set(cut["entities"])],
-        "constraints": [c.to_dict() for cid, c in sketch.constraints.items() if cid in set(cut["constraints"])],
-        "dimensions": [d.to_dict() for did, d in sketch.dimensions.items() if did in set(cut["dimensions"])],
+        "entities": [e.to_dict() for eid, e in sketch.entities.items() if eid in cut["entities"]],
+        "constraints": [c.to_dict() for cid, c in sketch.constraints.items() if cid in cut["constraints"]],
+        "dimensions": [d.to_dict() for did, d in sketch.dimensions.items() if did in cut["dimensions"]],
     }
     return {"status": "ok", "after": {**params["with"], **after}, "result": fields}
 
