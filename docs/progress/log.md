@@ -2004,3 +2004,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-01 12:39 gate full: passed, 4783 passed in 1740.31 s, 29.3 min (run 20261201-123934117605-25676)
 - 2026-12-01 12:08 nightly 2026-12-01 (night 20261201-120607): property, the deep profile: 6 passed in 164.91s (0:02:44) (passed, 166.4 s); 0 defect(s)
 - 2026-12-01 12:39 pass E14d: d439601, 81a3feb, 7cdc3f2, a2a1a80, 24e50a8, bd5d462, 85af0fc; full 4783 passed in 1740.31 s at 85af0fc; reviewer: item-check: round 1 (wf_dc056004-ec0) FAIL, Mr. Hamilton's FAIL and the reviewer's blocker fixed root cause first in 7cdc3f2 (resolved), the major and FLAGs taken (S247); round 2 (wf_7d5ed79a-b46) the fix's blocker and major fixed in a2a1a80 (S248); round 3 (wf_111837ed-333) reviewer PASS, Mr. Hamilton FLAG, no FAIL: rows 2 to 4 taken test first and S248's five FLAGs in 24e50a8, row 1 answered as U132's refusal (decision 353) with a test, for the planner chat (S249); mutation survivors killed or answered in bd5d462 (S250)
+- 2026-12-01 13:10 gate full: passed, 4783 passed in 1742.34 s, 29.3 min (run 20261201-131052203822-26092)
+- 2026-12-01 13:43 gate quick: passed, 13 passed in 13.93 s, 0.4 min (run 20261201-134305272929-20840)
+- 2026-12-01 13:43 start E14c: started in session PP49

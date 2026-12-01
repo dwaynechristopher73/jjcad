@@ -2,7 +2,13 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 541 stand.
+Decisions 1 to 542 stand.
+
+#### Decision 542 (2026-12-01): item-check's verifiers each in their own temp folder
+
+Dwayne's own words, typed after session PP49's prompt on 2026-12-01 (no planner file numbers above 541; recorded verbatim by session PP49's first docs commit):
+
+542. (Dwayne, 2026-12-01, session PP49's prompt, his words: "planner decision 542 (a): when item-check's verifiers run tests at the same time, each uses its own temp folder (--basetemp=.pytest_tmp/verify-<n>) and runs no real-input window test; build it as a method fix with a test seen failing first and an M-entry.")
 
 #### Decisions 525 to 541 (2026-11-29 and 30): the agents' repo access and PP44's dry run (525), the leather knowledge base's decisions 17 to 20 (526), its reference tables and load set (527), its merge (528), the helpers' frame (529), H18 for C1's harness (530), Secure Boot on the Ubuntu machine (531, 532, 538), E14c (533), E14d (534), M-R13 and M-R14 (535, 536), the opt-in line (537), the time limit on a timing run (539), Fable 5.2 for hard code (540), E14e and E14b's pass as it stands (541)
 

@@ -5091,8 +5091,13 @@
    "chunk": "phase-2-5",
    "title": "Edits and drags beside a large import, piece by piece",
    "spec": "docs/specs/phase-2-5.md#e14c",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP49"
+   ],
+   "started": "2026-12-01",
+   "blocked_by": null
   },
   {
    "id": "E14e",

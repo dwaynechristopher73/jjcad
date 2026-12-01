@@ -799,7 +799,7 @@ Build session PP48 (`get_session` on `self` read `claude-opus-5` at effort xhigh
 | E14d: item-check round 3, S248's FLAGs (S249) | `24e50a8` | quick: 2857 passed in 1372.26 s | 1184 (46675970459), attempt 1, green, 3912 passed in 789.18 s, ui skipped |
 | E14d: the survivors (S250) | `bd5d462` | quick: 2861 passed in 1374.91 s | 1185 (46685680591), attempt 1, green, 3916 passed in 528.64 s, ui skipped |
 | E14d: `p25c1` step 17 (S251); the pass | `85af0fc` | quick: 2963 passed in 1406.4 s; screen: 866 passed in 1134.79 s; full: 4783 passed in 1740.31 s | 1186 (46695283045), attempt 1, green, 3917 passed in 652.12 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `c5eaaf3` | full on its tree before the commit (`.gate/records`, tree `5b7da4b`): 4783 passed in 1742.34 s; quick on the closing tree: 13 passed in 13.93 s (session PP49's setup) | 1187 (46711773050), attempt 1, green, 4765 passed (headless 3917 in 747.5 s, ui 848: shard 1 281 in 827.09 s, shard 2 284 in 709.77 s, shard 3 283 in 860.87 s), read by session PP49 with `python tools/run_count.py 46711773050` |
 
 ## Next step
 
