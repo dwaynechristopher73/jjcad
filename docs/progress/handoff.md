@@ -1,17 +1,16 @@
-# Hand-off note: build session PP46 (Phase 2.5: decisions 525 to 541; decision 539's limit; E14b, M-R13 and M-R14 passed; E14d in progress), 2026-11-30
+# Hand-off note: build session PP47 (Phase 2.5: E14d built and in item-check's rounds; no decision above 541), 2026-12-01
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 541 and S1 to S244 of `docs/status/phase-2-5-decisions.md` in force; M1 to M37. The session ran on Opus 5.5 (`claude-opus-5-5`) at effort high as `get_session` read it (Dwayne chose xhigh when asked; the app refuses a session's change of its own effort, S237 (2)). No summary of the context.
-- E14b passed (decision 541 (a)); M-R13 (`item-check`, the opt-in line first in every made prompt) and M-R14 (`fault-hunt`) passed, each on the sequential trial; decision 539's limit built (`tools/time_limit.py` and its hook, M34).
-- E14d in progress: the root cause (S244): `relocate.settle`'s quick solve of the held 2,000-segment piece runs in PlaneGCS's DogLeg on a system it cannot meet, more than 600 s under the cap; options (a) the worker, (b) a crossing constraint between two constant sides dropped before any solve, (c) an iteration cap (a dependency change).
+- Branch `phase-2-5`; decisions 1 to 541 and S1 to S248 of `docs/status/phase-2-5-decisions.md` in force; M1 to M37. The session ran on Opus 5.5 (`claude-opus-5-5`) at effort xhigh as `get_session` read it (after Dwayne's `/model`). No summary of the context.
+- E14d in progress: the cure built (S245: held pieces solved alone; S244 (4) (b) confirmed by a solve of the item alone; a relocation past the bound run whole in the `sketch.judge` worker with the bar and Cancel); its survivors killed (S246); `item-check` round 1 (S247: a FAIL and a blocker fixed root cause first) and round 2 (S248: the fix's blocker and major fixed) done.
 ## Items left
 - E14d (B, in progress); E14c, E14e, E15 (F); E16 (B) in the close-out.
 ## Open points for Dwayne
-- Next: E14d from S244, test first: decision 534's counted cases, then S244 (4) (b), then (a) the worker, its time under decision 539's limit.
-- `item-check` stands only at xhigh while no run record shows an agent's effort (S237 (2)); else `items.py pass --sequential`.
-- For the planner chat: verifiers sharing `.pytest_tmp` (S243 row 1); `fault-hunt`'s trial named no cause (S241).
-- For Dwayne: type `/effort xhigh` after the paste (S237 (2)); the record at `b1910ec` (S204); candidates pending (decision 536 (b)).
+- Next: E14d from S248: the round on its last fix (decision 323), S248's five FLAGs test first, the mutation step on the fixes' lines, `p25c1` step 17 by real input, `gate.py screen`, the full gate, the pass.
+- For the planner chat: the window's thread past 1 s with profiles (S245 (6), S247 (9)): the region split, E14c's; a failed held solve past the bound no constant decides runs the solver's own time in the worker (S247 (10)).
+- For the planner chat: `tools/time_limit.py`'s sampler crashed its child twice (S245 (7)); Create Copy's commit path past the bound (S247 (12)); ordinals past ten (S247 (23)).
+- For Dwayne: the record at `b1910ec` (S204); candidates pending (decision 536 (b)).
 ## Minors decided
-- M-R13: the reviewer's round 2 notes (S239); Mr. Hamilton's notes (S240). M-R14: the reviewer's notes (S242); Mr. Hamilton's notes 4 to 7 (S243).
+- E14d: item-check round 1's notes and minors (S247), round 2's notes (S248).
 ## Method changes
-- M34 (decision 539's time limit and its hook), M35 (the verifier a checker; item-check), M36 (the opt-in line first, the header on line 2), M37 (the investigator a checker; fault-hunt).
+- None this session.
