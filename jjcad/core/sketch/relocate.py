@@ -31,7 +31,7 @@ from jjcad.core.sketch.describe import describe_constraints
 from jjcad.core.sketch import solve as solve_module
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.solve import build_backend, write_back
-from jjcad.solver.backend import AXES, ORIGIN, SketchSolverBackend
+from jjcad.solver.backend import AXES, ORIGIN, SketchSolverBackend, SolverError, apart_of
 
 FRAME_TYPES = ("horizontal", "vertical", "fix", "distance_x", "distance_y")
 RESIDUAL = 1e-6  # a constraint whose worst equation error is above this is not met (the second judge)
@@ -368,11 +368,11 @@ def holding(sketch: Sketch, held: Collection[str]) -> Sketch:
 
 def stuck(sketch: Sketch, held: Collection[str], backend: SketchSolverBackend) -> list[str]:
     """S244 (4) (b): the crossing constraints and driving dimensions (``is_boundary``) whose every reference is a
-    constant, unmet as they stand: no solve can keep one, so a held solve that loads it can only fail, and past the
-    bound PlaneGCS's DogLeg spent more than 600 s failing on one (a line moved off the fixed arc it is joined to, at
-    2,000 segments). A reference is a constant when it is the origin or an axis, or its entity is held (the selection,
-    held where the change put it) or fixed whole, or it is a point a Fix names. Read from the loaded ``backend``'s
-    residuals where the geometry stands, nothing solved."""
+    constant, unmet as they stand, and that a solve of it alone does not keep (``_kept_alone``): a held solve that
+    loads one can only fail, and past the bound PlaneGCS's DogLeg spent more than 600 s failing on one (a line moved
+    off the fixed arc it is joined to, at 2,000 segments). A reference is a constant when it is the origin or an axis,
+    or its entity is held (the selection, held where the change put it) or fixed whole, or it is a point a Fix names.
+    Read from the loaded ``backend``'s residuals where the geometry stands, then each confirmed by its own small solve."""
     inside = set(held)
     fixed = {ref for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs}
 
@@ -410,10 +410,18 @@ def _kept_alone(sketch: Sketch, cid: str, held: Collection[str]) -> bool:
             part.dimensions[d.id] = d
     part = part.copy()  # nothing of the sketch's own objects in the trial
     mine = [eid for eid in owners if eid in held]
-    alone = build_backend(part, held=mine)
-    for eid in mine:
-        alone.hold_entity(eid)
-    if alone.solve(probe=False, diagnose=False).status != "ok":
+    try:
+        alone = build_backend(part, held=mine)
+        for eid in mine:
+            alone.hold_entity(eid)
+        if alone.solve(probe=False, diagnose=False).status != "ok":
+            return False
+    except SolverError as exc:
+        # an item whose own form needs a joint it does not load alone (a Curvature or a Tangent read at a spline's end,
+        # the ends a move parted) is not kept: the joint itself is a crossing item between constants, dropped with it,
+        # as the residual judge dropped both before (item-check's round 2, the reviewer's blocker, S248)
+        if apart_of(exc) is None:
+            raise
         return False
     return alone.residuals().get(cid, 0.0) <= RESIDUAL
 

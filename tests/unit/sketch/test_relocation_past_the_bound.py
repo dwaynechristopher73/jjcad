@@ -774,3 +774,67 @@ def test_a_held_short_translate_copies_and_splits_only_what_it_holds(monkeypatch
     assert result.slid, "the move was not held short"
     assert not ring.intersection(copied), f"the outline's entities were copied {sum(c in ring for c in copied)} times"
     assert len(splits) <= 2, f"the sketch was split {len(splits)} times"
+
+
+# -- item-check's round 2 (S248): the round-1 fix's blocker and major -------------------------------------------------
+
+
+def _curvature_joined():
+    """L1 fixed (0, 0) to (10, 0); S1 a spline from L1's end, its first point joined there, a Curvature between them."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.curve_types import make_spline
+
+    s = Sketch()
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [line.id])
+    make_spline(s, [(10.0, 0.0), (15.0, 3.0), (20.0, 0.0)])
+    joint = s.add_constraint("coincident", [f"{line.id}.end", "S1.p0"])
+    curvature = s.add_constraint("curvature", ["S1", line.id])
+    assert solve_module.solve_sketch(s).ok
+    return s, joint.id, curvature.id
+
+
+def test_a_curvature_between_a_turned_spline_and_a_fixed_line_is_dropped_with_its_joint():
+    """The round-1 fix's blocker (item-check's round 2, S248): the Curvature's own form needs the joint it does not load
+    alone, so its confirming solve raised the solver's parted-ends error out of the Rotate. A Curvature that cannot be
+    loaded alone is not kept: S1 turned 30 degrees about its middle fit point drops the joint and the Curvature, both
+    named, as on 81a3feb and before E14d. Fails first on 7cdc3f2 (the solver's error)."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    s, joint, curvature = _curvature_joined()
+    result = move_entities(s, ["S1"], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref="S1.p1"))
+    assert set(result.removed) == {joint, curvature}, result.removed
+
+
+def test_a_dimensioned_offset_link_moved_off_its_fixed_source_is_refused_with_no_held_solve(monkeypatch):
+    """The round-1 fix's major (item-check's round 2, S248): a link held by its driving offset dimension cannot follow
+    its copy, so the confirming solve loads that dimension and the link is dropped (Rotate) or refused (Translate)
+    before any held solve of the piece: L2, the copy 2 mm off the fixed L1 with its dimension, translated 1 mm away,
+    reads failed and ``fits()`` is False, the link confirmed not kept alone (so no held solve meets it), and the move
+    is refused. Seen failing with the dimension left out of the confirming solve."""
+    from jjcad.core.sketch import Sketch, relocate
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.model import SketchError
+    from jjcad.core.sketch.offset import offset_entities
+
+    def made():
+        s = Sketch()
+        l1 = s.add_line((0.0, 0.0), (20.0, 0.0))
+        s.add_constraint("fix", [l1.id])
+        copy = offset_entities(s, l1.id, 2.0, 1, dimension=True).copies[0]
+        assert solve_module.solve_sketch(s).ok and s.dimensions, s.dimensions
+        return s, copy
+
+    s, copy = made()
+    away = 1.0 if s.entities[copy].start[1] > 0 else -1.0
+    line = s.entities[copy]
+    line.start, line.end = (line.start[0], line.start[1] + away), (line.end[0], line.end[1] + away)
+    answers: list[bool] = []
+    real = relocate._kept_alone
+    monkeypatch.setattr(relocate, "_kept_alone", lambda *a: answers.append(real(*a)) or answers[-1])
+    assert relocate.settle(s, [copy], drop=False).status == "failed"
+    assert relocate.fits(s, [copy]) is False
+    assert answers and not any(answers), f"the dimensioned link was confirmed kept alone: {answers}"
+    s, copy = made()
+    with pytest.raises(SketchError, match="cannot move that way"):
+        move_entities(s, [copy], MoveSpec("translate", 0.0, away))
