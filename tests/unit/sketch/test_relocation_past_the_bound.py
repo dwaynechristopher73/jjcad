@@ -228,11 +228,31 @@ def s244_scale(session):
     return ring, "sketch.scale", {"items": [line], "point": f"{line}.start", "factor": 1.5}
 
 
+def s244_to_position(session):
+    ring, line = held_to_a_fixed_arc(session)
+    x, y = session.active_sketch.sketch.point(f"{line}.start")
+    return ring, "sketch.move", {"items": [line], "type": "point_to_position", "from": f"{line}.start", "position": [x + 3.0, y]}
+
+
+def s244_dimension(session):
+    """S244's sketch with a driving distance d1 from L1's start to the fixed arc's far end; L1 turned about its end (on
+    the arc): d1, between two constants and unmet once L1 turns, is dropped and named."""
+    editor = session.active_sketch
+    ring = outline(editor.sketch, 40, fixed=False)
+    editor.sketch.add_constraint("fix", [ring[1]])
+    s = editor.sketch
+    s.add_dimension("distance", [f"{ring[0]}.start", f"{ring[1]}.end"], math.dist(s.point(f"{ring[0]}.start"), s.point(f"{ring[1]}.end")), dimension_id="d1")
+    assert editor.commit("Edit sketch").ok
+    return ring, "sketch.move", {"items": [ring[0]], "type": "rotate", "angle": math.radians(20.0), "pivot": f"{ring[0]}.end"}
+
+
 ANSWERS = {
     **CASES,
     "S244's Rotate: L1 turned off the fixed arc it is joined to": s244_rotate,
     "S244's Translate: L1 moved off the fixed arc, refused": s244_translate,
     "S244's Scale: L1 scaled off the fixed arc": s244_scale,
+    "S244's Point to Position: L1's start moved 3 mm, held by the fixed arc": s244_to_position,
+    "S244's Rotate dropping a dimension to the fixed arc": s244_dimension,
 }
 
 
@@ -367,3 +387,231 @@ def test_a_modify_commands_answer_lists_what_it_added_and_removed_in_one_pass():
     )
     assert answer["added"] == ["L1"] and answer["removed"] == ["L0gone"], answer
     assert min(timings) <= limit, f"the answer took {min(timings) * 1000:.1f} ms over 15,000 ids (limit {limit * 1000:.0f} ms)"
+
+
+# -- the mutation step's survivors on E14d's lines, killed (S246) ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("params", "what"),
+    [
+        ({"type": "translate", "dx": 5.0, "dy": 5.0}, "the move"),
+        ({"type": "rotate", "angle": 0.3, "pivot": "L1.start"}, "the rotation"),
+        (None, "the scale"),
+    ],
+    ids=["translate", "rotate", "scale"],
+)
+def test_a_relocations_check_names_the_move_the_rotation_or_the_scale(make_session, params, what):
+    """``editor.py:1159``, ``:1234`` and ``:1237``, ``judgement.py:107`` and ``:132``: the look's trial is a relocation's,
+    and the bar's words name what is checked and what was not made; the worker's first report says what it does."""
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.sketch.judgement import judge
+    from jjcad.plugins.sketch.judging import cancelled_words, checking_words, held_words
+
+    session = make_session(BOUND)
+    ring, line = held_to_a_fixed_arc(session)
+    if params is None:
+        command, values = "sketch.scale", {"items": [line], "point": f"{line}.start", "factor": 1.5}
+    else:
+        command, values = "sketch.move", {"items": [line], **params}
+    spec = session.registry.command(command)
+    trial = session.active_sketch.probe(lambda: spec.execute(ExecuteContext(session, "user", False), with_defaults(dict(values), spec.params)))
+    assert trial is not None and trial.kind == "relocate", trial
+    assert checking_words(trial, None) == f"Checking {what} against a piece of 40 curves"
+    assert held_words(trial) == f"Wait for the check of {what} to finish, or Cancel it: the sketch takes no other edit while it runs."
+    assert cancelled_words(trial) == f"{what[0].upper()}{what[1:]} was not made: its check was cancelled, so the sketch is as it was."
+    told: list = []
+    judge(trial.params, lambda fraction, message: told.append((fraction, message)))
+    assert told[0] == (None, "Settling the sketch round the moved selection"), told
+
+
+def test_a_refusal_or_parted_ends_from_the_worker_raise_as_the_operation_raises_them(make_session, monkeypatch):
+    """``editor.py:1305`` to ``:1313``, ``judgement.py:117``, ``:145`` and ``:147``: a refusal the worker met comes back
+    as JSON and is raised in the window with its words, code, what is at fault and its fix; a Tangent's parted ends come
+    back as the solver's error naming the constraint (the window words it, ``_ends_apart``); any other solver error
+    fails the job."""
+    import json
+
+    from jjcad.core.errors import Fix, code_of, coded
+    from jjcad.core.execute import ExecuteContext, with_defaults
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch import move as move_module
+    from jjcad.core.sketch.model import SketchError
+    from jjcad.solver.backend import SolverError, apart_of, ends_apart
+
+    session = make_session(BOUND)
+    _ring, command, params = s244_rotate(session)
+    editor = session.active_sketch
+    spec = session.registry.command(command)
+    trial = editor.probe(lambda: spec.execute(ExecuteContext(session, "user", False), with_defaults(dict(params), spec.params)))
+    fix = Fix("sketch.toggle_driven", {"dimension": "d1"}, "Make d1 driven")
+    refused = coded(SketchError("The rotation cannot be made: d1 cannot be kept"), "sketch.pick.invalid", params=("items",), ids=("L1", "d1"), fixes=[fix])
+    error = json.loads(json.dumps(judgement._refusal(refused)))
+    with pytest.raises(SketchError) as raised:
+        editor._take_relocation(editor.sketch.copy(), trial, {"status": "refused", "error": error})
+    exc = raised.value
+    said_back = (str(exc), code_of(exc), exc.error_params, exc.error_ids, exc.error_fixes)
+    assert said_back == ("The rotation cannot be made: d1 cannot be kept", "sketch.pick.invalid", ("items",), ("L1", "d1"), (fix,)), said_back
+
+    def parted(*_args, **_kwargs):
+        raise ends_apart("L1 and A1 do not meet at a point", "K2")
+
+    monkeypatch.setattr(move_module, "move_entities", parted)
+    answer = json.loads(json.dumps(judgement.relocate(trial.params)))
+    assert answer["status"] == "apart" and answer["error"]["constraint"] == "K2", answer
+    with pytest.raises(SolverError) as apart:
+        editor._take_relocation(editor.sketch.copy(), trial, answer)
+    assert apart_of(apart.value) == "K2" and str(apart.value) == "L1 and A1 do not meet at a point"
+
+    def broken(*_args, **_kwargs):
+        raise SolverError("a constraint the backend cannot build")
+
+    monkeypatch.setattr(move_module, "move_entities", broken)
+    with pytest.raises(SolverError, match="cannot build"):
+        judgement.relocate(trial.params)
+
+
+def _corner():
+    """F fixed (0, 0) to (10, 0); L joined at its start to F's end, held level, d1 a driving distance from L's end to F's
+    start (20), d2 a driven one from L's end to F's end (10). (sketch, L, Horizontal's id)."""
+    from jjcad.core.sketch import Sketch
+
+    s = Sketch()
+    f = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [f.id])
+    line = s.add_line((10.0, 0.0), (20.0, 0.0))
+    s.add_constraint("coincident", [f"{f.id}.end", f"{line.id}.start"])
+    level = s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.end", f"{f.id}.start"], 20.0, dimension_id="d1")
+    s.add_dimension("distance", [f"{line.id}.end", f"{f.id}.end"], 10.0, driven=True, dimension_id="d2")
+    assert solve_module.solve_sketch(s).ok
+    return s, line.id, level.id
+
+
+def test_every_crossing_item_between_constants_goes_in_one_round_and_a_driven_dimension_stays():
+    """``relocate.py:309``, ``:317`` and ``:360``: L turned 30 degrees about its start, its Horizontal and d1 (both between
+    constants, both unmet) are dropped in the same round, the dimension by its own table; d2, driven, holds nothing and
+    stays (it is loaded into no solve, so it has no residual to read)."""
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    s, line, level = _corner()
+    result = move_entities(s, [line], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{line}.start"))
+    assert result.removed == [level, "d1"], result.removed
+    assert "d1" not in s.dimensions and "d2" in s.dimensions and level not in s.constraints
+
+
+def test_a_rounds_dropped_items_add_to_those_dropped_before_it():
+    """``relocate.py:309``: a round's crossing items are added to those dropped before it. L, joined at its start to the
+    fixed F and held level, is joined at its end to M, 10 long and fixed at its far end; L turned 30 degrees about its
+    start: its Horizontal, between constants, goes before any solve, and the joint to M, which M cannot reach, goes in
+    the next round, named by that round's solve; both are named."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+
+    s = Sketch()
+    f = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("fix", [f.id])
+    line = s.add_line((10.0, 0.0), (20.0, 0.0))
+    s.add_constraint("coincident", [f"{f.id}.end", f"{line.id}.start"])
+    level = s.add_constraint("horizontal", [line.id])
+    m = s.add_line((20.0, 0.0), (20.0, 10.0))
+    joint = s.add_constraint("coincident", [f"{line.id}.end", f"{m.id}.start"])
+    s.add_constraint("fix", [f"{m.id}.end"])
+    s.add_dimension("distance", [f"{m.id}.start", f"{m.id}.end"], 10.0, dimension_id="d1")
+    assert solve_module.solve_sketch(s).ok
+    result = move_entities(s, [line.id], MoveSpec("rotate", angle=math.radians(30.0), pivot_ref=f"{line.id}.start"))
+    assert result.removed == [level.id, joint.id], result.removed
+
+
+def test_a_line_moved_off_the_origin_it_is_joined_to_reads_unmet_with_no_solve(monkeypatch):
+    """``relocate.py:350``: the origin is a constant, so a held line whose start is joined to it and moved off it reads
+    unmet (the held solve's own word where every side is held, the origin or an axis) with no solve made."""
+    from jjcad.core.sketch import Sketch, relocate
+
+    s = Sketch()
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("coincident", ["origin", f"{line.id}.start"])
+    assert solve_module.solve_sketch(s).ok
+    moved = s.entities[line.id]
+    moved.start, moved.end = (5.0, 5.0), (15.0, 5.0)
+    solves: list[str] = []
+    real = PlaneGCSBackend.solve
+    monkeypatch.setattr(PlaneGCSBackend, "solve", lambda self, *a, **k: solves.append("solve") or real(self, *a, **k))
+    assert relocate.settle(s, [line.id], drop=False).status == "unmet"
+    assert not solves, solves
+
+
+def test_the_bound_check_finds_every_piece_the_selection_holds_and_reads_the_bound_as_the_solve_does(monkeypatch):
+    """``relocate.py:373``, ``:376`` and ``:384``: a lone line first (holding nothing), then the free outline and two more
+    lone lines, all three holding the selection: the outline is past the bound, and the cut takes every held piece, the
+    ones after it too, not the first line; a piece whose diagnosis work equals the bound is not past it (the solve's own
+    ``>``)."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.relocate import held_past_bound
+    from jjcad.core.sketch.solve import _split, build_backend
+
+    s = Sketch()
+    first = s.add_line((-90.0, -90.0), (-80.0, -90.0))
+    ring = outline(s, 40, fixed=False)
+    last = s.add_line((90.0, 90.0), (95.0, 90.0))
+    after = s.add_line((90.0, 95.0), (95.0, 95.0))
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    found = held_past_bound(s, [ring[0], last.id, after.id])
+    assert found is not None and set(found) == {*ring, last.id, after.id} and first.id not in found, found
+    piece = next(p for p in _split(s) if ring[0] in p.entities)
+    part = Sketch(dict(s.plane))
+    part.entities.update((e, s.entities[e]) for e in piece.entities)
+    part.constraints.update((c.id, c) for c in piece.constraints)
+    backend = build_backend(part, held=[ring[0]])
+    backend.hold_entity(ring[0])
+    work = backend.diagnosis_work()
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", work)
+    assert held_past_bound(s, [ring[0]]) is None
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", work - 1)
+    assert held_past_bound(s, [ring[0]]) is not None
+
+
+def test_a_held_short_translates_trials_colour_nothing(monkeypatch):
+    """``relocate.py:158`` and ``:191``: ``fits()``'s and ``seat_dragged``'s trial solves read the status and the
+    residuals only, so they run no constrained probe (up to 50 ms of diagnoses each, at every share of a held-short
+    translate): the chain beside the outline, offset as a whole, translated past its reach."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    a = beside_the_outline(s)
+    ring = list(s.entities)[:40]
+    chain = [e for e in s.entities if e not in ring]
+    offset_entities(s, chain[1], 2.0, 1, dimension=False)
+    assert solve_module.solve_sketch(s).ok
+    probes: list[int] = []
+    real = PlaneGCSBackend._probe_constrained
+    monkeypatch.setattr(PlaneGCSBackend, "_probe_constrained", lambda self, *args, **kw: probes.append(len(self._order)) or real(self, *args, **kw))
+    result = move_entities(s, [a], MoveSpec("translate", dx=30.0))
+    assert result.slid, "the move was not held short"
+    assert probes == [], f"probes of backends of these curves: {probes}"
+
+
+@pytest.mark.parametrize("rise", [60.0, -25.0])
+def test_a_source_dragged_by_its_corner_with_its_far_end_fixed_takes_its_copy_on_its_side(rise):
+    """``relocate.py:148`` and ``:154`` (``seat_dragged``): L1, its start fixed, its end joined to L0's start; the chain
+    offset 2 mm. L0 moved alone drags L1's end with it, L1 turning about its fixed start (no rigid follow can take it, so
+    ``follow_joints`` cannot); its copy is seated 2 mm out on its own side and the move is made whole. Without the seat
+    the copy stood 22.3 mm off at a rise of 60, and at -25 the move was held short at -17.2 (session PP47's probe)."""
+    from jjcad.core.sketch import Sketch
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    l1 = s.add_line((0.0, 0.0), (20.0, 0.0))
+    l0 = s.add_line((20.0, 0.0), (20.0, 10.0))
+    s.add_constraint("coincident", [f"{l1.id}.end", f"{l0.id}.start"])
+    s.add_constraint("fix", [f"{l1.id}.start"])
+    copy = offset_entities(s, l1.id, 2.0, 1, dimension=False).copies[0]
+    assert solve_module.solve_sketch(s).ok
+    result = move_entities(s, [l0.id], MoveSpec("translate", 0.0, rise))
+    assert not result.slid and s.entities[l1.id].end == pytest.approx((20.0, rise), abs=1e-9), (result, s.entities[l1.id].end)
+    a, b, c = s.entities[l1.id].start, s.entities[l1.id].end, s.entities[copy].start
+    side = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / math.dist(a, b)
+    assert side == pytest.approx(2.0, abs=1e-6), side

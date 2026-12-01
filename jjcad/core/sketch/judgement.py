@@ -134,11 +134,8 @@ def relocate(params: dict[str, Any], report: Callable[[float | None, str], None]
     try:
         if op["kind"] == "scale":
             result: Any = scale_entities(sketch, list(op["items"]), str(op["point"]), float(op["factor"]))
-        else:
-            spec = dict(op["spec"])
-            if spec.get("position") is not None:
-                spec["position"] = tuple(spec["position"])
-            result = move_entities(sketch, list(op["items"]), MoveSpec(**spec))
+        else:  # a Point to Position's position comes as a list: the operation reads it by index, as a tuple's
+            result = move_entities(sketch, list(op["items"]), MoveSpec(**op["spec"]))
     except SketchError as exc:
         return {"status": "refused", "error": _refusal(exc)}
     except SolverError as exc:
