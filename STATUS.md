@@ -820,7 +820,7 @@ Build session PP49 (`get_session` on `self` read `claude-opus-5` at effort xhigh
 | E14c: item-check round 1's fixes (S256) | `8dfef2b` | quick: 3799 passed in 1580.87 s | 1198 (46928119203), attempt 1, green, 3992 passed in 830.01 s, ui skipped |
 | E14c: item-check round 2's fixes (S257, S258) | `3392870` | quick: 3803 passed in 1583.51 s | 1199 (46934542281), attempt 1, green, 3996 passed in 1195.73 s, ui skipped |
 | E14c: the mutation step on round 2 (S259); the pass | `b532b54` | full: 4862 passed in 1907.16 s | 1200 (46942403174), attempt 1, green, 3996 passed in 1226.44 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `26b1eb0` | full on its tree before the commit (`.gate/records`, tree `e69703f`): 4862 passed in 1907.57 s; quick on the closing tree: 13 passed in 14.15 s (session PP50's setup) | 1202 (46953465250), attempt 1, green, 4844 passed (headless 3996 in 743.59 s, ui 848: shard 1 281 in 722.4 s, shard 2 284 in 865.0 s, shard 3 283 in 687.4 s), read by session PP50 with `python tools/run_count.py 46953465250` |
 
 ## Next step
 

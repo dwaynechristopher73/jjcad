@@ -5128,8 +5128,13 @@
    "chunk": "phase-2-5",
    "title": "Change Parameters past the bound off the window's thread",
    "spec": "docs/specs/phase-2-5.md#e14e",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP50"
+   ],
+   "started": "2026-12-02",
+   "blocked_by": null
   },
   {
    "id": "E15",
