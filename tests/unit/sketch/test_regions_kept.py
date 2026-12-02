@@ -256,6 +256,25 @@ def test_a_joint_gone_between_untouched_curves_walks_every_chain_again():
     assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
 
 
+def test_new_curves_joined_by_a_constraint_alone_are_one_chain_beside_kept_ones():
+    """The changed curves are walked among themselves with their own joints: two new lines half a millimetre apart
+    that a Coincident joins are one chain, as a build from nothing has them, and a Parallel between them joins nothing."""
+    before = Sketch()
+    kept_line = before.add_line((50.0, 0.0), (60.0, 0.0))
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    after = Sketch.from_params(before.to_params())
+    a = after.add_line((0.0, 0.0), (10.0, 0.0))
+    b = after.add_line((10.5, 0.0), (20.0, 5.0))
+    c = after.add_line((0.0, 20.0), (10.0, 20.0))
+    after.add_constraint("coincident", [f"{a.id}.end", f"{b.id}.start"], badge=False)
+    after.add_constraint("parallel", [a.id, c.id])
+    from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    assert [chain for chain, _wires in from_last.chains] == [[kept_line.id], [a.id, b.id], [c.id]]
+    assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
+
+
 def test_a_regions_curves_are_named_once_in_the_order_its_boundary_first_meets_them():
     """A circle cut by a line that crosses it: each half's boundary meets the line's piece and the circle's piece, and a
     lens between two crossing circles meets each circle once though the walk passes pieces of both."""

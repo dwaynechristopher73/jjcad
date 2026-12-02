@@ -134,7 +134,9 @@ EDITS = {
 HELD = {"entity_keys": 12, "edges": 12, "regions": 12, "find_loops": 12}
 # An edit that moves no curve keeps the last build whole (``profiles.KEEP_BUILD``): no edge made, no region split, and
 # no loop walked where the joints stand too.
-STILL = {"Toggle Driving": ("edges", "regions", "find_loops"), "a Fix": ("edges", "regions", "find_loops")}
+STILL = {"Toggle Driving": ("edges", "named", "regions", "find_loops"), "a Fix": ("edges", "named", "regions", "find_loops")}
+# every pass counted for an edit that moves a curve: the report's table is made from these names
+COUNTED = {"entity_keys", "past_reach", "from_params", "_split", "_proof_key", "unchanged", "boxes", "edges", "named", "regions", "find_loops"}
 
 
 def edit(name: str, fixed: bool, count: int = IMPORT):
@@ -162,6 +164,8 @@ def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(n
         record(
             f"{name} beside the {IMPORT:,}-segment import ({where}): {which} {len(sizes)} call(s), {sum(sizes):,} members in all, the largest {max(sizes):,}"
         )
+    if name == "the add (Horizontal)":
+        assert set(passes) == COUNTED, sorted(set(passes) ^ COUNTED)
     held = {**HELD, **dict.fromkeys(STILL.get(name, ()), 0)}
     over = {which: sum(passes.get(which, [])) for which, most in held.items() if sum(passes.get(which, [])) > most}
     assert not over, f"{name}: passes past the touched pieces (members walked, against {held}): {over}"
@@ -281,3 +285,49 @@ def test_an_offset_copy_seated_with_its_own_pieces_stands_where_the_whole_sketch
         assert edited.ok, edited.message
         ends[whole] = s.to_params()
     assert ends[False] == ends[True]
+
+
+def test_a_spline_handles_drag_beside_an_import_loads_the_splines_piece_alone(monkeypatch):
+    """A handle is named ``<spline>#<handle>``: its drag holds the spline's piece, as a point's or a curve's does."""
+    from jjcad.core.sketch.curve_types import handle_of, make_spline
+
+    s = Sketch()
+    outline(s, 400)
+    spline = make_spline(s, [(0.0, 0.0), (5.0, 4.0), (12.0, 1.0)])
+    assert solve_module.solve_sketch(s).ok
+    handle = handle_of(spline, "t0")
+    assert handle is not None
+    loads = Loads(monkeypatch)
+    drag = drag_module.DragSession(s, f"{spline.id}#t0", handle[2])
+    drag.move_to((handle[2][0] + 0.5, handle[2][1] + 0.5))
+    assert drag.last_status == "ok"
+    assert loads.sizes == [1], loads.sizes
+
+
+def test_a_recording_inside_another_gives_the_outer_one_back():
+    from jjcad.core.sketch.passes import walked
+
+    with recording() as outer:
+        walked("a", 1)
+        with recording() as inner:
+            walked("b", 2)
+        walked("a", 3)
+    walked("a", 4)  # no recorder stands: nothing is kept
+    assert outer == {"a": [1, 3]} and inner == {"b": [2]}
+
+
+def test_a_piece_marshal_cannot_write_is_keyed_by_its_text(monkeypatch):
+    """An add-on's curve may hold a value ``marshal`` does not write: the key is made of the params' text, equal for
+    equal params and for no others."""
+    from decimal import Decimal
+
+    s = Sketch()
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    piece = solve_module._split(s)[0]
+    plain = solve_module._proof_key(s, piece)
+    real = type(line).to_dict
+    monkeypatch.setattr(type(line), "to_dict", lambda self: {**real(self), "weight": Decimal("1.5")})
+    one = solve_module._proof_key(s, piece)
+    assert one == solve_module._proof_key(s, piece) and one != plain
+    monkeypatch.setattr(type(line), "to_dict", lambda self: {**real(self), "weight": Decimal("2.5")})
+    assert solve_module._proof_key(s, piece) != one

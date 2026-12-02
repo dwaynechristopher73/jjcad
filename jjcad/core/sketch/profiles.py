@@ -591,6 +591,7 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
     builder.MakeCompound(compound)
     keeps = unchanged if KEEP_SPLIT and kept is not None else frozenset()  # an unchanged curve's edge is the last build's
     walked("edges", len(sketch.entities) - len(keeps))
+    walked("named", len(sketch.entities))  # every curve and its ends, named again in this build's own map
     for entity in sketch.entities.values():
         shape = kept.edges[entity.id] if entity.id in keeps and kept is not None else make_edge(entity, plane)
         result.edges[entity.id] = shape
