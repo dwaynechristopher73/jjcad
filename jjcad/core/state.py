@@ -239,7 +239,7 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
             text, form = None, b""
             if named:
                 try:
-                    form = marshal.dumps(member)
+                    form = marshal.dumps(member, 2)  # version 2 writes no object references, which follow reference counts
                 except ValueError:  # a value marshal does not write: this feature is read whole
                     return False
                 hit = kept.get((table, member["id"]))

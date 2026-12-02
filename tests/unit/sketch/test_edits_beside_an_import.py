@@ -14,6 +14,7 @@ import pytest
 from jjcad.core import state as state_module
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch import drag as drag_module
+from jjcad.core.sketch import profiles as profiles_module
 from jjcad.core.sketch import solve as solve_module
 from jjcad.core.sketch.passes import recording
 from tests.unit.sketch.test_pieces import outline
@@ -131,6 +132,9 @@ EDITS = {
 # (the small sketch holds five curves, three constraints and a dimension once the earlier edit is in). A pass this item
 # leaves whole is not here: its count is printed, and its figure and profile are in the session's report.
 HELD = {"entity_keys": 12}
+# An edit that moves no curve keeps the last build whole (``profiles.KEEP_BUILD``): no edge made, no region split, and
+# no loop walked where the joints stand too.
+STILL = {"Toggle Driving": ("edges", "regions", "find_loops"), "a Fix": ("edges", "regions", "find_loops")}
 
 
 def edit(name: str, fixed: bool, count: int = IMPORT):
@@ -158,11 +162,20 @@ def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(n
         record(
             f"{name} beside the {IMPORT:,}-segment import ({where}): {which} {len(sizes)} call(s), {sum(sizes):,} members in all, the largest {max(sizes):,}"
         )
-    over = {which: sum(passes.get(which, [])) for which, most in HELD.items() if sum(passes.get(which, [])) > most}
-    assert not over, f"{name}: passes past the touched pieces (members walked, against {HELD}): {over}"
+    held = {**HELD, **dict.fromkeys(STILL.get(name, ()), 0)}
+    over = {which: sum(passes.get(which, [])) for which, most in held.items() if sum(passes.get(which, [])) > most}
+    assert not over, f"{name}: passes past the touched pieces (members walked, against {held}): {over}"
 
 
-WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"))
+WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"), (profiles_module, "KEEP_BUILD"))
+
+
+def built(session) -> tuple:
+    """What the design's build of the sketch names: every edge and vertex, each named vertex's place, each profile's
+    key and the curves round it, the profiles' own edges, and how many open wires it joined."""
+    result = session.document.features[-1]._built
+    places = [(i, tuple(round(c, 9) for c in profiles_module.vertex_point(result.names.shape_of(i)))) for i in result.names.ids("vertex")]
+    return (result.names.ids(), list(result.edges), result.profile_ids, result.profile_loops, result.profile_names.ids(), len(result.open_wires), places)
 
 
 @pytest.mark.parametrize("fixed", [True, False], ids=["fixed", "free"])
@@ -170,14 +183,41 @@ WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"))
 def test_an_edits_change_record_and_design_are_the_whole_forms(name, fixed, monkeypatch):
     """The transaction's ``Changed`` (added, removed, modified) and the design the edit leaves equal those of the whole
     form, every cure of this item switched off: each member's text written at every reading, the whole sketch on the
-    drag's backend."""
+    drag's backend, everything built again at every regeneration; and the build names the same edges, vertices and
+    profiles, the untouched pieces' among them."""
     ends = {}
     for whole in (False, True):
         for module, switch in WHOLE_FORMS:
             monkeypatch.setattr(module, switch, not whole)
         session, result, _passes = edit(name, fixed, count=200)
-        ends[whole] = (result.changed, [feature.serialize() for feature in session.document.features])
+        ends[whole] = (result.changed, [feature.serialize() for feature in session.document.features], built(session))
     assert ends[False][0] == ends[True][0], name
     assert ends[False][1] == ends[True][1], name
+    assert ends[False][2] == ends[True][2], name
     changed = ends[False][0]
     assert changed.added or changed.removed or changed.modified, f"{name} changed nothing: the test proves nothing"
+
+
+def test_a_kept_build_joins_its_open_wires_again_where_a_joint_came_or_went():
+    """``find_loops`` reads the coincident constraints, so a build kept whole walks the loops again when a joint is
+    added though no curve moved (two ends at one place, joined): its wires and names are those of a build from nothing,
+    and it makes no edge."""
+    session = headless_session()
+    editor = session.active_sketch
+    a = editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    b = editor.sketch.add_line((10.0, 0.0), (10.0, 10.0))
+    editor.sketch.add_line((30.0, 0.0), (40.0, 0.0))
+    assert editor.commit("Edit sketch").ok
+    wires = {}
+    for whole in (False, True):
+        profiles_module.KEEP_BUILD = not whole
+        try:
+            with recording() as passes:
+                assert session.execute("sketch.constraint.coincident", {"refs": [f"{a.id}.end", f"{b.id}.start"]}).ok
+            wires[whole] = (built(session), dict(passes))
+            assert session.execute("edit.undo", {}).ok
+        finally:
+            profiles_module.KEEP_BUILD = True
+    assert wires[False][0] == wires[True][0]
+    assert "edges" not in wires[False][1] and wires[False][1].get("find_loops"), "the kept build walked its loops again for the new joint, and made no edge"
+    assert wires[True][1].get("edges"), "the whole form builds every edge"

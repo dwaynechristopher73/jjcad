@@ -512,10 +512,53 @@ def _unchanged(sketch: Sketch, kept: SketchResult | None, plane: SketchPlane, na
     return frozenset(eid for eid, entity in sketch.entities.items() if eid in before and before[eid].to_dict() == entity.to_dict())
 
 
+# Item E14c (decision 533): a build of a sketch whose curves are all the last build's, each where it was, keeps that
+# build's edges, names, profiles and wires and makes nothing again (an added Fix or a dimension made driven beside an
+# 8,000-segment import built 8,000 edges, split the regions and walked the loops, about 0.87 s). False builds everything
+# every time, the form this one is proved equal to (tests/unit/sketch/test_edits_beside_an_import.py).
+KEEP_BUILD = True
+
+
+def _joints(sketch: Sketch) -> list[tuple[str, ...]]:
+    """What ``find_loops`` reads of the constraints: the coincident ones, in order (``Sketch.joined_points``)."""
+    return [tuple(c.refs) for c in sketch.constraints.values() if c.type == "coincident"]
+
+
+def _kept_build(result: SketchResult, kept: SketchResult) -> SketchResult:
+    """``result`` with everything the last build made, every curve being where that build read it: the same shapes
+    under the same names. The open wires follow the joints (``find_loops`` reads the coincident constraints), so they
+    are joined again where those changed."""
+    sketch = result.sketch
+    result.edges, result.compound, result.names = dict(kept.edges), kept.compound, kept.names
+    result.profiles, result.profile_loops = list(kept.profiles), [list(loop) for loop in kept.profile_loops]
+    result.regions, result.profile_ids, result.profile_names = list(kept.regions), list(kept.profile_ids), kept.profile_names
+    result.piece_shapes, result.piece_vertices, result.faces = kept.piece_shapes, kept.piece_vertices, kept.faces
+    if _joints(sketch) == _joints(kept.sketch):
+        result.open_wires = list(kept.open_wires)
+    else:
+        _open_wires(result, sketch)
+    return result
+
+
+def _open_wires(result: SketchResult, sketch: Sketch) -> None:
+    _loops, chains = find_loops(sketch)
+    for chain in chains:
+        try:
+            result.open_wires.append(_wire(result.edges, chain))
+        except SketchError:
+            for entity_id in chain:  # keep single edges when the chain will not join
+                result.open_wires.append(_wire(result.edges, [entity_id]))
+
+
 def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport, previous: SketchResult | None = None) -> SketchResult:
     """Edges, profiles, wires and names for a solved sketch. With ``previous`` (the same sketch's last build, item E14b)
-    a profile whose pieces did not change keeps the face that build made and checked."""
+    a profile whose pieces did not change keeps the face that build made and checked, and a sketch none of whose curves
+    changed keeps all of that build (item E14c, ``KEEP_BUILD``)."""
     result = SketchResult(name, plane, sketch, report)
+    kept = previous if previous is not None and previous.plane == plane and previous.name == name else None  # a plane moved: nothing kept
+    unchanged = _unchanged(sketch, kept, plane, name)
+    if KEEP_BUILD and kept is not None and len(unchanged) == len(sketch.entities) and list(sketch.entities) == list(kept.sketch.entities):
+        return _kept_build(result, kept)
     builder = BRep_Builder()
     compound = TopoDS_Compound()
     builder.MakeCompound(compound)
@@ -548,15 +591,8 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
             result.names.assign(start_vertex, f"V:{name}:{entity.id}.{start_role}")
             result.names.assign(end_vertex, f"V:{name}:{entity.id}.{end_role}")
     result.compound = compound
-    kept = previous if previous is not None and previous.plane == plane and previous.name == name else None  # a plane moved: nothing kept
-    _region_faces(result, regions(sketch), kept, _unchanged(sketch, kept, plane, name))
-    _loops, chains = find_loops(sketch)
-    for chain in chains:
-        try:
-            result.open_wires.append(_wire(result.edges, chain))
-        except SketchError:
-            for entity_id in chain:  # keep single edges when the chain will not join
-                result.open_wires.append(_wire(result.edges, [entity_id]))
+    _region_faces(result, regions(sketch), kept, unchanged)
+    _open_wires(result, sketch)
     return result
 
 

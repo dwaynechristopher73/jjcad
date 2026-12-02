@@ -29,6 +29,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import hashlib
+import marshal
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -317,11 +318,17 @@ def _provable(piece: _Piece, placing: _Placing) -> bool:
 def _proof_key(sketch: Sketch, piece: _Piece) -> bytes:
     """The piece's params as they stand, with the settings that decide how it is solved: equal keys, equal solves."""
     walked("_proof_key", len(piece.entities))
-    text = repr((
+    params = (
         [sketch.entities[e].to_dict() for e in piece.entities], [c.to_dict() for c in piece.constraints],
         [d.to_dict() for d in piece.dimensions], COUNT_LIMIT, PLAN_CONSTANTS,
-    ))
-    return hashlib.blake2b(text.encode("utf-8"), digest_size=20).digest()
+    )
+    try:
+        # the same bytes for the same params and for no others (version 2 writes no object references, which follow
+        # reference counts); an 8,000-curve piece's key 10.6 ms against 27.6 ms as text, five times an edit (item E14c)
+        form = marshal.dumps(params, 2)
+    except ValueError:  # a value marshal does not write (an add-on's entity): its text
+        form = repr(params).encode("utf-8")
+    return hashlib.blake2b(form, digest_size=20).digest()
 
 
 def _carried(proof: _Proof, probe: bool) -> SolveResult:
