@@ -2010,3 +2010,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-01 13:44 gate quick: passed, 13 passed in 13.68 s, 0.3 min (run 20261201-134401084016-35096)
 - 2026-12-01 18:40 gate quick: passed, 246 passed in 69.58 s, 5.2 min (3.5 min of it the idle-input wait) (run 20261201-184002514792-31936)
 - 2026-12-01 18:40 method M38 (session PP49, 4507256): Before: item-check's verifiers (at most three, run at the same time) each ran pytest with the project's one base temp folder, .pytest_tmp, which a run empties a
+- 2026-12-01 19:24 gate quick: passed, 3975 passed in 1649.76 s, 28.0 min (run 20261201-192437333400-35680)
+- 2026-12-02 04:24 gate quick: passed, 3976 passed in 1635.77 s, 27.8 min (run 20261202-042416116206-22192)
+- 2026-12-02 05:01 gate quick: passed, 3983 passed in 1627.31 s, 27.6 min (run 20261202-050130529124-22156)
+- 2026-12-02 05:37 gate quick: failed, 3985 passed in 1616.3 s, 1 failed, 3985 passed in 1616.30s (0:26:56), 27.4 min (run 20261202-053716121076-31988)
+- 2026-12-02 06:12 gate quick: failed, 3985 passed in 1614.37 s, 1 failed, 3985 passed in 1614.37s (0:26:54), 28.2 min (0.9 min of it the idle-input wait) (run 20261202-061205748571-28640)
+- 2026-12-02 06:40 gate quick: passed, 3986 passed in 1618.36 s, 27.5 min (run 20261202-064033228223-7792)
+- 2026-12-02 07:48 gate quick: passed, 3993 passed in 1618.57 s, 27.5 min (run 20261202-074850696991-38448)
+- 2026-12-02 08:55 gate quick: passed, 4022 passed in 1717.76 s, 29.1 min (run 20261202-085551205352-34764)
+- 2026-12-02 08:56 method M39 (session PP49, 26bbebe): Before: tools/mutate_lines.py ran every mutant of an item's changed lines from the first file on at each run, its budget holding back the ones not started, so t

@@ -288,3 +288,16 @@ def test_a_regions_curves_are_named_once_in_the_order_its_boundary_first_meets_t
 
     walk = [SubEdge(name, "line", (0.0, 0.0), (1.0, 0.0)) for name in ("L2", "L1", "L2", "L3", "L1")]
     assert Region(walk).entity_ids == ["L2", "L1", "L3"]
+
+
+def test_the_box_check_reads_every_unchanged_curve_past_a_construction_line_or_a_point():
+    """A construction line and a point bound nothing and are passed over; the rectangle after them is still judged."""
+    before = Sketch()
+    before.add_line((-50.0, -50.0), (-40.0, -50.0), linetype="construction")
+    before.add_point((-60.0, -60.0))
+    add_shape(before, random.Random(0), "rectangle", (0.0, 0.0), 10.0)
+    line = before.add_line((30.0, -20.0), (30.0, 20.0))
+    kept = cycles(before)
+    after = Sketch.from_params(before.to_params())
+    move(after, [line.id], -30.0, 0.0)  # now through the rectangle
+    assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None

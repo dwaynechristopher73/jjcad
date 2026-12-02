@@ -853,9 +853,8 @@ def cycles_keeping(sketch: Sketch, before: Sketch, kept: list[Cycle], unchanged:
     x1 = max((b[2] for b in boxes), default=0.0) + BOX_MARGIN
     y1 = max((b[3] for b in boxes), default=0.0) + BOX_MARGIN
     entities = sketch.entities
-    for entity_id in unchanged:
-        entity = entities[entity_id]
-        if not entity.is_profile_edge:
+    for entity in entities.values():  # in the sketch's order, never a set's
+        if entity.id not in unchanged or not entity.is_profile_edge:
             continue
         box = _box(entity)
         if box is None:
