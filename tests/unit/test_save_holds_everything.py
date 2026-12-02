@@ -57,6 +57,7 @@ NOT_SAVED: dict[tuple, str] = {
     ("feature:Sketch", "last_solve_was_value_only"): "how the last solve ran, for its tests: made again at every solve",
     ("feature:Sketch", "proven"): "each piece's last proven solve (item E14b): a cache, made again by the solves after the open",
     ("feature:Sketch", "_built"): "the last regeneration's result, whose faces the next keeps where nothing changed (item E14b): a cache",
+    ("feature:Sketch", "given"): "the window's hand-over for one parameter command's run (item E14e): None at every other time, a save's included",
     ("sketch", "length_unit"): "the design's unit while the sketch is edited: the editor sets it from the design's own, which is saved",
     ("dimension", "quadrant", tuple(t for t in DIMENSION_TYPES if t != "angle")): (
         "which of the four angles between two lines an angle measures: only an angle has them, so only an angle's is written"

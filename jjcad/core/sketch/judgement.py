@@ -80,6 +80,17 @@ def trial(
     return Trial(kind, what, undone, params, len(keep))
 
 
+def wanted_trial(wanted: Any, what: str, undone: str) -> Trial:
+    """The trial of a piece a window's run of a parameter command asked for (``solve.Wanted``; item E14e, decision 541
+    (b)): the piece as the regeneration read it, the new values in it, solved alone with its sides kept as the
+    regeneration's own solve keeps them, counted on neither side, as a dimension's new value is (kind "value")."""
+    params = {
+        "with": cut(wanted.params, set(wanted.entities)), "without": None, "item": "", "counted": False, "naming": False,
+        "budget": float(NAMING_BUDGET_S), "keep_sides": True,
+    }  # fmt: skip
+    return Trial("value", what, undone, params, len(wanted.entities))
+
+
 def cut(params: dict[str, Any], entities: set[str]) -> dict[str, Any]:
     """``params`` cut to ``entities`` and the constraints and dimensions of the pieces they make up."""
     sketch = Sketch.from_params(params)
@@ -191,6 +202,10 @@ def judge(params: dict[str, Any], report: Callable[[float | None, str], None] | 
         "status": found.status, "dof": found.dof, "dof_without": dof_without, "conflicting": list(found.conflicting),
         "redundant": list(found.redundant), "partially_redundant": list(found.partially_redundant), "degenerate": list(found.degenerate),
         "closed": list(found.closed), "reach": str(found.reach), "flipped": bool(found.flipped), "named": named,
+        # what the reach's words name and each Tangent's touching points, for a regeneration that reads this answer in
+        # place of the piece's solve (item E14e)
+        "reach_ids": [str(i) for i in getattr(found.reach, "error_ids", ())],
+        "holding": {cid: list(points) for cid, points in found.holding.items()} if found.ok else {},
         "entities": [entity.to_dict() for entity in solved.entities.values()] if found.ok else [],
         # each offset link's distance as the solve left it: taken with the geometry, so the next solve seats nothing
         "links": {c.id: float(c.params.get("distance", 0.0)) for c in solved.constraints.values() if c.type == "offset"} if found.ok else {},

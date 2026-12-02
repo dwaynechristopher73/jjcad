@@ -277,7 +277,17 @@ class ParametersPanel(Region):
         self.message = QLabel("", self)
         self.message.setObjectName("dim")
         self.message.setWordWrap(True)
-        column.addWidget(self.message)
+        said = QHBoxLayout()
+        said.addWidget(self.message, 1)
+        # a value checked in a worker (item E14e, decision 541 (b)): its Cancel, here because the dialog is modal and
+        # the status bar's cannot be clicked while it is open; shown only while a check runs
+        self.cancel_button = QPushButton("Cancel", self)
+        self.cancel_button.setObjectName("parameters_cancel")
+        self.cancel_button.setToolTip("Stop the check: the value and the design stay as they were")
+        self.cancel_button.clicked.connect(self._cancel_check)
+        self.cancel_button.hide()
+        said.addWidget(self.cancel_button)
+        column.addLayout(said)
         bottom = QHBoxLayout()
         bottom.addStretch(1)
         self.ok_button = QPushButton("OK", self)
@@ -287,12 +297,15 @@ class ParametersPanel(Region):
         self.ok_button.clicked.connect(self.ok)
         bottom.addWidget(self.ok_button)
         column.addLayout(bottom)
-        for button in (self.apply_button, self.add_button, self.delete_button, self.ok_button):
+        for button in (self.apply_button, self.add_button, self.delete_button, self.ok_button, self.cancel_button):
             button.setAutoDefault(False)  # Enter belongs to the cell being edited, never to a button of the dialog
         self.refusal = ""  # the last refusal on the status bar, until an edit is taken
         self.refusals = 0  # how many edits were refused, so OK knows whether the cell it took was
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
+        self.checking: Any = None  # the value checked in a worker (``parameter_check.ParameterCheck``), None when none is
+        self._waited = False  # the last edit applied waits on such a check
+        self._waiting_cells: list[tuple[str, str, int]] = []  # the waiting edit's cells among ``pending``
         self._updating = False
         self._refresh_wanted = False
         self.refresh()
@@ -323,11 +336,11 @@ class ParametersPanel(Region):
         if self.tree.state() == QAbstractItemView.State.EditingState and isinstance(editor, QWidget) and self.tree.isAncestorOf(editor):
             self.tree.commitData(editor)
             self.tree.closeEditor(editor, QAbstractItemDelegate.EndEditHint.NoHint)
-        if self.refusals != refusals:
-            return
+        if self.refusals != refusals or self.checking is not None:
+            return  # refused, or its value is being checked: the dialog stays until that is answered
         if self.pending:
             self.apply_pending()
-            if self.pending:
+            if self.pending or self.checking is not None:
                 return
         setter = getattr(self.session.ui, "set_dialog_visible", None)
         if callable(setter) and REGION_ID in getattr(self.session.ui, "dialogs", {}):
@@ -337,6 +350,7 @@ class ParametersPanel(Region):
         if event in ("document", "history"):
             if event == "document":
                 self.pending.clear()
+                self._waiting_cells = []
                 self.draft = None
             self.refresh()
 
@@ -357,6 +371,45 @@ class ParametersPanel(Region):
         ended = getattr(bar(), "command_ended", None) if callable(bar) else None
         if words and callable(ended):
             ended(words)
+
+    # -- a value checked in a worker (item E14e) ------------------------------------------------------
+    def _set(self, params: dict[str, Any]) -> None:
+        """``parameters.set`` through the window's run of it (``parameter_check.run_checked``): at once as before, its
+        refusal raised; or, where the value moves a sketch piece too large to solve here, checked in a worker first
+        (``_waited`` set: the edit is neither taken nor refused yet), ``_checked`` hearing how it ended."""
+        from jjcad.plugins.sketch.parameter_check import run_checked
+
+        check = run_checked(self.session, "parameters.set", params, self._checked, self._checking_said)
+        if check is not None:
+            self.checking = check
+            self._waited = True
+
+    def _checking_said(self, words: str) -> None:
+        """The check's words on the dialog's own line with its Cancel beside them; "" when it has ended."""
+        self.message.setText(words)
+        self.cancel_button.setVisible(bool(words))
+
+    def _cancel_check(self) -> None:
+        if self.checking is not None:
+            self.checking.cancel()
+
+    def _checked(self, error: BaseException | None, words: str) -> None:
+        """The check has ended: the value set (the edit taken, and what waited behind it applied in turn), refused in
+        the command's own words, or not set for the check's own reason (cancelled, not finished), said in ``words``."""
+        self.checking = None
+        self.cancel_button.hide()
+        cells, self._waiting_cells = self._waiting_cells, []
+        if error is None and not words:
+            self._taken()
+            for cell in cells:
+                self.pending.pop(cell, None)
+            self.refresh()
+            if cells and self.pending:
+                self.apply_pending()
+            self.apply_button.setEnabled(bool(self.pending))
+            return
+        self._status(words or str(error))
+        self.refresh()
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
         if not event.spontaneous() and self.refusal:
@@ -542,6 +595,7 @@ class ParametersPanel(Region):
         """One edit through its typed operation (item E5a: the cell is the collector); False (with the message
         shown) when refused."""
         document, invoke = self.session.document, self.session.invoke
+        self._waited = False
         try:
             if kind == "user":
                 record = document.parameters.get(name)
@@ -555,11 +609,11 @@ class ParametersPanel(Region):
                     if unit is None:
                         raise ExpressionError(f"{text!r} is not in the Unit list")
                     if unit != record.get("unit", LENGTH):
-                        invoke("parameters.set", {"name": name, "expression": self._for_unit(record, unit), "unit": unit})
+                        self._set({"name": name, "expression": self._for_unit(record, unit), "unit": unit})
                 elif column == EXPR:
                     typed = self._typed(text, record.get("unit", LENGTH))
                     if typed != record.get("expr", ""):
-                        invoke("parameters.set", {"name": name, "expression": typed})
+                        self._set({"name": name, "expression": typed})
                 elif column == COMMENT:
                     if text != record.get("comment", ""):
                         invoke("parameters.set", {"name": name, "comment": text})
@@ -571,7 +625,7 @@ class ParametersPanel(Region):
                     if current.driven:
                         raise ExpressionError(f"{name} is a driven dimension and shows the measured value; Toggle Driving in the sketch to set it")
                     if text != current.expr:
-                        invoke("parameters.set", {"name": name, "expression": text})
+                        self._set({"name": name, "expression": text})
                 elif column == COMMENT:
                     if text != current.comment:
                         invoke("parameters.set", {"name": name, "comment": text})
@@ -583,6 +637,8 @@ class ParametersPanel(Region):
         except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
             self._status(str(exc))
             return False
+        if self._waited:
+            return False  # not taken yet: ``_checked`` hears how its check ends
         self._taken()
         return True
 
@@ -601,6 +657,8 @@ class ParametersPanel(Region):
             pair = [(kind, name, UNIT), (kind, name, EXPR)]
             together = kind == "user" and column in (UNIT, EXPR) and all(cell in self.pending for cell in pair)
             if not (self._apply_row(name, *(self.pending[cell] for cell in pair)) if together else self._apply_edit(kind, name, column, self.pending[key])):
+                if self._waited:  # its value is checked in a worker: it and what waits behind it go on from ``_checked``
+                    self._waiting_cells = list(pair) if together else [key]
                 break
             for cell in pair if together else [key]:
                 del self.pending[cell]
@@ -608,13 +666,16 @@ class ParametersPanel(Region):
 
     def _apply_row(self, name: str, label: str, text: str) -> bool:
         """A user row's Unit and Expression as one document command, the expression typed in the new Unit."""
+        self._waited = False
         try:
             unit = UNIT_KEYS.get(label)
             if unit is None:
                 raise ExpressionError(f"{label!r} is not in the Unit list")
-            self.session.invoke("parameters.set", {"name": name, "expression": self._typed(text, unit), "unit": unit})
+            self._set({"name": name, "expression": self._typed(text, unit), "unit": unit})
         except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
             self._status(str(exc))
+            return False
+        if self._waited:
             return False
         self._taken()
         return True

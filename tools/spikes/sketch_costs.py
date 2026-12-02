@@ -887,6 +887,80 @@ def part_drag() -> None:
             planegcs_backend.SECOND_TRIES = tries
 
 
+def part_parameters() -> None:
+    """Item E14e (decision 541 (b)): Change Parameters on a value a free 2,000-segment piece cannot meet, the window's
+    way: the command run with the pieces given (the look, which stops where the regeneration would solve the piece), the
+    piece's trial cut, the worker's judge (one timing, the worker's own time), then the run with its answer given. The
+    window's thread is the look, the cut and the run, each the faster of two; with ``--profile`` each under the profiler.
+    Then a value the piece can meet (the outline free, no Fix on the line's ends), the same way. Before: session PP45's
+    249,702.0 ms on the calling thread (S234 (2); ``routes --before``)."""
+    import math
+
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+    from tests.unit.sketch.test_pieces import outline
+
+    def met_session():
+        session = headless_session()
+        editor = session.active_sketch
+        ids = outline(editor.sketch, 2000, fixed=False)
+        s = editor.sketch
+        length = math.dist(s.point(f"{ids[0]}.start"), s.point(f"{ids[0]}.end"))
+        s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1", driven=True)
+        assert editor.commit("Edit sketch").ok
+        editor.sketch.dimensions["d1"].driven = False
+        editor.commit("Edit sketch")
+        assert session.execute("sketch.finish", {}).ok
+        return session, editor.name, str(round(length + 0.01, 3))
+
+    for label, make in (("a value a 2,000-segment piece cannot meet", lambda: unmet_session(finished=True)), ("a value it can meet", met_session)):
+        if "--met" in sys.argv and make is not met_session:
+            continue
+        session, name, value = make()
+        params = {"name": "d1", "expression": value}
+        given = GivenPieces()
+
+        def look():
+            given.wanted = []
+            with pieces_given(session.document, given):
+                return session.execute("parameters.set", params)
+
+        look_best, look_slow, first = faster(look)
+        assert not first.ok and len(given.wanted) == 1, (first, given.wanted)
+        wanted = given.wanted[0]
+        cut_best, cut_slow, trial = faster(lambda: judgement.wanted_trial(wanted, "d1", "d1 was not changed"))
+        t0 = time.perf_counter()
+        answer = judgement.judge(trial.params)
+        worker = time.perf_counter() - t0
+        given.answers[wanted.key] = answer
+        if answer["status"] == "ok":  # a value set stands: the second timing is its own fresh session's
+            runs = []
+            for fresh in (session, None):
+                if fresh is None:
+                    session, name, value = make()
+                given.wanted = []
+                t0 = time.perf_counter()
+                with pieces_given(session.document, given):
+                    result = session.execute("parameters.set", params)
+                runs.append(time.perf_counter() - t0)
+            run_best, run_slow = min(runs), max(runs)
+        else:
+            run_best, run_slow, result = faster(look)
+        assert not given.wanted, "the run asked for the piece again"
+        said = result.error.message if result.error is not None else ""
+        print(f"{label}, Change Parameters the window's way: the look {ms(look_best)} (the slower {ms(look_slow)}), the trial's cut {ms(cut_best)} "
+              f"(the slower {ms(cut_slow)}), the run with the answer {ms(run_best)} (the slower {ms(run_slow)}); the window's thread "
+              f"{ms(look_best + cut_best + run_best)}; the worker's judge {ms(worker)} (one timing), its answer {answer['status']} "
+              f"{answer['conflicting']}; done: {result.ok}; said: {said[:200]}", flush=True)
+        if "--profile" in sys.argv and answer["status"] != "ok":
+            print(profile_top(look, 30), flush=True)
+        if answer["status"] == "ok":  # what is left on the calling thread once the value is set: the next regeneration
+            t0 = time.perf_counter()
+            session.document.regenerate()
+            print(f"   the next regeneration with nothing given (the piece solved from the stored geometry): {ms(time.perf_counter() - t0)} (one timing)", flush=True)
+
+
 PARTS = {
     "pattern": part_pattern,
     "outline": part_outline,
@@ -903,9 +977,10 @@ PARTS = {
     "unmet": part_unmet,
     "routes": part_routes,
     "relocate": part_relocate,
+    "parameters": part_parameters,
 }
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or list(PARTS):
+    for name in [a for a in sys.argv[1:] if not a.startswith("--")] or list(PARTS):  # a switch (--before, --profile) is its part's to read
         print(f"== {name} ==", flush=True)
         PARTS[name]()

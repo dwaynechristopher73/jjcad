@@ -35,14 +35,14 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Iterable, NamedTuple
 
-from jjcad.core.errors import said
+from jjcad.core.errors import coded, said
 from jjcad.core.sketch.check import REACH, past_reach, reach_words
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
 from jjcad.core.sketch.passes import walked
-from jjcad.core.sketch.model import Arc, Circle, Constraint, Dimension, Sketch, SketchError
+from jjcad.core.sketch.model import Arc, Circle, Constraint, Dimension, Sketch, SketchError, entity_from_dict
 from jjcad.core.sketch.orientation import FLIP_WORDS, changing, follow, put_back, signature, sides, size_of, snapshot, turned
 from jjcad.solver.backend import AXES, DEFAULT_PROBE_BUDGET_S, ORIGIN, SketchSolverBackend, SolveResult, SolverError, create_backend
 
@@ -341,6 +341,84 @@ def _carried(proof: _Proof, probe: bool) -> SolveResult:
 def _proof_of(result: SolveResult, probe: bool, uncounted: bool) -> _Proof:
     return _Proof(result.dof, tuple(result.redundant), tuple(result.partially_redundant), dict(result.constrained) if probe else None,
                   result.probe_complete, dict(result.holding), uncounted)
+
+
+# -- a piece's solve given by a worker (item E14e, decision 541 (b)) ---------------------------------------------------
+
+
+def pieces_wanted(pieces: list[tuple[bytes, tuple[str, ...]]]) -> RuntimeError:
+    """What a solve run for the window (``GivenPieces``) raises where it met pieces past the bound it would have to solve
+    and was given no answer for: it stops there, nothing solved or written, each such piece named by its content key and
+    its entities (``pieces`` on the error). Coded ``command.held``: a refusal, not a fault, the run waiting on a check
+    in a worker."""
+    curves = sum(len(entities) for _key, entities in pieces)
+    stop = coded(RuntimeError(f"a piece of {curves:,} curves waits for its check"), "command.held")
+    stop.pieces = pieces  # type: ignore[attr-defined]
+    return stop
+
+
+class Wanted(NamedTuple):
+    """One piece a window's run asked for: the sketch feature, the piece's content key as that regeneration loaded it,
+    the feature's params as that regeneration read them (the new values in them) and the piece's entities."""
+
+    feature: str
+    key: bytes
+    params: dict[str, Any]
+    entities: tuple[str, ...]
+
+
+class GivenPieces:
+    """What the window hands a design's sketch features for one parameter command's run (item E14e, decision 541 (b);
+    S234 (2)): the regeneration's solve then never solves or diagnoses a piece past the bound on the calling thread.
+    Where it would (the piece does not stand where every equation is met), it reads the answer a worker made for that
+    piece (``judgement.judge``, kind "value"), failed or solved, under the piece's content key (``_proof_key``: its
+    params as loaded, so an answer made for other values, another geometry or another bound is never read); with no
+    answer it stops (``pieces_wanted``) and the piece is listed in ``wanted`` for the window to have solved, the command
+    refusing itself and the design left as it was. With ``ask`` off a piece with no answer is solved at once, as with
+    nothing given. Before, Change Parameters on a value a 2,000-segment piece cannot meet held the calling thread
+    249,702.0 ms, four solves and two diagnoses inside the regeneration (S234 (2))."""
+
+    def __init__(self, ask: bool = True) -> None:
+        self.ask = ask
+        self.answers: dict[bytes, dict[str, Any]] = {}
+        self.wanted: list[Wanted] = []
+        self.taken: list[tuple[_Piece, dict[str, Any]]] = []  # the last solve's pieces read as their answers solved them
+
+    def reading(self) -> GivenPieces:
+        """The same answers for a solve that reads them and asks for nothing (the open sketch's working copy, read
+        again after the command's regeneration): a piece with no answer is solved there as before."""
+        out = GivenPieces(ask=False)
+        out.answers = self.answers
+        return out
+
+    def want(self, feature: str, params: dict[str, Any], pieces: list[tuple[bytes, tuple[str, ...]]]) -> None:
+        self.wanted.extend(Wanted(feature, key, params, entities) for key, entities in pieces)
+
+    def write(self, sketch: Sketch) -> None:
+        """The taken pieces as their answers solved them, into ``sketch``: each entity, and each offset link's distance
+        with its copies (``judgement.judge``'s ``links``)."""
+        for piece, answer in self.taken:
+            for data in answer["entities"]:
+                sketch.entities[data["id"]] = entity_from_dict(data)
+            for link in piece.constraints:
+                if link.type == "offset" and link.id in (answer.get("links") or {}):
+                    link.params["distance"] = float(answer["links"][link.id])
+
+
+def _given_result(piece: _Piece, answer: dict[str, Any]) -> SolveResult | None:
+    """A worker's answer for ``piece`` as the solve of it would have read it: ok and uncounted with its Tangents'
+    touching points, or failed with what the worker's diagnosis named. None for an answer that is not this piece's
+    (a solved one that does not hold exactly its entities): it is not read."""
+    if answer.get("status") == "ok":
+        if {str(data.get("id")) for data in answer.get("entities", [])} != set(piece.entities):
+            return None
+        holding = {str(cid): (str(points[0]), str(points[1])) for cid, points in (answer.get("holding") or {}).items()}
+        return SolveResult("ok", 0, holding=holding)
+    return SolveResult(
+        str(answer.get("status", "failed")), int(answer.get("dof", 0)), [str(c) for c in answer.get("conflicting", [])],
+        [str(c) for c in answer.get("redundant", [])], [str(c) for c in answer.get("partially_redundant", [])],
+        [str(e) for e in answer.get("degenerate", [])], closed=[str(e) for e in answer.get("closed", [])],
+    )
 
 
 # -- a pattern's copies placed from their seeds (item E14) -------------------------------------------------------------
@@ -715,7 +793,7 @@ def measure_driven(sketch: Sketch, dimensions: Iterable[Dimension] | None = None
 
 
 def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None, keep_sides: bool = False,
-                 count_all: bool = False, proven: ProvenPieces | None = None) -> SolveReport:
+                 count_all: bool = False, proven: ProvenPieces | None = None, given: GivenPieces | None = None) -> SolveReport:
     """Solve ``sketch`` in place (unless ``write`` is False) and report. The
     backend diagnoses again at the solution, so the dof and the redundant
     list are those of the solved geometry (a second Collinear on the same
@@ -745,21 +823,33 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
     With ``proven`` (a sketch feature's ``ProvenPieces``, item E14b) a piece whose params are the ones its last written
     solve left is carried, not loaded, and each piece this solve writes is proven for the next; a count (``count_all``)
-    reads every piece."""
+    reads every piece.
+
+    With ``given`` (the window's run of a parameter command, item E14e) a piece past the bound that would be solved
+    here is read as the worker's answer for it solved it, or the solve stops (``pieces_wanted``, ``GivenPieces``)."""
     far = past_reach(sketch)
     if far:
         return _past_reach(sketch, previous, far)
     if keep_sides and write and sketch.entities:
         values = changing(sketch)
-        report = _solve_keeping_sides(sketch, probe, previous, values, proven) if values else _solve_with(sketch, write, probe, previous, proven)
+        if not values:
+            report = _solve_with(sketch, write, probe, previous, proven, given)
+        elif given is not None:
+            report = _solve_keeping_sides(sketch, probe, previous, values, proven, given)
+        else:  # called with its five as before (a test's stand-in takes them)
+            report = _solve_keeping_sides(sketch, probe, previous, values, proven)
     else:  # the ordinary call kept as it was (a test's stand-in for _solve takes its four)
-        report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve_with(sketch, write, probe, previous, proven)
+        report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve_with(sketch, write, probe, previous, proven, given)
     far = past_reach(sketch) if write and report.ok else []
     return _past_reach(sketch, previous or report, far) if far else report
 
 
-def _solve_with(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, proven: ProvenPieces | None) -> SolveReport:
-    """``_solve`` with the proven pieces when there are any; called with its four otherwise (a test's stand-in takes them)."""
+def _solve_with(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, proven: ProvenPieces | None,
+                given: GivenPieces | None = None) -> SolveReport:
+    """``_solve`` with the proven pieces and the given ones when there are any; called with its four otherwise (a test's
+    stand-in takes them)."""
+    if given is not None:
+        return _solve(sketch, write, probe, previous, proven=proven, given=given)
     return _solve(sketch, write, probe, previous, proven=proven) if proven is not None else _solve(sketch, write, probe, previous)
 
 
@@ -785,12 +875,15 @@ def _step(sketch: Sketch) -> bool:
     return True
 
 
-def _changing_part(sketch: Sketch, values: dict[str, tuple[float, float]]) -> Sketch:
+def _changing_part(sketch: Sketch, values: dict[str, tuple[float, float]], skip: frozenset[str] = frozenset()) -> Sketch:
     """The pieces that hold the changing dimensions as a sketch of their own, sharing the sketch's entities,
     constraints and dimensions (decision 104: pieces share no equation, so they step alone; the review's round 1: each
-    step solved and read the whole sketch, 8,000 imported segments with it)."""
+    step solved and read the whole sketch, 8,000 imported segments with it). ``skip``: the first entity of each piece
+    left out, one read as a worker solved it, its sides kept there (item E14e): no step solves it here."""
     part = Sketch(dict(sketch.plane))
     for piece in _split(sketch):
+        if piece.entities[0] in skip:
+            continue
         if any(dimension.id in values for dimension in piece.dimensions):
             part.entities.update((entity_id, sketch.entities[entity_id]) for entity_id in piece.entities)
             part.constraints.update((constraint.id, constraint) for constraint in piece.constraints)
@@ -799,22 +892,32 @@ def _changing_part(sketch: Sketch, values: dict[str, tuple[float, float]]) -> Sk
 
 
 def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | None, values: dict[str, tuple[float, float]],
-                         proven: ProvenPieces | None = None) -> SolveReport:
+                         proven: ProvenPieces | None = None, given: GivenPieces | None = None) -> SolveReport:
     """``solve_sketch`` with ``keep_sides`` once a value changed: see there. The steps solve only the pieces that hold
     the changing dimensions, a jump judged against their size; the report is the direct solve's (the same equations,
-    the stepped geometry)."""
+    the stepped geometry). A piece read as a worker solved it (``given``, item E14e) was solved there with its sides
+    kept, so it takes no step here and is written again as given once the others have stepped."""
     start = snapshot(sketch)
     held = sides(signature(sketch))
-    report = _solve_with(sketch, True, probe, previous, proven)
+    report = _solve_with(sketch, True, probe, previous, proven, given)
     if not report.ok:
         return report  # a solve that fails writes nothing: refused as before, in its own words
     if not turned(held, signature(sketch)):
         return report
-    direct_size = size_of(_changing_part(sketch, values))  # the pieces as the direct solve left them
+    skip = frozenset(piece.entities[0] for piece, _answer in given.taken) if given is not None else frozenset()
+    direct_size = size_of(_changing_part(sketch, values, skip))  # the pieces as the direct solve left them
     put_back(sketch, start)
-    part = _changing_part(sketch, values)
+    part = _changing_part(sketch, values, skip)
+    if given is not None and skip:
+        values = {key: value for key, value in values.items() if key in part.dimensions}
+        if not values:  # only a given piece changes: the worker's own stepped solve is its answer
+            given.write(sketch)
+            measure_driven(sketch)
+            return report
     if follow(part, values, sides(signature(part)), _step, max(size_of(part), direct_size)):
         sketch.entities.update(part.entities)
+        if given is not None:
+            given.write(sketch)
         measure_driven(sketch)
         return report
     put_back(sketch, start)
@@ -825,8 +928,10 @@ def _solve_keeping_sides(sketch: Sketch, probe: bool, previous: SolveReport | No
 
 
 def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | None, count_all: bool = False,
-           proven: ProvenPieces | None = None) -> SolveReport:
+           proven: ProvenPieces | None = None, given: GivenPieces | None = None) -> SolveReport:
     """``solve_sketch`` without the sides kept."""
+    if given is not None:
+        given.taken = []
     apply_setting_dimensions(sketch)
     if not sketch.entities:
         return SolveReport("empty", 0)
@@ -854,6 +959,8 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     spent = 0.0
     # each piece found standing where every equation is met and read ok, by its params as loaded (item E14b): proven
     to_prove: list[tuple[bytes, SolveResult, bool]] = []
+    wanted: list[tuple[bytes, tuple[str, ...]]] = []  # the pieces past the bound a window's run has no answer for (item E14e)
+    refused: dict[str, Any] | None = None  # the first given answer refused for a flip or the reach: its report is the sketch's
     for full_piece in whole:
         key = _proof_key(sketch, full_piece) if proven is not None and not count_all and _provable(full_piece, placing) else None
         if key is not None and proven is not None:
@@ -872,6 +979,23 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             # after all, so what failed is named. One standing where every equation is met is left there: PlaneGCS's
             # solve of a 2,000-segment free outline took 15.6 s with nothing to move
             standing = backend.settled()
+            if given is not None and not standing:
+                # the window's run of a parameter command (item E14e): the piece is not solved or diagnosed here; it is
+                # read as the worker's answer for these very params solved it, or the run stops and asks for it
+                asked = _proof_key(sketch, full_piece)
+                answer = given.answers.get(asked)
+                found = _given_result(full_piece, answer) if answer is not None else None
+                if found is not None and answer is not None:
+                    results.append(found)
+                    if found.status == "ok":
+                        uncounted.append(full_piece)
+                        given.taken.append((full_piece, answer))
+                    elif refused is None and (answer.get("flipped") or answer.get("reach")):
+                        refused = answer
+                    continue
+                if given.ask:
+                    wanted.append((asked, tuple(full_piece.entities)))
+                    continue
             quick = _standing(backend) if standing else backend.solve(probe=False, diagnose=False)
             if quick.status == "ok":
                 quick.constrained, quick.dof = {}, 0
@@ -904,7 +1028,21 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         solved.append((piece, backend))
         if stood and key is not None:
             to_prove.append((key, result, False))
+    if wanted:
+        raise pieces_wanted(wanted)
+    if given is not None and refused is not None:
+        # the worker's solve of a given piece kept its sides or its reach by refusing the value: the report the solve
+        # here makes of such a value (``_solve_keeping_sides``, ``_past_reach``), nothing written
+        given.taken = []
+        dof = previous.dof if previous is not None else 0
+        constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
+        if refused.get("reach"):
+            words = said(str(refused["reach"]), REACH, ids=[str(i) for i in refused.get("reach_ids", [])])
+            return SolveReport("failed", dof, constrained=constrained, message=words, reach=words)
+        return word_report(SolveReport("failed", dof, constrained=constrained, flipped=True), sketch)
     result = _merge(results)
+    if given is not None and result.status != "ok":
+        given.taken = []  # a solve that fails writes nothing
     flags = dict(result.constrained)
     degenerate, closed = list(result.degenerate), list(result.closed)
     if placing.copies:
@@ -928,6 +1066,8 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
     if write and result.status == "ok":
+        if given is not None:
+            given.write(sketch)  # before the others' links are followed: a given link keeps the distance its answer holds
         if _write_pieces(sketch, solved, placing, turns):
             _seat_again(sketch)
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}

@@ -7,7 +7,10 @@ long line is checked in a worker in the window (about 13 s here). Run it to rege
 (``python tests/data/make_free_outline.py`` from the repo root inside .venv). With ``--long`` it writes
 ``free_outline_2000.jjcad`` instead, the same design at 2,000 segments, for ``p25c1`` step 17 (item E14d, S251): a Move
 of its long line is checked in the worker about 16 s, long enough for the step's views, wheel, Ctrl+Z and Cancel; at
-1,000 segments that check ended in about 3 s, before the step's Ctrl+Z, which then undid the move it had made."""
+1,000 segments that check ended in about 3 s, before the step's Ctrl+Z, which then undid the move it had made. With
+``--dimensioned`` it writes ``free_outline_2000_d1.jjcad``, the 2,000-segment design with the long line's length as the
+driving dimension d1, for ``p25c1`` step 18 (item E14e): a value typed for d1 in Change Parameters is checked in the
+worker."""
 
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ OUT = Path(__file__).with_name("free_outline.jjcad")
 SEGMENTS = 1000
 LONG_OUT = Path(__file__).with_name("free_outline_2000.jjcad")  # p25c1 step 17's design (``--long``)
 LONG_SEGMENTS = 2000
+DIMENSIONED_OUT = Path(__file__).with_name("free_outline_2000_d1.jjcad")  # p25c1 step 18's design (``--dimensioned``)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the repo root, for the tests' outline when run as a script
 from tests.unit.sketch.test_pieces import outline  # noqa: E402
 
@@ -40,9 +44,13 @@ def sketch_of(segments: int = SEGMENTS) -> tuple[Sketch, str]:
     return sketch, line.id
 
 
-def build(segments: int = SEGMENTS) -> Document:
+def build(segments: int = SEGMENTS, dimensioned: bool = False) -> Document:
     document = Document()
-    sketch, _ = sketch_of(segments)
+    sketch, line = sketch_of(segments)
+    if dimensioned:  # the long line's length, driving
+        start, end = sketch.entities[line].start, sketch.entities[line].end
+        length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+        sketch.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, dimension_id="d1")
     sketch.plane = {"kind": "origin", "name": "XY"}
     document.features.append(SketchFeature("Sketch1", sketch.to_params()))
     return document
@@ -50,6 +58,9 @@ def build(segments: int = SEGMENTS) -> Document:
 
 def main() -> None:
     segments, out = (LONG_SEGMENTS, LONG_OUT) if "--long" in sys.argv[1:] else (SEGMENTS, OUT)
+    dimensioned = "--dimensioned" in sys.argv[1:]
+    if dimensioned:
+        segments, out = LONG_SEGMENTS, DIMENSIONED_OUT
     registry.clear()
     manager = PluginManager(registry)
     manager.load("jjcad.plugins.solid", "builtin")
@@ -57,7 +68,7 @@ def main() -> None:
     trial, line = sketch_of(segments)
     constraint = trial.add_constraint("horizontal", [line])
     assert pieces_past_bound(trial, (constraint.id,), seated=True) is not None, "the outline is not past the bound: a new constraint on it would be judged at once"
-    document = build(segments)
+    document = build(segments, dimensioned)
     document.regenerate()
     save(document, out)
     sketch = document.sketches["Sketch1"]

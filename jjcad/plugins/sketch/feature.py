@@ -21,6 +21,8 @@ is never changed under it).
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from jjcad.core.document import Feature, RegenContext
@@ -29,7 +31,7 @@ from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.dimensions import unit_of
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.profiles import SketchResult, build_result, plane_from_params
-from jjcad.core.sketch.solve import ProvenPieces, SolveReport, solve_sketch
+from jjcad.core.sketch.solve import GivenPieces, ProvenPieces, SolveReport, solve_sketch
 
 
 def structure_key(params: dict[str, Any]) -> str:
@@ -55,6 +57,9 @@ class SketchFeature(Feature):
         # regeneration's, carry a piece a change did not touch instead of loading it again
         self.proven = ProvenPieces()
         self._built: SketchResult | None = None  # the last regeneration's result: its faces kept where nothing changed (E14b)
+        # the window's hand-over for one parameter command's run (``pieces_given``, item E14e): the regeneration reads a
+        # piece past the bound as a worker solved it, or stops and asks for it; None at every other time
+        self.given: GivenPieces | None = None
 
     def sketch(self) -> Sketch:
         """A working copy of the stored sketch."""
@@ -67,7 +72,13 @@ class SketchFeature(Feature):
         previous = self._solve_cache[1] if self._solve_cache is not None and self._solve_cache[0] == key else None
         # the stored geometry is the last edit's solution; a parameter's change of a dimension's value since is solved
         # keeping its sides, or the report is failed and flipped (item E10)
-        report = solve_sketch(sketch, previous=previous, keep_sides=True, proven=self.proven)
+        try:
+            report = solve_sketch(sketch, previous=previous, keep_sides=True, proven=self.proven, given=self.given)
+        except RuntimeError as stop:  # the window's run (``solve.pieces_wanted``): the pieces it has a worker solve, as this regeneration read them
+            pieces = getattr(stop, "pieces", None)
+            if pieces is not None and self.given is not None:
+                self.given.want(self.name, self.params, pieces)
+            raise
         # by the path taken (the review's note (e), S232): a full solve that carries every piece probes nothing either
         self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.value_only and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
@@ -110,3 +121,17 @@ class SketchFeature(Feature):
                 return
         raise KeyError(name)
 
+
+
+@contextmanager
+def pieces_given(document: Any, given: GivenPieces) -> Iterator[GivenPieces]:
+    """``given`` handed to every sketch feature of ``document`` for the run inside the block and taken away after it,
+    whatever the run did (item E14e, decision 541 (b): a given result is used only by the run it was made for)."""
+    features = [feature for feature in document.features if isinstance(feature, SketchFeature)]
+    for feature in features:
+        feature.given = given
+    try:
+        yield given
+    finally:
+        for feature in features:
+            feature.given = None

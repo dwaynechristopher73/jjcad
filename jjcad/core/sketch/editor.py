@@ -269,7 +269,11 @@ class SketchEditor:
             # as the regeneration solved it (item E10); this editor's own commit, the params it has just solved, read again
             # through the value-only path, which keeps a count the person asked for where its piece stands as counted
             # (item E14: re-solved whole, a counted piece past the bound was uncounted again at every commit)
-            self.report = self._word(self._solved(self.sketch, previous=self.report if own else None, keep_sides=True))
+            # a parameter command the window ran with a worker's answers given (item E14e): the working copy reads the
+            # same pieces as that worker solved them, as the regeneration just did, and solves none of them here
+            handed = getattr(self.feature, "given", None)
+            given = handed.reading() if handed is not None else None
+            self.report = self._word(self._solved(self.sketch, previous=self.report if own else None, keep_sides=True, given=given))
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection
