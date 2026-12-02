@@ -550,20 +550,12 @@ def _kept_build(result: SketchResult, kept: SketchResult) -> SketchResult:
 def _open_wires(result: SketchResult, sketch: Sketch, kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
     """The open chains' wires. With ``kept`` (the last build, where the split kept its cycles: no changed curve comes
     near an unchanged one, item E14c) a chain of unchanged curves keeps its wires, made of the edges this build kept
-    too, and the changed curves are walked among themselves; unless a joint that names an unchanged curve came or went,
-    or a joint stands between an unchanged curve and a changed one (ends a Coincident joins though they lie apart, in a
-    sketch not yet solved), which ``find_loops`` reads, when every chain is walked again."""
+    too, and the changed curves are walked among themselves; unless the kept chains may not stand (``_chains_stand``),
+    when every chain is walked again."""
     made: list[tuple[list[str], list[TopoDS_Shape]]] | None = None
     if kept is not None:
         entity_of = sketch.entity_of
-        now, then = set(_joints(sketch)), set(_joints(kept.sketch))
-
-        def crossing(joint: tuple[str, ...]) -> bool:
-            """Between an unchanged curve and a changed one: the chain through it is neither kept nor the changed curves' own."""
-            held = [entity_of(ref) in unchanged for ref in joint]
-            return any(held) and not all(held)
-
-        if not any(entity_of(ref) in unchanged for joint in now ^ then for ref in joint) and not any(crossing(joint) for joint in now | then):
+        if _chains_stand(sketch, kept, unchanged):
             part = Sketch(dict(sketch.plane))
             part.entities.update((e.id, e) for e in sketch.entities.values() if e.id not in unchanged)
             part.constraints.update((c.id, c) for c in sketch.constraints.values() if c.type == "coincident" and all(entity_of(r) in part.entities for r in c.refs))
@@ -575,6 +567,37 @@ def _open_wires(result: SketchResult, sketch: Sketch, kept: SketchResult | None 
         made = [(chain, _wires(result, chain)) for chain in find_loops(sketch)[1]]
     result.chains = made
     result.open_wires = [wire for _chain, wires in made for wire in wires]
+
+
+def _chains_stand(sketch: Sketch, kept: SketchResult, unchanged: frozenset[str]) -> bool:
+    """Whether the last build's chains of unchanged curves are this build's, the changed curves walked among themselves
+    (``find_loops`` joins ends by the coincident constraints first, then by place). Not where:
+
+    - a joint that names an unchanged curve came or went;
+    - a joint stands between an unchanged curve and a changed one (ends a Coincident joins though they lie apart, in a
+      sketch not yet solved): the chain through it is neither a kept one nor the changed curves' own. The origin and
+      the axes name no curve, so a joint to one is the other curve's alone;
+    - a curve that bounds nothing (a construction line, a point) changed: the split gives it no box, yet its ends join
+      the profile curves' by place and its joints carry a chain across;
+    - a chain that held a changed curve also held an unchanged one, which would be left in no chain."""
+    entity_of = sketch.entity_of
+    here, there = sketch.entities, kept.sketch.entities
+    now, then = set(_joints(sketch)), set(_joints(kept.sketch))
+    walked("joints", len(now | then))
+
+    def held(ref: str) -> bool:
+        owner = entity_of(ref)
+        return owner in unchanged or (owner not in here and owner not in there)  # the origin: no curve of either build
+
+    if any(entity_of(ref) in unchanged for joint in now ^ then for ref in joint):
+        return False
+    for joint in now | then:
+        marks = [held(ref) for ref in joint]
+        if any(marks) and not all(marks):
+            return False
+    if any(not e.is_profile_edge for entities in (here, there) for e in entities.values() if e.id not in unchanged):
+        return False
+    return not any(e in unchanged for chain, _wires in kept.chains if not unchanged.issuperset(chain) for e in chain)
 
 
 def _wires(result: SketchResult, chain: list[str]) -> list[TopoDS_Shape]:

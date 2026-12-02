@@ -234,7 +234,9 @@ def test_the_kept_split_is_not_used_beside_an_untouched_curve_whose_box_it_canno
     kept = cycles(before)
     after = Sketch.from_params(before.to_params())
     move(after, [line.id], -40.0, 0.0)  # now through the ellipse
-    assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+    with recording() as passes:
+        assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+    assert passes == {"boxes": [1], "box_tests": [0]}, passes  # the ellipse is the one unchanged curve: no comparison made
     assert len(regions(after)) == 2
 
 
@@ -333,13 +335,25 @@ def test_many_changed_curves_are_never_each_judged_against_every_unchanged_one()
     many = moved(400)
     with recording() as passes:
         assert cycles_keeping(many, before, kept, unchanged_of(before, many)) is None
-    assert passes.get("box_tests", [0]) == [0] and "boxes" not in passes, passes
-    few = moved(regions_module.BOX_LIMIT // 2)  # as it was and as it is: BOX_LIMIT boxes
+    assert passes == {"box_tests": [0]}, passes  # no curve judged, no box read
+    # the bound itself (item-check round 2, rows 3 and 5): short lines standing free inside the rings, each clear of
+    # every other curve. 32 of them moved are BOX_LIMIT boxes (each as it was and as it is): the kept split answers,
+    # with the whole split's regions. One more line added is one box more: no answer, before any box is read.
+    free = Sketch.from_params(before.to_params())
+    lines = [free.add_line((-60.0 + 4.0 * k, 0.0), (-60.0 + 4.0 * k, 2.0)).id for k in range(regions_module.BOX_LIMIT // 2)]
+    stood = cycles(free)
+    few = Sketch.from_params(free.to_params())
+    move(few, lines, 0.0, 10.0)
+    assert len(lines) * 2 == regions_module.BOX_LIMIT == 64
     with recording() as passes:
-        cycles_keeping(few, before, kept, unchanged_of(before, few))
-    assert 0 < sum(passes["box_tests"]) <= 400 * regions_module.BOX_LIMIT, passes
-    over = moved(regions_module.BOX_LIMIT // 2 + 1)
-    assert cycles_keeping(over, before, kept, unchanged_of(before, over)) is None
+        found = cycles_keeping(few, free, stood, unchanged_of(free, few))
+    assert found is not None and described(assemble(found)) == described(regions(few))
+    assert passes["box_tests"] == [0] and passes["boxes"] == [800], passes  # no ring curve lies inside the moved lines' box
+    over = Sketch.from_params(few.to_params())
+    over.add_line((70.0, 0.0), (70.0, 2.0))
+    with recording() as passes:
+        assert cycles_keeping(over, free, stood, unchanged_of(free, over)) is None
+    assert passes == {"box_tests": [0]}, passes
     # an answer counts its comparisons too: a circle between two lines that moved is judged against each line's two boxes
     apart = Sketch()
     left, right = apart.add_line((-50.0, 0.0), (-40.0, 0.0)), apart.add_line((40.0, 0.0), (50.0, 0.0))
@@ -368,3 +382,113 @@ def test_a_joint_that_stays_between_a_moved_curve_and_an_unchanged_one_walks_eve
     from_last = build_result("Sketch1", after, plane, ok, previous=last)
     assert [chain for chain, _wires in from_last.chains] == [[u.id, c.id]]
     assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
+
+
+# -- item-check round 2 (session PP49) ---------------------------------------------------------------------------------
+
+
+def chains_of(result) -> list[list[str]]:
+    return [chain for chain, _wires in result.chains]
+
+
+def test_a_curve_joined_to_the_origin_is_no_crossing_joint_and_a_moved_one_is():
+    """Round 2, row 2: the origin names no curve. An unchanged line joined to it keeps its chain when another curve
+    moves (the loops are walked for the moved curve alone); a moved line joined to it walks every chain again."""
+    before = Sketch()
+    from_origin = before.add_line((0.0, 0.0), (10.0, 0.0))
+    before.add_constraint("coincident", [f"{from_origin.id}.start", "origin"], badge=False)
+    other = before.add_line((50.0, 0.0), (60.0, 0.0))
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    after = Sketch.from_params(before.to_params())
+    move(after, [other.id], 0.0, 5.0)
+    with recording() as passes:
+        from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    assert passes["find_loops"] == [1], passes  # the moved line alone: the line from the origin keeps its chain
+    assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
+    both = Sketch.from_params(before.to_params())
+    both.add_constraint("coincident", [f"{other.id}.start", "origin"], badge=False)  # joined to the origin though it lies apart
+    last_both = build_result("Sketch1", both, plane, ok)
+    assert chains_of(last_both) == [[from_origin.id, other.id]]
+    moved = Sketch.from_params(both.to_params())
+    move(moved, [other.id], 0.0, 5.0)
+    again = build_result("Sketch1", moved, plane, ok, previous=last_both)
+    assert chains_of(again) == [[from_origin.id, other.id]]
+    assert built(again) == built(build_result("Sketch1", Sketch.from_params(moved.to_params()), plane, ok))
+
+
+def test_a_construction_line_that_bridges_two_curves_never_leaves_one_in_no_chain():
+    """Round 2, rows 6 and 10: a construction line bounds nothing and is given no box, yet its ends join the profile
+    curves' by place. Here its end lies on an unchanged line's end and a Coincident joins it to a second line half a
+    millimetre off; the construction line and the second line move together. The old chain went with the second line:
+    an unchanged curve it held is walked again, and so is every chain where a curve that bounds nothing changed."""
+    before = Sketch()
+    k = before.add_line((10.0, 0.0), (10.0, -8.0), linetype="construction")
+    u = before.add_line((0.0, 0.0), (10.0, 0.0))
+    c = before.add_line((10.5, 0.0), (20.0, 5.0))
+    before.add_constraint("coincident", [f"{k.id}.start", f"{c.id}.start"], badge=False)
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    assert chains_of(last) == [[u.id, c.id]]
+    after = Sketch.from_params(before.to_params())
+    move(after, [k.id, c.id], 0.0, 5.0)
+    from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    from_nothing = build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok)
+    assert chains_of(from_last) == chains_of(from_nothing) == [[u.id], [c.id]]
+    assert built(from_last) == built(from_nothing)
+    # the mirror: the construction line alone moves, onto the unchanged line's end
+    apart = Sketch()
+    k2 = apart.add_line((10.0, 30.0), (10.0, 22.0), linetype="construction")
+    u2 = apart.add_line((0.0, 0.0), (10.0, 0.0))
+    c2 = apart.add_line((10.5, 0.0), (20.0, 5.0))
+    apart.add_constraint("coincident", [f"{k2.id}.start", f"{c2.id}.start"], badge=False)
+    last = build_result("Sketch1", apart, plane, ok)
+    landed = Sketch.from_params(apart.to_params())
+    move(landed, [k2.id], 0.0, -30.0)
+    from_last = build_result("Sketch1", landed, plane, ok, previous=last)
+    assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(landed.to_params()), plane, ok))
+    assert chains_of(from_last) == [[u2.id, c2.id]]
+
+
+def test_a_side_moved_off_a_loop_its_joints_still_close_is_no_chain_of_its_own():
+    """Three lines closed by their joints are a loop, which makes no open wire. One side, standing off already, moves with
+    its joints standing (a sketch not yet solved): by the joints it is still the loop's, as a build from nothing reads it, where
+    the changed curves' own walk, which leaves a joint to an unchanged curve out, would call it a chain. No last chain
+    held it, so only the joint between a changed curve and an unchanged one says so."""
+    before = Sketch()
+    a = before.add_line((0.0, 0.0), (10.0, 0.0))
+    b = before.add_line((10.0, 0.0), (5.0, 8.0))
+    c = before.add_line((35.0, 8.0), (30.0, 0.0))  # the third side stands 30 mm off already, clear of the other two
+    for x, y in ((a, b), (b, c), (c, a)):
+        before.add_constraint("coincident", [f"{x.id}.end", f"{y.id}.start"], badge=False)
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    assert chains_of(last) == []
+    after = Sketch.from_params(before.to_params())
+    move(after, [c.id], 5.0, 0.0)
+    from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    assert chains_of(from_last) == chains_of(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok)) == []
+
+
+def test_a_construction_line_landing_between_two_ends_a_micron_apart_walks_every_chain_again():
+    """Two lines whose ends lie 1.5e-6 mm apart are two chains (the join tolerance is 1e-6 mm). A construction line
+    drawn before them, moved so that its end lies between the two, is within the tolerance of both, and the walk then
+    reads the three ends as one place: one chain. The construction line bounds nothing and has no box, so only the rule
+    for a changed curve that bounds nothing says the kept chains may not stand."""
+    before = Sketch()
+    k = before.add_line((40.0, 40.0), (40.0, 30.0), linetype="construction")
+    u = before.add_line((0.0, 0.0), (10.0, 0.0))
+    c = before.add_line((10.0 + 1.5e-6, 0.0), (20.0, 5.0))
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    assert chains_of(last) == [[u.id], [c.id]]
+    after = Sketch.from_params(before.to_params())
+    after.entities[k.id].start = (10.0 + 0.75e-6, 0.0)
+    after.entities[k.id].end = (10.0 + 0.75e-6, -10.0)
+    from_nothing = build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok)
+    assert chains_of(from_nothing) == [[u.id, c.id]]
+    assert chains_of(build_result("Sketch1", after, plane, ok, previous=last)) == [[u.id, c.id]]

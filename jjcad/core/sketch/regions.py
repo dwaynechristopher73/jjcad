@@ -841,8 +841,9 @@ def cycles_keeping(sketch: Sketch, before: Sketch, kept: list[Cycle], unchanged:
     ``unchanged`` the entities of ``sketch`` that are in ``before`` as they stand. Where no changed profile curve, as it
     was or as it is, comes within ``BOX_MARGIN`` of an unchanged one's box, the split of the unchanged curves is the one
     made then: their cycles are kept, the changed curves are split among themselves, and the two are put in the walk's
-    order. None where that cannot be said (a box touched, or a curve that is not a line, a circle or an arc is in the
-    sketch): the caller splits the whole sketch.
+    order. None where that cannot be said (a box touched, a curve that is not a line, a circle or an arc in the
+    sketch, the unchanged curves in another order, or more than ``BOX_LIMIT`` changed boxes): the caller splits the
+    whole sketch.
 
     The one pass over the whole sketch left is the boxes' (a comparison of numbers for each unchanged curve)."""
     moved = [e for e in sketch.entities.values() if e.id not in unchanged and e.is_profile_edge]

@@ -137,7 +137,7 @@ HELD = {"entity_keys": 12, "edges": 12, "regions": 12, "find_loops": 12}
 STILL = {"Toggle Driving": ("edges", "named", "regions", "find_loops"), "a Fix": ("edges", "named", "regions", "find_loops")}
 # every pass counted for an edit that moves a curve: the report's table is made from these names
 COUNTED = {
-    "entity_keys", "entity_keys_read", "past_reach", "from_params", "_split", "_proof_key", "unchanged", "boxes", "box_tests", "edges", "named", "regions", "find_loops",
+    "entity_keys", "entity_keys_read", "past_reach", "from_params", "_split", "_proof_key", "unchanged", "boxes", "box_tests", "joints", "edges", "named", "regions", "find_loops",
 }
 # a dimension's value set walks the flip guard's passes too (decision 541 (c)): the sides' signature and its turns
 GUARDED = {"signature", "_turns"}
