@@ -668,17 +668,19 @@ def test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece(
         for keep in (False, True):
             trial = Sketch.from_params(params)
             trial.dimensions["d1"].value = 14.88
-            # timed with the collector held off, as ``timeit`` times: in the whole suite's process a collection of its
-            # heap fell inside the guarded solve on every round and outside the direct one (+508 and +513 ms in two
-            # quick gates of session PP49, +196 to +224 ms for the test alone on the same tree)
+            # timed with what stands before it set aside from the collector (``gc.freeze``): in the whole suite's
+            # process a collection of its heap fell inside the guarded solve on every round and outside the direct one
+            # (+508 and +513 ms in two quick gates of session PP49, +196 to +224 ms for the test alone on the same
+            # tree). The collector stays on, so what the solve itself leaves to collect is still timed (item-check
+            # round 1, row 9: with the collector off a change that only added garbage would not have shown)
             gc.collect()
-            gc.disable()
+            gc.freeze()
             try:
                 t0 = time.perf_counter()
                 report = solve_sketch(trial, keep_sides=keep)
                 timings[keep].append(time.perf_counter() - t0)
             finally:
-                gc.enable()
+                gc.unfreeze()
             assert report.ok
             if keep:
                 apex = trial.entities[b.id].end

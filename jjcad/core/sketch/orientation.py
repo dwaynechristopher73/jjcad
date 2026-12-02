@@ -27,6 +27,7 @@ from typing import Callable
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, measure, raw_angle
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Dimension, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.passes import walked
 
 ZERO = 1e-6  # a scaled measure this close to nought has no side (a point on its line, a flat corner)
 FIRST_STEP = 1.0 / 16  # the audit's 16 steps
@@ -128,6 +129,7 @@ def _turns(joined: dict[str, int], curves: _Curves, out: dict[str, float]) -> di
     """The turn at each joint (two curve ends joined by a coincident): the sine of the angle from the first curve's way
     into the joint to the second's way out, each way read from the curve's far end. Returns the joints' curve ends."""
     groups: dict[int, list[str]] = {}
+    walked("_turns", len(joined))
     for ref, group in joined.items():
         entity_id, _sep, role = ref.partition(".")
         ends = curves.ends(entity_id)
@@ -331,6 +333,7 @@ def signature(sketch: Sketch) -> dict[str, float]:
     """The sketch's signed measures, each scaled to its size (see the module); their signs say which way round it is."""
     size = size_of(sketch)
     out: dict[str, float] = {}
+    walked("signature", len(sketch.entities))
     curves = _Curves(sketch)
     joined = sketch.joined_points()
     groups = _turns(joined, curves, out)

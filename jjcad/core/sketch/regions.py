@@ -817,6 +817,11 @@ def assemble(found: list[Cycle]) -> list[Region]:
 
 
 BOX_MARGIN = 1e-3  # mm: boxes this close count as touching (a thousand node tolerances)
+# The changed curves' boxes, as they were and as they are, past which the kept split gives no answer: each unchanged
+# curve inside their box is judged against every one of them, so 8,000 curves changed inside 8,000 unchanged cost
+# 3,292.9 ms where the whole split costs 247.2 ms (Mr. Hamilton's FAIL on item E14c, session PP49). 64 boxes are 32
+# curves moved: an edit beside an import, not a piece of it relocated.
+BOX_LIMIT = 64
 
 
 def _box(entity: Any) -> tuple[float, float, float, float] | None:
@@ -845,6 +850,9 @@ def cycles_keeping(sketch: Sketch, before: Sketch, kept: list[Cycle], unchanged:
     boxes = [box for box in map(_box, moved) if box is not None]
     if len(boxes) != len(moved):
         return None
+    if len(boxes) > BOX_LIMIT:
+        walked("box_tests", 0)  # too many to judge each unchanged curve against: the whole split is the cheaper
+        return None
     if [i for i in before.entities if i in unchanged] != [i for i in sketch.entities if i in unchanged]:
         return None  # the unchanged curves stand in another order: the walk would find their cycles in another
     walked("boxes", len(unchanged))
@@ -853,17 +861,22 @@ def cycles_keeping(sketch: Sketch, before: Sketch, kept: list[Cycle], unchanged:
     x1 = max((b[2] for b in boxes), default=0.0) + BOX_MARGIN
     y1 = max((b[3] for b in boxes), default=0.0) + BOX_MARGIN
     entities = sketch.entities
+    tests = 0  # the comparisons made, at most BOX_LIMIT for each unchanged curve
     for entity in entities.values():  # in the sketch's order, never a set's
         if entity.id not in unchanged or not entity.is_profile_edge:
             continue
         box = _box(entity)
         if box is None:
+            walked("box_tests", tests)
             return None
         if boxes and box[2] >= x0 and box[0] <= x1 and box[3] >= y0 and box[1] <= y1:
             # inside the changed curves' own box: judged against each of them
             for other in boxes:
+                tests += 1
                 if box[2] >= other[0] - BOX_MARGIN and box[0] <= other[2] + BOX_MARGIN and box[3] >= other[1] - BOX_MARGIN and box[1] <= other[3] + BOX_MARGIN:
+                    walked("box_tests", tests)
                     return None
+    walked("box_tests", tests)
     part = Sketch(dict(sketch.plane))
     part.entities.update((e.id, e) for e in sketch.entities.values() if e.id not in unchanged and e.is_profile_edge)
     found = [cycle for cycle in kept if cycle.entities <= unchanged] + (cycles(part) if part.entities else [])

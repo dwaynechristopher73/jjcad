@@ -550,13 +550,20 @@ def _kept_build(result: SketchResult, kept: SketchResult) -> SketchResult:
 def _open_wires(result: SketchResult, sketch: Sketch, kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
     """The open chains' wires. With ``kept`` (the last build, where the split kept its cycles: no changed curve comes
     near an unchanged one, item E14c) a chain of unchanged curves keeps its wires, made of the edges this build kept
-    too, and the changed curves are walked among themselves; unless a joint between unchanged curves came or went,
-    which ``find_loops`` reads, when every chain is walked again."""
+    too, and the changed curves are walked among themselves; unless a joint that names an unchanged curve came or went,
+    or a joint stands between an unchanged curve and a changed one (ends a Coincident joins though they lie apart, in a
+    sketch not yet solved), which ``find_loops`` reads, when every chain is walked again."""
     made: list[tuple[list[str], list[TopoDS_Shape]]] | None = None
     if kept is not None:
         entity_of = sketch.entity_of
-        moved = set(_joints(sketch)) ^ set(_joints(kept.sketch))
-        if not any(entity_of(ref) in unchanged for joint in moved for ref in joint):
+        now, then = set(_joints(sketch)), set(_joints(kept.sketch))
+
+        def crossing(joint: tuple[str, ...]) -> bool:
+            """Between an unchanged curve and a changed one: the chain through it is neither kept nor the changed curves' own."""
+            held = [entity_of(ref) in unchanged for ref in joint]
+            return any(held) and not all(held)
+
+        if not any(entity_of(ref) in unchanged for joint in now ^ then for ref in joint) and not any(crossing(joint) for joint in now | then):
             part = Sketch(dict(sketch.plane))
             part.entities.update((e.id, e) for e in sketch.entities.values() if e.id not in unchanged)
             part.constraints.update((c.id, c) for c in sketch.constraints.values() if c.type == "coincident" and all(entity_of(r) in part.entities for r in c.refs))

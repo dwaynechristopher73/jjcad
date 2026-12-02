@@ -136,7 +136,11 @@ HELD = {"entity_keys": 12, "edges": 12, "regions": 12, "find_loops": 12}
 # no loop walked where the joints stand too.
 STILL = {"Toggle Driving": ("edges", "named", "regions", "find_loops"), "a Fix": ("edges", "named", "regions", "find_loops")}
 # every pass counted for an edit that moves a curve: the report's table is made from these names
-COUNTED = {"entity_keys", "past_reach", "from_params", "_split", "_proof_key", "unchanged", "boxes", "edges", "named", "regions", "find_loops"}
+COUNTED = {
+    "entity_keys", "entity_keys_read", "past_reach", "from_params", "_split", "_proof_key", "unchanged", "boxes", "box_tests", "edges", "named", "regions", "find_loops",
+}
+# a dimension's value set walks the flip guard's passes too (decision 541 (c)): the sides' signature and its turns
+GUARDED = {"signature", "_turns"}
 
 
 def edit(name: str, fixed: bool, count: int = IMPORT):
@@ -166,6 +170,8 @@ def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(n
         )
     if name == "the add (Horizontal)":
         assert set(passes) == COUNTED, sorted(set(passes) ^ COUNTED)
+    if name == "a dimension's value set":
+        assert set(passes) == COUNTED | GUARDED, sorted(set(passes) ^ (COUNTED | GUARDED))
     held = {**HELD, **dict.fromkeys(STILL.get(name, ()), 0)}
     over = {which: sum(passes.get(which, [])) for which, most in held.items() if sum(passes.get(which, [])) > most}
     assert not over, f"{name}: passes past the touched pieces (members walked, against {held}): {over}"
@@ -331,3 +337,14 @@ def test_a_piece_marshal_cannot_write_is_keyed_by_its_text(monkeypatch):
     assert one == solve_module._proof_key(s, piece) and one != plain
     monkeypatch.setattr(type(line), "to_dict", lambda self: {**real(self), "weight": Decimal("2.5")})
     assert solve_module._proof_key(s, piece) != one
+
+
+def test_a_pieces_key_is_the_same_whatever_else_holds_its_values():
+    """Item-check round 1, row 4: the content key is made of the params' values, never of how many names hold one
+    (``marshal`` version 2): a line whose two coordinates are one float object has the key of a line whose two are equal."""
+    one = float("5.25")
+    shared, apart = Sketch(), Sketch()
+    shared.add_line((one, one), (10.0, 0.0))
+    apart.add_line((float("5.25"), float("5.25")), (10.0, 0.0))
+    assert shared.to_params() == apart.to_params()
+    assert solve_module._proof_key(shared, solve_module._split(shared)[0]) == solve_module._proof_key(apart, solve_module._split(apart)[0])

@@ -199,6 +199,7 @@ def entity_keys(document: Any) -> dict[str, str]:
                 if isinstance(member, dict) and isinstance(member.get("id"), str):
                     keys[f"{feature.name}/{member['id']}"] = json.dumps(_plain(member), sort_keys=True)
         walked("entity_keys", made)
+        walked("entity_keys_read", made)  # the whole form reads every member it writes
     for name, record in document.parameters.items():
         keys[f"parameter:{name}"] = json.dumps(_plain(dict(record)), sort_keys=True)
     for body in document.bodies.values():
@@ -258,6 +259,8 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
     keys.update(found)
     _member_texts[feature] = now
     walked("entity_keys", made)
+    # every member is still read: its saved form written by marshal and compared with the one its text was made from
+    walked("entity_keys_read", sum(len(members) for members in tables.values()))
     return True
 
 

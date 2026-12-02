@@ -303,3 +303,68 @@ def test_the_box_check_reads_every_unchanged_curve_past_a_construction_line_or_a
     after = Sketch.from_params(before.to_params())
     move(after, [line.id], -30.0, 0.0)  # now through the rectangle
     assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+
+
+# -- item-check round 1 (session PP49) ---------------------------------------------------------------------------------
+
+
+def ring(s: Sketch, count: int, radius: float) -> list[str]:
+    points = [(radius * math.cos(2 * math.pi * i / count), radius * math.sin(2 * math.pi * i / count)) for i in range(count)]
+    return [s.add_line(points[i], points[(i + 1) % count]).id for i in range(count)]
+
+
+def test_many_changed_curves_are_never_each_judged_against_every_unchanged_one():
+    """Mr. Hamilton's FAIL (item-check round 1, row 1): the box check judged every unchanged curve inside the changed
+    curves' box against every changed box, so an offset copy's 8,000 curves moved inside an 8,000-segment outline cost
+    3,292.9 ms where the whole split costs 247.2 ms (`.gate/pp49-e14c-box-cost-before.txt`). Past ``BOX_LIMIT`` boxes
+    the kept split gives no answer before it judges one, and within it the comparisons are counted and bounded."""
+    before = Sketch()
+    ring(before, 400, 200.0)
+    inner = ring(before, 400, 197.0)
+    kept = cycles(before)
+
+    def moved(count: int) -> Sketch:
+        after = Sketch.from_params(before.to_params())
+        for entity_id in inner[:count]:
+            e = after.entities[entity_id]
+            e.start, e.end = (e.start[0] * 0.999, e.start[1] * 0.999), (e.end[0] * 0.999, e.end[1] * 0.999)
+        return after
+
+    many = moved(400)
+    with recording() as passes:
+        assert cycles_keeping(many, before, kept, unchanged_of(before, many)) is None
+    assert passes.get("box_tests", [0]) == [0] and "boxes" not in passes, passes
+    few = moved(regions_module.BOX_LIMIT // 2)  # as it was and as it is: BOX_LIMIT boxes
+    with recording() as passes:
+        cycles_keeping(few, before, kept, unchanged_of(before, few))
+    assert 0 < sum(passes["box_tests"]) <= 400 * regions_module.BOX_LIMIT, passes
+    over = moved(regions_module.BOX_LIMIT // 2 + 1)
+    assert cycles_keeping(over, before, kept, unchanged_of(before, over)) is None
+    # an answer counts its comparisons too: a circle between two lines that moved is judged against each line's two boxes
+    apart = Sketch()
+    left, right = apart.add_line((-50.0, 0.0), (-40.0, 0.0)), apart.add_line((40.0, 0.0), (50.0, 0.0))
+    apart.add_circle((0.0, 0.0), 2.0)
+    stood = cycles(apart)
+    shifted = Sketch.from_params(apart.to_params())
+    move(shifted, [left.id, right.id], 0.0, 1.0)
+    with recording() as passes:
+        assert cycles_keeping(shifted, apart, stood, unchanged_of(apart, shifted)) is not None
+    assert passes["box_tests"] == [4], passes
+
+
+def test_a_joint_that_stays_between_a_moved_curve_and_an_unchanged_one_walks_every_chain_again():
+    """Item-check round 1, rows 5 and 11: two lines a Coincident joins though their ends lie half a millimetre apart
+    (a sketch not yet solved); the second moves. Its old chain went with it and the changed curves' own walk left the
+    joint out, so the first line was in no chain. Every chain is walked again, as a build from nothing walks them."""
+    before = Sketch()
+    u = before.add_line((0.0, 0.0), (10.0, 0.0))
+    c = before.add_line((10.5, 0.0), (20.0, 5.0))
+    before.add_constraint("coincident", [f"{u.id}.end", f"{c.id}.start"], badge=False)
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    after = Sketch.from_params(before.to_params())
+    move(after, [c.id], 0.0, 5.0)
+    from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    assert [chain for chain, _wires in from_last.chains] == [[u.id, c.id]]
+    assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
