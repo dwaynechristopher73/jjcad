@@ -139,11 +139,9 @@ class Region:
 
     @property
     def entity_ids(self) -> list[str]:
-        out: list[str] = []
-        for edge in self.boundary:
-            if edge.entity_id not in out:
-                out.append(edge.entity_id)
-        return out
+        """The curves round the region, each once, in the order the boundary first meets them (a search of the list
+        for each piece took 115 ms a call on an 8,000-curve profile, twice a build: item E14c)."""
+        return list(dict.fromkeys(edge.entity_id for edge in self.boundary))
 
     def contains(self, point: tuple[float, float]) -> bool:
         if not _point_in_polygon(point, self.polygon):

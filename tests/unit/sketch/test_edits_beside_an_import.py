@@ -221,3 +221,63 @@ def test_a_kept_build_joins_its_open_wires_again_where_a_joint_came_or_went():
     assert wires[False][0] == wires[True][0]
     assert "edges" not in wires[False][1] and wires[False][1].get("find_loops"), "the kept build walked its loops again for the new joint, and made no edge"
     assert wires[True][1].get("edges"), "the whole form builds every edge"
+
+
+# -- an offset copy's move beside the import (S232 (4) (c)) -------------------------------------------------------------
+
+
+def offset_beside(count: int):
+    """A fit-point spline whose first fit point a dimensioned line drives, its offset copy (held as constants and
+    re-fitted after each solve, A19) with a free line joined to it, beside a fixed import of ``count`` curves."""
+    from jjcad.core.sketch.curve_types import make_spline
+    from jjcad.core.sketch.offset import offset_entities
+
+    s = Sketch()
+    outline(s, count)
+    line = s.add_line((0.0, 0.0), (10.0, 0.0))
+    s.add_constraint("coincident", [f"{line.id}.start", "origin"])
+    s.add_constraint("horizontal", [line.id])
+    s.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="dline")
+    spline = make_spline(s, [(10.0, 0.0), (15.0, 4.0), (22.0, 1.0)])
+    s.add_constraint("coincident", [f"{line.id}.end", f"{spline.id}.p0"])
+    made = offset_entities(s, spline.id, 2.0, 1)
+    copy = next(c for c in made.copies if s.entities[c].type == "spline")
+    free = s.add_line(s.point(f"{copy}.p2"), (30.0, 12.0))
+    s.add_constraint("coincident", [f"{copy}.p2", f"{free.id}.start"])
+    return s
+
+
+def test_an_offset_copys_move_beside_the_import_loads_no_other_piece(monkeypatch):
+    """``_seat_again`` seated the joints on a re-fitted copy with one more solve of the whole sketch on one backend
+    (2,005 curves here). The solve before it, made here with no proven pieces, reads the import where it stands, as a
+    solve outside a sketch feature does; the seat's own loads are the ones judged."""
+    s = offset_beside(2000)
+    first = solve_module.solve_sketch(s)
+    assert first.ok and first.piece_dof, first.message
+    loads = Loads(monkeypatch)
+    seats: list[list[int]] = []
+    real = solve_module._seat_again
+
+    def seat_again(sketch):
+        before = len(loads.sizes)
+        real(sketch)
+        seats.append(loads.sizes[before:])
+
+    monkeypatch.setattr(solve_module, "_seat_again", seat_again)
+    s.dimensions["dline"].value = 12.0
+    edited = solve_module.solve_sketch(s, previous=first)
+    assert edited.ok and len(seats) == 1, (edited.status, seats)
+    assert seats[0] and max(seats[0]) < 100, f"the seat after an offset copy's move loaded {max(seats[0]):,} curves at once ({seats[0]})"
+
+
+def test_an_offset_copy_seated_with_its_own_pieces_stands_where_the_whole_sketchs_solve_seats_it(monkeypatch):
+    ends = {}
+    for whole in (False, True):
+        monkeypatch.setattr(solve_module, "SEAT_PIECES", not whole)
+        s = offset_beside(60)
+        first = solve_module.solve_sketch(s)
+        s.dimensions["dline"].value = 12.0
+        edited = solve_module.solve_sketch(s, previous=first)
+        assert edited.ok, edited.message
+        ends[whole] = s.to_params()
+    assert ends[False] == ends[True]

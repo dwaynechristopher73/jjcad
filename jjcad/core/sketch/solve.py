@@ -690,9 +690,16 @@ def _try_again(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, fail
     return backend, failed
 
 
+# Item E14c (S232 (4) (c)): the solve that seats the joints on a re-fitted offset copy loads the pieces that hold an
+# offset link, no other (pieces share no equation, decision 104). False loads the whole sketch, the form this one is
+# proved equal to (tests/unit/sketch/test_edits_beside_an_import.py).
+SEAT_PIECES = True
+
+
 def _seat_again(sketch: Sketch) -> None:
     """A re-fitted offset copy moved: one more solve, without a diagnosis, seats the joints on it."""
-    backend = build_backend(sketch)
+    linked = [owner for link in sketch.constraints.values() if link.type == "offset" for owner in _owners(sketch, link.refs)]
+    backend = build_backend(sketch, only=linked if SEAT_PIECES else None)
     if backend.solve(probe=False, diagnose=False).status == "ok":
         write_back(sketch, backend, refit=False)
 

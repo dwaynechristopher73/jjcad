@@ -254,3 +254,18 @@ def test_a_joint_gone_between_untouched_curves_walks_every_chain_again():
     from_last = build_result("Sketch1", after, plane, ok, previous=last)
     assert [chain for chain, _wires in from_last.chains] == [[a.id], [b.id], [other.id]]
     assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))
+
+
+def test_a_regions_curves_are_named_once_in_the_order_its_boundary_first_meets_them():
+    """A circle cut by a line that crosses it: each half's boundary meets the line's piece and the circle's piece, and a
+    lens between two crossing circles meets each circle once though the walk passes pieces of both."""
+    s = Sketch()
+    circle = s.add_circle((0.0, 0.0), 10.0)
+    line = s.add_line((-20.0, 0.0), (20.0, 0.0))
+    for region in regions(s):
+        ids = region.entity_ids
+        assert sorted(ids) == sorted({circle.id, line.id}) and ids[0] == region.boundary[0].entity_id
+    from jjcad.core.sketch.regions import Region, SubEdge
+
+    walk = [SubEdge(name, "line", (0.0, 0.0), (1.0, 0.0)) for name in ("L2", "L1", "L2", "L3", "L1")]
+    assert Region(walk).entity_ids == ["L2", "L1", "L3"]
