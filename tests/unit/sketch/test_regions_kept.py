@@ -1,0 +1,256 @@
+"""Item E14c (decision 533): the region split kept cycle by cycle (``regions.cycles_keeping``) is the whole split.
+
+Seeded random sketches of rectangles, triangles and circles, some inside others and some of one size (equal areas, whose
+order the walk decides), each then edited (a shape moved, resized, deleted or added, sometimes onto another); wherever
+the kept form answers at all, its regions are those of a split of the whole sketch: the same profiles in the same order,
+each with the same pieces round it and the same holes in the same order."""
+
+from __future__ import annotations
+
+import math
+import random
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch import profiles as profiles_module
+from jjcad.core.sketch import regions as regions_module
+from jjcad.core.sketch.passes import recording
+from jjcad.core.sketch.profiles import build_result, edge_count, plane_from_params, vertex_point
+from jjcad.core.sketch.regions import assemble, cycles, cycles_keeping, profile_keys, regions
+from jjcad.core.sketch.solve import SolveReport
+
+CASES = 400
+
+
+def add_shape(s: Sketch, rng: random.Random, kind: str, at: tuple[float, float], size: float) -> list[str]:
+    x, y = at
+    if kind == "circle":
+        return [s.add_circle((x, y), size / 2).id]
+    if kind == "triangle":
+        points = [(x - size / 2, y - size / 2), (x + size / 2, y - size / 2), (x, y + size / 2)]
+    else:
+        points = [(x - size / 2, y - size / 2), (x + size / 2, y - size / 2), (x + size / 2, y + size / 2), (x - size / 2, y + size / 2)]
+    return [s.add_line(points[i], points[(i + 1) % len(points)]).id for i in range(len(points))]
+
+
+def random_sketch(rng: random.Random) -> tuple[Sketch, list[list[str]]]:
+    s = Sketch()
+    shapes: list[list[str]] = []
+    spots = [(40.0 * i, 40.0 * j) for i in range(4) for j in range(3)]
+    rng.shuffle(spots)
+    for spot in spots[: rng.randint(3, 8)]:
+        size = rng.choice([10.0, 10.0, 16.0, 24.0])  # sizes repeat: equal areas
+        kind = rng.choice(["rectangle", "triangle", "circle"])
+        shapes.append(add_shape(s, rng, kind, spot, size))
+        if rng.random() < 0.4:  # one inside it, and sometimes one inside that
+            shapes.append(add_shape(s, rng, rng.choice(["rectangle", "circle"]), spot, size / 2))
+            if rng.random() < 0.4:
+                shapes.append(add_shape(s, rng, "circle", spot, size / 5))
+    if rng.random() < 0.3:  # an open line that bounds nothing
+        s.add_line((-30.0, -30.0), (-20.0, -25.0))
+    return s, shapes
+
+
+def move(s: Sketch, ids: list[str], dx: float, dy: float, scale: float = 1.0) -> None:
+    for entity_id in ids:
+        entity = s.entities[entity_id]
+        if hasattr(entity, "start"):
+            entity.start = (entity.start[0] * scale + dx, entity.start[1] * scale + dy)
+            entity.end = (entity.end[0] * scale + dx, entity.end[1] * scale + dy)
+        else:
+            entity.center = (entity.center[0] * scale + dx, entity.center[1] * scale + dy)
+            entity.radius *= scale
+
+
+def edit(s: Sketch, shapes: list[list[str]], rng: random.Random) -> str:
+    what = rng.choice(["move", "move onto", "resize", "delete", "add", "add inside", "none"])
+    ids = rng.choice(shapes)
+    if what == "move":
+        move(s, ids, rng.choice([200.0, -200.0, 3.0, 40.0]), rng.choice([0.0, 200.0, 2.0]))
+    elif what == "move onto":
+        move(s, ids, 40.0, 0.0)  # the next spot: often another shape's
+    elif what == "resize":
+        move(s, ids, 0.0, 0.0, rng.choice([0.5, 1.5, 3.0]))
+    elif what == "delete":
+        for entity_id in ids:
+            del s.entities[entity_id]
+    elif what == "add":
+        add_shape(
+            s,
+            rng,
+            rng.choice(["rectangle", "triangle", "circle"]),
+            (rng.choice([-80.0, 60.0, 500.0]), rng.choice([-80.0, 20.0])),
+            rng.choice([10.0, 16.0, 300.0]),
+        )
+    elif what == "add inside":
+        entity = s.entities[ids[0]]
+        centre = entity.center if hasattr(entity, "center") else entity.start
+        add_shape(s, rng, "circle", (centre[0] + 0.5, centre[1] + 0.5), 0.6)
+    return what
+
+
+def described(found) -> list[tuple]:
+    return [
+        (key, round(region.area, 9), [(e.entity_id, e.index) for e in region.boundary], [[(e.entity_id, e.index) for e in hole] for hole in region.holes])
+        for region, key in zip(found, profile_keys(found))
+    ]
+
+
+def unchanged_of(before: Sketch, after: Sketch) -> frozenset[str]:
+    return frozenset(i for i, e in after.entities.items() if i in before.entities and before.entities[i].to_dict() == e.to_dict())
+
+
+def test_the_kept_split_is_the_whole_split_on_random_edits():
+    rng = random.Random(533)
+    answered: dict[str, int] = {}
+    for case in range(CASES):
+        before, shapes = random_sketch(rng)
+        kept = cycles(before)
+        after = Sketch.from_params(before.to_params())
+        what = edit(after, shapes, rng)
+        found = cycles_keeping(after, before, kept, unchanged_of(before, after))
+        if found is None:
+            continue
+        answered[what] = answered.get(what, 0) + 1
+        assert described(assemble(found)) == described(regions(after)), f"case {case} ({what}): the kept split is not the whole split"
+    print(f"the kept split answered {sum(answered.values())} of {CASES} random edits: {sorted(answered.items())}")
+    assert sum(answered.values()) >= CASES // 3 and len(answered) == 7, answered
+
+
+def test_the_kept_split_is_not_used_where_a_changed_curve_comes_near_an_unchanged_one():
+    """A line moved to cross a rectangle it stood clear of cuts the rectangle's sides: no cycle of the last split
+    stands, so the kept form does not answer; nor where the sketch holds a curve whose box it cannot say."""
+    before = Sketch()
+    add_shape(before, random.Random(0), "rectangle", (0.0, 0.0), 10.0)
+    line = before.add_line((30.0, -20.0), (30.0, 20.0))
+    kept = cycles(before)
+    after = Sketch.from_params(before.to_params())
+    move(after, [line.id], -30.0, 0.0)
+    assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+    assert len(regions(after)) == 2
+    clear = Sketch.from_params(before.to_params())
+    move(clear, [line.id], 5.0, 0.0)
+    assert cycles_keeping(clear, before, kept, unchanged_of(before, clear)) is not None
+    just = Sketch.from_params(before.to_params())
+    move(just, [line.id], -25.0 + regions_module.BOX_MARGIN / 2, 0.0)  # within the margin of the rectangle's right side
+    assert cycles_keeping(just, before, kept, unchanged_of(before, just)) is None
+    curved = Sketch.from_params(before.to_params())
+    curved.add_ellipse((100.0, 0.0), 8.0, 4.0, math.radians(20.0))
+    assert cycles_keeping(curved, before, kept, unchanged_of(before, curved)) is None
+
+
+def test_the_kept_split_is_not_used_where_the_unchanged_curves_changed_order():
+    before = Sketch()
+    first = add_shape(before, random.Random(0), "circle", (0.0, 0.0), 10.0)
+    add_shape(before, random.Random(0), "circle", (40.0, 0.0), 10.0)
+    kept = cycles(before)
+    after = Sketch.from_params(before.to_params())
+    after.entities[first[0]] = after.entities.pop(first[0])  # the first circle now stands last, as it was
+    assert unchanged_of(before, after) == frozenset(after.entities)
+    assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+    assert [key for key in profile_keys(regions(after))] == [key for key in profile_keys(assemble(cycles(after)))]
+
+
+def add_polyline(s: Sketch, at: tuple[float, float], joined: bool) -> list[str]:
+    """Three lines end to end, an open chain; ``joined``: with coincident constraints, else by place alone."""
+    x, y = at
+    points = [(x, y), (x + 6.0, y + 2.0), (x + 12.0, y), (x + 18.0, y + 3.0)]
+    ids = [s.add_line(points[i], points[i + 1]).id for i in range(3)]
+    if joined:
+        for a, b in zip(ids, ids[1:]):
+            s.add_constraint("coincident", [f"{a}.end", f"{b}.start"], badge=False)
+    return ids
+
+
+def built(result) -> tuple:
+    places = [(i, tuple(round(c, 9) for c in vertex_point(result.names.shape_of(i)))) for i in result.names.ids("vertex")]
+    return (
+        result.names.ids(),
+        list(result.edges),
+        result.profile_ids,
+        result.profile_loops,
+        result.profile_names.ids(),
+        [chain for chain, _wires in result.chains],
+        [edge_count(wire) for wire in result.open_wires],
+        places,
+        [(i, result.names.id_of(shape)) for i, shape in result.edges.items()],
+    )
+
+
+def test_a_build_from_the_last_build_is_a_build_from_nothing_on_random_edits():
+    """``build_result`` with the last build (its edges, cycles and chains kept where a curve is untouched) names what a
+    build from nothing names: every edge and vertex and its place, each profile and the curves round it, each open
+    chain and its wires' edges."""
+    rng = random.Random(541)
+    ok = SolveReport("ok", 0)
+    kept_some = 0
+    for case in range(200):
+        before, shapes = random_sketch(rng)
+        for spot in [(-100.0, 100.0 + 20.0 * k) for k in range(rng.randint(0, 3))]:
+            shapes.append(add_polyline(before, spot, rng.random() < 0.5))
+        plane = plane_from_params(before.plane)
+        last = build_result("Sketch1", before, plane, ok)
+        after = Sketch.from_params(before.to_params())
+        what = edit(after, shapes, rng)
+        if rng.random() < 0.3:
+            shapes.append(add_polyline(after, (-100.0, 60.0), rng.random() < 0.5))
+        gone = [c.id for c in after.constraints.values() if any(after.entity_of(r) not in after.entities for r in c.refs)]
+        for constraint_id in gone:  # a deleted line's joints go with it, as Delete takes them
+            del after.constraints[constraint_id]
+        if rng.random() < 0.2 and after.constraints:  # a joint between untouched curves goes: every chain walked again
+            del after.constraints[rng.choice(list(after.constraints))]
+        with recording() as passes:
+            from_last = build_result("Sketch1", after, plane, ok, previous=last)
+        from_nothing = build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok)
+        assert built(from_last) == built(from_nothing), f"case {case} ({what})"
+        kept_some += sum(passes.get("edges", [0])) < len(after.entities)
+    assert kept_some >= 150, kept_some
+
+
+def test_the_kept_forms_switched_off_build_everything(monkeypatch):
+    s = Sketch()
+    add_shape(s, random.Random(0), "rectangle", (0.0, 0.0), 10.0)
+    line = s.add_line((30.0, 0.0), (40.0, 0.0))
+    plane = plane_from_params(s.plane)
+    last = build_result("Sketch1", s, plane, SolveReport("ok", 0))
+    after = Sketch.from_params(s.to_params())
+    move(after, [line.id], 0.0, 5.0)
+    walked = {}
+    for keep in (True, False):
+        monkeypatch.setattr(profiles_module, "KEEP_SPLIT", keep)
+        with recording() as passes:
+            build_result("Sketch1", after, plane, SolveReport("ok", 0), previous=last)
+        walked[keep] = {name: sum(sizes) for name, sizes in passes.items()}
+    assert (walked[True]["edges"], walked[True]["regions"], walked[True]["find_loops"]) == (1, 1, 1)
+    assert (walked[False]["edges"], walked[False]["regions"], walked[False]["find_loops"]) == (5, 5, 5)
+
+
+def test_the_kept_split_is_not_used_beside_an_untouched_curve_whose_box_it_cannot_say():
+    """An ellipse that did not change may still be crossed by the line that moved: with no box for it, nothing is kept."""
+    before = Sketch()
+    before.add_ellipse((0.0, 0.0), 20.0, 8.0, 0.0)
+    line = before.add_line((40.0, -30.0), (40.0, 30.0))
+    kept = cycles(before)
+    after = Sketch.from_params(before.to_params())
+    move(after, [line.id], -40.0, 0.0)  # now through the ellipse
+    assert cycles_keeping(after, before, kept, unchanged_of(before, after)) is None
+    assert len(regions(after)) == 2
+
+
+def test_a_joint_gone_between_untouched_curves_walks_every_chain_again():
+    """``find_loops`` joins two ends a Coincident names wherever they lie (a sketch not yet solved, or one whose solve
+    failed): with the joint gone and another curve moved, the two lines are two chains, as a build from nothing has them."""
+    before = Sketch()
+    a = before.add_line((0.0, 0.0), (10.0, 0.0))
+    b = before.add_line((10.5, 0.0), (20.0, 5.0))  # its start half a millimetre from a's end: joined by the constraint alone
+    joint = before.add_constraint("coincident", [f"{a.id}.end", f"{b.id}.start"], badge=False)
+    other = before.add_line((50.0, 0.0), (60.0, 0.0))
+    plane = plane_from_params(before.plane)
+    ok = SolveReport("ok", 0)
+    last = build_result("Sketch1", before, plane, ok)
+    assert [chain for chain, _wires in last.chains] == [[a.id, b.id], [other.id]]
+    after = Sketch.from_params(before.to_params())
+    del after.constraints[joint.id]
+    move(after, [other.id], 0.0, 5.0)
+    from_last = build_result("Sketch1", after, plane, ok, previous=last)
+    assert [chain for chain, _wires in from_last.chains] == [[a.id], [b.id], [other.id]]
+    assert built(from_last) == built(build_result("Sketch1", Sketch.from_params(after.to_params()), plane, ok))

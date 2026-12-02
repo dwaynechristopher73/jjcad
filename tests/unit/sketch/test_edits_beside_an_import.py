@@ -131,7 +131,7 @@ EDITS = {
 # The passes held to the touched pieces, each with the members one edit of the small sketch may walk in all its calls
 # (the small sketch holds five curves, three constraints and a dimension once the earlier edit is in). A pass this item
 # leaves whole is not here: its count is printed, and its figure and profile are in the session's report.
-HELD = {"entity_keys": 12}
+HELD = {"entity_keys": 12, "edges": 12, "regions": 12, "find_loops": 12}
 # An edit that moves no curve keeps the last build whole (``profiles.KEEP_BUILD``): no edge made, no region split, and
 # no loop walked where the joints stand too.
 STILL = {"Toggle Driving": ("edges", "regions", "find_loops"), "a Fix": ("edges", "regions", "find_loops")}
@@ -167,7 +167,7 @@ def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(n
     assert not over, f"{name}: passes past the touched pieces (members walked, against {held}): {over}"
 
 
-WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"), (profiles_module, "KEEP_BUILD"))
+WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"), (profiles_module, "KEEP_BUILD"), (profiles_module, "KEEP_SPLIT"))
 
 
 def built(session) -> tuple:

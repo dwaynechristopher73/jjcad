@@ -717,8 +717,26 @@ def _leaving_order(items: list[int], angle_of: list[float], curvature_of: list[f
     return out
 
 
+@dataclass
+class Cycle:
+    """One closed walk of the split with an area: counter-clockwise it bounds a region, clockwise it is the outside of
+    its island (a hole of the smallest region round it, or nothing). ``lead`` orders the cycles as the walk finds them:
+    the first half-edge of the cycle by its curve's entity, its piece along the entity and its direction."""
+
+    edges: list[SubEdge]
+    polygon: list[tuple[float, float]]
+    area: float  # signed: positive counter-clockwise
+    lead: tuple[str, int, int]
+    entities: frozenset[str]
+
+
 def regions(sketch: Sketch) -> list[Region]:
     """The closed regions of the sketch's profile curves, smallest first."""
+    return assemble(cycles(sketch))
+
+
+def cycles(sketch: Sketch) -> list[Cycle]:
+    """Every cycle of the split that has an area, in the order the walk finds them."""
     walked("regions", len(sketch.entities))
     nodes = _Nodes()
     edges = _prune(_split(sketch, nodes), nodes)
@@ -762,8 +780,7 @@ def regions(sketch: Sketch) -> list[Region]:
                 break  # should not happen in a consistent walk; stop rather than loop forever
             current = nxt
         cycles.append(cycle)
-    bounded: list[Region] = []
-    outer_cycles: list[tuple[list[tuple[float, float]], list[SubEdge], float]] = []
+    found: list[Cycle] = []
     for cycle in cycles:
         sub_edges = [half[i][0] for i in cycle]
         if len(cycle) == 2 and twin[cycle[0]] == cycle[1] and not sub_edges[0].is_loop:
@@ -774,10 +791,20 @@ def regions(sketch: Sketch) -> list[Region]:
         area = _cycle_area(sub_edges)
         if abs(area) < 1e-9:
             continue
-        if area > 0:
-            bounded.append(Region(sub_edges, [], polygon, [], area))
+        first = edges[cycle[0] // 2]  # the walk starts each cycle at its lowest half-edge
+        found.append(Cycle(sub_edges, polygon, area, (first.entity_id, first.index, cycle[0] % 2), frozenset(e.entity_id for e in sub_edges)))
+    return found
+
+
+def assemble(found: list[Cycle]) -> list[Region]:
+    """The regions of ``found`` (the cycles in the walk's order), smallest first, each hole in the smallest region round it."""
+    bounded: list[Region] = []
+    outer_cycles: list[tuple[list[tuple[float, float]], list[SubEdge], float]] = []
+    for cycle in found:
+        if cycle.area > 0:
+            bounded.append(Region(cycle.edges, [], cycle.polygon, [], cycle.area))
         else:
-            outer_cycles.append((polygon, sub_edges, -area))
+            outer_cycles.append((cycle.polygon, cycle.edges, -cycle.area))
     bounded.sort(key=lambda r: r.area)
     # a clockwise cycle lying inside a bounded region is a hole in the smallest region containing it;
     # the region it is the other side of has the same area (up to rounding), so "larger" has a margin
@@ -789,6 +816,63 @@ def regions(sketch: Sketch) -> list[Region]:
                 region.holes.append(sub_edges)  # the clockwise walk round the hole, for the face's inner wire
                 break
     return bounded
+
+
+BOX_MARGIN = 1e-3  # mm: boxes this close count as touching (a thousand node tolerances)
+
+
+def _box(entity: Any) -> tuple[float, float, float, float] | None:
+    """A box that holds a line, a circle or an arc (an arc's is its circle's); None for any other curve, whose reach
+    this does not judge."""
+    if isinstance(entity, Line):
+        (x0, y0), (x1, y1) = entity.start, entity.end
+        return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+    if isinstance(entity, (Circle, Arc)):
+        (cx, cy), r = entity.center, abs(entity.radius)
+        return (cx - r, cy - r, cx + r, cy + r)
+    return None
+
+
+def cycles_keeping(sketch: Sketch, before: Sketch, kept: list[Cycle], unchanged: frozenset[str]) -> list[Cycle] | None:
+    """``cycles(sketch)`` from the last split's (item E14c, decision 533): ``kept`` are the cycles of ``before``, and
+    ``unchanged`` the entities of ``sketch`` that are in ``before`` as they stand. Where no changed profile curve, as it
+    was or as it is, comes within ``BOX_MARGIN`` of an unchanged one's box, the split of the unchanged curves is the one
+    made then: their cycles are kept, the changed curves are split among themselves, and the two are put in the walk's
+    order. None where that cannot be said (a box touched, or a curve that is not a line, a circle or an arc is in the
+    sketch): the caller splits the whole sketch.
+
+    The one pass over the whole sketch left is the boxes' (a comparison of numbers for each unchanged curve)."""
+    moved = [e for e in sketch.entities.values() if e.id not in unchanged and e.is_profile_edge]
+    moved += [e for e in before.entities.values() if e.id not in unchanged and e.is_profile_edge]
+    boxes = [box for box in map(_box, moved) if box is not None]
+    if len(boxes) != len(moved):
+        return None
+    if [i for i in before.entities if i in unchanged] != [i for i in sketch.entities if i in unchanged]:
+        return None  # the unchanged curves stand in another order: the walk would find their cycles in another
+    walked("boxes", len(unchanged))
+    x0 = min((b[0] for b in boxes), default=0.0) - BOX_MARGIN
+    y0 = min((b[1] for b in boxes), default=0.0) - BOX_MARGIN
+    x1 = max((b[2] for b in boxes), default=0.0) + BOX_MARGIN
+    y1 = max((b[3] for b in boxes), default=0.0) + BOX_MARGIN
+    entities = sketch.entities
+    for entity_id in unchanged:
+        entity = entities[entity_id]
+        if not entity.is_profile_edge:
+            continue
+        box = _box(entity)
+        if box is None:
+            return None
+        if boxes and box[2] >= x0 and box[0] <= x1 and box[3] >= y0 and box[1] <= y1:
+            # inside the changed curves' own box: judged against each of them
+            for other in boxes:
+                if box[2] >= other[0] - BOX_MARGIN and box[0] <= other[2] + BOX_MARGIN and box[3] >= other[1] - BOX_MARGIN and box[1] <= other[3] + BOX_MARGIN:
+                    return None
+    part = Sketch(dict(sketch.plane))
+    part.entities.update((e.id, e) for e in sketch.entities.values() if e.id not in unchanged and e.is_profile_edge)
+    found = [cycle for cycle in kept if cycle.entities <= unchanged] + (cycles(part) if part.entities else [])
+    place = {entity_id: i for i, entity_id in enumerate(entities)}
+    found.sort(key=lambda cycle: (place[cycle.lead[0]], cycle.lead[1], cycle.lead[2]))
+    return found
 
 
 def regions_with_edges(sketch: Sketch) -> list[Region]:

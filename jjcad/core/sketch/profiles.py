@@ -54,7 +54,7 @@ from jjcad.core.naming import NameMap
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 from jjcad.core.sketch.passes import walked
-from jjcad.core.sketch.regions import Region, SubEdge, profile_keys, regions
+from jjcad.core.sketch.regions import Cycle, Region, SubEdge, assemble, cycles, cycles_keeping, profile_keys
 from jjcad.core.sketch.solve import SolveReport
 
 log = logging.getLogger(__name__)
@@ -195,6 +195,8 @@ class SketchResult:
     piece_shapes: dict[tuple[str, int], tuple[tuple, TopoDS_Shape]] = field(default_factory=dict)
     piece_vertices: dict[tuple[float, float], TopoDS_Vertex] = field(default_factory=dict)
     faces: dict[str, tuple[tuple, TopoDS_Shape]] = field(default_factory=dict)
+    cycles: list[Cycle] = field(default_factory=list)  # the region split's cycles: the next build keeps the untouched curves' (item E14c)
+    chains: list[tuple[list[str], list[TopoDS_Shape]]] = field(default_factory=list)  # each open chain with the wires made of it (item E14c)
 
     def edge(self, entity_id: str) -> TopoDS_Shape:
         return self.edges[entity_id]
@@ -517,6 +519,10 @@ def _unchanged(sketch: Sketch, kept: SketchResult | None, plane: SketchPlane, na
 # 8,000-segment import built 8,000 edges, split the regions and walked the loops, about 0.87 s). False builds everything
 # every time, the form this one is proved equal to (tests/unit/sketch/test_edits_beside_an_import.py).
 KEEP_BUILD = True
+# Item E14c: a build after a curve moved, came or went keeps the region split's cycles of the curves it did not touch,
+# where no changed curve comes near them (``regions.cycles_keeping``: 188.5 ms of the split beside an 8,000-segment
+# import). False splits the whole sketch at every build, the form this one is proved equal to.
+KEEP_SPLIT = True
 
 
 def _joints(sketch: Sketch) -> list[tuple[str, ...]]:
@@ -533,21 +539,42 @@ def _kept_build(result: SketchResult, kept: SketchResult) -> SketchResult:
     result.profiles, result.profile_loops = list(kept.profiles), [list(loop) for loop in kept.profile_loops]
     result.regions, result.profile_ids, result.profile_names = list(kept.regions), list(kept.profile_ids), kept.profile_names
     result.piece_shapes, result.piece_vertices, result.faces = kept.piece_shapes, kept.piece_vertices, kept.faces
+    result.cycles = kept.cycles
     if _joints(sketch) == _joints(kept.sketch):
-        result.open_wires = list(kept.open_wires)
+        result.open_wires, result.chains = list(kept.open_wires), kept.chains
     else:
         _open_wires(result, sketch)
     return result
 
 
-def _open_wires(result: SketchResult, sketch: Sketch) -> None:
-    _loops, chains = find_loops(sketch)
-    for chain in chains:
-        try:
-            result.open_wires.append(_wire(result.edges, chain))
-        except SketchError:
-            for entity_id in chain:  # keep single edges when the chain will not join
-                result.open_wires.append(_wire(result.edges, [entity_id]))
+def _open_wires(result: SketchResult, sketch: Sketch, kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
+    """The open chains' wires. With ``kept`` (the last build, where the split kept its cycles: no changed curve comes
+    near an unchanged one, item E14c) a chain of unchanged curves keeps its wires, made of the edges this build kept
+    too, and the changed curves are walked among themselves; unless a joint between unchanged curves came or went,
+    which ``find_loops`` reads, when every chain is walked again."""
+    made: list[tuple[list[str], list[TopoDS_Shape]]] | None = None
+    if kept is not None:
+        entity_of = sketch.entity_of
+        moved = set(_joints(sketch)) ^ set(_joints(kept.sketch))
+        if not any(entity_of(ref) in unchanged for joint in moved for ref in joint):
+            part = Sketch(dict(sketch.plane))
+            part.entities.update((e.id, e) for e in sketch.entities.values() if e.id not in unchanged)
+            part.constraints.update((c.id, c) for c in sketch.constraints.values() if c.type == "coincident" and all(entity_of(r) in part.entities for r in c.refs))
+            made = [(chain, wires) for chain, wires in kept.chains if unchanged.issuperset(chain)]
+            made += [(chain, _wires(result, chain)) for chain in find_loops(part)[1]]
+            place = {entity_id: i for i, entity_id in enumerate(sketch.entities)}
+            made.sort(key=lambda item: place[item[0][0]])  # the walk starts each chain at its first curve in the sketch's order
+    if made is None:
+        made = [(chain, _wires(result, chain)) for chain in find_loops(sketch)[1]]
+    result.chains = made
+    result.open_wires = [wire for _chain, wires in made for wire in wires]
+
+
+def _wires(result: SketchResult, chain: list[str]) -> list[TopoDS_Shape]:
+    try:
+        return [_wire(result.edges, chain)]
+    except SketchError:
+        return [_wire(result.edges, [entity_id]) for entity_id in chain]  # keep single edges when the chain will not join
 
 
 def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport, previous: SketchResult | None = None) -> SketchResult:
@@ -562,9 +589,10 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
     builder = BRep_Builder()
     compound = TopoDS_Compound()
     builder.MakeCompound(compound)
-    walked("edges", len(sketch.entities))
+    keeps = unchanged if KEEP_SPLIT and kept is not None else frozenset()  # an unchanged curve's edge is the last build's
+    walked("edges", len(sketch.entities) - len(keeps))
     for entity in sketch.entities.values():
-        shape = make_edge(entity, plane)
+        shape = kept.edges[entity.id] if entity.id in keeps and kept is not None else make_edge(entity, plane)
         result.edges[entity.id] = shape
         builder.Add(compound, shape)
         spec = spec_of(entity)
@@ -591,8 +619,10 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
             result.names.assign(start_vertex, f"V:{name}:{entity.id}.{start_role}")
             result.names.assign(end_vertex, f"V:{name}:{entity.id}.{end_role}")
     result.compound = compound
-    _region_faces(result, regions(sketch), kept, unchanged)
-    _open_wires(result, sketch)
+    found = cycles_keeping(sketch, kept.sketch, kept.cycles, unchanged) if KEEP_SPLIT and kept is not None else None
+    result.cycles = cycles(sketch) if found is None else found
+    _region_faces(result, assemble(result.cycles), kept, unchanged)
+    _open_wires(result, sketch, kept if found is not None else None, unchanged)
     return result
 
 
