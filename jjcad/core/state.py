@@ -47,7 +47,10 @@ path after it changed on disk keeps the path, the counts and the empty lists. So
 
 from __future__ import annotations
 
+import hashlib
 import json
+import marshal
+import weakref
 from typing import Any
 
 import jjcad
@@ -178,22 +181,84 @@ def entity_keys(document: Any) -> dict[str, str]:
     corners are: ``jjcad.kernel.measure.fingerprint``, which integrates nothing, since this runs twice for every edit
     command), and what a sketch holds by the sketch's name and its own id (``Sketch1/L1``, ``Sketch1/K2``,
     ``Sketch1/d3``) by its saved form. ``changed_ids`` compares two of these."""
+    from jjcad.core.sketch.passes import walked
     from jjcad.kernel import measure
 
     keys: dict[str, str] = {}
     for feature in document.features:
         saved = feature.serialize()
-        keys[f"feature:{feature.name}"] = json.dumps(_plain(saved), sort_keys=True)
         params = saved.get("params", {})
-        for table in ("entities", "constraints", "dimensions"):
-            for member in params.get(table, []) if isinstance(params, dict) and isinstance(params.get(table), list) else []:
+        tables = {t: params[t] for t in MEMBER_TABLES if isinstance(params, dict) and isinstance(params.get(t), list)}
+        if MEMBER_KEYS and tables and _member_keys(feature, saved, params, tables, keys):
+            continue
+        keys[f"feature:{feature.name}"] = json.dumps(_plain(saved), sort_keys=True)
+        made = 0
+        for table in MEMBER_TABLES:
+            for member in tables.get(table, []):
+                made += 1
                 if isinstance(member, dict) and isinstance(member.get("id"), str):
                     keys[f"{feature.name}/{member['id']}"] = json.dumps(_plain(member), sort_keys=True)
+        walked("entity_keys", made)
     for name, record in document.parameters.items():
         keys[f"parameter:{name}"] = json.dumps(_plain(dict(record)), sort_keys=True)
     for body in document.bodies.values():
         keys[body.id] = json.dumps(_plain([body.created_by, measure.fingerprint(body.shape)]))
     return keys
+
+
+MEMBER_TABLES = ("entities", "constraints", "dimensions")
+# Item E14c (decision 533): a sketch's members keep the text of their saved form while that form stands, so the two
+# readings every edit command makes write only the members it touched (twice 0.33 s beside an 8,000-segment import,
+# S230 (5) (a)). False writes every member's text at every reading, the form this one is proved equal to
+# (tests/unit/sketch/test_edits_beside_an_import.py).
+MEMBER_KEYS = True
+# feature -> {(table, id): (the member's saved form as marshal wrote it, its text)}; a feature that goes takes its own
+_member_texts: weakref.WeakKeyDictionary[Any, dict[tuple[str, str], tuple[bytes, str]]] = weakref.WeakKeyDictionary()
+
+
+def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], tables: dict[str, list], keys: dict[str, str]) -> bool:
+    """``entity_keys`` for one feature whose params hold member tables, each member's text kept while its saved form
+    is the one the text was written from: the same bytes under ``marshal``, which tells 1 from 1.0 and from True as the
+    text does (``==`` does not). The feature's own key is its saved form without the tables, then a digest of the
+    members' texts in their order, so it changes when any member, or their order, does. False (nothing written) where a
+    member cannot be read this way; the caller writes the whole form."""
+    from jjcad.core.sketch.passes import walked
+
+    try:
+        kept = _member_texts.get(feature, {})
+    except TypeError:  # a feature that cannot be weakly referenced
+        return False
+    now: dict[tuple[str, str], tuple[bytes, str]] = {}
+    found: dict[str, str] = {}
+    digest = hashlib.blake2b(digest_size=20)
+    made = 0
+    for table, members in tables.items():
+        digest.update(f"\x00{table}\x00".encode())
+        for member in members:
+            named = isinstance(member, dict) and isinstance(member.get("id"), str)
+            text, form = None, b""
+            if named:
+                try:
+                    form = marshal.dumps(member)
+                except ValueError:  # a value marshal does not write: this feature is read whole
+                    return False
+                hit = kept.get((table, member["id"]))
+                if hit is not None and hit[0] == form:
+                    text = hit[1]
+            if text is None:
+                text = json.dumps(_plain(member), sort_keys=True)
+                made += 1
+            if named:
+                now[(table, member["id"])] = (form, text)
+                found[f"{feature.name}/{member['id']}"] = text
+            digest.update(text.encode("utf-8"))
+            digest.update(b"\x00")
+    rest = {**saved, "params": {key: value for key, value in params.items() if key not in tables}}
+    keys[f"feature:{feature.name}"] = json.dumps(_plain(rest), sort_keys=True) + "+" + digest.hexdigest()
+    keys.update(found)
+    _member_texts[feature] = now
+    walked("entity_keys", made)
+    return True
 
 
 def changed_ids(before: dict[str, str], after: dict[str, str]) -> tuple[list[str], list[str], list[str]]:

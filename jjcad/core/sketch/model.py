@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from jjcad.core.expressions import number_text
+from jjcad.core.sketch.passes import walked
 from jjcad.solver.backend import AXES  # the sketch axes as dimension references (``Sketch.is_axis``)
 from jjcad.solver.backend import ORIGIN  # the sketch origin as a point reference (``Sketch.is_origin``)
 
@@ -822,6 +823,7 @@ class Sketch:
         sketch.options.update(params.get("options", {}))
         sketch.next_ids = {k: int(v) for k, v in params.get("next_ids", {}).items()}
         sketch.validate()
+        walked("from_params", len(sketch.entities))
         return sketch
 
     def copy(self) -> Sketch:

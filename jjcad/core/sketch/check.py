@@ -25,6 +25,7 @@ import re
 from typing import Any
 
 from jjcad.core.sketch.model import DIMENSION_TYPES, Line, Sketch, SketchError
+from jjcad.core.sketch.passes import walked
 
 log = logging.getLogger(__name__)
 
@@ -149,6 +150,7 @@ def past_reach(sketch: Sketch) -> list[str]:
     def far(value: Any) -> bool:
         return isinstance(value, (int, float)) and math.isfinite(value) and abs(value) > REACH_MM
 
+    walked("past_reach", len(sketch.entities))
     for entity in sketch.entities.values():
         for role, point in entity.points().items():
             distance = math.hypot(*point) if all(math.isfinite(c) for c in point) else 0.0

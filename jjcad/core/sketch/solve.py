@@ -40,6 +40,7 @@ from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
+from jjcad.core.sketch.passes import walked
 from jjcad.core.sketch.model import Arc, Circle, Constraint, Dimension, Sketch, SketchError
 from jjcad.core.sketch.orientation import FLIP_WORDS, changing, follow, put_back, signature, sides, size_of, snapshot, turned
 from jjcad.solver.backend import AXES, DEFAULT_PROBE_BUDGET_S, ORIGIN, SketchSolverBackend, SolveResult, SolverError, create_backend
@@ -208,6 +209,7 @@ def _split(sketch: Sketch) -> list[_Piece]:
     """The pieces with the constraints and dimensions each holds, in one pass over each (a pass per piece took
     0.7 s at 500 pieces in X1's spike). A constraint naming no entity of the sketch goes with the first piece,
     where the backend refuses it as it did before the split."""
+    walked("_split", len(sketch.entities))
     parent = {e: e for e in sketch.entities}
 
     def find(x: str) -> str:
@@ -314,6 +316,7 @@ def _provable(piece: _Piece, placing: _Placing) -> bool:
 
 def _proof_key(sketch: Sketch, piece: _Piece) -> bytes:
     """The piece's params as they stand, with the settings that decide how it is solved: equal keys, equal solves."""
+    walked("_proof_key", len(piece.entities))
     text = repr((
         [sketch.entities[e].to_dict() for e in piece.entities], [c.to_dict() for c in piece.constraints],
         [d.to_dict() for d in piece.dimensions], COUNT_LIMIT, PLAN_CONSTANTS,
@@ -543,15 +546,38 @@ def _copy_flags(sketch: Sketch, placing: _Placing, flags: dict[str, bool], solve
     return out
 
 
-def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None, held: Iterable[str] = ()) -> SketchSolverBackend:
+def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None, held: Iterable[str] = (),
+                  only: Iterable[str] | None = None) -> SketchSolverBackend:
     """Load every entity, constraint and dimension of ``sketch`` into a backend, but a placed pattern's copies, which
     ``write_back`` places from their solved seeds (item E14: a drag of a 10 x 10 pattern's seed took 149 ms a frame
     with every copy tied, 14 s at 20 x 20). ``held``: what the caller will hold (``hold_entity``), whose copies are
-    loaded with their instances' ties."""
+    loaded with their instances' ties.
+
+    With ``only`` (entity ids, item E14c) the backend holds the pieces those entities are in and nothing else: pieces
+    share no equation (decision 104), so a solve of them moves what a solve of the whole sketch moves, and
+    ``write_back`` reads and re-fits those pieces alone (a drag beside an 8,000-segment import loaded all of it for its
+    first move, 7.2 s, S230 (5) (b))."""
     placing = _placing(sketch, held)  # its copies held keep their instances tied (blocker 3)
-    out = _load(backend or create_backend(), sketch, *_without_copies(_Piece(list(sketch.entities), list(sketch.constraints.values()), list(sketch.dimensions.values())), placing))
+    whole = _Piece(list(sketch.entities), list(sketch.constraints.values()), list(sketch.dimensions.values()))
+    if only is not None:
+        whole = pieces_of(sketch, only)
+    out = _load(backend or create_backend(), sketch, *_without_copies(whole, placing))
+    if only is not None:
+        out.loaded = whole  # type: ignore[attr-defined]  # read by ``write_back``: the pieces this backend holds
     if placing.copies:
         out.placed = (placing, _turns(sketch, placing))  # type: ignore[attr-defined]  # read by ``write_back``
+    return out
+
+
+def pieces_of(sketch: Sketch, entities: Iterable[str]) -> _Piece:
+    """The pieces that hold ``entities`` as one, each member in the sketch's order (item E14c)."""
+    named = set(entities)
+    out = _Piece([], [], [])
+    for piece in _split(sketch):
+        if not named.isdisjoint(piece.entities):
+            out.entities.extend(piece.entities)
+            out.constraints.extend(piece.constraints)
+            out.dimensions.extend(piece.dimensions)
     return out
 
 
@@ -589,13 +615,18 @@ def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True)
     caller seats the joints on it with one more solve. A placed pattern's copies (``build_backend``) are placed from
     their solved seeds (item E14)."""
     placing, turns = getattr(backend, "placed", (NO_PLACING, {}))
-    for entity in sketch.entities.values():
+    loaded: _Piece | None = getattr(backend, "loaded", None)  # the pieces a backend of part of the sketch holds (item E14c)
+    for entity in sketch.entities.values() if loaded is None else [sketch.entities[e] for e in loaded.entities]:
         if entity.id not in placing.copies:
             spec_of(entity).read_from_solver(backend, entity)
     if placing.copies:
         _place_copies(sketch, placing, turns)
-    changed = after_solve(sketch, backend) if refit else False
-    measure_driven(sketch)
+    if loaded is None:
+        changed = after_solve(sketch, backend) if refit else False
+        measure_driven(sketch)
+    else:  # what no loaded piece holds did not move: its links and its driven dimensions stand as they are
+        changed = after_solve(sketch, backend, loaded.constraints) if refit else False
+        measure_driven(sketch, loaded.dimensions)
     return changed
 
 
@@ -659,9 +690,9 @@ def _seat_again(sketch: Sketch) -> None:
         write_back(sketch, backend, refit=False)
 
 
-def measure_driven(sketch: Sketch) -> None:
-    """Driven dimensions show the measured value (reference 10.3)."""
-    for dimension in sketch.dimensions.values():
+def measure_driven(sketch: Sketch, dimensions: Iterable[Dimension] | None = None) -> None:
+    """Driven dimensions show the measured value (reference 10.3); ``dimensions``: those of the pieces that moved."""
+    for dimension in sketch.dimensions.values() if dimensions is None else dimensions:
         if dimension.driven:
             try:
                 dimension.value = measure(sketch, dimension)

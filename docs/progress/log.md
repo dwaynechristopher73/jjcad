@@ -2007,3 +2007,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-01 13:10 gate full: passed, 4783 passed in 1742.34 s, 29.3 min (run 20261201-131052203822-26092)
 - 2026-12-01 13:43 gate quick: passed, 13 passed in 13.93 s, 0.4 min (run 20261201-134305272929-20840)
 - 2026-12-01 13:43 start E14c: started in session PP49
+- 2026-12-01 13:44 gate quick: passed, 13 passed in 13.68 s, 0.3 min (run 20261201-134401084016-35096)
+- 2026-12-01 18:40 gate quick: passed, 246 passed in 69.58 s, 5.2 min (3.5 min of it the idle-input wait) (run 20261201-184002514792-31936)
+- 2026-12-01 18:40 method M38 (session PP49, 4507256): Before: item-check's verifiers (at most three, run at the same time) each ran pytest with the project's one base temp folder, .pytest_tmp, which a run empties a

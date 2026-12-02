@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from jjcad.core.sketch.model import Arc, Circle, Line, Sketch
+from jjcad.core.sketch.passes import walked
 
 NODE_TOLERANCE = 1e-6  # mm: points this close are one node
 PARAM_TOLERANCE = 1e-9
@@ -718,6 +719,7 @@ def _leaving_order(items: list[int], angle_of: list[float], curvature_of: list[f
 
 def regions(sketch: Sketch) -> list[Region]:
     """The closed regions of the sketch's profile curves, smallest first."""
+    walked("regions", len(sketch.entities))
     nodes = _Nodes()
     edges = _prune(_split(sketch, nodes), nodes)
     if not edges:

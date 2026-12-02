@@ -1152,12 +1152,13 @@ def seat(sketch: Sketch) -> None:
         refit(sketch, link)
 
 
-def after_solve(sketch: Sketch, backend: Any) -> bool:
+def after_solve(sketch: Sketch, backend: Any, constraints: Any = None) -> bool:
     """After the geometry is written back: each link's distance follows the solver's shared parameter, and its
-    constant copies are re-fitted; True when a copy changed (the caller solves once more to seat the joints)."""
+    constant copies are re-fitted; True when a copy changed (the caller solves once more to seat the joints).
+    ``constraints``: those of the pieces the backend holds, where it holds part of the sketch (item E14c)."""
     changed = False
     reader = getattr(backend, "offset_distance", None)
-    for link in list(sketch.constraints.values()):
+    for link in list(sketch.constraints.values() if constraints is None else constraints):
         if link.type != "offset":
             continue
         if callable(reader):

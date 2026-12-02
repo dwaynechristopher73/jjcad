@@ -53,6 +53,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Edge, TopoDS_Face, TopoDS
 from jjcad.core.naming import NameMap
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.passes import walked
 from jjcad.core.sketch.regions import Region, SubEdge, profile_keys, regions
 from jjcad.core.sketch.solve import SolveReport
 
@@ -235,6 +236,7 @@ def find_loops(sketch: Sketch) -> tuple[list[list[str]], list[list[str]]]:
     walking order). Circles are loops of one."""
     loops: list[list[str]] = []
     chains: list[list[str]] = []
+    walked("find_loops", len(sketch.entities))
     groups = _node_groups(sketch)
     ends: dict[str, tuple[int, int]] = {}
     at_node: dict[int, list[str]] = {}
@@ -506,6 +508,7 @@ def _unchanged(sketch: Sketch, kept: SketchResult | None, plane: SketchPlane, na
     if kept is None or kept.plane != plane or kept.name != name:
         return frozenset()
     before = kept.sketch.entities
+    walked("unchanged", len(sketch.entities))
     return frozenset(eid for eid, entity in sketch.entities.items() if eid in before and before[eid].to_dict() == entity.to_dict())
 
 
@@ -516,6 +519,7 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
     builder = BRep_Builder()
     compound = TopoDS_Compound()
     builder.MakeCompound(compound)
+    walked("edges", len(sketch.entities))
     for entity in sketch.entities.values():
         shape = make_edge(entity, plane)
         result.edges[entity.id] = shape

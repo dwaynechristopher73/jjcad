@@ -35,13 +35,19 @@ from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.solve import build_backend, write_back
 from jjcad.solver.backend import SketchSolverBackend
 
+# Item E14c: a drag loads and solves the pieces of what is dragged, nothing else (pieces share no equation, decision
+# 104). False keeps the whole sketch on the drag's backend, the form the piece's is proved equal to
+# (tests/unit/sketch/test_edits_beside_an_import.py).
+DRAG_PIECE = True
+
 
 class DragSession:
     def __init__(self, sketch: Sketch, item: str, start: tuple[float, float], backend: SketchSolverBackend | None = None) -> None:
         self.sketch = sketch
         self.item = item
         self.start = start
-        self.backend = backend or build_backend(sketch)
+        owner = item.split("#", 1)[0] if "#" in item else item if item in sketch.entities else sketch.entity_of(item)
+        self.backend = backend or build_backend(sketch, only=[owner] if DRAG_PIECE and owner in sketch.entities else None)
         self.moves = 0
         self.moved = False
         self.last_status = "ok"

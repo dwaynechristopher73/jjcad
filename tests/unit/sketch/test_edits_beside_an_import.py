@@ -1,0 +1,183 @@
+"""Item E14c (decisions 533 and 541 (c)): an edit, a dimension's value set or a drag beside a large import costs the
+window's thread no more than the pieces it touches and the whole-sketch checks that guard it.
+
+The named passes are counted per call, by the curves each walks or loads, for each edit beside the 8,000-segment import,
+fixed and free; and what the cure leaves is proved equal to the whole form's, kept under its switch to check against
+(as ``PLACE_COPIES = False`` keeps the pattern's)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from jjcad.core import state as state_module
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch import drag as drag_module
+from jjcad.core.sketch import solve as solve_module
+from jjcad.core.sketch.passes import recording
+from tests.unit.sketch.test_pieces import outline
+
+OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
+
+
+def record(line: str) -> None:
+    print(line)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+IMPORT = 8000
+SMALL = 3  # the small sketch's curves: a free line, a held line with its dimension, a spare
+
+
+def headless_session():
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+    from jjcad.core.session import Session
+
+    registry = Registry()
+    PluginManager(registry).discover_builtin()
+    session = Session(registry)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    return session
+
+
+def small_sketch(s: Sketch) -> dict[str, str]:
+    """The touched pieces: a free line, a fixed level line with a driving dimension d1, a spare free line to delete."""
+    free = s.add_line((0.0, 0.0), (10.0, 3.0))
+    held = s.add_line((20.0, 0.0), (30.0, 0.0))
+    s.add_constraint("fix", [f"{held.id}.start"])
+    s.add_constraint("horizontal", [held.id])
+    s.add_dimension("distance", [f"{held.id}.start", f"{held.id}.end"], 10.0, dimension_id="d1")
+    spare = s.add_line((40.0, 0.0), (50.0, 5.0))
+    return {"free": free.id, "held": held.id, "spare": spare.id}
+
+
+def beside(fixed: bool, count: int = IMPORT):
+    """A session in a sketch that holds the import (one piece of ``count`` curves) and the small sketch, committed."""
+    session = headless_session()
+    editor = session.active_sketch
+    outline(editor.sketch, count, fixed=fixed)
+    ids = small_sketch(editor.sketch)
+    assert editor.commit("Edit sketch").ok
+    # an earlier edit, as a session has made by the time of any edit timed or counted here: the first command after a
+    # sketch is opened reads it whole once (the change record's texts, the build's faces)
+    assert session.execute("sketch.line", {"points": [{"at": [60.0, 0.0]}, {"at": [70.0, 5.0]}]}).ok
+    return session, editor, ids
+
+
+class Loads:
+    """Every load of a solver backend while it stands, by the curves it loaded."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.sizes: list[int] = []
+        real = solve_module._load
+
+        def counted(backend, sketch, entities, constraints, dimensions):
+            entities = list(entities)
+            self.sizes.append(len(entities))
+            return real(backend, sketch, entities, constraints, dimensions)
+
+        monkeypatch.setattr(solve_module, "_load", counted)
+
+
+DRAG = {"start": [10.0, 3.0], "path": [[11.0, 4.0], [12.0, 5.0]]}
+
+
+@pytest.mark.parametrize("fixed", [True, False], ids=["fixed", "free"])
+def test_a_drag_beside_the_import_loads_and_solves_the_dragged_piece_alone(fixed, monkeypatch):
+    """S230 (5) (b), S231 (3): the drag session built one backend of the whole sketch (its first move 7.2 s beside the
+    8,000-segment import) and its write-back read every curve from it, so its end loaded a free import once more."""
+    session, editor, ids = beside(fixed)
+    loads = Loads(monkeypatch)
+    result = session.execute("sketch.drag", {"item": f"{ids['free']}.end", **DRAG})
+    assert result.ok, result.error
+    assert editor.sketch.entities[ids["free"]].end == pytest.approx((12.0, 5.0))
+    assert loads.sizes and max(loads.sizes) <= SMALL, f"a drag of one free line loaded {max(loads.sizes):,} curves at once ({loads.sizes})"
+
+
+@pytest.mark.parametrize("fixed", [True, False], ids=["fixed", "free"])
+def test_a_drags_end_is_the_whole_forms(fixed, monkeypatch):
+    """The dragged piece alone on its backend leaves what the whole sketch on one backend leaves: the design's params,
+    and the transaction's change record (added, removed, modified). A smaller import: the whole form's first move grows
+    with the square of it."""
+    ends = {}
+    for whole in (False, True):
+        monkeypatch.setattr(drag_module, "DRAG_PIECE", not whole)
+        session, editor, ids = beside(fixed, count=400)
+        result = session.execute("sketch.drag", {"item": f"{ids['free']}.end", **DRAG})
+        assert result.ok, result.error
+        ends[whole] = (session.document.features[-1].params, result.changed)
+    assert ends[False][1] == ends[True][1]
+    assert ends[False][0] == ends[True][0]
+
+
+# -- the commit path's passes, counted per call ------------------------------------------------------------------------
+
+DRAGGED = lambda ids: {"item": f"{ids['free']}.end", **DRAG}  # noqa: E731
+# name, the command, its params from the small sketch's ids, whether the sketch is finished first (a value set from outside)
+EDITS = {
+    "the add (Horizontal)": ("sketch.constraint.horizontal_vertical", lambda ids: {"refs": [ids["free"]]}, False),
+    "a delete": ("edit.delete", lambda ids: {"items": [ids["spare"]]}, False),
+    "Toggle Driving": ("sketch.toggle_driven", lambda ids: {"dimension": "d1"}, False),
+    "a Fix": ("sketch.constraint.fix", lambda ids: {"refs": [f"{ids['free']}.end"]}, False),
+    "a dimension's value set": ("sketch.dimension.set", lambda ids: {"dimension": "d1", "value": "12"}, False),
+    "a dimension's value set outside the sketch": ("sketch.dimension.set", lambda ids: {"dimension": "d1", "value": "12"}, True),
+    "a drag": ("sketch.drag", DRAGGED, False),
+}
+# The passes held to the touched pieces, each with the members one edit of the small sketch may walk in all its calls
+# (the small sketch holds five curves, three constraints and a dimension once the earlier edit is in). A pass this item
+# leaves whole is not here: its count is printed, and its figure and profile are in the session's report.
+HELD = {"entity_keys": 12}
+
+
+def edit(name: str, fixed: bool, count: int = IMPORT):
+    """The edit ``name`` beside the import: the session, the command's result and what each pass walked."""
+    command, params_of, outside = EDITS[name]
+    session, editor, ids = beside(fixed, count)
+    params = params_of(ids)
+    if outside:
+        params = {"sketch": editor.name, **params}
+        assert session.execute("sketch.finish", {}).ok
+    with recording() as passes:
+        result = session.execute(command, params)
+    assert result.ok, (name, result.error)
+    return session, result, passes
+
+
+@pytest.mark.parametrize("fixed", [True, False], ids=["fixed", "free"])
+@pytest.mark.parametrize("name", list(EDITS))
+def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(name, fixed):
+    """Decision 533: each whole-sketch pass S230 (5) (a) names is made for the touched pieces only. Every pass's count
+    is printed (the calls, and the members the largest and all of them walked); the passes in ``HELD`` are judged."""
+    _session, _result, passes = edit(name, fixed)
+    where = "fixed" if fixed else "free"
+    for which, sizes in sorted(passes.items()):
+        record(
+            f"{name} beside the {IMPORT:,}-segment import ({where}): {which} {len(sizes)} call(s), {sum(sizes):,} members in all, the largest {max(sizes):,}"
+        )
+    over = {which: sum(passes.get(which, [])) for which, most in HELD.items() if sum(passes.get(which, [])) > most}
+    assert not over, f"{name}: passes past the touched pieces (members walked, against {HELD}): {over}"
+
+
+WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"))
+
+
+@pytest.mark.parametrize("fixed", [True, False], ids=["fixed", "free"])
+@pytest.mark.parametrize("name", list(EDITS))
+def test_an_edits_change_record_and_design_are_the_whole_forms(name, fixed, monkeypatch):
+    """The transaction's ``Changed`` (added, removed, modified) and the design the edit leaves equal those of the whole
+    form, every cure of this item switched off: each member's text written at every reading, the whole sketch on the
+    drag's backend."""
+    ends = {}
+    for whole in (False, True):
+        for module, switch in WHOLE_FORMS:
+            monkeypatch.setattr(module, switch, not whole)
+        session, result, _passes = edit(name, fixed, count=200)
+        ends[whole] = (result.changed, [feature.serialize() for feature in session.document.features])
+    assert ends[False][0] == ends[True][0], name
+    assert ends[False][1] == ends[True][1], name
+    changed = ends[False][0]
+    assert changed.added or changed.removed or changed.modified, f"{name} changed nothing: the test proves nothing"
