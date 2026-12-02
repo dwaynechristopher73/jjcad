@@ -5091,13 +5091,37 @@
    "chunk": "phase-2-5",
    "title": "Edits and drags beside a large import, piece by piece",
    "spec": "docs/specs/phase-2-5.md#e14c",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP49"
    ],
    "started": "2026-12-01",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7b7296c",
+    "19c2861",
+    "56b09bc",
+    "f35588b",
+    "c00e030",
+    "fbc1204",
+    "ea7974f",
+    "8dfef2b",
+    "3392870",
+    "b532b54"
+   ],
+   "gate": {
+    "tree": "160bb54abc780eb0c2ed87d99c5898e8f0bf7667",
+    "full": {
+     "count": 4862,
+     "seconds": 1907.16,
+     "head": "3392870",
+     "date": "2026-12-02T13:31:45"
+    }
+   },
+   "reviewer": "item-check: round 1 (wf_cdbc939f-d81) the reviewer FLAG, Mr. Hamilton FAIL (row 1, the kept split's box check unbounded), fixed root cause first at 8dfef2b and recorded fixed; round 2 on the fix (wf_5db42c48-7cb) the reviewer FLAG, Mr. Hamilton FLAG, no FAIL, no blocker; every major and FLAG fixed test first or answered (S256, S258). Returned to the planner chat with figures and profiles (decision 533): the edits still past 1 s with the window's look beside the 8,000-segment import (the add 1435.7 ms, Toggle Driving 1293.4, a Fix 1452.0, a value set 1718.3) and the passes left whole (S253, S256, S258)",
+   "check": "item-check wf_5db42c48-7cb",
+   "passed": "2026-12-02"
   },
   {
    "id": "E14e",

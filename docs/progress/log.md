@@ -2019,3 +2019,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-02 07:48 gate quick: passed, 3993 passed in 1618.57 s, 27.5 min (run 20261202-074850696991-38448)
 - 2026-12-02 08:55 gate quick: passed, 4022 passed in 1717.76 s, 29.1 min (run 20261202-085551205352-34764)
 - 2026-12-02 08:56 method M39 (session PP49, 26bbebe): Before: tools/mutate_lines.py ran every mutant of an item's changed lines from the first file on at each run, its budget holding back the ones not started, so t
+- 2026-12-02 09:25 gate quick: passed, 4023 passed in 1719.95 s, 29.2 min (run 20261202-092540031063-38300)
+- 2026-12-02 10:44 gate full: passed, 4854 passed in 1892.71 s, 31.8 min (run 20261202-104409165978-25660)
+- 2026-12-02 11:43 gate quick: passed, 3799 passed in 1580.87 s, 26.9 min (run 20261202-114312863716-38128)
+- 2026-12-02 12:46 gate quick: passed, 3803 passed in 1583.51 s, 26.9 min (run 20261202-124616043799-36472)
+- 2026-12-02 13:31 gate full: passed, 4862 passed in 1907.16 s, 32.1 min (run 20261202-133145172675-25120)
+- 2026-12-02 13:34 nightly 2026-12-02 (night 20261202-133206): property, the deep profile: 6 passed in 144.37s (0:02:24) (passed, 145.9 s); 0 defect(s)
+- 2026-12-02 13:34 pass E14c: 7b7296c, 19c2861, 56b09bc, f35588b, c00e030, fbc1204, ea7974f, 8dfef2b, 3392870, b532b54; full 4862 passed in 1907.16 s at 3392870; reviewer: item-check: round 1 (wf_cdbc939f-d81) the reviewer FLAG, Mr. Hamilton FAIL (row 1, the kept split's box check unbounded), fixed root cause first at 8dfef2b and recorded fixed; round 2 on the fix (wf_5db42c48-7cb) the reviewer FLAG, Mr. Hamilton FLAG, no FAIL, no blocker; every major and FLAG fixed test first or answered (S256, S258). Returned to the planner chat with figures and profiles (decision 533): the edits still past 1 s with the window's look beside the 8,000-segment import (the add 1435.7 ms, Toggle Driving 1293.4, a Fix 1452.0, a value set 1718.3) and the passes left whole (S253, S256, S258)
