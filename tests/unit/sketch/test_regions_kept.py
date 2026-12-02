@@ -129,7 +129,9 @@ def test_the_kept_split_is_not_used_where_a_changed_curve_comes_near_an_unchange
     assert len(regions(after)) == 2
     clear = Sketch.from_params(before.to_params())
     move(clear, [line.id], 5.0, 0.0)
-    assert cycles_keeping(clear, before, kept, unchanged_of(before, clear)) is not None
+    found = cycles_keeping(clear, before, kept, unchanged_of(before, clear))
+    # the rectangle's four sides are every unchanged curve: its cycles are kept all the same
+    assert found is not None and described(assemble(found)) == described(regions(clear)) and len(assemble(found)) == 1
     just = Sketch.from_params(before.to_params())
     move(just, [line.id], -25.0 + regions_module.BOX_MARGIN / 2, 0.0)  # within the margin of the rectangle's right side
     assert cycles_keeping(just, before, kept, unchanged_of(before, just)) is None
