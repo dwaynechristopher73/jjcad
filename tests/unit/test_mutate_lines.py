@@ -478,3 +478,19 @@ def test_a_kill_is_asked_again_of_the_test_that_failed_and_not_of_a_line_of_its_
     assert [len(tests) for tests in runs] == [2, 2, 1, 1, 1] and runs[2:] == [[f"{noisy}::test_noisy"]] * 3  # the third: the copy with no mutant
     seconds = [whole for m in result.mutants for whole, _in_tests in m.runs]  # every run is counted, those made alone too (decision 380)
     assert len(seconds) == 5 and "the mutants' 5 run(s), 3 of them judging again alone, spent " in result.summary
+
+
+def test_the_step_runs_on_the_files_named_alone_so_a_long_item_is_judged_in_parts(tmp_path):
+    """Decision 363 runs every mutant, the step again "on the mutants not run"; a run starts at the first file each
+    time, so the budget that ends it never reaches the last ones (E14c: 68 of 149 not run, twice). ``--files`` names
+    the changed files a run takes; a file that changed nothing is refused by name."""
+    solver, its_test = "jjcad/solver/scale.py", "tests/unit/test_solver_scale.py"
+    text = "from jjcad.solver.scale import scale\n\n\ndef test_solver_scale():\n    assert scale(2, 3) == 6\n"
+    base = repo_with_a_change(tmp_path, {MODULE: AFTER, "jjcad/solver/__init__.py": "", solver: AFTER, its_test: text})
+    part = mutate_lines.run(tmp_path, base, item="X7", tests=[A_TEST, its_test], budget=600, only=[solver])
+    assert {(m.file, m.line, m.outcome) for m in part.mutants} == {(solver, 2, "killed"), (solver, 6, "survived")}, part.mutants
+    assert f"of 1 file(s) under jjcad/core and jjcad/solver (only {solver} as asked) since" in part.summary
+    with pytest.raises(mutate_lines.MutateError, match="jjcad/core/other.py"):
+        mutate_lines.run(tmp_path, base, item="X8", tests=[A_TEST], budget=600, only=["jjcad/core/other.py"])
+    assert mutate_lines.main(["--base", base, "--item", "X9", "--files", solver.replace("/", "\\")], tmp_path) == 0
+    assert f"`{MODULE}" not in (tmp_path / ".gate" / "review" / "X9-mutants.md").read_text(encoding="utf-8")

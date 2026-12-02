@@ -1,6 +1,6 @@
 """Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail.
 
-    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--workers N] [--unreached-tests FILE ...]
+    python tools/mutate_lines.py --base <the commit before the item's first> [--item <id>] [--budget SECONDS] [--workers N] [--unreached-tests FILE ...] [--files FILE ...]
     python tools/nightly.py --only mutation --lines-since <commit> [--item <id>]      (the same step, by event)
 
 Run by the item routine (``.claude/skills/item-done/SKILL.md``, step 2a) after the full gate and before the reviewer,
@@ -415,6 +415,7 @@ def run(
     scope: str | tuple[str, ...] = SCOPE,
     unreached_tests: list[str] | None = None,
     workers: int | None = None,
+    only: list[str] | None = None,
 ) -> Result:
     start = time.perf_counter()
     under = " and ".join(scopes(scope))
@@ -427,6 +428,13 @@ def run(
     dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *scopes(scope)], cwd=repo).returncode
     if dirty:
         raise MutateError(f"mutation: the tree differs from HEAD under {under}; commit the item first")
+    if only:  # the step in parts (decision 363: every mutant is run; a run starts at the first file each time, M39)
+        named = [Path(name).as_posix() for name in only]
+        unknown = [name for name in named if name not in lines]
+        if unknown:
+            raise MutateError(f"mutation: {', '.join(unknown)} changed no line under {under} since {base}, so there is nothing to run for it; the changed files are {', '.join(lines)}")
+        lines = {name: lines[name] for name in lines if name in named}
+        under = f"{under} (only {', '.join(lines)} as asked)"
     files = list(lines)
     tests = nightly.mutation_tests(repo, files) if tests is None else tests
     copy = nightly.mutation_copy(repo, f"item-{item}")
@@ -511,6 +519,10 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         help="test files run against a mutant whose line the mapping saw no test reach (a line run only in a worker process the tests start)",
     )
     parser.add_argument(
+        "--files", nargs="+", default=None, metavar="FILE",
+        help="run the mutants of these changed files alone (a long item in parts, each under its own bound; every part named in the report)",
+    )
+    parser.add_argument(
         "--workers", type=int, default=default_workers(), metavar="N",
         help="how many mutants run at once, each worker in a copy of its own (default here: %(default)s; 1: one at a time)",
     )
@@ -518,7 +530,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     if args.workers < 1:
         parser.error("--workers is 1 or more")
     try:
-        result = run(repo, args.base, args.item, budget=args.budget, unreached_tests=args.unreached_tests, workers=args.workers)
+        result = run(repo, args.base, args.item, budget=args.budget, unreached_tests=args.unreached_tests, workers=args.workers, only=args.files)
     except MutateError as exc:
         print(exc)
         return 1
