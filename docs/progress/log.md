@@ -2044,3 +2044,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-03 10:53 gate full: passed, 4908 passed in 1927.93 s, 32.4 min (run 20261203-105310487278-26156)
 - 2026-12-03 04:58 nightly 2026-12-03 (night 20261203-045509): property, the deep profile: 6 passed in 188.60s (0:03:08) (passed, 190.1 s); 0 defect(s)
 - 2026-12-03 10:53 pass E14e: d28923c, aac23d3, e3c827c, cc6b71a, 3110b55, 0013471, 7f6b37b; full 4908 passed in 1927.93 s at 0013471; reviewer: item-check three rounds: round 1 (wf_94dfe93c-e8a) the reviewer FAIL with two blockers and a major, Mr. Hamilton FAIL with two FAILs, all fixed root cause first in cc6b71a (S262); round 2 on the fix (wf_eee99487-702) the reviewer FAIL with a blocker and a major, Mr. Hamilton FAIL, all fixed in 3110b55 and 0013471 (S263); round 3 on that fix (wf_f103f89b-46c) the reviewer PASS, Mr. Hamilton FLAG, taken in 7f6b37b (S264); every note decided in S262 to S264
+- 2026-12-03 11:50 gate full: passed, 4908 passed in 1933.47 s, 32.5 min (run 20261203-115020544966-37636)
+- 2026-12-03 15:04 gate quick: passed, 13 passed in 13.87 s, 0.4 min (run 20261203-150400325295-31348)
+- 2026-12-03 15:19 start M-R15: started in session PP51

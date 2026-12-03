@@ -859,6 +859,89 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** E14b, E14c.
 
+### M-R15. A change never judges itself (route B)
+
+**ITEM M-R15:** An item whose diff touches a checker file passes only on gates and checks run with those files as they stood at the item's base commit; `items.py pass` refuses otherwise. A changed file that acts only from a session's start (`.claude/settings.json`'s start-only keys, a new hook) has its effect shown in the next fresh session and recorded there; that showing is not the item's pass.
+
+**Behaviour.** The checker files (Mr. Hamilton's H6 list): `.claude/agents/`, `.claude/workflows/`, `.claude/skills/item-done/`, `.claude/settings.json`, `tools/hooks/`, `tools/item_check.py`, `tools/items.py`, `tools/gate*.py`, `tools/gate_smoke.txt`, `tools/mutate_lines.py`, `tools/nightly.py`, `tools/verify_report.py`; and (Mr. Hamilton's B5) `tools/static_checks.py`, `tools/static_baseline.json`, `tools/fault_hunt.py`, `tools/line_hits.py`, `tests/conftest.py`, and `pyproject.toml`'s `[tool.ruff*]`, `[tool.importlinter*]`, `[tool.pyright]` and `[tool.pytest.ini_options]` tables. `.github/workflows/tests.yml` cannot run at its base on the runner: an item that changes it is named in its planner file first, and its report sets the old and new job steps side by side. The item's base commit is recorded at `items.py start`. How the base files are run is the builder's design, with an S-entry: no extra git worktree (invariant 6), nothing in the invariants or the hooks' refusals weakened (invariant 10). M-R15 is built first and holds for every later item of its session; its own pass is judged by the files at its own base.
+
+**Source.** Decisions 548, 549, 553 (a); `method-plan-2026-12-02.md` P8 and revision 2; `hamilton-log-2026-12-03.md` section 1, B4 and B5; `hamilton-log-2026-12-02.md` section 2, H6 (Anthropic quoted there: "if a change can modify the check that judges it, the check is broken"). Not a Fusion behaviour.
+
+**Tests.**
+- `items.py pass`, on a scratch copy of the records holding a test item whose diff changes a stubbed agent file, refuses when the item's checks ran with the changed file, and passes when they ran with the base file. Seen failing with the refusal stubbed out.
+- A test item whose checks ran in a later session with the changed file is refused. Seen failing with that refusal stubbed out.
+- Each listed path is held by the check: a test over the list, seen failing with one path left out.
+
+**Hands-on.** None.
+
+**Depends on.** E14e.
+
+### M-R16. The method's baselines (route B)
+
+**ITEM M-R16:** The figures the method changes are judged against are measured and kept: quick's cut line in `runs.jsonl`, the red runs' failing tests, `gate_reach.py 30`'s replay, the three long gaps' causes, per-agent tokens and wall time, and tokens and allowance per item.
+
+**Behaviour.** (a) Each quick gate's reach notes (the cut line and any fallback line) go into its `runs.jsonl` entry, N and M as numbers where the cut line gives them (test first). (b) From the PC's gate logs, the failing tests of PP37 to PP49's red quick and full runs, and the share that failed in a changed or recently red test (Franklin A's U1; P3's input). (c) `python tools/gate_reach.py 30` run once, its output kept as P4's before. (d) The causes of the three long gaps: PP45's 9.5 h (decision 539), PP47's 7.3 h (the per-test hold while `.gate/dwayne-here` existed), PP49's 2026-12-01 19:24 to 12-02 03:42 ET, read from the transcript and the PC's logs. (e) Per-agent tokens and wall time for each `item-check` lens and verifier, recorded per item from this item on (`tools/usage_report.py`), the data P7 waits for. (f) Decision 551 (c)'s M3: `tokensUsed` and, where the session can read them, the weekly and Fable allowance percentages, at each item's start and pass, and `usage_report.py` split by the item's time window; M4: from the PP30 to PP50 reports' context readings, the items whose span from start to pass is under 23 points. (g) M1's own half: `get_usage`'s fields as returned (`contextWindow`, `autoCompactsAtPercent`, `percentUsed`, `tokensUsed`) at setup and at each item's start, kept raw. The figures go to one tracked file under `docs/testing/` with each figure's command and source; nothing that cannot be read is guessed: it is written "not readable" with the reason.
+
+**Source.** Decisions 549, 551 (c), 553 (b) and (g); `method-plan-2026-12-02.md` revision 2 (H10's measurement item); `hamilton-log-2026-12-02.md` section 2, H3, H4, H5, H10, N1; `franklin-2026-12-03-autocompact-400k.md` section 9 (M1, M3, M4) and `franklin-2026-12-02-method-a-gating.md`, `-c-audit.md`, on branch `docs/team-records` (`git show origin/docs/team-records:docs/research/<name>`). Not a Fusion behaviour.
+
+**Tests.**
+- A quick gate's `runs.jsonl` entry holds its reach notes: the cut line (N and M as numbers) and any fallback line. Seen failing before the change.
+- The per-item usage split gives, for a fixture transcript with two items' windows, each item's tokens and requests apart. Seen failing with the split stubbed out.
+
+**Hands-on.** None.
+
+**Depends on.** M-R15.
+
+### M-R17. Waits logged and told (route B)
+
+**ITEM M-R17:** The gate logs its start wait and every per-test hold, prints one line when their sum passes 20 minutes, and the session tells Dwayne at its next check; the waits themselves are unchanged.
+
+**Behaviour.** Mr. Hamilton's H5 fix text word for word: "The gate logs the start wait and every per-test hold (`waited`, `held`) and prints one line when their sum passes 20 minutes. The session reads that line at its next check and tells Dwayne. The waits themselves are unchanged (invariant 7). PP49's 12-01 19:24 to 12-02 03:42 gap is read from the transcript and the PC's logs before any rule is written for it. The gain reads 'PP47's kind, 7.3 h; PP45's covered by decision 539; PP49's cause unknown'." The trigger is the sum of the start wait and every per-test hold, each timed by the gate's own clock, so a hold that `waited` does not count is counted; a gate's wall time alone is not the trigger. A UI gate already waits while `.gate/dwayne-here` exists (`tests/unit/test_gate.py:211` holds it; the report cites it). PP49's gap comes from M-R16 (d).
+
+**Source.** Decisions 539, 549, 553 (c); `method-plan-2026-12-02.md` P5 and revision 2; `hamilton-log-2026-12-02.md` section 2, H5; `hamilton-log-2026-12-03.md` section 1, B6 and B7. Not a Fusion behaviour.
+
+**Tests.**
+- A gate whose per-test holds sum past 20 minutes (the clock injected) logs `held` and prints the line; one under 20 minutes prints none. Seen failing before the change.
+
+**Hands-on.** None.
+
+**Depends on.** M-R16.
+
+### M-R18. The checkers' eval set (route B)
+
+**ITEM M-R18:** An eval set of past faults, each a base commit and a change with the finding it must draw, is run against today's `reviewer` and `hamilton` lenses for a baseline within a token ceiling; a later change to what a checker agent reads or runs at runs it before and after, twice each, and is not taken if it stably catches fewer.
+
+**Behaviour.** Mr. Hamilton's M1 fix text: the set is made from chunk 6b's 14 and Phase 2.5's 3 escaped defects, the five Hamilton FAILs of PP38 to PP49 and `fb87a44`'s stub: the escaped defects as `docs/progress/items.json`'s `findings` hold them (chunk 6b 14, Phase 2.5 3), each case's base commit and change found from its item's commits; the five FAILs from `franklin-2026-12-02-method-c-audit.md` section 5's table (branch `docs/team-records`) and their sessions' reports. Each case holds its base commit, the change, and the class of finding it must draw. A runner starts the lenses read-only on each case as `item-check` starts them, and records caught or missed with each agent's tokens and wall time. M-R18 first runs a pilot of three cases (one escaped defect, one Hamilton FAIL, `fb87a44`'s stub), each lens's tokens and wall time recorded (M-R16 (e)). The full baseline runs in this session only if the pilot's figure scaled to the whole set stays under 10 points of the weekly allowance for all of this session's eval runs together (where the session cannot read the allowance: 100 million input tokens) and the session's context stays under decision 324's line; otherwise the item passes on the runner, its two tests and the pilot, the projection in the report, and the planner chat places the full run. The baseline run is kept in a tracked file; a run past decision 539's 40 minutes is cut into parts. Each side of a comparison is the set (or the cases the change bears on) run twice. A change is not taken when a case caught in both before-runs is missed in both after-runs. A case caught in one run of two is reported as unstable and not counted either way. The item routine names the set as the check for a change to what a lens or verifier reads, is told or runs at: `.claude/agents/`, `.claude/workflows/`, `tools/item_check.py`, `tools/fault_hunt.py`, the item routine's steps 2b, 3 and 3a, and the effort and model lines of `.claude/settings.json`. The gate tools keep their own proofs (M-R15's base-file gates, P4's replay, P2's record comparison).
+
+**Source.** Decisions 548, 549, 553 (d); `method-plan-2026-12-02.md` revision 2 (M1); `hamilton-log-2026-12-02.md` section 2, M1, H10 (6); `hamilton-log-2026-12-03.md` section 1, B1, B3, B8, L1. Not a Fusion behaviour.
+
+**Tests.**
+- The runner scores a case caught only when the lens's table holds a finding of the case's class on the case's lines: a stubbed lens returning an empty table scores missed, one returning the finding scores caught. Seen failing with the scoring stubbed out.
+- Every case's base commit and change resolve in the repository (a test over the set).
+
+**Hands-on.** None.
+
+**Depends on.** M-R17.
+
+### M-R19. Model and effort as run; the window pinned (route B)
+
+**ITEM M-R19:** A hook that never blocks records the model and effort each session and agent ran at; `hamilton.md` and `verifier.md` set `effort: xhigh`, run against M-R18's set before and after; `.claude/settings.json` pins the auto-compact window at 1M for every model.
+
+**Behaviour.** Mr. Hamilton's H7 fix text word for word: "A one-run trial first: a SubagentStop hook writes `effort.level` and `agent_type` for a reviewer, a hamilton and a verifier that item-check starts, and the report gives the result. The hook writes to `.gate` only, exits 0 on any fault of its own and is never set to block, with a test that malformed input leaves the next tool call running. PostModelSwitch, and SessionStart's model when it is given, record the model. `hamilton.md` and `verifier.md` set `effort: xhigh`, and CLAUDE.md's Subagents line and SKILL step 2b change to match in the same commit. The claim reads 'records effort and model as run'. It says 'closes the mismatch' only after the trial matches the transcript." `tools/item_check.py`'s `FILE_EFFORT` sets reviewer, hamilton and verifier at xhigh (its line-49 comment to match), in the same commit as the two agent files and SKILL step 2b (Mr. Hamilton's B9). M-R19's comparison runs the lenses at route F's level (medium) for the before-run and at xhigh for the after-run, set through the runner's effort argument, since that is the only case the lines change; M-R19's before-run is M-R18's baseline when no checker file changed between them and the levels match. If the runner cannot set it, the lines are taken on the hook's record (the one-run trial showing `effort.level` xhigh for a hamilton and a verifier started from a session at medium) and the report says the eval comparison was not meaningful at xhigh (B2). Decision 551 (b): `"autoCompactWindow": 1000000` at the top level of `.claude/settings.json` and in `modelSettings` for `claude-opus-5-5` and `claude-fable-5-2`, beside their `effortLevel`; `autoCompactEnabled` is not set (553 (e)). The pin reaches the session after the one that commits it.
+
+**Source.** Decision 542 (c) as the planner chat wrote it (`planner-decisions-2026-11-29.md`, branch `docs/team-records`); decisions 545 (d), 549, 550 (c), 551 (b), 553 (e); `method-plan-2026-12-02.md` P9 and revision 2; `hamilton-log-2026-12-02.md` section 2, H7; `hamilton-log-2026-12-03.md` section 1, B2, B9, L2; `franklin-2026-12-03-autocompact-400k.md` sections 0 (6) and 7; code.claude.com hooks, settings and model-config pages. Not a Fusion behaviour.
+
+**Tests.**
+- The hook, given malformed input, exits 0, writes nothing outside `.gate`, and the next tool call runs. Seen failing with an exit 2 stubbed in.
+- Given a SubagentStop input naming an agent type and an effort, the hook writes both to its record. Seen failing with the write stubbed out.
+- The settings test holds the top-level and per-model `autoCompactWindow` of 1000000 and no `autoCompactEnabled`. Seen failing before the change.
+- A run record showing hamilton and a verifier at xhigh from a session at medium is merged by `item_check.py`, not refused. Seen failing before the change.
+- M-R18's set (or the cases the change bears on, within M-R18's ceiling) run before at medium and after at xhigh, twice each, both results in the report; a case caught in both before-runs and missed in both after-runs means the effort lines are not taken.
+
+**Hands-on.** None.
+
+**Depends on.** M-R18.
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
