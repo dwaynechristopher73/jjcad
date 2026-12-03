@@ -2053,3 +2053,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-03 15:51 gate quick: passed, 856 passed in 416.18 s, 7.5 min (run 20261203-155125861731-35784)
 - 2026-12-03 16:00 gate quick: passed, 871 passed in 418.65 s, 7.5 min (run 20261203-160016325206-23416)
 - 2026-12-03 16:00 method M41 (session PP51, b652011): Before: tools/hooks/time_limit_guard.py refused any background Python run outside tools/time_limit.py and its OWN_TOOLS list, so the gate run at an item's base 
+- 2026-12-03 16:01 gate quick: passed, 13 passed in 16.46 s, 0.4 min (run 20261203-160106726796-27040)
+- 2026-12-03 16:34 gate full: passed, 4919 passed in 1952.64 s, 32.8 min (run 20261203-163412260639-40584)
+- 2026-12-03 17:06 gate quick: passed, 885 passed in 437.55 s, 7.9 min (run 20261203-170619499434-39460)
+- 2026-12-03 17:06 method M42 (session PP51, ec17360): Before: M41 (b652011) made tools/base_judge.py one of the background-run guard's own run tools for every subcommand, so a background python tools/base_judge.py 
