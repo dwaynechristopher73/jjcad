@@ -1030,9 +1030,9 @@ def test_an_offset_distances_new_value_reaches_its_solve_as_a_changing_value(mon
     seen: list[dict] = []
     real = solve_module._solve_keeping_sides
 
-    def spied(sketch, probe, previous, values, proven=None):
+    def spied(sketch, probe, previous, values, proven=None, given=None):
         seen.append(dict(values))
-        return real(sketch, probe, previous, values, proven)
+        return real(sketch, probe, previous, values, proven, given)
 
     monkeypatch.setattr(solve_module, "_solve_keeping_sides", spied)
     assert editor.set_dimension_expression(dimension.id, "8"), editor.message

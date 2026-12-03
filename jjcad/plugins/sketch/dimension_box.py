@@ -200,7 +200,11 @@ class DimensionValueBox:
                     # a dimension's name: Set Parameter would set that dimension; the box makes user parameters only
                     self._keep_open(f"A parameter named {name} already exists (it is a dimension)")
                     return
-                self.session.execute("parameters.set", {"name": name, "expression": expr}).unwrap()
+                # through the window's check (item E14e): a name already in the design sets that parameter, which may
+                # move a piece past the bound (item-check round 1); a new one is set at once, as no dimension reads it yet
+                if self._set_parameter(name, expr, {"sketch": editor.name, "dimension": dimension_id, "value": name}):
+                    self.close()
+                    return
                 made_parameter = True
                 text = name
             if not self._set_value({"sketch": editor.name, "dimension": dimension_id, "value": text}, made_parameter):
@@ -214,6 +218,30 @@ class DimensionValueBox:
             self._keep_open(_refusal(exc))
             return
         self.close()
+
+    def _set_parameter(self, name: str, expr: str, value: dict[str, Any]) -> bool:
+        """``Name=value``'s parameter set through the window's check (``parameter_check.run_checked``), as a typed edit
+        inside what is running. False when it ran now, its refusal raised; True when it waits on a check in a worker: the
+        box closes, and when the answer sets the parameter the dimension's own set (``value``) goes on from there, a
+        later refusal of it taking the parameter's set back, as with a ``Name=value`` set at once."""
+        from jjcad.plugins.sketch.parameter_check import run_checked
+
+        def checked(error: BaseException | None, words: str) -> None:
+            if error is not None:
+                self._say(_refusal(error))
+                return
+            if words:
+                return  # the check's own sentence is on the bar already (cancelled, not finished, the design replaced)
+            try:
+                self._set_value(value, True)
+            except (CommandRefused, ExpressionError, SketchError, KeyError, ValueError) as exc:
+                self.session.do_undo()
+                self._say(_refusal(exc))
+
+        def typed_edit(command_id: str, params: dict[str, Any]) -> Any:
+            return self.session.execute(command_id, params).unwrap()
+
+        return run_checked(self.session, "parameters.set", {"name": name, "expression": expr}, checked, way=typed_edit) is not None
 
     def _set_value(self, params: dict[str, Any], made_parameter: bool) -> bool:
         """The set, through the window's look (``judging.run_judged``): True when it ran now (below the bound, or no

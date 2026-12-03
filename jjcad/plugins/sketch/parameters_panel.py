@@ -305,7 +305,10 @@ class ParametersPanel(Region):
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self.checking: Any = None  # the value checked in a worker (``parameter_check.ParameterCheck``), None when none is
         self._waited = False  # the last edit applied waits on such a check
-        self._waiting_cells: list[tuple[str, str, int]] = []  # the waiting edit's cells among ``pending``
+        # the waiting edit's cells with their texts, and the cells Apply took after it with theirs: on the answer each is
+        # applied only while it reads as it did when Apply was clicked (Mr. Hamilton's FLAG on item-check round 1)
+        self._waiting: tuple[dict[tuple[str, str, int], str], dict[tuple[str, str, int], str]] | None = None
+        self._waiting_draft = False  # the Add row's parameter is the one checked: the row goes once it is set
         self._updating = False
         self._refresh_wanted = False
         self.refresh()
@@ -350,7 +353,8 @@ class ParametersPanel(Region):
         if event in ("document", "history"):
             if event == "document":
                 self.pending.clear()
-                self._waiting_cells = []
+                self._waiting = None
+                self._waiting_draft = False
                 self.draft = None
             self.refresh()
 
@@ -398,14 +402,18 @@ class ParametersPanel(Region):
         the command's own words, or not set for the check's own reason (cancelled, not finished), said in ``words``."""
         self.checking = None
         self.cancel_button.hide()
-        cells, self._waiting_cells = self._waiting_cells, []
+        (cells, rest), self._waiting = self._waiting or ({}, {}), None
+        draft, self._waiting_draft = self._waiting_draft, False
         if error is None and not words:
             self._taken()
-            for cell in cells:
-                self.pending.pop(cell, None)
+            for cell, text in cells.items():
+                if self.pending.get(cell) == text:  # typed again while it was checked: the new text still waits
+                    del self.pending[cell]
+            if draft:
+                self.draft = None
             self.refresh()
-            if cells and self.pending:
-                self.apply_pending()
+            if rest:
+                self._apply_taken(rest)
             self.apply_button.setEnabled(bool(self.pending))
             return
         self._status(words or str(error))
@@ -557,12 +565,17 @@ class ParametersPanel(Region):
             self.draft["comment"] = text
         if self.draft["name"] and self.draft["expr"]:
             draft = self.draft
+            self._waited = False
             try:  # the cell is the collector, the typed operation the work (item E5a)
                 expr = self._typed(draft["expr"], draft["unit"])
-                self.session.invoke("parameters.set", {"name": draft["name"], "expression": expr, "unit": draft["unit"], "comment": draft["comment"]})
+                # through the check: a name already in the table sets that parameter, which may move a piece past the bound
+                self._set({"name": draft["name"], "expression": expr, "unit": draft["unit"], "comment": draft["comment"]})
             except (ExpressionError, ValueError, KeyError, CommandRefused) as exc:
                 self._status(str(exc))
                 return  # the draft stays for another try
+            if self._waited:
+                self._waiting_draft = True  # the row goes when the check sets it (``_checked``)
+                return
             self.draft = None
             self._taken()
             self.refresh()
@@ -650,15 +663,22 @@ class ParametersPanel(Region):
     def apply_pending(self) -> None:
         """Apply the batched edits in the order they were made; a refused one stays pending. A row's waiting Unit and
         Expression go as one edit, as the row reads while they wait: 25 beside a waiting cm is 25 cm, whichever came first."""
-        for key in list(self.pending):
-            if key not in self.pending:
-                continue  # it went with its row's other cell
+        self._apply_taken(dict(self.pending))
+
+    def _apply_taken(self, taken: dict[tuple[str, str, int], str]) -> None:
+        """``apply_pending`` on ``taken``, the cells with their texts as Apply took them (after a checked one, what Apply
+        took after it): a cell typed again since is left waiting with its new text."""
+        keys = list(taken)
+        for index, key in enumerate(keys):
+            if key not in self.pending or self.pending[key] != taken[key]:
+                continue  # it went with its row's other cell, or it was typed again after Apply took it
             kind, name, column = key
             pair = [(kind, name, UNIT), (kind, name, EXPR)]
             together = kind == "user" and column in (UNIT, EXPR) and all(cell in self.pending for cell in pair)
             if not (self._apply_row(name, *(self.pending[cell] for cell in pair)) if together else self._apply_edit(kind, name, column, self.pending[key])):
-                if self._waited:  # its value is checked in a worker: it and what waits behind it go on from ``_checked``
-                    self._waiting_cells = list(pair) if together else [key]
+                if self._waited:  # its value is checked in a worker: it and what Apply took after it go on from ``_checked``
+                    cells = pair if together else [key]
+                    self._waiting = ({cell: self.pending[cell] for cell in cells}, {k: taken[k] for k in keys[index + 1:] if k not in cells})
                 break
             for cell in pair if together else [key]:
                 del self.pending[cell]

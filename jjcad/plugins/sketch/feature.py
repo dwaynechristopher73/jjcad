@@ -57,6 +57,7 @@ class SketchFeature(Feature):
         # regeneration's, carry a piece a change did not touch instead of loading it again
         self.proven = ProvenPieces()
         self._built: SketchResult | None = None  # the last regeneration's result: its faces kept where nothing changed (E14b)
+        self._built_from: tuple[dict[str, Any], Any] | None = None  # the params and the plane that result was built from
         # the window's hand-over for one parameter command's run (``pieces_given``, item E14e): the regeneration reads a
         # piece past the bound as a worker solved it, or stops and asks for it; None at every other time
         self.given: GivenPieces | None = None
@@ -77,6 +78,13 @@ class SketchFeature(Feature):
         except RuntimeError as stop:  # the window's run (``solve.pieces_wanted``): the pieces it has a worker solve, as this regeneration read them
             pieces = getattr(stop, "pieces", None)
             if pieces is not None and self.given is not None:
+                if self._built is not None and self._built_from == (self.params, plane):
+                    # the params and the plane the last build was made from: the look's put-back of the value it refused,
+                    # or another parameter's set that leaves this sketch alone. That build is the design as it was, so
+                    # nothing is asked for (item-check round 1: after a met value the stored geometry is the old one,
+                    # and the put-back asked for its piece again and left the sketch out of the design meanwhile)
+                    ctx.sketches[self.name] = self._built
+                    return
                 self.given.want(self.name, self.params, pieces)
             raise
         # by the path taken (the review's note (e), S232): a full solve that carries every piece probes nothing either
@@ -85,6 +93,7 @@ class SketchFeature(Feature):
         if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
             sketch = self.sketch()
         self._built = ctx.sketches[self.name] = build_result(self.name, sketch, plane, report, previous=self._built)
+        self._built_from = (self.params, plane)
 
     def id_counters(self) -> dict[str, int]:
         """The sketch's own counters (``next_ids``): the design keeps each as a mark an undo does not lower."""

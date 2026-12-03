@@ -9,16 +9,16 @@ QTest input on the real window and the real dialog; what is seen is judged on sc
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch import solve as solve_module
 from jjcad.plugins.sketch.parameters_panel import EXPR
-from tests.ui.sketch.conftest import LEFT, at, full_status, grab_canvas, is_sketch_blue, key, move_to, settle
+from tests.ui.sketch.conftest import LEFT, at, full_status, grab_canvas, is_sketch_blue, key, move_to, settle, typed
 from tests.ui.sketch.test_chunk6b_empty_home import wheel
 from tests.ui.sketch.test_chunk6b_parameters_dialog import open_dialog
 from tests.ui.sketch.test_count_freedoms import drawn_share
-from tests.ui.sketch.test_judged_in_a_worker import blue_at, cancel_drawn, dimensioned, drawn_blue, held_job, lines_as_drawn, new_places
+from tests.ui.sketch.test_judged_in_a_worker import blue_at, cancel_drawn, dimensioned, drawn_blue, enter_value, free_outline, held_job, lines_as_drawn, new_places
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, panel, replace_cell
 
 
@@ -181,3 +181,249 @@ def test_the_window_answers_input_while_the_value_is_checked_and_the_answer_is_b
     assert not any(blue_at(shot, ratio, p) for p in fresh), "a curve was drawn before where L2 now runs"
     drawn = drawn_blue(window, canvas, qtbot, fresh)
     assert drawn >= 0.75 * len(fresh), f"L2 is not drawn at its new length ({drawn} of {len(fresh)} of its new places in the sketch blue)"
+
+
+# -- item-check round 1 (S262): the other routes to a parameter's value, and the check's other ends -------------------
+
+
+def fresh_jobs(monkeypatch, session) -> list:
+    """``session.jobs.start`` answering a new job each time, unfinished until the test ends it; the jobs in order."""
+    from types import SimpleNamespace
+
+    jobs: list = []
+
+    def start(kind, params=None, **_options):
+        job = SimpleNamespace(id=f"job{len(jobs)}", kind=kind, params=dict(params or {}), done=False, result=None, message="", state="running", progress=None, error=None)
+
+        def cancel(job=job) -> None:
+            job.done, job.state, job.message = True, "cancelled", "The sketch.judge job was cancelled."
+
+        job.cancel = cancel
+        jobs.append(job)
+        return job
+
+    monkeypatch.setattr(session.jobs, "start", start)
+    return jobs
+
+
+def answer_each(qtbot, session, jobs, heavy, most: int = 6) -> int:
+    """Each job the window starts answered as the worker answers it (``judge``, made here: its own solves are taken off
+    ``heavy``, which keeps the window's), until the hold ends; how many were answered."""
+    from jjcad.core.sketch.judgement import judge
+
+    answered = 0
+    while answered < most:
+        qtbot.waitUntil(lambda: any(not job.done for job in jobs) or not session.held, timeout=5000)
+        waiting = [job for job in jobs if not job.done]
+        if not waiting:
+            break
+        job = waiting[0]
+        before = len(heavy)
+        result = judge(job.params)
+        del heavy[before:]
+        job.result, job.state, job.done = result, "done", True
+        answered += 1
+    QApplication.instance().processEvents()
+    return answered
+
+
+def driven_by_w(qtbot, window, canvas, session, monkeypatch, finished: bool = False):
+    """The outline with L2's length dimensioned, the user parameter w holding that length and the dimension reading w,
+    all made within the bound; then the bound at 1. The editor, the dimension's id and the length."""
+    from jjcad.core.sketch.dimensions import measure
+
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch, past=False)
+    length = measure(ed.sketch, ed.sketch.dimensions[made])
+    typed(session, "parameters.set", {"name": "w", "expression": f"{round(length, 6)} mm"})
+    typed(session, "parameters.set", {"name": made, "expression": "w"})
+    if finished:
+        session.invoke("sketch.finish")
+    settle(qtbot, canvas, 3)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    return ed, made, length
+
+
+def test_a_name_value_typed_in_a_dimensions_box_for_an_existing_parameter_is_checked_in_a_worker(window, canvas, session, qtbot, monkeypatch, heavy):
+    """The reviewer's blocker (row 4) and Mr. Hamilton's FAIL (row 2) of item-check round 1: w=30 typed in the value box
+    of a dimension, w an existing parameter moving a piece past the bound, set w at once and solved the piece on the
+    window's thread. It is checked in the worker first, then w is set and the dimension reads it."""
+    from jjcad.core.sketch.dimensions import measure
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+
+    ed, made, length = driven_by_w(qtbot, window, canvas, session, monkeypatch)
+    jobs = fresh_jobs(monkeypatch, session)
+    heavy.clear()
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=30")
+    assert jobs and jobs[0].kind == "sketch.judge" and session.held, (len(jobs), full_status(window))
+    assert session.document.parameters["w"]["expr"] == f"{round(length, 6)} mm", "w was set before its check ended"
+    assert not heavy, f"the piece was solved on the window's thread while w was checked: {heavy}"
+    answer_each(qtbot, session, jobs, heavy)
+    qtbot.waitUntil(lambda: abs(measure(ed.sketch, ed.sketch.dimensions[made]) - 30.0) < 1e-6, timeout=3000)
+    assert session.document.parameters.value("w") == pytest.approx(30.0) and not session.held
+    assert not heavy, f"the piece was solved on the window's thread: {heavy}"
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_an_add_row_named_after_an_existing_parameter_is_checked_in_a_worker(window, canvas, session, qtbot, monkeypatch, heavy):
+    """The reviewer's blocker (row 4): Change Parameters' Add row named w, an existing parameter, set w at once."""
+    from jjcad.core.sketch.dimensions import measure
+    from tests.ui.sketch.test_sketch_chunk3_parameters import cell_editor
+    from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+
+    ed, made, _length = driven_by_w(qtbot, window, canvas, session, monkeypatch)
+    jobs = fresh_jobs(monkeypatch, session)
+    open_dialog(window, canvas, qtbot, "sketch")
+    p = panel(window)
+    heavy.clear()
+    qtbot.mouseClick(p.add_button, LEFT)
+    QApplication.instance().processEvents()
+    cell_editor()
+    type_text(qtbot, "w")
+    focused_key(qtbot, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: p.tree.editing == ("draft", "", EXPR), timeout=2000)
+    type_text(qtbot, "30")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    QApplication.instance().processEvents()
+    assert jobs and session.held and p.checking is not None, (len(jobs), p.message.text())
+    assert not heavy, f"the piece was solved on the window's thread while w was checked: {heavy}"
+    answer_each(qtbot, session, jobs, heavy)
+    qtbot.waitUntil(lambda: abs(measure(ed.sketch, ed.sketch.dimensions[made]) - 30.0) < 1e-6, timeout=3000)
+    assert session.document.parameters.value("w") == pytest.approx(30.0) and p.draft is None and not heavy, (p.draft, heavy)
+    qtbot.mouseClick(p.ok_button, LEFT)
+    settle(qtbot, canvas, 3)
+
+
+def checked_in_the_dialog(qtbot, window, canvas, session, monkeypatch):
+    """The finished sketch's d on L2 past the bound, 20 typed in its Change Parameters row with the jobs held: the
+    feature, its params as they stood, the dimension's id and the jobs."""
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    feature = next(f for f in session.document.features if f.name == ed.name)
+    jobs = fresh_jobs(monkeypatch, session)
+    open_dialog(window, canvas, qtbot, "solid")
+    replace_cell(qtbot, window, "model", made, EXPR, "20")
+    assert jobs and session.held, (len(jobs), panel(window).message.text())
+    return feature, feature.params, made, jobs
+
+
+def check_over(window, session) -> None:
+    from jjcad.plugins.sketch.controller import controller
+
+    p = panel(window)
+    assert not session.held and controller(session).judging is None and p.checking is None and not p.cancel_button.isVisible()
+
+
+def test_a_design_replaced_while_a_value_is_checked_ends_the_check_and_says_so(window, canvas, session, qtbot, monkeypatch):
+    """The reviewer's major (row 5): the check's end when its design is replaced had no test (E14b's twin has one)."""
+    _feature, _params, made, jobs = checked_in_the_dialog(qtbot, window, canvas, session, monkeypatch)
+    session.new_document()
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    words = f"{made} was not changed: the design changed while it was checked."
+    assert jobs[0].state == "cancelled" and full_status(window) == words and panel(window).message.text() == words, (jobs[0].state, full_status(window))
+    check_over(window, session)
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+
+
+def test_a_check_that_did_not_finish_says_so_and_changes_nothing(window, canvas, session, qtbot, monkeypatch):
+    feature, params, made, jobs = checked_in_the_dialog(qtbot, window, canvas, session, monkeypatch)
+    jobs[0].done, jobs[0].state, jobs[0].message = True, "failed", "The worker stopped."
+    qtbot.waitUntil(lambda: not session.held, timeout=2000)
+    words = f"{made} was not changed: its check did not finish. The worker stopped."
+    assert full_status(window) == words and panel(window).message.text() == words, full_status(window)
+    check_over(window, session)
+    assert feature.params == params
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+
+
+def test_a_check_that_cannot_start_says_so_and_holds_nothing(window, canvas, session, qtbot, monkeypatch, caplog):
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    feature = next(f for f in session.document.features if f.name == ed.name)
+    params = feature.params
+
+    def refused(kind, params=None, **_options):
+        raise RuntimeError("no worker process could be made")
+
+    monkeypatch.setattr(session.jobs, "start", refused)
+    open_dialog(window, canvas, qtbot, "solid")
+    replace_cell(qtbot, window, "model", made, EXPR, "20")
+    words = f"{made} was not changed: its check could not start, so the design is as it was. Try it again."
+    assert panel(window).message.text() == words and full_status(window) == words, (panel(window).message.text(), full_status(window))
+    check_over(window, session)
+    assert feature.params == params and "could not start" in caplog.text
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+
+
+def test_the_status_bars_cancel_once_the_dialog_is_closed_leaves_the_value_and_the_design_as_they_were(window, canvas, session, qtbot, monkeypatch):
+    feature, params, made, jobs = checked_in_the_dialog(qtbot, window, canvas, session, monkeypatch)
+    qtbot.keyClick(window.dialogs["parameters"], Qt.Key.Key_Escape)
+    qtbot.waitUntil(lambda: not window.dialog_visible("parameters"), timeout=2000)
+    qtbot.mouseClick(cancel_drawn(window, qtbot), LEFT)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    words = f"{made} was not changed: its check was cancelled, so the design is as it was."
+    assert full_status(window) == words and jobs[0].state == "cancelled", full_status(window)
+    check_over(window, session)
+    assert feature.params == params
+
+
+def test_a_parameter_moving_two_sketches_past_the_bound_checks_each_and_sets_the_value_once(window, canvas, session, qtbot, monkeypatch, heavy):
+    """The reviewer's major (row 5): a user parameter moving pieces past the bound in two sketches, the second asked
+    for by the run that the first's answer let through."""
+    from jjcad.core.sketch.dimensions import measure
+    from tests.ui.sketch.conftest import start_sketch_on_xy
+
+    first, made_one = dimensioned(qtbot, window, canvas, session, monkeypatch, past=False)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    second = start_sketch_on_xy(qtbot, canvas, session)
+    free_outline(session)
+    made_two = typed(session, "sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"], "text": [-15.0, -19.0]})["dimension"]
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    length = measure(first.sketch, first.sketch.dimensions[made_one])
+    typed(session, "parameters.set", {"name": "w", "expression": f"{round(length, 6)} mm"})
+    for made in (made_one, made_two):
+        typed(session, "parameters.set", {"name": made, "expression": "w"})
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    depth = session.undo.depth
+    jobs = fresh_jobs(monkeypatch, session)
+    open_dialog(window, canvas, qtbot, "solid")
+    heavy.clear()
+    replace_cell(qtbot, window, "user", "w", EXPR, "30")
+    assert answer_each(qtbot, session, jobs, heavy) == 2, [job.kind for job in jobs]
+    built = session.document.sketches
+    for name, made in ((first.name, made_one), (second.name, made_two)):
+        assert measure(built[name].sketch, built[name].sketch.dimensions[made]) == pytest.approx(30.0, abs=1e-6), name
+    assert session.undo.depth == depth + 1 and not heavy, (session.undo.depth, depth, heavy)
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+
+
+def test_with_automatic_compute_off_the_answer_applies_only_what_apply_took(window, canvas, session, qtbot, monkeypatch, heavy):
+    """Mr. Hamilton's FLAG (row 8): the answer applied every waiting cell, those typed during the check too, and dropped
+    the checked cell by its key alone, so the same cell typed again while it was checked was lost."""
+    from jjcad.plugins.sketch.parameters_panel import COMMENT
+    from tests.ui.sketch.conftest import NONE
+
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    jobs = fresh_jobs(monkeypatch, session)
+    open_dialog(window, canvas, qtbot, "solid")
+    p = panel(window)
+    qtbot.mouseClick(p.auto, LEFT, NONE, QPoint(8, p.auto.height() // 2))
+    assert not p.auto.isChecked()
+    replace_cell(qtbot, window, "model", made, EXPR, "20")
+    qtbot.mouseClick(p.apply_button, LEFT)
+    QApplication.instance().processEvents()
+    assert jobs and session.held, p.message.text()
+    replace_cell(qtbot, window, "model", made, COMMENT, "typed while checked")
+    replace_cell(qtbot, window, "model", made, EXPR, "25")
+    answer_each(qtbot, session, jobs, heavy)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    value = next(m for m in session.document.model_parameters() if m.name == made)
+    assert value.value == pytest.approx(20.0) and value.comment == "", (value.value, value.comment)
+    assert p.pending.get(("model", made, EXPR)) == "25" and p.pending.get(("model", made, COMMENT)) == "typed while checked", p.pending
+    assert p.apply_button.isEnabled()
+    qtbot.keyClick(window.dialogs["parameters"], Qt.Key.Key_Escape)  # closed, what waits kept for the next time

@@ -626,3 +626,110 @@ def test_a_tangents_touching_points_held_in_a_given_piece_are_the_full_solves(mo
     read = solve_sketch(Sketch.from_params(params), keep_sides=True, given=given)
     assert read.ok and read.uncounted and not heavy, (read.status, read.uncounted, heavy)
     assert read.holding == full.holding, (read.holding, full.holding)
+
+
+# -- item-check round 1 (S262) -------------------------------------------------------------------------------------------
+
+
+def met_once(session) -> tuple[str, float]:
+    """The outline's d1 set 1 mm longer through the window's way (the look, the worker's answer, the run): the feature's
+    params then hold the new value with the old geometry (S260 (5) (a)). The sketch's name and the value set."""
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    name, length = outline_with_d1(session, fixed_ends=False)
+    value = round(length + 1.0, 3)
+    given = GivenPieces()
+    with pieces_given(session.document, given):
+        assert not session.execute("parameters.set", {"name": "d1", "expression": f"{value} mm"}).ok
+    answered(given)
+    with pieces_given(session.document, given):
+        done = session.execute("parameters.set", {"name": "d1", "expression": f"{value} mm"})
+    assert done.ok, said(done)
+    assert first_length(session, name) == pytest.approx(value, abs=1e-6)
+    return name, value
+
+
+def test_after_a_met_value_the_next_checks_look_asks_only_for_its_own_value_and_the_design_stays_built(make_session, heavy):
+    """Mr. Hamilton's FAIL (row 1) and the reviewer's blocker (row 3) of item-check round 1: after a met value the
+    stored geometry is the old one, so the look's put-back, which regenerates the restored value inside the same run,
+    asked for that value's piece too (two worker solves for one edit) and its swallowed stop left the sketch out of the
+    built design for the whole check and after its Cancel. The put-back's params are the ones the sketch was last built
+    from, so its last build is the design as it was."""
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    session = make_session(BOUND)
+    name, value = met_once(session)
+    heavy.clear()
+    fresh = GivenPieces()
+    with pieces_given(session.document, fresh):
+        look = session.execute("parameters.set", {"name": "d1", "expression": f"{round(value + 0.5, 3)} mm"})
+    assert not look.ok and len(fresh.wanted) == 1, [wanted.key.hex()[:8] for wanted in fresh.wanted]
+    assert name in session.document.sketches, "the look's put-back left the sketch out of the built design"
+    assert first_length(session, name) == pytest.approx(value, abs=1e-6), "the design is not as it was"
+    assert not heavy, heavy
+
+
+def test_after_a_met_value_another_parameters_set_in_the_window_asks_for_nothing(make_session, heavy):
+    """A parameter no dimension of the sketch reads, set through the window's way while the sketch's stored geometry is
+    the old one: the sketch's params are those it was last built from, so it is not asked for again (the review's row
+    3: an unrelated edit asked for the same piece twice)."""
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    session = make_session(BOUND)
+    name, value = met_once(session)
+    heavy.clear()
+    fresh = GivenPieces()
+    with pieces_given(session.document, fresh):
+        done = session.execute("parameters.set", {"name": "w", "expression": "5 mm"})
+    assert done.ok and not fresh.wanted and not heavy, (said(done), fresh.wanted, heavy)
+    assert first_length(session, name) == pytest.approx(value, abs=1e-6)
+
+
+def test_a_conflict_in_another_piece_is_named_before_a_given_pieces_flip(monkeypatch, heavy):
+    """The reviewer's note (row 12): a given piece's flip took the report before the other pieces' results were merged,
+    so a conflict elsewhere in the same sketch went unnamed, where the direct solve names the conflict."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import GivenPieces, solve_sketch
+
+    params, _first, small, _d1, _d2 = big_and_small(monkeypatch, small_changes=True)
+    sketch = Sketch.from_params(params)
+    sketch.add_constraint("fix", [f"{small}.end"])  # the small line's new length cannot be met
+    params = sketch.to_params()
+    (wanted,) = asked(params, GivenPieces())
+    given = GivenPieces()
+    given.answers[wanted.key] = {**FAILED, "flipped": True, "reach": ""}
+    report = solve_sketch(Sketch.from_params(params), keep_sides=True, given=given)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+    direct = solve_sketch(Sketch.from_params(params), keep_sides=True)
+    assert direct.status == "failed" and direct.conflicting and not direct.flipped, (direct.status, direct.conflicting)
+    assert (report.status, report.flipped, report.conflicting, report.message) == ("failed", False, direct.conflicting, direct.message)
+
+
+def test_the_seat_after_a_refit_loads_none_of_the_given_pieces(monkeypatch):
+    """The reviewer's note (row 13): a re-fitted offset copy in another piece seats every offset link's curves with one
+    more solve, which loaded a given piece's link too and solved it on the calling thread. A given piece stands as its
+    answer seated it."""
+    from jjcad.core.sketch.model import Sketch
+
+    sketch = Sketch()
+    for y in (0.0, 50.0):
+        sketch.add_line((0.0, y), (10.0, y))
+        sketch.add_line((0.0, y + 5.0), (10.0, y + 5.0))
+    sketch.add_constraint("offset", ["L1", "L2"], params={"sources": 1, "of": [0], "side": 1, "distance": 5.0})
+    sketch.add_constraint("offset", ["L3", "L4"], params={"sources": 1, "of": [0], "side": 1, "distance": 5.0})
+    loaded: list[list[str]] = []
+    real = solve_module.build_backend
+
+    def spied(target, *args, only=None, **kwargs):
+        loaded.append(list(only) if only is not None else ["<all>"])
+        return real(target, *args, only=only, **kwargs)
+
+    monkeypatch.setattr(solve_module, "build_backend", spied)
+    solve_module._seat_again(sketch, skip=frozenset({"L1", "L2"}))
+    assert loaded and not {"L1", "L2"} & set(loaded[0]) and {"L3", "L4"} <= set(loaded[0]), loaded
+    loaded.clear()
+    solve_module._seat_again(sketch, skip=frozenset({"L1", "L2", "L3", "L4"}))
+    assert not loaded, f"a seat with every link's curves given loaded a backend: {loaded}"

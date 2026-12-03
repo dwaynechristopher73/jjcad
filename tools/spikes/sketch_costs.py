@@ -956,9 +956,42 @@ def part_parameters() -> None:
         if "--profile" in sys.argv and answer["status"] != "ok":
             print(profile_top(look, 30), flush=True)
         if answer["status"] == "ok":  # what is left on the calling thread once the value is set: the next regeneration
-            t0 = time.perf_counter()
-            session.document.regenerate()
-            print(f"   the next regeneration with nothing given (the piece solved from the stored geometry): {ms(time.perf_counter() - t0)} (one timing)", flush=True)
+            # with nothing given (a Redo, another command's rebuild, the file's next open: S260 (5) (a)), the piece solved
+            # from the stored geometry, which is the old one; each the faster of two, its profile with --profile
+            best, slow, _ = faster(session.document.regenerate)
+            print(f"   the next regeneration with nothing given (the piece solved from the stored geometry): {ms(best)} (the slower {ms(slow)})", flush=True)
+            if "--profile" in sys.argv:
+                print(profile_top(session.document.regenerate, 25), flush=True)
+
+
+def part_stale_long() -> None:
+    """S260 (5) (a) and (b), Mr. Hamilton's FLAG on item E14e's check: the next regeneration with nothing given after a
+    value is set on the long line joined at the 2,000-segment outline's first point (step 17's design with the long
+    line's length dimensioned): the stored geometry is the old one, so the piece is solved again on the calling thread,
+    item E10's guard stepping it as the worker did (1,045.3 s there). Run under ``tools/time_limit.py`` with decision
+    539's 10-minute cap: past it the figure is a lower bound, with the profile of the part that ran."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "data"))
+    from make_free_outline import sketch_of
+
+    from jjcad.core.document import Document
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    document = Document()
+    sketch, line = sketch_of(2000)
+    start, end = sketch.entities[line].start, sketch.entities[line].end
+    length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+    sketch.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, dimension_id="d1")
+    sketch.plane = {"kind": "origin", "name": "XY"}
+    feature = SketchFeature("Sketch1", sketch.to_params())
+    document.features.append(feature)
+    t0 = time.perf_counter()
+    document.regenerate()
+    print(f"the design built from its stored geometry: {ms(time.perf_counter() - t0)}", flush=True)
+    feature.set_model_parameter("d1", value=length + 0.01, expr=repr(length + 0.01))
+    print("the long line's d1 a hundredth longer, the stored geometry the old one: the next regeneration with nothing given ...", flush=True)
+    t0 = time.perf_counter()
+    document.regenerate()
+    print(f"   {ms(time.perf_counter() - t0)} (one timing)", flush=True)
 
 
 PARTS = {
@@ -978,6 +1011,7 @@ PARTS = {
     "routes": part_routes,
     "relocate": part_relocate,
     "parameters": part_parameters,
+    "stale-long": part_stale_long,
 }
 
 if __name__ == "__main__":

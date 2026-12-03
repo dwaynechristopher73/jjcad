@@ -776,9 +776,15 @@ def _try_again(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, fail
 SEAT_PIECES = True
 
 
-def _seat_again(sketch: Sketch) -> None:
-    """A re-fitted offset copy moved: one more solve, without a diagnosis, seats the joints on it."""
+def _seat_again(sketch: Sketch, skip: frozenset[str] = frozenset()) -> None:
+    """A re-fitted offset copy moved: one more solve, without a diagnosis, seats the joints on it. ``skip``: the entities
+    of the pieces read as a worker solved them (item E14e), which stand as their answers seated them: their links are not
+    loaded, nor solved here (the reviewer's note on item-check round 1)."""
     linked = [owner for link in sketch.constraints.values() if link.type == "offset" for owner in _owners(sketch, link.refs)]
+    if skip:
+        linked = [owner for owner in linked if owner not in skip]
+        if not linked:
+            return
     backend = build_backend(sketch, only=linked if SEAT_PIECES else None)
     if backend.solve(probe=False, diagnose=False).status == "ok":
         write_back(sketch, backend, refit=False)
@@ -834,12 +840,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         return _past_reach(sketch, previous, far)
     if keep_sides and write and sketch.entities:
         values = changing(sketch)
-        if not values:
-            report = _solve_with(sketch, write, probe, previous, proven, given)
-        elif given is not None:
-            report = _solve_keeping_sides(sketch, probe, previous, values, proven, given)
-        else:  # called with its five as before (a test's stand-in takes them)
-            report = _solve_keeping_sides(sketch, probe, previous, values, proven)
+        report = _solve_keeping_sides(sketch, probe, previous, values, proven, given) if values else _solve_with(sketch, write, probe, previous, proven, given)
     else:  # the ordinary call kept as it was (a test's stand-in for _solve takes its four)
         report = _solve(sketch, write, probe, previous, count_all=True) if count_all else _solve_with(sketch, write, probe, previous, proven, given)
     far = past_reach(sketch) if write and report.ok else []
@@ -963,6 +964,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     to_prove: list[tuple[bytes, SolveResult, bool]] = []
     wanted: list[tuple[bytes, tuple[str, ...]]] = []  # the pieces past the bound a window's run has no answer for (item E14e)
     refused: dict[str, Any] | None = None  # the first given answer refused for a flip or the reach: its report is the sketch's
+    refused_result: SolveResult | None = None  # that answer as read, told apart from the other pieces' results
     for full_piece in whole:
         key = _proof_key(sketch, full_piece) if proven is not None and not count_all and _provable(full_piece, placing) else None
         if key is not None and proven is not None:
@@ -993,7 +995,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
                         uncounted.append(full_piece)
                         given.taken.append((full_piece, answer))
                     elif refused is None and (answer.get("flipped") or answer.get("reach")):
-                        refused = answer
+                        refused, refused_result = answer, found
                     continue
                 if given.ask:
                     wanted.append((asked, tuple(full_piece.entities)))
@@ -1032,9 +1034,11 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             to_prove.append((key, result, False))
     if wanted:
         raise pieces_wanted(wanted)
-    if given is not None and refused is not None:
-        # the worker's solve of a given piece kept its sides or its reach by refusing the value: the report the solve
-        # here makes of such a value (``_solve_keeping_sides``, ``_past_reach``), nothing written
+    if given is not None and refused is not None and all(r.status == "ok" for r in results if r is not refused_result):
+        # the worker's solve of a given piece kept its sides or its reach by refusing the value, and every other piece
+        # solved: the report the solve here makes of such a value (``_solve_keeping_sides``, ``_past_reach``), nothing
+        # written. A piece that failed otherwise is named first, as the whole solve names a conflict before it judges
+        # the sides or the reach (the reviewer's note on item-check round 1)
         dof = previous.dof if previous is not None else 0
         constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
         if refused.get("reach"):
@@ -1068,7 +1072,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
         if given is not None:
             given.write(sketch)  # before the others' links are followed: a given link keeps the distance its answer holds
         if _write_pieces(sketch, solved, placing, turns):
-            _seat_again(sketch)
+            _seat_again(sketch, frozenset(e for piece, _answer in given.taken for e in piece.entities) if given is not None else frozenset())
         report.piece_marks = {full_piece.entities[0]: _mark(sketch, full_piece) for full_piece in whole}
     if proven is not None:
         _prove(proven, to_prove, probe, len(whole))

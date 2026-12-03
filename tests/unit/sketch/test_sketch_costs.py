@@ -199,7 +199,7 @@ def test_a_value_only_edit_that_moves_an_offset_source_refits_and_seats_its_copy
     before = s.to_params()
     seated: list[int] = []
     real = solve_module._seat_again
-    monkeypatch.setattr(solve_module, "_seat_again", lambda sketch: (seated.append(1), real(sketch))[1])
+    monkeypatch.setattr(solve_module, "_seat_again", lambda sketch, *args, **kwargs: (seated.append(1), real(sketch, *args, **kwargs))[1])
     s.dimensions["dline"].value = 12.0
     edited = solve_sketch(s, previous=first)
     assert edited.ok and seated == [1], (edited.status, seated)  # the value-only path's own write and second seating

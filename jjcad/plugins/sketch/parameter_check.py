@@ -60,19 +60,24 @@ def what_of(params: dict[str, Any]) -> str:
     return name
 
 
-def run_checked(session: Any, command_id: str, params: dict[str, Any], after: After, telling: Callable[[str], None] | None = None) -> ParameterCheck | None:
+def run_checked(
+    session: Any, command_id: str, params: dict[str, Any], after: After, telling: Callable[[str], None] | None = None,
+    way: Callable[[str, dict[str, Any]], Any] | None = None,
+) -> ParameterCheck | None:
     """A collector's parameter command on its way to ``command_id`` with ``params``. None when it ran now, as
     ``Session.invoke`` runs it, its refusal raised (no window; no piece past the bound to solve; another check running,
     when the held sentence refuses it). Else the check that waits on a worker: ``after`` is called once it has ended,
     with the command's refusal when it ran and was refused, or the sentence on why it did not run; ``telling`` hears the
     check's words each time they change, and "" when it ends (the modal dialog's own line; the status bar says them
-    too)."""
+    too). ``way`` runs the command, ``Session.invoke`` by default (the value box runs it as a typed edit inside what is
+    running, ``Session.execute``, so no command starts)."""
+    run = way if way is not None else session.invoke
     if session.ui is None or session.held:
-        session.invoke(command_id, params)
+        run(command_id, params)
         return None
     from jjcad.plugins.sketch.controller import controller
 
-    check = ParameterCheck(session, controller(session), command_id, params, after, telling)
+    check = ParameterCheck(session, controller(session), command_id, params, after, telling, run)
     return None if check.run(first=True) else check
 
 
@@ -80,8 +85,10 @@ class ParameterCheck:
     """One parameter command's pieces past the bound solved in a worker for the window: the command's runs, the jobs, the
     words and Cancel, the hold on other edits."""
 
-    def __init__(self, session: Any, ctl: Any, command_id: str, params: dict[str, Any], after: After, telling: Callable[[str], None] | None) -> None:
+    def __init__(self, session: Any, ctl: Any, command_id: str, params: dict[str, Any], after: After, telling: Callable[[str], None] | None,
+                 way: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
         self.session = session
+        self.way = way if way is not None else session.invoke
         self.ctl = ctl
         self.command_id = command_id
         self.params = dict(params)
@@ -108,10 +115,11 @@ class ParameterCheck:
         self.given.wanted = []
         try:
             with pieces_given(self.session.document, self.given):
-                self.session.invoke(self.command_id, self.params)
+                self.way(self.command_id, self.params)
         except Exception as exc:  # noqa: BLE001 - the command's refusal, or the look's stop where a piece is asked for
             error = exc
-        asked = [wanted for wanted in self.given.wanted if wanted.key not in self.given.answers]
+        # each piece once, though a run may meet it twice (item-check round 1: the do and the put-back asked alike)
+        asked = list({wanted.key: wanted for wanted in self.given.wanted if wanted.key not in self.given.answers}.values())
         if self.given.wanted and not asked:
             # an answer given was not read (it is not that piece's): never asked for twice, never solved here
             log.error("The check of %s gave an answer its regeneration did not read", self.what)
