@@ -836,3 +836,7 @@ def test_with_the_sketch_open_another_parameters_set_after_a_met_value_solves_no
     assert result.ok and asks == 0, (said(result), asks)
     assert session.active_sketch is editor and not heavy, f"the open sketch's read solved the piece on the calling thread: {heavy}"
     assert lengths(editor.sketch, ids[0]) == pytest.approx([value], abs=1e-6)
+    # the working copy's report is the build's, worded as the editor words its own: solved, the piece not counted
+    built = session.document.sketches[editor.name].report
+    assert editor.report is not built and (editor.report.status, editor.report.uncounted) == ("ok", 40) == (built.status, built.uncounted)
+    assert "not counted" in editor.report.message, editor.report.message
