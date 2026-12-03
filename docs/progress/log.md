@@ -2050,3 +2050,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-03 15:20 gate quick: passed, 13 passed in 13.79 s, 0.3 min (run 20261203-152020561676-24264)
 - 2026-12-03 15:21 gate quick: passed, 13 passed in 13.85 s, 0.3 min (run 20261203-152109714523-39132)
 - 2026-12-03 15:21 method M40 (session PP51, 9704778): Before: CLAUDE.md's Runs line said nothing of a push that starts no run; decision 545 (b) set the rule (a session whose push shows no run for 30 minutes stops a
+- 2026-12-03 15:51 gate quick: passed, 856 passed in 416.18 s, 7.5 min (run 20261203-155125861731-35784)
+- 2026-12-03 16:00 gate quick: passed, 871 passed in 418.65 s, 7.5 min (run 20261203-160016325206-23416)
+- 2026-12-03 16:00 method M41 (session PP51, b652011): Before: tools/hooks/time_limit_guard.py refused any background Python run outside tools/time_limit.py and its OWN_TOOLS list, so the gate run at an item's base 
