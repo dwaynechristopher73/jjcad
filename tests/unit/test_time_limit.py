@@ -71,6 +71,8 @@ def background(command: str, shell: str = "PowerShell") -> dict:
         r".venv\Scripts\python.exe -m pytest tests/unit/test_sketch_judgement.py -q",
         "python tools/spikes/sketch_import_pieces.py",
         r"git status; .venv\Scripts\python.exe -c 'import time; time.sleep(9)'",
+        # the runner is an own tool for its gate alone: a tool it runs from the base copy keeps that tool's limit (M-R15)
+        r".venv\Scripts\python.exe tools/base_judge.py run M-R16 mutate_lines --files tools/gate.py",
     ],
 )
 def test_a_background_python_run_without_a_limit_is_refused(command):

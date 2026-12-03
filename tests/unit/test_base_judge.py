@@ -391,12 +391,189 @@ def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path
     commit(repo, "items.py and the mutation tool changed")
     j = bj.judgement(repo, "I1", item_of(repo))
     assert j.base == base and j.changed == ("tools/items.py", "tools/mutate_lines.py")
-    running = tmp_path / "items.py"
-    running.write_text("# the item's\n")
-    assert "its pass is judged by tools/items.py as it stood at the base" in bj.self_refusal(repo, "I1", j, running)
-    running.write_text("# the base's\n")
-    assert bj.self_refusal(repo, "I1", j, running) is None
+    running = tmp_path / "running"
+    running.mkdir()
+    (running / "items.py").write_text("# the item's\n")
+    assert "its pass is judged by tools/items.py as it stood at the base" in bj.pass_refusal(repo, "I1", j, running)
+    (running / "items.py").write_text("# the base's\n")
+    assert bj.pass_refusal(repo, "I1", j, running) is None
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)
+    assert bj.run_tool(repo, "I1", "mutate_lines", ["--help"]) == 0
+    assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # a run of the item's step, not any run
     assert bj.run_tool(repo, "I1", "mutate_lines", ["--item", "I1"]) == 0
     assert (repo / "ran.txt").read_text().startswith("base --item I1 ")  # the base copy's tool, on this working tree
     assert bj.runs_refusal(repo, "I1", j) is None
+
+
+FAKE_GUARD = """import sys
+from pathlib import Path
+def main():
+    Path("ran.txt").write_text("{who} guard " + " ".join(sys.argv[1:]))
+    return 0
+"""
+
+
+def stamp_at_base(repo: Path, base: str, **extra) -> dict:
+    now = datetime.now(timezone.utc)
+    stamp = {"base": base, "held": {}, "held_at": None, "run_started": iso(now), "session": "S1", "session_started": iso(now - timedelta(hours=1))}
+    stamp["copy"] = {p: bj.checker_ids(repo, base).get(p) for p in bj.CHECK_COPY}
+    return {**stamp, **extra}
+
+
+def test_the_pass_is_judged_by_the_base_copy_of_every_module_it_runs(tmp_path):
+    # item-check round 1 (row 1, Mr. Hamilton's FAIL; row 2): items.py pass imports item_check, base_judge and gate_counts
+    # from its own folder, so the item's own versions of them judged its pass when run from the working tree
+    repo = make_repo(tmp_path, {"tools/item_check.py": "# the base's\n"})
+    base = started(repo)
+    write(repo, {"tools/item_check.py": "# the item's\n"})
+    commit(repo, "item_check.py changed")
+    with pytest.raises(items.ItemsError, match="its pass is judged by tools/item_check.py as it stood at the base"):
+        pass_item(repo)  # refused before the item's own item_check reads its record
+    j = bj.judgement(repo, "I1", item_of(repo))
+    running = tmp_path / "copy-tools"
+    running.mkdir()
+    (running / "item_check.py").write_text("# the base's\n")
+    assert bj.pass_refusal(repo, "I1", j, running) is None
+    assert base
+
+
+def test_a_resolved_hamilton_row_counts_only_when_the_base_item_check_resolved_it(tmp_path):
+    repo = make_repo(tmp_path, {"tools/item_check.py": "# the base's\n"})
+    base = started(repo)
+    write(repo, {"tools/item_check.py": "# the item's\n"})
+    head = commit(repo, "item_check.py changed")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    row = {"row": 1, "lens": "hamilton", "severity": "FAIL", "finding": "x", "resolution": {"fixed": head[:7]}}
+    record = {"item": "I1", "run": "wf_t", "rows": [row], "judge": stamp_at_base(repo, base)}
+    assert "row 1's resolution was not written by the base's item_check.py" in bj.check_refusal(repo, "I1", j, record, False)
+    entry = {"item": "I1", "tool": "item_check", "args": ["resolve", "I1", "1", "--fixed", head[:7]], "base": base, "exit": 0}
+    entry["copy"] = {"tools/item_check.py": blob(repo, base, "tools/item_check.py")}
+    (repo / bj.RUNS).parent.mkdir(parents=True, exist_ok=True)
+    (repo / bj.RUNS).write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    assert bj.check_refusal(repo, "I1", j, record, False) is None
+
+
+def test_a_reopened_item_takes_a_new_base(tmp_path):
+    # item-check round 1 (row 4): a fix after a pass is judged from where the fix begins, not the first base
+    repo = make_repo(tmp_path)
+    started(repo)
+    path = repo / items.ITEMS
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["items"][0]["status"] = "passed"
+    data["items"][0]["passed"] = "2026-12-03"
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    head = commit(repo, "I1 passed, then other work")
+    items.cmd_start(repo, "I1", "S2")
+    assert item_of(repo)["base"] == head
+
+
+def test_a_later_session_started_while_the_settings_were_held_read_the_base(tmp_path):
+    # item-check round 1 (row 5): a session started under a hold of the settings read the base's at its start
+    repo = make_repo(tmp_path)
+    base = started(repo)
+    write(repo, {".claude/settings.json": '{"hooks": {}}\n'})
+    commit(repo, "the settings changed")
+    manifest = bj.hold(repo, "I1", base, "check", [".claude/settings.json"])
+    inside = iso(datetime.now(timezone.utc))  # the fresh session starts while the hold stands
+    bj.release(repo)
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
+    held = {".claude/settings.json": blob(repo, base, ".claude/settings.json")}
+    check_record(repo, stamp_at_base(repo, base, held=held, held_at=manifest["held_at"], session="S2", session_started=inside))
+    assert pass_item(repo)[0].startswith("I1 passed")
+
+
+def test_a_changed_commit_guard_needs_its_range_report_from_the_base_copy(tmp_path):
+    # item-check round 1 (row 6): the commit guard's --range report is the reviewer's first input (item M-R10)
+    repo = make_repo(tmp_path, {"tools/hooks/commit_guard.py": FAKE_GUARD.format(who="base")})
+    base = started(repo)
+    write(repo, {"tools/hooks/commit_guard.py": FAKE_GUARD.format(who="head")})
+    commit(repo, "the commit guard changed")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert "no run of the commit guard's --range report" in bj.runs_refusal(repo, "I1", j)
+    assert bj.run_tool(repo, "I1", "commit_guard", ["--range", base]) == 0
+    assert (repo / "ran.txt").read_text() == f"base guard --range {base}"
+    assert bj.runs_refusal(repo, "I1", j) is None
+
+
+def test_a_changed_runner_runs_the_base_runner(tmp_path, capfd):
+    # item-check round 1 (row 7): a change to base_judge.py is judged by the base's base_judge.py
+    source = (ROOT / "tools" / "base_judge.py").read_text(encoding="utf-8")
+    marked = source.replace("    args = parser.parse_args(argv)\n", '    print("the base runner ran")\n    args = parser.parse_args(argv)\n', 1)
+    repo = make_repo(tmp_path, {"tools/base_judge.py": marked})
+    started(repo)
+    write(repo, {"tools/base_judge.py": marked + "# the item's change\n"})
+    commit(repo, "the runner changed")
+    capfd.readouterr()
+    assert bj.main(["status", "I1"], repo=repo) == 0
+    out = capfd.readouterr().out
+    assert "the base runner ran" in out and "tools/base_judge.py" in out
+
+
+def test_release_refuses_when_head_moved_during_the_hold(tmp_path):
+    # item-check round 1 (row 9): a commit made while a hold stands holds the base's versions
+    repo = make_repo(tmp_path)
+    base = started(repo)
+    write(repo, {".claude/agents/hamilton.md": "the item's\n"})
+    commit(repo, "the agent file changed")
+    bj.hold(repo, "I1", base, "check", [".claude/agents/hamilton.md"])
+    commit(repo, "a commit made during the hold")
+    with pytest.raises(bj.JudgeError, match="HEAD moved during the hold"):
+        bj.release(repo)
+    assert (repo / bj.HOLD).exists()
+
+
+def test_the_pass_refuses_a_commit_that_is_not_after_the_items_base(tmp_path):
+    # item-check round 1 (row 10): the item's commits come after its base
+    repo = make_repo(tmp_path)
+    base = started(repo)
+    write(repo, {"notes.txt": "work\n"})
+    commit(repo, "the item's work")
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
+    check_record(repo)
+    with pytest.raises(items.ItemsError, match=f"{base[:7]} is not after I1's base"):
+        items.cmd_pass(repo, "I1", [base[:7]], "no findings", None, runner=runner_in(repo))
+
+
+def test_a_quick_gate_that_runs_the_full_level_is_refused_in_words(tmp_path):
+    # item-check round 1 (rows 14 and 22): the base's quick fell back to the full level and wrote no quick record
+    always_full = FAKE_GATE.format(who="base").replace('record["levels"][argv[0]]', 'record["levels"]["full"]')
+    repo = make_repo(tmp_path, {"tools/gate.py": always_full})
+    started(repo)
+    with pytest.raises(bj.JudgeError, match="wrote no `quick` record"):
+        bj.run_gate(repo, "I1", "quick")
+
+
+def test_each_run_gets_its_own_copy(tmp_path):
+    # item-check round 1 (row 16): a run beside another keeps its copy
+    repo = make_repo(tmp_path, {"tools/gate.py": "# the base gate\n"})
+    base = started(repo)
+    first, second = bj.export(repo, base), bj.export(repo, base)
+    assert first != second and (first / "tools" / "gate.py").is_file() and (second / "tools" / "gate.py").is_file()
+
+
+def test_an_item_with_a_base_outside_a_git_work_trees_top_is_refused(tmp_path):
+    # item-check round 1 (row 23 (a)): an item that has a base is judged or refused, never let through
+    folder = tmp_path / "plain"
+    folder.mkdir()
+    with pytest.raises(bj.JudgeError, match="not the top of a git work tree"):
+        bj.judgement(folder, "I1", {"base": "ab" * 20})
+    assert bj.judgement(folder, "I1", {}) is None  # no base: a test's scratch folder, nothing to judge
+
+
+def test_a_gate_file_new_since_the_base_is_one_the_base_gate_cannot_read(tmp_path):
+    # item-check round 1 (row 15): no base gate file names it, so it judges nothing at the base
+    repo = make_repo(tmp_path)
+    started(repo)
+    write(repo, {"tools/gate_new.py": "x = 1\n"})
+    commit(repo, "a new gate file")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j.changed == ("tools/gate_new.py",)
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
+    assert bj.gate_refusal(repo, "I1", j) is None
+
+
+def test_the_files_that_override_the_listed_tables_are_checker_files_the_gate_holds():
+    # item-check round 1 (row 19): pytest.ini, ruff.toml, pyrightconfig.json, .importlinter or a root conftest.py
+    # take precedence over pyproject.toml's tables
+    for name in ("pytest.ini", "ruff.toml", ".ruff.toml", "pyrightconfig.json", ".importlinter", "conftest.py"):
+        assert bj.is_checker(name) and name in bj.GATE_HELD, name

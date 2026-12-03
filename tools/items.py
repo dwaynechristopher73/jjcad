@@ -339,7 +339,10 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
         item["sessions"].append(session)
     item.setdefault("started", now()[:10])
     head = base_judge.head_of(repo)
-    if head and not item.get("base"):  # item M-R15: the checks judge the item's checker files as they stood here; a fix keeps it
+    if head and (reopened or not item.get("base")):
+        # item M-R15: the checks judge the item's checker files as they stood here; a fix after a pass starts from here
+        # (its first change was judged at its pass, item-check round 1, row 4); an item taken up again after a block keeps
+        # the base its own unjudged work began at
         item["base"] = head
     item["blocked_by"] = None
     check_unlocked(repo)
@@ -364,6 +367,8 @@ def gate_entry(repo: Path, runner: Runner, judged: str | None = None) -> dict:
     except (OSError, ValueError, KeyError):
         levels = {}
     if "full" not in levels:
+        if judged:
+            raise ItemsError(f"the judged tree {tree[:12]} has no `gate.py full` record: run `python tools/base_judge.py gate full <item>` (item M-R15)")
         raise ItemsError(f"HEAD's tree {tree[:12]} has no `gate.py full` record: an item passes only on a green full gate of its final tree")
     out = {"tree": tree}
     for level in ("full", "screen"):
@@ -428,6 +433,14 @@ def cmd_pass(
         raise ItemsError(f"{item_id} needs its commits (--commit SHA)")
     if not reviewer.strip():
         raise ItemsError(f"{item_id} needs the reviewer's verdict (--reviewer)")
+    try:  # item M-R15: a change never judges itself; before any record is read, by modules the item may have changed
+        judged = base_judge.judgement(repo, item_id, item)
+        why = base_judge.pass_refusal(repo, item_id, judged, Path(__file__).resolve().parent) if judged and judged.changed else None
+        why = why or (base_judge.commits_refusal(repo, item_id, judged, commits) if judged else None)
+    except base_judge.JudgeError as exc:
+        raise ItemsError(str(exc)) from None
+    if why:
+        raise ItemsError(why)
     check = checked(repo, item_id, sequential)
     short = []
     for sha in commits:
@@ -435,10 +448,9 @@ def cmd_pass(
         if code:
             raise ItemsError(f"{sha} is not a commit here")
         short.append(out.strip()[:7])
-    try:  # item M-R15: a change never judges itself
-        judged = base_judge.judgement(repo, item_id, item)
+    try:
         if judged and judged.changed:
-            why = base_judge.refusal(repo, item_id, judged, Path(__file__).resolve(), item_check.load(repo, item_id), sequential is not None)
+            why = base_judge.refusal(repo, item_id, judged, item_check.load(repo, item_id), sequential is not None)
             if why:
                 raise ItemsError(why)
     except (base_judge.JudgeError, item_check.CheckError) as exc:

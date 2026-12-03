@@ -20,7 +20,7 @@ import sys
 
 OWN_TOOLS = (
     "gate",
-    "base_judge",  # the gate and the checks at an item's base (item M-R15): its gate keeps the gate's own bounds, and a cut hold is not given back
+    "base_judge",  # its `gate` alone (item M-R15): the gate's own bounds, and a cut hold is not given back; `run` keeps its tool's limit
     "nightly",
     "handson_check",
     "golden",
@@ -52,6 +52,10 @@ def unlimited(statement: str) -> bool:
     if not _PYTHON.search(statement):
         return False
     first = _OWN.search(statement)
+    if first and first["name"] == "base_judge":
+        # the runner of the gate at an item's base is an own tool for its gate alone; a tool it runs from the base copy
+        # (`run ITEM mutate_lines ...`) is held to that tool's own limit (item M-R15, item-check round 1, row 3)
+        return statement[first.end() :].split()[:1] != ["gate"]
     return not (first and first["name"] in OWN_TOOLS)
 
 
