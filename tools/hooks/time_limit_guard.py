@@ -55,7 +55,7 @@ def unlimited(statement: str) -> bool:
     if first and first["name"] == "base_judge":
         # the runner of the gate at an item's base is an own tool for its gate alone; a tool it runs from the base copy
         # (`run ITEM mutate_lines ...`) is held to that tool's own limit (item M-R15, item-check round 1, row 3)
-        return statement[first.end() :].split()[:1] != ["gate"]
+        return statement[first.end() :].lstrip("\"'").split()[:1] != ["gate"]  # a quoted path's closing quote (round 2, row 14)
     return not (first and first["name"] in OWN_TOOLS)
 
 

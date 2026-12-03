@@ -52,6 +52,7 @@ Targets (build-method.md): rework under 20 %, red runs under 10 %, escaped defec
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -73,6 +74,9 @@ _HAMILTON_FAIL = re.compile(r"(?<!\bno )(?<!\b0 )(?<!\bnot )\bFAIL\w*", re.IGNOR
 # Decision 428's guardrail 4 on the sequential path: Mr. Hamilton's verdict names his overall word, or it is "not checked".
 _OVERALL = re.compile(r"\b(PASS|FLAG|FAIL)\w*", re.IGNORECASE)
 _SETTLED = re.compile(r"\bfixed in [0-9a-f]{7,40}\b|\bdecided by decision \d+\b", re.IGNORECASE)
+# Item M-R15 (item-check rounds 1 and 2): the modules the pass runs from its own folder. Their versions are checked
+# against the item's base here, in the pass's own code, and not through base_judge.py, which may be the item's change.
+PASS_MODULES = ("tools/items.py", "tools/item_check.py", "tools/base_judge.py", "tools/gate_counts.py")
 ITEMS = Path("docs") / "progress" / "items.json"
 LOG = Path("docs") / "progress" / "log.md"
 QUEUE = Path("docs") / "decisions" / "queue.md"
@@ -339,10 +343,9 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
         item["sessions"].append(session)
     item.setdefault("started", now()[:10])
     head = base_judge.head_of(repo)
-    if head and (reopened or not item.get("base")):
-        # item M-R15: the checks judge the item's checker files as they stood here; a fix after a pass starts from here
-        # (its first change was judged at its pass, item-check round 1, row 4); an item taken up again after a block keeps
-        # the base its own unjudged work began at
+    if head and not item.get("base"):
+        # item M-R15: the checks judge the item's checker files as they stood here; a fix after a pass and an item taken up
+        # again after a block keep it, so neither is judged by the item's own earlier change (item-check round 2, row 3)
         item["base"] = head
     item["blocked_by"] = None
     check_unlocked(repo)
@@ -422,6 +425,35 @@ def checked(repo: Path, item_id: str, sequential: tuple[str, str] | None) -> str
     return f"sequential: the reviewer {reviewer}; hamilton {hamilton}"
 
 
+def _blob(data: bytes) -> str:
+    data = data.replace(b"\r\n", b"\n")  # as the repository stores a text file
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _listed(repo: Path, rev: str) -> dict[str, str]:
+    proc = subprocess.run(["git", "ls-tree", rev, "--", *PASS_MODULES], cwd=repo, capture_output=True, text=True)
+    if proc.returncode:
+        raise ItemsError(f"git ls-tree {rev[:7]} failed: {proc.stderr.strip()}")
+    return {line.split("\t", 1)[1]: line.split()[2] for line in proc.stdout.splitlines() if "\t" in line}
+
+
+def pass_modules_refusal(repo: Path, item_id: str, base: str, folder: Path) -> str | None:
+    """Item M-R15: the pass is judged by the modules it runs from ``folder`` (the running items.py's) as they stood at
+    the item's base; a module the repository holds at its base or at HEAD that ``folder`` holds in another version
+    refuses the pass, whatever the item's own base_judge.py says it changed (item-check round 2, row 2)."""
+    at_base, at_head = _listed(repo, base), _listed(repo, "HEAD")
+    for path in PASS_MODULES:
+        if path not in at_base and path not in at_head:
+            continue  # a repository without the pass's tools (a test's scratch repository)
+        loaded = folder / Path(path).name
+        if (_blob(loaded.read_bytes()) if loaded.is_file() else None) != at_base.get(path):
+            return (
+                f"{item_id}'s pass runs {path} in a version that is not its base's {base[:7]}: its pass is judged by {path} as it stood at the base, "
+                f"with the pass's other modules: run `python tools/base_judge.py run {item_id} items pass {item_id} ...` (item M-R15: a change never judges itself)"
+            )
+    return None
+
+
 def cmd_pass(
     repo: Path, item_id: str, commits: list[str], reviewer: str, explore: str | None, runner: Runner = run, sequential: tuple[str, str] | None = None
 ) -> list[str]:
@@ -435,7 +467,7 @@ def cmd_pass(
         raise ItemsError(f"{item_id} needs the reviewer's verdict (--reviewer)")
     try:  # item M-R15: a change never judges itself; before any record is read, by modules the item may have changed
         judged = base_judge.judgement(repo, item_id, item)
-        why = base_judge.pass_refusal(repo, item_id, judged, Path(__file__).resolve().parent) if judged and judged.changed else None
+        why = pass_modules_refusal(repo, item_id, judged.base, Path(__file__).resolve().parent) if judged else None
         why = why or (base_judge.commits_refusal(repo, item_id, judged, commits) if judged else None)
     except base_judge.JudgeError as exc:
         raise ItemsError(str(exc)) from None
