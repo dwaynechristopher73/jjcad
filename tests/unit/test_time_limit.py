@@ -84,6 +84,7 @@ def test_a_background_python_run_without_a_limit_is_refused(command):
         background(r".venv\Scripts\python.exe tools/time_limit.py --limit 600 -- .venv\Scripts\python.exe x.py"),
         background(r".venv\Scripts\python.exe tools/gate.py full *> .gate\full.log; 'exit' | Out-File -Append a.log"),
         background(r".venv\Scripts\python.exe tools/nightly.py --only mutation --since main"),
+        background(r".venv\Scripts\python.exe tools/base_judge.py gate full M-R16 *> .gate\full.log"),  # the gate at an item's base (M-R15)
         background("gh run watch 123 --exit-status", shell="Bash"),
         {"tool_name": "PowerShell", "tool_input": {"command": r".venv\Scripts\python.exe x.py"}},
     ],

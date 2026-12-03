@@ -54,7 +54,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/push_gate.py` | 305 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
-| `tools/hooks/time_limit_guard.py` | 87 | PreToolUse hook (``Bash\|PowerShell``): a background Python run goes through ``tools/time_limit.py`` (decision 539). |
+| `tools/hooks/time_limit_guard.py` | 88 | PreToolUse hook (``Bash\|PowerShell``): a background Python run goes through ``tools/time_limit.py`` (decision 539). |
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
 | `tools/item_check.py` | 397 | ``item-check``'s merge and its record (decision 535, item M-R13): the table, made by this script, not by an agent. |
 | `tools/items.py` | 754 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |

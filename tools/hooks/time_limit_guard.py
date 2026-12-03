@@ -20,6 +20,7 @@ import sys
 
 OWN_TOOLS = (
     "gate",
+    "base_judge",  # the gate and the checks at an item's base (item M-R15): its gate keeps the gate's own bounds, and a cut hold is not given back
     "nightly",
     "handson_check",
     "golden",
