@@ -733,3 +733,106 @@ def test_the_seat_after_a_refit_loads_none_of_the_given_pieces(monkeypatch):
     loaded.clear()
     solve_module._seat_again(sketch, skip=frozenset({"L1", "L2", "L3", "L4"}))
     assert not loaded, f"a seat with every link's curves given loaded a backend: {loaded}"
+
+
+# -- item-check round 2 (S263): the build as it stood when the check began, through every run --------------------------
+
+
+def check_loop(session, params: dict, answer_for=None, heavy=None) -> tuple:
+    """A parameter command run the window's way to its end: the look, then each asked piece answered (by ``answer_for``,
+    else as the worker answers it, its own solves taken off ``heavy``) and the command run again, until a run asks for
+    nothing. The last result, how many pieces were asked for in all, and the sketches built after each run."""
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    given = GivenPieces()
+    asks = 0
+    built: list[set[str]] = []
+    for _run in range(8):
+        given.wanted = []
+        with pieces_given(session.document, given):
+            result = session.execute("parameters.set", params)
+        built.append(set(session.document.sketches))
+        if not given.wanted:
+            return result, asks, built
+        for wanted in given.wanted:
+            asks += 1
+            if answer_for is not None:
+                given.answers[wanted.key] = answer_for(wanted)
+                continue
+            before = len(heavy) if heavy is not None else 0
+            given.answers[wanted.key] = judgement.judge(judgement.wanted_trial(wanted, "w", "w was not changed").params)
+            if heavy is not None:
+                del heavy[before:]
+    raise AssertionError("the check never ended")
+
+
+@pytest.mark.parametrize("answer", ["conflict", "flip"])
+def test_after_a_met_value_a_value_refused_by_its_answer_keeps_the_design_built_through_every_run(make_session, heavy, answer):
+    """Mr. Hamilton's FAIL and the reviewer's blocker of item-check round 2: the run that reads a refusing answer builds
+    the sketch at the new value before it is refused, so a cure keyed on the last build missed the put-back, which
+    asked for the old value's piece again and left the sketch out of the design. The build as it stood when the check
+    began is read in every put-back of the check."""
+    session = make_session(BOUND)
+    name, value = met_once(session)
+    heavy.clear()
+    refusing = {**FAILED, "conflicting": ["d1"], "flipped": answer == "flip", "reach": ""}
+    result, asks, built = check_loop(session, {"name": "d1", "expression": f"{round(value + 0.5, 3)} mm"}, lambda wanted: refusing)
+    assert not result.ok and asks == 1, (said(result), asks)
+    assert all(name in names for names in built), f"a run left the sketch out of the design: {built}"
+    assert first_length(session, name) == pytest.approx(value, abs=1e-6) and not heavy, heavy
+
+
+def two_stale_sketches(session) -> tuple[list[str], float]:
+    """Two sketches, each a free 40-segment outline past the bound whose first line's length reads w, w then set 1 mm
+    longer through the window's way: both stored geometries are the old ones (S260 (5) (a)). The names and w's value."""
+    names = []
+    for _ in range(2):
+        if session.active_sketch is None:
+            assert session.execute("sketch.create", {"plane": "XY"}).ok
+        name, length = outline_with_d1(session, fixed_ends=False)
+        names.append(name)
+    dims = [m.name for m in session.document.model_parameters()]
+    assert session.execute("parameters.set", {"name": "w", "expression": f"{length!r} mm"}).ok
+    for dimension in dims:
+        assert session.execute("parameters.set", {"name": dimension, "expression": "w"}).ok
+    value = round(length + 1.0, 3)
+    result, asks, _built = check_loop(session, {"name": "w", "expression": f"{value} mm"})
+    assert result.ok and asks == 2, (said(result), asks)
+    return names, value
+
+
+def test_a_parameter_moving_two_stale_sketches_asks_once_for_each_and_keeps_both_built(make_session, heavy):
+    session = make_session(BOUND)
+    names, value = two_stale_sketches(session)
+    heavy.clear()
+    again = round(value + 0.5, 3)
+    result, asks, built = check_loop(session, {"name": "w", "expression": f"{again} mm"}, heavy=heavy)
+    assert result.ok and asks == 2, (said(result), asks)
+    assert all(set(names) <= names_built for names_built in built), f"a run left a sketch out of the design: {built}"
+    assert [first_length(session, name) for name in names] == pytest.approx([again, again], abs=1e-6)
+    assert not heavy, heavy
+
+
+def test_with_the_sketch_open_another_parameters_set_after_a_met_value_solves_nothing_here(make_session, heavy):
+    """The reviewer's major and Mr. Hamilton's FLAG of item-check round 2: with the sketch open, a set that leaves the
+    sketch alone read the last build in the regeneration, but the open sketch's own read of the stale params then
+    solved the piece on the calling thread (17 s at 2,000 segments). It reads the design's build."""
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    s = editor.sketch
+    ids = outline(s, 40, fixed=False)
+    length = math.dist(s.point(f"{ids[0]}.start"), s.point(f"{ids[0]}.end"))
+    made = s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id=session.document.allocate_dimension_id(), driven=True)
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions[made.id].driven = False
+    editor.commit("Edit sketch")
+    value = round(length + 0.5, 3)
+    result, asks, _built = check_loop(session, {"name": made.id, "expression": f"{value} mm"}, heavy=heavy)
+    assert result.ok and asks == 1, (said(result), asks)
+    heavy.clear()
+    result, asks, _built = check_loop(session, {"name": "v", "expression": "5 mm"})
+    assert result.ok and asks == 0, (said(result), asks)
+    assert session.active_sketch is editor and not heavy, f"the open sketch's read solved the piece on the calling thread: {heavy}"
+    assert lengths(editor.sketch, ids[0]) == pytest.approx([value], abs=1e-6)

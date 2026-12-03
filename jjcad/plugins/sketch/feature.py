@@ -78,12 +78,14 @@ class SketchFeature(Feature):
         except RuntimeError as stop:  # the window's run (``solve.pieces_wanted``): the pieces it has a worker solve, as this regeneration read them
             pieces = getattr(stop, "pieces", None)
             if pieces is not None and self.given is not None:
-                if self._built is not None and self._built_from == (self.params, plane):
-                    # the params and the plane the last build was made from: the look's put-back of the value it refused,
-                    # or another parameter's set that leaves this sketch alone. That build is the design as it was, so
-                    # nothing is asked for (item-check round 1: after a met value the stored geometry is the old one,
-                    # and the put-back asked for its piece again and left the sketch out of the design meanwhile)
-                    ctx.sketches[self.name] = self._built
+                kept = (self.given.kept or {}).get(self.name)
+                if kept is not None and kept[1] == (self.params, plane):
+                    # the params and the plane this sketch's build was made from when the check began: a refusal's
+                    # put-back, in any run of the check, or a set that leaves this sketch alone. That build is the design
+                    # as it was, so nothing is asked for (item-check rounds 1 and 2: after a met value the stored geometry
+                    # is the old one, and a put-back asked for its piece again and left the sketch out of the design)
+                    self._built, self._built_from = kept
+                    ctx.sketches[self.name] = kept[0]
                     return
                 self.given.want(self.name, self.params, pieces)
             raise
@@ -137,6 +139,8 @@ def pieces_given(document: Any, given: GivenPieces) -> Iterator[GivenPieces]:
     """``given`` handed to every sketch feature of ``document`` for the run inside the block and taken away after it,
     whatever the run did (item E14e, decision 541 (b): a given result is used only by the run it was made for)."""
     features = [feature for feature in document.features if isinstance(feature, SketchFeature)]
+    if given.kept is None:  # the check's first run: each sketch's build as it stands now, the design as it was
+        given.kept = {f.name: (f._built, f._built_from) for f in features if f._built is not None and f._built_from is not None}
     for feature in features:
         feature.given = given
     try:

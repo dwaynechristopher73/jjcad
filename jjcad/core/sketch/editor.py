@@ -264,16 +264,26 @@ class SketchEditor:
             # the first history event after a push is that push's (at once, or at its command's end): read once, then
             # every later one (an undo, a redo, another command) is read whole
             own, self._pushing = self._pushing is not None and self.feature.params == self._pushing, None
-            self.sketch = Sketch.from_params(self.feature.params)
-            self._keep_ids()
-            # as the regeneration solved it (item E10); this editor's own commit, the params it has just solved, read again
-            # through the value-only path, which keeps a count the person asked for where its piece stands as counted
-            # (item E14: re-solved whole, a counted piece past the bound was uncounted again at every commit)
-            # a parameter command the window ran with a worker's answers given (item E14e): the working copy reads the
-            # same pieces as that worker solved them, as the regeneration just did, and solves none of them here
             handed = getattr(self.feature, "given", None)
-            given = handed.reading() if handed is not None else None
-            self.report = self._word(self._solved(self.sketch, previous=self.report if own else None, keep_sides=True, given=given))
+            built, made_from = getattr(self.feature, "_built", None), getattr(self.feature, "_built_from", None)
+            if handed is not None and built is not None and made_from is not None and made_from[0] == self.feature.params and not built.report.reach:
+                # a parameter command the window ran (item E14e): the design's build of these very params, made from a
+                # worker's answers or read as it stood when the check began, is the working copy, so no piece is solved
+                # here (item-check round 2: after a met value the params hold the old geometry, and solving them again
+                # here took 17 s at 2,000 segments)
+                self.sketch = Sketch.from_params(built.sketch.to_params())
+                self._keep_ids()
+                self.report = self._word(copy.copy(built.report))
+            else:
+                self.sketch = Sketch.from_params(self.feature.params)
+                self._keep_ids()
+                # as the regeneration solved it (item E10); this editor's own commit, the params it has just solved, read
+                # again through the value-only path, which keeps a count the person asked for where its piece stands as
+                # counted (item E14: re-solved whole, a counted piece past the bound was uncounted again at every commit);
+                # a parameter command the window ran whose build is not of these params: the working copy reads the
+                # pieces as the worker solved them (item E14e), and solves none of them here
+                given = handed.reading() if handed is not None else None
+                self.report = self._word(self._solved(self.sketch, previous=self.report if own else None, keep_sides=True, given=given))
             self._refresh_regions()
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection

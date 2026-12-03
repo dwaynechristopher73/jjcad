@@ -427,3 +427,114 @@ def test_with_automatic_compute_off_the_answer_applies_only_what_apply_took(wind
     assert p.pending.get(("model", made, EXPR)) == "25" and p.pending.get(("model", made, COMMENT)) == "typed while checked", p.pending
     assert p.apply_button.isEnabled()
     qtbot.keyClick(window.dialogs["parameters"], Qt.Key.Key_Escape)  # closed, what waits kept for the next time
+
+
+# -- item-check round 2 (S263): the check's ends no test reached ---------------------------------------------------------
+
+
+def test_an_answer_its_run_does_not_read_ends_the_check_and_says_so(window, canvas, session, qtbot, monkeypatch):
+    """An answer filed for a piece that is not the one asked for (here, one that holds none of its curves) is never read:
+    the check ends in its sentence rather than asking for the same piece again."""
+    feature, params, made, jobs = checked_in_the_dialog(qtbot, window, canvas, session, monkeypatch)
+    jobs[0].result, jobs[0].state, jobs[0].done = {"status": "ok", "entities": [], "holding": {}}, "done", True
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    words = f"{made} was not changed: its check did not finish. Try it again."
+    assert full_status(window) == words and panel(window).message.text() == words, (full_status(window), panel(window).message.text())
+    check_over(window, session)
+    assert feature.params == params and len(jobs) == 1
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+
+
+def two_sketches_by_w(qtbot, window, canvas, session, monkeypatch):
+    """Two finished sketches, each the free outline with L2's length dimensioned, both dimensions reading w, made within
+    the bound; then the bound at 1. The two sketches' features."""
+    from jjcad.core.sketch.dimensions import measure
+    from tests.ui.sketch.conftest import start_sketch_on_xy
+
+    first, made_one = dimensioned(qtbot, window, canvas, session, monkeypatch, past=False)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    start_sketch_on_xy(qtbot, canvas, session)
+    free_outline(session)
+    made_two = typed(session, "sketch.dimension", {"type": "distance", "refs": ["L2.start", "L2.end"], "text": [-15.0, -19.0]})["dimension"]
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    length = measure(first.sketch, first.sketch.dimensions[made_one])
+    typed(session, "parameters.set", {"name": "w", "expression": f"{round(length, 6)} mm"})
+    for made in (made_one, made_two):
+        typed(session, "parameters.set", {"name": made, "expression": "w"})
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", 1)
+    return [f for f in session.document.features if f.type_name == "Sketch"][-2:]
+
+
+def test_a_later_runs_check_that_cannot_start_says_so_and_changes_nothing(window, canvas, session, qtbot, monkeypatch, heavy, caplog):
+    """The first sketch's piece answered, the run that answer lets through asks for the second sketch's, and that job
+    cannot start: the check ends in its sentence with the hold lifted and w as it was."""
+    features = two_sketches_by_w(qtbot, window, canvas, session, monkeypatch)
+    before = [f.params for f in features]
+    jobs = fresh_jobs(monkeypatch, session)
+    real_start = session.jobs.start
+
+    def start(kind, params=None, **options):
+        if jobs:
+            raise RuntimeError("no worker process could be made")
+        return real_start(kind, params, **options)
+
+    monkeypatch.setattr(session.jobs, "start", start)
+    open_dialog(window, canvas, qtbot, "solid")
+    expr = session.document.parameters["w"]["expr"]
+    replace_cell(qtbot, window, "user", "w", EXPR, "20")
+    assert len(jobs) == 1 and session.held, (len(jobs), panel(window).message.text())
+    answer_each(qtbot, session, jobs, heavy)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    words = "w was not changed: its check could not start, so the design is as it was. Try it again."
+    assert full_status(window) == words and panel(window).message.text() == words, (full_status(window), panel(window).message.text())
+    check_over(window, session)
+    assert session.document.parameters["w"]["expr"] == expr and [f.params for f in features] == before and "could not start" in caplog.text
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+
+
+def box_with_fixed_ends(qtbot, window, canvas, session, monkeypatch):
+    """The outline open with L2's length dimensioned and its two ends fixed (no other length can be met), the bound at 1,
+    then the dimension reading w. The editor, the dimension's id and w's expression."""
+    from jjcad.core.sketch.dimensions import measure
+
+    ed, made = dimensioned(qtbot, window, canvas, session, monkeypatch, fixed=True)  # the bound at 1 first, as the replay has it
+    length = measure(ed.sketch, ed.sketch.dimensions[made])
+    typed(session, "parameters.set", {"name": "w", "expression": f"{round(length, 6)} mm"})
+    typed(session, "parameters.set", {"name": made, "expression": "w"})
+    settle(qtbot, canvas, 3)
+    return ed, made, session.document.parameters["w"]["expr"]
+
+
+def test_a_name_value_the_piece_cannot_meet_is_refused_on_the_bar_after_its_check(window, canvas, session, qtbot, monkeypatch, heavy):
+    """The value box's w=30 checked in the worker (w existing, L2's ends fixed): the answer refuses it, so the bar says
+    the regeneration's refusal of w and w is as it was; the dimension's own set never runs."""
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+
+    ed, made, expr = box_with_fixed_ends(qtbot, window, canvas, session, monkeypatch)
+    params = ed.sketch.to_params()
+    jobs = fresh_jobs(monkeypatch, session)
+    heavy.clear()
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=30")
+    assert len(jobs) == 1 and session.held, (len(jobs), full_status(window))
+    answer_each(qtbot, session, jobs, heavy)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    said_now = full_status(window)
+    assert said_now.startswith("w cannot be 30") and "conflicts with the Fix constraints" in said_now, said_now
+    assert session.document.parameters["w"]["expr"] == expr and ed.sketch.to_params() == params and len(jobs) == 1
+    assert not heavy, heavy
+
+
+def test_a_name_value_check_cancelled_on_the_bar_leaves_w_and_the_sketch_as_they_were(window, canvas, session, qtbot, monkeypatch):
+    from tests.ui.sketch.test_sketch_chunk3_dimensions import text_centre
+
+    ed, made, expr = box_with_fixed_ends(qtbot, window, canvas, session, monkeypatch)
+    params = ed.sketch.to_params()
+    jobs = fresh_jobs(monkeypatch, session)
+    enter_value(qtbot, window, canvas, text_centre(window, made), "w=30")
+    assert len(jobs) == 1 and session.held, (len(jobs), full_status(window))
+    qtbot.mouseClick(cancel_drawn(window, qtbot), LEFT)
+    qtbot.waitUntil(lambda: not session.held, timeout=3000)
+    assert full_status(window) == "w was not changed: its check was cancelled, so the design is as it was.", full_status(window)
+    assert session.document.parameters["w"]["expr"] == expr and ed.sketch.to_params() == params and len(jobs) == 1

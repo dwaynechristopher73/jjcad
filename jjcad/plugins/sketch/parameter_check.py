@@ -118,8 +118,7 @@ class ParameterCheck:
                 self.way(self.command_id, self.params)
         except Exception as exc:  # noqa: BLE001 - the command's refusal, or the look's stop where a piece is asked for
             error = exc
-        # each piece once, though a run may meet it twice (item-check round 1: the do and the put-back asked alike)
-        asked = list({wanted.key: wanted for wanted in self.given.wanted if wanted.key not in self.given.answers}.values())
+        asked = [wanted for wanted in self.given.wanted if wanted.key not in self.given.answers]
         if self.given.wanted and not asked:
             # an answer given was not read (it is not that piece's): never asked for twice, never solved here
             log.error("The check of %s gave an answer its regeneration did not read", self.what)

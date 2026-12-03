@@ -385,6 +385,11 @@ class GivenPieces:
         # the pieces the last solve read as their answers solved them: each ``_solve`` starts it afresh, and it is read
         # only once that solve has come back ok (written into the sketch, or left out of the stepped solve)
         self.taken: list[tuple[_Piece, dict[str, Any]]] = []
+        # each sketch feature's build as it stood when the check began, with the params and the plane it was made from
+        # (``feature.pieces_given`` records it at the first run): any run of the check that stops at those very params,
+        # a refusal's put-back or a set that leaves the sketch alone, reads it as the design as it was (item-check
+        # rounds 1 and 2: a put-back asked for the old value's piece again and left the sketch out of the design)
+        self.kept: dict[str, tuple[Any, tuple[dict[str, Any], Any]]] | None = None
 
     def reading(self) -> GivenPieces:
         """The same answers for a solve that reads them and asks for nothing (the open sketch's working copy, read
