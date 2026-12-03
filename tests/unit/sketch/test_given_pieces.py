@@ -840,3 +840,18 @@ def test_with_the_sketch_open_another_parameters_set_after_a_met_value_solves_no
     built = session.document.sketches[editor.name].report
     assert editor.report is not built and (editor.report.status, editor.report.uncounted) == ("ok", 40) == (built.status, built.uncounted)
     assert "not counted" in editor.report.message, editor.report.message
+
+
+def test_a_second_check_after_a_refused_one_from_the_stale_state_asks_once_and_keeps_the_design_built(make_session, heavy):
+    """Mr. Hamilton's FLAG on item-check round 3: the refused run builds the new value before its put-back reads the kept
+    build, so the kept build must be put back as the feature's last build, or the next check records the refused value's
+    build as the design and its own put-back asks for the old value's piece again."""
+    session = make_session(BOUND)
+    name, value = met_once(session)
+    heavy.clear()
+    refusing = {**FAILED, "conflicting": ["d1"], "flipped": False, "reach": ""}
+    for step in (0.5, 0.7):
+        result, asks, built = check_loop(session, {"name": "d1", "expression": f"{round(value + step, 3)} mm"}, lambda wanted: refusing)
+        assert not result.ok and asks == 1, (step, said(result), asks)
+        assert all(name in names for names in built), f"a run left the sketch out of the design: {built}"
+    assert first_length(session, name) == pytest.approx(value, abs=1e-6) and not heavy, heavy
