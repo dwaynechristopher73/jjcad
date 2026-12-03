@@ -5128,13 +5128,35 @@
    "chunk": "phase-2-5",
    "title": "Change Parameters past the bound off the window's thread",
    "spec": "docs/specs/phase-2-5.md#e14e",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "sessions": [
     "PP50"
    ],
    "started": "2026-12-02",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d28923c",
+    "aac23d3",
+    "e3c827c",
+    "cc6b71a",
+    "3110b55",
+    "0013471",
+    "7f6b37b"
+   ],
+   "gate": {
+    "tree": "5a1f2c34aed3a7e45f79676d69f4897e7a4f33b3",
+    "full": {
+     "count": 4908,
+     "seconds": 1927.93,
+     "head": "0013471",
+     "date": "2026-12-03T10:53:10"
+    }
+   },
+   "reviewer": "item-check three rounds: round 1 (wf_94dfe93c-e8a) the reviewer FAIL with two blockers and a major, Mr. Hamilton FAIL with two FAILs, all fixed root cause first in cc6b71a (S262); round 2 on the fix (wf_eee99487-702) the reviewer FAIL with a blocker and a major, Mr. Hamilton FAIL, all fixed in 3110b55 and 0013471 (S263); round 3 on that fix (wf_f103f89b-46c) the reviewer PASS, Mr. Hamilton FLAG, taken in 7f6b37b (S264); every note decided in S262 to S264",
+   "check": "item-check wf_f103f89b-46c",
+   "explore": "p25c1 step 18 PASS by real input, d1 set 19.1 s after Enter, its four views read PASS at full size (S260 (6))",
+   "passed": "2026-12-03"
   },
   {
    "id": "E15",
