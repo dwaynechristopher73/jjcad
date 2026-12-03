@@ -2,13 +2,19 @@
 
     python tools/items.py list [--chunk C]                      one line per item: id, status, route (and a raised
                                                                 level, item M-R1), session, commits, title
-    python tools/items.py start ID --session S                  the item in progress; refuses a sixth item in session S
+    python tools/items.py start ID --session S                  the item in progress, HEAD recorded as its base commit
+                                                                (item M-R15); refuses a sixth item in session S
                                                                 (decision 54) and a second item in progress at once
     python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT] [--sequential REVIEWER HAMILTON]
                                                                 passed, with its commits, the `gate.py full` record of
                                                                 HEAD's tree (and the `screen` record, if any) and the verdicts;
                                                                 the full record's counts written into
-                                                                tests/rising_counts.txt where they rose (item M-R11)
+                                                                tests/rising_counts.txt where they rose (item M-R11);
+                                                                an item that changed a checker file passes only on
+                                                                gates and checks run with it at the item's base
+                                                                (item M-R15, tools/base_judge.py)
+    python tools/items.py shown ID --session S TEXT              a start-only change's effect (the settings, a new hook)
+                                                                as a fresh session after the item saw it (item M-R15)
     python tools/items.py block ID --question TEXT --option TEXT [--option TEXT ...]
                                                                 blocked on a new queue entry, the first option the
                                                                 recommendation; refuses a fourth blocked item
@@ -57,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import base_judge  # noqa: E402  (item M-R15: a change never judges itself; the item's base and the refusal)
 import item_check  # noqa: E402  (decision 535, item M-R13: the pass reads the item-check record)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -331,6 +338,9 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
     if session not in item["sessions"]:
         item["sessions"].append(session)
     item.setdefault("started", now()[:10])
+    head = base_judge.head_of(repo)
+    if head and not item.get("base"):  # item M-R15: the checks judge the item's checker files as they stood here; a fix keeps it
+        item["base"] = head
     item["blocked_by"] = None
     check_unlocked(repo)
     save(repo, data)
@@ -339,12 +349,16 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
     return [f"{item_id} {what} in session {session} ({len(set(started) | {item_id})} of {MAX_ITEMS_A_SESSION} items this session)"]
 
 
-def gate_entry(repo: Path, runner: Runner) -> dict:
-    """The ``full`` record (and the ``screen`` one, if any) of HEAD's tree, from ``.gate/records``."""
-    code, tree = runner(["git", "rev-parse", "HEAD^{tree}"])
-    if code:
-        raise ItemsError(f"git rev-parse failed: {tree.strip()}")
-    tree = tree.strip()
+def gate_entry(repo: Path, runner: Runner, judged: str | None = None) -> dict:
+    """The ``full`` record (and the ``screen`` one, if any) of HEAD's tree, from ``.gate/records``; of the judged tree
+    when the item changed a gate file the gate holds at its base (item M-R15, ``base_judge.judged_tree``)."""
+    if judged:
+        tree = judged
+    else:
+        code, tree = runner(["git", "rev-parse", "HEAD^{tree}"])
+        if code:
+            raise ItemsError(f"git rev-parse failed: {tree.strip()}")
+        tree = tree.strip()
     try:
         levels = json.loads((repo / ".gate" / "records" / f"{tree}.json").read_text(encoding="utf-8"))["levels"]
     except (OSError, ValueError, KeyError):
@@ -421,7 +435,16 @@ def cmd_pass(
         if code:
             raise ItemsError(f"{sha} is not a commit here")
         short.append(out.strip()[:7])
-    gate = gate_entry(repo, runner)
+    try:  # item M-R15: a change never judges itself
+        judged = base_judge.judgement(repo, item_id, item)
+        if judged and judged.changed:
+            why = base_judge.refusal(repo, item_id, judged, Path(__file__).resolve(), item_check.load(repo, item_id), sequential is not None)
+            if why:
+                raise ItemsError(why)
+    except (base_judge.JudgeError, item_check.CheckError) as exc:
+        raise ItemsError(str(exc)) from None
+    gate = gate_entry(repo, runner, judged.gate_tree if judged and judged.changed else None)
+    start_only = base_judge.start_only_paths(repo, judged) if judged and judged.changed else []
     fix = bool(item.get("passed"))
     key = "rework" if fix else "commits"
     item.setdefault(key, [])
@@ -432,6 +455,10 @@ def cmd_pass(
     item["check"] = cell(check)
     if explore is not None:
         item["explore"] = cell(explore)
+    if judged and judged.changed:
+        item["judged"] = {"base": judged.base[:7], "changed": list(judged.changed), "tree": judged.gate_tree[:12]}
+    if start_only:
+        item["start_only"] = start_only
     item.setdefault("passed", now()[:10])
     if fix:
         item["fixed"] = now()[:10]
@@ -444,7 +471,31 @@ def cmd_pass(
     save(repo, data)
     full = gate["full"]
     record(repo, [f"- {now()} pass {item_id}: {'fix ' if fix else ''}{', '.join(short)}; full {full['count']} passed in {full['seconds']} s at {full['head']}; reviewer: {cell(reviewer)}"])
-    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", *rose]
+    shown = (
+        [f"{', '.join(start_only)} act from a session's start: show the effect in the next fresh session (`items.py shown {item_id} --session <S> TEXT`)"]
+        if start_only
+        else []
+    )
+    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", *rose, *shown]
+
+
+def cmd_shown(repo: Path, item_id: str, session: str, text: str) -> list[str]:
+    """Item M-R15: a start-only change's effect as a fresh session after the item saw it; not the item's pass."""
+    data = load(repo)
+    item = find(data, item_id)
+    if not item.get("start_only"):
+        raise ItemsError(f"{item_id} changed no file a session reads at its start: there is nothing to show")
+    if session in item.get("sessions", []):
+        raise ItemsError(
+            f"{item_id}'s start-only change ({', '.join(item['start_only'])}) is shown by a fresh session started after it, not by session {session}, which worked on it"
+        )
+    if not text.strip():
+        raise ItemsError("say what the fresh session saw")
+    item["shown"] = {"session": session, "date": now(), "text": cell(text)}
+    check_unlocked(repo)
+    save(repo, data)
+    record(repo, [f"- {now()} shown {item_id}: in session {session}: {cell(text)}"])
+    return [f"{item_id}: the start-only change's effect recorded as shown in session {session}"]
 
 
 def cmd_block(repo: Path, item_id: str, question: str, options: list[str]) -> list[str]:
@@ -645,6 +696,10 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         help="the sequential trial's two verdicts (the reviewer's, then Mr. Hamilton's), in place of the item-check record (decision 535)",
     )
     p.add_argument("--explore", help="the explore pass's verdict (UI items, once T4 exists)")
+    p = sub.add_parser("shown")
+    p.add_argument("id")
+    p.add_argument("--session", required=True, help="the fresh session that saw the start-only change act")
+    p.add_argument("text", help="what it saw")
     p = sub.add_parser("block")
     p.add_argument("id")
     p.add_argument("--question", required=True)
@@ -674,6 +729,8 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
             lines = cmd_start(repo, args.id, args.session)
         elif args.command == "pass":
             lines = cmd_pass(repo, args.id, args.commit, args.reviewer, args.explore, sequential=tuple(args.sequential) if args.sequential else None)
+        elif args.command == "shown":
+            lines = cmd_shown(repo, args.id, args.session, args.text)
         elif args.command == "block":
             lines = cmd_block(repo, args.id, args.question, args.option)
         elif args.command == "answer":

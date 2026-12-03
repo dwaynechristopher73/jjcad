@@ -2047,3 +2047,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-03 11:50 gate full: passed, 4908 passed in 1933.47 s, 32.5 min (run 20261203-115020544966-37636)
 - 2026-12-03 15:04 gate quick: passed, 13 passed in 13.87 s, 0.4 min (run 20261203-150400325295-31348)
 - 2026-12-03 15:19 start M-R15: started in session PP51
+- 2026-12-03 15:20 gate quick: passed, 13 passed in 13.79 s, 0.3 min (run 20261203-152020561676-24264)
+- 2026-12-03 15:21 gate quick: passed, 13 passed in 13.85 s, 0.3 min (run 20261203-152109714523-39132)
+- 2026-12-03 15:21 method M40 (session PP51, 9704778): Before: CLAUDE.md's Runs line said nothing of a push that starts no run; decision 545 (b) set the rule (a session whose push shows no run for 30 minutes stops a
