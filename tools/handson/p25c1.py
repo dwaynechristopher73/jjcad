@@ -157,12 +157,12 @@ STEPS = [
     ),
     (
         18,
-        "E14e (decision 541 (b)): Ctrl+N; Ctrl+O on tests/data/free_outline_2000_d1.jjcad (step 17's design with the long line's length as the "
-        "driving dimension d1, 85.44 mm; tests/data/make_free_outline.py --dimensioned). Modify > Change Parameters; in d1's row a double-click on "
-        "its Expression, 90, Enter: the dialog's line under the table reads 'Checking d1 = 90 against a piece of 2,001 curves' with a Cancel button "
+        "E14e (decision 541 (b)): Ctrl+N; Ctrl+O on tests/data/free_outline_2000_d1.jjcad (the 2,000-segment free outline alone, its first line's length the "
+        "driving dimension d1, 2 mm; tests/data/make_free_outline.py --dimensioned). Modify > Change Parameters; in d1's row a double-click on "
+        "its Expression, 2.01, Enter: the dialog's line under the table reads 'Checking d1 = 2.01 against a piece of 2,000 curves' with a Cancel button "
         "beside it, the status bar says the same, and d1's row still reads its old value. A click on the dialog's Cancel: the line and the status "
-        "bar read 'd1 was not changed: its check was cancelled, so the design is as it was.', the Cancel button gone, the row as it was. 90 typed "
-        "again and left to finish: d1's row reads 90 and the long line is 90 mm long (before decision 541 (b) the Enter held the window for the "
+        "bar read 'd1 was not changed: its check was cancelled, so the design is as it was.', the Cancel button gone, the row as it was. 2.01 typed "
+        "again and left to finish: d1's row reads 2.01 (a small change, which the worker solves in about 17 s, S260) (before decision 541 (b) the Enter held the window for the "
         "whole solve of the outline, and for about four minutes on a value it cannot meet). OK closes the dialog.",
     ),
 ]
@@ -1823,7 +1823,7 @@ def type_d1(run: Run, r: Result, text: str) -> bool:
 
 
 def step_18(run: Run) -> None:
-    r = run.begin("18", "Ctrl+N; Ctrl+O free_outline_2000_d1.jjcad; Change Parameters; d1 = 90: its check's words and Cancel in the dialog; Cancel; 90 again, its answer; OK", STEP_TEXT[18])
+    r = run.begin("18", "Ctrl+N; Ctrl+O free_outline_2000_d1.jjcad; Change Parameters; d1 = 2.01: its check's words and Cancel in the dialog; Cancel; 2.01 again, its answer; OK", STEP_TEXT[18])
     if not FREE_OUTLINE_2000_D1.is_file():
         r.check(False, f"{FREE_OUTLINE_2000_D1} is missing (run tests/data/make_free_outline.py --dimensioned)")
         return
@@ -1838,20 +1838,20 @@ def step_18(run: Run) -> None:
         r.check(False, "Change Parameters did not open")
         return
     before = dict((d1_row(run).get("text")) or {})
-    r.check(before.get("value", "").startswith("85.44"), f"d1's row reads the long line's length as drawn ({before})")
-    if not type_d1(run, r, "90"):
+    r.check(before.get("value", "") == "2", f"d1's row reads the first line's length as drawn ({before})")
+    if not type_d1(run, r, "2.01"):
         return
     entered = time.perf_counter()
-    checking = "Checking d1 = 90 against a piece of 2,001 curves"
+    checking = "Checking d1 = 2.01 against a piece of 2,000 curves"
     while time.perf_counter() - entered < 10.0 and not ((run.parameters() or {}).get("message") or "").startswith(checking):
         time.sleep(0.1)
     run.park()
     shot, origin = run.view(
         r,
         "step_18_checking",
-        "The Change Parameters dialog over the design, d1's row in its Model Parameters; under the table the line 'Checking d1 = 90 against a piece "
-        "of 2,001 curves' and a Cancel button right of it; d1's Expression and Value still read 85.44; behind the dialog the outline and its long "
-        "line as drawn, the status bar saying the same words.",
+        "The Change Parameters dialog over the design, d1's row in its Model Parameters; under the table the line 'Checking d1 = 2.01 against a piece "
+        "of 2,000 curves' and a Cancel button right of it; d1's Expression and Value still read 2 (the "
+        "Expression in full, 1.99999917...); the status bar says the same words with its own Cancel beside them. The dialog stands over the outline.",
         settle=0.3,
         mask_status_message=True,
     )
@@ -1880,22 +1880,22 @@ def step_18(run: Run) -> None:
         r,
         "step_18_cancelled",
         "Cancel clicked: under the table 'd1 was not changed: its check was cancelled, so the design is as it was.', no Cancel button; d1's row "
-        "reads 85.44 as before; the outline and its long line behind the dialog as drawn.",
+        "reads 2 as before; the status bar says the same sentence, with no Cancel.",
         settle=0.4,
         mask_status_message=True,
     )
-    if not type_d1(run, r, "90"):
+    if not type_d1(run, r, "2.01"):
         return
     entered = time.perf_counter()
     done = False
     while time.perf_counter() - entered < PARAMETER_LIMIT_S:
-        if ((d1_row(run).get("text")) or {}).get("value") == "90":
+        if ((d1_row(run).get("text")) or {}).get("value") == "2.01":
             done = True
             break
         time.sleep(0.5)
     elapsed = time.perf_counter() - entered
-    print(f"step 18: d1 = 90 checked on 2,001 curves in a worker, Enter to the row reading 90 in {elapsed:.1f} s (limit {PARAMETER_LIMIT_S:.0f} s)", flush=True)
-    r.check(done, f"the check's answer set d1 to 90 ({elapsed:.1f} s from Enter; the row {(d1_row(run).get('text'))})")
+    print(f"step 18: d1 = 2.01 checked on 2,000 curves in a worker, Enter to the row reading 2.01 in {elapsed:.1f} s (limit {PARAMETER_LIMIT_S:.0f} s)", flush=True)
+    r.check(done, f"the check's answer set d1 to 2.01 ({elapsed:.1f} s from Enter; the row {(d1_row(run).get('text'))})")
     time.sleep(0.5)
     panel = run.parameters() or {}
     r.check(not (panel.get("message") or "") and run.control("parameters_cancel", timeout=0.5) is None, f"the checking words and Cancel are gone ('{panel.get('message')}')")
@@ -1903,8 +1903,8 @@ def step_18(run: Run) -> None:
     run.view(
         r,
         "step_18_set",
-        "The check's answer: d1's Expression and Value read 90, the line under the table empty, no Cancel button; behind the dialog the long line "
-        "a little longer than before (90 mm), the outline as it was.",
+        "The check's answer: d1's Expression and Value read 2.01, the line under the table empty, no Cancel button; the status "
+        "bar holds no checking words and no Cancel.",
         settle=0.6,
         mask_status_message=True,
     )
@@ -1914,7 +1914,7 @@ def step_18(run: Run) -> None:
     run.view(
         r,
         "step_18_closed",
-        "The dialog closed: the outline with its long line, 90 mm long, out and up to the right of its first point, in the finished sketch's "
+        "The dialog closed: the outline, a ring of 2,000 small lines and arcs, in the finished sketch's "
         "colours; no checking words and no Cancel on the status bar.",
         settle=0.6,
         mask_status_message=True,

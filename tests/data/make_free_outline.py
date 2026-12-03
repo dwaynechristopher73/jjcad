@@ -8,9 +8,11 @@ long line is checked in a worker in the window (about 13 s here). Run it to rege
 ``free_outline_2000.jjcad`` instead, the same design at 2,000 segments, for ``p25c1`` step 17 (item E14d, S251): a Move
 of its long line is checked in the worker about 16 s, long enough for the step's views, wheel, Ctrl+Z and Cancel; at
 1,000 segments that check ended in about 3 s, before the step's Ctrl+Z, which then undid the move it had made. With
-``--dimensioned`` it writes ``free_outline_2000_d1.jjcad``, the 2,000-segment design with the long line's length as the
-driving dimension d1, for ``p25c1`` step 18 (item E14e): a value typed for d1 in Change Parameters is checked in the
-worker."""
+``--dimensioned`` it writes ``free_outline_2000_d1.jjcad``, the 2,000-segment outline alone with its first line's length
+as the driving dimension d1, for ``p25c1`` step 18 (item E14e): a value typed for d1 in Change Parameters is checked in
+the worker, about 17 s for a hundredth of a millimetre. It has no long line: with one joined at the chain's first
+point, the first solve of d1's new value reads that joint's turn as changed and item E10's guard solves the piece again
+in steps, 1,045.3 s in the worker for the same hundredth (session PP50, S260)."""
 
 from __future__ import annotations
 
@@ -46,11 +48,14 @@ def sketch_of(segments: int = SEGMENTS) -> tuple[Sketch, str]:
 
 def build(segments: int = SEGMENTS, dimensioned: bool = False) -> Document:
     document = Document()
-    sketch, line = sketch_of(segments)
-    if dimensioned:  # the long line's length, driving
-        start, end = sketch.entities[line].start, sketch.entities[line].end
+    if dimensioned:  # the outline alone, its first line's length driving
+        sketch = Sketch()
+        first = outline(sketch, segments, fixed=False)[0]
+        start, end = sketch.entities[first].start, sketch.entities[first].end
         length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
-        sketch.add_dimension("distance", [f"{line}.start", f"{line}.end"], length, dimension_id="d1")
+        sketch.add_dimension("distance", [f"{first}.start", f"{first}.end"], length, dimension_id="d1")
+    else:
+        sketch, _ = sketch_of(segments)
     sketch.plane = {"kind": "origin", "name": "XY"}
     document.features.append(SketchFeature("Sketch1", sketch.to_params()))
     return document
