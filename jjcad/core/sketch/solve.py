@@ -382,7 +382,9 @@ class GivenPieces:
         self.ask = ask
         self.answers: dict[bytes, dict[str, Any]] = {}
         self.wanted: list[Wanted] = []
-        self.taken: list[tuple[_Piece, dict[str, Any]]] = []  # the last solve's pieces read as their answers solved them
+        # the pieces the last solve read as their answers solved them: each ``_solve`` starts it afresh, and it is read
+        # only once that solve has come back ok (written into the sketch, or left out of the stepped solve)
+        self.taken: list[tuple[_Piece, dict[str, Any]]] = []
 
     def reading(self) -> GivenPieces:
         """The same answers for a solve that reads them and asks for nothing (the open sketch's working copy, read
@@ -1033,7 +1035,6 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     if given is not None and refused is not None:
         # the worker's solve of a given piece kept its sides or its reach by refusing the value: the report the solve
         # here makes of such a value (``_solve_keeping_sides``, ``_past_reach``), nothing written
-        given.taken = []
         dof = previous.dof if previous is not None else 0
         constrained = dict(previous.constrained) if previous is not None else {eid: False for eid in sketch.entities}
         if refused.get("reach"):
@@ -1041,8 +1042,6 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             return SolveReport("failed", dof, constrained=constrained, message=words, reach=words)
         return word_report(SolveReport("failed", dof, constrained=constrained, flipped=True), sketch)
     result = _merge(results)
-    if given is not None and result.status != "ok":
-        given.taken = []  # a solve that fails writes nothing
     flags = dict(result.constrained)
     degenerate, closed = list(result.degenerate), list(result.closed)
     if placing.copies:

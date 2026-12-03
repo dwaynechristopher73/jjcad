@@ -258,3 +258,371 @@ def test_a_regeneration_given_nothing_or_an_answer_made_for_other_values_solves_
         look = past.execute("parameters.set", {"name": "d1", "expression": two})
     assert not look.ok and len(asking.wanted) == 1 and not heavy, "the window's run read a stale answer or solved the piece itself"
     assert asking.wanted[0].key not in given.answers
+
+
+# -- the branches the first tests did not reach (the mutation step's survivors, S261) ----------------------------------
+
+
+def shifted_outline(sketch, dx: float) -> list[str]:
+    """A second free 40-segment outline, ``dx`` to the right of the first."""
+    ids = outline(sketch, 40, fixed=False)
+    for entity_id in ids:
+        entity = sketch.entities[entity_id]
+        if entity.type == "line":
+            entity.start, entity.end = (entity.start[0] + dx, entity.start[1]), (entity.end[0] + dx, entity.end[1])
+        else:
+            entity.center = (entity.center[0] + dx, entity.center[1])
+    return ids
+
+
+def asked(sketch_params: dict, given) -> list:
+    """The pieces a solve of ``sketch_params`` with ``given`` stops for, as ``Wanted``; none when it does not stop."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import Wanted, solve_sketch
+
+    try:
+        solve_sketch(Sketch.from_params(sketch_params), keep_sides=True, given=given)
+    except RuntimeError as stop:
+        curves = sum(len(entities) for _key, entities in stop.pieces)
+        assert str(stop) == f"a piece of {curves:,} curves waits for its check" and getattr(stop, "code", "") == "command.held", (str(stop), getattr(stop, "code", None))
+        return [Wanted("", key, sketch_params, entities) for key, entities in stop.pieces]
+    return []
+
+
+def big_and_small(monkeypatch, small_changes: bool) -> tuple[dict, str, str, float, float]:
+    """A sketch's params: a free 40-segment outline whose first line's length is d1, and after it a lone level line, its
+    start fixed, whose length is d2; solved within the bound, then d1 set 0.01 longer (and, with ``small_changes``, d2
+    1 mm longer), the geometry as the old values left it. The params, the outline's first line, the small line and the
+    two values."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import solve_sketch
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+    sketch = Sketch()
+    ids = outline(sketch, 40, fixed=False)
+    length = math.dist(sketch.point(f"{ids[0]}.start"), sketch.point(f"{ids[0]}.end"))
+    sketch.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1")
+    line = sketch.add_line((100.0, 0.0), (110.0, 0.0))
+    sketch.add_constraint("fix", [f"{line.id}.start"])
+    sketch.add_constraint("horizontal", [line.id])
+    sketch.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 10.0, dimension_id="d2")
+    assert solve_sketch(sketch).ok
+    sketch.dimensions["d1"].value = length + 0.01
+    if small_changes:
+        sketch.dimensions["d2"].value = 11.0
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    return sketch.to_params(), ids[0], line.id, length + 0.01, 11.0 if small_changes else 10.0
+
+
+def given_for(params: dict):
+    """The given pieces with the worker's answer for each piece a solve of ``params`` asks for."""
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.solve import GivenPieces
+
+    given = GivenPieces()
+    wanted = asked(params, given)
+    assert wanted, "the solve asked for no piece"
+    for piece in wanted:
+        given.answers[piece.key] = judgement.judge(judgement.wanted_trial(piece, "d1", "d1 was not changed").params)
+    return given, wanted
+
+
+def lengths(sketch, *lines: str) -> list[float]:
+    return [math.dist(sketch.entities[line].start, sketch.entities[line].end) for line in lines]
+
+
+@pytest.mark.parametrize("small_changes", [True, False], ids=["a small piece steps beside it", "the given piece alone changes"])
+def test_a_stepped_solve_takes_no_step_of_a_given_piece_and_writes_it_again_as_given(monkeypatch, heavy, small_changes):
+    """The direct solve read as turning the sketch over (forced here: ``turned`` answers that one measure changed), so
+    the solve goes back and follows the values in steps (item E10). The given piece was solved in the worker with its
+    sides kept: it takes no step here, and stands as its answer left it once the others have stepped."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import solve_sketch
+
+    params, first, small, d1, d2 = big_and_small(monkeypatch, small_changes)
+    given, wanted = given_for(params)
+    answer = given.answers[wanted[0].key]
+    assert answer["status"] == "ok" and len(wanted) == 1 and len(wanted[0].entities) == 40
+    heavy.clear()
+    monkeypatch.setattr(solve_module, "turned", lambda before, after: ["forced"])
+    sketch = Sketch.from_params(params)
+    report = solve_sketch(sketch, keep_sides=True, given=given)
+    assert report.ok and not report.flipped, (report.status, report.message)
+    assert not heavy, f"the given piece was solved here on the way: {heavy}"
+    assert lengths(sketch, first, small) == pytest.approx([d1, d2], abs=1e-6)
+    solved = {data["id"]: data for data in answer["entities"]}
+    assert all(sketch.entities[entity_id].to_dict() == data for entity_id, data in solved.items()), "the given piece does not stand as its answer left it"
+    assert [piece.entities[0] for piece, _answer in given.taken] == [first]
+
+
+def test_two_pieces_past_the_bound_in_one_sketch_are_both_asked_for_and_both_read(monkeypatch, heavy):
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import solve_sketch
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+    sketch = Sketch()
+    one, two = outline(sketch, 40, fixed=False), shifted_outline(sketch, 200.0)
+    wants = []
+    for name, ids in (("d1", one), ("d2", two)):
+        length = math.dist(sketch.point(f"{ids[0]}.start"), sketch.point(f"{ids[0]}.end"))
+        sketch.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id=name)
+        wants.append(length + 0.01)
+    assert solve_sketch(sketch).ok
+    for name, value in zip(("d1", "d2"), wants):
+        sketch.dimensions[name].value = value
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    params = sketch.to_params()
+    given, wanted = given_for(params)
+    assert [len(piece.entities) for piece in wanted] == [40, 40], "the solve stopped at its first piece past the bound"
+    heavy.clear()
+    solved = Sketch.from_params(params)
+    report = solve_sketch(solved, keep_sides=True, given=given)
+    assert report.ok and report.uncounted == 80 and report.uncounted_pieces == 2 and not heavy, (report.status, report.uncounted, heavy)
+    assert lengths(solved, one[0], two[0]) == pytest.approx(wants, abs=1e-6)
+
+
+def refused_with(make_session, heavy, answer: dict):
+    """``parameters.set`` on d1 of the outline past the bound, run with ``answer`` given for its piece: the result, the
+    given pieces and the sketch's name."""
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    session = make_session(BOUND)
+    name, length = outline_with_d1(session, fixed_ends=False)
+    value = f"{round(length + 1.0, 3)} mm"
+    given = GivenPieces()
+    with pieces_given(session.document, given):
+        look = session.execute("parameters.set", {"name": "d1", "expression": value})
+    assert not look.ok and "a piece of 40 curves waits for its check" in look.error.message, said(look)
+    (wanted,) = given.wanted
+    given.wanted, given.answers[wanted.key] = [], answer
+    heavy.clear()
+    with pieces_given(session.document, given):
+        result = session.execute("parameters.set", {"name": "d1", "expression": value})
+    assert not heavy and not given.wanted, (heavy, given.wanted)
+    assert first_length(session, name) == pytest.approx(length, abs=1e-9), "a refused value moved the sketch"
+    return result, given, name
+
+
+FAILED = {"status": "failed", "dof": 0, "conflicting": [], "redundant": [], "partially_redundant": [], "degenerate": [], "closed": [], "entities": []}
+
+
+def test_a_flip_the_worker_refused_is_refused_here_in_the_flips_own_words(make_session, heavy):
+    result, given, name = refused_with(make_session, heavy, {**FAILED, "flipped": True, "reach": ""})
+    assert not result.ok and result.error.code == "sketch.dimension.flips", said(result)
+    assert result.error.message.endswith(f"the new value would flip {name} over"), result.error.message
+    assert given.taken == []
+
+
+def test_a_reach_the_worker_refused_is_refused_here_in_the_reachs_own_words(make_session, heavy):
+    words = "L1's end would lie 12 km from the sketch's origin, past the sketch's reach"
+    result, given, _name = refused_with(make_session, heavy, {**FAILED, "flipped": False, "reach": words, "reach_ids": ["L1"]})
+    assert not result.ok and result.error.code == "sketch.reach" and words in result.error.message, said(result)
+    assert given.taken == []
+
+
+def test_a_collapse_the_worker_named_is_refused_here_and_nothing_is_taken(make_session, heavy):
+    result, given, name = refused_with(make_session, heavy, {**FAILED, "status": "degenerate", "degenerate": ["L3"], "flipped": False, "reach": ""})
+    assert not result.ok and name in result.error.message, said(result)
+    assert given.taken == []
+
+
+def test_given_results_are_read_field_by_field():
+    from jjcad.core.sketch.solve import _given_result, _Piece
+
+    piece = _Piece(["L1", "A1"], [], [])
+    ok = {"status": "ok", "entities": [{"id": "L1"}, {"id": "A1"}], "holding": {"K7": ["L1.end", "A1.start"]}}
+    read = _given_result(piece, ok)
+    assert read is not None and (read.status, read.dof, read.holding) == ("ok", 0, {"K7": ("L1.end", "A1.start")})
+    assert _given_result(piece, {**ok, "entities": [{"id": "L1"}]}) is None, "an answer that is not this piece's was read"
+    failed = {"status": "failed", "dof": 3, "conflicting": ["K1"], "redundant": ["K2"], "partially_redundant": ["K3"], "degenerate": ["L1"], "closed": ["A1"]}
+    read = _given_result(piece, failed)
+    assert read is not None
+    assert (read.status, read.dof, read.conflicting, read.redundant, read.partially_redundant, read.degenerate, read.closed) == ("failed", 3, ["K1"], ["K2"], ["K3"], ["L1"], ["A1"])
+    assert _given_result(piece, {"status": "degenerate"}).status == "degenerate" and _given_result(piece, {"dof": 1}).status == "failed"
+
+
+def test_a_given_offset_link_takes_its_answers_distance_and_nothing_else_does():
+    from types import SimpleNamespace
+
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import GivenPieces, _Piece
+
+    sketch = Sketch()
+    line = sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    copy = sketch.add_line((0.0, 2.0), (10.0, 2.0))
+    link = SimpleNamespace(id="K1", type="offset", params={"distance": 2.0})
+    level = SimpleNamespace(id="K2", type="horizontal", params={})
+    piece = _Piece([line.id, copy.id], [link, level], [])  # type: ignore[list-item]
+    given = GivenPieces()
+    given.write(sketch)  # nothing taken: nothing written
+    assert sketch.entities[copy.id].start == (0.0, 2.0)
+    moved = {**copy.to_dict(), "start": [0.0, 3.5], "end": [10.0, 3.5]}
+    given.taken = [(piece, {"entities": [line.to_dict(), moved], "links": {"K1": 3.5, "K2": 9.0}})]
+    given.write(sketch)
+    assert link.params == {"distance": 3.5} and level.params == {}
+    assert tuple(sketch.entities[copy.id].start) == (0.0, 3.5)
+
+
+def test_a_reading_of_the_given_pieces_reads_the_answers_and_asks_for_nothing(monkeypatch, heavy):
+    """What the open sketch's working copy is handed after the command's regeneration: the same answers, and a piece
+    with none solved at once."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import GivenPieces, solve_sketch
+
+    params, first, _small, d1, _d2 = big_and_small(monkeypatch, small_changes=False)
+    given, _wanted = given_for(params)
+    reading = given.reading()
+    assert reading.ask is False and reading.answers is given.answers
+    heavy.clear()
+    sketch = Sketch.from_params(params)
+    assert solve_sketch(sketch, keep_sides=True, given=reading).ok and not heavy
+    assert lengths(sketch, first) == pytest.approx([d1], abs=1e-6)
+    sketch = Sketch.from_params(params)
+    assert solve_sketch(sketch, keep_sides=True, given=GivenPieces().reading()).ok and heavy, "a reading with no answer did not solve the piece at once"
+
+
+# -- the mutation step's second pass (S261) ------------------------------------------------------------------------------
+
+
+def test_a_wanted_pieces_trial_is_a_value_judged_by_its_solve_alone_with_its_sides_kept(make_session):
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    session = make_session(BOUND)
+    name, length = outline_with_d1(session, fixed_ends=False)
+    given = GivenPieces()
+    with pieces_given(session.document, given):
+        assert not session.execute("parameters.set", {"name": "d1", "expression": f"{round(length + 1.0, 3)} mm"}).ok
+    (wanted,) = given.wanted
+    assert wanted.feature == name and len(wanted.entities) == 40
+    trial = judgement.wanted_trial(wanted, "d1 = 5", "d1 was not changed")
+    assert (trial.kind, trial.what, trial.undone, trial.curves) == ("value", "d1 = 5", "d1 was not changed", 40)
+    params = trial.params
+    assert params["keep_sides"] is True and params["counted"] is False and params["naming"] is False and params["without"] is None
+    assert {e["id"] for e in params["with"]["entities"]} == set(wanted.entities)
+
+
+def test_the_open_sketchs_own_read_after_the_run_reads_the_answer_and_solves_nothing(make_session, heavy):
+    """The sketch left open: the command's regeneration reads the answer, and so does the working copy's read of the
+    feature on the history event (``GivenPieces.reading``); before, that read solved the piece here (the UI test's
+    stub, S260 (2))."""
+    from jjcad.core.sketch.solve import GivenPieces
+    from jjcad.plugins.sketch.feature import pieces_given
+
+    session = make_session(BOUND)
+    editor = session.active_sketch
+    s = editor.sketch
+    ids = outline(s, 40, fixed=False)
+    length = math.dist(s.point(f"{ids[0]}.start"), s.point(f"{ids[0]}.end"))
+    made = s.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id=session.document.allocate_dimension_id(), driven=True)
+    assert editor.commit("Edit sketch").ok
+    editor.sketch.dimensions[made.id].driven = False
+    editor.commit("Edit sketch")
+    value = round(length + 0.5, 3)
+    given = GivenPieces()
+    with pieces_given(session.document, given):
+        assert not session.execute("parameters.set", {"name": made.id, "expression": f"{value} mm"}).ok
+    answered(given)
+    heavy.clear()
+    with pieces_given(session.document, given):
+        done = session.execute("parameters.set", {"name": made.id, "expression": f"{value} mm"})
+    assert done.ok, said(done)
+    assert session.active_sketch is editor
+    assert not heavy, f"the open sketch's read solved the piece on the calling thread: {heavy}"
+    assert lengths(editor.sketch, ids[0]) == pytest.approx([value], abs=1e-6), "the working copy does not read the worker's geometry"
+
+
+def flipped_or_far(monkeypatch, answer: dict, previous):
+    """A solve of the outline's params past the bound, d1 0.01 longer, given ``answer`` for its piece."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import GivenPieces, solve_sketch
+
+    params, _first, _small, _d1, _d2 = big_and_small(monkeypatch, small_changes=False)
+    (wanted,) = asked(params, GivenPieces())
+    given = GivenPieces()
+    given.answers[wanted.key] = answer
+    sketch = Sketch.from_params(params)
+    report = solve_sketch(sketch, previous=previous, keep_sides=True, given=given)
+    return report, sketch, params
+
+
+@pytest.mark.parametrize("with_previous", [True, False], ids=["with the last report", "with none"])
+def test_a_flip_the_worker_refused_is_the_solves_failed_flipped_report_with_the_last_reports_freedoms(monkeypatch, heavy, with_previous):
+    from jjcad.core.sketch.solve import SolveReport
+
+    previous = SolveReport("ok", 7, constrained={"L1": True, "A1": False}) if with_previous else None
+    report, sketch, params = flipped_or_far(monkeypatch, {**FAILED, "flipped": True, "reach": ""}, previous)
+    assert (report.status, report.flipped, report.reach) == ("failed", True, ""), (report.status, report.flipped, report.reach)
+    from jjcad.core.sketch.orientation import FLIP_WORDS
+
+    assert report.message == FLIP_WORDS, report.message
+    if with_previous:
+        assert report.dof == 7 and report.constrained == {"L1": True, "A1": False}
+    else:
+        assert report.dof == 0 and report.constrained == {eid: False for eid in sketch.entities}
+    assert not heavy, heavy
+    assert sketch.to_params()["entities"] == params["entities"], "a refused value wrote geometry"
+
+
+@pytest.mark.parametrize("with_previous", [True, False], ids=["with the last report", "with none"])
+def test_a_reach_the_worker_refused_is_the_solves_failed_report_in_its_coded_words(monkeypatch, heavy, with_previous):
+    from jjcad.core.errors import code_of
+    from jjcad.core.sketch.solve import SolveReport
+
+    words = "L1's end would lie 120 km from the sketch's origin, past the sketch's reach"
+    previous = SolveReport("ok", 7, constrained={"L1": True}) if with_previous else None
+    report, sketch, _params = flipped_or_far(monkeypatch, {**FAILED, "flipped": False, "reach": words, "reach_ids": ["L1"]}, previous)
+    assert (report.status, report.message, report.reach, report.flipped) == ("failed", words, words, False)
+    assert code_of(report.reach) == "sketch.reach" and tuple(report.reach.error_ids) == ("L1",)
+    assert report.dof == (7 if with_previous else 0)
+    assert report.constrained == ({"L1": True} if with_previous else {eid: False for eid in sketch.entities})
+    assert not heavy, heavy
+
+
+def test_the_workers_answer_carries_what_its_reach_names(monkeypatch):
+    """``judge``'s answer for a value past the sketch's reach: its words and what they name, as the solve here has them,
+    so a regeneration that reads the answer refuses in the same words with the same names."""
+    from jjcad.core.sketch import judgement
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import solve_sketch
+
+    sketch = Sketch()
+    line = sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    sketch.add_constraint("fix", [f"{line.id}.start"])
+    sketch.add_constraint("horizontal", [line.id])
+    sketch.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 2e8, dimension_id="d1")
+    here = solve_sketch(Sketch.from_params(sketch.to_params()), probe=False, keep_sides=True)
+    assert here.reach and tuple(here.reach.error_ids), here
+    answer = judgement.judge({"with": sketch.to_params(), "item": "", "counted": False, "naming": False, "keep_sides": True, "without": None})
+    assert answer["status"] == "failed" and answer["reach"] == str(here.reach), answer
+    assert answer["reach_ids"] == [str(i) for i in here.reach.error_ids]
+
+
+def test_a_tangents_touching_points_held_in_a_given_piece_are_the_full_solves(monkeypatch, heavy):
+    """A spline held Tangent at the outline's first line's end with no joint (it holds two touching points, U132): the
+    worker's answer carries the hold, and the regeneration that reads it reports it as a full solve does."""
+    from jjcad.core.sketch.curve_types import make_spline
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.solve import solve_sketch
+
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", OUT_OF_REACH)
+    sketch = Sketch()
+    ids = outline(sketch, 40, fixed=False)
+    (x, y) = sketch.entities[ids[0]].end
+    spline = make_spline(sketch, [(x, y), (x + 4.0, y + 6.0), (x + 2.0, y + 12.0)])
+    sketch.add_constraint("tangent", [ids[0], spline.id])
+    length = math.dist(sketch.point(f"{ids[0]}.start"), sketch.point(f"{ids[0]}.end"))
+    sketch.add_dimension("distance", [f"{ids[0]}.start", f"{ids[0]}.end"], length, dimension_id="d1")
+    assert solve_sketch(sketch).ok
+    sketch.dimensions["d1"].value = length + 0.01
+    params = sketch.to_params()
+    full = solve_sketch(Sketch.from_params(params), keep_sides=True)
+    assert full.ok and full.holding, (full.status, full.holding)
+    monkeypatch.setattr(solve_module, "COUNT_LIMIT", BOUND)
+    given, _wanted = given_for(params)
+    heavy.clear()
+    read = solve_sketch(Sketch.from_params(params), keep_sides=True, given=given)
+    assert read.ok and read.uncounted and not heavy, (read.status, read.uncounted, heavy)
+    assert read.holding == full.holding, (read.holding, full.holding)
