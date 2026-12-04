@@ -876,6 +876,24 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** E14e.
 
+### M-R20. The gate's own modules judged at the base (route B)
+
+**ITEM M-R20:** When the gate judges an item at its base, the gate's modules it loads from the working tree run from the base copy while the item's tests of them run the item's code; `idle_input.py` joins M-R15's list; `verify_report.py` reads each pass's trace.
+
+**Behaviour.** (a) The modules: `tools/gate_reach.py`, `tools/gate_durations.py`, `tools/gate_counts.py`, `tools/static_checks.py`, `tools/idle_input.py`, and any later `tools/gate*.py` the gate loads from the working tree (`gate.py` and `gate_map.py` run from the copy already). When `tools/base_judge.py gate` runs, each acts as the base's version in its judging role (the full gate's reach record, durations, the count check's measure, static checks, the per-test hold; the quick's selection, the start wait and the count comparison already run from the copy), and a test that exercises one of them runs the working tree's version. `items.py pass` takes an item that changes one of these modules only on a gate record whose stamp shows each at the base (`judge.copy`), and refuses one whose gate ran the item's version; `tools/idle_input.py` is read by the full, screen and quick levels (`gate_reads`). `tools/memory_ceiling.py`, `tools/desktop_lock.py` and `tools/spikes/canvas_grab/trace_diag.py` are judged the same way and put on M-R15's list, or the S-entry names each one left off and why. The conftests below `tests/` (S268 (6)) are named in the report for the planner chat. How the two are kept apart is the builder's design, with an S-entry: no extra git worktree (invariant 6), the judged record still of the judged tree, nothing in the invariants or the hooks' refusals weakened (invariant 10). (b) `tools/idle_input.py` is added to M-R15's list. (c) `tools/verify_report.py`, given a report, reads each item the report says passed and fails the claim when its pass trace (`judged.pass_by`) names an `items.py` other than its base's. A passed item that has a `base`, whose diff since it changes `tools/items.py`, and whose entry has no `judged.pass_by`, fails as well where its base's `items.py` writes that trace (`9f018f2` on). M-R20's own diff leaves `gate_reach.py`, `gate_durations.py`, `gate_counts.py`, `static_checks.py` and `idle_input.py` untouched, so M-R15's tool judges it as it stands; `gate.py` and `gate_map.py` may change, since they run from the copy.
+
+**Source.** Decisions 549, 553 (a), 554 (a) and (b); PP51's hand-off note and S265 (5), S267 (7) and (8), S269 (1) and (3) in `docs/status/phase-2-5-decisions.md`; `tools/base_judge.py`'s module notes; `hamilton-log-2026-12-04.md` section 1, P1 to P5. Not a Fusion behaviour.
+
+**Tests.**
+- For a test item whose diff changes stubbed `gate_reach.py`, `gate_durations.py` and `idle_input.py`, the gate run by `base_judge.py` loads each base version's pytest plugin (shown by a marker only the base's hook writes) while the item's test of each module, in the same pytest run, runs the item's code; and the quick gate runs the base's `static_checks.py`. Seen failing before the change.
+- `items.py pass`, for a test item that changes `gate_reach.py` and one that changes `idle_input.py`, refuses on a plain gate record and passes on one `base_judge.py gate` stamped with the base's copies. Seen failing before the change (today the first is refused on both records and the second passes on both).
+- `verify_report.py`, given a fixture pass record whose `judged.pass_by` names a non-base `items.py`, fails that claim; given the base's, passes it; given a passed item that changed `tools/items.py` with no `judged.pass_by`, fails it. Seen failing with the read stubbed out.
+- `idle_input.py` is held by M-R15's list test. Seen failing with it left out.
+
+**Hands-on.** None.
+
+**Depends on.** M-R15.
+
 ### M-R16. The method's baselines (route B)
 
 **ITEM M-R16:** The figures the method changes are judged against are measured and kept: quick's cut line in `runs.jsonl`, the red runs' failing tests, `gate_reach.py 30`'s replay, the three long gaps' causes, per-agent tokens and wall time, and tokens and allowance per item.

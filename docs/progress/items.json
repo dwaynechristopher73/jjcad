@@ -5195,6 +5195,20 @@
    "passed": "2026-12-04"
   },
   {
+   "id": "M-R20",
+   "chunk": "phase-2-5",
+   "title": "The gate's own modules judged at the base",
+   "spec": "docs/specs/phase-2-5.md#m-r20",
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP52"
+   ],
+   "started": "2026-12-04",
+   "base": "9f018f2e1206792b05176654c6034c7d4bd023ac",
+   "blocked_by": null
+  },
+  {
    "id": "M-R16",
    "chunk": "phase-2-5",
    "title": "The method's baselines",
