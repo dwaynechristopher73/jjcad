@@ -5318,14 +5318,39 @@
    "chunk": "phase-2-5",
    "title": "The checkers' eval set",
    "spec": "docs/specs/phase-2-5.md#m-r18",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP53"
    ],
    "started": "2026-12-04",
    "base": "bd5d2a1a1952460ef7fb2f2aacf8105494563f0f",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d640ab9",
+    "ecb498a",
+    "d40b711"
+   ],
+   "gate": {
+    "tree": "d05a9114ae0d2af1b7236adaea10e594c4f66bc4",
+    "full": {
+     "count": 4976,
+     "seconds": 2044.19,
+     "head": "d40b711",
+     "date": "2026-12-04T17:47:18"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_9675fbb8-949): the reviewer FLAG, majors 1 to 3 fixed in d40b711; Mr. Hamilton FLAG, rows 4 to 8 fixed in d40b711; notes 10, 11, 12, 15, 16 and 17 taken in d40b711, 9 and 13 answered (S277); no blocker, so one round; the pilot (5 of 6, 26.2M tokens in) and pilot-1b (2 of 2) in docs/testing/checker-eval.md; the full baseline for the planner chat (S276 (4))",
+   "check": "item-check wf_9675fbb8-949",
+   "judged": {
+    "base": "bd5d2a1",
+    "changed": [
+     ".claude/skills/item-done/SKILL.md"
+    ],
+    "tree": "d05a9114ae0d",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-04"
   },
   {
    "id": "M-R19",

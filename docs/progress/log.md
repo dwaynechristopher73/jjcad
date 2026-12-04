@@ -2097,3 +2097,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 15:12 pass M-R17: b1f0bfe, bd5d2a1; full 4969 passed in 2034.61 s at bd5d2a1; reviewer: item-check round 1 (wf_ade8c8ae-7af): the reviewer FLAG, majors 1 and 2 fixed in bd5d2a1; Mr. Hamilton FLAG, rows 3, 4 and 5 fixed in bd5d2a1; notes 7, 8, 10 and 12 taken in bd5d2a1, 9 and 11 answered (S274 (3)), 13 and 14 in the report (S274, S275); no blocker, so one round
 - 2026-12-04 15:13 method M45 (session PP53, b1f0bfe): Before: a gate level logged only its start wait (waited, the idle-input check before its tests) in .gate/runs.jsonl; a per-test hold while .gate/dwayne-here was
 - 2026-12-04 15:13 start M-R18: started in session PP53
+- 2026-12-04 15:24 gate quick: passed, 130 passed in 102.12 s, 2.2 min (run 20261204-152438133006-37540)
+- 2026-12-04 15:42 gate quick: passed, 130 passed in 101.99 s, 2.2 min (run 20261204-154225310519-17776)
+- 2026-12-04 16:16 gate full: passed, 4975 passed in 2038.15 s, 34.3 min (run 20261204-161659808093-26736)
+- 2026-12-04 16:37 gate quick: passed, 62 passed in 48.29 s, 1.3 min (run 20261204-163744050706-24632)
+- 2026-12-04 17:12 gate full: passed, 4976 passed in 2059.4 s, 34.6 min (run 20261204-171234885235-34192)
+- 2026-12-04 17:47 gate full: passed, 4976 passed in 2044.19 s, 34.4 min (run 20261204-174718771779-34220)
+- 2026-12-04 17:47 pass M-R18: d640ab9, ecb498a, d40b711; full 4976 passed in 2044.19 s at d40b711; reviewer: item-check round 1 (wf_9675fbb8-949): the reviewer FLAG, majors 1 to 3 fixed in d40b711; Mr. Hamilton FLAG, rows 4 to 8 fixed in d40b711; notes 10, 11, 12, 15, 16 and 17 taken in d40b711, 9 and 13 answered (S277); no blocker, so one round; the pilot (5 of 6, 26.2M tokens in) and pilot-1b (2 of 2) in docs/testing/checker-eval.md; the full baseline for the planner chat (S276 (4))
+- 2026-12-04 17:47 method M46 (session PP53, d640ab9): Before: nothing showed whether a change to a checker (the reviewer's or Mr. Hamilton's agent file, what item-check tells or runs, the lenses' effort or model) s

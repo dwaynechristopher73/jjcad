@@ -16,7 +16,7 @@
 # The first figures are session PP22's hand-off's (fbf302b): its full gate's 3700 tests (headless 2918, ui 782, of
 # which the hosted run 985 deselects 18), 18 test goldens and 712 hands-on goldens.
 
-unit 4062
+unit 4069
 golden 17
 regen 9
 ui 881
