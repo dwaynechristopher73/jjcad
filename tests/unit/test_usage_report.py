@@ -224,3 +224,41 @@ def test_a_workflow_runs_agents_each_give_their_tokens_and_wall_time(capsys, tmp
     rows = {line.split(":", 1)[0]: line for line in out.splitlines() if line.startswith(("reviewer I1", "verify hamilton 0"))}
     assert "2 requests" in rows["reviewer I1"] and "tokens in 330" in rows["reviewer I1"] and "output 12" in rows["reviewer I1"], out
     assert "wall 150 s" in rows["reviewer I1"] and "wall 0 s" in rows["verify hamilton 0"], out
+
+
+def test_a_blocked_item_and_the_item_after_it_each_keep_their_own_requests(capsys, tmp_path):
+    """Item M-R16 (f), item-check rows 2 and 8: only one item runs at a time, so a window ends at its item's block line and
+    at the session's next start of another item; a blocked item taken up again has a second window, both counted as its."""
+    folder = tmp_path / "root" / "C--x-Documents-jjcad"
+    sid = "0f0f0f0f-0000-4000-8000-000000000003"
+    folder.mkdir(parents=True)
+    (folder / f"{sid}.jsonl").write_text(
+        "\n".join(
+            [
+                _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ2."),
+                _asked("2026-12-04T13:05:00Z", "a1", 100, 1),  # A, before its block
+                _asked("2026-12-04T13:20:00Z", "b1", 200, 2),  # B
+                _asked("2026-12-04T13:30:00Z", "b2", 300, 4),  # B
+                _asked("2026-12-04T13:50:00Z", "a2", 400, 8),  # A, taken up again
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    log = tmp_path / "log.md"
+    log.write_text(
+        f"- {_local('2026-12-04T13:00:00Z')} start A: started in session QQ2\n"
+        f"- {_local('2026-12-04T13:10:00Z')} block A: a product question\n"
+        f"- {_local('2026-12-04T13:11:00Z')} start B: started in session QQ2\n"
+        f"- {_local('2026-12-04T13:40:00Z')} pass B: c2; full 3 passed\n"
+        f"- {_local('2026-12-04T13:41:00Z')} start A: started in session QQ2\n"
+        f"- {_local('2026-12-04T14:00:00Z')} pass A: c1; full 3 passed\n",
+        encoding="utf-8",
+    )
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--session", "QQ2", "--by-item", "--log", str(log)], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    lines = {line.split(":", 1)[0]: line for line in out.splitlines() if line.startswith(("A:", "B:", "outside"))}
+    assert set(lines) == {"A", "B"}, out
+    assert "2 requests" in lines["A"] and "output 9" in lines["A"], lines["A"]
+    assert "2 requests" in lines["B"] and "output 6" in lines["B"], lines["B"]

@@ -223,7 +223,7 @@ def table_row(session: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------- by item and by agent (item M-R16)
-_LOG_LINE = re.compile(r"^- (?P<at>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (?P<what>start|pass) (?P<item>[A-Za-z0-9-]+):(?P<rest>.*)$")
+_LOG_LINE = re.compile(r"^- (?P<at>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (?P<what>start|pass|block) (?P<item>[A-Za-z0-9-]+):(?P<rest>.*)$")
 
 
 def _utc(text: str) -> datetime | None:
@@ -236,20 +236,27 @@ def _utc(text: str) -> datetime | None:
 
 
 def item_windows(log_text: str, name: str) -> list[tuple[str, datetime, datetime | None]]:
-    """Each item the session ``name`` started, from its ``start`` line to the next ``pass`` line of that item (None while
-    it has none), as ``docs/progress/log.md`` gives them."""
+    """Each window of an item the session ``name`` started, as ``docs/progress/log.md`` gives them: from its ``start`` line
+    to its item's next ``pass`` or ``block`` line, or to the session's next ``start`` (one item runs at a time, so a start
+    ends any window still open: item-check rows 2 and 8); None while open. An item blocked and taken up again has two."""
     windows: list[tuple[str, datetime, datetime | None]] = []
+
+    def close(at: datetime, item: str | None = None) -> None:
+        for n in range(len(windows) - 1, -1, -1):
+            who, start, end = windows[n]
+            if end is None and start <= at and (item is None or who == item):
+                windows[n] = (who, start, at)
+
     for line in log_text.splitlines():
         match = _LOG_LINE.match(line.strip())
         at = _utc(match["at"]) if match else None
         if match is None or at is None:
             continue
         if match["what"] == "start" and re.search(rf"\bsession {re.escape(name)}\b", match["rest"]):
+            close(at)
             windows.append((match["item"], at, None))
-        elif match["what"] == "pass":
-            for n, (item, start, end) in enumerate(windows):
-                if item == match["item"] and end is None and start <= at:
-                    windows[n] = (item, start, at)
+        elif match["what"] in ("pass", "block"):
+            close(at, match["item"])
     return windows
 
 
@@ -271,12 +278,16 @@ def split_by_items(requests: list[dict], windows: list[tuple[str, datetime, date
 
 
 def item_lines(session: dict, windows: list[tuple[str, datetime, datetime | None]]) -> list[str]:
-    spans = {item: (start, end) for item, start, end in windows}
+    spans: dict[str, list[tuple[datetime, datetime | None]]] = {}
+    for item, start, end in windows:
+        spans.setdefault(item, []).append((start, end))
     lines = []
     for key, row in split_by_items(session["requests"], windows).items():
         plural = "" if row["requests"] == 1 else "s"
-        start, end = spans.get(key, (None, None))
-        when = f" ({start:%Y-%m-%d %H:%M}Z to {f'{end:%H:%M}Z' if end else 'the session end'})" if start else ""
+        own = spans.get(key, [])
+        start, end = (own[0][0], own[-1][1]) if own else (None, None)
+        count = f"{len(own)} windows, " if len(own) > 1 else ""
+        when = f" ({count}{start:%Y-%m-%d %H:%M}Z to {f'{end:%H:%M}Z' if end else 'the session end'})" if start else ""
         lines.append(
             f"{key}:{when} {row['requests']} request{plural} ({row['own']} the session's, {row['sub']} its subagents'), tokens in {row['in']}, "
             f"cached re-reads {row['reread']}, output {row['output']}"

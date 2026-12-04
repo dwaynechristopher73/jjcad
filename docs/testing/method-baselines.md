@@ -30,34 +30,38 @@ From `.gate/runs.jsonl` lines 1359 (2026-11-26 16:04, PP37's setup) to 1508 (12-
 red runs (10 quick, 2 full), every one a test failure, each run's failure count matching its note and its
 `.gate/trace/<start>.log`. The failing tests' ids are from each run's printed log (`.gate/` unless named). Classes:
 **i**, the test's file was changed when the run happened (in the diff from the base the log prints after "changed
-file(s) since" to the working tree); **ii**, the same test was red in this PC's earlier gate run within 3 days; **iii**,
-neither. A full run prints no changed-file list: its diff is the commits around it (`1b8eae9a..0dc9ef8b` for 1395,
+file(s) since" to the working tree); **ii**, the same test (its node id, not another test of its file) was red in this PC's earlier gate run within 3
+days; **iii**, neither. A full run prints no changed-file list: its diff is the commits around it (`1b8eae9a..0dc9ef8b` for 1395,
 `e0b46b05..4cbf66cf` for 1414). Hosted Actions runs are not read.
 
 | `runs.jsonl` line | End | Level | Session | Failing tests | Class | Ids from |
 |---|---|---|---|---|---|---|
 | 1361 | 11-26 17:17 | quick | PP37 | flip_guard::arc_swept_past_half_turn; model_parameter_units::sweep_angle_expression | iii, iii | `pp37-quick-1.log`:120-121 |
-| 1366 | 11-26 20:39 | quick | PP37 | flip_guard::signature_on_8000_import | ii (red in 1361) | `pp37-quick-6.log`:159 |
+| 1366 | 11-26 20:39 | quick | PP37 | flip_guard::signature_on_8000_import | iii (1361's two failures are other tests) | `pp37-quick-6.log`:159 |
 | 1374 | 11-27 08:21 | quick | PP38 | mirror::mirrored_line_circle_arc; offset::tangent_chain; errors::raise_sites_counted | iii x3 | `pp38-e14-c1-gate.log`:167-169 |
 | 1386 | 11-27 20:03 | quick (the 1024x728 rerun) | PP39 | ui/sketch/count_freedoms::refusals_fix_and_tools_prompt | i | `trace/20261127-200309.log`:1 (the session's log was rewritten by run 1387) |
 | 1395 | 11-28 08:11 | full | PP40 | test_ui_durations::nine_tenths | iii | `pp40-e14-full.log`:422 |
 | 1402 | 11-28 12:59 | quick | PP41 | dimension_tool x2; command_records x2 | iii x4 | `pp41-quick-1.log`:235-238 |
 | 1414 | 11-28 18:56 | full | PP42 | state_writer, dimension_display, api_1_11 x2, sample (each '1.40.0' == '1.39.0'); command_records x2 | iii x5; ii x2 (red in 1402) | `gate-full-final.log`:526-532 in session `6e6c0178`'s scratchpad |
 | 1432 | 11-29 11:53 | quick | PP44 | save_holds_everything::every_field | iii | `gate-quick-e14b-1.log`:158 in session `20e37242`'s scratchpad |
-| 1434 | 11-29 12:51 | quick | PP44 | offset::collapses[C1-C2-3.0], [A1-A2-5.0]; errors::raise_sites_counted | ii x3 (red in 1374) | `gate-quick-e14b-2.log`:211-213, the same scratchpad |
+| 1434 | 11-29 12:51 | quick | PP44 | offset::collapses[C1-C2-3.0], [A1-A2-5.0]; errors::raise_sites_counted | iii x2 (1374's offset failure is another test); ii (raise_sites, red in 1374) | `gate-quick-e14b-2.log`:211-213, the same scratchpad |
 | 1481 | 12-01 06:47 | quick | PP47 | ui chunk2_commands::missing_selection; chunk3_parameters x2; chunk3_value_box::keyboard; chunk4_text::height | iii x5 | `pp47-e14d-quick-5.log`:384-388 |
 | 1498 | 12-02 05:37 | quick | PP49 | flip_guard::stepped_edit_beside_8000 (a timing test) | iii | `pp49-e14c-quick-4.log`:144 |
 | 1499 | 12-02 06:12 | quick | PP49 | the same test | i and ii (red in 1498) | `pp49-e14c-quick-5.log`:150 |
 
-**30 failing tests in 12 runs; 8 of 30 (27 percent) failed in a changed or recently red test** (class i 2, class ii 7,
-one test both); 22 in neither. In 4 of the 12 runs every failure was i or ii (1366, 1386, 1434, 1499), and 2 of 7 in
-1414. Read the looser way, a test file the commits just after the run changed counting as changed (so the fix of the
-failure counts), 15 of 30 (50 percent) and 7 of 12 runs: rows 1414 (the commits change only the "1.39.0" asserts),
+**30 failing tests in 12 runs; 5 of 30 (17 percent) failed in a changed or recently red test** (class i 2, class ii 4,
+one test both); 25 in neither. In 2 of the 12 runs every failure was i or ii (1386, 1499), 2 of 7 in 1414 and 1 of 3 in
+1434. Read the looser way, a test file the commits just after the run changed counting as changed (so the fix of the
+failure counts), 12 of 30 (40 percent) and 5 of 12 runs: rows 1414 (the commits change only the "1.39.0" asserts),
 1432 (the fix taught the test a new kind) and 1498 (the trace's wording is the base's) move to i. "Recently" is 3 days
 here: Franklin A's U1 says "red in the last runs" and gives no span (`method-a-gating.md` section 11). Note: run 1481's
 five failures are each traced "the test's window NOT active; ... foreground window 'Claude'"
 (`.gate/trace/20261201-062431.log`:42-544), a focus failure rather than a code one; the same four files failed together
-in screen run 1290 (11-23 21:05).
+in screen run 1290 (11-23 21:05). Correction (item-check round 1, Mr. Hamilton's FAIL, row 1): the first count read
+class ii by test file and gave 8 of 30 (27 percent), 4 of 12 runs, and 15 of 30 (50 percent) the looser way; rows 1366
+and 1434's offset tests failed where only another test of the same file had, which the session read in each cited log
+line itself (`.gate/pp37-quick-1.log`:120-121 against `-6.log`:159; `.gate/pp38-e14-c1-gate.log`:168 against
+`gate-quick-e14b-2.log`:211-212). Rows 1414's `command_records`, 1434's `raise_sites` and 1499 hold.
 
 ## (c) `python tools/gate_reach.py 30`, P4's before
 
@@ -99,7 +103,21 @@ understates the live quick gate's width (Franklin C section 9).
 | 9ac3f94f | 2 | 230 files, 25.4 min | 169 files, 22.6 min |
 | 534638d5 | 1 | 200 files, 21.5 min | 19 files, 3.3 min |
 
-Mean of 30: **25.8 min by the import map, 21.7 min by the cut.**
+Mean of 30: **25.8 min by the import map, 21.7 min by the cut.** The reach record the replay read was the one
+`.gate/reach.json` held at 10:28 on 2026-12-04, written by the full gate of M-R20 at its base on `df54820`'s tree that
+ended at 10:24 (`runs.jsonl`); it has since been rewritten (M-R16's full gate, head `57ecff5`), and no copy was kept.
+
+**The live gate's real reach** (item-check round 1, row 5): the cut lines PP37 to PP49's quick gates printed, read from
+`.gate/pp3[7-9]*.log` and `.gate/pp4*.log` (56 logs, one cut line each): **49 of 56 cut nothing (N equal to M); 7 cut
+something** (`pp39-e14-c3-quick` 263 to 153, `pp40-e14-c2-quick` 266 to 222, `pp40-e14-c3-quick` 266 to 223,
+`pp40-e14-r3-quick` 225 to 139, `pp41-quick-3` 194 to 93, `pp47-e14d-quick-2` and `-3` 227 to 28); mean **18.4 min by the
+import map, 17.6 by the cut**. The replay's per-commit cut (16 percent) is wider than the live gate made: the live
+gate's change is everything since the record's commit, not one commit's diff. **Rows where the cut is wider than the
+import map** (row 6): `d4e5b0a0` 200 to 304, `85e0c86b` 273 to 321, `31079a82` 273 to 274, `4cbf66cf` 246 to 247; the
+extra files come from the record's per-function lists (`gate_reach.py`'s `narrowed` adds them for a change it cannot
+place), so the record saw tests running the changed module that the import map does not reach (`d4e5b0a0` changed only
+`jjcad/plugins/sketch/judging.py`, loaded through plugin discovery). For the planner chat with P4: a quick on the import
+map's list alone (no record, or the record not behind HEAD) drops those tests; a possible hole, not a saving.
 
 ## (d) The three long gaps' causes
 
@@ -112,6 +130,11 @@ transcripts' own), `.gate/runs.jsonl` and the gate logs; ET is UTC-5.
 | PP47 | 2026-12-01 01:05:21Z (11-30 20:05 ET) to 08:21:48Z (12-01 03:21 ET) | 7 h 16 min 26 s | transcript `475c1d9e`, line 2200 Dwayne's "pause" during a background quick gate (started at line 2175); line 2207 wrote `.gate/dwayne-here`; line 2225 "ok start back up"; line 2232 removed it | **Dwayne's pause**, the quick gate's per-test hold (`tools.idle_input`'s `pytest_runtest_setup`) holding one test while `.gate/dwayne-here` stood: `.gate/pp47-e14d-quick.log` "26493.10s setup ...test_an_offset_distances_new_value_reaches_its_solve_as_a_changing_value[within the bound]"; `runs.jsonl` run `20261201-033052078085-31820`: 465.4 minutes, `waited` 0.0 (the hold is not counted as waiting: item M-R17's subject) |
 | PP49 | 2026-12-02 00:24:42Z (12-01 19:24 ET) to 08:41:59Z (12-02 03:41 ET) | 8 h 17 min 17 s | transcript `cffd95fd`, line 1060 Dwayne's "pause" (19:17 ET) during a quick gate; its result came at line 1073 (3975 passed in 1649.76 s); line 1089 "Still paused"; line 1099 Dwayne's "start again"; commit `7b7296c` at 08:42:19Z | **Dwayne's pause**, the session idle as told, nothing running; `runs.jsonl` run `20261201-192437333400-35680` ends 19:24 ET, the next 12-02 04:24 ET |
 
+**For the planner chat** (item-check round 1, row 9): of the three gaps' 25.3 h, 15.6 h were pauses Dwayne asked for
+(PP47 and PP49) and 9.8 h is PP45's, which decision 539 already cures; on these three, a line telling Dwayne of a long
+hold or wait (M-R17, P5) would have saved about 0 h, its value the logging alone, against P5's claim of "up to 25 h per
+13 sessions" and M-R17's SPEC reading its gain as "PP47's kind, 7.3 h".
+
 Not readable: decision 539's "about five minutes" expected of PP45's run is not in the transcript's lines near the
 launch. After each gap the first entry is Dwayne's message, with no summary of the context between.
 
@@ -123,13 +146,27 @@ output and wall time (its first request to its last). Held by
 `tests/unit/test_usage_report.py::test_a_workflow_runs_agents_each_give_their_tokens_and_wall_time`. Recorded per item
 from M-R20 on (P7's data; N1's wall time beside the tokens):
 
-| Item | Run | Agent | Requests | Tokens in | Cached re-reads | Output | Wall |
-|---|---|---|---|---|---|---|---|
-| M-R20 | `wf_b6e21dd3-8b6` | hamilton, Opus 5.5 at xhigh | 85 | 13,691,463 | 13,453,047 | 92,876 | 964 s |
-| M-R20 | `wf_b6e21dd3-8b6` | reviewer, Opus 5.5 at xhigh | 60 | 9,348,813 | 9,108,755 | 69,571 | 657 s |
-| M-R20 | `wf_b6e21dd3-8b6` | verify hamilton 0 | 11 | 385,258 | 351,560 | 4,060 | 50 s |
-| M-R20 | `wf_b6e21dd3-8b6` | verify reviewer 0 | 14 | 467,361 | 427,156 | 4,029 | 40 s |
-| M-R20 | `wf_b6e21dd3-8b6` | verify reviewer 1 | 15 | 614,936 | 565,457 | 5,150 | 62 s |
+| Item | Run | Agent | Verdict | Requests | Tokens in | Cached re-reads | Output | Wall |
+|---|---|---|---|---|---|---|---|---|
+| M-R20 | `wf_b6e21dd3-8b6` | hamilton, Opus 5.5 at xhigh | FLAG | 85 | 13,691,463 | 13,453,047 | 92,876 | 964 s |
+| M-R20 | `wf_b6e21dd3-8b6` | reviewer, Opus 5.5 at xhigh | FLAG | 60 | 9,348,813 | 9,108,755 | 69,571 | 657 s |
+| M-R20 | `wf_b6e21dd3-8b6` | verify hamilton 0, Opus 5.5 at xhigh | stands | 11 | 385,258 | 351,560 | 4,060 | 50 s |
+| M-R20 | `wf_b6e21dd3-8b6` | verify reviewer 0, Opus 5.5 at xhigh | stands | 14 | 467,361 | 427,156 | 4,029 | 40 s |
+| M-R20 | `wf_b6e21dd3-8b6` | verify reviewer 1, Opus 5.5 at xhigh | stands | 15 | 614,936 | 565,457 | 5,150 | 62 s |
+| M-R16 | `wf_b2b0e167-009` | hamilton, Opus 5.5 at xhigh | FAIL | 69 | 8,766,164 | 8,542,640 | 61,709 | 595 s |
+| M-R16 | `wf_b2b0e167-009` | reviewer, Opus 5.5 at xhigh | FLAG | 82 | 11,696,003 | 11,482,155 | 58,704 | 602 s |
+| M-R16 | `wf_b2b0e167-009` | verify hamilton 0, Opus 5.5 at xhigh | stands | 25 | 952,067 | 905,231 | 9,273 | 92 s |
+| M-R16 | `wf_b2b0e167-009` | verify reviewer 0, Opus 5.5 at xhigh | stands | 16 | 543,253 | 508,278 | 4,367 | 45 s |
+| M-R16 | `wf_b2b0e167-009` | verify reviewer 1, Opus 5.5 at xhigh | stands | 12 | 582,316 | 529,877 | 4,481 | 64 s |
+
+**Two counts of the same run** (item-check round 1, row 4): `tools/item_check.py record`, whose figure the routine puts
+in each report ("`record`'s tokens"), adds the usage of every transcript line, and a request is written in several
+lines: for M-R20's run it says 48,682,150 tokens in, where the per-request count above says 24,507,831 (verify hamilton
+0's transcript has 22 assistant lines for its 11 requests). The per-request count is the right one; earlier reports'
+swarm figures are about twice it. `item_check.py` is a checker file: its count is for the planner chat to have fixed by
+M-R15's route. **Who records these from now on** (row 10): no item-routine step does yet (`.claude/skills/item-done/SKILL.md`
+is a checker file); the planner chat places the step (a line in the routine or the prompt); until then each session adds
+its items' rows here.
 
 The workflow's own run took 1,032 s for its five agents (the harness's notification, `duration_ms` 1032208).
 
@@ -172,8 +209,8 @@ decision or method commit between setup and the item.
 | PP49 | E14c | 13 | not given (56 after item-check round 1, 68 at the hand-off) | not readable | r49:7 |
 | PP50 | E14e | 13 | 72 | 59 | r50:7 |
 
-**Spans under 23 points: none of an item built whole in one session with both readings.** Under 23: E14b's PP46 part
-(18), M-R13 (20 at most) and M-R14 (8 at most), the last two upper bounds with no start reading. Five whole items in one
+**Spans under 23 points: 3 of the spans read** (E14b's PP46 part, 18; M-R13, 20 at most; M-R14, 8 at most, the last two
+upper bounds with no start reading); **none of an item built whole in one session with both readings.** Five whole items in one
 session have both readings: M-R12 27, E13 70, E22 41, E26 31, E14e 59.
 
 ## (g) M1's own half: `get_usage` as returned, at setup and at each item's start

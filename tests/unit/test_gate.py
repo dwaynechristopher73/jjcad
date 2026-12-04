@@ -478,14 +478,33 @@ def test_a_quicks_runs_jsonl_entry_holds_its_reach_notes(repo):
         "head": first,
         "files": ["tests/unit/test_shapes.py", "tests/unit/test_names.py"],
         "seconds": {"tests/unit/test_shapes.py": 90.0, "tests/unit/test_names.py": 30.0},
-        "functions": {"jjcad/core/shapes.py::area": ["tests/unit/test_shapes.py"]},
+        "functions": {"jjcad/core/shapes.py::area": ["tests/unit/test_shapes.py"], "jjcad/core/names.py::name": ["tests/unit/test_names.py"]},
     }
     (repo / ".gate" / "reach.json").write_text(json.dumps(record), encoding="utf-8")
+    # item-check rows 7 and 12: the import map reaches both test files (both modules changed); the record shows only
+    # test_shapes running what changed (names.py's edit is a comment), so the cut drops one: N and M differ
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 2\n")
+    edit(repo, "jjcad/core/names.py", "def name():\n    return 'x'  # a comment\n")
     assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), desktop=NO_DESKTOP) == 0
     entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
     cut, line = entry["reach"]["cut"], entry["reach"]["notes"][0]
-    assert cut["from"] == 1 and cut["of_minutes"] == 1.5 and isinstance(cut["to"], int) and isinstance(cut["minutes"], float), entry
+    assert cut == {"from": 2, "to": 1, "minutes": 1.5, "of_minutes": 2.0}, entry
     assert line == (
         f"quick: the reach record of {first[:7]} cuts the import map's {cut['from']} test file(s) to {cut['to']} "
         f"(about {cut['minutes']:.1f} of {cut['of_minutes']:.1f} min)"
     ), entry
+
+
+def test_a_quick_that_runs_the_full_level_keeps_its_reach_in_the_full_line_and_no_later_level_carries_it(repo, monkeypatch):
+    """Item M-R16 (a), item-check rows 3 and 7: a change that reaches the whole suite through the real selection runs the
+    full level, whose runs.jsonl line (asked quick) keeps the quick's reach with `whole_suite`; a level run after it in the
+    same process keeps none."""
+    edit(repo, "tests/conftest.py", "# reaches the whole suite\n")
+    monkeypatch.setattr(gate, "ASKED", ["quick"])  # as main() sets it for `gate.py quick`
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), desktop=NO_DESKTOP) == 0
+    entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert (entry["level"], entry["asked"]) == ("full", "quick") and entry["reach"]["whole_suite"] is True, entry
+    assert entry["reach"]["notes"] and entry["reach"]["notes"][0].startswith("quick: no reach record yet"), entry
+    assert gate.screen(repo, runner=FakeRunner(), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert entry["level"] == "screen" and "reach" not in entry, entry
