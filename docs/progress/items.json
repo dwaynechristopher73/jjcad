@@ -5278,8 +5278,14 @@
    "chunk": "phase-2-5",
    "title": "Waits logged and told",
    "spec": "docs/specs/phase-2-5.md#m-r17",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP53"
+   ],
+   "started": "2026-12-04",
+   "base": "7e0e3198ba32c5ae1925045af5380e6a3ff28fb2",
+   "blocked_by": null
   },
   {
    "id": "M-R18",

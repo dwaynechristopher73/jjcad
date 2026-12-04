@@ -2085,3 +2085,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 12:04 gate full: passed, 4961 passed in 2023.77 s, 34.0 min (run 20261204-120441634887-35852)
 - 2026-12-04 12:04 pass M-R16: 57ecff5, f6b9adb; full 4961 passed in 2023.77 s at f6b9adb; reviewer: item-check one round (wf_b2b0e167-009): Mr. Hamilton FAIL (row 1, the red runs read by test file), fixed at its root in f6b9adb and recorded fixed; the reviewer FLAG, its three majors fixed in f6b9adb (rows 2 and 3) or answered and named (row 4); Hamilton's FLAGs taken or named for the planner chat (S273); no blocker
 - 2026-12-04 12:05 method M44 (session PP52, 57ecff5): Before: a quick gate's reach notes (gate_reach.py's cut line and fallback lines) were printed and not kept, so P4 had no baseline of the quick's real reach (Fra
+- 2026-12-04 12:42 gate full: passed, 4961 passed in 2028.31 s, 34.1 min (run 20261204-124203149763-34560)
+- 2026-12-04 13:26 gate quick: passed, 13 passed in 14.28 s, 0.3 min (run 20261204-132609660206-30996)
+- 2026-12-04 13:26 start M-R17: started in session PP53

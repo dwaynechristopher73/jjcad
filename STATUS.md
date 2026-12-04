@@ -867,7 +867,7 @@ Build session PP52 (`get_session` on `self` read `claude-opus-5-5` at effort xhi
 | M-R20: item-check round 1's fixes (S271); the pass | `df54820` | quick: 509 passed in 263.94 s; full under the hook from a stand-in copy: 4956 passed in 2024.68 s; full through the runner: 4956 passed in 2020.83 s | 1226 (47352057120), attempt 1, green, 4075 passed in 958.97 s, ui skipped |
 | M-R16: the baselines (S272); M-R20's pass files; M43 | `57ecff5` | quick: 427 passed in 208.18 s; full through the runner: 4959 passed in 2024.36 s | 1227 (47366985228), attempt 1, green, 4078 passed in 1040.45 s, ui skipped |
 | M-R16: item-check round 1's fixes (S273); the pass | `f6b9adb` | quick: 58 passed in 39.09 s; full through the runner: 4961 passed in 2023.77 s | 1228 (47376744989), attempt 1, green, 4080 passed in 1113.89 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `7e0e319` | full on its tree before the commit (`.gate/records`, tree `329d395`): 4961 passed in 2028.31 s; quick on the closing tree: 13 passed in 14.28 s (session PP53's setup) | 1229 (47389858217), attempt 1, green, 4943 passed (headless 4080 in 931.99 s, ui 863: shard 1 286 in 921.01 s, shard 2 289 in 659.1 s, shard 3 288 in 878.17 s), read by session PP53 with `python tools/run_count.py 47389858217` |
 
 ## Next step
 
