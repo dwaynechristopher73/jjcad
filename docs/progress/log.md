@@ -2079,3 +2079,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 10:24 pass M-R20: 3a9d5a9, df54820; full 4956 passed in 2020.83 s at df54820; reviewer: item-check one round (wf_b6e21dd3-8b6, recorded by 9f018f2's item_check.py): the reviewer FLAG, its two majors fixed in df54820 (rows 1 and 2); Mr. Hamilton FLAG, its FLAGs fixed in df54820 (rows 3 and 4), taken (row 5: the whole suite under the hook, 4956 passed) or named for the planner chat (row 6); no FAIL, no blocker (S271)
 - 2026-12-04 10:25 start M-R16: started in session PP52
 - 2026-12-04 10:33 method M43 (session PP52, 3a9d5a9): Before: a gate run at an item's base (tools/base_judge.py gate, item M-R15) loaded gate_reach.py, gate_durations.py, gate_counts.py (the count check's collectio
+- 2026-12-04 10:37 gate quick: passed, 427 passed in 208.18 s, 3.9 min (run 20261204-103750910893-26952)
+- 2026-12-04 11:12 gate full: passed, 4959 passed in 2024.36 s, 34.0 min (run 20261204-111213545622-40760)
+- 2026-12-04 11:30 gate quick: passed, 58 passed in 39.09 s, 1.1 min (run 20261204-113025988367-7416)
+- 2026-12-04 12:04 gate full: passed, 4961 passed in 2023.77 s, 34.0 min (run 20261204-120441634887-35852)
+- 2026-12-04 12:04 pass M-R16: 57ecff5, f6b9adb; full 4961 passed in 2023.77 s at f6b9adb; reviewer: item-check one round (wf_b2b0e167-009): Mr. Hamilton FAIL (row 1, the red runs read by test file), fixed at its root in f6b9adb and recorded fixed; the reviewer FLAG, its three majors fixed in f6b9adb (rows 2 and 3) or answered and named (row 4); Hamilton's FLAGs taken or named for the planner chat (S273); no blocker
+- 2026-12-04 12:05 method M44 (session PP52, 57ecff5): Before: a quick gate's reach notes (gate_reach.py's cut line and fallback lines) were printed and not kept, so P4 had no baseline of the quick's real reach (Fra

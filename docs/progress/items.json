@@ -5240,14 +5240,38 @@
    "chunk": "phase-2-5",
    "title": "The method's baselines",
    "spec": "docs/specs/phase-2-5.md#m-r16",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP52"
    ],
    "started": "2026-12-04",
    "base": "df5482015a40500ad34acc2288d8337d2f49c96a",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "57ecff5",
+    "f6b9adb"
+   ],
+   "gate": {
+    "tree": "ced60302f4f3a0587433db5a35c0bcc82f49c11e",
+    "full": {
+     "count": 4961,
+     "seconds": 2023.77,
+     "head": "f6b9adb",
+     "date": "2026-12-04T12:04:41"
+    }
+   },
+   "reviewer": "item-check one round (wf_b2b0e167-009): Mr. Hamilton FAIL (row 1, the red runs read by test file), fixed at its root in f6b9adb and recorded fixed; the reviewer FLAG, its three majors fixed in f6b9adb (rows 2 and 3) or answered and named (row 4); Hamilton's FLAGs taken or named for the planner chat (S273); no blocker",
+   "check": "item-check wf_b2b0e167-009",
+   "judged": {
+    "base": "df54820",
+    "changed": [
+     "tools/gate.py"
+    ],
+    "tree": "ced60302f4f3",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-04"
   },
   {
    "id": "M-R17",

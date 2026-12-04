@@ -181,10 +181,10 @@ split by each item's window, `python tools/usage_report.py --session <id> --by-i
 | Item | At its start | At its pass | Its window's requests (`--by-item`) | Its item-check's agents (`--workflow`) |
 |---|---|---|---|---|
 | M-R20 | 142,132 tokens, 14 percent (the setup reading); weekly 2 percent, Fable 0 | 539,707 tokens, 54 percent; weekly 4 percent, Fable 2 | 126 requests (the session's alone; no subagent in the window but the workflow's), tokens in 51,904,628, cached re-reads 51,577,802, output 186,447; 2026-12-04 12:43Z to 15:24Z | 185 requests over five agents, tokens in 24,507,831, output 175,686 (section (e)) |
-| M-R16 | 539,707 tokens, 54 percent; weekly 4 percent, Fable 2 | read at its pass, in session PP52's hand-off report | from 15:25Z, read at the hand-off | its item-check's run, read at the hand-off |
+| M-R16 | 539,707 tokens, 54 percent; weekly 4 percent, Fable 2 | 708,983 tokens, 71 percent; weekly 6 percent, Fable 4 | 180 requests (74 the session's, 106 its four measuring subagents'), tokens in 58,666,334, cached re-reads 57,968,749, output 164,521; 15:25Z to 17:04Z | 204 requests over five agents, tokens in 22,539,803, output 138,534 (section (e)) |
 
-The session's own requests outside every item's window (setup and the first docs commit) were 25, tokens in 5,270,817,
-output 12,585, read during M-R16 (`python tools/usage_report.py --session fb8d97a5 --by-item --name PP52`); the
+The session's own requests outside every item's window (setup, the first docs commit and the hand-off so far) were 28,
+tokens in 7,395,759, output 14,182, read at M-R16's pass (25, 5,270,817 and 12,585 during M-R16) (`python tools/usage_report.py --session fb8d97a5 --by-item --name PP52`); the
 session's whole line: Opus 5.5 at xhigh 171 requests, peak context 604,220 tokens, cached re-reads 68,619,493, output
 230,101, its four subagents 104 requests at that reading.
 
@@ -225,3 +225,5 @@ by `/autocompact 1M` at the session's start, decision 554 (g); `autoCompactEnabl
 | before M-R20's round 1 fixes | 1000000 | 97 | 49 | 490874 | 3 % | 1 % |
 | after M-R20's second full gate | 1000000 | 97 | 53 | 534641 | 3 % | 2 % |
 | M-R20 passed; M-R16's start | 1000000 | 97 | 54 | 539707 | 4 % | 2 % |
+| before M-R16's full gate | 1000000 | 97 | 64 | 636194 | 4 % | 2 % |
+| M-R16 passed; the hand-off's start | 1000000 | 97 | 71 | 708983 | 6 % | 4 % |
