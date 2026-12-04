@@ -2088,3 +2088,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 12:42 gate full: passed, 4961 passed in 2028.31 s, 34.1 min (run 20261204-124203149763-34560)
 - 2026-12-04 13:26 gate quick: passed, 13 passed in 14.28 s, 0.3 min (run 20261204-132609660206-30996)
 - 2026-12-04 13:26 start M-R17: started in session PP53
+- 2026-12-04 13:26 gate quick: passed, 13 passed in 14.0 s, 0.3 min (run 20261204-132656929728-27548)
+- 2026-12-04 13:37 gate quick: passed, 431 passed in 212.34 s, 4.0 min (run 20261204-133749806469-10860)
+- 2026-12-04 13:43 gate quick: passed, 431 passed in 218.87 s, 4.1 min (run 20261204-134302624413-26424)
+- 2026-12-04 14:17 gate full: passed, 4965 passed in 2035.48 s, 34.3 min (run 20261204-141746526202-39044)
+- 2026-12-04 14:37 gate quick: passed, 435 passed in 215.29 s, 4.1 min (run 20261204-143759596133-34136)
+- 2026-12-04 15:12 gate full: passed, 4969 passed in 2034.61 s, 34.2 min (run 20261204-151237549487-31444)
+- 2026-12-04 15:12 pass M-R17: b1f0bfe, bd5d2a1; full 4969 passed in 2034.61 s at bd5d2a1; reviewer: item-check round 1 (wf_ade8c8ae-7af): the reviewer FLAG, majors 1 and 2 fixed in bd5d2a1; Mr. Hamilton FLAG, rows 3, 4 and 5 fixed in bd5d2a1; notes 7, 8, 10 and 12 taken in bd5d2a1, 9 and 11 answered (S274 (3)), 13 and 14 in the report (S274, S275); no blocker, so one round
+- 2026-12-04 15:13 method M45 (session PP53, b1f0bfe): Before: a gate level logged only its start wait (waited, the idle-input check before its tests) in .gate/runs.jsonl; a per-test hold while .gate/dwayne-here was
+- 2026-12-04 15:13 start M-R18: started in session PP53

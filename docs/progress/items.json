@@ -5278,22 +5278,54 @@
    "chunk": "phase-2-5",
    "title": "Waits logged and told",
    "spec": "docs/specs/phase-2-5.md#m-r17",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP53"
    ],
    "started": "2026-12-04",
    "base": "7e0e3198ba32c5ae1925045af5380e6a3ff28fb2",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "b1f0bfe",
+    "bd5d2a1"
+   ],
+   "gate": {
+    "tree": "f4f0b2d7a349cf641dd69d3491be090f567be88a",
+    "full": {
+     "count": 4969,
+     "seconds": 2034.61,
+     "head": "bd5d2a1",
+     "date": "2026-12-04T15:12:37"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_ade8c8ae-7af): the reviewer FLAG, majors 1 and 2 fixed in bd5d2a1; Mr. Hamilton FLAG, rows 3, 4 and 5 fixed in bd5d2a1; notes 7, 8, 10 and 12 taken in bd5d2a1, 9 and 11 answered (S274 (3)), 13 and 14 in the report (S274, S275); no blocker, so one round",
+   "check": "item-check wf_ade8c8ae-7af",
+   "judged": {
+    "base": "7e0e319",
+    "changed": [
+     ".claude/skills/item-done/SKILL.md",
+     "tools/gate.py",
+     "tools/idle_input.py"
+    ],
+    "tree": "f4f0b2d7a349",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-04"
   },
   {
    "id": "M-R18",
    "chunk": "phase-2-5",
    "title": "The checkers' eval set",
    "spec": "docs/specs/phase-2-5.md#m-r18",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP53"
+   ],
+   "started": "2026-12-04",
+   "base": "bd5d2a1a1952460ef7fb2f2aacf8105494563f0f",
+   "blocked_by": null
   },
   {
    "id": "M-R19",

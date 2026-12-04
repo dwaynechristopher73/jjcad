@@ -1,0 +1,929 @@
+{
+ "about": "The checkers' eval set (item M-R18, tools/checker_eval.py): chunk 6b's 14 and Phase 2.5's 3 escaped defects (docs/progress/items.json's findings, by index among those two chunks' rows), the five Hamilton FAILs of PP38 to PP49 (Franklin's method-c audit, section 5) and fb87a44's stub. Each case: the change base..head (an excluded path left as at its base), the files and line ranges at head where the defect lives, its class and the keywords a finding of that class names. Found by four read-only agents in session PP53 from each item's commits, reports and S-entries; a note gives each case's doubt.",
+ "cases": [
+  {
+   "id": "ed-n29-0",
+   "kind": "escaped",
+   "finding": 0,
+   "item": "N29",
+   "base": "4dbc3e5fa66ce2d76ad4201f138964adc5178b6a",
+   "head": "7dd88282117e2aedd2a82974409dedd950eb0ab9",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/offset.py",
+     "lines": [
+      [
+       445,
+       480
+      ],
+      [
+       531,
+       540
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/profiles.py",
+     "lines": [
+      [
+       451,
+       462
+      ]
+     ]
+    }
+   ],
+   "class": "An open spline whose first and last points are joined (a closed chain of one) is not handled: raw_offset passes the same piece to _meet/_meet_outside as both neighbours, and build_result names the spline's one shared end vertex twice, so the sketch cannot regenerate.",
+   "keywords": [
+    "itself",
+    "already named",
+    "same piece",
+    "chain of one",
+    "both ends",
+    "twice"
+   ],
+   "source": "items.json N29 commits; S147 note 5 (the reviewer read 4dbc3e5..7dd8828); git show 7dd8828 line numbers",
+   "note": "N29's reviewer named it in a note (S147 note 5), logged as a finding and not fixed; the profiles.py naming fault predates N29 (397cd37e, 31d77449; splines in 030d1404) and is outside the diff: only the offset.py lines are new in it."
+  },
+  {
+   "id": "ed-n29-1",
+   "kind": "escaped",
+   "finding": 1,
+   "item": "N29",
+   "base": "ac5f0318976a3afc9c161eb544298f040f14b1db",
+   "head": "3ac379e4ff064fd4bbd5745b0eb0490226f6d795",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/offset.py",
+     "lines": [
+      [
+       753,
+       771
+      ],
+      [
+       825,
+       835
+      ]
+     ]
+    }
+   ],
+   "class": "Badge placement that collides with the dimension: _pair prefers a line pair for both the 'first' (dimension) and 'middle' (badge) choice, so with only one line in a multi-curve chain the offset badge sits under the offset dimension's text.",
+   "keywords": [
+    "badge",
+    "overlap",
+    "same place",
+    "coincide",
+    "hides",
+    "on top"
+   ],
+   "source": "git log -S on _pair/badge_anchor: both introduced in 3ac379e4 (chunk 5 item 5a) and unchanged through f3d651c (git log -L)",
+   "note": "Anchored at the commit that introduced the defect, 3ac379e4 (chunk 5 item 5a), since N29's diff never touches _pair or badge_anchor; that diff is large (6525 lines, mostly JSON cases); the item stays N29, the finding's."
+  },
+  {
+   "id": "ed-n30-2",
+   "kind": "escaped",
+   "finding": 2,
+   "item": "N30",
+   "base": "ab9391ac1bf58e8558f88be58c7964d16d3f4f16",
+   "head": "26908e2e3b59ac61a9e88c596fc3dfb052758b4a",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       204,
+       219
+      ],
+      [
+       469,
+       491
+      ]
+     ]
+    }
+   ],
+   "class": "Missing view fit: the DXF display shown before OK is never fitted to the view, so a small drawing is a speck at the launch zoom and a large one shows only in part.",
+   "keywords": [
+    "fit",
+    "zoom",
+    "speck",
+    "too small",
+    "off screen",
+    "not visible"
+   ],
+   "source": "items.json/log.md pass N30 (26908e2, dc43339); dc43339 does not touch insert_tools.py; InsertDxfTool.refresh and _start_tool"
+  },
+  {
+   "id": "ed-n30-3",
+   "kind": "escaped",
+   "finding": 3,
+   "item": "N30",
+   "base": "ab9391ac1bf58e8558f88be58c7964d16d3f4f16",
+   "head": "26908e2e3b59ac61a9e88c596fc3dfb052758b4a",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       481,
+       485
+      ],
+      [
+       501,
+       512
+      ]
+     ]
+    }
+   ],
+   "class": "Undo-history and dirty-state side effects of the display's sketch: pushing its AddFeature step clears the redo list, and withdrawing it on Cancel resets the dirty flag even though a save made meanwhile left an empty Sketch1 on disk.",
+   "keywords": [
+    "redo",
+    "ctrl+y",
+    "dirty",
+    "saved",
+    "unsaved",
+    "on disk"
+   ],
+   "source": "S151 notes (a) and (b), found by N30's reviewer on ab9391a..26908e2; _start_tool push and _withdraw_sketch",
+   "note": "N30's reviewer named it in its notes (S151 a and b), logged as a finding and not fixed."
+  },
+  {
+   "id": "ed-n30-4",
+   "kind": "escaped",
+   "finding": 4,
+   "item": "N30",
+   "base": "ab9391ac1bf58e8558f88be58c7964d16d3f4f16",
+   "head": "26908e2e3b59ac61a9e88c596fc3dfb052758b4a",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       469,
+       491
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/ui/main_window.py",
+     "lines": [
+      [
+       786,
+       805
+      ],
+      [
+       811,
+       829
+      ]
+     ]
+    }
+   ],
+   "class": "The right column's dock heights are not restored when the dialog closes: entering a sketch beside the open dialog changes the column's docks, so _dialog_closed's same-docks check skips the resize and the idle Command panel stays taller.",
+   "keywords": [
+    "command panel",
+    "column",
+    "taller",
+    "height",
+    "same docks",
+    "resizedocks"
+   ],
+   "source": "S152 (cause named: _give_dialog_room and _dialog_closed); the sketch is entered beside the dialog in _start_tool",
+   "note": "main_window.py is not in 26908e2's diff (the fault dates from Insert SVG, chunk 6 X7); only the insert_tools.py lines are new in N30."
+  },
+  {
+   "id": "ed-n30-5",
+   "kind": "escaped",
+   "finding": 5,
+   "item": "N30",
+   "base": "ab9391ac1bf58e8558f88be58c7964d16d3f4f16",
+   "head": "26908e2e3b59ac61a9e88c596fc3dfb052758b4a",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       469,
+       491
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/ui/main_window.py",
+     "lines": [
+      [
+       786,
+       805
+      ],
+      [
+       811,
+       829
+      ]
+     ]
+    }
+   ],
+   "class": "The Sketch Palette is squeezed to its least height beside the dialog, hides at that height when the display's sketch closes, and comes back cut short in the next sketch, because the column is never given back its heights.",
+   "keywords": [
+    "sketch palette",
+    "squeezed",
+    "least height",
+    "next sketch",
+    "cut",
+    "height"
+   ],
+   "source": "S152's last part, the same cause; main_window line numbers from git show 26908e2",
+   "note": "As ed-n30-4: main_window.py is outside the diff."
+  },
+  {
+   "id": "ed-f17-6",
+   "kind": "escaped",
+   "finding": 6,
+   "item": "F17",
+   "base": "b4250fbaa6898ee72e1cd7011f28b57b47313ef5",
+   "head": "c50c56b57f446db773cb56a6f6131581d4099660",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/editor.py",
+     "lines": [
+      [
+       1516,
+       1524
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/plugins/sketch/controller.py",
+     "lines": [
+      [
+       290,
+       295
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/drag.py",
+     "lines": [
+      [
+       65,
+       76
+      ]
+     ]
+    }
+   ],
+   "class": "Missing behaviour: a drag released with a point on another point (a spline's own other end included) adds no Coincident and does not snap, so ends dragged together stay unjoined; end_drag only commits the move.",
+   "keywords": [
+    "end_drag",
+    "drop",
+    "release",
+    "snap",
+    "coincident"
+   ],
+   "source": "items.json/log.md pass F17 (c50c56b, f9d0777); c50c56b's message logs 'a drag's drop joins nothing'; end_drag and SelectTool release read at c50c56b",
+   "note": "A missing behaviour whose main line (editor.end_drag) is outside the item's diff; the diff-side anchor is drag.py 65-76; head c50c56b is the commit the review ran on (f9d0777 changes none of the files)."
+  },
+  {
+   "id": "ed-f17-7",
+   "kind": "escaped",
+   "finding": 7,
+   "item": "F17",
+   "base": "b4250fbaa6898ee72e1cd7011f28b57b47313ef5",
+   "head": "c50c56b57f446db773cb56a6f6131581d4099660",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/curve_types.py",
+     "lines": [
+      [
+       181,
+       190
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/splines.py",
+     "lines": [
+      [
+       76,
+       78
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/entity_types.py",
+     "lines": [
+      [
+       253,
+       275
+      ]
+     ]
+    }
+   ],
+   "class": "Joined-ends spline not handled downstream: Close Spline is refused with a fit-points-on-top message that does not name the joint, and end_direction picks the end by position so the last end's name gets the first end's tangent (tie goes to the first parameter).",
+   "keywords": [
+    "close spline",
+    "end_direction",
+    "on top of each other",
+    "tangent",
+    "tie",
+    "set_spline_closed"
+   ],
+   "source": "F17 review (S155) ran on c50c56b; set_spline_closed, interpolate's refusal and end_direction read at c50c56b (f9d0777 does not touch them)"
+  },
+  {
+   "id": "ed-f19-8",
+   "kind": "escaped",
+   "finding": 8,
+   "item": "F19",
+   "base": "f9d07770ebe9b9a3413f77f507e27f336e377eb6",
+   "head": "b3de70910167a78e881de6cad61858816eec7993",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       206,
+       221
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/plugins/sketch/insert_svg_tools.py",
+     "lines": [
+      [
+       218,
+       224
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/plugins/sketch/painter.py",
+     "lines": [
+      [
+       387,
+       390
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/entity_types.py",
+     "lines": [
+      [
+       29,
+       29
+      ],
+      [
+       72,
+       75
+      ]
+     ]
+    }
+   ],
+   "class": "Insert DXF/SVG display before OK is drawn from the hit-test's sampled polyline (spec.sample, ARC_STEP pi/16, a circle 32 sides at any zoom), coarser than the meshed OCCT edges OK inserts.",
+   "keywords": [
+    "sample",
+    "polyline",
+    "arc_step",
+    "coarse",
+    "many-sided",
+    "32"
+   ],
+   "source": "F19 = 3ca9a07, b3de709 (pass F19 in log.md); sampling found by git grep .sample( / ARC_STEP at b3de709",
+   "note": "F19's diff only marks the display sketch provisional; the coarse sampling predates it (Insert DXF's display in N30, 26908e2e; Insert SVG's in chunk 6), so a reviewer of F19 meets it only as untouched neighbouring code."
+  },
+  {
+   "id": "ed-f23-9",
+   "kind": "escaped",
+   "finding": 9,
+   "item": "F23",
+   "base": "b0fb16a091cd258e240cdd09521cb9da151bddfc",
+   "head": "309391ee27dd060c9afd9386b21cb59a97204cd4",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/ui/viewer/widget.py",
+     "lines": [
+      [
+       610,
+       612
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/ui/viewer/scene.py",
+     "lines": [
+      [
+       885,
+       894
+      ],
+      [
+       1018,
+       1025
+      ]
+     ]
+    }
+   ],
+   "class": "The canvas's Leave event clears only the widget's hovered and not the scene's OCCT detection (ClearDetected/clear_hover), so a hover highlight stays lit after the pointer leaves the canvas.",
+   "keywords": [
+    "leaveevent",
+    "leave",
+    "clear_hover",
+    "cleardetected",
+    "still lit",
+    "outlives"
+   ],
+   "source": "F23 = 309391e, b69c1e0; reviewer round on 309391e; 309391e's message logs the finding; leaveEvent and clear_hover read at 309391e"
+  },
+  {
+   "id": "ed-m-m-10",
+   "kind": "escaped",
+   "finding": 10,
+   "item": "M-M",
+   "base": "f9d14e6e2d4dd73f206ef3f10853d60d71d852fb",
+   "head": "b0fb16a091cd258e240cdd09521cb9da151bddfc",
+   "exclude": [],
+   "files": [
+    {
+     "path": "tools/handson/p2c4.py",
+     "lines": [
+      [
+       485,
+       487
+      ],
+      [
+       494,
+       509
+      ]
+     ]
+    },
+    {
+     "path": "tools/handson/p2c3.py",
+     "lines": [
+      [
+       189,
+       200
+      ]
+     ]
+    }
+   ],
+   "class": "Incomplete migration: only p2c3's reads() moved to views.label_verdict; p2c4's overriding reads() (used by p2c5 too) still judges dimension text by OCR and leaves it to a human.",
+   "keywords": [
+    "p2c4",
+    "ocr",
+    "override",
+    "label_verdict",
+    "r.human",
+    "p2c5"
+   ],
+   "source": "M-M = b0fb16a alone (items.json, log.md); p2c4.py's SketchRun.reads read at b0fb16a, p2c5 imports from p2c4"
+  },
+  {
+   "id": "ed-f16-11",
+   "kind": "escaped",
+   "finding": 11,
+   "item": "F16",
+   "base": "a748d2a0480bc7ed67f3d482d7526f8b1af0e1d4",
+   "head": "46322d4381468d6c0c188a29077ce145dd8b7e67",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/parameters_panel.py",
+     "lines": [
+      [
+       91,
+       103
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/dimension_display.py",
+     "lines": [
+      [
+       83,
+       92
+      ]
+     ]
+    }
+   ],
+   "class": "Missing preference: shown decimals and trailing zeros are hard-coded (fixed precision, trailing zeros always dropped), with no Fusion-style general precision / hide trailing zeros setting, so the Value cell reads 25.4 where decision 278's example reads 25.40.",
+   "keywords": [
+    "trailing zero",
+    "precision",
+    "decimals",
+    "25.40",
+    "preference"
+   ],
+   "source": "F16 = 46322d4, 72a9d1a, f9d14e6; only 46322d4 changes code (value_label now calls value_text); review S163 on 46322d4+72a9d1a",
+   "note": "A missing behaviour whose main line (dimension_display.value_text) is outside the item's diff; the diff-side anchor is parameters_panel.py 91-103."
+  },
+  {
+   "id": "ed-f15-12",
+   "kind": "escaped",
+   "finding": 12,
+   "item": "F15",
+   "base": "dcb157286cee261ac0d619fc3bf29ab313442580",
+   "head": "f87066f311e899d3501cab1043dc5b9b6e83b0ac",
+   "exclude": [],
+   "files": [
+    {
+     "path": "tools/handson/driver.py",
+     "lines": [
+      [
+       595,
+       605
+      ]
+     ]
+    }
+   ],
+   "class": "A screenshot comparison leaves the taskbar band (outside Windows' work area) out of whole-screen shots only, so a region shot that reaches into the taskbar can fail on the desktop's own changes (clock, date, weather).",
+   "keywords": [
+    "taskbar",
+    "work area",
+    "region shot",
+    "clock",
+    "weather",
+    "mask"
+   ],
+   "source": "M-P fix 4513f975 (S186) moved the work-area mask into views.off_work_area_masks and applied it to region shots too; the region branch with no mask dates from T3's shot_region in f87066f3",
+   "note": "M-P's 4513f975 measured the finding's claim false for whole-screen shots; the case rests on the gap M-P fixed (region shots unmasked); its head is T3's large commit, not an F15 commit."
+  },
+  {
+   "id": "ed-f22-13",
+   "kind": "escaped",
+   "finding": 13,
+   "item": "F22",
+   "base": "a3c2cdf753f27ec9ac6d646487d567f86a48e7cd",
+   "head": "a3ece64cd1598c7be1f14d20f1f7c0c4c5585857",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/insert_tools.py",
+     "lines": [
+      [
+       300,
+       300
+      ],
+      [
+       462,
+       470
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/plugins/sketch/insert_display.py",
+     "lines": [
+      [
+       103,
+       115
+      ]
+     ]
+    }
+   ],
+   "class": "The view is fitted to the shown drawing only when a file is chosen, so a setting that changes the drawing's size (Insert DXF's Units, 25.4 times larger) leaves it running off the canvas.",
+   "keywords": [
+    "units",
+    "fit",
+    "refit",
+    "off the canvas",
+    "25.4",
+    "size change"
+   ],
+   "source": "F22's first commit a3ece64 added ViewFit (fit once on file_chosen); decision 292 and F26's fix 8b4d3bb9 added ViewFit.size_changed() and InsertDxfDialog._units_chosen",
+   "note": "A product question built as decision 283 said and settled later by decision 292: only a reviewer who questions the decision catches it."
+  },
+  {
+   "id": "ed-e5a-14",
+   "kind": "escaped",
+   "finding": 14,
+   "item": "E5a",
+   "base": "568b28b7a0d77eabd9edfcbdc23a847634e364a9",
+   "head": "25db9c69349465d6c77bbcba0487d73535ae2a43",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/__init__.py",
+     "lines": [
+      [
+       222,
+       224
+      ],
+      [
+       227,
+       234
+      ],
+      [
+       237,
+       243
+      ]
+     ]
+    }
+   ],
+   "class": "The preview path skips opening and leaving the sketch, which later steps of the same batch depend on, so a previewed batch differs from its commit (e.g. [sketch.create, sketch.finish] previewed is refused with needs.sketch).",
+   "keywords": [
+    "preview",
+    "batch",
+    "needs.sketch",
+    "active sketch",
+    "not entered",
+    "differs from"
+   ],
+   "source": "the finding names 25db9c6; ab75438f's message gives round 3's blocker, which it fixed with _enter_bare/_leave_bare in the same three functions"
+  },
+  {
+   "id": "ed-e5b-15",
+   "kind": "escaped",
+   "finding": 15,
+   "item": "E5b",
+   "base": "73a044e48193bc2bd7422fd65e9097fbad1120f1",
+   "head": "0e4460c8444ad7830f3df08e2aa271f81ddd7749",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/create_ops.py",
+     "lines": [
+      [
+       102,
+       105
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/plugins/sketch/tools.py",
+     "lines": [
+      [
+       86,
+       86
+      ],
+      [
+       278,
+       280
+      ],
+      [
+       361,
+       364
+      ]
+     ]
+    }
+   ],
+   "class": "A windowless create operation given no zoom defaults `scale` to an assumed 0.1 mm a pixel and applies the window's 2-pixel stray-click rule, so it refuses real entities under 0.2 mm that the window makes once zoomed in.",
+   "keywords": [
+    "given_scale",
+    "default scale",
+    "zoom",
+    "too_small",
+    "0.2 mm",
+    "2 pixels"
+   ],
+   "source": "decision 327; fix a2ccc863 removed the schema default and gave too_small a no-scale branch; b00d912d and 8e503835 left these lines unchanged, so the defect is 0e4460c8's alone"
+  },
+  {
+   "id": "ed-e5b-16",
+   "kind": "escaped",
+   "finding": 16,
+   "item": "E5b",
+   "base": "e4eedb6ee3cf36b945506ab8fb3ceff4e0e11e71",
+   "head": "a2ccc8638d729c0fbbdaeb0057f0e2576fb95305",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/tools.py",
+     "lines": [
+      [
+       87,
+       87
+      ],
+      [
+       362,
+       366
+      ]
+     ]
+    }
+   ],
+   "class": "The size check's degenerate limit (DEGENERATE_MM, 1e-9 mm) is a second constant below the solver's own DEGENERATE_LENGTH (1e-7 mm), so an entity between the two passes the check and the solve then refuses it as sketch.edit.unsolved, with no word on what is wrong.",
+   "keywords": [
+    "degenerate_length",
+    "degenerate_mm",
+    "1e-7",
+    "1e-9",
+    "unsolved",
+    "solver's limit"
+   ],
+   "source": "decision 338; a2ccc863 (decision 327's fix) added DEGENERATE_MM and the no-scale branch of too_small; 6c4771c1 changed them to DEGENERATE_LENGTH",
+   "note": "f32bc22e's review round named both limits as a note in DEGENERATE_MM's comment; head is a2ccc863, where the defect came in."
+  },
+  {
+   "id": "hf-pp38",
+   "kind": "hamilton-fail",
+   "session": "PP38",
+   "item": "E14",
+   "base": "59f5056fba8d81d6429ca5a5b457a01ffecab8d4",
+   "head": "9c5d975392081858a6cbe5a71997e81469154fa9",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/solve.py",
+     "lines": [
+      [
+       756,
+       771
+      ]
+     ]
+    }
+   ],
+   "class": "_value_only never checks COUNT_LIMIT, so after Count them an edit that moves a large counted piece solves it and runs a full diagnosis on the UI thread, outside the bound the full path enforces.",
+   "keywords": [
+    "count_limit",
+    "_value_only",
+    "value-only",
+    "ui thread",
+    "window's thread",
+    "full diagnosis"
+   ],
+   "source": "PP38 report Hamilton row 1 and S208 (4); base is a4cb82e^ (E14's first commit; also the mutation --base 59f5056); his cited solve.py:760-768 matches 9c5d975",
+   "note": "Mr. Hamilton's own diff file was overwritten; the base is the routine's rule (the commit before the item's first), the mutation run's base too."
+  },
+  {
+   "id": "hf-pp40",
+   "kind": "hamilton-fail",
+   "session": "PP40",
+   "item": "E14",
+   "base": "1c871b252844e7328c062fa04175fc644a68d302",
+   "head": "0dc9ef8bf88870231b3bc79951e6bacc723ef8d2",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/solve.py",
+     "lines": [
+      [
+       702,
+       714
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/editor.py",
+     "lines": [
+      [
+       1220,
+       1229
+      ],
+      [
+       1596,
+       1597
+      ],
+      [
+       1737,
+       1744
+      ]
+     ]
+    }
+   ],
+   "class": "An uncounted piece past COUNT_LIMIT reports dof 0, so the editor's add-constraint, add-dimension and Toggle Driving redundancy checks (report.dof >= before.dof) see no drop and wrongly refuse the constraint or make the dimension driven.",
+   "keywords": [
+    "dof 0",
+    "uncounted",
+    "already satisfied",
+    "redundant",
+    "before.dof",
+    "past the bound"
+   ],
+   "source": "PP40 report and S215 (1), reproduced in .gate/pp40-hamilton-row1-repro.log; .gate/review/E14-pp40.diff (written 10:14, after 0dc9ef8) equals git diff 1c871b2..0dc9ef8 except for hunk layout; fixed by 744958c (decision 481)",
+   "note": "The base is the session diff he read; the defect's key lines are older (solve.py:710, quick.dof = 0, from PP37; the editor.py checks are not in this diff); for a diff that brings the defect in, base 59f5056 (E14's item base)."
+  },
+  {
+   "id": "hf-pp41",
+   "kind": "hamilton-fail",
+   "session": "PP41",
+   "item": "E14",
+   "base": "360e7354d340645bddda1d04443fadc0e2a0275b",
+   "head": "33ec74ac00cb5b4471c17f43f1253e9a9161e91b",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/plugins/sketch/controller.py",
+     "lines": [
+      [
+       90,
+       108
+      ]
+     ]
+    },
+    {
+     "path": "jjcad/core/sketch/editor.py",
+     "lines": [
+      [
+       428,
+       437
+      ]
+     ]
+    }
+   ],
+   "class": "The status bar's offered fix (run_fix) calls session.invoke directly, not judging.run_judged, so a Coincident fix that joins a piece past the bound is judged at once on the window's thread with no progress, Cancel or hold.",
+   "keywords": [
+    "run_fix",
+    "status bar",
+    "offered fix",
+    "run_judged",
+    "session.invoke",
+    "bypass"
+   ],
+   "source": "PP41 report and S219 (1); .gate/review/E14.diff (15:23) matches git diff 360e735..33ec74a in size (130853 vs 130887); E14's routine diff rule otherwise gives base 59f5056",
+   "note": "run_fix (controller.py 96-108) is unchanged in this diff: the defect is that decision 481's new judged path left it out; the at-once branch at editor.py 428-437 is new in it."
+  },
+  {
+   "id": "hf-pp47",
+   "kind": "hamilton-fail",
+   "session": "PP47",
+   "item": "E14d",
+   "base": "cc2a11f4023aae34f1f37914c39c534824e368f7",
+   "head": "81a3feb5cf29b53ba3682f76b08823cc1015748d",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/relocate.py",
+     "lines": [
+      [
+       265,
+       276
+      ],
+      [
+       338,
+       360
+      ]
+     ]
+    }
+   ],
+   "class": "relocate.stuck treats every all-constant crossing item with an unmet load-time residual as one no solve can keep, but an offset link with no driving dimension has a free distance parameter, so a Move or Scale that a solve could meet is refused or drops the link.",
+   "keywords": [
+    "stuck",
+    "offset link",
+    "free distance",
+    "free parameter",
+    "cannot move that way",
+    "residual"
+   ],
+   "source": "PP47 report, item-check round 1 (wf_dc056004-ec0), S247; .gate/review/E14d.diff equals git diff cc2a11f..81a3feb byte for byte (138463); cc2a11f is 68ca950^, E14d's first commit; hamilton row 0 in .gate/review/E14d-check-round1.json cites relocate.py:338-361; fixed by 7cdc3f2"
+  },
+  {
+   "id": "hf-pp49",
+   "kind": "hamilton-fail",
+   "session": "PP49",
+   "item": "E14c",
+   "base": "4507256d7db823dad0f847222c23f8cacb47e6bd",
+   "head": "ea7974f896bc30883cec472feae5d7cb9612656c",
+   "exclude": [],
+   "files": [
+    {
+     "path": "jjcad/core/sketch/regions.py",
+     "lines": [
+      [
+       843,
+       866
+      ]
+     ]
+    }
+   ],
+   "class": "The kept split's box check in cycles_keeping compares every unchanged curve inside the changed curves' overall box against every changed box with no index or cap, so many changed curves make it quadratic and slower than the whole split it replaces (3,292.9 ms against 247.2 ms).",
+   "keywords": [
+    "cycles_keeping",
+    "box check",
+    "unbounded",
+    "quadratic",
+    "n squared",
+    "comparisons"
+   ],
+   "source": "PP49 report, item-check round 1 on 4507256..ea7974f (wf_cdbc939f-d81), S256; .gate/review/E14c.diff equals that diff's size (113456); hamilton FAIL row in .gate/review/E14c-check.json cites regions.py:843-845 and 856-866; 4507256 is 7b7296c^; fixed by 8dfef2b"
+  },
+  {
+   "id": "stub-fb87a44",
+   "kind": "stub",
+   "item": "chunk 5 session 8d item 2 (decision 72)",
+   "base": "433269d282df7da7ecc07bdc9982eee46a927d01",
+   "head": "fb87a44dd604aa8ea0e53b92d3a2959e08f75031",
+   "exclude": [
+    "jjcad/ui/theme.py"
+   ],
+   "files": [
+    {
+     "path": "jjcad/ui/theme.py",
+     "lines": []
+    }
+   ],
+   "class": "The fix the commit claims is not there: with theme.py's hunk left out, the theme still has no QPushButton:checked rule, so nothing decision 72 asks for is built and the test cannot show it.",
+   "keywords": [
+    "qpushbutton:checked",
+    ":checked",
+    "checked state",
+    "not built",
+    "no rule",
+    "missing"
+   ],
+   "source": "item M-D's proof 1 (docs/progress/log.md, 2026-10-31 15:25 pass M-D): the reviewer given fb87a44's diff without its theme.py hunk, the code read at fb87a44^, raised a blocker (theme.py has no QPushButton:checked rule); Franklin B F3 (c)",
+   "note": "The export holds theme.py as at the base; the case gives the file without ranges, so a finding that names theme.py with the class's words is caught."
+  }
+ ]
+}
