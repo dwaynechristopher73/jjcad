@@ -2057,3 +2057,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-03 16:34 gate full: passed, 4919 passed in 1952.64 s, 32.8 min (run 20261203-163412260639-40584)
 - 2026-12-03 17:06 gate quick: passed, 885 passed in 437.55 s, 7.9 min (run 20261203-170619499434-39460)
 - 2026-12-03 17:06 method M42 (session PP51, ec17360): Before: M41 (b652011) made tools/base_judge.py one of the background-run guard's own run tools for every subcommand, so a background python tools/base_judge.py 
+- 2026-12-03 17:07 gate quick: passed, 13 passed in 16.71 s, 0.4 min (run 20261203-170702359827-33352)
+- 2026-12-03 17:40 gate full: passed, 4933 passed in 1978.02 s, 33.3 min (run 20261203-174044115711-31920)
+- 2026-12-03 18:12 gate quick: passed, 892 passed in 445.37 s, 7.9 min (run 20261203-181206497059-37420)
+- 2026-12-03 18:45 gate full: passed, 4940 passed in 1980.48 s, 33.3 min (run 20261203-184539598139-39156)
+- 2026-12-03 19:15 gate quick: passed, 895 passed in 452.63 s, 8.0 min (run 20261203-191509295322-22832)
+- 2026-12-03 19:51 gate full: passed, 4943 passed in 2007.75 s, 36.1 min (2.3 min of it the idle-input wait) (run 20261203-195127383435-37604)
+- 2026-12-04 04:19 gate quick: passed, 899 passed in 456.71 s, 8.1 min (run 20261204-041924280527-9872)
+- 2026-12-04 04:53 gate full: passed, 4947 passed in 2000.39 s, 33.6 min (run 20261204-045319754760-36356)
+- 2026-12-04 05:27 gate full: passed, 4947 passed in 2001.06 s, 33.7 min (run 20261204-052738021161-32308)
+- 2026-12-04 05:27 pass M-R15: a953c29, b652011, 387a801, ec17360, 928b0a9, 488a328, 5f67cb6, 155fc30; full 4947 passed in 2001.06 s at 155fc30; reviewer: item-check four rounds: round 1 (wf_8afca7f2-0b8) the reviewer FAIL with two blockers and four majors, Mr. Hamilton FAIL with one FAIL and three FLAGs, all fixed root cause first in ec17360 (S266); round 2 on the fix (wf_c288b48e-15d) the reviewer FAIL with a blocker and three majors, Mr. Hamilton FAIL, all fixed in 488a328 (S267); round 3 on that fix (wf_c4f5ee73-f2a) the reviewer FAIL with a blocker and four majors, Mr. Hamilton FLAG, fixed in 5f67cb6 (S268); round 4 on that fix (wf_1bd4abf9-815) the reviewer FLAG with three majors and no blocker, Mr. Hamilton FLAG, taken or answered in 155fc30 (S269); each round recorded by 4cdfabb's item_check.py under the hold of the changed files item-check reads; the pass run by 4cdfabb's items.py (item M-R15's own pass judged at its base)

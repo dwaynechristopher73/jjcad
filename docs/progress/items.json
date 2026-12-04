@@ -5163,14 +5163,36 @@
    "chunk": "phase-2-5",
    "title": "A change never judges itself",
    "spec": "docs/specs/phase-2-5.md#m-r15",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP51"
    ],
    "started": "2026-12-03",
    "blocked_by": null,
-   "base": "4cdfabb5982f96ef75a683df69fadcbf8540fff5"
+   "base": "4cdfabb5982f96ef75a683df69fadcbf8540fff5",
+   "commits": [
+    "a953c29",
+    "b652011",
+    "387a801",
+    "ec17360",
+    "928b0a9",
+    "488a328",
+    "5f67cb6",
+    "155fc30"
+   ],
+   "gate": {
+    "tree": "2b5a60d51639b62bf4870660db633cde0354327d",
+    "full": {
+     "count": 4947,
+     "seconds": 2001.06,
+     "head": "155fc30",
+     "date": "2026-12-04T05:27:38"
+    }
+   },
+   "reviewer": "item-check four rounds: round 1 (wf_8afca7f2-0b8) the reviewer FAIL with two blockers and four majors, Mr. Hamilton FAIL with one FAIL and three FLAGs, all fixed root cause first in ec17360 (S266); round 2 on the fix (wf_c288b48e-15d) the reviewer FAIL with a blocker and three majors, Mr. Hamilton FAIL, all fixed in 488a328 (S267); round 3 on that fix (wf_c4f5ee73-f2a) the reviewer FAIL with a blocker and four majors, Mr. Hamilton FLAG, fixed in 5f67cb6 (S268); round 4 on that fix (wf_1bd4abf9-815) the reviewer FLAG with three majors and no blocker, Mr. Hamilton FLAG, taken or answered in 155fc30 (S269); each round recorded by 4cdfabb's item_check.py under the hold of the changed files item-check reads; the pass run by 4cdfabb's items.py (item M-R15's own pass judged at its base)",
+   "check": "item-check wf_1bd4abf9-815",
+   "passed": "2026-12-04"
   },
   {
    "id": "M-R16",
