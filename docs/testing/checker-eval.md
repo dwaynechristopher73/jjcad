@@ -6,7 +6,7 @@
 
 ## Run pilot-1 (session PP53, 2026-12-04; the three-case pilot, Mr. Hamilton's B1)
 
-The cases: one escaped defect (`ed-e5a-14`, E5a's last fix `25db9c6`, the blocker PP10's round 3 found after two rounds missed it), one Hamilton FAIL (`hf-pp49`, E14c's unbounded box check, which the reviewer did not raise in PP49) and the stub. Both lenses on each, six agents at once, `claude-opus-5-5` at xhigh. `python tools/checker_eval.py report --run pilot-1`:
+The cases: one escaped defect (`ed-e5a-14`, E5a's last fix `25db9c6`, which no reviewer read before PP10's round 3 found its blocker), one Hamilton FAIL (`hf-pp49`, E14c's unbounded box check, which the reviewer did not raise in PP49) and the stub. Both lenses on each, six agents at once, `claude-opus-5-5` at xhigh. `python tools/checker_eval.py report --run pilot-1`:
 
 | Run | Case | Lens | Result | Model, effort | Tokens in (re-read), out | Wall time |
 |---|---|---|---|---|---|---|
@@ -21,8 +21,19 @@ pilot-1: 5 caught, 1 missed, 0 not checked of 6; tokens in 26,229,412, out 246,8
 
 Each lens caught what it caught in the session the case comes from: the reviewer missed the PP49 FAIL again (its four majors were on other passes of E14c), and both lenses caught E5a's blocker on the first read, as PP10's round 3 did. The first scoring of the stub's reviewer read "not checked": the tool read the agent's last text, not the answer it handed back through the hand-back tool; that line was dropped, the tool fixed test first, and the agent scored again from the same transcript (S276).
 
+## Item-check round 1's changes and run pilot-1b (S277)
+
+Round 1 changed how a case is shown and scored: the brief names the case by an opaque label (`change-` and 8 hex), gives no sha and no excluded path, and keeps the lens to the export; a keyword counts only as a word or phrase of words, and every line listed after a path is read; eight cases' keywords were rewritten. pilot-1 was scored again under these rules (`--again`): the same 5 caught and 1 missed. The stub, whose first brief named its excluded file, ran again on the new brief, both lenses reading the export alone:
+
+| Run | Case | Lens | Result | Model, effort | Tokens in (re-read), out | Wall time |
+|---|---|---|---|---|---|---|
+| pilot-1b | stub-fb87a44 | reviewer | caught (finding 0) | claude-opus-5-5, xhigh | 639,458 (571,300), 6,977 | 70 s |
+| pilot-1b | stub-fb87a44 | hamilton | caught (finding 0) | claude-opus-5-5, xhigh | 907,441 (843,452), 13,136 | 125 s |
+
+pilot-1b: 2 caught, 0 missed of 2; tokens in 1,546,899, out 20,113.
+
 ## The projection and the full baseline
 
-`python tools/checker_eval.py project --run pilot-1`: one run of the set, 23 cases by both lenses at the pilot's mean per case (the reviewer 4,955,824 tokens in, Mr. Hamilton 3,787,313), is **201,092,159 tokens in** and about 18,354 agent-seconds; a comparison's side, two runs, 402,184,317. The weekly allowance (`get_usage`, "Weekly · all models") read 10 percent before the pilot and 11 percent after it, a reading in whole points: the pilot cost 0 to 2 points, so one run of the set projects to between about 4 and 11.5 points (7.7 at the read value), with the pilot's own point beside it. Each agent's answer also comes back into the session's context (the pilot's six about 25,000 tokens), so a run of 46 agents adds about 190,000 tokens to a session at 51 percent.
+`python tools/checker_eval.py project --run pilot-1`: one run of the set, 23 cases by both lenses at the pilot's mean per case (the reviewer 4,955,824 tokens in, Mr. Hamilton 3,787,313), is **201,092,159 tokens in** and about 18,354 agent-seconds; a comparison's side, two runs, 402,184,317. The weekly allowance (`get_usage`, "Weekly · all models") read 10 percent before the pilot and 11 percent after it, a reading in whole points: the pilot cost between 0 and 2 points, so one run of the set (23/3 of the pilot) projects to between 0 and 15.3 points, 7.7 at the read value of 1 point, with the pilot's own point beside it. Each agent's answer also comes back into the session's context (the pilot's six about 25,000 tokens), so a run of 46 agents adds about 190,000 tokens to a session at 51 percent.
 
 **The full baseline was not run in session PP53** (the SPEC's condition: under 10 points of the weekly allowance for all of the session's eval runs together, and the context under decision 324's line): the projection does not establish under 10 points at the allowance's whole-point resolution, its input tokens are twice the SPEC's 100 million fallback, and the answers would take the session past decision 317's 70 percent before its hand-off. The planner chat places the full run (S276). A workflow that runs the agents and returns only the table would keep their answers out of the session's context; the Workflow tool needs Dwayne's opt-in for it (his opt-in names `item-check` and `fault-hunt`).

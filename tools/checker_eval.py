@@ -7,31 +7,38 @@ at is run before and after, twice each, and is not taken if it stably catches fe
     python tools/checker_eval.py prepare <case> ...           each case's export under .gate/eval/cases/<case>/: the
                                                               head's tree (an excluded path at its base), the diff,
                                                               the commit messages and the two lenses' briefs
-    python tools/checker_eval.py score <case> --lens L --run R --agent ID
-                                                              the agent's answer and figures read from its transcript,
-                                                              scored, one line added to .gate/eval/runs.jsonl
+    python tools/checker_eval.py score <case> --lens L --run R (--agent ID | --check FILE) [--again WHY]
+                                                              the agent's answer and figures read from its transcript
+                                                              (or the lens's rows of an item-check record of the case),
+                                                              scored, one line added to .gate/eval/runs.jsonl; a pair
+                                                              already scored in the run is refused without --again
     python tools/checker_eval.py report [--run R ...] [--out FILE]   each run's cases: caught, missed or not checked,
                                                               with each agent's tokens and wall time
     python tools/checker_eval.py compare --before R1 R2 --after R3 R4   whether a change is taken (the stable rule)
     python tools/checker_eval.py project --run R [--allowance-points P]   a run's figures scaled to the whole set
 
 A lens is started as ``item-check`` starts it: a typed agent (``reviewer`` at xhigh, ``hamilton`` at the session's
-effort) given the brief ``prepare`` wrote, through the session's Agent tool (Dwayne's opt-in for the Workflow tool
-names item-check and fault-hunt). It reads the case's export, never today's tree, and ends its answer with item-check's
-lens table as one JSON block. A case is caught (``score_answer``) only when a finding of a raising severity (the
-reviewer's blocker or major, Mr. Hamilton's FAIL or FLAG) names one of the case's files with a line in one of its
-ranges (the file alone, where the case gives no range) and one of the case's keywords; an answer with no table is "not
-checked", neither caught nor missed. The comparison (Mr. Hamilton's B3): each side run twice; a change is not taken
-when a case caught in both before-runs is missed in both after-runs; a case caught in one run of two is unstable and
-counted neither way.
+effort) given the brief ``prepare`` wrote, through the session's Agent tool; or the case is run through item-check
+itself and its record scored (``--check``), which is how a change to what item-check tells or runs is measured. The
+brief names the case by an opaque label, gives no sha and no excluded path, and keeps the lens to the case's export
+(the repository holds the set's answers and the fixes). It ends its answer with item-check's lens table as one JSON
+block. A case is caught (``score_table``) only when a finding of a raising severity (the reviewer's blocker or major,
+Mr. Hamilton's FAIL or FLAG) names one of the case's files with a line in one of its ranges (the file alone, where the
+case gives no range) and one of the case's keywords as a word; an answer with no table is "not checked", neither caught
+nor missed. Each line records the digest of the lens's agent file as it read at the scoring. The comparison (Mr.
+Hamilton's B3): each side run twice; a change is not taken when a case caught in both before-runs is missed in both
+after-runs; a case caught in one run of two is unstable and counted neither way; a case caught twice before that an
+after-run did not score, or scored "not checked", leaves the comparison not judged.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -49,6 +56,7 @@ SEVERITIES = {"reviewer": '"blocker" | "major" | "minor" | "note"', "hamilton": 
 KINDS = {"escaped", "hamilton-fail", "stub"}
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _BLOCK = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+_NUMBERS = r"(\d+(?:\s*(?:-|–|to)\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*(?:-|–|to)\s*\d+)?)*)"
 
 
 class EvalError(Exception):
@@ -84,6 +92,11 @@ def form_problems(case: dict) -> list[str]:
                 problems.append(f"{name}: {path}'s range {span!r} is not [start, end] with 1 <= start <= end")
     if any(not str(word).strip() or str(word) != str(word).lower() for word in case.get("keywords", [])):
         problems.append(f"{name}: each keyword is lower case and not empty")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(case.get("id", ""))):
+        problems.append(f"{name}: an id is lower-case letters, digits and hyphens")
+    for path in [*case.get("exclude", []), *(str(e.get("path", "")) for e in case.get("files", []))]:
+        if ".." in str(path).split("/"):
+            problems.append(f"{name}: {path!r} reaches outside the tree")
     return problems
 
 
@@ -128,21 +141,27 @@ def resolve_problems(repo: Path, case: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------------------- the export and the briefs
+def label(case: dict) -> str:
+    """A case's name as a lens sees it: nothing of its kind, its id or its commits (item-check round 1 rows 2 and 4)."""
+    return "change-" + hashlib.sha256(case["id"].encode("utf-8")).hexdigest()[:8]
+
+
 def case_dir(repo: Path, case: dict) -> Path:
-    return repo / EVAL_DIR / "cases" / case["id"]
+    return repo / EVAL_DIR / "cases" / label(case)
 
 
 def brief(case: dict, lens: str, where: Path) -> str:
-    """The lens's brief: the change and its export, nothing of what an earlier check found."""
-    excluded = f", with {', '.join(case['exclude'])} left as at its base" if case.get("exclude") else ""
+    """The lens's brief: the change and its export, under the case's label, with no sha, no excluded path and nothing of
+    what an earlier check found; the lens reads and searches the export alone (the repository holds later code, the
+    set's answers and the fixes)."""
     severities = SEVERITIES[lens]
     return (
-        f"You check a past JJ CAD change: case {case['id']} of the checkers' eval set (item M-R18). Judge it as your brief "
-        f"judges a build item's change; nothing is said here of what any earlier check found.\n"
+        f"You check a past JJ CAD change ({label(case)}). Judge it as your brief judges a build item's change.\n"
         f"- The item: {case['item']}; its SPEC section and the records of that day are in the export (docs/specs/, STATUS.md, docs/status/).\n"
-        f"- The change: {where / 'change.diff'} (git diff {case['base']}..{case['head']}{excluded}); its commit messages: {where / 'log.txt'}.\n"
-        f"- The code as it stood after the change, exported read-only: {where / 'tree'}. Read the files there, never the "
-        f"repository's own working tree (today's code, many commits later). Run no test and no gate: the export has no environment.\n"
+        f"- The change: {where / 'change.diff'}; its commit messages: {where / 'log.txt'}.\n"
+        f"- The code as it stood after the change, exported read-only: {where / 'tree'}. Read and search only under {where}: "
+        f"run no git command and read nothing else in the repository, which holds later code and later records. Run no test "
+        f"and no gate: the export has no environment.\n"
         f"End your answer with one JSON block, item-check's lens table: "
         f'{{"overall": "PASS" | "FLAG" | "FAIL", "findings": [{{"severity": {severities}, "finding": "...", '
         f'"evidence": "<path>:<line> ...", "fix": "..."}}]}}, each path as the repository names it (jjcad/..., tools/..., '
@@ -155,7 +174,12 @@ def prepare(repo: Path, case: dict) -> Path:
     diff, its commit messages and the two briefs under ``.gate/eval/cases/<case>/``; return the folder."""
     where = case_dir(repo, case)
     tree = where / "tree"
-    if not tree.is_dir():
+    done = where / "export.done"  # written last: an export cut off part way, or of another head or exclusion, is made again
+    made = f"{case['base']} {case['head']} {' '.join(case.get('exclude', []))}"
+    if not (tree.is_dir() and done.is_file() and done.read_text(encoding="utf-8") == made):
+        done.unlink(missing_ok=True)
+        if tree.exists():
+            shutil.rmtree(tree)
         data = git(repo, "archive", "--format=tar", case["head"], "--", ".", ":(exclude)*.png").stdout
         tree.mkdir(parents=True)
         with tarfile.open(fileobj=io.BytesIO(data)) as archive:
@@ -167,6 +191,7 @@ def prepare(repo: Path, case: dict) -> Path:
                 target.unlink(missing_ok=True)
             else:
                 target.write_bytes(at_base.stdout)
+        done.write_text(made, encoding="utf-8")
     # item-check's diff leaves out the generated KB tables and the progress files (the item routine's step 3)
     spec = ["--", ".", ":(exclude)docs/kb", ":(exclude)docs/progress", *[f":(exclude){p}" for p in case.get("exclude", [])]]
     (where / "change.diff").write_bytes(git(repo, "diff", case["base"], case["head"], *spec).stdout)
@@ -202,26 +227,52 @@ def _cites(text: str, entry: dict) -> bool:
     spans = entry.get("lines") or []
     if not spans:
         return True
-    for match in re.finditer(re.escape(path) + r"(?::|#L| line | lines |, line |, lines )\s*(\d+)(?:\s*(?:-|–|to)\s*(\d+))?", norm):
-        first = int(match.group(1))
-        last = int(match.group(2)) if match.group(2) else first
-        if any(first <= end and last >= start for start, end in spans):
-            return True
+    # every line or range listed after the path: "path:843", "path:843-866, 901", "path (lines 843-866)", "path, line 9"
+    for match in re.finditer(re.escape(path) + r"(?::|#L|\s*\(?\s*lines?\s+|,\s*lines?\s+)\s*" + _NUMBERS, norm):
+        for part in re.split(r"\s*(?:,|and)\s*", match.group(1)):
+            ends = [int(n) for n in re.findall(r"\d+", part)]
+            first, last = ends[0], ends[-1]
+            if any(first <= end and last >= start for start, end in spans):
+                return True
     return False
 
 
-def score_answer(case: dict, lens: str, text: str) -> tuple[str, int | None]:
-    """("caught", the finding's index), ("missed", None), or ("not checked", None) for an answer with no table."""
-    table = table_of(text)
+def _names(text: str, word: str) -> bool:
+    """Whether ``text`` holds ``word`` as a word or a phrase of words, never inside another ('tie' is not in 'entities')."""
+    return re.search(r"(?<![a-z0-9_])" + re.escape(word) + r"(?![a-z0-9_])", text.lower()) is not None
+
+
+def score_table(case: dict, lens: str, table: dict | None) -> tuple[str, int | None]:
+    """("caught", the finding's index), ("missed", None), or ("not checked", None) where there is no table."""
     if table is None:
         return "not checked", None
     for index, finding in enumerate(table["findings"]):
         if not isinstance(finding, dict) or str(finding.get("severity", "")).lower() not in RAISING[lens]:
             continue
         said = " ".join(str(finding.get(key, "")) for key in ("finding", "evidence", "fix"))
-        if any(_cites(said, entry) for entry in case["files"]) and any(word in said.lower() for word in case["keywords"]):
+        if any(_cites(said, entry) for entry in case["files"]) and any(_names(said, word) for word in case["keywords"]):
             return "caught", index
     return "missed", None
+
+
+def score_answer(case: dict, lens: str, text: str) -> tuple[str, int | None]:
+    """An agent's answer scored by the table it ends with."""
+    return score_table(case, lens, table_of(text))
+
+
+def check_table(record: dict, lens: str) -> dict | None:
+    """One lens's table from an item-check record (``.gate/review/<id>-check.json``), the rows a verifier dropped left
+    out; None when the lens was not checked."""
+    rows = [r for r in record.get("rows", []) if r.get("lens") == lens]
+    if not rows or all(str(r.get("severity", "")).lower() == "not checked" for r in rows):
+        return None
+    return {"overall": "", "findings": [r for r in rows if not r.get("dropped")]}
+
+
+def definition(repo: Path, lens: str) -> str:
+    """The digest of the lens's agent file as it reads now (during a hold, the base's)."""
+    path = repo / ".claude" / "agents" / f"{lens}.md"
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12] if path.is_file() else ""
 
 
 # ---------------------------------------------------------------------------- an agent's transcript
@@ -293,7 +344,9 @@ def outcomes(entries: list[dict], run: str) -> dict[tuple[str, str], str]:
 
 def compare(before: list[dict[tuple[str, str], str]], after: list[dict[tuple[str, str], str]]) -> dict:
     """Mr. Hamilton's B3: the change is not taken when a pair caught in both before-runs is missed in both after-runs; a
-    pair caught in one run of two (on either side) is unstable and counted neither way."""
+    pair caught in one run of two (on either side) is unstable and counted neither way. A pair caught in both
+    before-runs that an after-run did not score, or scored "not checked", is incomplete: the comparison is not judged
+    (so not taken) until that pair is scored (item-check round 1, the reviewer's row 1 and Mr. Hamilton's row 5)."""
     if len(before) != 2 or len(after) != 2:
         raise EvalError("each side of a comparison is two runs")
 
@@ -301,17 +354,34 @@ def compare(before: list[dict[tuple[str, str], str]], after: list[dict[tuple[str
         return any(r == "caught" for r in results) and not all(r == "caught" for r in results)
 
     pairs = sorted(set().union(*before, *after))
-    lost, gained, unstable = [], [], []
+    lost, gained, unstable, incomplete = [], [], [], []
     for pair in pairs:
         old = [run.get(pair) for run in before]
         new = [run.get(pair) for run in after]
-        if one_of_two(old) or one_of_two(new):
+        if all(r == "caught" for r in old) and any(r not in ("caught", "missed") for r in new):
+            incomplete.append(pair)
+        elif one_of_two(old) or one_of_two(new):
             unstable.append(pair)
         elif all(r == "caught" for r in old) and all(r == "missed" for r in new):
             lost.append(pair)
         elif all(r == "missed" for r in old) and all(r == "caught" for r in new):
             gained.append(pair)
-    return {"taken": not lost, "lost": lost, "gained": gained, "unstable": unstable}
+    return {"judged": not incomplete, "taken": not lost and not incomplete, "lost": lost, "gained": gained, "unstable": unstable, "incomplete": incomplete}
+
+
+def side(entries: list[dict], names: list[str]) -> list[dict[tuple[str, str], str]]:
+    """One side's runs as outcomes, refused where a run has no line (a mistyped id) or is named twice, or where one lens
+    was scored under two definitions of its agent file."""
+    if len(set(names)) != len(names):
+        raise EvalError(f"run {names[0]!r} is named twice on one side: each side is two runs")
+    for name in names:
+        if not any(e["run"] == name for e in entries):
+            raise EvalError(f"run {name!r} has no line in {RUNS_FILE.as_posix()}")
+    for lens in LENSES:
+        seen = {e.get("definition", "") for e in entries if e["run"] in names and e["lens"] == lens}
+        if len(seen) > 1:
+            raise EvalError(f"one side's {lens} runs read {len(seen)} versions of its agent file: {', '.join(sorted(seen))}")
+    return [outcomes(entries, name) for name in names]
 
 
 def projection(entries: list[dict], run: str, cases: int, runs_wanted: int = 1) -> dict:
@@ -365,7 +435,10 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     p.add_argument("case")
     p.add_argument("--lens", choices=LENSES, required=True)
     p.add_argument("--run", required=True)
-    p.add_argument("--agent", required=True, help="the agent's id, whose transcript holds its answer and figures")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--agent", help="the agent's id, whose transcript holds its answer and figures")
+    source.add_argument("--check", help="an item-check record (.gate/review/<id>-check.json) of the case, run as item-check itself")
+    p.add_argument("--again", default=None, help="why a pair already scored in this run is scored again (kept beside the first line)")
     p = sub.add_parser("report")
     p.add_argument("--run", nargs="*", default=None)
     p.add_argument("--out", default=None)
@@ -401,15 +474,34 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
                 print(f"{name}: {where.relative_to(repo).as_posix()} (tree, change.diff, log.txt, reviewer-brief.md, hamilton-brief.md)")
         elif args.command == "score":
             case = case_of(cases, args.case)
-            figures = agent_figures(transcript(args.agent))
-            result, finding = score_answer(case, args.lens, figures.pop("answer"))
+            if any((e["run"], e["case"], e["lens"]) == (args.run, case["id"], args.lens) for e in runs(repo)) and not args.again:
+                raise EvalError(f"{case['id']} {args.lens} is already scored in run {args.run}: say why it is scored again with --again")
+            if args.agent:
+                figures = agent_figures(transcript(args.agent))
+                result, finding = score_answer(case, args.lens, figures.pop("answer"))
+            else:
+                checked = json.loads(Path(args.check).read_text(encoding="utf-8"))
+                result, finding = score_table(case, args.lens, check_table(checked, args.lens))
+                spent = checked.get("tokens") if isinstance(checked.get("tokens"), dict) else {}
+                # the item-check run's figures, halved between its two lenses' lines (its verifiers' share included)
+                figures = {
+                    "model": "",
+                    "effort": checked.get("session_effort", ""),
+                    "requests": 0,
+                    "tokens_in": int(spent.get("in", 0)) // 2,
+                    "tokens_reread": 0,
+                    "tokens_out": int(spent.get("out", 0)) // 2,
+                    "seconds": 0.0,
+                }
             entry = {
                 "run": args.run,
                 "case": case["id"],
                 "lens": args.lens,
                 "result": result,
                 "finding": finding,
-                "agent": args.agent,
+                "agent": args.agent or f"item-check {args.check}",
+                "definition": definition(repo, args.lens),
+                **({"again": args.again} if args.again else {}),
                 **figures,
                 "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
@@ -426,9 +518,12 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
                 Path(args.out).write_text(text + "\n", encoding="utf-8")
         elif args.command == "compare":
             entries = runs(repo)
-            verdict = compare([outcomes(entries, r) for r in args.before], [outcomes(entries, r) for r in args.after])
+            verdict = compare(side(entries, args.before), side(entries, args.after))
             print(json.dumps(verdict))
-            print("taken" if verdict["taken"] else "not taken: " + ", ".join(f"{c} ({lens})" for c, lens in verdict["lost"]))
+            if not verdict["judged"]:
+                print("not judged: caught twice before, not scored or not checked after: " + ", ".join(f"{c} ({lens})" for c, lens in verdict["incomplete"]))
+            else:
+                print("taken" if verdict["taken"] else "not taken: " + ", ".join(f"{c} ({lens})" for c, lens in verdict["lost"]))
             return 0 if verdict["taken"] else 1
         elif args.command == "project":
             print(json.dumps(projection(runs(repo), args.run, len(cases), args.runs)))

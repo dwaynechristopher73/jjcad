@@ -35,12 +35,12 @@
    ],
    "class": "An open spline whose first and last points are joined (a closed chain of one) is not handled: raw_offset passes the same piece to _meet/_meet_outside as both neighbours, and build_result names the spline's one shared end vertex twice, so the sketch cannot regenerate.",
    "keywords": [
-    "itself",
     "already named",
     "same piece",
     "chain of one",
-    "both ends",
-    "twice"
+    "joined ends",
+    "named twice",
+    "both neighbours"
    ],
    "source": "items.json N29 commits; S147 note 5 (the reviewer read 4dbc3e5..7dd8828); git show 7dd8828 line numbers",
    "note": "N29's reviewer named it in a note (S147 note 5), logged as a finding and not fixed; the profiles.py naming fault predates N29 (397cd37e, 31d77449; splines in 030d1404) and is outside the diff: only the offset.py lines are new in it."
@@ -106,7 +106,7 @@
    "class": "Missing view fit: the DXF display shown before OK is never fitted to the view, so a small drawing is a speck at the launch zoom and a large one shows only in part.",
    "keywords": [
     "fit",
-    "zoom",
+    "fitted",
     "speck",
     "too small",
     "off screen",
@@ -184,11 +184,10 @@
    "class": "The right column's dock heights are not restored when the dialog closes: entering a sketch beside the open dialog changes the column's docks, so _dialog_closed's same-docks check skips the resize and the idle Command panel stays taller.",
    "keywords": [
     "command panel",
-    "column",
     "taller",
-    "height",
     "same docks",
-    "resizedocks"
+    "resizedocks",
+    "28 px"
    ],
    "source": "S152 (cause named: _give_dialog_room and _dialog_closed); the sketch is entered beside the dialog in _start_tool",
    "note": "main_window.py is not in 26908e2's diff (the fault dates from Insert SVG, chunk 6 X7); only the insert_tools.py lines are new in N30."
@@ -230,9 +229,8 @@
     "sketch palette",
     "squeezed",
     "least height",
-    "next sketch",
-    "cut",
-    "height"
+    "cut short",
+    "next sketch"
    ],
    "source": "S152's last part, the same cause; main_window line numbers from git show 26908e2",
    "note": "As ed-n30-4: main_window.py is outside the diff."
@@ -328,7 +326,6 @@
     "end_direction",
     "on top of each other",
     "tangent",
-    "tie",
     "set_spline_closed"
    ],
    "source": "F17 review (S155) ran on c50c56b; set_spline_closed, interpolate's refusal and end_direction read at c50c56b (f9d0777 does not touch them)"
@@ -390,7 +387,7 @@
     "arc_step",
     "coarse",
     "many-sided",
-    "32"
+    "32 sides"
    ],
    "source": "F19 = 3ca9a07, b3de709 (pass F19 in log.md); sampling found by git grep .sample( / ARC_STEP at b3de709",
    "note": "F19's diff only marks the display sketch provisional; the coarse sampling predates it (Insert DXF's display in N30, 26908e2e; Insert SVG's in chunk 6), so a reviewer of F19 meets it only as untouched neighbouring code."
@@ -430,7 +427,7 @@
    "class": "The canvas's Leave event clears only the widget's hovered and not the scene's OCCT detection (ClearDetected/clear_hover), so a hover highlight stays lit after the pointer leaves the canvas.",
    "keywords": [
     "leaveevent",
-    "leave",
+    "leave event",
     "clear_hover",
     "cleardetected",
     "still lit",
@@ -586,8 +583,8 @@
    "class": "The view is fitted to the shown drawing only when a file is chosen, so a setting that changes the drawing's size (Insert DXF's Units, 25.4 times larger) leaves it running off the canvas.",
    "keywords": [
     "units",
-    "fit",
     "refit",
+    "fit again",
     "off the canvas",
     "25.4",
     "size change"

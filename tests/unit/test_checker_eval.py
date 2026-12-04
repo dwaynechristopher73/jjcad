@@ -67,6 +67,14 @@ def test_a_lens_scores_a_case_caught_only_with_a_raising_finding_of_its_class_on
     )
     assert score(CASE, "hamilton", answer({**found, "severity": "major"})) == ("missed", None), "Mr. Hamilton raises by FAIL or FLAG"
     assert score(CASE, "reviewer", "No table at all.") == ("not checked", None)
+    # item-check round 1 (Mr. Hamilton's row 6, the reviewer's note 12): a keyword counts as a word, never inside another;
+    # every line listed after the path is read, as is "(lines a-b)"
+    worded = {**CASE, "keywords": ["tie"]}
+    assert score(worded, "reviewer", answer({**found, "finding": "the entities' properties"})) == ("missed", None), "'tie' inside 'entities'"
+    assert score(worded, "reviewer", answer({**found, "finding": "a tie goes to the first end"})) == ("caught", 0)
+    assert score(CASE, "reviewer", answer({**found, "evidence": "jjcad/core/shapes.py:3, 15"})) == ("caught", 0), "the second number"
+    assert score(CASE, "reviewer", answer({**found, "evidence": "jjcad/core/shapes.py:3 and 40-44"})) == ("missed", None)
+    assert score(CASE, "reviewer", answer({**found, "evidence": "jjcad/core/shapes.py (lines 18-30)"})) == ("caught", 0), "the (lines a-b) form"
 
 
 def test_every_case_of_the_set_resolves_and_the_set_holds_the_specs_cases(capsys):
@@ -142,7 +150,17 @@ def test_a_case_s_export_is_its_head_with_an_excluded_path_at_its_base_and_its_b
     for lens in ("reviewer", "hamilton"):
         text = (where / f"{lens}-brief.md").read_text(encoding="utf-8")
         assert str(where / "tree") in text and str(where / "change.diff") in text and '"findings"' in text, text
-        assert "theme.py left as at its base" in text and "count" not in text.lower(), "the brief says what the case must draw"
+        for leak in ("theme.py", case["id"], base, head, base[:7], head[:7], "count", "eval set", "stub"):
+            assert leak not in text, f"the brief gives away {leak!r}: {text}"
+    assert where.name == checker_eval.label(case) and case["id"] not in str(where), "the export's folder names the case"
+    (where / "export.done").unlink()  # an export cut off part way: made again, never reused
+    (where / "tree" / "jjcad" / "theme.py").write_text("RULES = ['QPushButton:checked']\n", encoding="utf-8")
+    checker_eval.prepare(repo, case)
+    assert (where / "tree" / "jjcad" / "theme.py").read_text(encoding="utf-8") == "RULES = []\n", "a cut-off export was reused"
+    assert checker_eval.form_problems({**case, "id": "a/b", "exclude": ["../outside.py"]}) == [
+        "a/b: an id is lower-case letters, digits and hyphens",
+        "a/b: '../outside.py' reaches outside the tree",
+    ]
 
 
 def test_an_agent_s_answer_tokens_and_wall_time_are_read_from_its_transcript(tmp_path):
@@ -191,11 +209,56 @@ def test_a_change_is_not_taken_when_a_case_caught_in_both_before_runs_is_missed_
     a, b, u, g = ("a", "reviewer"), ("b", "reviewer"), ("u", "hamilton"), ("g", "hamilton")
     before = [{a: c, b: c, u: c, g: m}, {a: c, b: c, u: m, g: m}]
     after = [{a: m, b: c, u: m, g: c}, {a: m, b: m, u: m, g: c}]
-    assert checker_eval.compare(before, after) == {"taken": False, "lost": [a], "gained": [g], "unstable": [b, u]}
+    assert checker_eval.compare(before, after) == {"judged": True, "taken": False, "lost": [a], "gained": [g], "unstable": [b, u], "incomplete": []}
     assert checker_eval.compare(before, before)["taken"] is True
-    assert checker_eval.compare([{a: c}, {a: c}], [{a: n}, {a: n}]) == {"taken": True, "lost": [], "gained": [], "unstable": []}
     with pytest.raises(checker_eval.EvalError):
         checker_eval.compare(before[:1], after)
+    # item-check round 1 (the reviewer's row 1, Mr. Hamilton's row 5): a pair caught twice before that an after-run did
+    # not score, or scored "not checked", is incomplete: the comparison is not judged and the change not taken
+    for after_side in ([{a: n}, {a: n}], [{a: m}, {}], [{a: c}, {a: n}]):
+        verdict = checker_eval.compare([{a: c}, {a: c}], after_side)
+        assert (verdict["judged"], verdict["taken"], verdict["incomplete"]) == (False, False, [a]), (after_side, verdict)
+
+
+def test_a_score_is_never_taken_again_unsaid_and_compare_refuses_a_side_it_cannot_judge(tmp_path, capsys):
+    """item-check round 1 (Mr. Hamilton's rows 5 and 7, the reviewer's rows 3 and 13): a pair already scored in a run is
+    scored again only with its reason, kept beside the first line; an item-check record of a case is scored by the
+    lens's rows a verifier did not drop; compare refuses a run with no line, a run named twice on one side, and a side
+    whose lens read two versions of its agent file."""
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "checker_eval_set.json").write_text(json.dumps({"cases": [CASE]}), encoding="utf-8")
+    on = {"severity": "major", "finding": "COUNT_LIMIT never checked", "evidence": "jjcad/core/shapes.py:12", "fix": "", "dropped": False}
+    record = {
+        "tokens": {"in": 1000, "out": 10},
+        "session_effort": "xhigh",
+        "rows": [{**on, "lens": "reviewer"}, {**on, "lens": "hamilton", "severity": "FLAG", "dropped": True}],
+    }
+    check = tmp_path / "made-1-check.json"
+    check.write_text(json.dumps(record), encoding="utf-8")
+    main = checker_eval.main
+    assert main(["score", "made-1", "--lens", "reviewer", "--run", "r1", "--check", str(check)], repo=tmp_path) == 0
+    assert main(["score", "made-1", "--lens", "hamilton", "--run", "r1", "--check", str(check)], repo=tmp_path) == 0
+    assert main(["score", "made-1", "--lens", "reviewer", "--run", "r1", "--check", str(check)], repo=tmp_path) == 1, "a re-score unsaid"
+    assert "already scored in run r1" in capsys.readouterr().out
+    assert main(["score", "made-1", "--lens", "reviewer", "--run", "r1", "--check", str(check), "--again", "the answer read again"], repo=tmp_path) == 0
+    lines = checker_eval.runs(tmp_path)
+    assert [(e["lens"], e["result"], e.get("again")) for e in lines] == [
+        ("reviewer", "caught", None),
+        ("hamilton", "missed", None),
+        ("reviewer", "caught", "the answer read again"),
+    ], lines
+    assert lines[0]["tokens_in"] == 500 and lines[0]["definition"] == "", "no agent file in the made repository"
+    for line in ({**lines[0], "run": "r2"}, {**lines[1], "run": "r2"}):
+        checker_eval.record(tmp_path, line)
+    assert main(["compare", "--before", "r1", "r2", "--after", "r1", "rX"], repo=tmp_path) == 1
+    assert "run 'rX' has no line" in capsys.readouterr().out
+    assert main(["compare", "--before", "r1", "r1", "--after", "r1", "r2"], repo=tmp_path) == 1
+    assert "named twice on one side" in capsys.readouterr().out
+    checker_eval.record(tmp_path, {**lines[0], "run": "r3", "definition": "aaaaaaaaaaaa"})
+    assert main(["compare", "--before", "r1", "r3", "--after", "r1", "r2"], repo=tmp_path) == 1
+    assert "read 2 versions of its agent file" in capsys.readouterr().out
+    assert main(["compare", "--before", "r1", "r2", "--after", "r1", "r2"], repo=tmp_path) == 0
+    assert capsys.readouterr().out.strip().endswith("taken")
 
 
 def test_the_item_routine_names_the_set_as_the_check_for_a_change_to_what_a_checker_agent_reads_or_runs_at():
@@ -215,3 +278,7 @@ def test_the_item_routine_names_the_set_as_the_check_for_a_change_to_what_a_chec
         "twice",
     ):
         assert named in step, f"the eval step does not name {named}: {step}"
+    # item-check round 1 (the reviewer's row 3, Mr. Hamilton's rows 7 and 8): which change runs which way, what the set
+    # cannot measure, the ceiling and its stop, and a baseline of two runs
+    for named in ("--agent", "--check", "measures nothing", "10 points", "100 million", "planner chat", "two runs", "started before"):
+        assert named in step, f"the eval step does not say {named!r}: {step}"
