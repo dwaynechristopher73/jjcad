@@ -250,6 +250,8 @@ def test_pass_refuses_a_check_run_with_the_changed_agent_file_and_passes_one_run
     out = pass_item(repo)
     assert out[0].startswith("I1 passed")
     assert item_of(repo)["judged"]["changed"] == [".claude/agents/hamilton.md"]
+    # round 3 (rows 5 and 7): the pass names the items.py that ran it, a trace of a pass run outside the base copy
+    assert item_of(repo)["judged"]["pass_by"] == items._blob((ROOT / "tools" / "items.py").read_bytes())
 
 
 def test_a_check_run_in_a_later_session_with_the_changed_file_is_refused(tmp_path):
@@ -386,7 +388,8 @@ def test_item_check_is_recorded_by_the_base_item_check_under_the_hold_and_stampe
 
 
 def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path):
-    repo = make_repo(tmp_path, {"tools/items.py": "# the base's\n", "tools/mutate_lines.py": FAKE_TOOL.format(who="base"), "jjcad/core/x.py": "x = 1\n"})
+    tools = {"tools/items.py": "# the base's\n", "tools/mutate_lines.py": FAKE_TOOL.format(who="base"), "tools/nightly.py": FAKE_TOOL.format(who="base")}
+    repo = make_repo(tmp_path, {**tools, "jjcad/core/x.py": "x = 1\n"})
     base = started(repo)
     write(repo, {"tools/items.py": "# the item's\n", "tools/mutate_lines.py": FAKE_TOOL.format(who="head")})
     commit(repo, "items.py and the mutation tool changed")
@@ -399,16 +402,23 @@ def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path
     (running / "items.py").write_text("# the base's\n")
     assert items.pass_modules_refusal(repo, "I1", base, running) is None
     assert bj.runs_refusal(repo, "I1", j) is None  # no core or solver line changed: the item's mutation step runs nothing (round 2)
+    (repo / "jjcad/core/gone.py").write_text("g = 1\n")
+    commit(repo, "a core file the item will delete")
     write(repo, {"jjcad/core/x.py": "x = 2\n", "jjcad/core/y.py": "y = 1\n"})
+    (repo / "jjcad/core/gone.py").unlink()  # a deleted file has no line to mutate (round 3, row 13)
     commit(repo, "core lines changed")
     j = bj.judgement(repo, "I1", item_of(repo))
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)
     assert bj.run_tool(repo, "I1", "mutate_lines", ["--help"]) == 0
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # a run of the item's step, not any run
-    assert bj.run_tool(repo, "I1", "mutate_lines", ["--item", "I1", "--files", "jjcad/core/y.py"]) == 0
+    assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", "HEAD", "--item", "I1"]) == 0
+    assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 3 (row 3): it mutated nothing
+    assert bj.run_tool(repo, "I1", "nightly", ["--only", "property", "--item", "I1"]) == 0
+    assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 3 (row 11): not the mutation step
+    assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", base, "--item", "I1", "--files", "jjcad/core/y.py"]) == 0
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # a part that left jjcad/core/x.py out
-    assert bj.run_tool(repo, "I1", "mutate_lines", ["--item", "I1", "--files", "jjcad/core/x.py"]) == 0
-    assert (repo / "ran.txt").read_text().startswith("base --item I1 ")  # the base copy's tool, on this working tree
+    assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", base, "--item", "I1", "--files", "jjcad/core/x.py"]) == 0
+    assert (repo / "ran.txt").read_text().startswith(f"base --base {base} --item I1 ")  # the base copy's tool, on this working tree
     assert bj.runs_refusal(repo, "I1", j) is None  # the parts cover every changed core file
     write(repo, {"jjcad/core/x.py": "x = 3\n"})
     commit(repo, "a later core change")
@@ -465,7 +475,8 @@ def test_a_resolved_hamilton_row_counts_only_when_the_base_item_check_resolved_i
     head = commit(repo, "item_check.py changed")
     j = bj.judgement(repo, "I1", item_of(repo))
     row = {"row": 1, "lens": "hamilton", "severity": "FAIL", "finding": "x", "resolution": {"fixed": head[:7]}}
-    record = {"item": "I1", "run": "wf_2", "rows": [row], "judge": stamp_at_base(repo, base)}
+    record = {"item": "I1", "run": "wf_2", "rows": [row]}
+    record["judge"] = stamp_at_base(repo, base, digest=bj.record_digest(record))  # round 3 (row 4): the record as record-check wrote it
     assert "row 1's resolution was not written by the base's item_check.py" in bj.check_refusal(repo, "I1", j, record, False)
     entry = {"item": "I1", "tool": "item_check", "args": ["resolve", "I1", "1", "--fixed", head[:7]], "base": base, "exit": 0}
     entry["copy"] = {"tools/item_check.py": blob(repo, base, "tools/item_check.py")}
@@ -498,18 +509,49 @@ def main(argv, repo=None):
     assert entry["record_run"] == "wf_9" and entry["resolution"] == {"fixed": "abc1234"}
 
 
-def test_a_reopened_item_keeps_its_base(tmp_path):
-    # item-check round 2 (row 3): the fix of a reopened item is judged at the item's base, never by its own earlier change
-    repo = make_repo(tmp_path)
+def test_the_pass_reads_the_items_base_itself_before_base_judge(tmp_path, monkeypatch):
+    # item-check round 3 (row 1, the reviewer's blocker): a changed base_judge.py whose judgement() returns None, or names
+    # another base, cannot switch the pass's own module check off
+    repo = make_repo(tmp_path, {"tools/base_judge.py": "# the base's\n"})
     base = started(repo)
+    write(repo, {"tools/base_judge.py": "# the item's\n"})
+    head = commit(repo, "base_judge.py changed")
+    monkeypatch.setattr(bj, "judgement", lambda *args, **kwargs: None)
+    with pytest.raises(items.ItemsError, match="its pass is judged by tools/base_judge.py as it stood at the base"):
+        pass_item(repo)
+    monkeypatch.setattr(bj, "judgement", lambda *args, **kwargs: bj.Judgement(head, (), git(repo, "rev-parse", "HEAD^{tree}")))
+    with pytest.raises(items.ItemsError, match=f"not its base's {base[:7]}"):
+        pass_item(repo)
+
+
+def test_a_record_changed_after_record_check_wrote_it_is_refused_when_item_check_changed(tmp_path):
+    # item-check round 3 (row 4, Mr. Hamilton's row 8): the item's own item_check.py may rewrite more than a resolution
+    repo = make_repo(tmp_path, {"tools/item_check.py": "# the base's\n"})
+    base = started(repo)
+    write(repo, {"tools/item_check.py": "# the item's\n"})
+    commit(repo, "item_check.py changed")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    row = {"row": 1, "lens": "hamilton", "severity": "FAIL", "finding": "x"}
+    record = {"item": "I1", "run": "wf_3", "lenses": {"hamilton": {"state": "returned"}}, "rows": [row]}
+    record["judge"] = stamp_at_base(repo, base, digest=bj.record_digest(record))
+    assert bj.check_refusal(repo, "I1", j, record, False) is None
+    row["severity"] = "FLAG"  # the FAIL turned into a FLAG after the record was written
+    assert "changed since record-check wrote it" in bj.check_refusal(repo, "I1", j, record, False)
+
+
+def test_a_reopened_item_takes_a_new_base(tmp_path):
+    # item-check round 3 (row 2, Mr. Hamilton's row 9): a fix after a pass is a new change, judged by the checkers HEAD has
+    # accepted; the item's first change passed its own judgement at its base (round 2's row 3 answered in S268)
+    repo = make_repo(tmp_path)
+    started(repo)
     path = repo / items.ITEMS
     data = json.loads(path.read_text(encoding="utf-8"))
     data["items"][0]["status"] = "passed"
     data["items"][0]["passed"] = "2026-12-03"
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-    commit(repo, "I1 passed, then other work")
+    head = commit(repo, "I1 passed, then other work")
     items.cmd_start(repo, "I1", "S2")
-    assert item_of(repo)["base"] == base
+    assert item_of(repo)["base"] == head
 
 
 def test_a_later_session_started_while_the_settings_were_held_read_the_base(tmp_path):
@@ -630,8 +672,11 @@ def test_the_files_that_override_the_listed_tables_are_checker_files_the_gate_ho
     # round 2 (row 8): pytest 9.2's other ini files, at the root and under tests/, where its search starts
     pytest_files = ("pytest.toml", ".pytest.toml", ".pytest.ini", "tox.ini", "setup.cfg")
     names += [*pytest_files, *(f"tests/{n}" for n in (*pytest_files, "pytest.ini", "pyproject.toml"))]
+    # round 3 (row 10): the screen level runs tests/ui and a docs quick tests/unit, where pytest's search then starts
+    names += [f"tests/{d}/{n}" for d in ("ui", "unit", "ui/sketch") for n in (*pytest_files, "pytest.ini", "pyproject.toml")]
     for name in names:
-        assert bj.is_checker(name) and name in bj.GATE_HELD, name
+        assert bj.is_checker(name) and bj.gate_holds(name), name
+    assert not bj.is_checker("tests/ui/conftest.py")  # the SPEC lists tests/conftest.py alone
 
 
 def test_gate_counts_is_read_from_the_working_tree_by_the_count_check(tmp_path):
@@ -671,6 +716,16 @@ def test_release_force_gives_back_after_head_moved(tmp_path):
         bj.release(repo)
     assert bj.release(repo, force=True) == ["given back: .claude/agents/hamilton.md"]
     assert (repo / ".claude/agents/hamilton.md").read_text() == "the item's\n" and not (repo / bj.HOLD).exists()
+
+
+def test_a_run_logs_the_head_it_started_at(tmp_path):
+    # item-check round 3 (row 12): a commit made during a long run is not credited with it
+    committer = 'import subprocess\ndef main(argv, repo=None):\n    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "made during the run"], cwd=repo, check=True)\n    return 0\n'
+    repo = make_repo(tmp_path, {"tools/fault_hunt.py": committer})
+    started(repo)
+    before = git(repo, "rev-parse", "HEAD")
+    assert bj.run_tool(repo, "I1", "fault_hunt", []) == 0
+    assert bj.runs(repo)[-1]["head"] == before != git(repo, "rev-parse", "HEAD")
 
 
 def test_a_mistyped_commit_is_named_as_no_commit(tmp_path):

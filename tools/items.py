@@ -343,9 +343,10 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
         item["sessions"].append(session)
     item.setdefault("started", now()[:10])
     head = base_judge.head_of(repo)
-    if head and not item.get("base"):
-        # item M-R15: the checks judge the item's checker files as they stood here; a fix after a pass and an item taken up
-        # again after a block keep it, so neither is judged by the item's own earlier change (item-check round 2, row 3)
+    if head and (reopened or not item.get("base")):
+        # item M-R15: the checks judge the item's checker files as they stood here. A fix after a pass is a new change,
+        # judged by the checkers HEAD has accepted, the item's first change among them, which passed its own judgement at
+        # its base (item-check round 3, row 2); an item taken up again after a block keeps the base its unjudged work began at
         item["base"] = head
     item["blocked_by"] = None
     check_unlocked(repo)
@@ -437,6 +438,12 @@ def _listed(repo: Path, rev: str) -> dict[str, str]:
     return {line.split("\t", 1)[1]: line.split()[2] for line in proc.stdout.splitlines() if "\t" in line}
 
 
+def _top(repo: Path) -> bool:
+    """Whether ``repo`` is the top of a git work tree (a test's scratch folder inside one is not), by this file's own git."""
+    proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=repo, capture_output=True, text=True)
+    return proc.returncode == 0 and Path(proc.stdout.strip()).resolve() == repo.resolve()
+
+
 def pass_modules_refusal(repo: Path, item_id: str, base: str, folder: Path) -> str | None:
     """Item M-R15: the pass is judged by the modules it runs from ``folder`` (the running items.py's) as they stood at
     the item's base; a module the repository holds at its base or at HEAD that ``folder`` holds in another version
@@ -465,10 +472,15 @@ def cmd_pass(
         raise ItemsError(f"{item_id} needs its commits (--commit SHA)")
     if not reviewer.strip():
         raise ItemsError(f"{item_id} needs the reviewer's verdict (--reviewer)")
-    try:  # item M-R15: a change never judges itself; before any record is read, by modules the item may have changed
+    # item M-R15: a change never judges itself. The modules this pass runs are checked first, by this file's own code against
+    # the base it reads itself, before base_judge.py (which may be the item's change) is asked anything (item-check round 3, row 1)
+    if item.get("base") and _top(repo):
+        why = pass_modules_refusal(repo, item_id, item["base"], Path(__file__).resolve().parent)
+        if why:
+            raise ItemsError(why)
+    try:
         judged = base_judge.judgement(repo, item_id, item)
-        why = pass_modules_refusal(repo, item_id, judged.base, Path(__file__).resolve().parent) if judged else None
-        why = why or (base_judge.commits_refusal(repo, item_id, judged, commits) if judged else None)
+        why = base_judge.commits_refusal(repo, item_id, judged, commits) if judged else None
     except base_judge.JudgeError as exc:
         raise ItemsError(str(exc)) from None
     if why:
@@ -500,7 +512,13 @@ def cmd_pass(
     if explore is not None:
         item["explore"] = cell(explore)
     if judged and judged.changed:
-        item["judged"] = {"base": judged.base[:7], "changed": list(judged.changed), "tree": judged.gate_tree[:12]}
+        # pass_by: the items.py that ran this pass, a trace of a pass run outside the base copy (item-check round 3, rows 5 and 7)
+        item["judged"] = {
+            "base": judged.base[:7],
+            "changed": list(judged.changed),
+            "tree": judged.gate_tree[:12],
+            "pass_by": _blob(Path(__file__).read_bytes()),
+        }
     if start_only:
         item["start_only"] = start_only
     item.setdefault("passed", now()[:10])

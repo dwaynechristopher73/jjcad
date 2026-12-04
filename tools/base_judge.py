@@ -51,9 +51,12 @@ file in the working tree is held: written back to its base version for the run a
 A session that starts while a hold stands reads the held files' base versions: each hold's start and end are logged
 (``.gate/judge/holds.jsonl``), so a fresh session started under a hold of the settings may run item-check for an item
 that changed them. ``release`` refuses while a held file was edited, or after a commit moved HEAD during the hold
-(``release --force`` once that commit was looked at). The files that override pyproject.toml's tables (``pytest.ini``,
-a root ``conftest.py``, ``ruff.toml``, ``.ruff.toml``, ``pyrightconfig.json``, ``.importlinter``) are on the list and
-held by the gate. Each run has its own copy, removed when it ends.
+(``release --force`` once that commit was looked at). The files that override pyproject.toml's tables are on the list and
+held by the gate: a root ``conftest.py``, ``ruff.toml``, ``.ruff.toml``, ``pyrightconfig.json``, ``.importlinter``, and
+pytest's ``pytest.ini``, ``pytest.toml``, ``.pytest.toml``, ``.pytest.ini``, ``tox.ini`` and ``setup.cfg`` at the root
+and, with a ``pyproject.toml``, anywhere under ``tests/``. Each run has its own copy, removed when it ends, and logs the
+HEAD it started at. A stamped item-check record carries a digest of itself as record-check wrote it; for an item that
+changes ``item_check.py``, a record changed since (beyond its resolutions) is refused.
 
 A changed file that acts only from a session's start (the settings, a new hook) has its effect shown in the next fresh
 session and recorded there (``items.py shown``); that showing is not the item's pass. ``.github/workflows/tests.yml``
@@ -201,14 +204,31 @@ class Judgement(NamedTuple):
 
 
 # ---------------------------------------------------------------------------- the list
+def _tests_ini(path: str) -> bool:
+    """A pytest ini file, or a pyproject.toml, anywhere under tests/: a run of tests/ui (the screen level) or of one test
+    file starts pytest's search below tests/ (item-check round 3, row 10)."""
+    return path.startswith("tests/") and path.rsplit("/", 1)[-1] in (*_PYTEST_FILES, "pyproject.toml")
+
+
 def is_checker(path: str) -> bool:
     """A checker file, or one of pyproject.toml's checker tables by its name in ``TABLES``."""
-    return path in CHECKER_FILES or path in OVERRIDES_FULL or path in TABLES or path.startswith(CHECKER_DIRS) or bool(_GATE_FILE.match(path))
+    return (
+        path in CHECKER_FILES or path in OVERRIDES_FULL or _tests_ini(path) or path in TABLES or path.startswith(CHECKER_DIRS) or bool(_GATE_FILE.match(path))
+    )
+
+
+def gate_holds(path: str) -> bool:
+    """A file the gate reads as a plain file, which a gate hold puts back to the base."""
+    return path in GATE_HELD or _tests_ini(path)
 
 
 def gate_reads(path: str, level: str) -> bool:
     """Whether a gate of ``level`` reads the checker path."""
-    full = bool(_GATE_FILE.match(path)) or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *OVERRIDES_FULL)
+    full = (
+        bool(_GATE_FILE.match(path))
+        or _tests_ini(path)
+        or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *OVERRIDES_FULL)
+    )
     return full or (level == "quick" and path in QUICK_ONLY)
 
 
@@ -397,7 +417,7 @@ def judgement(repo: Path, item_id: str, item: dict) -> Judgement | None:
     if subprocess.run(["git", "merge-base", "--is-ancestor", base, head], cwd=repo, capture_output=True).returncode:
         raise JudgeError(f"{item_id}'s base commit {base[:7]} is not an ancestor of HEAD: its diff cannot be judged")
     diff = tuple(changed(repo, base, head))
-    held = [p for p in diff if p in GATE_HELD]
+    held = [p for p in diff if gate_holds(p)]
     tree = judged_tree(repo, head, base, held) if held else git(repo, "rev-parse", f"{head}^{{tree}}")
     return Judgement(base, diff, tree)
 
@@ -442,7 +462,7 @@ def gate_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
             if used != base_ids.get(path):
                 where = (
                     "the gate reads it from the working tree, so this tool cannot run it at the base yet"
-                    if path not in GATE_COPY and path not in GATE_HELD
+                    if path not in GATE_COPY and not gate_holds(path)
                     else f"run `{command}`"
                 )
                 return (
@@ -503,6 +523,14 @@ def check_refusal(repo: Path, item_id: str, j: Judgement, record: dict | None, s
                     "(`items.py shown`)"
                 )
     if "tools/item_check.py" in j.changed:
+        # the record as the base's item_check.py wrote it, its resolutions apart: the item's own item_check.py may rewrite
+        # a row, a lens or a severity after record-check (round 3, row 4)
+        if stamp.get("digest") != record_digest(record or {}):
+            return (
+                f"{item_id} changes tools/item_check.py, and its item-check record changed since record-check wrote it, beyond its "
+                "resolutions: the item's own item_check.py may have rewritten it (item M-R15); run record-check again, and resolve rows "
+                f"with `python tools/base_judge.py run {item_id} item_check resolve ...`"
+            )
         # a resolution is the base's item_check.py's to write (round 1, row 1), in this record, as it stands (round 2, row 1:
         # rows are numbered afresh in each round's record)
         resolved = [
@@ -525,6 +553,14 @@ def check_refusal(repo: Path, item_id: str, j: Judgement, record: dict | None, s
                     f"{row.get('row')} --fixed <sha>`"
                 )
     return None
+
+
+def record_digest(record: dict) -> str:
+    """A digest of an item-check record without its stamp and its rows' resolutions: what record-check wrote, which only
+    a resolution may change afterwards (item-check round 3, row 4)."""
+    body = {key: value for key, value in record.items() if key != "judge"}
+    body["rows"] = [{key: value for key, value in row.items() if key != "resolution"} for row in record.get("rows", [])]
+    return "sha256:" + hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def hold_windows(repo: Path, item_id: str, base: str) -> list[tuple[list[str], datetime, datetime | None]]:
@@ -587,6 +623,23 @@ def _files_of(run: dict) -> list[str] | None:
     return out
 
 
+def _mutation_reaches(repo: Path, run: dict, base: str) -> bool:
+    """Whether a mutation run mutated the lines changed since ``base``: mutate_lines' ``--base``, or nightly's mutation
+    step's ``--lines-since`` (or ``--since``), at the base or before it (item-check round 3, rows 3 and 11)."""
+    args = [str(a) for a in run.get("args") or []]
+
+    def value(flag: str) -> str | None:
+        return args[args.index(flag) + 1] if flag in args and args.index(flag) + 1 < len(args) else None
+
+    if run.get("tool") == "nightly":
+        if "mutation" not in (value("--only") or "").split(","):
+            return False
+        start = value("--lines-since") or value("--since")
+    else:
+        start = value("--base")
+    return bool(start) and _reaches(repo, str(start), base)
+
+
 def _reaches(repo: Path, start: str, base: str) -> bool:
     """Whether a --range from ``start`` reads every commit since ``base``: ``start`` is ``base`` or one of its ancestors."""
     full = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{start}^{{commit}}"], cwd=repo, capture_output=True, text=True).stdout.strip()
@@ -600,12 +653,17 @@ def runs_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
     head = git(repo, "rev-parse", "HEAD")
     # every run counted read the item's commits as they stand at the pass (round 2, rows 5 and 16 (b))
     done = [r for r in runs(repo) if r.get("item") == item_id and r.get("base") == j.base and r.get("exit") == 0 and r.get("head") == head]
-    core = [p for p in git(repo, "diff", "--name-only", j.base, head, "--", "jjcad/core", "jjcad/solver").splitlines() if p.endswith(".py")]
+    # the core and solver files with an added line: a deleted file, or one with only removed lines, has none to mutate (round 3, row 13)
+    numstat = git(repo, "diff", "--numstat", j.base, head, "--", "jjcad/core", "jjcad/solver").splitlines()
+    core = [p for added, _removed, p in (line.split("\t", 2) for line in numstat if line.count("\t") >= 2) if p.endswith(".py") and added not in ("0", "-")]
     for path in (p for p in j.changed if p in MUTATION and core):  # the step runs on changed core and solver lines alone
         steps = [
             r
             for r in done
-            if r.get("tool") in ("mutate_lines", "nightly") and _item_run(r, item_id) and (r.get("copy") or {}).get(path, "missing") == base_ids.get(path)
+            if r.get("tool") in ("mutate_lines", "nightly")
+            and _item_run(r, item_id)
+            and _mutation_reaches(repo, r, j.base)
+            and (r.get("copy") or {}).get(path, "missing") == base_ids.get(path)
         ]
         if not (any(_files_of(r) is None for r in steps) or set(core) <= {f for r in steps for f in (_files_of(r) or [])}):
             return (
@@ -818,7 +876,7 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
     if j is None:
         raise JudgeError(f"{repo} is not the top of a git work tree")
     copy = export(repo, j.base)
-    held = [p for p in j.changed if p in GATE_HELD]
+    held = [p for p in j.changed if gate_holds(p)]
     if held:
         hold(repo, item_id, j.base, "gate", held)
     else:
@@ -919,6 +977,7 @@ def record_check(repo: Path, item_id: str, run_id: str, effort: str, projects: P
     record["judge"] = {
         "item": item_id,
         "base": j.base,
+        "digest": record_digest(record),  # the record as the base's item_check.py wrote it (round 3, row 4)
         "held": held_ids,
         "copy": copy_ids(repo, j.base, sorted(CHECK_COPY)),
         "held_at": manifest["held_at"] if manifest else None,
@@ -942,6 +1001,7 @@ def run_tool(repo: Path, item_id: str, tool: str, args: list[str]) -> int:
     folder, reads = RUN_TOOLS[tool]
     copy = export(repo, base)
     started = now()
+    head = git(repo, "rev-parse", "HEAD")  # the commits the run read: a commit made during it is not credited (round 3, row 12)
     try:
         code = boot(repo, copy / "tools" / folder, tool, args)
     finally:
@@ -952,7 +1012,7 @@ def run_tool(repo: Path, item_id: str, tool: str, args: list[str]) -> int:
         "args": args,
         "base": base,
         "copy": copy_ids(repo, base, [*reads, "tools/base_judge.py"]),
-        "head": git(repo, "rev-parse", "HEAD"),
+        "head": head,
         "started": started,
         "finished": now(),
         "exit": code,
@@ -982,7 +1042,7 @@ def status(repo: Path, item_id: str) -> list[str]:
         if gate_reads(path, "full") or gate_reads(path, "quick"):
             how.append(
                 "the gate: "
-                + ("from the copy" if path in GATE_COPY else "held" if path in GATE_HELD else "from the working tree (cannot be judged at the base)")
+                + ("from the copy" if path in GATE_COPY else "held" if gate_holds(path) else "from the working tree (cannot be judged at the base)")
             )
         if check_reads(path):
             how.append(
@@ -999,7 +1059,7 @@ def status(repo: Path, item_id: str) -> list[str]:
         if path in ("tools/verify_report.py", "tools/fault_hunt.py"):
             how.append("run from the copy when used")
         lines.append(f"- {path}: {'; '.join(how) or 'read by no judge of the pass'}")
-    if any(p in GATE_HELD for p in j.changed):
+    if any(gate_holds(p) for p in j.changed):
         lines.append(f"the gate's judged tree: {j.gate_tree[:12]}")
     return lines
 
