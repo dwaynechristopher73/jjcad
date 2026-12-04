@@ -147,12 +147,15 @@ def test_a_case_s_export_is_its_head_with_an_excluded_path_at_its_base_and_its_b
 
 def test_an_agent_s_answer_tokens_and_wall_time_are_read_from_its_transcript(tmp_path):
     """``score`` reads the agent's own transcript: its last answer, every request's tokens once (a request's last line
-    kept) and the time from its first line to its last."""
+    kept) and the time from its first line to its last. A background agent gives its answer back through the
+    hand-back tool's message, after its last words in text (the pilot's first scoring read that text and scored "not
+    checked")."""
     path = tmp_path / "proj" / "session" / "subagents" / "agent-abc123.jsonl"
     path.parent.mkdir(parents=True)
 
-    def line(stamp, kind, text="", rid=None, used=None):
-        entry = {"type": kind, "timestamp": stamp, "message": {"content": [{"type": "text", "text": text}]}}
+    def line(stamp, kind, text="", rid=None, used=None, handback=False):
+        part = {"type": "tool_use", "name": "SubagentHandback", "input": {"message": text}} if handback else {"type": "text", "text": text}
+        entry = {"type": kind, "timestamp": stamp, "message": {"content": [part]}}
         if kind == "assistant":
             entry["requestId"] = rid
             entry["message"].update({"id": rid, "model": "claude-opus-5-5", "usage": used})
@@ -166,7 +169,8 @@ def test_an_agent_s_answer_tokens_and_wall_time_are_read_from_its_transcript(tmp
                 line("2026-12-04T10:00:00Z", "user", "the brief"),
                 line("2026-12-04T10:00:30Z", "assistant", "reading", "r1", used),
                 line("2026-12-04T10:00:31Z", "assistant", "reading", "r1", used),
-                line("2026-12-04T10:02:00Z", "assistant", answer(), "r2", used),
+                line("2026-12-04T10:01:00Z", "assistant", "The table follows in my hand-back.", "r2", used),
+                line("2026-12-04T10:02:00Z", "assistant", answer(), "r2", used, handback=True),
             ]
         )
         + "\n",

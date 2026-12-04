@@ -167,7 +167,8 @@ def prepare(repo: Path, case: dict) -> Path:
                 target.unlink(missing_ok=True)
             else:
                 target.write_bytes(at_base.stdout)
-    spec = ["--", ".", *[f":(exclude){p}" for p in case.get("exclude", [])]]
+    # item-check's diff leaves out the generated KB tables and the progress files (the item routine's step 3)
+    spec = ["--", ".", ":(exclude)docs/kb", ":(exclude)docs/progress", *[f":(exclude){p}" for p in case.get("exclude", [])]]
     (where / "change.diff").write_bytes(git(repo, "diff", case["base"], case["head"], *spec).stdout)
     (where / "log.txt").write_bytes(git(repo, "log", "--format=commit %H%n%n%B", f"{case['base']}..{case['head']}").stdout)
     for lens in LENSES:
@@ -231,6 +232,23 @@ def transcript(agent: str, root: Path = PROJECTS) -> Path:
     return found[0]
 
 
+def answer_of(entry: dict) -> str:
+    """What one of an agent's lines says: its text, and the message it hands back (a background agent's answer comes
+    through the hand-back tool, not as text)."""
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    said = []
+    for part in content if isinstance(content, list) else []:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text" and isinstance(part.get("text"), str):
+            said.append(part["text"])
+        elif part.get("type") == "tool_use" and part.get("name") == "SubagentHandback" and isinstance(part.get("input"), dict):
+            said.append(str(part["input"].get("message", "")))
+    return "\n".join(s for s in said if s)
+
+
 def agent_figures(path: Path) -> dict:
     """An agent's final answer, its tokens (in: every request's context; re-read from the cache; out) and wall time."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -238,7 +256,7 @@ def agent_figures(path: Path) -> dict:
 
     requests = usage_report.requests_of(path, sub=True)
     stamps = sorted(e.get("timestamp") for e in usage_report.entries(path) if e.get("timestamp"))
-    answers = [usage_report.text_of(e) for e in usage_report.entries(path) if e.get("type") == "assistant" and usage_report.text_of(e)]
+    answers = [said for e in usage_report.entries(path) if e.get("type") == "assistant" and (said := answer_of(e))]
 
     def at(stamp: str) -> datetime:
         return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
