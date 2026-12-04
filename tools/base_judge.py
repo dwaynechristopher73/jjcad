@@ -26,13 +26,16 @@ the item's own tests still run the item's own code while the base's tool judges 
 file in the working tree is held: written back to its base version for the run and given back after from a kept copy
 (a hold starts only on a clean tree and is refused while one stands). How each judge reads each checker file:
 
-- the gate (full, screen, quick): ``gate.py`` and ``gate_map.py`` from the copy, since ``gate.py`` imports them from its
-  own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/static_baseline.json``, ``pyproject.toml``'s four
-  checker tables and the files that override them held, so the gate's record is of the judged tree, HEAD's with those
-  files at the base (``judged_tree``); ``gate_reach.py``, ``gate_durations.py`` and ``gate_counts.py`` (pytest plugins
-  loaded by name from the working tree, the last by the count check), any other ``tools/gate*.py`` the base has and
-  ``static_checks.py`` (run by its path in the working tree) from the working tree, so a change to one of them cannot be
-  judged at the base by this tool and its item does not pass (a gate file new since the base judges nothing there);
+- the gate (full, screen, quick): ``gate.py``, ``gate_map.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
+  imports them from its own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/static_baseline.json``,
+  ``pyproject.toml``'s four checker tables and the files that override them held, so the gate's record is of the judged
+  tree, HEAD's with those files at the base (``judged_tree``); the modules the gate's processes load by name
+  (``gate_reach.py``, ``gate_durations.py``, ``gate_counts.py``, any other ``tools/gate_*.py``, ``idle_input.py``,
+  ``memory_ceiling.py``, ``static_checks.py`` and the trace plugin ``trace_diag.py``) from the copy too, loaded in each
+  process the copy's gate starts by its start-up hook (``tools/gate_judged.py``, item M-R20), which the level's record
+  names (``judged.loaded``) and the stamp keeps (``loaded``), while the item's tests of them run its own versions (a gate
+  file new since the base judges nothing there). ``tools/desktop_lock.py`` is not on the list (S270): it keeps two runs
+  off one screen and reads no test's result;
 - item-check: the agents, the workflows, the item routine, ``.claude/settings.json`` and the hooks held for the whole
   workflow run, ``item_check.py`` from the copy; a session reads the settings' start-only keys and a new hook's wiring
   at its start, so a check run in a session that started after the item changed them is refused, held or not;
@@ -110,6 +113,10 @@ CHECKER_FILES = frozenset(
         "tools/line_hits.py",
         "tests/conftest.py",
         "tools/base_judge.py",
+        # item M-R20: the modules the gate's processes load besides tools/gate*.py (decision 554 (a) and (b))
+        "tools/idle_input.py",
+        "tools/memory_ceiling.py",
+        "tools/spikes/canvas_grab/trace_diag.py",
         # the files that take precedence over pyproject.toml's checker tables (item-check round 1, row 19): none is in the
         # repository; one added is a checker change
         "pytest.ini",
@@ -137,8 +144,23 @@ TABLES = {
 }
 
 # How each judge reads them (the module's docstring).
-# gate_counts.py is not here: its count check runs pytest with `-p tools.gate_counts` from the working tree (round 2, row 7)
-GATE_COPY = frozenset({"tools/gate.py", "tools/gate_map.py", "tools/base_judge.py"})
+# The files the copy's gate runs in its own process (the stamp's `copy`, the copy's own blobs).
+GATE_COPY = frozenset({"tools/gate.py", "tools/gate_map.py", "tools/gate_judged.py", "tools/base_judge.py"})
+# Item M-R20: the modules the gate's processes load from the copy by the start-up hook (the stamp's `loaded`, read from
+# the markers those processes wrote), with every other tools/gate*.py.
+GATE_LOADED = frozenset(
+    {
+        "tools/gate_reach.py",
+        "tools/gate_durations.py",
+        "tools/gate_counts.py",
+        "tools/idle_input.py",
+        "tools/memory_ceiling.py",
+        "tools/static_checks.py",
+        "tools/spikes/canvas_grab/trace_diag.py",
+    }
+)
+# Read by every level: the start wait and the per-test hold, the memory ceiling of every pytest run, the trace plugin.
+EVERY_LEVEL = frozenset({"tools/idle_input.py", "tools/memory_ceiling.py", "tools/spikes/canvas_grab/trace_diag.py"})
 GATE_HELD = frozenset({"tests/conftest.py", "tools/gate_smoke.txt", "tools/static_baseline.json", *TABLES, *OVERRIDES_FULL, *OVERRIDES_QUICK})
 QUICK_ONLY = frozenset(
     {
@@ -227,9 +249,14 @@ def gate_reads(path: str, level: str) -> bool:
     full = (
         bool(_GATE_FILE.match(path))
         or _tests_ini(path)
-        or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *OVERRIDES_FULL)
+        or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *EVERY_LEVEL, *OVERRIDES_FULL)
     )
     return full or (level == "quick" and path in QUICK_ONLY)
+
+
+def gate_loaded(path: str) -> bool:
+    """A module the gate's processes load from the base copy by the start-up hook (item M-R20): judged by the markers."""
+    return path in GATE_LOADED or (bool(_GATE_FILE.match(path)) and path not in GATE_COPY)
 
 
 def check_holds(path: str) -> bool:
@@ -452,22 +479,24 @@ def gate_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
             )
         if level == "quick" and entry.get("base") != j.base:
             return f"{item_id}'s quick gate of its judged tree ran from {str(entry.get('base'))[:7]}, not the item's base {j.base[:7]}: run `{command}`"
-        copy = (entry.get("judge") or {}).get("copy") or {}
+        stamp = entry.get("judge") or {}
+        copy, loaded = stamp.get("copy") or {}, stamp.get("loaded") or {}
         if tree_ids is None:
             tree_ids = ids_in(repo, j.gate_tree)
         for path in read:
             if _GATE_FILE.match(path) and base_ids.get(path) is None:
                 continue  # a gate file new since the base: no base gate file names it, so it judges nothing (round 1, row 15)
-            used = copy[path] if path in copy and path in GATE_COPY else tree_ids.get(path)
-            if used != base_ids.get(path):
-                where = (
-                    "the gate reads it from the working tree, so this tool cannot run it at the base yet"
-                    if path not in GATE_COPY and not gate_holds(path)
-                    else f"run `{command}`"
+            if gate_loaded(path) and path not in loaded:
+                # item M-R20: only the markers of the processes the copy's gate started say which version they loaded
+                return (
+                    f"{item_id} changes {path}, and its {level} gate's record names no version of it loaded at the base {j.base[:7]} (a gate "
+                    f"that is not the copy's, or a copy from before item M-R20, loads it from the working tree): run `{command}`"
                 )
+            used = loaded[path] if gate_loaded(path) else copy[path] if path in copy and path in GATE_COPY else tree_ids.get(path)
+            if used != base_ids.get(path):
                 return (
                     f"{item_id} changes {path}, and its {level} gate ran with {_say(path, used, base_ids, head_ids)} of it: an item whose "
-                    f"diff touches a checker file passes only on gates run with it as it stood at the base {j.base[:7]} (item M-R15); {where}"
+                    f"diff touches a checker file passes only on gates run with it as it stood at the base {j.base[:7]} (item M-R15); run `{command}`"
                 )
     return None
 
@@ -925,6 +954,9 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
         "item": item_id,
         "base": j.base,
         "copy": copy_ids(repo, j.base, sorted(GATE_COPY)),
+        # item M-R20: what the copy's gate's processes loaded, as their start-up hooks wrote it (none for a copy's gate
+        # from before that item, which loads these from the working tree)
+        "loaded": dict((entry.get("judged") or {}).get("loaded") or {}),
         "held": {p: checker_ids(repo, j.base).get(p) for p in held},
         "date": now(),
     }
@@ -1075,7 +1107,15 @@ def status(repo: Path, item_id: str) -> list[str]:
         if gate_reads(path, "full") or gate_reads(path, "quick"):
             how.append(
                 "the gate: "
-                + ("from the copy" if path in GATE_COPY else "held" if gate_holds(path) else "from the working tree (cannot be judged at the base)")
+                + (
+                    "from the copy"
+                    if path in GATE_COPY
+                    else "from the copy, loaded by the start-up hook in each process the gate starts (item M-R20)"
+                    if gate_loaded(path)
+                    else "held"
+                    if gate_holds(path)
+                    else "from the working tree (cannot be judged at the base)"
+                )
             )
         if check_reads(path):
             how.append(

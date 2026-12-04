@@ -13,14 +13,15 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
-| `tools/base_judge.py` | 1172 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
+| `tools/base_judge.py` | 1212 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
 | `tools/fault_hunt.py` | 160 | ``fault-hunt``'s merge and its record (decisions 336, 427 (c), 535 and 540; item M-R14), made by this script. |
-| `tools/gate.py` | 631 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 708 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_counts.py` | 414 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
+| `tools/gate_judged.py` | 182 | The gate's own modules judged at the base (item M-R20, decision 554 (a); item M-R15's "a change never judges itself"). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/gate_reach.py` | 398 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
@@ -113,7 +114,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/ui_durations.py` | 106 | The timings file of the hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289). |
 | `tools/upstream_digest.py` | 413 | The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I. |
 | `tools/usage_report.py` | 311 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |
-| `tools/verify_report.py` | 571 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
+| `tools/verify_report.py` | 622 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tests/data/make_addon_v11.py` | 56 | Writes ``addon_v11.jjcad``: a design saved by the schema version 11 code, before Phase 2.5 item E12 gave each saved feature its owner add-on and version (schema 12). It holds Box1, Spacer1 (the feature type of the test add-on ``tests/data/addons/spacers``), Fillet1 on Spacer1's body (``Body2``) and Box2. The tests open it through ``migrate_v11_to_v12`` with the add-on loaded (every feature comes back and is saved with its owner) and without it (Spacer1 opens as a placeholder naming the add-on it needs, Fillet1 waits on it, Box1 and Box2 are built, and a save writes Spacer1 back as it was). Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 11 (``python tests/data/make_addon_v11.py``); it refuses to run at any other. |
 | `tests/data/make_box_v1.py` | 32 | Writes ``box_v1.jjcad``: the Phase 0 sample part (a box with one filleted edge driven by the parameters L, W, H and R) saved by the schema version 1 code, before chunk 3 bumped the schema to 2 for expressions and parameters. The migration test opens it and regenerates the same box. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 1 (``python tests/data/make_box_v1.py``); it refuses to run at any other. |
 | `tests/data/make_design_v12.py` | 41 | Writes ``design_v12.jjcad``: a design saved by the schema version 12 code, before Phase 2.5 item E19 gave a design its base bodies (schema 13: the bodies no feature makes, an opened STEP model's, saved as ``base/<id>.brep`` with their record in the history). It holds Box1 and Fillet1 on one of Box1's edges. The test opens it through ``migrate_v12_to_v13``: both features come back, the design has no base bodies, and a save writes it at schema 13 with an empty ``base`` record. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 12 (``python tests/data/make_design_v12.py``); it refuses to run at any other. |

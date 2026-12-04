@@ -41,6 +41,10 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - the counts that only rise (Phase 2.5 item M-R11, decision 355): every lowering line the session's commits added to
   ``tests/rising_counts.txt`` is listed, with the commit that added it, for the planner chat; a figure lower at HEAD
   than at the session's base with no such line naming it, or a lowering line taken out, is a FAIL;
+- the pass traces (Phase 2.5 item M-R20, decision 554 (b)): each item the report says passed (``<id> passed``) that
+  ``docs/progress/items.json`` at HEAD holds as passed with a base commit: its pass trace (``judged.pass_by``, the blob
+  of the ``items.py`` that ran the pass) is its base's ``tools/items.py``; an item with no trace whose diff from its base
+  to its last commit changes ``tools/items.py`` fails as well where its base's ``items.py`` writes the trace;
 - the usage line (Phase 2.5 item M-R5): among the report's first twelve lines that are not empty there is the
   line ``python tools/usage_report.py --session <name>`` prints, the session's requests, peak context, cached
   re-reads and output by model and effort with its source. The line's being there is checked, not its figures:
@@ -386,6 +390,52 @@ def lowering_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row
     return rows or [Row(f"the counts lowered since {base[:7]} (item M-R11)", True, "none")]
 
 
+# The pass traces (item M-R20, decision 554 (b)): items.json and items.py are read here through git, not imported.
+ITEMS_FILE = "docs/progress/items.json"
+ITEMS_TOOL = "tools/items.py"
+TRACE_KEY = '"pass_by"'  # an items.py whose source writes this key writes the pass trace (9f018f2 on)
+_PASSED = re.compile(r"\b((?:[A-Z]+-)?[A-Z]+\d+[a-z]?) passed\b")
+
+
+def pass_trace_rows(text: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
+    """Item M-R20: each item the report says passed, held as passed with a base in ``items.json`` at HEAD, was passed by
+    its base's ``items.py`` (its ``judged.pass_by``); one whose diff changes ``tools/items.py`` with no trace fails too
+    where its base's ``items.py`` writes one."""
+    named = list(dict.fromkeys(m.group(1) for m in _PASSED.finditer(text)))
+    if not named:
+        return []
+    raw = ask(["git", "show", f"HEAD:{ITEMS_FILE}"])
+    try:
+        entries = {i.get("id"): i for i in json.loads(raw or "").get("items", [])}
+    except (ValueError, AttributeError):
+        return [Row(f"the pass traces of {', '.join(named)}", False, f"{ITEMS_FILE} at HEAD cannot be read: the traces were not checked")]
+    rows: list[Row] = []
+    for item_id in named:
+        entry = entries.get(item_id)
+        if not entry or entry.get("status") != "passed" or not entry.get("base"):
+            continue  # not an item, not passed, or passed before item M-R15 gave items a base
+        base = str(entry["base"])
+        claim = f"{item_id}'s pass run by its base {base[:7]}'s items.py (item M-R20)"
+        own = (ask(["git", "rev-parse", f"{base}:{ITEMS_TOOL}"]) or "").strip()
+        trace = (entry.get("judged") or {}).get("pass_by")
+        if trace:
+            ok = bool(own) and trace == own
+            rows.append(Row(claim, ok, f"pass_by {trace[:12]}" + (" is the base's" if ok else f", the base's is {own[:12] or 'not readable'}")))
+            continue
+        last = str((entry.get("commits") or ["HEAD"])[-1])
+        diff = ask(["git", "diff", "--name-only", base, last, "--", ITEMS_TOOL])
+        if diff is None:
+            rows.append(Row(claim, False, f"git cannot read its diff {base[:7]}..{last[:7]}"))
+            continue
+        writes = TRACE_KEY in (ask(["git", "show", f"{base}:{ITEMS_TOOL}"]) or "")
+        if diff.strip() and writes:
+            rows.append(Row(claim, False, f"its diff {base[:7]}..{last[:7]} changes {ITEMS_TOOL} and its entry has no pass trace (judged.pass_by), which its base's items.py writes"))
+        else:
+            why = "its diff leaves tools/items.py as it was" if not diff.strip() else "its base's items.py writes no pass trace (before 9f018f2)"
+            rows.append(Row(claim, True, f"no pass trace: {why}"))
+    return rows
+
+
 USAGE_WITHIN = 12  # the usage line is among this many of a report's first lines that are not empty
 # The line tools/usage_report.py prints for one session (item M-R5). The pattern is kept here, so that this module,
 # which the commit guard imports, does not run another tool's code to have it.
@@ -535,6 +585,7 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
 
     if usage:
         rows.append(usage_row(text))
+    rows += pass_trace_rows(text, ask)
 
     session = base or session_base(ask)
     if session:

@@ -423,3 +423,40 @@ def test_a_push_that_skips_the_shards_and_their_gate_is_accepted_as_decision_153
     lone_gate = dict(RUN, jobs=[{"name": "headless", "conclusion": "success"}, {"name": "ui (1)", "conclusion": "success"}, {"name": "ui-gate", "conclusion": "skipped"}])
     rows = verify_report.verify(report, runner=Recorded({RUN_KEY: json.dumps(lone_gate)}))
     assert any("ui-gate skipped" in r.claim and not r.ok for r in rows), "a gate skipped while a shard ran is no decision 153 skip"
+
+
+def test_a_pass_run_by_an_items_py_other_than_its_bases_fails_its_claim():
+    """Item M-R20 (decision 554 (b)): the outside reader of ``judged.pass_by``. A passed item's trace names the blob of the
+    items.py that ran its pass; anything but its base's fails, and an item whose diff changes items.py with no trace fails
+    where its base's items.py writes one."""
+    base, last, own = "b" * 40, "c" * 7, "1" * 40
+    show = ("git", "show", f"HEAD:{verify_report.ITEMS_FILE}")
+    common = {("git", "rev-parse", f"{base}:tools/items.py"): own + "\n"}
+    report = "I9 passed: its pass by the base copy."
+
+    def rows_for(entry: dict, extra: dict | None = None):
+        item = {"id": "I9", "status": "passed", "base": base, "commits": [last], **entry}
+        table = Recorded({**common, show: json.dumps({"items": [item]}), **(extra or {})})
+
+        def ask(args):
+            try:
+                return table(args)
+            except Exception:
+                return None
+
+        return verify_report.pass_trace_rows(report, ask)
+
+    [row] = rows_for({"judged": {"pass_by": "2" * 40}})
+    assert not row.ok and "I9's pass run by its base" in row.claim, row
+    [row] = rows_for({"judged": {"pass_by": own}})
+    assert row.ok, row
+    diff = {("git", "diff", "--name-only", base, last, "--", "tools/items.py"): "tools/items.py\n"}
+    writes = {("git", "show", f"{base}:tools/items.py"): 'item["judged"] = {"pass_by": _blob(x)}\n'}
+    [row] = rows_for({}, {**diff, **writes})
+    assert not row.ok and "no pass trace" in row.detail, row
+    [row] = rows_for({}, {**diff, ("git", "show", f"{base}:tools/items.py"): "an items.py from before the trace\n"})
+    assert row.ok, row  # its base's items.py writes no trace (M-R15's own, base 4cdfabb)
+    # an item not passed, or with no base, is not read; items.json that cannot be read fails the claims it would check
+    assert rows_for({"status": "in-progress"}) == [] and rows_for({"base": None}) == []
+    [row] = verify_report.pass_trace_rows(report, lambda args: None)
+    assert not row.ok and "cannot be read" in row.detail, row

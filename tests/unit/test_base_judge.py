@@ -53,6 +53,8 @@ SPEC_LIST = (
     "pyproject.toml [tool.pyright]",
     "pyproject.toml [tool.pytest.ini_options]",
 )
+# Item M-R20 (decision 554 (a) and (b)): the modules the gate's processes load besides tools/gate*.py, joined to the list.
+M_R20_LIST = ("tools/idle_input.py", "tools/memory_ceiling.py", "tools/spikes/canvas_grab/trace_diag.py")
 PYPROJECT = """[project]
 name = "scratch"
 dependencies = ["a==1"]
@@ -201,7 +203,7 @@ def iso(when: datetime) -> str:
 
 def test_each_path_the_spec_lists_is_held_by_the_check():
     samples = []
-    for entry in SPEC_LIST:
+    for entry in (*SPEC_LIST, *M_R20_LIST):
         if entry.endswith("/"):
             samples += [entry + "x.md", entry + "deep/y.py"]
         elif entry == "tools/gate*.py":
@@ -214,6 +216,9 @@ def test_each_path_the_spec_lists_is_held_by_the_check():
         assert not bj.is_checker(other), other
     # each of pyproject.toml's four tables is read from the file, its sub-tables with it; [project] is not a checker
     assert sorted(bj.table_ids(PYPROJECT)) == sorted(e for e in SPEC_LIST if e.startswith("pyproject.toml "))
+    # item M-R20: the per-test hold, the memory ceiling and the trace plugin are read by every level, from the base copy
+    for path in M_R20_LIST:
+        assert all(bj.gate_reads(path, level) for level in ("full", "screen", "quick")) and bj.gate_loaded(path), path
 
 
 def test_items_start_records_the_base_and_the_checker_paths_an_item_changed_are_named(tmp_path):
@@ -309,16 +314,28 @@ def test_a_held_gate_file_is_judged_on_the_judged_tree_and_a_copied_one_by_its_s
     assert pass_item(repo)[0].startswith("I1 passed")
 
 
-def test_a_gate_file_the_gate_reads_from_the_working_tree_cannot_be_judged_at_the_base(tmp_path):
-    repo = make_repo(tmp_path, {"tools/gate_reach.py": "# reach\n"})
+@pytest.mark.parametrize("path", ["tools/gate_reach.py", "tools/idle_input.py"])
+def test_a_module_the_gates_processes_load_passes_only_on_a_record_of_the_base_copys_loading_it(tmp_path, path):
+    # item M-R20 (decision 554 (a)): the reach plugin and the per-test hold are loaded from the base copy by the start-up
+    # hook in each process the copy's gate starts; the stamp's `loaded` is what those processes' markers named
+    repo = make_repo(tmp_path, {path: "# the base's\n"})
     base = started(repo)
-    write(repo, {"tools/gate_reach.py": "# the item's reach\n"})
-    commit(repo, "the reach plugin changed")
+    write(repo, {path: "# the item's\n"})
+    commit(repo, f"{path} changed")
     check_record(repo)
-    copy = {p: bj.checker_ids(repo, base).get(p) for p in bj.GATE_COPY}
-    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"), judge={"base": base, "copy": copy})
-    with pytest.raises(items.ItemsError, match="the gate reads it from the working tree, so this tool cannot run it at the base yet"):
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    gate_record(repo, tree)  # a plain gate run: its processes loaded the working tree's
+    with pytest.raises(items.ItemsError, match="record names no version of it loaded at the base"):
         pass_item(repo)
+    copy = {p: bj.checker_ids(repo, base).get(p) for p in bj.GATE_COPY}
+    gate_record(repo, tree, judge={"base": base, "copy": {**copy, path: blob(repo, base, path)}})  # a claim in `copy` is not a load
+    with pytest.raises(items.ItemsError, match="record names no version of it loaded at the base"):
+        pass_item(repo)
+    gate_record(repo, tree, judge={"base": base, "copy": copy, "loaded": {path: blob(repo, "HEAD", path)}})
+    with pytest.raises(items.ItemsError, match="ran with the item's own version of it"):
+        pass_item(repo)
+    gate_record(repo, tree, judge={"base": base, "copy": copy, "loaded": {path: blob(repo, base, path)}})
+    assert pass_item(repo)[0].startswith("I1 passed")
 
 
 def test_the_gate_runs_at_the_base_from_the_copy_with_its_plain_files_held_and_given_back(tmp_path):
@@ -683,16 +700,19 @@ def test_the_files_that_override_the_listed_tables_are_checker_files_the_gate_ho
     assert not bj.is_checker("tests/ui/conftest.py")  # the SPEC lists tests/conftest.py alone
 
 
-def test_gate_counts_is_read_from_the_working_tree_by_the_count_check(tmp_path):
-    # item-check round 2 (row 7): gate_counts.measure runs pytest with `-p tools.gate_counts` from the working tree, so a
-    # stamp's claim that the base's ran does not hold
+def test_gate_counts_is_judged_by_what_the_count_checks_collection_loaded(tmp_path):
+    # item-check round 2 (row 7): gate_counts.measure runs pytest with `-p tools.gate_counts`, so a stamp's claim in `copy`
+    # that the base's ran does not hold; since item M-R20 the collection's start-up hook names what it loaded
     repo = make_repo(tmp_path, {"tools/gate_counts.py": "# the base's\n"})
     base = started(repo)
     write(repo, {"tools/gate_counts.py": "# the item's\n"})
     commit(repo, "gate_counts.py changed")
     j = bj.judgement(repo, "I1", item_of(repo))
-    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"), judge={"base": base, "copy": {"tools/gate_counts.py": blob(repo, base, "tools/gate_counts.py")}})
-    assert "the gate reads it from the working tree" in bj.gate_refusal(repo, "I1", j)
+    tree, at_base = git(repo, "rev-parse", "HEAD^{tree}"), blob(repo, base, "tools/gate_counts.py")
+    gate_record(repo, tree, judge={"base": base, "copy": {"tools/gate_counts.py": at_base}})
+    assert "names no version of it loaded at the base" in bj.gate_refusal(repo, "I1", j)
+    gate_record(repo, tree, judge={"base": base, "copy": {}, "loaded": {"tools/gate_counts.py": at_base}})
+    assert bj.gate_refusal(repo, "I1", j) is None
 
 
 def test_a_hold_whose_release_was_never_logged_is_no_window(tmp_path):

@@ -37,6 +37,11 @@ Full, screen and a code change's quick first measure the counts that only rise (
 decision 355): the tests each suite collects and the goldens, against ``tests/rising_counts.txt``. A count under its
 figure, or a figure lowered with no line saying why, fails the level before its tests run; the full level's record keeps
 the counts it measured, which ``tools/items.py pass`` writes into the file where they rose.
+
+Run from an item's base copy by ``tools/base_judge.py gate`` (item M-R20), every process a level starts for its judging
+(its pytest runs, the count check's collection, the static checks) loads the base copy's gate modules
+(``tools/gate_judged.py``), and the level's record names what each loaded (``judged.loaded``); a judged process that
+did not load them fails the level.
 """
 
 from __future__ import annotations
@@ -77,6 +82,9 @@ MEMORY_REPORT_VAR = "JJCAD_MEMORY_REPORT"  # tools/memory_ceiling.py's REPORT_VA
 MEMORY_DIR = Path(".gate") / "memory-ceiling"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
+JUDGED_LOADED: dict[str, str] = {}  # item M-R20: the base copy's modules this run's judged processes loaded, by path
+# The static checks of a gate run from a base copy: the base's module, which the start-up hook loaded under this name.
+STATIC_RUN = "import sys\nfrom tools import static_checks\nsys.exit(static_checks.main(sys.argv[1:]))"
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
 _SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
 # pytest's short summary for every level: f and E name each failure and error (the golden summary names the failed
@@ -206,6 +214,62 @@ def desktop_lock(purpose: str):
     return DesktopLock(purpose)
 
 
+# ---------------------------------------------------------------------------- the base copy (item M-R20)
+def judge_tools() -> Path | None:
+    """The base copy's tools folder when this gate runs from it (``tools/base_judge.py gate`` runs this file from the copy
+    with ``REPO`` set to the working tree, so its own folder is not ``REPO``'s tools); None for the repository's gate."""
+    here = Path(__file__).resolve().parent
+    return None if here == (REPO / "tools").resolve() else here
+
+
+def judged_env(repo: Path, env: dict) -> tuple[dict, Path | None]:
+    """``env`` for a process a level starts for its judging, and the marker that process's start-up hook writes: in a
+    gate run from a base copy, one that loads the base's gate modules (``tools/gate_judged.py``); else ``env`` as it is,
+    with no marker."""
+    tools = judge_tools()
+    if tools is None:
+        return env, None
+    sys.path.insert(0, str(tools))
+    import gate_judged
+
+    marker = gate_judged.marker_path(tools.parent)
+    return gate_judged.env_for(tools.parent, repo, env, marker), marker
+
+
+def judged_failure(marker: Path | None, what: str) -> str:
+    """"" when no process was judged, or the judged one loaded the base copy's modules (kept in ``JUDGED_LOADED`` for the
+    level's record); else the sentence that fails the level."""
+    if marker is None:
+        return ""
+    import gate_judged
+
+    loaded, why = gate_judged.read_marker(marker)
+    if why:
+        return f"{what} did not load the base copy's gate modules: {why} (item M-R20)"
+    JUDGED_LOADED.update(loaded)
+    return ""
+
+
+@contextmanager
+def environ(env: dict):
+    """``os.environ`` as ``env`` for a call that builds its child's environment from it (``gate_counts.measure``), then as
+    it was."""
+    keys = {k: os.environ.get(k) for k in set(env) | set(os.environ) if env.get(k) != os.environ.get(k)}
+    for key in keys:
+        if key in env:
+            os.environ[key] = env[key]
+        else:
+            os.environ.pop(key, None)
+    try:
+        yield
+    finally:
+        for key, value in keys.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def versions() -> dict:
     from importlib import metadata
 
@@ -242,6 +306,7 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     env = dict(os.environ if env is None else env)
     report = repo / MEMORY_DIR / f"gate-{os.getpid()}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
     env[MEMORY_REPORT_VAR] = str(report)  # this run's own, never one a run around the gate set
+    env, marker = judged_env(repo, env)
     start = time.perf_counter()
     proc = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     lines = []
@@ -250,7 +315,7 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
         lines.append(line)
         sys.stdout.write(line)
     outcome = outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
-    stopped = memory_sentence(report)
+    stopped = memory_sentence(report) or judged_failure(marker, "the pytest run")
     return outcome._replace(ok=False, summary=stopped) if stopped else outcome
 
 
@@ -387,10 +452,15 @@ def count_check(repo: Path, base: str) -> tuple[bool, list[str], dict | None]:
 
     if not (repo / gate_counts.COUNTS_FILE).is_file() and gate_counts.base_text(repo, base) is None:
         return True, [f"counts: no {gate_counts.COUNTS_FILE} here or at the base: nothing compared"], None
+    env, marker = judged_env(repo, dict(os.environ))  # measure builds its collection's environment from os.environ
     try:
-        measured = gate_counts.measure(repo)
+        with environ(env):
+            measured = gate_counts.measure(repo)
     except gate_counts.CountError as exc:
         return False, [f"counts: {exc}"], None
+    unjudged = judged_failure(marker, "the count check's collection")
+    if unjudged:
+        return False, [f"counts: {unjudged}"], None
     ok, lines = gate_counts.check(repo, base, measured)
     return ok, lines, measured
 
@@ -423,6 +493,8 @@ def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome]
         return 1
     entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(),
              "date": datetime.now().isoformat(timespec="seconds"), **(extra or {})}
+    if judge_tools() is not None:  # item M-R20: what this run's judged processes loaded from the base copy
+        entry["judged"] = {"tools": str(judge_tools()), "loaded": dict(sorted(JUDGED_LOADED.items()))}
     path = write_record(repo, tree, level, entry)
     log_run(repo, level, True, count, seconds, waited=waited)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
@@ -523,12 +595,17 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
 def static_check(repo: Path, base: str) -> bool:
     """``tools/static_checks.py check``: ruff, the format check on added files, the layers contract and pyright on
     jjcad/core, each against its baseline (chunk 6 item B9); its lines are printed for the session to read."""
-    proc = subprocess.run([sys.executable, "tools/static_checks.py", "check", "--base", base], cwd=repo, capture_output=True, text=True,
+    env, marker = judged_env(repo, dict(os.environ))
+    script = ["tools/static_checks.py"] if marker is None else ["-c", STATIC_RUN]  # from a base copy: the base's module (item M-R20)
+    proc = subprocess.run([sys.executable, *script, "check", "--base", base], cwd=repo, env=env, capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
     print(proc.stdout.strip())
     if proc.returncode != 0 and proc.stderr.strip():
         print(proc.stderr.strip())
-    return proc.returncode == 0
+    unjudged = judged_failure(marker, "the static checks")
+    if unjudged:
+        print(f"static checks: FAILED: {unjudged}")
+    return proc.returncode == 0 and not unjudged
 
 
 def kb_check(repo: Path) -> bool:
