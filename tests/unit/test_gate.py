@@ -12,6 +12,7 @@ import subprocess
 import sys
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -304,6 +305,64 @@ def test_a_quick_gate_that_reaches_a_ui_test_waits_for_idle_input_first_and_one_
     assert [gate.is_ui_target(t) for t in ("tests/ui/a/test_b.py::test_c", "tests\\ui", "tests", "tests/unit/test_x.py", "tests/uix/test_y.py")] == [True, True, True, False, False]
     with pytest.raises(SystemExit):  # no option skips the wait
         gate.main(["quick", "--no-wait"])
+
+
+@pytest.mark.parametrize(("start", "holds", "told"), [(0.0, (700.0, 700.0), True), (0.0, (500.0, 500.0), False), (300.0, (500.0, 500.0), True)])
+def test_a_level_logs_its_start_wait_and_every_per_test_hold_and_says_so_once_their_sum_passes_20_minutes(repo, capsys, monkeypatch, start, holds, told):
+    """Item M-R17 (Mr. Hamilton's H5): the idle-input plugin writes each per-test hold to the level's holds file; the
+    level logs ``waited`` and ``held`` (each hold by its test) and prints one line once the start wait and the holds sum
+    past 20 minutes, a hold ``waited`` never counted being counted; under 20 minutes it prints none. Each hold's length
+    comes from the wait's clock, injected here."""
+    idle = load("idle_input")
+    monkeypatch.setattr(idle, "HERE", repo / ".gate" / "dwayne-here")
+    lengths = iter(holds)
+    monkeypatch.setattr(idle, "wait_for_quiet", lambda **kwargs: next(lengths))
+    tests = ("tests/ui/test_a.py::test_one", "tests/ui/test_b.py::test_two")
+
+    class Held(FakeRunner):
+        def __call__(self, repo_, args, env=None):
+            monkeypatch.setenv(idle.HOLDS_VAR, (env or {})[gate.HOLDS_VAR])  # the pytest child's environment, as the gate gives it
+            idle.HERE.write_text("", encoding="utf-8")
+            for name in tests:
+                idle.pytest_runtest_setup(SimpleNamespace(nodeid=name))
+            return super().__call__(repo_, args, env)
+
+    assert gate.full(repo, runner=Held(), wait=lambda at: start, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    out = capsys.readouterr().out
+    entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert (entry["waited"], entry["held"]) == (round(start / 60, 1), round(sum(holds) / 60, 1)), entry
+    assert entry["holds"] == [{"test": name, "minutes": round(seconds / 60, 1)} for name, seconds in zip(tests, holds)], entry
+    lines = [line for line in out.splitlines() if gate.WAITS_MARK in line]
+    assert len(lines) == (1 if told else 0), lines
+    assert entry.get("told", False) is told, entry
+    if told:
+        whole = (start + sum(holds)) / 60
+        assert lines[0].startswith("full: WAITS PAST 20 MINUTES") and f"{whole:.1f} min in all" in lines[0] and "tells Dwayne" in lines[0], lines
+
+
+def test_the_waits_line_comes_while_the_wait_or_a_hold_still_lasts_once_and_never_again(tmp_path, capsys):
+    """Item M-R17: read while the waits last (the gate's clock injected), a start wait not yet ended counts from the
+    level's start and a hold not yet ended from its own; the line comes once the sum passes 20 minutes, and never twice."""
+    now = [0.0]
+    waiting = gate.Waits("quick", None, clock=lambda: now[0])
+    now[0] = 1199.0
+    assert not waiting.check() and gate.WAITS_MARK not in capsys.readouterr().out
+    now[0] = 1201.0
+    assert waiting.check() and "the start wait 20.0 min and 0 per-test hold(s)" in capsys.readouterr().out
+
+    holds = tmp_path / "holds.jsonl"
+    holds.write_text(json.dumps({"test": "tests/ui/test_a.py::test_one", "start": 1000.0}) + "\n", encoding="utf-8")
+    now[0] = 1000.0
+    held = gate.Waits("full", holds, clock=lambda: now[0])
+    held.started(60.0)
+    now[0] = 1000.0 + 1139.0  # 60 s waited and 1,139 s held so far: 1,199 s
+    assert not held.check() and gate.WAITS_MARK not in capsys.readouterr().out
+    now[0] = 1000.0 + 1141.0
+    assert held.check()
+    out = capsys.readouterr().out
+    assert "1 per-test hold(s) 19.0 min so far, 20.0 min in all" in out, out
+    now[0] += 600.0
+    assert held.check() and capsys.readouterr().out == "", "the line came twice"
 
 
 def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answers_for_itself(repo, tmp_path):

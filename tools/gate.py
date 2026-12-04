@@ -29,6 +29,11 @@ by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/resear
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
 
+A level that waits for idle input logs its start wait (``waited``) and every per-test hold the idle-input plugin made
+while ``.gate/dwayne-here`` was there (``held``, and each hold by its test), and prints one line, marked "WAITS PAST
+20 MINUTES", once their sum passes 20 minutes, read while the wait or the hold lasts; the session reads that line at its
+next check and tells Dwayne (item M-R17). The waits themselves are unchanged (invariant 7).
+
 Every pytest run of full, screen and a code change's quick prints pytest's report of its 20 slowest phases and keeps each
 test's set-up, call and teardown seconds in ``.gate/durations/`` (``tools/gate_durations.py``, item M-R8, decision 326):
 where the time goes. A docs-only quick's one KB test keeps none.
@@ -54,6 +59,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager, nullcontext
@@ -80,6 +86,15 @@ DURATIONS_VAR = "JJCAD_GATE_DURATIONS"  # tools/gate_durations.py's ENV_VAR
 DURATIONS_DIR = Path(".gate") / "durations"
 MEMORY_REPORT_VAR = "JJCAD_MEMORY_REPORT"  # tools/memory_ceiling.py's REPORT_VAR (decision 442)
 MEMORY_DIR = Path(".gate") / "memory-ceiling"
+# Item M-R17 (Mr. Hamilton's H5): a level that waits for idle input adds its start wait to every per-test hold, which the
+# idle-input plugin writes to a file of the run's own (tools/idle_input.py's HOLDS_VAR), each timed by the gate's own
+# clock; once their sum passes 20 minutes the level prints one line (WAITS_MARK), which the session reads at its next
+# check and tells Dwayne. ``.gate/runs.jsonl`` keeps ``waited`` and ``held``. The waits themselves are unchanged.
+HOLDS_VAR = "JJCAD_GATE_HOLDS"  # tools/idle_input.py's HOLDS_VAR
+HOLDS_DIR = Path(".gate") / "holds"
+WAITS_TELL_S = 20 * 60
+WAITS_EVERY_S = 30.0  # how often a level reads its waits while its tests run
+WAITS_MARK = "WAITS PAST 20 MINUTES"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 JUDGED_LOADED: dict[str, str] = {}  # item M-R20: the base copy's modules this run's judged processes loaded, by path
@@ -424,6 +439,99 @@ def idle_wait(repo: Path) -> float:
     return idle_input.wait_for_quiet(path=repo / ".gate" / "dwayne-here", say=lambda line: print(line, flush=True))
 
 
+def holds_file(repo: Path, level: str, env: dict) -> Path:
+    """Item M-R17: this run's file for the per-test holds (``.gate/holds/<level>-<time>.jsonl``), named in ``env`` for the
+    idle-input plugin to write."""
+    path = repo / HOLDS_DIR / f"{level}-{datetime.now():%Y%m%d-%H%M%S-%f}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    env[HOLDS_VAR] = str(path)
+    return path
+
+
+def read_holds(path: Path | None, now: float) -> list[tuple[str, float]]:
+    """Each per-test hold the idle-input plugin wrote, in the order they began: (the test, its seconds); a hold not yet
+    ended counts from its start to ``now`` (``time.time``'s clock, as the plugin stamps it)."""
+    if path is None or not path.is_file():
+        return []
+    holds: dict[tuple[str, float], float] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+            key = (str(entry["test"]), float(entry["start"]))
+        except (ValueError, KeyError, TypeError):
+            continue  # a line the plugin is still writing
+        holds[key] = float(entry["seconds"]) if "seconds" in entry else max(holds.get(key, 0.0), now - key[1], 0.0)
+    return [(test, seconds) for (test, _start), seconds in holds.items()]
+
+
+def waits_line(level: str, start_s: float, holds: list[tuple[str, float]], ongoing: bool) -> str:
+    """The one line a level prints once its start wait and per-test holds sum past ``WAITS_TELL_S`` (item M-R17)."""
+    held = sum(seconds for _test, seconds in holds)
+    return (f"{level}: {WAITS_MARK} (item M-R17): the start wait {start_s / 60:.1f} min and {len(holds)} per-test hold(s) "
+            f"{held / 60:.1f} min{' so far' if ongoing else ''}, {(start_s + held) / 60:.1f} min in all (decision 215's idle-input check: "
+            "input on the PC, or .gate/dwayne-here there); the session tells Dwayne at its next check")
+
+
+class Waits:
+    """Item M-R17: one level's start wait and per-test holds, told in one line once their sum passes ``limit``. Until
+    ``started`` gives the start wait's length (the seconds ``wait`` returned), it counts from the object's making."""
+
+    def __init__(self, level: str, holds: Path | None, clock: Callable[[], float] = time.time, limit: float = WAITS_TELL_S) -> None:
+        self.level, self.holds, self.clock, self.limit = level, holds, clock, limit
+        self.begun = clock()
+        self.start_s: float | None = None
+        self.told = False
+        self._lock = threading.Lock()
+
+    def started(self, seconds: float) -> None:
+        self.start_s = seconds
+
+    def sums(self) -> tuple[float, list[tuple[str, float]]]:
+        """(the start wait's seconds, each per-test hold), read now."""
+        now = self.clock()
+        start = self.start_s if self.start_s is not None else max(now - self.begun, 0.0)
+        return start, read_holds(self.holds, now)
+
+    def check(self, ongoing: bool = True) -> bool:
+        """Print the line once the sum passes ``limit`` (never twice); whether it has been printed."""
+        with self._lock:
+            if not self.told:
+                start, holds = self.sums()
+                if start + sum(seconds for _test, seconds in holds) >= self.limit:
+                    print(f"\n{waits_line(self.level, start, holds, ongoing)}", flush=True)
+                    self.told = True
+            return self.told
+
+    @contextmanager
+    def watched(self, every: float = WAITS_EVERY_S):
+        """Read the waits every ``every`` seconds while the block runs (its start wait and its tests), and once more at
+        its end."""
+        stop = threading.Event()
+
+        def watch() -> None:
+            while not stop.wait(every):
+                self.check()
+
+        thread = threading.Thread(target=watch, name="gate-waits", daemon=True)
+        thread.start()
+        try:
+            yield self
+        finally:
+            stop.set()
+            thread.join()
+            self.check(ongoing=False)
+
+    def entry(self) -> dict:
+        """The run's ``runs.jsonl`` fields: ``held`` in minutes, each hold, and ``told`` when the line was printed."""
+        _start, holds = self.sums()
+        fields: dict = {"held": round(sum(seconds for _test, seconds in holds) / 60, 1)}
+        if holds:
+            fields["holds"] = [{"test": test, "minutes": round(seconds / 60, 1)} for test, seconds in holds]
+        if self.told:
+            fields["told"] = True
+        return fields
+
+
 def counted(outcomes: list[Outcome]) -> tuple[int, float]:
     return sum(o.counts.get("passed", 0) for o in outcomes), round(sum(o.seconds for o in outcomes), 2)
 
@@ -439,13 +547,15 @@ def smoke_tests(repo: Path) -> list[str]:
 Runner = Callable[[Path, list[str], "dict | None"], Outcome]
 
 
-def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "", waited: float = 0.0) -> None:
+def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "", waited: float = 0.0, waits: Waits | None = None) -> None:
     """One line in ``.gate/runs.jsonl`` for this run: level, result, count and minutes (decision 113), and the minutes of
     them spent on the idle-input wait (``waited``, given in seconds), which ``tools/items.py metrics`` leaves out of
-    decision 113's mean (M-J's review, major 3)."""
+    decision 113's mean (M-J's review, major 3); since item M-R17 also the minutes its tests were held (``held``), each
+    hold, and ``told`` when the level printed its waits line."""
     end = datetime.now()
     entry = {"run": f"{end:%Y%m%d-%H%M%S%f}-{os.getpid()}", "level": level, "asked": ASKED[0] or level, "ok": ok, "count": count, "seconds": seconds,
-             "minutes": round((time.time() - RUN_START[0]) / 60, 1), "waited": round(waited / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note}
+             "minutes": round((time.time() - RUN_START[0]) / 60, 1), "waited": round(waited / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note,
+             **(waits.entry() if waits is not None else {"held": 0.0})}
     if REACH:
         entry["reach"] = dict(REACH)
     path = repo / RUNS_LOG
@@ -485,28 +595,29 @@ def counts_failed(repo: Path, level: str, notes: list[str], waited: float = 0.0)
 
 
 def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str], waited: float = 0.0,
-           extra: dict | None = None) -> int:
+           extra: dict | None = None, waits: Waits | None = None) -> int:
     """Print the level's result and write its record when it passed on an unchanged tree; log the run either way, with
-    the seconds it spent on the idle-input wait. ``extra`` goes into the record's entry (the full level's counts)."""
+    the seconds it spent on the idle-input wait and the holds of its tests (``waits``, item M-R17). ``extra`` goes into
+    the record's entry (the full level's counts)."""
     count, seconds = counted(outcomes)
     for note in notes:
         print(note)
     after = tree_id(repo)
     if ok and after != tree:
         print(f"{level}: {count} passed in {seconds} s, but the working tree changed during the run (tree {tree[:12]} before, {after[:12]} after): no record written.")
-        log_run(repo, level, False, count, seconds, "the working tree changed during the run", waited)
+        log_run(repo, level, False, count, seconds, "the working tree changed during the run", waited, waits)
         return 1
     if not ok:
         failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
         print(f"{level}: FAILED ({failed}): no record written.")
-        log_run(repo, level, False, count, seconds, failed, waited)
+        log_run(repo, level, False, count, seconds, failed, waited, waits)
         return 1
     entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(),
              "date": datetime.now().isoformat(timespec="seconds"), **(extra or {})}
     if judge_tools() is not None:  # item M-R20: what this run's judged processes loaded from the base copy
         entry["judged"] = {"tools": str(judge_tools()), "loaded": dict(sorted(JUDGED_LOADED.items()))}
     path = write_record(repo, tree, level, entry)
-    log_run(repo, level, True, count, seconds, waited=waited)
+    log_run(repo, level, True, count, seconds, waited=waited, waits=waits)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
     return 0
 
@@ -586,6 +697,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
     shows_windows = any(is_ui_target(t) for t in targets)
     waited = 0.0
+    waits: Waits | None = None
     # Decision 261 (item M-J): a run that collects a UI test waits for the idle-input check inside the desktop lock, as
     # full and screen do (M-J's review, major 1); its environment is built inside the lock, so the pytest child names
     # the gate as its holder (JJCAD_DESKTOP_LOCK_HOLDER) and runs in it, never waiting on a busy lock after the check.
@@ -593,24 +705,28 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
         plugins = ["-p", "trace_diag"]
         if shows_windows:
-            waited = wait(repo)
-            plugins += ["-p", IDLE_PLUGIN]  # each test held while .gate/dwayne-here is there, as at full and screen
-            notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
-        else:
-            notes.append("quick: no UI test reached: no idle-input wait")
-        kept = keep_durations(repo, "quick", env, notes)
-        outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], env))
-        ui_tests = [p for p in changed_tests if is_ui_target(p)]
-        if ui_tests:
-            small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
-            kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
-            outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))
-            notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
+            waits = Waits("quick", holds_file(repo, "quick", env))  # item M-R17: the start wait and the holds, told past 20 minutes
+        with waits.watched() if waits is not None else nullcontext():
+            if waits is not None:
+                waited = wait(repo)
+                waits.started(waited)
+                plugins += ["-p", IDLE_PLUGIN]  # each test held while .gate/dwayne-here is there, as at full and screen
+                notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
+            else:
+                notes.append("quick: no UI test reached: no idle-input wait")
+            kept = keep_durations(repo, "quick", env, notes)
+            outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], env))
+            ui_tests = [p for p in changed_tests if is_ui_target(p)]
+            if ui_tests:
+                small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN, **({HOLDS_VAR: env[HOLDS_VAR]} if waits is not None else {})})
+                kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
+                outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))
+                notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
-    return finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited)
+    return finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits)
 
 
 def static_check(repo: Path, base: str) -> bool:
@@ -655,22 +771,25 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         if not counts_ok:
             return counts_failed(repo, level, count_lines)
         env, log = traced_env(repo, extra_env)
-        waited = wait(repo)
-        before = pointer()
-        plugins = ["-p", "trace_diag", "-p", IDLE_PLUGIN]
-        if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
-            plugins += ["-p", "tools.gate_reach"]
-            env[REACH_VAR] = str(repo / REACH_RECORD)
-        kept_note: list[str] = []
-        plugins += keep_durations(repo, level, env, kept_note)
-        outcome = runner(repo, [*args, *plugins, REPORT], env)
-        after = pointer()
+        waits = Waits(level, holds_file(repo, level, env))  # item M-R17: the start wait and the holds, told past 20 minutes
+        with waits.watched():
+            waited = wait(repo)
+            waits.started(waited)
+            before = pointer()
+            plugins = ["-p", "trace_diag", "-p", IDLE_PLUGIN]
+            if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
+                plugins += ["-p", "tools.gate_reach"]
+                env[REACH_VAR] = str(repo / REACH_RECORD)
+            kept_note: list[str] = []
+            plugins += keep_durations(repo, level, env, kept_note)
+            outcome = runner(repo, [*args, *plugins, REPORT], env)
+            after = pointer()
         notes = [f"{level}: {outcome.summary}", *count_lines, *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
                  f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}"),
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None)
+        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits)
 
 
 def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock,

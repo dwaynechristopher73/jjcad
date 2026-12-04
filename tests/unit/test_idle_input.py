@@ -108,6 +108,7 @@ def test_here_and_away_write_and_remove_the_file_and_status_reads_it(tmp_path, m
 
 def test_as_the_gate_s_plugin_it_holds_the_next_test_only_while_dwayne_here_is_there(tmp_path, monkeypatch):
     waits = []
+    monkeypatch.delenv(idle_input.HOLDS_VAR, raising=False)  # run inside a real gate, this process names that gate's holds file
     monkeypatch.setattr(idle_input, "HERE", tmp_path / "dwayne-here")
     monkeypatch.setattr(idle_input, "wait_for_quiet", lambda **kwargs: waits.append(kwargs) or 0.0)
     idle_input.pytest_runtest_setup(None)

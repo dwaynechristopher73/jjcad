@@ -14,13 +14,17 @@ last input came from outside the run (``input_after``).
 
 Loaded as a pytest plugin (``-p tools.idle_input``, by the gate's ``full`` and ``screen``, and by ``quick`` when its run
 reaches a UI test, decision 261), it holds each test while ``.gate/dwayne-here`` is there: a test already running
-finishes, the next starts after the wait.
+finishes, the next starts after the wait. Each hold is written, as it starts and as it ends, to the file the gate names
+in ``JJCAD_GATE_HOLDS`` (item M-R17), so the gate can add every per-test hold to its start wait and say so once their
+sum passes 20 minutes; the hold itself is unchanged.
 """
 
 from __future__ import annotations
 
 import argparse
 import ctypes
+import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -34,6 +38,7 @@ SLACK_MS = 250  # input stamped this soon after the run's own last input is the 
 POLL_S = 1.0
 SAY_EVERY_S = 60.0
 _WRAP = 1 << 32  # the tick clock is 32 bits of milliseconds: it wraps after 49.7 days
+HOLDS_VAR = "JJCAD_GATE_HOLDS"  # item M-R17: the gate's file for this run's per-test holds (tools/gate.py's HOLDS_VAR)
 
 
 class _LastInputInfo(ctypes.Structure):
@@ -132,12 +137,26 @@ def wait_for_quiet(
         sleep(poll_s)
 
 
+def note_hold(test: str, start: float, seconds: float | None = None) -> None:
+    """Item M-R17: one line in the gate's holds file (``JJCAD_GATE_HOLDS``), none when the run has no such file: a hold
+    as it starts (``start``, on ``time.time``'s clock), then again with the ``seconds`` it lasted."""
+    path = os.environ.get(HOLDS_VAR)
+    if not path:
+        return
+    entry = {"test": test, "start": start, **({} if seconds is None else {"seconds": round(seconds, 3)})}
+    with open(path, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry) + "\n")
+
+
 def pytest_runtest_setup(item) -> None:
     """The gate's ``full`` and ``screen`` levels and a ``quick`` that reaches a UI test: while ``.gate/dwayne-here`` is
     there the next test waits for it to go and for 5 minutes with no input (the level's start waited the same way,
-    ``tools/gate.py``)."""
+    ``tools/gate.py``); the hold is written to the gate's holds file as it starts and as it ends (item M-R17)."""
     if here():
-        wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True))
+        test, start = getattr(item, "nodeid", ""), time.time()
+        note_hold(test, start)
+        held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True))
+        note_hold(test, start, held)
 
 
 def main(argv: list[str] | None = None) -> int:
