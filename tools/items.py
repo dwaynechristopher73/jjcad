@@ -343,10 +343,10 @@ def cmd_start(repo: Path, item_id: str, session: str) -> list[str]:
         item["sessions"].append(session)
     item.setdefault("started", now()[:10])
     head = base_judge.head_of(repo)
-    if head and (reopened or not item.get("base")):
-        # item M-R15: the checks judge the item's checker files as they stood here. A fix after a pass is a new change,
-        # judged by the checkers HEAD has accepted, the item's first change among them, which passed its own judgement at
-        # its base (item-check round 3, row 2); an item taken up again after a block keeps the base its unjudged work began at
+    if head and not item.get("base"):
+        # item M-R15: the checks judge the item's checker files as they stood here. A fix after a pass and an item taken up
+        # again after a block keep it, so the item's own earlier checker change never judges its fix (item-check round 4,
+        # row 1); the cost, other items' later changes judged at this base too, fails closed (S269 (1), for the planner chat)
         item["base"] = head
     item["blocked_by"] = None
     check_unlocked(repo)
@@ -474,7 +474,9 @@ def cmd_pass(
         raise ItemsError(f"{item_id} needs the reviewer's verdict (--reviewer)")
     # item M-R15: a change never judges itself. The modules this pass runs are checked first, by this file's own code against
     # the base it reads itself, before base_judge.py (which may be the item's change) is asked anything (item-check round 3, row 1)
-    if item.get("base") and _top(repo):
+    if item.get("base"):
+        if not _top(repo):  # refused here, not left to base_judge.py (item-check round 4, notes 13 and 19)
+            raise ItemsError(f"{repo} is not the top of a git work tree, so the pass cannot check the modules it runs against {item_id}'s base (item M-R15)")
         why = pass_modules_refusal(repo, item_id, item["base"], Path(__file__).resolve().parent)
         if why:
             raise ItemsError(why)
@@ -519,6 +521,8 @@ def cmd_pass(
             "tree": judged.gate_tree[:12],
             "pass_by": _blob(Path(__file__).read_bytes()),
         }
+    elif "judged" in item:
+        del item["judged"]  # a fix that changed no checker file keeps no earlier pass's block (item-check round 4, note 17)
     if start_only:
         item["start_only"] = start_only
     item.setdefault("passed", now()[:10])

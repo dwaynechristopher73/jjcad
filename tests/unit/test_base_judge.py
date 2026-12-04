@@ -389,7 +389,7 @@ def test_item_check_is_recorded_by_the_base_item_check_under_the_hold_and_stampe
 
 def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path):
     tools = {"tools/items.py": "# the base's\n", "tools/mutate_lines.py": FAKE_TOOL.format(who="base"), "tools/nightly.py": FAKE_TOOL.format(who="base")}
-    repo = make_repo(tmp_path, {**tools, "jjcad/core/x.py": "x = 1\n"})
+    repo = make_repo(tmp_path, {**tools, "jjcad/core/x.py": "x = 1\n", "jjcad/core/gone.py": "g = 1\n"})
     base = started(repo)
     write(repo, {"tools/items.py": "# the item's\n", "tools/mutate_lines.py": FAKE_TOOL.format(who="head")})
     commit(repo, "items.py and the mutation tool changed")
@@ -402,11 +402,10 @@ def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path
     (running / "items.py").write_text("# the base's\n")
     assert items.pass_modules_refusal(repo, "I1", base, running) is None
     assert bj.runs_refusal(repo, "I1", j) is None  # no core or solver line changed: the item's mutation step runs nothing (round 2)
-    (repo / "jjcad/core/gone.py").write_text("g = 1\n")
-    commit(repo, "a core file the item will delete")
     write(repo, {"jjcad/core/x.py": "x = 2\n", "jjcad/core/y.py": "y = 1\n"})
-    (repo / "jjcad/core/gone.py").unlink()  # a deleted file has no line to mutate (round 3, row 13)
+    (repo / "jjcad/core/gone.py").unlink()  # at the base, deleted by the item: no line to mutate (round 3, row 13; round 4, note 12)
     commit(repo, "core lines changed")
+    assert "jjcad/core/gone.py" not in bj.mutation_files(repo, base, git(repo, "rev-parse", "HEAD"))
     j = bj.judgement(repo, "I1", item_of(repo))
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)
     assert bj.run_tool(repo, "I1", "mutate_lines", ["--help"]) == 0
@@ -415,6 +414,10 @@ def test_a_changed_items_py_or_mutation_tool_is_judged_by_the_base_copy(tmp_path
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 3 (row 3): it mutated nothing
     assert bj.run_tool(repo, "I1", "nightly", ["--only", "property", "--item", "I1"]) == 0
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 3 (row 11): not the mutation step
+    assert bj.run_tool(repo, "I1", "nightly", ["--only", "mutation", "--since", base, "--item", "I1"]) == 0
+    assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 4 (row 2 (a)): mutmut, not the item's lines
+    assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", base, "--item", "I1", "--base", "HEAD"]) == 0
+    assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # round 4 (note 15): the last --base counts
     assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", base, "--item", "I1", "--files", "jjcad/core/y.py"]) == 0
     assert "no mutation step of the item ran it at the base" in bj.runs_refusal(repo, "I1", j)  # a part that left jjcad/core/x.py out
     assert bj.run_tool(repo, "I1", "mutate_lines", ["--base", base, "--item", "I1", "--files", "jjcad/core/x.py"]) == 0
@@ -539,19 +542,20 @@ def test_a_record_changed_after_record_check_wrote_it_is_refused_when_item_check
     assert "changed since record-check wrote it" in bj.check_refusal(repo, "I1", j, record, False)
 
 
-def test_a_reopened_item_takes_a_new_base(tmp_path):
-    # item-check round 3 (row 2, Mr. Hamilton's row 9): a fix after a pass is a new change, judged by the checkers HEAD has
-    # accepted; the item's first change passed its own judgement at its base (round 2's row 3 answered in S268)
+@pytest.mark.parametrize("status", ["passed", "blocked"])
+def test_a_reopened_or_unblocked_item_keeps_its_base(tmp_path, status):
+    # item-check round 4 (row 1, Mr. Hamilton's row 4): a fix after a pass, or an item taken up again after a block, is
+    # judged at the item's first base, never by the item's own earlier checker change (S269 (1): fail closed)
     repo = make_repo(tmp_path)
-    started(repo)
+    base = started(repo)
     path = repo / items.ITEMS
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["items"][0]["status"] = "passed"
+    data["items"][0]["status"] = status
     data["items"][0]["passed"] = "2026-12-03"
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-    head = commit(repo, "I1 passed, then other work")
+    commit(repo, "I1 passed or blocked, then other work")
     items.cmd_start(repo, "I1", "S2")
-    assert item_of(repo)["base"] == head
+    assert item_of(repo)["base"] == base
 
 
 def test_a_later_session_started_while_the_settings_were_held_read_the_base(tmp_path):
@@ -726,6 +730,42 @@ def test_a_run_logs_the_head_it_started_at(tmp_path):
     before = git(repo, "rev-parse", "HEAD")
     assert bj.run_tool(repo, "I1", "fault_hunt", []) == 0
     assert bj.runs(repo)[-1]["head"] == before != git(repo, "rev-parse", "HEAD")
+
+
+def test_a_renamed_and_edited_core_file_is_one_the_mutation_step_reads(tmp_path):
+    # item-check round 4 (row 2 (b), Mr. Hamilton's row 8): numstat named it jjcad/core/{a.py => b.py}
+    repo = make_repo(tmp_path, {"jjcad/core/a.py": "".join(f"v{n} = {n}\n" for n in range(20))})
+    base = started(repo)
+    git(repo, "mv", "jjcad/core/a.py", "jjcad/core/b.py")
+    (repo / "jjcad/core/b.py").write_text("".join(f"v{n} = {n}\n" for n in range(20)) + "extra = 1\n")
+    commit(repo, "a core file renamed and edited")
+    assert bj.mutation_files(repo, base, git(repo, "rev-parse", "HEAD")) == ["jjcad/core/b.py"]
+
+
+def test_record_check_refuses_an_earlier_resolution_not_written_from_the_copy(tmp_path):
+    # item-check round 4 (Mr. Hamilton's row 5): the carry drops a resolved row, so an earlier round's resolution is checked
+    # before the next round's record replaces it
+    projects = tmp_path / "projects"
+    run_dir = projects / "proj" / "sess-1" / "subagents" / "workflows" / "wf_2"
+    run_dir.mkdir(parents=True)
+    repo = make_repo(tmp_path, {"tools/item_check.py": FAKE_ITEM_CHECK})
+    started(repo)
+    write(repo, {"tools/item_check.py": FAKE_ITEM_CHECK + "# the item's\n"})
+    head = commit(repo, "item_check.py changed")
+    earlier = {"item": "I1", "run": "wf_1", "rows": [{"row": 1, "lens": "hamilton", "severity": "FAIL", "resolution": {"fixed": head[:7]}}]}
+    write(repo, {".gate/review/I1-check.json": json.dumps(earlier)})
+    with pytest.raises(bj.JudgeError, match="row 1 of the earlier record wf_1 was resolved by no run from the base copy"):
+        bj.record_check(repo, "I1", "wf_2", "xhigh", projects)
+
+
+def test_the_pass_refuses_an_item_with_a_base_outside_a_git_work_trees_top(tmp_path):
+    # item-check round 4 (notes 13 and 19): refused by the pass's own code, not skipped
+    folder = tmp_path / "plain"
+    (folder / "docs" / "progress").mkdir(parents=True)
+    data = {"schema": 1, "items": [{"id": "I1", "chunk": "c", "title": "t", "spec": "s", "status": "in-progress", "base": "ab" * 20}], "findings": []}
+    (folder / items.ITEMS).write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(items.ItemsError, match="not the top of a git work tree, so the pass cannot check the modules it runs"):
+        items.cmd_pass(folder, "I1", ["abc1234"], "no findings", None, runner=runner_in(folder))
 
 
 def test_a_mistyped_commit_is_named_as_no_commit(tmp_path):

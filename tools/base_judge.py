@@ -531,27 +531,36 @@ def check_refusal(repo: Path, item_id: str, j: Judgement, record: dict | None, s
                 "resolutions: the item's own item_check.py may have rewritten it (item M-R15); run record-check again, and resolve rows "
                 f"with `python tools/base_judge.py run {item_id} item_check resolve ...`"
             )
-        # a resolution is the base's item_check.py's to write (round 1, row 1), in this record, as it stands (round 2, row 1:
-        # rows are numbered afresh in each round's record)
-        resolved = [
-            (str((r.get("args") or [None] * 3)[2]), r.get("resolution"))
-            for r in runs(repo)
-            if r.get("item") == item_id
-            and r.get("tool") == "item_check"
-            and r.get("base") == j.base
-            and r.get("exit") == 0
-            and (r.get("copy") or {}).get("tools/item_check.py", "missing") == base_ids.get("tools/item_check.py")
-            and (r.get("args") or [])[:2] == ["resolve", item_id]
-            and len(r.get("args") or []) > 2
-            and r.get("record_run") == (record or {}).get("run")
-        ]
-        for row in (record or {}).get("rows", []):
-            if row.get("resolution") and (str(row.get("row")), row.get("resolution")) not in resolved:
-                return (
-                    f"{item_id} changes tools/item_check.py, and its item-check row {row.get('row')}'s resolution was not written by the base's "
-                    f"item_check.py (item M-R15): resolve it with `python tools/base_judge.py run {item_id} item_check resolve {item_id} "
-                    f"{row.get('row')} --fixed <sha>`"
-                )
+        row = unlogged_resolution(repo, item_id, j, record or {})
+        if row is not None:
+            return (
+                f"{item_id} changes tools/item_check.py, and its item-check row {row}'s resolution was not written by the base's "
+                f"item_check.py (item M-R15): resolve it with `python tools/base_judge.py run {item_id} item_check resolve {item_id} "
+                f"{row} --fixed <sha>`"
+            )
+    return None
+
+
+def unlogged_resolution(repo: Path, item_id: str, j: Judgement, record: dict) -> object | None:
+    """The first row of the record holding a resolution that no resolve run from the base copy wrote into it, or None. A
+    resolution is the base's item_check.py's to write (round 1, row 1), in this record as it stands (round 2, row 1: rows
+    are numbered afresh in each round's record)."""
+    base_id = checker_ids(repo, j.base).get("tools/item_check.py")
+    resolved = [
+        (str((r.get("args") or [None] * 3)[2]), r.get("resolution"))
+        for r in runs(repo)
+        if r.get("item") == item_id
+        and r.get("tool") == "item_check"
+        and r.get("base") == j.base
+        and r.get("exit") == 0
+        and (r.get("copy") or {}).get("tools/item_check.py", "missing") == base_id
+        and (r.get("args") or [])[:2] == ["resolve", item_id]
+        and len(r.get("args") or []) > 2
+        and r.get("record_run") == record.get("run")
+    ]
+    for row in record.get("rows", []):
+        if row.get("resolution") and (str(row.get("row")), row.get("resolution")) not in resolved:
+            return row.get("row")
     return None
 
 
@@ -616,27 +625,39 @@ def _files_of(run: dict) -> list[str] | None:
     if "--files" not in args:
         return None
     out = []
-    for word in args[args.index("--files") + 1 :]:
+    for word in args[len(args) - args[::-1].index("--files") :]:  # its last occurrence, as argparse reads it
         if word.startswith("--"):
             break
         out.append(word.replace("\\", "/"))
     return out
 
 
+def mutation_files(repo: Path, base: str, head: str) -> list[str]:
+    """The core and solver files with an added line since ``base``, by their new names: a deleted file, or one with only
+    removed lines, has none to mutate (round 3, row 13); renames off, so a renamed and edited file is named, not
+    ``{a.py => b.py}`` (round 4, row 2 (b))."""
+    numstat = git(repo, "diff", "--numstat", "--no-renames", base, head, "--", "jjcad/core", "jjcad/solver").splitlines()
+    rows = (line.split("\t", 2) for line in numstat if line.count("\t") >= 2)
+    return [path for added, _removed, path in rows if path.endswith(".py") and added not in ("0", "-")]
+
+
+def _value(args: list[str], flag: str) -> str | None:
+    """A flag's value as argparse reads it: its last occurrence (round 4, notes 15 and 20)."""
+    places = [n for n, word in enumerate(args) if word == flag and n + 1 < len(args)]
+    return args[places[-1] + 1] if places else None
+
+
 def _mutation_reaches(repo: Path, run: dict, base: str) -> bool:
     """Whether a mutation run mutated the lines changed since ``base``: mutate_lines' ``--base``, or nightly's mutation
-    step's ``--lines-since`` (or ``--since``), at the base or before it (item-check round 3, rows 3 and 11)."""
+    step's ``--lines-since`` (which runs mutate_lines; its ``--since`` runs mutmut on whole modules instead, round 4,
+    row 2 (a)), at the base or before it (item-check round 3, rows 3 and 11)."""
     args = [str(a) for a in run.get("args") or []]
-
-    def value(flag: str) -> str | None:
-        return args[args.index(flag) + 1] if flag in args and args.index(flag) + 1 < len(args) else None
-
     if run.get("tool") == "nightly":
-        if "mutation" not in (value("--only") or "").split(","):
+        if "mutation" not in (_value(args, "--only") or "").split(","):
             return False
-        start = value("--lines-since") or value("--since")
+        start = _value(args, "--lines-since")
     else:
-        start = value("--base")
+        start = _value(args, "--base")
     return bool(start) and _reaches(repo, str(start), base)
 
 
@@ -653,9 +674,7 @@ def runs_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
     head = git(repo, "rev-parse", "HEAD")
     # every run counted read the item's commits as they stand at the pass (round 2, rows 5 and 16 (b))
     done = [r for r in runs(repo) if r.get("item") == item_id and r.get("base") == j.base and r.get("exit") == 0 and r.get("head") == head]
-    # the core and solver files with an added line: a deleted file, or one with only removed lines, has none to mutate (round 3, row 13)
-    numstat = git(repo, "diff", "--numstat", j.base, head, "--", "jjcad/core", "jjcad/solver").splitlines()
-    core = [p for added, _removed, p in (line.split("\t", 2) for line in numstat if line.count("\t") >= 2) if p.endswith(".py") and added not in ("0", "-")]
+    core = mutation_files(repo, j.base, head)
     for path in (p for p in j.changed if p in MUTATION and core):  # the step runs on changed core and solver lines alone
         steps = [
             r
@@ -668,8 +687,8 @@ def runs_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
         if not (any(_files_of(r) is None for r in steps) or set(core) <= {f for r in steps for f in (_files_of(r) or [])}):
             return (
                 f"{item_id} changes {path}, and no mutation step of the item ran it at the base {j.base[:7]} over its changed core and solver "
-                f"files at HEAD: run it with `python tools/base_judge.py run {item_id} mutate_lines ... --item {item_id}` (item M-R15: a change "
-                "never judges itself)"
+                f"files at HEAD: run it with `python tools/base_judge.py run {item_id} mutate_lines --base <{j.base[:7]} or before it> --item "
+                f"{item_id} ...` (item M-R15: a change never judges itself)"
             )
     if COMMIT_GUARD in j.changed and not any(
         r.get("tool") == "commit_guard"
@@ -959,6 +978,20 @@ def record_check(repo: Path, item_id: str, run_id: str, effort: str, projects: P
         raise JudgeError(f"{item_id} changes {held_paths[0]}: item-check runs under its hold (`python tools/base_judge.py hold {item_id}`), and none stands")
     if held_paths and set(manifest["paths"]) != set(held_paths):
         raise JudgeError(f"the hold holds {', '.join(manifest['paths'])}, not the item's {', '.join(held_paths)}")
+    if "tools/item_check.py" in j.changed:
+        # the base's record_run drops a resolved row from the carry, so the record this one replaces is checked first
+        # (item-check round 4, Mr. Hamilton's row 5)
+        try:
+            earlier = json.loads((repo / REVIEW / f"{item_id}-check.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            earlier = {}
+        row = unlogged_resolution(repo, item_id, j, earlier) if isinstance(earlier, dict) else None
+        if row is not None:
+            raise JudgeError(
+                f"{item_id} changes tools/item_check.py, and row {row} of the earlier record {earlier.get('run')} was resolved by no run from the "
+                f"base copy: the next round's record would drop it unchecked; resolve it with `python tools/base_judge.py run {item_id} item_check "
+                "resolve ...` (item M-R15)"
+            )
     started, session, session_started = run_times(find_run(run_id, projects))
     held_ids = {p: current(repo, p) for p in held_paths}
     base_ids = checker_ids(repo, j.base)
