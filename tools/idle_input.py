@@ -144,8 +144,11 @@ def note_hold(test: str, start: float, seconds: float | None = None) -> None:
     if not path:
         return
     entry = {"test": test, "start": start, **({} if seconds is None else {"seconds": round(seconds, 3)})}
-    with open(path, "a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry) + "\n")
+    try:
+        with open(path, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(entry) + "\n")
+    except OSError:
+        pass  # the log is the gate's to read; a file it cannot be written to never fails the test the hold is for
 
 
 def pytest_runtest_setup(item) -> None:

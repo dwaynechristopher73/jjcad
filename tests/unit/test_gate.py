@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -313,6 +314,7 @@ def test_a_level_logs_its_start_wait_and_every_per_test_hold_and_says_so_once_th
     level logs ``waited`` and ``held`` (each hold by its test) and prints one line once the start wait and the holds sum
     past 20 minutes, a hold ``waited`` never counted being counted; under 20 minutes it prints none. Each hold's length
     comes from the wait's clock, injected here."""
+    monkeypatch.delenv(gate.HOLDS_VAR, raising=False)  # run inside a real gate, this process names that gate's holds file
     idle = load("idle_input")
     monkeypatch.setattr(idle, "HERE", repo / ".gate" / "dwayne-here")
     lengths = iter(holds)
@@ -363,6 +365,102 @@ def test_the_waits_line_comes_while_the_wait_or_a_hold_still_lasts_once_and_neve
     assert "1 per-test hold(s) 19.0 min so far, 20.0 min in all" in out, out
     now[0] += 600.0
     assert held.check() and capsys.readouterr().out == "", "the line came twice"
+
+
+def last_run(repo: Path) -> dict:
+    return json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+
+
+def test_the_level_s_watch_prints_the_line_while_a_hold_still_lasts_before_its_tests_end(repo, capsys, monkeypatch):
+    """Item M-R17, item-check round 1 (the reviewer's major 1, Mr. Hamilton's row 5): the line comes from the level's
+    own watch, read every ``WAITS_EVERY_S`` (shortened here), while a hold still lasts: a hold open 25 minutes is told
+    "so far" before the level's tests end, not after, and once."""
+    monkeypatch.delenv(gate.HOLDS_VAR, raising=False)  # run inside a real gate, this process names that gate's holds file
+    monkeypatch.setattr(gate, "WAITS_EVERY_S", 0.02)
+    seen: list[str] = []
+
+    class Holding(FakeRunner):
+        def __call__(self, repo_, args, env=None):
+            hold = {"test": "tests/ui/test_a.py::test_one", "start": time.time() - 1500.0}  # the plugin's line as a hold starts
+            Path((env or {})[gate.HOLDS_VAR]).write_text(json.dumps(hold) + "\n", encoding="utf-8")
+            out, deadline = "", time.monotonic() + 10.0
+            while gate.WAITS_MARK not in out and time.monotonic() < deadline:
+                time.sleep(0.02)
+                out += capsys.readouterr().out
+            seen.append(out)
+            return super().__call__(repo_, args, env)
+
+    assert gate.full(repo, runner=Holding(), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    lines = [line for line in seen[0].splitlines() if gate.WAITS_MARK in line]
+    assert len(lines) == 1 and "1 per-test hold(s) 25.0 min so far" in lines[0], f"no line while the tests ran: {seen}"
+    assert gate.WAITS_MARK not in capsys.readouterr().out, "the line came twice"
+    assert last_run(repo)["told"] is True and last_run(repo)["holds"][0]["minutes"] >= 25.0, last_run(repo)
+
+
+def test_a_quick_gate_that_reaches_a_ui_test_logs_the_holds_of_both_its_runs(repo, capsys, monkeypatch):
+    """Item M-R17, item-check round 1 (the reviewer's major 2): a quick gate whose change reaches a UI test names its
+    holds file for both its pytest runs, the small screen's too, so both runs' holds are logged, summed and told."""
+    monkeypatch.delenv(gate.HOLDS_VAR, raising=False)  # run inside a real gate, this process names that gate's holds file
+    idle = load("idle_input")
+    monkeypatch.setattr(idle, "HERE", repo / ".gate" / "dwayne-here")
+    lengths = iter((400.0, 900.0))
+    monkeypatch.setattr(idle, "wait_for_quiet", lambda **kwargs: next(lengths))
+    (repo / "tests" / "ui").mkdir(parents=True, exist_ok=True)
+    edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert True\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a UI test")
+    edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert 1\n")
+    names = ("tests/ui/test_window.py::the_first_run", "tests/ui/test_window.py::the_small_screen_run")
+    order = iter(names)
+
+    class Held(FakeRunner):
+        def __call__(self, repo_, args, env=None):
+            idle.HERE.parent.mkdir(parents=True, exist_ok=True)
+            idle.HERE.write_text("", encoding="utf-8")
+            with monkeypatch.context() as child:  # the pytest child's environment as the gate gives it, for this call alone:
+                if gate.HOLDS_VAR in (env or {}):  # the gate's own process never holds the variable
+                    child.setenv(idle.HOLDS_VAR, env[gate.HOLDS_VAR])
+                else:
+                    child.delenv(idle.HOLDS_VAR, raising=False)
+                idle.pytest_runtest_setup(SimpleNamespace(nodeid=next(order)))
+            return super().__call__(repo_, args, env)
+
+    runner = Held()
+    assert gate.quick(repo, base="HEAD", runner=runner, wait=NO_WAIT, desktop=NO_DESKTOP) == 0
+    assert len(runner.calls) == 2, runner.calls
+    entry = last_run(repo)
+    assert [h["test"] for h in entry.get("holds", [])] == list(names), entry
+    assert (entry["held"], entry.get("told")) == (21.7, True), entry
+    lines = [line for line in capsys.readouterr().out.splitlines() if gate.WAITS_MARK in line]
+    assert len(lines) == 1 and lines[0].startswith("quick: WAITS PAST 20 MINUTES"), lines
+
+
+def test_the_item_routine_watches_every_gate_for_the_waits_line_and_tells_dwayne():
+    """Item M-R17, item-check round 1 (Mr. Hamilton's rows 3 and 4): PP47's 7.3 h hold was in a quick gate, and a session
+    learns of a hold only when something wakes it while the gate runs. The item routine's step 1 puts a watch on every
+    gate a session runs (setup's, its quick gates, the item's full gate, the hand-off's) for the gate's own mark."""
+    text = (REPO / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    step_1 = text.split("1. **Ready.**", 1)[1].split("2. **The full gate.**", 1)[0]
+    assert f'"{gate.WAITS_MARK}"' in step_1 and "Monitor" in step_1 and "tell Dwayne" in step_1, step_1
+    assert all(word in step_1 for word in ("setup's", "quick gates", "full gate", "hand-off's")), step_1
+
+
+def test_a_holds_file_that_cannot_be_written_or_read_never_stops_a_test_or_a_level(tmp_path, monkeypatch):
+    """Item M-R17, item-check round 1's notes (the reviewer's 8, Mr. Hamilton's 10): the log never fails what it logs. The
+    plugin's write to a file it cannot open is passed over (the hold itself stands); a line the gate cannot parse is
+    skipped; a file another program holds reads as no hold this time."""
+    idle = load("idle_input")
+    monkeypatch.setenv(idle.HOLDS_VAR, str(tmp_path))  # a folder: no line can be appended to it
+    idle.note_hold("tests/ui/test_a.py::test_one", 1000.0)
+    holds = tmp_path / "holds.jsonl"
+    holds.write_text('{"test": "a", "start": 1000.0, "seconds": "not a number"}\n{"test": "b", "start": 1000.0, "seconds": 60.0}\n', encoding="utf-8")
+    assert gate.read_holds(holds, 2000.0) == [("b", 60.0)]
+
+    def held_elsewhere(self, *args, **kwargs):
+        raise PermissionError("the file is in use by another program")
+
+    monkeypatch.setattr(gate.Path, "read_text", held_elsewhere)
+    assert gate.read_holds(holds, 2000.0) == []
 
 
 def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answers_for_itself(repo, tmp_path):

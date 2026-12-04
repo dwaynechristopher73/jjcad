@@ -453,14 +453,18 @@ def read_holds(path: Path | None, now: float) -> list[tuple[str, float]]:
     ended counts from its start to ``now`` (``time.time``'s clock, as the plugin stamps it)."""
     if path is None or not path.is_file():
         return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []  # a file another program holds this moment: the next reading counts it (never a stopped level)
     holds: dict[tuple[str, float], float] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         try:
             entry = json.loads(line)
             key = (str(entry["test"]), float(entry["start"]))
+            holds[key] = float(entry["seconds"]) if "seconds" in entry else max(holds.get(key, 0.0), now - key[1], 0.0)
         except (ValueError, KeyError, TypeError):
             continue  # a line the plugin is still writing
-        holds[key] = float(entry["seconds"]) if "seconds" in entry else max(holds.get(key, 0.0), now - key[1], 0.0)
     return [(test, seconds) for (test, _start), seconds in holds.items()]
 
 
@@ -498,14 +502,16 @@ class Waits:
             if not self.told:
                 start, holds = self.sums()
                 if start + sum(seconds for _test, seconds in holds) >= self.limit:
-                    print(f"\n{waits_line(self.level, start, holds, ongoing)}", flush=True)
+                    sys.stdout.write(f"\n{waits_line(self.level, start, holds, ongoing)}\n")  # one write: never split by the run's echo
+                    sys.stdout.flush()
                     self.told = True
             return self.told
 
     @contextmanager
-    def watched(self, every: float = WAITS_EVERY_S):
-        """Read the waits every ``every`` seconds while the block runs (its start wait and its tests), and once more at
-        its end."""
+    def watched(self, every: float | None = None):
+        """Read the waits every ``every`` seconds (``WAITS_EVERY_S`` as it reads at the call) while the block runs (its
+        start wait and its tests), and once more at its end."""
+        every = WAITS_EVERY_S if every is None else every
         stop = threading.Event()
 
         def watch() -> None:
