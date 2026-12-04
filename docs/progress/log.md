@@ -2070,3 +2070,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 06:04 gate full: passed, 4947 passed in 1999.93 s, 33.6 min (run 20261204-060411710532-22832)
 - 2026-12-04 07:42 gate quick: passed, 13 passed in 14.4 s, 0.3 min (run 20261204-074221565589-27836)
 - 2026-12-04 07:43 start M-R20: started in session PP52
+- 2026-12-04 07:43 gate quick: passed, 13 passed in 14.02 s, 0.3 min (run 20261204-074350745853-17176)
+- 2026-12-04 08:12 gate quick: passed, 506 passed in 258.57 s, 4.8 min (run 20261204-081210100500-32044)
+- 2026-12-04 08:46 gate full: passed, 4953 passed in 2022.04 s, 34.0 min (run 20261204-084638970596-36544)
+- 2026-12-04 09:15 gate quick: passed, 509 passed in 263.94 s, 4.9 min (run 20261204-091529759915-7576)
+- 2026-12-04 09:49 gate full: passed, 4956 passed in 2024.68 s, 34.0 min (run 20261204-094948626222-24224)
+- 2026-12-04 10:24 gate full: passed, 4956 passed in 2020.83 s, 34.0 min (run 20261204-102406652734-12984)
+- 2026-12-04 10:24 pass M-R20: 3a9d5a9, df54820; full 4956 passed in 2020.83 s at df54820; reviewer: item-check one round (wf_b6e21dd3-8b6, recorded by 9f018f2's item_check.py): the reviewer FLAG, its two majors fixed in df54820 (rows 1 and 2); Mr. Hamilton FLAG, its FLAGs fixed in df54820 (rows 3 and 4), taken (row 5: the whole suite under the hook, 4956 passed) or named for the planner chat (row 6); no FAIL, no blocker (S271)
+- 2026-12-04 10:25 start M-R16: started in session PP52
+- 2026-12-04 10:33 method M43 (session PP52, 3a9d5a9): Before: a gate run at an item's base (tools/base_judge.py gate, item M-R15) loaded gate_reach.py, gate_durations.py, gate_counts.py (the count check's collectio

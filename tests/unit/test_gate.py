@@ -460,3 +460,32 @@ def test_every_level_asks_pytest_for_the_failed_errored_and_skipped_lines_the_ga
     assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
     assert len(runner.calls) == 4 and "tests/ui/test_view.py" in runner.calls[3], runner.calls
     assert all(gate.REPORT in call and "-rs" not in call for call in runner.calls), runner.calls
+
+
+def test_a_quicks_runs_jsonl_entry_holds_its_reach_notes(repo):
+    """Item M-R16 (a): each quick gate's reach notes go into its ``.gate/runs.jsonl`` entry, the cut line's N and M (and
+    its minutes) as numbers where it gives them, a fallback line as it reads."""
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # no record yet\n")
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), desktop=NO_DESKTOP) == 0
+    entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert entry["reach"]["cut"] is None and len(entry["reach"]["notes"]) == 1, entry
+    assert entry["reach"]["notes"][0].startswith("quick: no reach record yet") and "the import map's list stands" in entry["reach"]["notes"][0]
+    first = git(repo, "rev-parse", "HEAD")
+    edit(repo, "docs/notes.md", "# Notes, a later commit\n")
+    git(repo, "add", "docs/notes.md")  # the record's commit behind HEAD, the code change still in the working tree
+    git(repo, "commit", "-q", "-m", "later")
+    record = {
+        "head": first,
+        "files": ["tests/unit/test_shapes.py", "tests/unit/test_names.py"],
+        "seconds": {"tests/unit/test_shapes.py": 90.0, "tests/unit/test_names.py": 30.0},
+        "functions": {"jjcad/core/shapes.py::area": ["tests/unit/test_shapes.py"]},
+    }
+    (repo / ".gate" / "reach.json").write_text(json.dumps(record), encoding="utf-8")
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), desktop=NO_DESKTOP) == 0
+    entry = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    cut, line = entry["reach"]["cut"], entry["reach"]["notes"][0]
+    assert cut["from"] == 1 and cut["of_minutes"] == 1.5 and isinstance(cut["to"], int) and isinstance(cut["minutes"], float), entry
+    assert line == (
+        f"quick: the reach record of {first[:7]} cuts the import map's {cut['from']} test file(s) to {cut['to']} "
+        f"(about {cut['minutes']:.1f} of {cut['of_minutes']:.1f} min)"
+    ), entry

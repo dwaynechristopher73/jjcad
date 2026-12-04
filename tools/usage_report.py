@@ -8,6 +8,12 @@ item M-R5, decision 312).
     python tools/usage_report.py --csv .gate/usage.csv  the table as a CSV file too (inside .gate only)
     python tools/usage_report.py --root <folder>        the transcripts' folder (default: ~/.claude/projects)
     python tools/usage_report.py --project <part>       another project folder name's part (default: jjcad)
+    python tools/usage_report.py --session PP5 --by-item
+                                                        that session's requests split by each item's window (item M-R16
+                                                        (f), Franklin's M3): from its ``start`` line to its ``pass`` line in
+                                                        ``docs/progress/log.md`` (``--log`` for another file), local time
+    python tools/usage_report.py --workflow <run id>    each agent of a workflow run (item-check's lenses and verifiers) by
+                                                        the label the run gave it: its tokens and its wall time (item M-R16 (e))
 
 It reads the ``.jsonl`` transcripts Claude Code keeps under ``~/.claude/projects`` and writes nothing but the CSV when
 asked, which it refuses outside this repository's ``.gate/``. Standard library only.
@@ -39,6 +45,7 @@ import csv
 import json
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 GATE = ".gate"
@@ -215,6 +222,99 @@ def table_row(session: dict) -> dict:
     }
 
 
+# ---------------------------------------------------------------------------- by item and by agent (item M-R16)
+_LOG_LINE = re.compile(r"^- (?P<at>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (?P<what>start|pass) (?P<item>[A-Za-z0-9-]+):(?P<rest>.*)$")
+
+
+def _utc(text: str) -> datetime | None:
+    """A transcript's time (UTC, ``Z``) or a log line's (this machine's local time, to the minute) as a UTC time."""
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (when if when.tzinfo else when.astimezone()).astimezone(timezone.utc)
+
+
+def item_windows(log_text: str, name: str) -> list[tuple[str, datetime, datetime | None]]:
+    """Each item the session ``name`` started, from its ``start`` line to the next ``pass`` line of that item (None while
+    it has none), as ``docs/progress/log.md`` gives them."""
+    windows: list[tuple[str, datetime, datetime | None]] = []
+    for line in log_text.splitlines():
+        match = _LOG_LINE.match(line.strip())
+        at = _utc(match["at"]) if match else None
+        if match is None or at is None:
+            continue
+        if match["what"] == "start" and re.search(rf"\bsession {re.escape(name)}\b", match["rest"]):
+            windows.append((match["item"], at, None))
+        elif match["what"] == "pass":
+            for n, (item, start, end) in enumerate(windows):
+                if item == match["item"] and end is None and start <= at:
+                    windows[n] = (item, start, at)
+    return windows
+
+
+def split_by_items(requests: list[dict], windows: list[tuple[str, datetime, datetime | None]]) -> dict[str, dict]:
+    """The requests (the session's and its subagents') of each item's window, and those of no window, summed."""
+    out: dict[str, dict] = {}
+    outside = "outside the items' windows"
+    for request in requests:
+        at = _utc(request["at"]) if request["at"] else None
+        key = next((item for item, start, end in windows if at is not None and start <= at and (end is None or at < end)), outside)
+        row = out.setdefault(key, {"requests": 0, "own": 0, "sub": 0, "in": 0, "reread": 0, "output": 0})
+        row["requests"] += 1
+        row["sub" if request["sub"] else "own"] += 1
+        row["in"] += request["context"]
+        row["reread"] += request["reread"]
+        row["output"] += request["output"]
+    ordered = {item: out[item] for item, _, _ in windows if item in out}
+    return {**ordered, **({outside: out[outside]} if outside in out else {})}
+
+
+def item_lines(session: dict, windows: list[tuple[str, datetime, datetime | None]]) -> list[str]:
+    spans = {item: (start, end) for item, start, end in windows}
+    lines = []
+    for key, row in split_by_items(session["requests"], windows).items():
+        plural = "" if row["requests"] == 1 else "s"
+        start, end = spans.get(key, (None, None))
+        when = f" ({start:%Y-%m-%d %H:%M}Z to {f'{end:%H:%M}Z' if end else 'the session end'})" if start else ""
+        lines.append(
+            f"{key}:{when} {row['requests']} request{plural} ({row['own']} the session's, {row['sub']} its subagents'), tokens in {row['in']}, "
+            f"cached re-reads {row['reread']}, output {row['output']}"
+        )
+    return lines
+
+
+def workflow_agents(root: Path, run_id: str) -> list[dict]:
+    """Each agent of a workflow run under ``root`` (``<project>/<session>/subagents/workflows/<run>``): its label from the
+    run's journal, its model and effort, requests, tokens in (input, cached re-reads and cache writes of every request),
+    cached re-reads, output and wall time (its first request to its last)."""
+    found = sorted(root.glob(f"*/*/subagents/workflows/{run_id}"))
+    if len(found) != 1:
+        raise LookupError(f"the workflow run {run_id} is {'not' if not found else 'more than once'} under {root}")
+    labels = {}
+    for entry in entries(found[0] / "journal.jsonl"):
+        if entry.get("type") == "started" and entry.get("agentId"):
+            labels[entry["agentId"]] = entry.get("label") or entry["agentId"]
+    rows = []
+    for path in sorted(found[0].glob("agent-*.jsonl")):
+        agent = path.stem.removeprefix("agent-")
+        requests = sorted(requests_of(path, sub=True), key=lambda r: r["at"])
+        stamps = [t for t in (_utc(r["at"]) for r in requests if r["at"]) if t]
+        rows.append(
+            {
+                "label": labels.get(agent, agent),
+                "agent": agent,
+                "model": "/".join(dict.fromkeys(f"{r['model']} at {r['effort']}" for r in requests)) or "no request",
+                "requests": len(requests),
+                "in": sum(r["context"] for r in requests),
+                "reread": sum(r["reread"] for r in requests),
+                "output": sum(r["output"] for r in requests),
+                "wall": round((max(stamps) - min(stamps)).total_seconds()) if stamps else 0,
+            }
+        )
+    return sorted(rows, key=lambda r: r["label"])
+
+
 def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--session", default="", help="a session's name (PP5) or the start of its id: print its usage line")
@@ -223,9 +323,28 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser.add_argument("--since", default="")
     parser.add_argument("--min-requests", type=int, default=5, help="leave out sessions shorter than this (idle ticks)")
     parser.add_argument("--csv", default="")
+    parser.add_argument("--by-item", action="store_true", help="with --session: its requests split by each item's window (log.md)")
+    parser.add_argument("--log", default="", help="the progress log the items' windows are read from (default: docs/progress/log.md)")
+    parser.add_argument("--name", default="", help="with --by-item: the session's name in the log, where its title and first message do not say it")
+    parser.add_argument("--workflow", default="", help="a workflow run's id: each agent's tokens and wall time")
     args = parser.parse_args(argv)
     repo = repo or REPO
     root = Path(args.root) if args.root else Path.home() / ".claude" / "projects"
+
+    if args.workflow:
+        try:
+            rows = workflow_agents(root, args.workflow)
+        except LookupError as exc:
+            print(f"{exc}.", file=sys.stderr)
+            return 1
+        for r in rows:
+            plural = "" if r["requests"] == 1 else "s"
+            print(
+                f"{r['label']}: agent {r['agent']}, {r['model']}: {r['requests']} request{plural}, tokens in {r['in']}, cached re-reads {r['reread']}, "
+                f"output {r['output']}, wall {r['wall']} s"
+            )
+        print(f"(python tools/usage_report.py --workflow {args.workflow}; {len(rows)} agent(s) under {root})")
+        return 0
 
     if args.csv and not inside_gate(Path(args.csv), repo):
         print(f"{args.csv} is outside {repo / GATE}: this tool writes nowhere else. Nothing was written.", file=sys.stderr)
@@ -246,6 +365,15 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
             print(f"{len(sessions)} transcripts are called {args.session}: {each}. Name the one you mean by its id.", file=sys.stderr)
             return 1
         print(usage_line(sessions[0], args.session))
+        if args.by_item:
+            log = Path(args.log) if args.log else repo / "docs" / "progress" / "log.md"
+            name = args.name or name_in(sessions[0]["title"]) or name_in(sessions[0]["said"]) or args.session
+            try:
+                windows = item_windows(log.read_text(encoding="utf-8"), name)
+            except OSError as exc:
+                print(f"{log} cannot be read ({exc}): no item's window.", file=sys.stderr)
+                return 1
+            print("\n".join(item_lines(sessions[0], windows)) or f"session {name} started no item in {log}")
         return 0
 
     rows, short = [], 0

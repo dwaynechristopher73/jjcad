@@ -6,7 +6,9 @@ the line in a report's first lines."""
 
 from __future__ import annotations
 
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -140,3 +142,85 @@ def test_verify_checks_the_usage_line_when_asked_as_the_command_line_does(monkey
     monkeypatch.setattr(verify_report, "verify", lambda text, **more: asked.update(more) or [])
     assert verify_report.main([str(report)]) == 0 and asked.get("usage") is True, "the command line asks for the usage line's check"
     capsys.readouterr()
+
+
+# ---------------------------------------------------------------------------- item M-R16 (e) and (f)
+def _said(at: str, text: str) -> str:
+    return json.dumps({"type": "user", "timestamp": at, "message": {"role": "user", "content": text}})
+
+
+def _asked(at: str, name: str, read: int, out: int, model: str = "claude-opus-5-5", sub: bool = False) -> str:
+    usage = {"input_tokens": 10, "cache_read_input_tokens": read, "cache_creation_input_tokens": 5, "output_tokens": out}
+    return json.dumps(
+        {"type": "assistant", "timestamp": at, "requestId": f"req-{name}", "isSidechain": sub, "effort": "xhigh", "message": {"id": name, "model": model, "usage": usage}}
+    )
+
+
+def _local(at: str) -> str:
+    """A UTC time as this machine's log.md writes it (local, to the minute), so the test reads alike in any time zone."""
+    return datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def test_a_sessions_usage_is_split_by_its_items_windows(capsys, tmp_path):
+    """Item M-R16 (f), Franklin's M3: the session's requests, its subagents' with them, split by each item's window as
+    ``docs/progress/log.md``'s start and pass lines give it; a request outside every window is counted apart."""
+    folder = tmp_path / "root" / "C--x-Documents-jjcad"
+    sid = "0f0f0f0f-0000-4000-8000-000000000001"
+    (folder / sid / "subagents").mkdir(parents=True)
+    (folder / f"{sid}.jsonl").write_text(
+        "\n".join(
+            [
+                _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ1."),
+                _asked("2026-12-04T13:00:00Z", "a1", 100, 5),  # before any item: setup
+                _asked("2026-12-04T13:30:00Z", "a2", 200, 7),
+                _asked("2026-12-04T13:50:00Z", "a3", 300, 9),
+                _asked("2026-12-04T15:10:00Z", "a4", 400, 11),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (folder / sid / "subagents" / "agent-s1.jsonl").write_text(_asked("2026-12-04T13:40:00Z", "s1", 1000, 13, "claude-haiku-5-5") + "\n", encoding="utf-8")
+    log = tmp_path / "log.md"
+    log.write_text(
+        f"- {_local('2026-12-04T13:20:00Z')} start I1: started in session QQ1\n"
+        f"- {_local('2026-12-04T13:21:00Z')} start I7: started in session QQ0\n"  # another session's item: not this one's
+        f"- {_local('2026-12-04T14:00:00Z')} pass I1: c1; full 3 passed\n"
+        f"- {_local('2026-12-04T15:00:00Z')} start I2: started in session QQ1\n",  # no pass yet: open to the session's end
+        encoding="utf-8",
+    )
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--session", "QQ1", "--by-item", "--log", str(log)], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    lines = {line.split(":", 1)[0]: line for line in out.splitlines() if line.startswith(("I1:", "I2:", "outside"))}
+    assert set(lines) == {"I1", "I2", "outside the items' windows"}, out
+    # I1: a2, a3 and the subagent's s1; tokens in = input + cached re-reads + cache writes of each request
+    assert "3 requests (2 the session's, 1 its subagents')" in lines["I1"] and "tokens in 1545" in lines["I1"], lines["I1"]
+    assert "cached re-reads 1500" in lines["I1"] and "output 29" in lines["I1"], lines["I1"]
+    assert "1 request (1 the session's, 0 its subagents')" in lines["I2"] and "tokens in 415" in lines["I2"] and "output 11" in lines["I2"], lines["I2"]
+    assert "1 request" in lines["outside the items' windows"] and "output 5" in lines["outside the items' windows"]
+    # a session named by its id, whose title and first message do not say its name (this PC's parked sessions): --name
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--session", sid[:8], "--by-item", "--name", "QQ1", "--log", str(log)], repo=REPO)
+    assert code == 0 and [line for line in capsys.readouterr().out.splitlines() if line.startswith("I1:")] == [lines["I1"]]
+
+
+def test_a_workflow_runs_agents_each_give_their_tokens_and_wall_time(capsys, tmp_path):
+    """Item M-R16 (e): each item-check lens's and verifier's tokens and wall time, by the label its run gave it."""
+    run = tmp_path / "root" / "C--x-Documents-jjcad" / "0f0f0f0f-0000-4000-8000-000000000002" / "subagents" / "workflows" / "wf_test-1"
+    run.mkdir(parents=True)
+    journal = [
+        {"type": "launched"},
+        {"type": "started", "agentId": "aaa", "label": "reviewer I1", "phase": "Lenses"},
+        {"type": "started", "agentId": "bbb", "label": "verify hamilton 0", "phase": "Verify"},
+    ]
+    (run / "journal.jsonl").write_text("\n".join(json.dumps(j) for j in journal) + "\n", encoding="utf-8")
+    (run / "agent-aaa.jsonl").write_text(
+        _asked("2026-12-04T13:00:00Z", "r1", 100, 5, sub=True) + "\n" + _asked("2026-12-04T13:02:30Z", "r2", 200, 7, sub=True) + "\n", encoding="utf-8"
+    )
+    (run / "agent-bbb.jsonl").write_text(_asked("2026-12-04T13:05:00Z", "v1", 50, 3, "claude-opus-5-5", sub=True) + "\n", encoding="utf-8")
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--workflow", "wf_test-1"], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    rows = {line.split(":", 1)[0]: line for line in out.splitlines() if line.startswith(("reviewer I1", "verify hamilton 0"))}
+    assert "2 requests" in rows["reviewer I1"] and "tokens in 330" in rows["reviewer I1"] and "output 12" in rows["reviewer I1"], out
+    assert "wall 150 s" in rows["reviewer I1"] and "wall 0 s" in rows["verify hamilton 0"], out

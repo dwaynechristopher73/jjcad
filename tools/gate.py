@@ -83,6 +83,10 @@ MEMORY_DIR = Path(".gate") / "memory-ceiling"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 JUDGED_LOADED: dict[str, str] = {}  # item M-R20: the base copy's modules this run's judged processes loaded, by path
+# Item M-R16 (a): a quick's reach notes (tools/gate_reach.py's cut line and any fallback line), kept in its runs.jsonl entry
+# with the cut line's figures as numbers: N, the import map's test files for the change, and M, those the cut keeps.
+REACH: dict = {}
+_CUT = re.compile(r"cuts the import map's (?P<n>\d+) test file\(s\) to (?P<m>\d+) \(about (?P<a>[\d.]+) of (?P<b>[\d.]+) min\)")
 # The static checks of a gate run from a base copy: the base's module, which the start-up hook loaded under this name.
 STATIC_RUN = "import sys\nfrom tools import static_checks\nsys.exit(static_checks.main(sys.argv[1:]))"
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
@@ -442,6 +446,8 @@ def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: 
     end = datetime.now()
     entry = {"run": f"{end:%Y%m%d-%H%M%S%f}-{os.getpid()}", "level": level, "asked": ASKED[0] or level, "ok": ok, "count": count, "seconds": seconds,
              "minutes": round((time.time() - RUN_START[0]) / 60, 1), "waited": round(waited / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note}
+    if REACH:
+        entry["reach"] = dict(REACH)
     path = repo / RUNS_LOG
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as stream:
@@ -511,6 +517,7 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
     (``tests/conftest.py``); before that run it waits for decision 215's idle-input check (decision 261, item M-J)."""
     base = base or base_of(repo)
     changed = changed_files(repo, base)
+    REACH.clear()  # this run's notes alone, never an earlier level's of the same process
     if is_docs_only(changed):
         with run_lock(repo, "quick"):
             return docs_quick(repo, base, changed, runner)
@@ -522,6 +529,8 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
 
         imports = ImportMap(repo)
         reached, cut_notes = narrowed(repo, base, changed, lambda r, c: reachable(r, c, imports))
+        REACH.clear()
+        REACH.update(reach_entry(cut_notes, whole=reached is None))
     else:
         reached = select(repo, changed)
     if reached is None:
@@ -530,9 +539,17 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
             log_run(repo, "quick", False, 0, 0.0, "the static checks failed")
             return 1
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
-        return full(repo, runner=runner, wait=wait, desktop=desktop)
+        return full(repo, runner=runner, wait=wait, desktop=desktop, reach=dict(REACH))
     with run_lock(repo, "quick"):
         return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait, desktop=desktop)
+
+
+def reach_entry(notes: list[str], whole: bool = False) -> dict:
+    """Item M-R16 (a): a quick's reach notes for its ``runs.jsonl`` entry: each line as it reads, the cut line's figures as
+    numbers (``from`` N and ``to`` M test files, the minutes of each), and whether the change reached the whole suite."""
+    found = next((m for m in (_CUT.search(note) for note in notes) if m), None)
+    cut = {"from": int(found["n"]), "to": int(found["m"]), "minutes": float(found["a"]), "of_minutes": float(found["b"])} if found else None
+    return {"notes": list(notes), "cut": cut, **({"whole_suite": True} if whole else {})}
 
 
 def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
@@ -656,11 +673,16 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None)
 
 
-def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock,
+         reach: dict | None = None) -> int:
+    """The full level; ``reach``, the notes of the quick that runs it instead (item M-R16 (a)), goes into its log line."""
+    REACH.clear()
+    REACH.update(reach or {})
     return traced_level(repo, "full", [], None, runner, wait, pointer, desktop)
 
 
 def screen(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+    REACH.clear()
     return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, wait, pointer, desktop)
 
 

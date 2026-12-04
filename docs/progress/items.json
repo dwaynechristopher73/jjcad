@@ -5199,22 +5199,55 @@
    "chunk": "phase-2-5",
    "title": "The gate's own modules judged at the base",
    "spec": "docs/specs/phase-2-5.md#m-r20",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP52"
    ],
    "started": "2026-12-04",
    "base": "9f018f2e1206792b05176654c6034c7d4bd023ac",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3a9d5a9",
+    "df54820"
+   ],
+   "gate": {
+    "tree": "47e0a5f86ba89524773f1d08fda170dcc5758842",
+    "full": {
+     "count": 4956,
+     "seconds": 2020.83,
+     "head": "df54820",
+     "date": "2026-12-04T10:24:06"
+    }
+   },
+   "reviewer": "item-check one round (wf_b6e21dd3-8b6, recorded by 9f018f2's item_check.py): the reviewer FLAG, its two majors fixed in df54820 (rows 1 and 2); Mr. Hamilton FLAG, its FLAGs fixed in df54820 (rows 3 and 4), taken (row 5: the whole suite under the hook, 4956 passed) or named for the planner chat (row 6); no FAIL, no blocker (S271)",
+   "check": "item-check wf_b6e21dd3-8b6",
+   "judged": {
+    "base": "9f018f2",
+    "changed": [
+     "tools/base_judge.py",
+     "tools/gate.py",
+     "tools/gate_judged.py",
+     "tools/verify_report.py"
+    ],
+    "tree": "47e0a5f86ba8",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-04"
   },
   {
    "id": "M-R16",
    "chunk": "phase-2-5",
    "title": "The method's baselines",
    "spec": "docs/specs/phase-2-5.md#m-r16",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP52"
+   ],
+   "started": "2026-12-04",
+   "base": "df5482015a40500ad34acc2288d8337d2f49c96a",
+   "blocked_by": null
   },
   {
    "id": "M-R17",
