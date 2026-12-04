@@ -41,10 +41,11 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - the counts that only rise (Phase 2.5 item M-R11, decision 355): every lowering line the session's commits added to
   ``tests/rising_counts.txt`` is listed, with the commit that added it, for the planner chat; a figure lower at HEAD
   than at the session's base with no such line naming it, or a lowering line taken out, is a FAIL;
-- the pass traces (Phase 2.5 item M-R20, decision 554 (b)): each item the report says passed (``<id> passed``) that
-  ``docs/progress/items.json`` at HEAD holds as passed with a base commit: its pass trace (``judged.pass_by``, the blob
-  of the ``items.py`` that ran the pass) is its base's ``tools/items.py``; an item with no trace whose diff from its base
-  to its last commit changes ``tools/items.py`` fails as well where its base's ``items.py`` writes the trace;
+- the pass traces (Phase 2.5 item M-R20, decision 554 (b)): every item ``docs/progress/items.json`` at HEAD holds as
+  passed with a base commit, so each the report says passed whatever its words: its pass trace (``judged.pass_by``, the
+  blob of the ``items.py`` that ran the pass) is its base's ``tools/items.py``; an item with no trace whose diff from its
+  base to its last commit or fix (``commits``, ``rework``) changes ``tools/items.py`` fails as well where its base's
+  ``items.py`` writes the trace;
 - the usage line (Phase 2.5 item M-R5): among the report's first twelve lines that are not empty there is the
   line ``python tools/usage_report.py --session <name>`` prints, the session's requests, peak context, cached
   re-reads and output by model and effort with its source. The line's being there is checked, not its figures:
@@ -394,27 +395,23 @@ def lowering_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row
 ITEMS_FILE = "docs/progress/items.json"
 ITEMS_TOOL = "tools/items.py"
 TRACE_KEY = '"pass_by"'  # an items.py whose source writes this key writes the pass trace (9f018f2 on)
-_PASSED = re.compile(r"\b((?:[A-Z]+-)?[A-Z]+\d+[a-z]?) passed\b")
 
 
 def pass_trace_rows(text: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
-    """Item M-R20: each item the report says passed, held as passed with a base in ``items.json`` at HEAD, was passed by
-    its base's ``items.py`` (its ``judged.pass_by``); one whose diff changes ``tools/items.py`` with no trace fails too
-    where its base's ``items.py`` writes one."""
-    named = list(dict.fromkeys(m.group(1) for m in _PASSED.finditer(text)))
-    if not named:
-        return []
+    """Item M-R20: every item ``items.json`` at HEAD holds as passed with a base (so each the report says passed, however
+    it words it: item-check rows 1 and 14) was passed by its base's ``items.py`` (its ``judged.pass_by``); one whose diff
+    changes ``tools/items.py`` with no trace fails too where its base's ``items.py`` writes one. An item passed before
+    item M-R15 has no base and is not read."""
     raw = ask(["git", "show", f"HEAD:{ITEMS_FILE}"])
     try:
-        entries = {i.get("id"): i for i in json.loads(raw or "").get("items", [])}
+        entries = [i for i in json.loads(raw or "").get("items", []) if isinstance(i, dict)]
     except (ValueError, AttributeError):
-        return [Row(f"the pass traces of {', '.join(named)}", False, f"{ITEMS_FILE} at HEAD cannot be read: the traces were not checked")]
+        return [Row("the pass traces (item M-R20)", False, f"{ITEMS_FILE} at HEAD cannot be read: the traces were not checked")]
     rows: list[Row] = []
-    for item_id in named:
-        entry = entries.get(item_id)
-        if not entry or entry.get("status") != "passed" or not entry.get("base"):
-            continue  # not an item, not passed, or passed before item M-R15 gave items a base
-        base = str(entry["base"])
+    for entry in entries:
+        if entry.get("status") != "passed" or not entry.get("base"):
+            continue
+        item_id, base = str(entry.get("id")), str(entry["base"])
         claim = f"{item_id}'s pass run by its base {base[:7]}'s items.py (item M-R20)"
         own = (ask(["git", "rev-parse", f"{base}:{ITEMS_TOOL}"]) or "").strip()
         trace = (entry.get("judged") or {}).get("pass_by")
@@ -422,7 +419,7 @@ def pass_trace_rows(text: str, ask: Callable[[list[str]], str | None]) -> list[R
             ok = bool(own) and trace == own
             rows.append(Row(claim, ok, f"pass_by {trace[:12]}" + (" is the base's" if ok else f", the base's is {own[:12] or 'not readable'}")))
             continue
-        last = str((entry.get("commits") or ["HEAD"])[-1])
+        last = str(([*(entry.get("commits") or []), *(entry.get("rework") or [])] or ["HEAD"])[-1])  # a fix after the pass too
         diff = ask(["git", "diff", "--name-only", base, last, "--", ITEMS_TOOL])
         if diff is None:
             rows.append(Row(claim, False, f"git cannot read its diff {base[:7]}..{last[:7]}"))

@@ -12,7 +12,7 @@ for its judging gets a start-up hook: a ``sitecustomize`` module in a folder of 
 
 - takes ``JJCAD_GATE_JUDGED`` out of the process's environment, so a process it starts in turn (a test's own pytest run,
   a tool a test runs, the memory ceiling's watcher) loads the working tree's versions: the item's code;
-- loads the base copy's version of each module (``MODULES`` and every ``tools/gate_*.py`` the copy holds) under the name
+- loads the base copy's version of each module (``MODULES`` and every ``tools/gate*.py`` the copy holds but ``gate.py``) under the name
   the gate, pytest and the conftest import it by (``tools.gate_reach``, ..., ``trace_diag``), its paths into the copy
   read as the same paths in the working tree (``rebase``: ``idle_input``'s ``.gate/dwayne-here``, the ceiling's state
   folder, the static checks' repository and baseline), and marked so pytest does not try to rewrite its asserts;
@@ -85,9 +85,10 @@ def blob_id(data: bytes) -> str:
 
 def modules(root: Path) -> dict[str, str]:
     """Each module a judged process loads from the base copy at ``root``: its import name and its path under ``root``;
-    every ``tools/gate_*.py`` but this one (a later gate module is the base's too), and ``MODULES`` where the copy holds
-    them."""
-    found = {f"tools.{p.stem}": f"tools/{p.name}" for p in sorted((root / "tools").glob("gate_*.py")) if f"tools/{p.name}" != SELF}
+    every ``tools/gate*.py`` but ``gate.py`` (the gate's own process) and this one (a later gate module is the base's too,
+    as ``tools/base_judge.py``'s pattern names them), and ``MODULES`` where the copy holds them."""
+    own = {SELF, "tools/gate.py"}
+    found = {f"tools.{p.stem}": f"tools/{p.name}" for p in sorted((root / "tools").glob("gate*.py")) if f"tools/{p.name}" not in own}
     found.update({name: rel for name, rel in MODULES.items() if (root / rel).is_file()})
     return found
 

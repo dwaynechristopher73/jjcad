@@ -13,9 +13,12 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -148,15 +151,17 @@ def stubs(who: str) -> dict[str, str]:
     return {path: MARK.format(who=who, up=len(Path(path).parts) - 1) + body for path, body in FAKE_MODULES.items()}
 
 
-def scratch(tmp_path: Path) -> tuple[Path, str]:
-    """A repository whose base holds the base's stubs and whose HEAD, item I1's, the item's."""
+def scratch(tmp_path: Path, base_files: dict[str, str] | None = None, drop: tuple[str, ...] = ()) -> tuple[Path, str]:
+    """A repository whose base holds the base's stubs (with ``base_files`` over them) and whose HEAD, item I1's, the
+    item's; the files in ``drop`` in neither."""
     repo = tmp_path / "scratch"
     repo.mkdir()
     git(repo, "init", "-q")
     for key, value in (("user.name", "Scratch"), ("user.email", "scratch@example.invalid"), ("core.autocrlf", "false")):
         git(repo, "config", key, value)
     own = {path: (ROOT / path).read_text(encoding="utf-8") for path in OWN}
-    write(repo, {**SAME, **own, **stubs("base"), "docs/progress/items.json": json.dumps({"items": []}) + "\n"})
+    same = {path: text for path, text in SAME.items() if path not in drop}
+    write(repo, {**same, **own, **stubs("base"), **(base_files or {}), "docs/progress/items.json": json.dumps({"items": []}) + "\n"})
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "base")
     base = git(repo, "rev-parse", "HEAD")
@@ -172,11 +177,13 @@ def marks(repo: Path) -> set[str]:
     return set(path.read_text(encoding="utf-8").splitlines()) if path.is_file() else set()
 
 
-def test_the_gate_at_the_base_loads_the_bases_modules_while_the_items_tests_run_its_own(tmp_path):
+def test_the_gate_at_the_base_loads_the_bases_modules_while_the_items_tests_run_its_own(tmp_path, capfd):
     repo, base = scratch(tmp_path)
     j = bj.judgement(repo, "I1", bj.load_item(repo, "I1"))
     assert set(FAKE_MODULES) <= set(j.changed)
     assert bj.run_gate(repo, "I1", "full") == 0
+    # item-check row 3: a judged pytest run is one process, which the hook reaches; pytest-xdist's workers would not be
+    assert "$ python -m pytest -p no:xdist " in capfd.readouterr().out
     seen = marks(repo)
     plugins = {"gate_reach", "gate_durations", "idle_input", "memory_ceiling", "trace_diag", "gate_counts"}
     # each base version's hook ran (the count check's collection, the conftest's ceiling, each -p plugin), no item's hook
@@ -193,6 +200,44 @@ def test_the_gate_at_the_base_loads_the_bases_modules_while_the_items_tests_run_
     assert "static_checks base" in marks(repo) and "static_checks item" not in marks(repo), sorted(marks(repo))
     assert bj.gate_refusal(repo, "I1", j) is None
     assert git(repo, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize("where", ["the pytest run", "the count check's collection"])
+def test_a_level_whose_judged_process_did_not_load_the_bases_modules_fails_with_no_record(tmp_path, capfd, where):
+    """item-check rows 2 and 4: the base's reach plugin cannot be loaded, so the start-up hook fails in each process the
+    gate starts; the level fails in words and writes no record. With no counts file the count check starts no
+    collection, so the pytest run's own marker is the one read."""
+    broken = {
+        "tools/gate_reach.py": MARK.format(who="base", up=1) + 'raise ImportError("the base reach plugin cannot load")\n' + FAKE_MODULES["tools/gate_reach.py"]
+    }
+    counts = "tests/rising_counts.txt"
+    if where == "the pytest run":
+        broken["tools/gate_counts.py"] = stubs("base")["tools/gate_counts.py"].replace('return "unit 2\\n"', "return None")
+    repo, _base = scratch(tmp_path, broken, drop=(counts,) if where == "the pytest run" else ())
+    if where == "the pytest run":  # the item's gate_counts too: no counts file here or at the base, nothing measured
+        write(repo, {"tools/gate_counts.py": stubs("item")["tools/gate_counts.py"].replace('return "unit 2\\n"', "return None")})
+        git(repo, "commit", "-q", "-am", "nothing to count")
+    j = bj.judgement(repo, "I1", bj.load_item(repo, "I1"))
+    assert bj.run_gate(repo, "I1", "full") == 1
+    out = capfd.readouterr().out
+    assert f"{where} did not load the base copy's gate modules: its start-up hook failed: ImportError" in out, out[-3000:]
+    record = repo / ".gate" / "records" / f"{j.gate_tree}.json"
+    assert not record.exists() or "full" not in json.loads(record.read_text(encoding="utf-8")).get("levels", {})
+
+
+def test_every_plugin_name_the_gate_uses_is_one_the_hook_loads():
+    """item-check row 8: the marker names what the hook loaded under the names the gate's processes import; a `-p` name
+    the gate or the count check used that the hook does not load would run the working tree's version unseen."""
+    names = set(gate_judged.modules(ROOT))
+    used = set()
+    for rel in ("tools/gate.py", "tools/gate_counts.py"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        used |= {name for name in re.findall(r'"-p",\s*"([\w.]+)"', text) if not name.startswith("no:")}
+    gate = (ROOT / "tools" / "gate.py").read_text(encoding="utf-8")
+    used |= set(re.findall(r'^IDLE_PLUGIN = "([\w.]+)"', gate, re.MULTILINE))
+    used |= {"tools.memory_ceiling", "tools.static_checks"}  # tests/conftest.py's import, STATIC_RUN's
+    assert {"tools.gate_reach", "tools.gate_durations", "tools.gate_counts", "tools.idle_input", "trace_diag"} <= used
+    assert used <= names, sorted(used - names)
 
 
 def test_a_judged_process_whose_hook_did_not_run_fails_the_level_in_words(tmp_path):
@@ -244,8 +289,13 @@ def test_no_test_imports_a_judged_module_by_its_package_name():
                 names = ["trace_diag"]
             elif isinstance(node, ast.Import):
                 names = [a.name.split(".", 1)[1] for a in node.names if a.name.startswith("tools.")] + [a.name for a in node.names if a.name == "trace_diag"]
-            elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "import_module" and node.args and isinstance(node.args[0], ast.Constant):
-                value = str(node.args[0].value)
-                names = [value.split(".", 1)[1]] if value.startswith("tools.") else []
+            elif (
+                isinstance(node, ast.Call)
+                and (getattr(node.func, "attr", "") == "import_module" or getattr(node.func, "id", "") == "__import__")
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                value = str(node.args[0].value)  # item-check row 15 (a): importlib's and the builtin's dynamic forms
+                names = [value.split(".", 1)[1]] if value.startswith("tools.") else ["trace_diag"] if value == "trace_diag" else []
             found += [f"{rel}: tools.{n}" for n in names if is_judged(n) and not (rel == "tests/conftest.py" and n == "memory_ceiling")]
     assert not found, found

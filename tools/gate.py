@@ -301,12 +301,16 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     """Run ``python -m pytest ARGS`` in the repo, echoing its output, and read its summary. A run the memory ceiling
     stopped (decision 442, ``tools/memory_ceiling.py``) fails with the ceiling's sentence as its summary, which the
     level prints and ``.gate/runs.jsonl`` keeps: the test that was running and the figure."""
-    command = [sys.executable, "-m", "pytest", *args]
-    print("$ python -m pytest " + " ".join(args), flush=True)
     env = dict(os.environ if env is None else env)
     report = repo / MEMORY_DIR / f"gate-{os.getpid()}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
     env[MEMORY_REPORT_VAR] = str(report)  # this run's own, never one a run around the gate set
     env, marker = judged_env(repo, env)
+    if marker is not None:
+        # item M-R20: the start-up hook reaches the process this run starts and no other, so the run stays one process;
+        # pytest-xdist's workers would load the working tree's plugins unseen (an `-n` fails the level loudly instead)
+        args = ["-p", "no:xdist", *args]
+    command = [sys.executable, "-m", "pytest", *args]
+    print("$ python -m pytest " + " ".join(args), flush=True)
     start = time.perf_counter()
     proc = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     lines = []
