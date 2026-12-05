@@ -13,13 +13,13 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
-| `tools/base_judge.py` | 1338 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
+| `tools/base_judge.py` | 1372 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
 | `tools/checker_eval.py` | 557 | The checkers' eval set (item M-R18): past faults, each a base commit and a change with the finding it must draw, run against today's ``reviewer`` and ``hamilton`` lenses; a later change to what a checker agent reads, is told or runs at is run before and after, twice each, and is not taken if it stably catches fewer. |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
 | `tools/fault_hunt.py` | 160 | ``fault-hunt``'s merge and its record (decisions 336, 427 (c), 535 and 540; item M-R14), made by this script. |
-| `tools/gate.py` | 859 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 908 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_counts.py` | 414 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_judged.py` | 183 | The gate's own modules judged at the base (item M-R20, decision 554 (a); item M-R15's "a change never judges itself"). |

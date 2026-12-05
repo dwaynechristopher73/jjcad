@@ -7,7 +7,9 @@
                                              the static checks (tools/static_checks.py check, B9); a docs-only
                                              change runs kb_gen --check, kb_gen --refs and the KB test; a change
                                              that reaches the whole suite runs the static checks, then the full
-                                             level instead; a run that reaches a UI test (tests/ui, the smoke set
+                                             level instead, then kb_gen --check and --refs and the changed UI test
+                                             files again at 1024x728, each named in the full record's
+                                             stands_for_quick (item M-R21 (a)); a run that reaches a UI test (tests/ui, the smoke set
                                              names some) starts once 5 minutes pass with no mouse or keyboard
                                              input, held while .gate/dwayne-here is there, as full does (decision
                                              261, item M-J); one that reaches none does not wait
@@ -655,10 +657,57 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
             print("quick: FAILED (the static checks): the full level was not started; no record written.")
             log_run(repo, "quick", False, 0, 0.0, "the static checks failed")
             return 1
-        print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
-        return full(repo, runner=runner, wait=wait, desktop=desktop, reach=dict(REACH))
+        print(
+            "quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, then the "
+            "checks only quick runs, and its record stands for quick"
+        )
+        code = full(repo, runner=runner, wait=wait, desktop=desktop, reach=dict(REACH))
+        return code or stand_for_quick(repo, base, changed, runner, wait, desktop)
     with run_lock(repo, "quick"):
         return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait, desktop=desktop)
+
+
+# Item M-R21 (a), S266 (9): the checks only quick runs, which a full level run in quick's place runs after it, each named
+# in the full record's ``stands_for_quick`` (``tools/base_judge.py``'s ``QUICK_CHECKS`` reads the same names).
+QUICK_CHECKS = ("static checks", "kb_gen --check", "kb_gen --refs", "1024x728 rerun")
+
+
+def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, wait: Callable, desktop: Callable) -> int:
+    """After a quick that reached the whole suite ran the full level (which passed), the checks only quick runs beside its
+    tests: ``kb_gen --check`` and ``--refs``, and the changed UI test files again at 1024 x 728 (the static checks ran
+    before the full level). Each is named with its result in the full record's ``stands_for_quick``, with the base, so
+    the record of the same tree stands for quick, which ``tools/base_judge.py`` reads for an item at its base (item
+    M-R21 (a), S266 (9)). A check that fails fails the quick and leaves the full record standing for no quick."""
+    tree = tree_id(repo)
+    checks = {QUICK_CHECKS[0]: "passed (before the full level)"}
+    checks[QUICK_CHECKS[1]] = "passed" if kb_check(repo) else "FAILED"
+    checks[QUICK_CHECKS[2]] = "passed" if kb_refs(repo, base) else "FAILED"
+    ui_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file() and is_ui_target(p)]
+    if ui_tests:
+        with desktop("gate.py quick"), run_lock(repo, "quick"):
+            wait(repo)  # decision 215: a run that shows windows starts only once the PC is left alone
+            env, _log = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
+            outcome = runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-p", IDLE_PLUGIN, REPORT], env)
+        result = f"{len(ui_tests)} changed UI test file(s) at JJCAD_TEST_SCREEN={SMALL_SCREEN}: {outcome.summary}"
+        checks[QUICK_CHECKS[3]] = ("passed: " if outcome.ok else "FAILED: ") + result
+    else:
+        checks[QUICK_CHECKS[3]] = "none: no changed UI test file"
+    failed = [name for name, value in checks.items() if value.startswith("FAILED")]
+    if not failed and tree_id(repo) != tree:
+        failed = ["the working tree changed during the checks"]
+    if failed:
+        print(f"quick: FAILED ({'; '.join(failed)}): the full level's record stands for no quick.")
+        log_run(repo, "quick", False, 0, 0.0, f"after the full level: {'; '.join(failed)}")
+        return 1
+    record = read_record(repo, tree)
+    entry = (record.get("levels") or {}).get("full")
+    if entry is None:
+        print(f"quick: FAILED: the full level wrote no record of the tree {tree[:12]}: none stands for quick.")
+        return 1
+    entry["stands_for_quick"] = {"base": base, "checks": checks}
+    write_record(repo, tree, "full", entry)
+    print("quick: the full level's record stands for quick: " + "; ".join(f"{name}: {value}" for name, value in checks.items()))
+    return 0
 
 
 def reach_entry(notes: list[str], whole: bool = False) -> dict:

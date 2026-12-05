@@ -657,6 +657,77 @@ def test_a_quick_gate_that_runs_the_full_level_is_refused_in_words(tmp_path):
         bj.run_gate(repo, "I1", "quick")
 
 
+QUICK_STANDS = {"static checks": "passed (before the full level)", "kb_gen --check": "passed", "kb_gen --refs": "passed", "1024x728 rerun": "none: no changed UI test file"}
+
+
+def test_a_whole_suite_change_beside_a_quick_only_file_passes_on_the_base_judged_full_record_that_stands_for_quick(tmp_path):
+    """Item M-R21 (a), S266 (9): an item that changes a file only quick reads (the static checks' baseline) beside a
+    change that reaches the whole suite (pyproject.toml) has no quick record at its base, since the base's quick runs the
+    full level instead. The base-judged full record of the same tree stands for that quick when it holds the checks only
+    quick runs, each named as passed; one without the static checks is refused in words."""
+    repo = make_repo(tmp_path, {"tools/static_baseline.json": "{}\n"})
+    base = started(repo)
+    write(repo, {"tools/static_baseline.json": '{"ruff": ["a finding"]}\n', "pyproject.toml": PYPROJECT.replace('"a==1"', '"a==2"')})
+    commit(repo, "the static baseline and a pin")
+    check_record(repo)
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j.changed == ("tools/static_baseline.json",) and j.gate_tree != git(repo, "rev-parse", "HEAD^{tree}")
+    copy = {p: bj.checker_ids(repo, base).get(p) for p in bj.GATE_COPY}
+
+    def full_record(checks):
+        gate_record(repo, j.gate_tree, "full", base, judge={"base": base, "copy": copy, "loaded": {}})
+        path = repo / ".gate" / "records" / f"{j.gate_tree}.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["levels"]["full"]["stands_for_quick"] = {"base": base, "checks": checks}
+        path.write_text(json.dumps(record), encoding="utf-8")
+
+    without_static = {k: v for k, v in QUICK_STANDS.items() if k != "static checks"}
+    full_record(without_static)
+    with pytest.raises(items.ItemsError, match=r"stands for its quick, but it names no passed `static checks`"):
+        pass_item(repo)
+    full_record({**QUICK_STANDS, "kb_gen --refs": "FAILED"})
+    with pytest.raises(items.ItemsError, match=r"names no passed `kb_gen --refs`"):
+        pass_item(repo)
+    full_record(QUICK_STANDS)
+    assert pass_item(repo)[0].startswith("I1 passed")
+
+
+STANDING_GATE = """import json, os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+REPO = Path(__file__).resolve().parents[1]
+def main(argv):
+    with tempfile.TemporaryDirectory() as tmp:
+        index = Path(tmp) / "index"
+        shutil.copyfile(REPO / ".git" / "index", index)
+        env = dict(os.environ, GIT_INDEX_FILE=str(index))
+        subprocess.run(["git", "add", "-A"], cwd=REPO, env=env, check=True)
+        tree = subprocess.run(["git", "write-tree"], cwd=REPO, env=env, capture_output=True, text=True, check=True).stdout.strip()
+    path = REPO / ".gate" / "records" / (tree + ".json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    checks = {"static checks": "passed", "kb_gen --check": "passed", "kb_gen --refs": "passed", "1024x728 rerun": "none: no changed UI test file"}
+    entry = {"level": "full", "head": "h", "tree": tree, "base": None, "count": 3, "seconds": 1.5, "date": "2026-12-05T12:00:00"}
+    entry["stands_for_quick"] = {"base": argv[2], "checks": checks}
+    path.write_text(json.dumps({"tree": tree, "levels": {"full": entry}}))
+    return 0
+"""
+
+
+def test_a_base_quick_that_ran_the_full_level_and_the_quick_checks_is_stamped_as_standing_for_quick(tmp_path):
+    """Item M-R21 (a): ``base_judge.py gate quick`` on an item whose base's quick runs the full level stamps that full
+    record when it stands for quick, and the pass reads it; without the standing it is refused in words (the test above
+    it, round 1's rows 14 and 22)."""
+    repo = make_repo(tmp_path, {"tools/gate.py": STANDING_GATE, "tools/static_baseline.json": "{}\n"})
+    base = started(repo)
+    write(repo, {"tools/static_baseline.json": '{"ruff": ["a finding"]}\n'})
+    commit(repo, "the static baseline")
+    check_record(repo)
+    assert bj.run_gate(repo, "I1", "quick") == 0
+    j = bj.judgement(repo, "I1", item_of(repo))
+    levels = json.loads((repo / ".gate" / "records" / f"{j.gate_tree}.json").read_text())["levels"]
+    assert "quick" not in levels and levels["full"]["judge"]["base"] == base and levels["full"]["stands_for_quick"]["base"] == base
+    assert pass_item(repo)[0].startswith("I1 passed")
+
+
 def test_each_run_gets_its_own_copy(tmp_path):
     # item-check round 1 (row 16): a run beside another keeps its copy
     repo = make_repo(tmp_path, {"tools/gate.py": "# the base gate\n"})

@@ -301,7 +301,8 @@ def test_a_quick_gate_that_reaches_a_ui_test_waits_for_idle_input_first_and_one_
     order.clear()
     whole = Runner()
     assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, wait=wait, desktop=desktop) == 0
-    assert order[0][:3] == ("wait", repo, True) and len(order) == 2, order
+    # the full level, then (item M-R21 (a)) the changed UI test file again at 1024x728, each after the wait in both locks
+    assert order[0][:3] == ("wait", repo, True) and order[2][:3] == ("wait", repo, True) and len(order) == 4, order
     assert last_logged()["waited"] == 2.5
     assert [gate.is_ui_target(t) for t in ("tests/ui/a/test_b.py::test_c", "tests\\ui", "tests", "tests/unit/test_x.py", "tests/uix/test_y.py")] == [True, True, True, False, False]
     with pytest.raises(SystemExit):  # no option skips the wait
@@ -650,6 +651,38 @@ def test_a_quicks_runs_jsonl_entry_holds_its_reach_notes(repo):
         f"quick: the reach record of {first[:7]} cuts the import map's {cut['from']} test file(s) to {cut['to']} "
         f"(about {cut['minutes']:.1f} of {cut['of_minutes']:.1f} min)"
     ), entry
+
+
+def test_a_quick_that_runs_the_full_level_runs_the_checks_only_quick_runs_and_names_them_in_the_full_record(repo, capsys):
+    """Item M-R21 (a), S266 (9): a quick that reaches the whole suite runs the static checks, the full level, then the
+    checks only quick runs beside its tests (kb_gen --check and --refs, the changed UI test files again at 1024x728),
+    each named with its result in the full record's ``stands_for_quick`` with the base; a failed one fails the quick and
+    leaves the full record standing for no quick."""
+    (repo / "tests" / "ui").mkdir(parents=True, exist_ok=True)
+    edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert True\n")
+    tree = gate.tree_id(repo)
+    runner = FakeRunner()
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner, select=lambda repo, changed: None, desktop=NO_DESKTOP) == 0
+    assert len(runner.calls) == 2 and runner.calls[1][0] == "tests/ui/test_window.py", runner.calls
+    stand = gate.read_record(repo, tree)["levels"]["full"]["stands_for_quick"]
+    assert stand["base"] == "HEAD" and list(stand["checks"]) == list(gate.QUICK_CHECKS), stand
+    assert stand["checks"]["1024x728 rerun"] == "passed: 1 changed UI test file(s) at JJCAD_TEST_SCREEN=1024x728: 3 passed in 1.00s", stand
+    assert all(value.startswith("passed") for value in stand["checks"].values()), stand
+    assert "quick: the full level's record stands for quick" in capsys.readouterr().out
+    # with no changed UI test file the rerun is named as none
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a UI test")
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # the whole suite\n")
+    tree = gate.tree_id(repo)
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), select=lambda repo, changed: None, desktop=NO_DESKTOP) == 0
+    assert gate.read_record(repo, tree)["levels"]["full"]["stands_for_quick"]["checks"]["1024x728 rerun"] == "none: no changed UI test file"
+    # a stale KB block fails the quick after the full level: its record stands for no quick
+    edit(repo, "tools/kb_gen.py", "import sys\nprint('stale: docs/kb/x.md: a block')\nsys.exit(1)\n")
+    tree = gate.tree_id(repo)
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), select=lambda repo, changed: None, desktop=NO_DESKTOP) == 1
+    full = gate.read_record(repo, tree)["levels"]["full"]
+    assert "stands_for_quick" not in full, full
+    assert "quick: FAILED (kb_gen --check; kb_gen --refs): the full level's record stands for no quick." in capsys.readouterr().out
 
 
 def test_a_quick_that_runs_the_full_level_keeps_its_reach_in_the_full_line_and_no_later_level_carries_it(repo, monkeypatch):

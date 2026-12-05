@@ -26,7 +26,10 @@ the item's own tests still run the item's own code while the base's tool judges 
 file in the working tree is held: written back to its base version for the run and given back after from a kept copy
 (a hold starts only on a clean tree and is refused while one stands). How each judge reads each checker file:
 
-- the gate (full, screen, quick): ``gate.py``, ``gate_map.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
+- the gate (full, screen, quick; where the base's own quick reads the whole suite, its full level and the checks only
+  quick runs after it, the static checks, ``kb_gen --check`` and ``--refs`` and the changed UI test files again at
+  1024 x 728, each named in that full record's ``stands_for_quick``, stand for quick: item M-R21 (a), S266 (9)):
+  ``gate.py``, ``gate_map.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
   imports them from its own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/static_baseline.json``,
   ``pyproject.toml``'s four checker tables and the files that override them held, so the gate's record is of the judged
   tree, HEAD's with those files at the base (``judged_tree``); the modules the gate's processes load by name
@@ -210,6 +213,10 @@ QUICK_ONLY = frozenset(
         *OVERRIDES_QUICK,
     }
 )
+# Item M-R21 (a), S266 (9): where the base's own quick read the whole suite, it ran the full level instead and then
+# the checks only quick runs, each named in that full record's ``stands_for_quick`` (``tools/gate.py``'s QUICK_CHECKS):
+# that base-judged full record stands for the quick of the same tree.
+QUICK_CHECKS = ("static checks", "kb_gen --check", "kb_gen --refs", "1024x728 rerun")
 CHECK_COPY = frozenset({"tools/item_check.py", "tools/base_judge.py"})
 # The modules `items.py pass` runs from its own folder: the pass is judged by their base versions (item-check round 1,
 # Mr. Hamilton's FAIL and the reviewer's blocker).
@@ -581,6 +588,20 @@ def _say(path: str, used: str | None, base_ids: dict, head_ids: dict) -> str:
     return "a version that is not the base's" if used is not None else "no such file"
 
 
+def quick_by_full(full: dict | None) -> tuple[dict | None, str | None]:
+    """Item M-R21 (a), S266 (9): a full entry that stands for quick, read as quick's (its base the one its quick named),
+    and None; or None and why it cannot stand for quick, naming the first check only quick runs that it does not hold
+    as passed; or None and None where the entry claims no such standing."""
+    stand = (full or {}).get("stands_for_quick")
+    if not isinstance(stand, dict):
+        return None, None
+    checks = stand.get("checks") if isinstance(stand.get("checks"), dict) else {}
+    for name in QUICK_CHECKS:
+        if not str(checks.get(name, "")).startswith(("passed", "none")):
+            return None, f"it names no passed `{name}`, which only quick runs"
+    return {**(full or {}), "base": stand.get("base")}, None
+
+
 def gate_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
     """Why the item's gate records do not judge its changed gate files at the base, or None."""
     need = [p for p in j.changed if gate_reads(p, "full") or gate_reads(p, "quick")]
@@ -598,6 +619,13 @@ def gate_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
             continue
         entry = levels.get(level)
         command = f"python tools/base_judge.py gate {level} {item_id}"
+        if level == "quick" and not entry:
+            entry, why = quick_by_full(levels.get("full"))  # the base's quick read the whole suite (item M-R21 (a))
+            if why:
+                return (
+                    f"{item_id}'s full gate of its judged tree {j.gate_tree[:12]} stands for its quick, but {why} (item M-R21 (a)): "
+                    f"run `{command}`"
+                )
         if not entry:
             return (
                 f"{item_id} changes {read[0]}, which the {level} gate reads, and its judged tree {j.gate_tree[:12]} (HEAD's with the held "
@@ -1071,6 +1099,12 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
     path = repo / RECORDS / f"{tree}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     entry = record.get("levels", {}).get(level)
+    if entry is None and level == "quick":
+        stood, _why = quick_by_full(record.get("levels", {}).get("full"))
+        if stood is not None:  # item M-R21 (a), S266 (9): the base's quick ran the full level and the checks only quick runs
+            entry = record["levels"]["full"]
+            level = "full"
+            print("base_judge: the base's quick read the whole suite: its full record, with the checks only quick runs, stands for quick")
     if entry is None:  # item-check round 1, rows 14 and 22: the base's quick ran the full level instead
         raise JudgeError(
             f"the base's gate wrote no `{level}` record of the judged tree {tree[:12]} (it wrote {', '.join(record.get('levels', {})) or 'none'}): "
