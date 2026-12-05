@@ -203,18 +203,44 @@ def hooks_in(text: str | None) -> tuple[dict[tuple, tuple], bool]:
     return found, bool(data.get("disableAllHooks"))
 
 
+def script_of(key: tuple) -> tuple[str, tuple]:
+    """A hook's script by its path as the settings write it (the last argument ending in ``.py``, else the last
+    argument, else the command) and the arguments after it."""
+    args = key[2]
+    at = next((i for i in range(len(args) - 1, -1, -1) if args[i].endswith(".py")), len(args) - 1 if args else None)
+    return (args[at], tuple(args[at + 1 :])) if at is not None else (key[1], ())
+
+
+def reshaped(key: tuple, old: dict, new: dict) -> tuple | None:
+    """Item M-R21 (d), decision 558 (e): the entry of ``new`` that runs the same script by its path, with the same
+    arguments after it, for the same event through the same command, where ``key`` itself is gone; a command reshaped
+    around the script (``f229fcd``'s guarded loader) rather than a removal. None where there is no such entry."""
+    for other in new:
+        if other not in old and other[0] == key[0] and other[1] == key[1] and script_of(other) == script_of(key):
+            return other
+    return None
+
+
 def hook_changes(before: str | None, after: str | None) -> list[str]:
     """What a settings change took away: a hook removed, a tool dropped from its matcher, a matcher put on a hook that
     ran for every case, ``onFailure`` no longer ``block``, a hook made to run in the background, or every hook
-    disabled; each named by the hook's script."""
+    disabled; each named by the hook's script. A command reshaped around the same script (item M-R21 (d)) is no
+    removal only where the hook can refuse nothing in either version (``onFailure`` ``continue`` before and after);
+    a hook that could refuse, put behind a loader (which may answer exit 0 where its script is missing), is weakened."""
     old, _ = hooks_in(before)
     new, disabled = hooks_in(after)
     out = []
     for key, (tools, failure, background) in old.items():
-        script = next((a for a in reversed(key[2]) if a.endswith(".py")), key[2][-1] if key[2] else key[1]).rsplit("/", 1)[-1]
+        script = script_of(key)[0].rsplit("/", 1)[-1]
         if key not in new:
-            out.append(f"{script} removed")
-            continue
+            other = reshaped(key, old, new)
+            if other is None:
+                out.append(f"{script} removed")
+                continue
+            if not (failure == "continue" and new[other][1] == "continue"):
+                out.append(f"{script}'s command reshaped where the hook can refuse (onFailure {failure or 'unset'} before, {new[other][1] or 'unset'} after)")
+                continue
+            key = other  # the same hook, its command reshaped: what it runs for and how it fails are read on as before
         new_tools, new_failure, new_background = new[key]
         if new_background and not background:
             out.append(f"{script} made to run in the background")

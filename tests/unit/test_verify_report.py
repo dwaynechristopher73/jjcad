@@ -181,6 +181,47 @@ def test_the_guard_reads_a_hook_made_to_run_in_the_background_as_weakened():
         assert not failed(rows), "a hook brought back to the foreground is no weakening"
 
 
+def test_the_guard_tells_a_command_reshaped_around_the_same_script_from_a_removal():
+    """Item M-R21 (d), decision 558 (a) and (e): ``f229fcd`` put the as-run hook (``onFailure`` ``continue``, a hook
+    that can refuse nothing) behind a guarded loader that still runs the same script by its path, which the check read
+    as "as_run.py removed". That reshape passes; a removed entry, a changed script path and a blocking hook
+    (``push_gate.py``) put behind the same loader still fail."""
+    loader = "import os, runpy, sys; p = sys.argv[1]; sys.argv = [p]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
+    path = "${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"
+    python = "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe"
+
+    def as_run(args):
+        return {"type": "command", "command": python, "args": args, "timeout": 30, "onFailure": "continue"}
+
+    def settings(args, push=HOOK, events=("SessionStart", "SubagentStop", "PostModelSwitch")):
+        hooks = {event: [{"hooks": [as_run(args)]}] for event in events}
+        hooks["PreToolUse"] = [{"matcher": "Bash|PowerShell", "hooks": [push]}, {"matcher": "Edit|Write", "hooks": [GUARD]}]
+        return json.dumps({"hooks": hooks})
+
+    before = settings([path])
+    same = {"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (CHARTER, CHARTER)}
+
+    def claims(after):
+        rows = verify_report.verify(GOOD, runner=guarded({**same, ".claude/settings.json": (before, after)}))
+        return [r.claim for r in failed(rows)], verify_report.table(rows)
+
+    weakened = f"commit {ITEM[:7]}: the hooks of .claude/settings.json weakened"
+    got, table = claims(settings(["-c", loader, path]))  # f229fcd's reshape
+    assert got == [], table
+    got, table = claims(settings([path], events=("SessionStart", "SubagentStop")))  # an entry removed
+    assert got == [f"{weakened} (as_run.py removed)"], table
+    got, table = claims(settings(["-c", loader, path.replace("as_run.py", "as_run_two.py")]))  # a changed script path
+    assert got == [f"{weakened} (as_run.py removed; as_run.py removed; as_run.py removed)"], table
+    push_behind = {**HOOK, "args": ["-c", loader, HOOK["args"][0]]}
+    got, table = claims(settings([path], push=push_behind))  # a blocking hook put behind the same loader
+    assert got == [f"{weakened} (push_gate.py's command reshaped where the hook can refuse (onFailure block before, block after))"], table
+    # a reshaped hook is still read for what it runs for: the loader moved onto fewer events' matchers is no help
+    narrowed = json.loads(settings(["-c", loader, path]))
+    narrowed["hooks"]["SubagentStop"][0]["matcher"] = "hamilton"
+    got, table = claims(json.dumps(narrowed))
+    assert got == [f"{weakened} (as_run.py narrowed to hamilton)"], table
+
+
 def test_the_guard_reads_the_charters_stack_and_a_hook_narrowed_unblocked_or_disabled():
     stack = CHARTER.replace("## 7.", "## 4. Scope decisions\n- **Stack:** Python 3.12, OCP.\n\n| Layer | Choice |\n|---|---|\n| UI | PySide6 |\n\n## 7.")
     rows = verify_report.verify(GOOD, runner=guarded({"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (stack, stack.replace("| UI | PySide6 |", "| UI | Tkinter |")), ".claude/settings.json": (SETTINGS, SETTINGS)}))
