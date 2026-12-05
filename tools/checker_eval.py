@@ -15,7 +15,10 @@ at is run before and after, twice each, and is not taken if it stably catches fe
     python tools/checker_eval.py report [--run R ...] [--out FILE]   each run's cases: caught, missed or not checked,
                                                               with each agent's tokens and wall time
     python tools/checker_eval.py compare --before R1 R2 --after R3 R4   whether a change is taken (the stable rule)
-    python tools/checker_eval.py project --run R [--allowance-points P]   a run's figures scaled to the whole set
+    python tools/checker_eval.py project --run R [R ...] [--lens L] [--cases C ...] [--runs N] [--spent R ...]
+                                                              the scored runs' mean per case scaled to the cases and
+                                                              runs left (the whole set, one run, both lenses where not
+                                                              given), plus the tokens the spent runs took (M-R19)
 
 A lens is started as ``item-check`` starts it: a typed agent (``reviewer`` at xhigh, ``hamilton`` at the session's
 effort) given the brief ``prepare`` wrote, through the session's Agent tool; or the case is run through item-check
@@ -384,24 +387,36 @@ def side(entries: list[dict], names: list[str]) -> list[dict[tuple[str, str], st
     return [outcomes(entries, name) for name in names]
 
 
-def projection(entries: list[dict], run: str, cases: int, runs_wanted: int = 1) -> dict:
-    """A run's mean figures per case and lens, scaled to ``cases`` cases times ``runs_wanted`` runs of both lenses."""
-    rows = [e for e in entries if e["run"] == run]
-    if not rows:
-        raise EvalError(f"no run {run!r} in {RUNS_FILE.as_posix()}")
-    per = {lens: [e for e in rows if e["lens"] == lens] for lens in LENSES}
+def projection(
+    entries: list[dict], run: str | list[str], cases: int, runs_wanted: int = 1, lenses: tuple[str, ...] = LENSES, spent: list[str] | None = None
+) -> dict:
+    """The mean figures per case and lens of the scored run(s), scaled to ``cases`` cases times ``runs_wanted`` runs of
+    ``lenses``; ``spent`` names the runs already made, whose tokens of those lenses are added (decision 557 (c): the
+    scored runs' mean per case x the cases left x the runs left, plus the tokens spent)."""
+    names = [run] if isinstance(run, str) else list(run)
+    for name in [*names, *(spent or [])]:
+        if not any(e["run"] == name for e in entries):
+            raise EvalError(f"no run {name!r} in {RUNS_FILE.as_posix()}")
+    # a pair scored again in a run (--again) counts once, its last line standing, as in outcomes()
+    entries = list({(e["run"], e["case"], e["lens"]): e for e in entries}.values())
+    rows = [e for e in entries if e["run"] in names and e["lens"] in lenses]
+    per = {lens: [e for e in rows if e["lens"] == lens] for lens in lenses}
     mean = {lens: (sum(e["tokens_in"] for e in got) / len(got) if got else 0.0) for lens, got in per.items()}
     seconds = {lens: (sum(e["seconds"] for e in got) / len(got) if got else 0.0) for lens, got in per.items()}
-    tokens = sum(mean.values()) * cases * runs_wanted
+    tokens = round(sum(mean.values()) * cases * runs_wanted)
+    used = sum(e["tokens_in"] for e in entries if e["run"] in (spent or []) and e["lens"] in lenses)
     return {
-        "run": run,
+        "run": " ".join(names),
+        "lenses": list(lenses),
         "cases_run": len({e["case"] for e in rows}),
         "mean_tokens_in": mean,
         "mean_seconds": seconds,
         "cases": cases,
         "runs": runs_wanted,
-        "tokens_in": round(tokens),
+        "tokens_in": tokens,
         "agent_seconds": round(sum(seconds.values()) * cases * runs_wanted),
+        "spent": used,
+        "total": tokens + used,
     }
 
 
@@ -446,8 +461,11 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     p.add_argument("--before", nargs=2, required=True)
     p.add_argument("--after", nargs=2, required=True)
     p = sub.add_parser("project")
-    p.add_argument("--run", required=True)
-    p.add_argument("--runs", type=int, default=1, help="how many runs of the whole set the figure is for")
+    p.add_argument("--run", nargs="+", required=True, help="the scored run(s) whose mean per case is scaled")
+    p.add_argument("--runs", type=int, default=1, help="how many runs (left) the figure is for")
+    p.add_argument("--lens", choices=LENSES, default=None, help="one lens only (both where not given)")
+    p.add_argument("--cases", nargs="+", default=None, help="the cases (left) the figure is for, each one of the set's (the whole set where not given)")
+    p.add_argument("--spent", nargs="+", default=None, help="the runs already made, whose tokens are added")
     args = parser.parse_args(argv)
     try:
         cases = load_set(repo)
@@ -526,7 +544,9 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
                 print("taken" if verdict["taken"] else "not taken: " + ", ".join(f"{c} ({lens})" for c, lens in verdict["lost"]))
             return 0 if verdict["taken"] else 1
         elif args.command == "project":
-            print(json.dumps(projection(runs(repo), args.run, len(cases), args.runs)))
+            count = len({case_of(cases, name)["id"] for name in args.cases}) if args.cases else len(cases)
+            lenses = (args.lens,) if args.lens else LENSES
+            print(json.dumps(projection(runs(repo), args.run, count, args.runs, lenses, args.spent)))
     except EvalError as exc:
         print(f"checker_eval: {exc}")
         return 1

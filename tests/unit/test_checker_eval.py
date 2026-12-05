@@ -261,6 +261,42 @@ def test_a_score_is_never_taken_again_unsaid_and_compare_refuses_a_side_it_canno
     assert capsys.readouterr().out.strip().endswith("taken")
 
 
+def test_project_scales_one_lens_mean_to_the_cases_and_runs_left_plus_the_tokens_spent(tmp_path, capsys):
+    """Decision 557 (c) (item M-R19): before each run, ``project`` takes the scored runs whose mean it scales (one or
+    more), the lens (``--lens``), the cases left (``--cases``, each one of the set's), the runs left (``--runs``) and the
+    runs already spent (``--spent``), and gives the projection with the tokens spent added; with none of the new options
+    it scales both lenses to the whole set, as before."""
+    other = {**CASE, "id": "made-2"}
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "checker_eval_set.json").write_text(json.dumps({"cases": [CASE, other]}), encoding="utf-8")
+
+    def row(run: str, case: str, lens: str, tokens: int) -> dict:
+        return {"run": run, "case": case, "lens": lens, "result": "caught", "tokens_in": tokens, "tokens_reread": 0, "tokens_out": 0, "seconds": 10.0}
+
+    for line in (
+        row("p1", "made-1", "hamilton", 3_000_000),
+        {**row("p1", "made-1", "hamilton", 3_000_000), "again": "scored again from the same transcript"},  # counted once
+        row("p1", "made-1", "reviewer", 9_000_000),
+        row("p2", "made-2", "hamilton", 1_000_000),
+        row("b1", "made-1", "hamilton", 500_000),
+        row("b1", "made-1", "reviewer", 7),
+    ):
+        checker_eval.record(tmp_path, line)
+    main = checker_eval.main
+    assert main(["project", "--run", "p1", "p2", "--lens", "hamilton", "--cases", "made-1", "made-2", "--runs", "3", "--spent", "b1"], repo=tmp_path) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["mean_tokens_in"] == {"hamilton": 2_000_000.0}, got
+    assert (got["cases"], got["runs"], got["tokens_in"]) == (2, 3, 12_000_000), got  # 2 million a case x 2 cases x 3 runs
+    assert (got["spent"], got["total"]) == (500_000, 12_500_000), got  # b1's hamilton line only
+    assert main(["project", "--run", "p1", "--lens", "hamilton", "--cases", "made-9"], repo=tmp_path) == 1
+    assert "made-9" in capsys.readouterr().out
+    assert main(["project", "--run", "p1", "--spent", "zz"], repo=tmp_path) == 1
+    assert "run 'zz'" in capsys.readouterr().out
+    assert main(["project", "--run", "p1"], repo=tmp_path) == 0
+    whole = json.loads(capsys.readouterr().out)
+    assert (whole["tokens_in"], whole["spent"], whole["total"]) == (24_000_000, 0, 24_000_000), whole  # (3 + 9) million x 2 cases x 1 run
+
+
 def test_the_item_routine_names_the_set_as_the_check_for_a_change_to_what_a_checker_agent_reads_or_runs_at():
     """The SPEC: the item routine names the set as the check for a change to what a lens or verifier reads, is told or
     runs at, and leaves the gate tools to their own proofs."""
