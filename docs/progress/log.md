@@ -2114,3 +2114,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-05 04:37 gate quick: passed, 517 passed in 258.82 s, 4.8 min (run 20261205-043720989734-39836)
 - 2026-12-05 04:52 gate quick: passed, 551 passed in 261.09 s, 4.8 min (run 20261205-045242402475-33296)
 - 2026-12-05 05:26 method M47 (session PP54, 04c89f4): Before: hamilton and the verifiers ran at the session's effort, so a session below xhigh (route F's Fable at medium) lowered the checks, and nothing recorded th
+- 2026-12-05 05:27 gate quick: passed, 13 passed in 17.78 s, 0.4 min (run 20261205-052701207453-31204)
+- 2026-12-05 06:01 gate full: passed, 4994 passed in 2045.97 s, 34.4 min (run 20261205-060156146710-10332)
+- 2026-12-05 06:22 gate quick: passed, 478 passed in 206.97 s, 3.9 min (run 20261205-062246630706-38768)
+- 2026-12-05 06:23 gate quick: passed, 13 passed in 16.9 s, 0.4 min (run 20261205-062353302582-34212)
+- 2026-12-05 06:58 gate full: passed, 4996 passed in 2047.62 s, 34.4 min (run 20261205-065834366339-24500)
+- 2026-12-05 06:58 pass M-R19: a1dc049, 8835fb2, f99a3a0, 323610a, 04c89f4, 115eddc, f229fcd, 6c64a11; full 4996 passed in 2047.62 s at 6c64a11; reviewer: item-check round 1 (wf_4684c797-878): the reviewer FLAG, its one major (row 1, the hook losing a line on non-ASCII input) dropped by its verifier and fixed anyway with row 3 in f229fcd; Mr. Hamilton FLAG, no FAIL: rows 3, 4 and 6 fixed test first in f229fcd, rows 2 (the showing) and 5 (a live model line) answered in S283; every note decided in S283
+- 2026-12-05 07:02 method M48 (session PP54, f229fcd): Before: the as-run hook (committed in 8835fb2) ran as python on tools/hooks/as_run.py, so a missing script answered python's exit 2, which a SubagentStop hook r
