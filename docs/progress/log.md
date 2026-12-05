@@ -2131,3 +2131,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-05 10:59 gate quick: passed, 285 passed in 250.12 s, 4.7 min (run 20261205-105942975749-40276)
 - 2026-12-05 11:10 gate quick: passed, 537 passed in 309.26 s, 5.6 min (run 20261205-111014876603-39852)
 - 2026-12-05 11:11 method M49 (session PP55, 5087f3e): Before: an item that changed a file only quick reads beside a whole-suite change could not pass by the base judge (its base quick ran the full level and wrote n
+- 2026-12-05 11:11 gate quick: passed, 13 passed in 17.84 s, 0.4 min (run 20261205-111152053580-2092)
+- 2026-12-05 11:47 gate full: passed, 5010 passed in 2086.92 s, 35.1 min (run 20261205-114725172986-8780)
+- 2026-12-05 12:23 gate quick: passed, 263 passed in 234.29 s, 4.4 min (run 20261205-122332432422-33856)
+- 2026-12-05 12:24 gate quick: passed, 13 passed in 17.63 s, 0.4 min (run 20261205-122445071542-4020)
+- 2026-12-05 13:00 gate full: passed, 5019 passed in 2110.51 s, 35.5 min (run 20261205-130033303430-36492)
+- 2026-12-05 13:25 gate quick: passed, 150 passed in 188.64 s, 3.7 min (run 20261205-132521793231-4920)
+- 2026-12-05 14:01 gate full: passed, 5031 passed in 2110.49 s, 35.5 min (run 20261205-140110429309-26216)
+- 2026-12-05 14:31 gate quick: passed, 158 passed in 201.99 s, 3.8 min (run 20261205-143116745689-39348)
+- 2026-12-05 15:07 gate full: passed, 5039 passed in 2110.53 s, 35.5 min (run 20261205-150703431400-23348)
+- 2026-12-05 15:32 gate quick: passed, 162 passed in 205.15 s, 3.9 min (run 20261205-153239181072-19796)
+- 2026-12-05 16:08 gate full: passed, 5043 passed in 2116.73 s, 35.6 min (run 20261205-160835306249-24256)
+- 2026-12-05 16:08 pass M-R21: 74424e9, fb149bc, ef62cbd, 37795a9, 5087f3e, 908e7b4, 26481ce, 6eacf56, 385ebd4, 36bea0b, fbd6dc0; full 5043 passed in 2116.73 s at fbd6dc0; reviewer: item-check four rounds (decision 323), each recorded by the base copy: round 1 (wf_bf6f885a-4c2) the reviewer FLAG with four majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 26481ce, every row fixed or answered in S288; round 2 (wf_226bdbaa-54f) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (row 1) fixed in 385ebd4; round 3 (wf_f684376e-10c) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 36bea0b, S290; round 4 (wf_8da172f2-a6c) the reviewer PASS, Mr. Hamilton FLAG with three FLAGs, rows 1 and 2 fixed and row 3 partly in fbd6dc0, the rest answered in S291; every FAIL resolved --fixed

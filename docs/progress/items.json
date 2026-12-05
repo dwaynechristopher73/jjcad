@@ -5415,14 +5415,49 @@
    "chunk": "phase-2-5",
    "title": "The judging fixes before the gate changes",
    "spec": "docs/specs/phase-2-5.md#m-r21",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP55"
    ],
    "started": "2026-12-05",
    "base": "82f39bbb0edfd92cbc97ba6bc6befecc9828e048",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "74424e9",
+    "fb149bc",
+    "ef62cbd",
+    "37795a9",
+    "5087f3e",
+    "908e7b4",
+    "26481ce",
+    "6eacf56",
+    "385ebd4",
+    "36bea0b",
+    "fbd6dc0"
+   ],
+   "gate": {
+    "tree": "a958a8ec9357a08ab963c982ffc744fb1320eef5",
+    "full": {
+     "count": 5043,
+     "seconds": 2116.73,
+     "head": "fbd6dc0",
+     "date": "2026-12-05T16:08:35"
+    }
+   },
+   "reviewer": "item-check four rounds (decision 323), each recorded by the base copy: round 1 (wf_bf6f885a-4c2) the reviewer FLAG with four majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 26481ce, every row fixed or answered in S288; round 2 (wf_226bdbaa-54f) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (row 1) fixed in 385ebd4; round 3 (wf_f684376e-10c) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 36bea0b, S290; round 4 (wf_8da172f2-a6c) the reviewer PASS, Mr. Hamilton FLAG with three FLAGs, rows 1 and 2 fixed and row 3 partly in fbd6dc0, the rest answered in S291; every FAIL resolved --fixed",
+   "check": "item-check wf_8da172f2-a6c",
+   "judged": {
+    "base": "82f39bb",
+    "changed": [
+     "tools/base_judge.py",
+     "tools/gate.py",
+     "tools/verify_report.py"
+    ],
+    "tree": "a958a8ec9357",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-05"
   },
   {
    "id": "M-R22",
