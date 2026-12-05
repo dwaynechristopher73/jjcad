@@ -45,9 +45,11 @@ file in the working tree is held: written back to its base version for the run a
   each is read: the note below);
 - the test-side files a gate reads from the working tree (``tests/ui/conftest.py``, ``tests/ui/sketch/conftest.py``,
   ``tests/ui/golden/conftest.py``, ``tests/unit/sketch/conftest.py``, ``tests/ui/golden.py``,
-  ``tests/ui/imagecompare.py``) and ``tools/kb_gen.py``, for their judging parts alone (item M-R21 (b),
-  ``JUDGING_ROOTS``): each file's parts named as one path, ``<file> [judging]``; a change to one is held, the whole file
-  at the base, since pytest and the gate read the file by path; an item's ordinary content in them runs its own version;
+  ``tests/ui/imagecompare.py``) and ``tools/kb_gen.py`` (item M-R21 (b), ``JUDGING_FILES``), each as one path,
+  ``<file> [judging]``: a change that only adds new top-level functions or classes overriding nothing, no hook and no
+  autouse fixture among them (and in kb_gen.py new ``BLOCKS`` entries), is ordinary content and runs the item's own
+  version; any other change judges and is held, the whole file at the base, since pytest and the gate read the file by
+  path (``judging_change``; item-check round 1, rows 1 to 4);
 - ``items.py pass``, ``item_check.py resolve``, the mutation step (``mutate_lines.py`` with ``line_hits.py``,
   ``nightly.py``), the commit guard's ``--range`` report, ``verify_report.py`` and ``fault_hunt.py``: from the copy.
   ``items.py pass`` refuses, before it reads any record and by its own code (``items.pass_modules_refusal``, so a
@@ -159,29 +161,36 @@ TABLES = {
     "pyproject.toml [tool.pytest.ini_options]": "tool.pytest.ini_options",
 }
 
-# Item M-R21 (b) (S270 (5), S271 row 6, decision 559 (a)): the test-side files a gate reads from the working tree, and
-# tools/kb_gen.py, join the list for their judging parts alone, each named as one path, "<file> [judging]", as
-# pyproject.toml's tables are: a tolerance, a skip, a timeout, an auto-answer, the NEW-VIEW skip, kb_gen's --check
-# comparison and --refs reading. A change to a judging part is judged at the base: the gate holds the whole file at the
-# base, since pytest and the gate read these files by path. An item's ordinary content in them (a new fixture, a golden
-# helper, a new generated block) is no checker change and runs the item's version, so its own new tests can pass.
-# tests/conftest.py stays on the list whole (S284): every part of it is the gate's own machinery.
+# Item M-R21 (b) (S270 (5), S271 row 6, decision 559 (a); item-check round 1, rows 1 to 4): the test-side files a gate
+# reads from the working tree, and tools/kb_gen.py, join the list for what in them judges: a tolerance, a skip, a timeout,
+# an auto-answer, the NEW-VIEW skip, the golden fixture and its check, kb_gen's --check comparison and --refs reading.
+# Each file is one checker path, "<file> [judging]"; a change to it is ordinary content, which runs the item's version so
+# its own new tests can pass, only where it adds new top-level functions or classes (a new fixture, a golden helper, a
+# renderer) that override nothing and are no pytest hook and no autouse fixture, and in kb_gen.py new entries in BLOCKS
+# (a new generated block); every other change judges (an edited part, an import, a top-level statement or assignment,
+# a removal), and the gate holds the whole file at the base, since pytest and the gate read these files by path.
+# tests/conftest.py stays on the list whole (S284).
 JUDGING = " [judging]"
-JUDGING_ROOTS = {
-    "tests/ui/conftest.py": ("modal_watchdog", "activate", "require_scene"),
-    "tests/ui/sketch/conftest.py": ("dialog_answers", "settle", "choose_in_list", "toolbar_run"),
-    "tests/ui/golden/conftest.py": (),
-    "tests/unit/sketch/conftest.py": (),
-    "tests/ui/golden.py": ("check_golden", "deselect", "golden_profile", "machine_profile", "capture"),
-    "tests/ui/imagecompare.py": ("compare", "diff_image", "Report", "MIN_IOU", "MAX_CELL_DIFF", "MAX_MEAN_DIFF", "BACKGROUND_TOLERANCE", "GRID"),
-    "tools/kb_gen.py": ("main", "check", "rewrite_text", "block_spans", "blocks_in", "kb_files", "refs_report", "changed_files"),
-}
-# The names a judging part's references stop at: what they reach is content, not judgement (kb_gen's renderers, the
-# context they read, the rewrite that writes the files).
-JUDGING_STOPS = {"tools/kb_gen.py": ("render", "Context", "BLOCKS", "rewrite", "installed_versions")}
-JUDGING_PATHS = frozenset(path + JUDGING for path in JUDGING_ROOTS)
-# In a file under tests/, a part whose text names a skip, an expected failure, a timeout or a tolerance judges too.
-_JUDGING_WORDS = re.compile(r"(?i)skip|xfail|timeout|toleran")
+JUDGING_FILES = (
+    "tests/ui/conftest.py",
+    "tests/ui/sketch/conftest.py",
+    "tests/ui/golden/conftest.py",
+    "tests/unit/sketch/conftest.py",
+    "tests/ui/golden.py",
+    "tests/ui/imagecompare.py",
+    "tools/kb_gen.py",
+)
+JUDGING_PATHS = frozenset(path + JUDGING for path in JUDGING_FILES)
+ADD_ONLY = {"tools/kb_gen.py": ("BLOCKS",)}  # a dict that may gain entries, every entry it had kept as it was
+# A new definition of one of these names overrides one: a fixture of pytest or a plugin the suite uses, by name.
+PLUGIN_FIXTURES = frozenset(
+    {
+        "cache", "capfd", "capfdbinary", "caplog", "capsys", "capsysbinary", "doctest_namespace", "monkeypatch", "pytestconfig",
+        "record_property", "record_testsuite_property", "record_xml_attribute", "recwarn", "request", "subtests", "testdir",
+        "tmp_path", "tmp_path_factory", "tmpdir", "tmpdir_factory", "qapp", "qapp_args", "qapp_cls", "qtbot", "qtlog",
+        "qtmodeltester", "worker_id", "testrun_uid",
+    }
+)
 
 # How each judge reads them (the module's docstring).
 # The files the copy's gate runs in its own process (the stamp's `copy`, the copy's own blobs).
@@ -406,12 +415,6 @@ def listed(repo: Path, rev: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def _source(text: str, node: ast.stmt) -> str:
-    """A top-level part's text, its decorators with it."""
-    decorators = [ast.get_source_segment(text, d) or "" for d in getattr(node, "decorator_list", [])]
-    return "".join("@" + d + "\n" for d in decorators) + (ast.get_source_segment(text, node) or "")
-
-
 def _names(node: ast.stmt) -> list[str]:
     """The top-level names a part defines: a def's or a class's, an assignment's targets."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -420,82 +423,94 @@ def _names(node: ast.stmt) -> list[str]:
     return [n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)]
 
 
-def judging_parts(path: str, text: str) -> dict[str, str] | None:
-    """Item M-R21 (b): the judging parts of a listed file's text, each by its name (an unnamed statement by its text)
-    with its source; None where the text does not parse (the whole text then judges). Of the file's top-level parts (its
-    imports and its docstring apart), these judge: the file's roots (``JUDGING_ROOTS``), every pytest hook
-    (``pytest_*``), every autouse fixture, every statement that is not a definition or an assignment, in a file under
-    tests/ every part whose text names a skip, an expected failure, a timeout or a tolerance, and every top-level part a
-    judging part names, the file's stops apart (``JUDGING_STOPS``)."""
+def _body(text: str) -> list[ast.stmt] | None:
+    """A file's top-level statements, its docstring apart; None where it does not parse."""
     try:
-        tree = ast.parse(text)
+        body = ast.parse(text).body
     except SyntaxError:
         return None
-    parts: list[tuple[list[str], str, ast.stmt]] = []
-    for index, node in enumerate(tree.body):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            continue
-        if index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-            continue  # the module's docstring
-        parts.append((_names(node), _source(text, node), node))
-    roots, stops = set(JUDGING_ROOTS.get(path, ())), set(JUDGING_STOPS.get(path, ()))
-    defined = {name for names, _, _ in parts for name in names}
-    judging = []
-    for names, source, node in parts:
-        named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign, ast.AugAssign))
-        autouse = any("autouse" in (ast.get_source_segment(text, d) or "") for d in getattr(node, "decorator_list", []))
-        judging.append(
-            not named
-            or autouse
-            or any(name in roots or name.startswith("pytest_") for name in names)
-            or (path.startswith("tests/") and bool(_JUDGING_WORDS.search(source)))
-        )
-    grew = True
-    while grew:  # every top-level part a judging part names, until none is added
-        named_by = {n.id for (_, _, node), on in zip(parts, judging) if on for n in ast.walk(node) if isinstance(n, ast.Name)}
-        wanted = (named_by & defined) - stops
-        grew = False
-        for k, (names, _source_text, _node) in enumerate(parts):
-            if not judging[k] and any(name in wanted for name in names):
-                judging[k] = grew = True
-    out: dict[str, str] = {}
-    for (names, source, _node), on in zip(parts, judging):
-        if on:
-            key = ",".join(names) or "@" + source
-            out[key] = out.get(key, "") + source
-    return out
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        body = body[1:]
+    return body
 
 
-def judging_id(path: str, text: str) -> str | None:
-    """A digest of the file's judging parts; None where it has none (its every change is ordinary content)."""
-    parts = judging_parts(path, text)
-    if parts is None:
-        return "judging:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
-    if not parts:
-        return None
-    body = "\0".join(f"{key}\n{source}" for key, source in sorted(parts.items()))
-    return "judging:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
+def top_names(text: str) -> set[str]:
+    return {name for node in _body(text) or [] for name in _names(node)}
+
+
+def _ordinary_addition(node: ast.stmt, base_names: set[str], guarded: set[str]) -> bool:
+    """A new top-level function or class that overrides nothing (no name the file, another listed file, tests/conftest.py
+    or a plugin's fixture has at the base) and is no pytest hook and no autouse fixture."""
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return False
+    if node.name in base_names or node.name in guarded or node.name.startswith("pytest_"):
+        return False
+    return not any("autouse" in ast.dump(d) or "hookimpl" in ast.dump(d) for d in node.decorator_list)
+
+
+def _dump(path: str, node: ast.stmt, base: list[ast.stmt]) -> str:
+    """A part's dump (formatting and comments apart); an add-only dict (``ADD_ONLY``) that keeps every entry of its base
+    version as it was reads as that version."""
+    names = _names(node)
+    assigns = (ast.Assign, ast.AnnAssign)
+    if isinstance(node, assigns) and len(names) == 1 and names[0] in ADD_ONLY.get(path, ()) and isinstance(node.value, ast.Dict):
+        old = next((b for b in base if isinstance(b, type(node)) and _names(b) == names and isinstance(b.value, ast.Dict)), None)
+        same_type = old is not None and ast.dump(getattr(old, "annotation", ast.Pass())) == ast.dump(getattr(node, "annotation", ast.Pass()))
+        if old is not None and same_type and None not in node.value.keys and None not in old.value.keys:
+            new_pairs = [(ast.dump(k), ast.dump(v)) for k, v in zip(node.value.keys, node.value.values) if k is not None]
+            old_pairs = [(ast.dump(k), ast.dump(v)) for k, v in zip(old.value.keys, old.value.values) if k is not None]
+            if len({k for k, _ in new_pairs}) == len(new_pairs) and set(old_pairs) <= set(new_pairs):
+                return ast.dump(old)
+    return ast.dump(node)
+
+
+def judging_change(path: str, base_text: str, text: str, guarded: set[str]) -> bool:
+    """Whether a listed file's change (base to rev) judges (item M-R21 (b)): it does unless, once its ordinary additions
+    are set apart, every other top-level part reads as at the base, in order (formatting and comments apart)."""
+    base, head = _body(base_text), _body(text)
+    if base is None or head is None:
+        return base_text != text
+    base_names = {name for node in base for name in _names(node)}
+    kept = [node for node in head if not _ordinary_addition(node, base_names, guarded)]
+    return [_dump(path, node, base) for node in kept] != [ast.dump(node) for node in base]
+
+
+def guarded_names(repo: Path, base: str) -> set[str]:
+    """The names a new definition may not take: every top-level name of a listed file and of tests/conftest.py at the
+    base, and the plugins' fixtures."""
+    files = listed(repo, base)
+    names = set(PLUGIN_FIXTURES)
+    for path in (*JUDGING_FILES, "tests/conftest.py"):
+        if path in files:
+            names |= top_names(git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace"))
+    return names
 
 
 def checker_ids(repo: Path, rev: str) -> dict[str, str]:
-    """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables, a digest of
-    the judging parts for a file of ``JUDGING_ROOTS``)."""
+    """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables; a listed
+    file's own blob for its ``[judging]`` path, which ``changed`` reads by its parts)."""
     files = listed(repo, rev)
     ids = {path: sha for path, (_mode, sha) in files.items() if is_checker(path)}
     if PYPROJECT in files:
         ids.update(table_ids(git_bytes(repo, "cat-file", "blob", files[PYPROJECT][1]).decode("utf-8", "replace")))
-    for path in JUDGING_ROOTS:
-        if path in files:
-            found = judging_id(path, git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace").replace("\r\n", "\n"))
-            if found:
-                ids[path + JUDGING] = found
+    ids.update({path + JUDGING: files[path][1] for path in JUDGING_FILES if path in files})
     return ids
 
 
 def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
-    """The checker paths whose content differs between ``base`` and ``rev`` (added and removed ones included)."""
+    """The checker paths whose content differs between ``base`` and ``rev`` (added and removed ones included); a listed
+    file's ``[judging]`` path where its change judges (``judging_change``)."""
     before, after = checker_ids(repo, base), checker_ids(repo, rev)
-    return sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+    paths = sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+    both = [p for p in paths if p in JUDGING_PATHS and p in before and p in after]
+    if not both:
+        return paths
+    guarded = guarded_names(repo, base)
+
+    def text(sha: str) -> str:
+        return git_bytes(repo, "cat-file", "blob", sha).decode("utf-8", "replace").replace("\r\n", "\n")
+
+    return [p for p in paths if p not in both or judging_change(file_of(p), text(before[p]), text(after[p]), guarded)]
 
 
 def file_of(path: str) -> str:
@@ -597,7 +612,8 @@ def quick_by_full(full: dict | None) -> tuple[dict | None, str | None]:
         return None, None
     checks = stand.get("checks") if isinstance(stand.get("checks"), dict) else {}
     for name in QUICK_CHECKS:
-        if not str(checks.get(name, "")).startswith(("passed", "none")):
+        # "none" only for the rerun, the one check that can have nothing to run (item-check round 1, rows 10 and 16)
+        if not str(checks.get(name, "")).startswith(("passed", "none") if name == QUICK_CHECKS[-1] else "passed"):
             return None, f"it names no passed `{name}`, which only quick runs"
     return {**(full or {}), "base": stand.get("base")}, None
 

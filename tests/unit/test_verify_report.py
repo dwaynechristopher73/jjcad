@@ -215,6 +215,10 @@ def test_the_guard_tells_a_command_reshaped_around_the_same_script_from_a_remova
     push_behind = {**HOOK, "args": ["-c", loader, HOOK["args"][0]]}
     got, table = claims(settings([path], push=push_behind))  # a blocking hook put behind the same loader
     assert got == [f"{weakened} (push_gate.py's command reshaped where the hook can refuse (onFailure block before, block after))"], table
+    # item-check round 1 (rows 5 and 8): a command that names the script but does not run it is no reshape
+    for code in ("pass", loader.replace("runpy.run_path(p, run_name='__main__')", "None"), loader + "; sys.exit(0)"):
+        got, table = claims(settings(["-c", code, path]))
+        assert got == [f"{weakened} (as_run.py removed; as_run.py removed; as_run.py removed)"], (code, table)
     # a reshaped hook is still read for what it runs for: the loader moved onto fewer events' matchers is no help
     narrowed = json.loads(settings(["-c", loader, path]))
     narrowed["hooks"]["SubagentStop"][0]["matcher"] = "hamilton"

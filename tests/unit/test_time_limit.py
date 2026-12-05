@@ -104,6 +104,40 @@ def test_a_sample_the_gil_held_back_counts_for_the_time_it_stood_for():
     assert "75.0 %  long_c_call (a.py:2)" in out and "25.0 %  short (a.py:5)" in out, out
 
 
+HELD = """
+import time
+start = time.perf_counter()
+total = sum(range(80_000_000))  # one C call that keeps the GIL from start to end
+print("held", round(time.perf_counter() - start, 2))
+"""
+
+
+def test_the_sampler_weighs_a_sample_a_c_call_held_back(tmp_path):
+    """Item M-R21 (c), item-check round 1 (rows 6 and 9 (3)): the bootstrap itself gives a sample the GIL held back the
+    intervals it stood for; a weight of 1 for every sample would count a long C call as one sample."""
+    script, samples = tmp_path / "held.py", tmp_path / "samples.txt"
+    script.write_text(HELD, encoding="utf-8")
+    code = time_limit.run([sys.executable, str(script)], limit=60, sample_s=0.05, samples=samples, echo=lambda line: None)
+    text = samples.read_text(encoding="utf-8")
+    weights = [int(w) for w in time_limit._WEIGHT.findall(text)]
+    print("weights", weights)
+    assert code == 0 and weights, text[:500]
+    assert max(weights) >= 4, f"no sample carries the time the C call held it back: {weights}"
+
+
+def test_the_sampler_stops_and_closes_its_file_before_the_child_finalizes(tmp_path):
+    """Item M-R21 (c), item-check round 1 (rows 9 (1) and 12): a daemon sampler writing through a buffered file can hold
+    the file's lock when the interpreter finalizes, and CPython then aborts the child ("could not acquire lock ... at
+    interpreter shutdown, possibly due to daemon threads"); not brought on in 40 tries, so this holds the mechanism: the
+    sampler is stopped and its file closed at exit, before finalization, its last line saying so."""
+    script, samples = tmp_path / "short.py", tmp_path / "samples.txt"
+    script.write_text("import time\ntime.sleep(0.3)\n", encoding="utf-8")
+    code = time_limit.run([sys.executable, str(script)], limit=60, sample_s=0.01, samples=samples, echo=lambda line: None)
+    text = samples.read_text(encoding="utf-8")
+    assert code == 0, text[-300:]
+    assert text.endswith(time_limit.STOPPED_LINE), f"the sampler was not stopped before the child finalized: {text[-200:]!r}"
+
+
 def test_a_limit_past_40_minutes_is_refused():
     with pytest.raises(time_limit.Refused, match="decision 539"):
         time_limit.run([sys.executable, "-c", "pass"], limit=2401, sample_s=5, echo=lambda line: None)

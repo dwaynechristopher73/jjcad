@@ -36,6 +36,7 @@ from pathlib import Path
 MAX_LIMIT_S = 2400.0  # decision 539 (a): 40 minutes at most for any timing or benchmark run
 BEFORE_CAP_S = 600.0  # decision 539 (a): a "before" figure of a slow path stops at 10 minutes
 STOPPED = 124
+STOPPED_LINE = "# the sampler stopped\n"  # the samples file's last line once the sampler stopped at the child's exit
 
 # The sampler (item M-R21 (c)): a thread of the child's own that takes the GIL for each sample and reads every other
 # thread's stack through sys._current_frames(). faulthandler's dump_traceback_later, used before, walks the threads'
@@ -43,17 +44,21 @@ STOPPED = 124
 # frame's data chunk as a deep call returns): the replay crashed with 0xC0000005 in 5 of 10 tries, the faults inside
 # _Py_DumpTracebackThreads and PyCode_Addr2Line (S245 (7), S272 (3)). A sample the GIL holds back (C code that keeps
 # it) is taken late, at the stack the call returns to, and weighs the intervals it stood for.
+# It writes through a raw file descriptor (no buffered file's lock for a daemon thread to hold when the interpreter
+# finalizes) and is stopped at the child's exit by an atexit call that joins it and closes the file, its last line
+# STOPPED_LINE (item-check round 1, rows 9 and 12).
 BOOT = (
-    "import os, runpy, sys, threading, time\n"
-    "out = open(sys.argv[1], 'w', encoding='utf-8')\n"
+    "import atexit, os, runpy, sys, threading, time\n"
+    "fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0))\n"
     "every = float(sys.argv[2])\n"
+    "stop = threading.Event()\n"
     "def _time_limit_sampler():\n"
     "    me, last = threading.get_ident(), time.perf_counter()\n"
     "    try:\n"
-    "        while True:\n"
-    "            time.sleep(every)\n"
+    "        while not stop.wait(every):\n"
     "            now = time.perf_counter()\n"
     "            weight, last = max(1, round((now - last) / every)), now\n"
+    "            parts = []\n"
     "            for ident, frame in sys._current_frames().items():\n"
     "                if ident == me:\n"
     "                    continue\n"
@@ -62,11 +67,22 @@ BOOT = (
     "                    code = frame.f_code\n"
     "                    rows.append('  File \"%s\", line %d in %s' % (code.co_filename, frame.f_lineno or 0, code.co_name))\n"
     "                    frame = frame.f_back\n"
-    "                out.write('Thread 0x%016x (most recent call first; weight %d):\\n%s\\n\\n' % (ident, weight, '\\n'.join(rows)))\n"
-    "            out.flush()\n"
+    "                parts.append('Thread 0x%016x (most recent call first; weight %d):\\n%s\\n\\n' % (ident, weight, '\\n'.join(rows)))\n"
+    "            if parts:\n"
+    "                os.write(fd, ''.join(parts).encode('utf-8', 'replace'))\n"
     "    except Exception:\n"
     "        pass\n"
-    "threading.Thread(target=_time_limit_sampler, name='time_limit sampler', daemon=True).start()\n"
+    "sampler = threading.Thread(target=_time_limit_sampler, name='time_limit sampler', daemon=True)\n"
+    "def _time_limit_stop():\n"
+    "    stop.set()\n"
+    "    sampler.join(10)\n"
+    "    try:\n"
+    f"        os.write(fd, {STOPPED_LINE!r}.encode('utf-8'))\n"
+    "        os.close(fd)\n"
+    "    except OSError:\n"
+    "        pass\n"
+    "atexit.register(_time_limit_stop)\n"
+    "sampler.start()\n"
     "args = sys.argv[3:]\n"
     "if args[0] == '-m':\n"
     "    sys.argv = [args[1]] + args[2:]\n"

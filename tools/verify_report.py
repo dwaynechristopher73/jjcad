@@ -211,12 +211,28 @@ def script_of(key: tuple) -> tuple[str, tuple]:
     return (args[at], tuple(args[at + 1 :])) if at is not None else (key[1], ())
 
 
+# The loaders a hook's command may run its script through and still run it (item M-R21 (d), item-check round 1, rows 5
+# and 8): ``f229fcd``'s guarded loader, which runs the script by its path where the file is there and does nothing where
+# it is missing. A command that names the script in any other way may not run it, and reads as the script removed.
+LOADERS = frozenset({"import os, runpy, sys; p = sys.argv[1]; sys.argv = [p]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"})
+
+
+def runs_script(key: tuple) -> bool:
+    """Whether a hook's arguments run its script: the script's path first, or a known loader (``-c`` and one of
+    ``LOADERS``) with the path right after it."""
+    args, (script, after) = key[2], script_of(key)
+    return args == (script, *after) or (len(args) >= 3 and args[0] == "-c" and args[1] in LOADERS and args[2:] == (script, *after))
+
+
 def reshaped(key: tuple, old: dict, new: dict) -> tuple | None:
     """Item M-R21 (d), decision 558 (e): the entry of ``new`` that runs the same script by its path, with the same
     arguments after it, for the same event through the same command, where ``key`` itself is gone; a command reshaped
-    around the script (``f229fcd``'s guarded loader) rather than a removal. None where there is no such entry."""
+    around the script (``f229fcd``'s guarded loader) rather than a removal. Both commands must run the script
+    (``runs_script``). None where there is no such entry."""
+    if not runs_script(key):
+        return None
     for other in new:
-        if other not in old and other[0] == key[0] and other[1] == key[1] and script_of(other) == script_of(key):
+        if other not in old and other[0] == key[0] and other[1] == key[1] and script_of(other) == script_of(key) and runs_script(other):
             return other
     return None
 

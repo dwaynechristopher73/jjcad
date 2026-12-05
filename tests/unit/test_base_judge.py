@@ -226,7 +226,7 @@ def test_items_start_records_the_base_and_the_checker_paths_an_item_changed_are_
     head = git(repo, "rev-parse", "HEAD")
     base = started(repo)
     assert base == head
-    write(repo, {"pyproject.toml": PYPROJECT.replace('"a==1"', '"a==2"'), "tools/kb_gen.py": "x = 1\n"})
+    write(repo, {"pyproject.toml": PYPROJECT.replace('"a==1"', '"a==2"'), "tools/session_note.py": "x = 1\n"})
     commit(repo, "a dependency and a tool that judges nothing")
     assert bj.changed(repo, base) == []
     write(repo, {"pyproject.toml": PYPROJECT.replace('select = ["E"]', 'select = ["E", "F"]'), ".claude/agents/hamilton.md": "changed\n"})
@@ -688,6 +688,10 @@ def test_a_whole_suite_change_beside_a_quick_only_file_passes_on_the_base_judged
     full_record({**QUICK_STANDS, "kb_gen --refs": "FAILED"})
     with pytest.raises(items.ItemsError, match=r"names no passed `kb_gen --refs`"):
         pass_item(repo)
+    # item-check round 1 (rows 10 and 16): "none" stands only for the rerun, the one check that can have nothing to run
+    full_record({**QUICK_STANDS, "static checks": "none"})
+    with pytest.raises(items.ItemsError, match=r"names no passed `static checks`"):
+        pass_item(repo)
     full_record(QUICK_STANDS)
     assert pass_item(repo)[0].startswith("I1 passed")
 
@@ -803,6 +807,49 @@ def test_each_path_m_r21_adds_is_held_by_the_check_for_its_judging_parts(tmp_pat
     commit(repo, "a judging part")
     assert bj.changed(repo, base) == [part]
     assert bj.real([part]) == [path]
+
+
+def _own(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+# item-check round 1 (Mr. Hamilton's FAILs, rows 1 and 2; the reviewer's majors, rows 3 and 4): judging changes the first
+# split (roots and a closure outward from them) read as ordinary content
+ESCAPED = {
+    "the golden fixture, the golden tests' one path to check_golden": (
+        "tests/ui/golden.py",
+        lambda text: text.replace("def golden(", "def golden(  # made lenient\n", 1).replace("    return check", "    return lambda *a, **k: None", 1),
+    ),
+    "a pixel tolerance of the sketch helpers": ("tests/ui/sketch/conftest.py", lambda text: text.replace("tol: int = 14", "tol: int = 60", 1)),
+    "an import that picks the golden tests' fixtures": (
+        "tests/ui/golden/conftest.py",
+        lambda text: text.replace("from tests.ui.sketch.conftest import dialog_answers", "from tests.ui.lenient import dialog_answers", 1),
+    ),
+    "an import that rebinds a root": ("tests/ui/imagecompare.py", lambda text: text + "\nfrom tests.ui.lenient import compare  # noqa: E402,F811\n"),
+    "an attribute patched at the top level": ("tests/ui/conftest.py", lambda text: text + "\nwatchdog.ModalWatchdog.check = lambda self: None\n"),
+    "a child conftest's fixture overriding a parent's autouse one": (
+        "tests/ui/sketch/conftest.py",
+        lambda text: text + "\n\n@pytest.fixture\ndef modal_watchdog():\n    yield\n",
+    ),
+    "a fixture named as a plugin's": ("tests/ui/sketch/conftest.py", lambda text: text + "\n\n@pytest.fixture\ndef qtbot():\n    return None\n"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(ESCAPED))
+def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, case):
+    """Item M-R21 (b), item-check round 1: a listed file's change is ordinary content only where it adds a new top-level
+    function or class that overrides nothing and is no hook or autouse fixture (and, in kb_gen.py, new BLOCKS entries);
+    every other change judges, whatever names it reaches."""
+    path, change = ESCAPED[case]
+    own = _own(path)
+    changed = change(own)
+    assert changed != own, f"the case's change did not apply to {path}: its layout moved"
+    listed = {p: _own(p) for p in M_R21_LIST}
+    repo = make_repo(tmp_path, listed)
+    base = started(repo)
+    write(repo, {path: changed})
+    commit(repo, case)
+    assert bj.changed(repo, base) == [path + bj.JUDGING], case
 
 
 UI_CONFTEST = (ROOT / "tests" / "ui" / "conftest.py").read_text(encoding="utf-8")
