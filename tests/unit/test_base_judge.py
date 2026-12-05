@@ -832,6 +832,26 @@ ESCAPED = {
         lambda text: text + "\n\n@pytest.fixture\ndef modal_watchdog():\n    yield\n",
     ),
     "a fixture named as a plugin's": ("tests/ui/sketch/conftest.py", lambda text: text + "\n\n@pytest.fixture\ndef qtbot():\n    return None\n"),
+    # item-check round 2 (Mr. Hamilton's FAIL row 1, the reviewer's blocker row 2 and majors rows 3 and 4, FLAGs rows 5 to 7)
+    "a fixture registered under a parent's name by name=": (
+        "tests/ui/sketch/conftest.py",
+        lambda text: text + '\n\n@pytest.fixture(name="modal_watchdog")\ndef quiet_watchdog():\n    yield\n',
+    ),
+    "a fresh-named autouse fixture": ("tests/ui/conftest.py", lambda text: text + "\n\n@pytest.fixture(autouse=True)\ndef _a_fresh_one():\n    yield\n"),
+    "a fresh-named hook implementation": ("tests/ui/conftest.py", lambda text: text + "\n\n@pytest.hookimpl(tryfirst=True)\ndef _a_fresh_hook(item):\n    pass\n"),
+    "an autouse fixture made through a helper decorator": (
+        "tests/ui/conftest.py",
+        lambda text: text + "\n\ndef _auto(f):\n    return pytest.fixture(autouse=True)(f)\n\n\n@_auto\ndef _x():\n    yield\n",
+    ),
+    "a class body that patches at import": ("tests/ui/golden.py", lambda text: text + "\n\nclass _Looser:\n    tool.T = 255\n"),
+    "a default value that patches at import": ("tests/ui/golden.py", lambda text: text + '\n\ndef _x(_=setattr(tool, "T", 255)):\n    pass\n'),
+    "a builtin the judging code calls, shadowed": ("tests/ui/sketch/conftest.py", lambda text: text + "\n\ndef abs(x):\n    return 0\n"),
+    "an imported name the judging code calls, shadowed": ("tests/ui/imagecompare.py", lambda text: text + "\n\ndef QImage(*a, **k):\n    return None\n"),
+    "a kb_gen block repointed": ("tools/kb_gen.py", lambda text: text.replace('    "test-inventory": render_test_inventory,', '    "test-inventory": render_scripts,', 1)),
+    "a kb_gen block's key spelled again as an f-string": (
+        "tools/kb_gen.py",
+        lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    f"test-inventory": render_scripts,\n}', 1),
+    ),
 }
 
 
@@ -850,6 +870,28 @@ def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, ca
     write(repo, {path: changed})
     commit(repo, case)
     assert bj.changed(repo, base) == [path + bj.JUDGING], case
+
+
+def test_the_plugin_fixtures_the_rule_guards_are_every_fixture_pytest_and_its_plugins_give(request):
+    """Item-check round 2 (rows 5 and 11): ``PLUGIN_FIXTURES`` is held against the fixtures this pytest run's plugins
+    register (no conftest's), so a plugin's new fixture cannot be overridden by a listed file's new one unseen."""
+    # pytest 9.2 keys a plugin's fixtures by the session node, a conftest's by its folder's node
+    by_node = request._fixturemanager._arg2node2fixturedefs
+    from_plugins = {name for name, nodes in by_node.items() if any(isinstance(node, pytest.Session) for node in nodes)}
+    missing = sorted(from_plugins - bj.PLUGIN_FIXTURES)
+    assert from_plugins and not missing, "plugin fixtures not in PLUGIN_FIXTURES: " + ", ".join(missing)
+
+
+def test_each_loader_the_settings_run_a_hook_through_is_a_known_loader():
+    """Item-check round 2 (row 13): verify_report's ``LOADERS`` holds every ``-c`` loader ``.claude/settings.json`` runs
+    a hook's script through, so the settings' own reshape never reads as a removal."""
+    spec = importlib.util.spec_from_file_location("verify_report_for_loaders", ROOT / "tools" / "verify_report.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    loaders = {hook["args"][1] for groups in settings["hooks"].values() for group in groups for hook in group["hooks"] if (hook.get("args") or [None])[0] == "-c"}
+    assert loaders and loaders <= module.LOADERS, loaders - module.LOADERS
 
 
 UI_CONFTEST = (ROOT / "tests" / "ui" / "conftest.py").read_text(encoding="utf-8")

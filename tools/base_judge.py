@@ -165,10 +165,13 @@ TABLES = {
 # reads from the working tree, and tools/kb_gen.py, join the list for what in them judges: a tolerance, a skip, a timeout,
 # an auto-answer, the NEW-VIEW skip, the golden fixture and its check, kb_gen's --check comparison and --refs reading.
 # Each file is one checker path, "<file> [judging]"; a change to it is ordinary content, which runs the item's version so
-# its own new tests can pass, only where it adds new top-level functions or classes (a new fixture, a golden helper, a
-# renderer) that override nothing and are no pytest hook and no autouse fixture, and in kb_gen.py new entries in BLOCKS
-# (a new generated block); every other change judges (an edited part, an import, a top-level statement or assignment,
-# a removal), and the gate holds the whole file at the base, since pytest and the gate read these files by path.
+# its own new tests can pass, only where it adds new top-level functions (a new fixture, a golden helper, a renderer)
+# that can act on nothing else: a name that appears nowhere under tests/ or in kb_gen.py at the base and is no builtin or
+# plugin fixture, no decorator but a plain @pytest.fixture or @pytest.fixture(scope=<text>), constant defaults, simple
+# annotations; and in kb_gen.py new BLOCKS entries, a new text key to a name, every old entry kept (a new generated
+# block). Every other change judges (an edited part, an import, a class, a top-level statement or assignment, a removal;
+# item-check rounds 1 and 2), and the gate holds the whole file at the base, since pytest and the gate read these files
+# by path.
 # tests/conftest.py stays on the list whole (S284).
 JUDGING = " [judging]"
 JUDGING_FILES = (
@@ -188,7 +191,8 @@ PLUGIN_FIXTURES = frozenset(
         "cache", "capfd", "capfdbinary", "caplog", "capsys", "capsysbinary", "doctest_namespace", "monkeypatch", "pytestconfig",
         "record_property", "record_testsuite_property", "record_xml_attribute", "recwarn", "request", "subtests", "testdir",
         "tmp_path", "tmp_path_factory", "tmpdir", "tmpdir_factory", "qapp", "qapp_args", "qapp_cls", "qtbot", "qtlog",
-        "qtmodeltester", "worker_id", "testrun_uid",
+        "qtmodeltester", "worker_id", "testrun_uid", "capteesys", "anyio_backend", "anyio_backend_name", "anyio_backend_options",
+        "free_tcp_port", "free_tcp_port_factory", "free_udp_port", "free_udp_port_factory", "platformdirs_isolated",
     }
 )
 
@@ -438,52 +442,111 @@ def top_names(text: str) -> set[str]:
     return {name for node in _body(text) or [] for name in _names(node)}
 
 
-def _ordinary_addition(node: ast.stmt, base_names: set[str], guarded: set[str]) -> bool:
-    """A new top-level function or class that overrides nothing (no name the file, another listed file, tests/conftest.py
-    or a plugin's fixture has at the base) and is no pytest hook and no autouse fixture."""
-    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+def _bound(node: ast.stmt) -> list[str]:
+    """The names a top-level part binds, imports' included."""
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return [(alias.asname or alias.name).split(".")[0] for alias in node.names]
+    return _names(node)
+
+
+_SIMPLE = (ast.Name, ast.Attribute, ast.Constant, ast.Subscript, ast.Tuple, ast.List, ast.BinOp, ast.BitOr, ast.Load)
+
+
+def _simple(expr: ast.expr | None) -> bool:
+    """An annotation that runs nothing when the def is made: names, attributes, constants, subscripts and | of them."""
+    return expr is None or all(isinstance(n, _SIMPLE) for n in ast.walk(expr))
+
+
+def _plain_fixture(decorator: ast.expr) -> bool:
+    """``@pytest.fixture`` or ``@pytest.fixture(scope=<text>)``: no autouse, no name=, no params, nothing run."""
+    target = decorator.func if isinstance(decorator, ast.Call) else decorator
+    if not (isinstance(target, ast.Attribute) and target.attr == "fixture" and isinstance(target.value, ast.Name) and target.value.id == "pytest"):
         return False
-    if node.name in base_names or node.name in guarded or node.name.startswith("pytest_"):
+    if not isinstance(decorator, ast.Call):
+        return True
+    return not decorator.args and all(
+        k.arg == "scope" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) for k in decorator.keywords
+    )
+
+
+def _ordinary_addition(node: ast.stmt, base_names: set[str], taken) -> bool:
+    """A new top-level function that can act on nothing else (item-check rounds 1 and 2): no name the file binds at the
+    base or ``taken`` gives (a word under tests/ or in kb_gen.py at the base, a builtin, a plugin's fixture), no pytest
+    hook, no decorator but a plain fixture's, constant defaults, simple annotations. A class (its body runs at import),
+    a decorator that calls anything else, or a default that runs code judges."""
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return False
-    return not any("autouse" in ast.dump(d) or "hookimpl" in ast.dump(d) for d in node.decorator_list)
+    if node.name in base_names or node.name.startswith("pytest_") or taken(node.name):
+        return False
+    if not all(_plain_fixture(d) for d in node.decorator_list):
+        return False
+    defaults = [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
+    if not all(isinstance(d, ast.Constant) for d in defaults):
+        return False
+    arguments = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, *filter(None, [node.args.vararg, node.args.kwarg])]
+    return _simple(node.returns) and all(_simple(a.annotation) for a in arguments)
+
+
+def _text_keys(value: ast.Dict) -> list[str] | None:
+    """A dict literal's keys where every one is a text constant; None otherwise."""
+    keys = [k.value for k in value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+    return keys if len(keys) == len(value.keys) else None
 
 
 def _dump(path: str, node: ast.stmt, base: list[ast.stmt]) -> str:
-    """A part's dump (formatting and comments apart); an add-only dict (``ADD_ONLY``) that keeps every entry of its base
-    version as it was reads as that version."""
+    """A part's dump (formatting and comments apart); an add-only dict (``ADD_ONLY``) reads as its base version where it
+    keeps every old entry as it was and adds only text keys new by their value, each to a name (item-check round 2)."""
     names = _names(node)
     assigns = (ast.Assign, ast.AnnAssign)
     if isinstance(node, assigns) and len(names) == 1 and names[0] in ADD_ONLY.get(path, ()) and isinstance(node.value, ast.Dict):
         old = next((b for b in base if isinstance(b, type(node)) and _names(b) == names and isinstance(b.value, ast.Dict)), None)
         same_type = old is not None and ast.dump(getattr(old, "annotation", ast.Pass())) == ast.dump(getattr(node, "annotation", ast.Pass()))
-        if old is not None and same_type and None not in node.value.keys and None not in old.value.keys:
-            new_pairs = [(ast.dump(k), ast.dump(v)) for k, v in zip(node.value.keys, node.value.values) if k is not None]
-            old_pairs = [(ast.dump(k), ast.dump(v)) for k, v in zip(old.value.keys, old.value.values) if k is not None]
-            if len({k for k, _ in new_pairs}) == len(new_pairs) and set(old_pairs) <= set(new_pairs):
-                return ast.dump(old)
+        if old is not None and same_type:
+            new_keys, old_keys = _text_keys(node.value), _text_keys(old.value)
+            if new_keys is not None and old_keys is not None and len(set(new_keys)) == len(new_keys):
+                new_pairs = dict(zip(new_keys, (ast.dump(v) for v in node.value.values)))
+                old_pairs = dict(zip(old_keys, (ast.dump(v) for v in old.value.values)))
+                added = [v for k, v in zip(new_keys, node.value.values) if k not in old_pairs]
+                if all(new_pairs.get(k) == v for k, v in old_pairs.items()) and all(isinstance(v, ast.Name) for v in added):
+                    return ast.dump(old)
     return ast.dump(node)
 
 
-def judging_change(path: str, base_text: str, text: str, guarded: set[str]) -> bool:
+def judging_change(path: str, base_text: str, text: str, taken) -> bool:
     """Whether a listed file's change (base to rev) judges (item M-R21 (b)): it does unless, once its ordinary additions
-    are set apart, every other top-level part reads as at the base, in order (formatting and comments apart)."""
+    are set apart, every other top-level part reads as at the base, in order (formatting and comments apart). ``taken``
+    says whether a name is in use at the base beyond this file (``taken_names``)."""
     base, head = _body(base_text), _body(text)
     if base is None or head is None:
         return base_text != text
-    base_names = {name for node in base for name in _names(node)}
-    kept = [node for node in head if not _ordinary_addition(node, base_names, guarded)]
+    base_names = {name for node in base for name in _bound(node)}
+    kept = [node for node in head if not _ordinary_addition(node, base_names, taken)]
     return [_dump(path, node, base) for node in kept] != [ast.dump(node) for node in base]
 
 
-def guarded_names(repo: Path, base: str) -> set[str]:
-    """The names a new definition may not take: every top-level name of a listed file and of tests/conftest.py at the
-    base, and the plugins' fixtures."""
+def taken_names(repo: Path, base: str):
+    """Whether a new definition's name is in use at the base: a top-level name of a listed file or of tests/conftest.py, a
+    plugin's fixture, a builtin, or a word anywhere under tests/ or in tools/kb_gen.py (a test or a helper that names it,
+    a string-keyed lookup)."""
+    import builtins
+
     files = listed(repo, base)
-    names = set(PLUGIN_FIXTURES)
+    names = set(PLUGIN_FIXTURES) | set(dir(builtins))
     for path in (*JUDGING_FILES, "tests/conftest.py"):
         if path in files:
-            names |= top_names(git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace"))
-    return names
+            body = _body(git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace")) or []
+            names |= {name for node in body for name in _bound(node)}
+    seen: dict[str, bool] = {}
+
+    def taken(name: str) -> bool:
+        if name in names:
+            return True
+        if name not in seen:
+            proc = subprocess.run(["git", "grep", "-q", "-w", "-F", "-e", name, base, "--", "tests", "tools/kb_gen.py"], cwd=repo, capture_output=True)
+            seen[name] = proc.returncode == 0
+        return seen[name]
+
+    return taken
 
 
 def checker_ids(repo: Path, rev: str) -> dict[str, str]:
@@ -505,12 +568,12 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     both = [p for p in paths if p in JUDGING_PATHS and p in before and p in after]
     if not both:
         return paths
-    guarded = guarded_names(repo, base)
+    taken = taken_names(repo, base)
 
     def text(sha: str) -> str:
         return git_bytes(repo, "cat-file", "blob", sha).decode("utf-8", "replace").replace("\r\n", "\n")
 
-    return [p for p in paths if p not in both or judging_change(file_of(p), text(before[p]), text(after[p]), guarded)]
+    return [p for p in paths if p not in both or judging_change(file_of(p), text(before[p]), text(after[p]), taken)]
 
 
 def file_of(path: str) -> str:

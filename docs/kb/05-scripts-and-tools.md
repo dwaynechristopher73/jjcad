@@ -13,7 +13,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
-| `tools/base_judge.py` | 1388 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
+| `tools/base_judge.py` | 1451 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
 | `tools/checker_eval.py` | 557 | The checkers' eval set (item M-R18): past faults, each a base commit and a change with the finding it must draw, run against today's ``reviewer`` and ``hamilton`` lenses; a later change to what a checker agent reads, is told or runs at is run before and after, twice each, and is not taken if it stably catches fewer. |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
@@ -112,7 +112,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/uia_names.py` | 312 | Spike T3a (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``): what pywinauto 0.6.9's UI Automation backend shows of JJ CAD's Qt controls, read only, while the real app is driven by p2c5's own steps with pyautogui under the input guard (KB B10). |
 | `tools/static_checks.py` | 226 | The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ruff, import-linter's layers contract and pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do. Since Phase 2.5 item E18 import-linter holds a second contract, the kernel boundary (OCP is imported only under ``jjcad/kernel``, decision 234); "the contract" below is both, and ``tests/unit/test_kernel_boundary.py`` counts what import-linter cannot. |
 | `tools/stream.py` | 301 | The side streams (chunk 6 item B11, ``docs/streams.md``): one more Claude Code session in its own worktree. |
-| `tools/time_limit.py` | 258 | Run one command under a hard time limit, with a sampled profile of the part that ran (decision 539). |
+| `tools/time_limit.py` | 260 | Run one command under a hard time limit, with a sampled profile of the part that ran (decision 539). |
 | `tools/ui_durations.py` | 106 | The timings file of the hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289). |
 | `tools/upstream_digest.py` | 413 | The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I. |
 | `tools/usage_report.py` | 450 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |

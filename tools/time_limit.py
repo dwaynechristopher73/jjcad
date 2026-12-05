@@ -76,6 +76,8 @@ BOOT = (
     "def _time_limit_stop():\n"
     "    stop.set()\n"
     "    sampler.join(10)\n"
+    "    if sampler.is_alive():\n"
+    "        return\n"
     "    try:\n"
     f"        os.write(fd, {STOPPED_LINE!r}.encode('utf-8'))\n"
     "        os.close(fd)\n"
