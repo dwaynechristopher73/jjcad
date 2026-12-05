@@ -17,10 +17,11 @@ EXPECTED = {
     "view-reader": ("opus", "medium", ("Read", "Glob")),
     "researcher": ("opus", "high", ("Read", "Grep", "Glob", "WebSearch", "WebFetch")),
     "reviewer": ("opus", "xhigh", ("Read", "Grep", "Glob", "PowerShell")),
-    # decision 425 (a): the file as the role doc's section 5 writes it, with no effort line (it runs at its caller's)
-    "hamilton": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
-    # decision 535 (item M-R13): item-check's verifier, read-only as hamilton's file, at its caller's effort
-    "verifier": ("opus", None, ("Read", "Grep", "Glob", "Bash")),
+    # decision 425 (a): the file as the role doc's section 5 writes it; at xhigh since item M-R19 (Mr. Hamilton's H7,
+    # decision 553 (e)), so a session at a lower effort no longer lowers the check
+    "hamilton": ("opus", "xhigh", ("Read", "Grep", "Glob", "Bash")),
+    # decision 535 (item M-R13): item-check's verifier, read-only as hamilton's file; at xhigh since item M-R19
+    "verifier": ("opus", "xhigh", ("Read", "Grep", "Glob", "Bash")),
     # decision 540 (a) (item M-R14): fault-hunt's investigator on Fable 5.2, read-only as hamilton's file
     "investigator": ("claude-fable-5-2", None, ("Read", "Grep", "Glob", "Bash")),
 }

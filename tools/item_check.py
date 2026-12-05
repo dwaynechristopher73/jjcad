@@ -46,9 +46,10 @@ MAX_AGENTS = len(LENSES) + MAX_VERIFIERS  # decision 428's guardrail 2: the scri
 ORDER = ("FAIL", "blocker", "major", "FLAG", "minor", "note", "not checked", "PASS")
 VERIFIED = ("FAIL", "blocker", "major", "FLAG")
 # Decision 535: a verifier may drop a Hamilton FLAG, never a FAIL; a Hamilton row past FLAG (a stray blocker or major)
-# is held as a FAIL is. The reviewer's file runs at xhigh; hamilton and the verifiers at the session's effort.
+# is held as a FAIL is. The reviewer's, hamilton's and the verifiers' files run at xhigh (item M-R19: hamilton
+# and the verifiers no longer at the session's effort, so a session below xhigh does not lower the check).
 HAMILTON_HOLDS = ("FAIL", "blocker", "major")
-FILE_EFFORT = {"reviewer": "xhigh"}
+FILE_EFFORT = {"reviewer": "xhigh", "hamilton": "xhigh", "verifier": "xhigh"}
 CHECK_DIR = Path(".gate") / "review"
 PROJECTS = Path.home() / ".claude" / "projects"
 _VERIFY_LABEL = re.compile(r"^verify (?P<lens>reviewer|hamilton) (?P<index>\d+)\b")

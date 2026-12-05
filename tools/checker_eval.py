@@ -20,8 +20,8 @@ at is run before and after, twice each, and is not taken if it stably catches fe
                                                               runs left (the whole set, one run, both lenses where not
                                                               given), plus the tokens the spent runs took (M-R19)
 
-A lens is started as ``item-check`` starts it: a typed agent (``reviewer`` at xhigh, ``hamilton`` at the session's
-effort) given the brief ``prepare`` wrote, through the session's Agent tool; or the case is run through item-check
+A lens is started as ``item-check`` starts it: a typed agent (``reviewer`` and ``hamilton`` at xhigh, their files'
+effort since item M-R19) given the brief ``prepare`` wrote, through the session's Agent tool; or the case is run through item-check
 itself and its record scored (``--check``), which is how a change to what item-check tells or runs is measured. The
 brief names the case by an opaque label, gives no sha and no excluded path, and keeps the lens to the case's export
 (the repository holds the set's answers and the fixes). It ends its answer with item-check's lens table as one JSON

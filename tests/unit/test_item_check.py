@@ -213,8 +213,27 @@ def test_the_workflow_caps_its_verifiers_before_they_start():
 def test_a_recorded_effort_below_the_lens_files_needs_a_session_at_xhigh(tmp_path):
     with pytest.raises(item_check.CheckError, match="keep the sequential trial"):
         recorded(tmp_path, LENSES_PASS, session_effort="high", effort="high")  # the reviewer's file says xhigh
-    ok = recorded(tmp_path / "b", LENSES_PASS, session_effort="high", effort="high", efforts={"reviewer T1": "xhigh"})
-    assert ok["lenses"]["reviewer"]["effort"] == "xhigh" and ok["lenses"]["hamilton"]["effort"] == "high"
+    # since item M-R19 hamilton's file says xhigh too: a hamilton at the session's high is below its file
+    with pytest.raises(item_check.CheckError, match="hamilton T1 at high"):
+        recorded(tmp_path / "b", LENSES_PASS, session_effort="high", effort="high", efforts={"reviewer T1": "xhigh"})
+    ok = recorded(tmp_path / "c", LENSES_PASS, session_effort="high", effort="high", efforts={"reviewer T1": "xhigh", "hamilton T1": "xhigh"})
+    assert ok["lenses"]["reviewer"]["effort"] == "xhigh" and ok["lenses"]["hamilton"]["effort"] == "xhigh"
+
+
+def test_hamilton_and_a_verifier_at_xhigh_from_a_session_at_medium_are_merged_not_refused(tmp_path):
+    """Item M-R19's fourth test: the hamilton and verifier files run at xhigh (``FILE_EFFORT``), so a run record that
+    shows them, and the reviewer, at xhigh from a session at medium is merged, where it was refused while their effort
+    was the session's."""
+    agents = [
+        ("reviewer", "reviewer T1", lens("PASS")),
+        ("hamilton", "hamilton T1", lens("FLAG", {**FAIL, "severity": "FLAG"})),
+        ("verifier", "verify hamilton 0", {"verdict": "stands", "reason": "not shown wrong"}),
+    ]
+    record = recorded(tmp_path, agents, session_effort="medium", effort="xhigh")
+    assert record["lenses"]["hamilton"]["effort"] == "xhigh" and record["lenses"]["reviewer"]["effort"] == "xhigh", record["lenses"]
+    (row,) = record["rows"]
+    assert row["verifier"]["effort"] == "xhigh", row
+    assert item_check.FILE_EFFORT == {"reviewer": "xhigh", "hamilton": "xhigh", "verifier": "xhigh"}
 
 
 def test_the_record_command_carries_an_open_fail_once_and_names_the_unverified_rows_as_written(tmp_path, capsys):
