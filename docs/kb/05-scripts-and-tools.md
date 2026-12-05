@@ -13,7 +13,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
-| `tools/base_judge.py` | 1486 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
+| `tools/base_judge.py` | 1515 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
 | `tools/checker_eval.py` | 557 | The checkers' eval set (item M-R18): past faults, each a base commit and a change with the finding it must draw, run against today's ``reviewer`` and ``hamilton`` lenses; a later change to what a checker agent reads, is told or runs at is run before and after, twice each, and is not taken if it stably catches fewer. |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |

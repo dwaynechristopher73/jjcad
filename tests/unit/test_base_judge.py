@@ -856,6 +856,14 @@ ESCAPED = {
         lambda text: "# coding: utf-7\n" + text + "# +AAo-import tests.ui.golden as g+AAo-g.tool.T = 255\n",
     ),
     "an annotation that runs code": ("tests/ui/golden/conftest.py", lambda text: text + '\n\ndef _a_fresh_one(x: print("x")):\n    pass\n'),
+    # item-check round 4 (Mr. Hamilton's FLAGs rows 1 and 2, the reviewer's note row 7)
+    "a coding declaration that hides code from a text reader": (
+        "tests/ui/golden/conftest.py",
+        lambda text: "# coding: utf-7\n" + text + "\n\ndef a_fresh_carrier():\n    pass  # +AAo-    import os\n",
+    ),
+    "a byte-order mark added": ("tests/ui/golden/conftest.py", lambda text: "﻿" + text),
+    "a return annotation that runs code": ("tests/ui/golden/conftest.py", lambda text: text + '\n\ndef _a_fresh_returner() -> print("x"):\n    pass\n'),
+    "a keyword-only default that runs code": ("tests/ui/golden.py", lambda text: text + '\n\ndef _a_fresh_keyword(*, y=setattr(tool, "T", 255)):\n    pass\n'),
     "a kb_gen block whose value is no name": (
         "tools/kb_gen.py",
         lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    "a-fresh-block": lambda ctx, param="": "x",\n}', 1),
@@ -976,7 +984,7 @@ def test_an_items_new_fixture_and_kb_block_run_its_own_version_and_a_loosened_to
     # item-check round 3 (row 8): the additions read as ordinary are named for item-check's lenses to read
     lines = bj.status(repo, "I1")
     assert "- tests/ui/conftest.py: ordinary additions, run in the item's own version: a_new_part" in lines, lines
-    assert "- tools/kb_gen.py: ordinary additions, run in the item's own version: render_new_block" in lines, lines
+    assert "- tools/kb_gen.py: ordinary additions, run in the item's own version: render_new_block, BLOCKS['new-block']" in lines, lines
     gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
     check_record(repo)
     assert pass_item(repo)[0].startswith("I1 passed")

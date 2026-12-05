@@ -98,6 +98,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tokenize
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -482,10 +483,10 @@ def _plain_fixture(decorator: ast.expr) -> bool:
 
 
 def _ordinary_addition(node: ast.stmt, base_names: set[str], taken) -> bool:
-    """A new top-level function that can act on nothing else (item-check rounds 1 and 2): no name the file binds at the
-    base or ``taken`` gives (a word under tests/ or in kb_gen.py at the base, a builtin, a plugin's fixture), no pytest
-    hook, no decorator but a plain fixture's, constant defaults, simple annotations. A class (its body runs at import),
-    a decorator that calls anything else, or a default that runs code judges."""
+    """A new top-level function that can act on nothing else (item-check rounds 1 to 4; S290): no name the file binds at
+    the base or ``taken`` gives (a word under tests/ or in kb_gen.py at the base, a builtin, a plugin's fixture), no
+    __dunder__ name, no pytest hook, no decorator but a plain fixture's, literal defaults, simple annotations. A class
+    (its body runs at import), a decorator that calls anything else, or a default that runs code judges."""
     if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return False
     if node.name in base_names or node.name.startswith("pytest_") or taken(node.name):
@@ -526,10 +527,26 @@ def _dump(path: str, node: ast.stmt, base: list[ast.stmt]) -> str:
     return ast.dump(node)
 
 
+def _encoding(data: str | bytes) -> str | None:
+    """The encoding Python reads a file's bytes in (a byte-order mark gives "utf-8-sig", a coding declaration its
+    name); "utf-8" for text; None where the declaration is not one Python takes."""
+    if isinstance(data, str):
+        return "utf-8"
+    try:
+        return tokenize.detect_encoding(io.BytesIO(data).readline)[0]
+    except SyntaxError:
+        return None
+
+
 def judging_change(path: str, base_text: str | bytes, text: str | bytes, taken) -> bool:
     """Whether a listed file's change (base to rev) judges (item M-R21 (b)): it does unless, once its ordinary additions
     are set apart, every other top-level part reads as at the base, in order (formatting and comments apart). ``taken``
     says whether a name is in use at the base beyond this file (``taken_names``)."""
+    if _encoding(text) != "utf-8" or _encoding(base_text) != _encoding(text):
+        # read as anything but plain UTF-8, a file's text is not what import runs: a coding declaration or a byte-order
+        # mark judges, so the diff the lenses read, ruff, pyright and gate_map read the code that runs (item-check
+        # round 4, rows 1 and 2)
+        return base_text != text
     base, head = _body(base_text), _body(text)
     if base is None or head is None:
         return base_text != text
@@ -553,8 +570,20 @@ def ordinary_additions(repo: Path, base: str, rev: str = "HEAD") -> dict[str, li
         if base_body is None or head_body is None or judging_change(path, old, new, taken):
             continue
         base_names = {name for node in base_body for name in _bound(node)}
-        out[path] = [n.name for n in head_body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and _ordinary_addition(n, base_names, taken)]
+        names = [n.name for n in head_body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and _ordinary_addition(n, base_names, taken)]
+        for name in ADD_ONLY.get(path, ()):  # a new generated block: its key, whose renderer runs inside kb_gen --check
+            old_keys, new_keys = (_dict_keys(body, name) for body in (base_body, head_body))
+            names += [f"{name}[{key!r}]" for key in new_keys if key not in old_keys]
+        out[path] = names
     return out
+
+
+def _dict_keys(body: list[ast.stmt], name: str) -> list[str]:
+    """The text keys of the top-level dict literal assigned to ``name``."""
+    for node in body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and _names(node) == [name] and isinstance(node.value, ast.Dict):
+            return _text_keys(node.value) or []
+    return []
 
 
 def taken_names(repo: Path, base: str):
