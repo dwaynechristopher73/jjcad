@@ -377,7 +377,7 @@ def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting()
         "If it prints STOP (exit code 1): print its sentence exactly as printed and end.",
         "If it prints GO (exit code 0): carry out docs/research/next-session-prompt.md",
         "`jjcad-build-fable`",
-        '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}}',
+        '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh", "autoCompactWindow": 1000000}, "claude-fable-5-2": {"effortLevel": "medium", "autoCompactWindow": 1000000}}',
         "names its model and effort",
     ):
         assert words in page, f"docs/testing/build-task.md lacks: {words}"
@@ -386,11 +386,20 @@ def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting()
     template = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
     assert "{{ROUTE}}, or the model and level a scheduled task's GO line names (decision 318)," in template, "M-R2's review, major 2"
     settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert settings.get("modelSettings") == {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-fable-5-2": {"effortLevel": "medium"}}, (
+    assert settings.get("modelSettings") == {
+        "claude-opus-5-5": {"effortLevel": "xhigh", "autoCompactWindow": 1000000},
+        "claude-fable-5-2": {"effortLevel": "medium", "autoCompactWindow": 1000000},
+    }, (
         "the project's settings set Opus 5.5's effort to xhigh (decisions 143, 266 and 318) and Fable 5.2's to medium, its default "
-        "(decision 318, in place of decision 313's high), each without a typed step"
+        "(decision 318, in place of decision 313's high), each without a typed step, and pin each build model's auto-compact window "
+        "at 1M beside its effort (decision 551 (b), item M-R19)"
     )
     assert "effortLevel" not in settings, "a top-level effortLevel would set one level for every model, where each model has its own line (decisions 264 and 313)"
+    # decision 551 (b): the top-level pin covers a later model version the per-model lines do not name
+    assert settings.get("autoCompactWindow") == 1000000, "the project's settings do not pin the auto-compact window at 1M at the top level (decision 551 (b))"
+    # decision 553 (e): automatic compaction is not switched off in the settings (decision 551 (b): only after measure M1)
+    unset = [where for where, part in [("the top level", settings), *settings["modelSettings"].items()] if "autoCompactEnabled" in part]
+    assert not unset, f"autoCompactEnabled is set at {unset}, which decision 553 (e) leaves unset"
 
 
 # ---------------------------------------------------------------------------- the eleventh stop (item M-L, decision 269)
