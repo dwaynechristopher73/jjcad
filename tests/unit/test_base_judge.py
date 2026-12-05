@@ -700,6 +700,89 @@ def test_the_files_that_override_the_listed_tables_are_checker_files_the_gate_ho
     assert not bj.is_checker("tests/ui/conftest.py")  # the SPEC lists tests/conftest.py alone
 
 
+# Item M-R21 (b) (decision 559 (a), S270 (5), S271 row 6): the test-side files a gate reads from the working tree, and
+# kb_gen.py, join M-R15's list for their judging parts, word for word as the SPEC names them.
+M_R21_LIST = (
+    "tests/ui/conftest.py",
+    "tests/ui/sketch/conftest.py",
+    "tests/ui/golden/conftest.py",
+    "tests/unit/sketch/conftest.py",
+    "tests/ui/golden.py",
+    "tests/ui/imagecompare.py",
+    "tools/kb_gen.py",
+)
+NEW_HOOK = "\n\ndef pytest_runtest_setup(item):\n    pass\n"  # a new pytest hook: a judging part in any listed file
+NEW_HELPER = "\n\ndef a_new_helper_of_the_items():\n    return 1\n"  # ordinary content: nothing judging names it
+
+
+@pytest.mark.parametrize("path", M_R21_LIST)
+def test_each_path_m_r21_adds_is_held_by_the_check_for_its_judging_parts(tmp_path, path):
+    """Each file's judging parts are a checker path the gate reads and holds; a judging change to the file is named, an
+    ordinary one is not."""
+    part = path + bj.JUDGING
+    assert bj.is_checker(part) and bj.gate_holds(part) and all(bj.gate_reads(part, level) for level in ("full", "screen")), part
+    assert not bj.is_checker(path), f"{path} as a whole is no checker file: its ordinary content runs the item's version"
+    own = (ROOT / path).read_text(encoding="utf-8")
+    repo = make_repo(tmp_path, {path: own})
+    base = started(repo)
+    write(repo, {path: own + NEW_HELPER})
+    commit(repo, "ordinary content")
+    assert bj.changed(repo, base) == [], "a helper nothing judging names is ordinary content"
+    write(repo, {path: own + NEW_HELPER + NEW_HOOK})
+    commit(repo, "a judging part")
+    assert bj.changed(repo, base) == [part]
+    assert bj.real([part]) == [path]
+
+
+UI_CONFTEST = (ROOT / "tests" / "ui" / "conftest.py").read_text(encoding="utf-8")
+KB_GEN = (ROOT / "tools" / "kb_gen.py").read_text(encoding="utf-8")
+IMAGECOMPARE = (ROOT / "tests" / "ui" / "imagecompare.py").read_text(encoding="utf-8")
+
+
+def test_an_items_new_fixture_and_kb_block_run_its_own_version_and_a_loosened_tolerance_is_judged_at_the_base(tmp_path):
+    """Item M-R21 (b): a fixture added to tests/ui/conftest.py and a block added to kb_gen.py, each used by the item's own
+    new test, are ordinary content: the item passes on its own gate record. Loosening imagecompare.py's tolerance is a
+    judging change: refused until a gate ran with the file at the base."""
+    listed = {"tests/ui/conftest.py": UI_CONFTEST, "tools/kb_gen.py": KB_GEN, "tests/ui/imagecompare.py": IMAGECOMPARE}
+    repo = make_repo(tmp_path, listed)
+    started(repo)
+    fixture = "\n\n@pytest.fixture\ndef a_new_part(window):\n    return window\n"
+    block = KB_GEN.replace("\n}\n\n\n# ---------------------------------------------------------------------------- blocks in files", '\n    "new-block": render_new_block,\n}\n\n\n# ---------------------------------------------------------------------------- blocks in files')
+    block = block.replace("\ndef render(name: str, ctx: Context) -> str:", "\ndef render_new_block(ctx: Context, param: str = \"\") -> str:\n    return \"new\"\n\n\ndef render(name: str, ctx: Context) -> str:")
+    assert block.count("render_new_block") == 2, "the scratch block was not placed: kb_gen.py's layout moved"
+    write(
+        repo,
+        {
+            "tests/ui/conftest.py": UI_CONFTEST + fixture,
+            "tools/kb_gen.py": block,
+            "tests/ui/test_new_part.py": "def test_the_new_part(a_new_part):\n    assert a_new_part\n",
+            "tests/unit/test_new_block.py": "def test_the_new_block():\n    assert True\n",
+        },
+    )
+    commit(repo, "a new fixture, a new block and their tests")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j.changed == (), j.changed
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
+    check_record(repo)
+    assert pass_item(repo)[0].startswith("I1 passed")
+
+    (tmp_path / "second").mkdir()
+    repo = make_repo(tmp_path / "second", listed)
+    base = started(repo)
+    assert "BACKGROUND_TOLERANCE = " in IMAGECOMPARE
+    looser = IMAGECOMPARE.replace("BACKGROUND_TOLERANCE = ", "BACKGROUND_TOLERANCE = 4 * ", 1)
+    write(repo, {"tests/ui/imagecompare.py": looser})
+    commit(repo, "a looser tolerance")
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j.changed == ("tests/ui/imagecompare.py [judging]",) and j.gate_tree != git(repo, "rev-parse", "HEAD^{tree}")
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))  # the item's own gate: it ran the looser tolerance
+    check_record(repo)
+    with pytest.raises(items.ItemsError, match=r"judged tree .* has no `full` record"):
+        pass_item(repo)
+    # the judged tree holds the whole file at the base
+    assert git(repo, "rev-parse", f"{j.gate_tree}:tests/ui/imagecompare.py") == blob(repo, base, "tests/ui/imagecompare.py")
+
+
 def test_gate_counts_is_judged_by_what_the_count_checks_collection_loaded(tmp_path):
     # item-check round 2 (row 7): gate_counts.measure runs pytest with `-p tools.gate_counts`, so a stamp's claim in `copy`
     # that the base's ran does not hold; since item M-R20 the collection's start-up hook names what it loaded

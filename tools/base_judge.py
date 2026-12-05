@@ -38,7 +38,13 @@ file in the working tree is held: written back to its base version for the run a
   off one screen and reads no test's result;
 - item-check: the agents, the workflows, the item routine, ``.claude/settings.json`` and the hooks held for the whole
   workflow run, ``item_check.py`` from the copy; a session reads the settings' start-only keys and a new hook's wiring
-  at its start, so a check run in a session that started after the item changed them is refused, held or not;
+  at its start, so a check run in a session that started after the item changed them is refused, held or not (when
+  each is read: the note below);
+- the test-side files a gate reads from the working tree (``tests/ui/conftest.py``, ``tests/ui/sketch/conftest.py``,
+  ``tests/ui/golden/conftest.py``, ``tests/unit/sketch/conftest.py``, ``tests/ui/golden.py``,
+  ``tests/ui/imagecompare.py``) and ``tools/kb_gen.py``, for their judging parts alone (item M-R21 (b),
+  ``JUDGING_ROOTS``): each file's parts named as one path, ``<file> [judging]``; a change to one is held, the whole file
+  at the base, since pytest and the gate read the file by path; an item's ordinary content in them runs its own version;
 - ``items.py pass``, ``item_check.py resolve``, the mutation step (``mutate_lines.py`` with ``line_hits.py``,
   ``nightly.py``), the commit guard's ``--range`` report, ``verify_report.py`` and ``fault_hunt.py``: from the copy.
   ``items.py pass`` refuses, before it reads any record and by its own code (``items.pass_modules_refusal``, so a
@@ -62,7 +68,13 @@ HEAD it started at. A stamped item-check record carries a digest of itself as re
 changes ``item_check.py``, a record changed since (beyond its resolutions) is refused.
 
 A changed file that acts only from a session's start (the settings, a new hook) has its effect shown in the next fresh
-session and recorded there (``items.py shown``); that showing is not the item's pass. ``.github/workflows/tests.yml``
+session and recorded there (``items.py shown``); that showing is not the item's pass. When a session reads what (item
+M-R21 (e), decision 556 (b), Mr. Hamilton's N4): CLAUDE.md and the settings' start-only keys (the model and effort
+lines, the auto-compact window) are read when the session starts; agent files and edits to hooks are picked up while it
+runs (Anthropic's sub-agents page: "detects the change within a few seconds and the next delegation uses the updated
+definition, with no restart needed"; its hooks page: "normally picked up automatically by the file watcher"). This file
+still reads the whole settings file and a hook new since the base as start-only (``start_only``): "normally" leaves the
+case of a hook the watcher missed, and a check refused on that reading is run again in a fresh session. ``.github/workflows/tests.yml``
 cannot run at its base on the runner and is not on the list: an item that changes it is named in its planner file
 first, and its report sets the old and new job steps side by side (Mr. Hamilton's B5).
 """
@@ -70,6 +82,7 @@ first, and its report sets the old and new job steps side by side (Mr. Hamilton'
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import io
 import json
@@ -143,6 +156,30 @@ TABLES = {
     "pyproject.toml [tool.pytest.ini_options]": "tool.pytest.ini_options",
 }
 
+# Item M-R21 (b) (S270 (5), S271 row 6, decision 559 (a)): the test-side files a gate reads from the working tree, and
+# tools/kb_gen.py, join the list for their judging parts alone, each named as one path, "<file> [judging]", as
+# pyproject.toml's tables are: a tolerance, a skip, a timeout, an auto-answer, the NEW-VIEW skip, kb_gen's --check
+# comparison and --refs reading. A change to a judging part is judged at the base: the gate holds the whole file at the
+# base, since pytest and the gate read these files by path. An item's ordinary content in them (a new fixture, a golden
+# helper, a new generated block) is no checker change and runs the item's version, so its own new tests can pass.
+# tests/conftest.py stays on the list whole (S284): every part of it is the gate's own machinery.
+JUDGING = " [judging]"
+JUDGING_ROOTS = {
+    "tests/ui/conftest.py": ("modal_watchdog", "activate", "require_scene"),
+    "tests/ui/sketch/conftest.py": ("dialog_answers", "settle", "choose_in_list", "toolbar_run"),
+    "tests/ui/golden/conftest.py": (),
+    "tests/unit/sketch/conftest.py": (),
+    "tests/ui/golden.py": ("check_golden", "deselect", "golden_profile", "machine_profile", "capture"),
+    "tests/ui/imagecompare.py": ("compare", "diff_image", "Report", "MIN_IOU", "MAX_CELL_DIFF", "MAX_MEAN_DIFF", "BACKGROUND_TOLERANCE", "GRID"),
+    "tools/kb_gen.py": ("main", "check", "rewrite_text", "block_spans", "blocks_in", "kb_files", "refs_report", "changed_files"),
+}
+# The names a judging part's references stop at: what they reach is content, not judgement (kb_gen's renderers, the
+# context they read, the rewrite that writes the files).
+JUDGING_STOPS = {"tools/kb_gen.py": ("render", "Context", "BLOCKS", "rewrite", "installed_versions")}
+JUDGING_PATHS = frozenset(path + JUDGING for path in JUDGING_ROOTS)
+# In a file under tests/, a part whose text names a skip, an expected failure, a timeout or a tolerance judges too.
+_JUDGING_WORDS = re.compile(r"(?i)skip|xfail|timeout|toleran")
+
 # How each judge reads them (the module's docstring).
 # The files the copy's gate runs in its own process (the stamp's `copy`, the copy's own blobs).
 GATE_COPY = frozenset({"tools/gate.py", "tools/gate_map.py", "tools/gate_judged.py", "tools/base_judge.py"})
@@ -161,7 +198,7 @@ GATE_LOADED = frozenset(
 )
 # Read by every level: the start wait and the per-test hold, the memory ceiling of every pytest run, the trace plugin.
 EVERY_LEVEL = frozenset({"tools/idle_input.py", "tools/memory_ceiling.py", "tools/spikes/canvas_grab/trace_diag.py"})
-GATE_HELD = frozenset({"tests/conftest.py", "tools/gate_smoke.txt", "tools/static_baseline.json", *TABLES, *OVERRIDES_FULL, *OVERRIDES_QUICK})
+GATE_HELD = frozenset({"tests/conftest.py", "tools/gate_smoke.txt", "tools/static_baseline.json", *TABLES, *OVERRIDES_FULL, *OVERRIDES_QUICK, *JUDGING_PATHS})
 QUICK_ONLY = frozenset(
     {
         "tools/gate_smoke.txt",
@@ -235,7 +272,13 @@ def _tests_ini(path: str) -> bool:
 def is_checker(path: str) -> bool:
     """A checker file, or one of pyproject.toml's checker tables by its name in ``TABLES``."""
     return (
-        path in CHECKER_FILES or path in OVERRIDES_FULL or _tests_ini(path) or path in TABLES or path.startswith(CHECKER_DIRS) or bool(_GATE_FILE.match(path))
+        path in CHECKER_FILES
+        or path in OVERRIDES_FULL
+        or _tests_ini(path)
+        or path in TABLES
+        or path in JUDGING_PATHS
+        or path.startswith(CHECKER_DIRS)
+        or bool(_GATE_FILE.match(path))
     )
 
 
@@ -250,6 +293,7 @@ def gate_reads(path: str, level: str) -> bool:
         bool(_GATE_FILE.match(path))
         or _tests_ini(path)
         or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *EVERY_LEVEL, *OVERRIDES_FULL)
+        or path in JUDGING_PATHS  # item M-R21 (b): the tests of every level load them by path (kb_gen.py: test_kb_gen, quick's check)
     )
     return full or (level == "quick" and path in QUICK_ONLY)
 
@@ -355,12 +399,89 @@ def listed(repo: Path, rev: str) -> dict[str, tuple[str, str]]:
     return out
 
 
+def _source(text: str, node: ast.stmt) -> str:
+    """A top-level part's text, its decorators with it."""
+    decorators = [ast.get_source_segment(text, d) or "" for d in getattr(node, "decorator_list", [])]
+    return "".join("@" + d + "\n" for d in decorators) + (ast.get_source_segment(text, node) or "")
+
+
+def _names(node: ast.stmt) -> list[str]:
+    """The top-level names a part defines: a def's or a class's, an assignment's targets."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [node.name]
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, (ast.AnnAssign, ast.AugAssign)) else []
+    return [n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)]
+
+
+def judging_parts(path: str, text: str) -> dict[str, str] | None:
+    """Item M-R21 (b): the judging parts of a listed file's text, each by its name (an unnamed statement by its text)
+    with its source; None where the text does not parse (the whole text then judges). Of the file's top-level parts (its
+    imports and its docstring apart), these judge: the file's roots (``JUDGING_ROOTS``), every pytest hook
+    (``pytest_*``), every autouse fixture, every statement that is not a definition or an assignment, in a file under
+    tests/ every part whose text names a skip, an expected failure, a timeout or a tolerance, and every top-level part a
+    judging part names, the file's stops apart (``JUDGING_STOPS``)."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    parts: list[tuple[list[str], str, ast.stmt]] = []
+    for index, node in enumerate(tree.body):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        if index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            continue  # the module's docstring
+        parts.append((_names(node), _source(text, node), node))
+    roots, stops = set(JUDGING_ROOTS.get(path, ())), set(JUDGING_STOPS.get(path, ()))
+    defined = {name for names, _, _ in parts for name in names}
+    judging = []
+    for names, source, node in parts:
+        named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign, ast.AugAssign))
+        autouse = any("autouse" in (ast.get_source_segment(text, d) or "") for d in getattr(node, "decorator_list", []))
+        judging.append(
+            not named
+            or autouse
+            or any(name in roots or name.startswith("pytest_") for name in names)
+            or (path.startswith("tests/") and bool(_JUDGING_WORDS.search(source)))
+        )
+    grew = True
+    while grew:  # every top-level part a judging part names, until none is added
+        named_by = {n.id for (_, _, node), on in zip(parts, judging) if on for n in ast.walk(node) if isinstance(n, ast.Name)}
+        wanted = (named_by & defined) - stops
+        grew = False
+        for k, (names, _source_text, _node) in enumerate(parts):
+            if not judging[k] and any(name in wanted for name in names):
+                judging[k] = grew = True
+    out: dict[str, str] = {}
+    for (names, source, _node), on in zip(parts, judging):
+        if on:
+            key = ",".join(names) or "@" + source
+            out[key] = out.get(key, "") + source
+    return out
+
+
+def judging_id(path: str, text: str) -> str | None:
+    """A digest of the file's judging parts; None where it has none (its every change is ordinary content)."""
+    parts = judging_parts(path, text)
+    if parts is None:
+        return "judging:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if not parts:
+        return None
+    body = "\0".join(f"{key}\n{source}" for key, source in sorted(parts.items()))
+    return "judging:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
 def checker_ids(repo: Path, rev: str) -> dict[str, str]:
-    """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables)."""
+    """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables, a digest of
+    the judging parts for a file of ``JUDGING_ROOTS``)."""
     files = listed(repo, rev)
     ids = {path: sha for path, (_mode, sha) in files.items() if is_checker(path)}
     if PYPROJECT in files:
         ids.update(table_ids(git_bytes(repo, "cat-file", "blob", files[PYPROJECT][1]).decode("utf-8", "replace")))
+    for path in JUDGING_ROOTS:
+        if path in files:
+            found = judging_id(path, git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace").replace("\r\n", "\n"))
+            if found:
+                ids[path + JUDGING] = found
     return ids
 
 
@@ -370,9 +491,14 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     return sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
 
 
+def file_of(path: str) -> str:
+    """The file a checker path names: pyproject.toml for its tables, the file for its judging parts."""
+    return PYPROJECT if path in TABLES else path[: -len(JUDGING)] if path.endswith(JUDGING) else path
+
+
 def real(paths) -> list[str]:
-    """The files the paths name (pyproject.toml once for its tables)."""
-    return sorted({PYPROJECT if p in TABLES else p for p in paths})
+    """The files the paths name (pyproject.toml once for its tables, a file once for its judging parts)."""
+    return sorted({file_of(p) for p in paths})
 
 
 def base_content(repo: Path, base: str, head: str, path: str) -> bytes | None:
@@ -409,7 +535,7 @@ def ids_in(repo: Path, tree: str) -> dict[str, str]:
 
 def first_change(repo: Path, base: str, path: str) -> datetime | None:
     """When the earliest commit after ``base`` that changed the file was made."""
-    out = git(repo, "log", "--reverse", "--format=%cI", f"{base}..HEAD", "--", PYPROJECT if path in TABLES else path)
+    out = git(repo, "log", "--reverse", "--format=%cI", f"{base}..HEAD", "--", file_of(path))
     return datetime.fromisoformat(out.splitlines()[0]) if out else None
 
 
