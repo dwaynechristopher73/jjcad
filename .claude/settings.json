@@ -31,7 +31,7 @@
           {
             "type": "command",
             "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
-            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
+            "args": ["-c", "import os, runpy, sys; p = sys.argv[1]; sys.argv = [p]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')", "${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
             "timeout": 30,
             "onFailure": "continue"
           }
@@ -44,7 +44,7 @@
           {
             "type": "command",
             "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
-            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
+            "args": ["-c", "import os, runpy, sys; p = sys.argv[1]; sys.argv = [p]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')", "${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
             "timeout": 30,
             "onFailure": "continue"
           }
@@ -57,7 +57,7 @@
           {
             "type": "command",
             "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
-            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
+            "args": ["-c", "import os, runpy, sys; p = sys.argv[1]; sys.argv = [p]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')", "${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"],
             "timeout": 30,
             "onFailure": "continue"
           }

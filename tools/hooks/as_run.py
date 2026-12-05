@@ -18,6 +18,9 @@ nothing (a SessionStart hook's output is added to the session's context, and a S
 keeps the agent from stopping), it answers exit 0 whatever happens, a fault of its own included, writes nothing but
 its record under the repository's ``.gate`` (found from this file's place, never from its input), and its settings
 entries carry no ``"onFailure": "block"``. A fault of its own is written as a line with its ``fault`` where it can be.
+The entries run it through a guarded loader (``python -c`` with this file's path as its argument) that does nothing
+where the file is missing: python on a missing script answers exit 2, which a SubagentStop hook would read as "keep
+the agent from stopping" (item-check round 1, row 4; base_judge's hold removes this file before the settings reload).
 
     python tools/hooks/as_run.py show [--since <ISO time>]   each agent's line beside the effort its transcript shows
 """
@@ -60,10 +63,12 @@ def write(repo: Path, line: dict) -> None:
 def hook(repo: Path = REPO) -> int:
     env_effort = os.environ.get("CLAUDE_EFFORT") or None
     try:
-        text = sys.stdin.read() if sys.stdin else ""
         try:
-            payload = json.loads(text or "{}")
-        except Exception as exc:  # not JSON, or nested past the reader's depth (a RecursionError, which is no ValueError)
+            # read as UTF-8 bytes, never in the console's code page: a piped stdin on Windows decodes in cp1252, where
+            # some characters of an agent's last message have no place, and the line would be lost (item-check row 3)
+            data = sys.stdin.buffer.read() if sys.stdin else b""
+            payload = json.loads(data.decode("utf-8", errors="replace") or "{}")
+        except Exception as exc:  # not JSON, nested past the reader's depth (a RecursionError, which is no ValueError), no stdin
             line = {
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "fault": f"the input is not JSON ({type(exc).__name__})",

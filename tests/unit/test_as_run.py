@@ -130,6 +130,41 @@ def test_a_subagent_stop_writes_its_agent_type_and_effort(tmp_path):
     assert "whole answer" not in json.dumps(line), "the record keeps nothing of the agent's text"
 
 
+def test_a_subagent_stop_with_non_ascii_text_is_recorded_whatever_the_console_code_page(tmp_path):
+    """item-check round 1, Mr. Hamilton's row 3: the input is read as UTF-8 bytes, so a last message holding characters
+    Windows' ANSI code page cannot decode (U+0141 is C5 81 in UTF-8; 0x81 has no cp1252 character) is still recorded."""
+    repo = planted(tmp_path)
+    payload = {"hook_event_name": "SubagentStop", "agent_type": "hamilton", "effort": {"level": "xhigh"}, "last_assistant_message": "Łódź ”← Ø"}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env["PYTHONIOENCODING"] = "cp1252"  # the code page a piped stdin gets on this PC without a UTF-8 setting
+    proc = subprocess.run(
+        [sys.executable, str(repo / "tools" / "hooks" / "as_run.py")],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+        timeout=60,
+        cwd=repo / "elsewhere",
+        env=env,
+    )
+    assert proc.returncode == 0 and proc.stdout == b"", proc
+    lines = record_of(repo)
+    assert [(line.get("agent_type"), line.get("effort")) for line in lines] == [("hamilton", "xhigh")], lines
+
+
+def test_the_settings_command_answers_exit_0_where_the_hook_file_is_missing(tmp_path):
+    """item-check round 1, Mr. Hamilton's row 4: python on a missing script exits 2, which a SubagentStop hook reads as
+    "keep the agent from stopping"; the settings' own command, run where tools/hooks/as_run.py is gone (base_judge's
+    hold removes it before the watcher reloads the settings), answers exit 0 with nothing printed."""
+    hooks = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]
+    (hook,) = [h for entry in hooks["SubagentStop"] for h in entry["hooks"] if "as_run.py" in json.dumps(h)]
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    args = [str(a).replace("${CLAUDE_PROJECT_DIR}", repo.as_posix()) for a in hook["args"]]
+    proc = subprocess.run([sys.executable, *args], input=b'{"hook_event_name": "SubagentStop"}', capture_output=True, timeout=60, cwd=repo)
+    assert proc.returncode == 0, f"the settings' command answered exit {proc.returncode} with the hook file missing: {proc.stderr!r}"
+    assert proc.stdout == b"" and proc.stderr == b"", proc
+    assert not (repo / ".gate").exists()
+
+
 @pytest.mark.parametrize(
     "payload, wanted",
     [
@@ -164,7 +199,9 @@ def test_the_settings_file_runs_the_hook_for_three_events_and_never_blocks():
         entry, hook = found[0]
         assert entry.get("matcher", "") in ("", "*"), f"the {event} entry's matcher {entry.get('matcher')!r} leaves some out"
         assert hook["type"] == "command" and hook["command"] == "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe", "exec form on the project's own python"
-        assert hook["args"] == ["${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"]
+        # a guarded loader with the hook's path as its argument: a missing file answers exit 0, never python's exit 2
+        assert hook["args"][0] == "-c" and "os.path.isfile(p)" in hook["args"][1], hook["args"]
+        assert hook["args"][2:] == ["${CLAUDE_PROJECT_DIR}/tools/hooks/as_run.py"], hook["args"]
         assert hook.get("onFailure") != "block", f"the {event} hook is set to block (H7: never)"
 
 
