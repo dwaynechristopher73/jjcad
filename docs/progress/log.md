@@ -2125,3 +2125,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-05 09:20 gate quick: passed, 13 passed in 14.78 s, 0.3 min (run 20261205-092019973026-27252)
 - 2026-12-05 10:25 shown M-R19: in session PP55: The showing (decisions 558 (b), 559 (g)): get_session read claude-opus-5-5 at medium after Dwayne typed /effort medium; one hamilton and one verifier started through the Agent tool with no effort parameter; as_run.py show --since 2026-12-05T15:00:00 read hamilton a70872d7: recorded xhigh, transcript xhigh (matches), CLAUDE_EFFORT xhigh; verifier a41f3d1b: recorded xhigh, transcript xhigh (matches), CLAUDE_EFFORT xhigh; the session's own line medium; Dwayne typed /effort xhigh and get_session read xhigh. The first live SessionStart line: 2026-12-05T14:19:09+00:00, source startup, no model in the input, effort and env_effort null. The window under the pin: get_usage contextWindow 1,000,000 at setup.
 - 2026-12-05 10:26 start M-R21: started in session PP55
+- 2026-12-05 10:27 gate quick: passed, 13 passed in 14.4 s, 0.3 min (run 20261205-102704275638-22868)
+- 2026-12-05 10:35 gate quick: passed, 258 passed in 224.53 s, 6.4 min (2.2 min of it the idle-input wait) (run 20261205-103516382474-23600)
+- 2026-12-05 10:48 gate quick: passed, 277 passed in 235.23 s, 4.4 min (run 20261205-104816412175-29968)
+- 2026-12-05 10:59 gate quick: passed, 285 passed in 250.12 s, 4.7 min (run 20261205-105942975749-40276)
+- 2026-12-05 11:10 gate quick: passed, 537 passed in 309.26 s, 5.6 min (run 20261205-111014876603-39852)
+- 2026-12-05 11:11 method M49 (session PP55, 5087f3e): Before: an item that changed a file only quick reads beside a whole-suite change could not pass by the base judge (its base quick ran the full level and wrote n
