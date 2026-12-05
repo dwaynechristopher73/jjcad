@@ -37,3 +37,33 @@ pilot-1b: 2 caught, 0 missed of 2; tokens in 1,546,899, out 20,113.
 `python tools/checker_eval.py project --run pilot-1`: one run of the set, 23 cases by both lenses at the pilot's mean per case (the reviewer 4,955,824 tokens in, Mr. Hamilton 3,787,313), is **201,092,159 tokens in** and about 18,354 agent-seconds; a comparison's side, two runs, 402,184,317. The weekly allowance (`get_usage`, "Weekly · all models") read 10 percent before the pilot and 11 percent after it, a reading in whole points: the pilot cost between 0 and 2 points, so one run of the set (23/3 of the pilot) projects to between 0 and 15.3 points, 7.7 at the read value of 1 point, with the pilot's own point beside it. Each agent's answer also comes back into the session's context (the pilot's six about 25,000 tokens), so a run of 46 agents adds about 190,000 tokens to a session at 51 percent.
 
 **The full baseline was not run in session PP53** (the SPEC's condition: under 10 points of the weekly allowance for all of the session's eval runs together, and the context under decision 324's line): the projection does not establish under 10 points at the allowance's whole-point resolution, its input tokens are twice the SPEC's 100 million fallback, and the answers would take the session past decision 317's 70 percent before its hand-off. The planner chat places the full run (S276). A workflow that runs the agents and returns only the table would keep their answers out of the session's context; the Workflow tool needs Dwayne's opt-in for it (his opt-in names `item-check` and `fault-hunt`).
+
+## M-R19's comparison (session PP54, 2026-12-05; decision 557)
+
+Mr. Hamilton's lens alone on the fourteen cases decision 557 (a) names, each started through the Agent tool on its `prepare` brief with the tool's per-call effort: twice at medium on the base agent file (digest `221c1f7a5592`), twice at xhigh after `hamilton.md` and `verifier.md` set `effort: xhigh` (digest `feec0a1b411d`, `04c89f4`). Every line's transcript reads `claude-opus-5-5` at the effort the run names (`score` records it). The runs went through the Agent tool in parts, not a workflow (S278).
+
+| Case | before-1 (medium) | before-2 (medium) | after-1 (xhigh) | after-2 (xhigh) | Tokens in, before (both) | Tokens in, after (both) |
+|---|---|---|---|---|---|---|
+| ed-f23-9 | missed | missed | caught | caught | 752,202 | 6,016,461 |
+| ed-m-m-10 | missed | missed | caught | caught | 1,064,453 | 6,821,359 |
+| ed-e5a-14 | caught | caught | caught | caught | 753,300 | 7,152,340 |
+| ed-n30-2 | missed | missed | missed | caught | 1,874,964 | 16,991,942 |
+| ed-e5b-15 | missed | missed | missed | missed | 3,741,597 | 21,929,261 |
+| ed-n30-3 | missed | missed | caught | caught | 2,116,471 | 19,643,589 |
+| stub-fb87a44 | caught | caught | caught | caught | 521,663 | 2,661,419 |
+| ed-f17-7 | missed | missed | missed | missed | 2,593,054 | 15,432,872 |
+| ed-e5b-16 | caught | caught | caught | caught | 1,206,200 | 11,147,581 |
+| hf-pp47 | missed | missed | missed | caught | 2,141,825 | 21,649,934 |
+| hf-pp38 | caught | missed | caught | caught | 2,392,431 | 19,090,710 |
+| hf-pp40 | missed | missed | missed | missed | 2,565,564 | 15,482,572 |
+| hf-pp49 | caught | caught | caught | caught | 2,774,004 | 11,717,937 |
+| hf-pp41 | missed | missed | missed | missed | 4,378,997 | 32,246,840 |
+| **all 14** | 5 caught | 4 caught | 8 caught | 10 caught | 28,876,725 | 207,984,817 |
+
+`python tools/checker_eval.py compare --before m-r19-before-1 m-r19-before-2 --after m-r19-after-1 m-r19-after-2`: **taken**; lost none; gained `ed-f23-9`, `ed-m-m-10`, `ed-n30-3` (missed twice at medium, caught twice at xhigh); unstable `ed-n30-2`, `hf-pp38`, `hf-pp47`; not judged none. `ed-e5a-14`, `ed-e5b-16`, `hf-pp49` and the stub were caught in all four runs; `ed-f17-7`, `ed-e5b-15`, `hf-pp40` and `hf-pp41` were missed in all four.
+
+Tokens in: before-1 16,675,690, before-2 12,201,035, after-1 101,291,078, after-2 106,693,739; 236,861,542 in all, under decision 557 (c)'s 260 million. The xhigh runs cost 7.2 to 7.6 million a case against the pilot's 3.1 million (S281). The weekly allowance ("Weekly · all models") read 16 percent before the first run and 21 percent after the last: 5 points of 557 (c)'s 16. The agents' answers came back into the session's context: it read 31 percent before the first run and 69 percent after the last.
+
+The verifier's line is not measured by the set (decision 557 (a)): the set reaches a verifier only through item-check itself, which M-R19 does not run for the set. Its line is taken on the showing's record.
+
+The as-run hook's record beside the transcripts (`python tools/hooks/as_run.py show`): 56 of 56 `hamilton` lines recorded the effort their transcript shows (28 medium, 28 xhigh).

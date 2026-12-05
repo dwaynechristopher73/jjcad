@@ -2108,3 +2108,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 18:25 gate full: passed, 4976 passed in 2041.58 s, 34.3 min (run 20261204-182531844562-38144)
 - 2026-12-05 04:10 gate quick: passed, 13 passed in 14.59 s, 0.4 min (run 20261205-041033225541-37148)
 - 2026-12-05 04:12 start M-R19: started in session PP54
+- 2026-12-05 04:12 gate quick: passed, 13 passed in 14.27 s, 0.3 min (run 20261205-041255286641-38672)
+- 2026-12-05 04:23 gate quick: passed, 516 passed in 262.64 s, 4.9 min (run 20261205-042305874792-25792)
+- 2026-12-05 04:30 gate quick: passed, 516 passed in 260.58 s, 4.8 min (run 20261205-043018464635-39072)
+- 2026-12-05 04:37 gate quick: passed, 517 passed in 258.82 s, 4.8 min (run 20261205-043720989734-39836)
+- 2026-12-05 04:52 gate quick: passed, 551 passed in 261.09 s, 4.8 min (run 20261205-045242402475-33296)
+- 2026-12-05 05:26 method M47 (session PP54, 04c89f4): Before: hamilton and the verifiers ran at the session's effort, so a session below xhigh (route F's Fable at medium) lowered the checks, and nothing recorded th
