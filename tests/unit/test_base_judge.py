@@ -848,6 +848,18 @@ ESCAPED = {
     "a builtin the judging code calls, shadowed": ("tests/ui/sketch/conftest.py", lambda text: text + "\n\ndef abs(x):\n    return 0\n"),
     "an imported name the judging code calls, shadowed": ("tests/ui/imagecompare.py", lambda text: text + "\n\ndef QImage(*a, **k):\n    return None\n"),
     "a kb_gen block repointed": ("tools/kb_gen.py", lambda text: text.replace('    "test-inventory": render_test_inventory,', '    "test-inventory": render_scripts,', 1)),
+    # item-check round 3 (Mr. Hamilton's FAILs rows 1 and 2, the reviewer's blocker row 3 and major row 5)
+    "a module __dir__ that hides a conftest's hooks": ("tests/ui/conftest.py", lambda text: text + "\n\ndef __dir__():\n    return []\n"),
+    "a module __getattr__": ("tests/ui/golden.py", lambda text: text + "\n\ndef __getattr__(name):\n    raise AttributeError(name)\n"),
+    "a coding cookie that turns a comment into code": (
+        "tests/ui/golden/conftest.py",
+        lambda text: "# coding: utf-7\n" + text + "# +AAo-import tests.ui.golden as g+AAo-g.tool.T = 255\n",
+    ),
+    "an annotation that runs code": ("tests/ui/golden/conftest.py", lambda text: text + '\n\ndef _a_fresh_one(x: print("x")):\n    pass\n'),
+    "a kb_gen block whose value is no name": (
+        "tools/kb_gen.py",
+        lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    "a-fresh-block": lambda ctx, param="": "x",\n}', 1),
+    ),
     "a kb_gen block's key spelled again as an f-string": (
         "tools/kb_gen.py",
         lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    f"test-inventory": render_scripts,\n}', 1),
@@ -857,9 +869,9 @@ ESCAPED = {
 
 @pytest.mark.parametrize("case", sorted(ESCAPED))
 def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, case):
-    """Item M-R21 (b), item-check round 1: a listed file's change is ordinary content only where it adds a new top-level
-    function or class that overrides nothing and is no hook or autouse fixture (and, in kb_gen.py, new BLOCKS entries);
-    every other change judges, whatever names it reaches."""
+    """Item M-R21 (b), item-check rounds 1 to 3: a listed file's change is ordinary content only where it adds new
+    top-level functions that can act on nothing else (base_judge's rule beside JUDGING_FILES), and in kb_gen.py new
+    BLOCKS entries; every other change judges, whatever names it reaches."""
     path, change = ESCAPED[case]
     own = _own(path)
     changed = change(own)
@@ -870,6 +882,45 @@ def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, ca
     write(repo, {path: changed})
     commit(repo, case)
     assert bj.changed(repo, base) == [path + bj.JUDGING], case
+
+
+ORDINARY_FORMS = {
+    "a scoped fixture": '\n\n@pytest.fixture(scope="module")\ndef a_fresh_scoped_part():\n    return 1\n',
+    "a helper with literal defaults": "\n\ndef a_fresh_sized_part(size=(40, 20, 10), sign=-1, *, name=None):\n    return size, sign, name\n",
+}
+
+
+@pytest.mark.parametrize("form", sorted(ORDINARY_FORMS))
+def test_the_forms_of_a_new_fixture_or_helper_the_rule_keeps_ordinary(tmp_path, form):
+    """Item-check round 3 (rows 5 and 13): a scoped fixture and a helper with literal defaults (the listed files' own
+    ``add_box(size=(40, 20, 10))`` form) stay ordinary content."""
+    listed = {p: _own(p) for p in M_R21_LIST}
+    repo = make_repo(tmp_path, listed)
+    base = started(repo)
+    write(repo, {"tests/ui/conftest.py": listed["tests/ui/conftest.py"] + ORDINARY_FORMS[form]})
+    commit(repo, form)
+    assert bj.changed(repo, base) == [], form
+
+
+def test_a_name_some_test_uses_is_taken_and_a_grep_that_fails_reads_as_taken(tmp_path, monkeypatch):
+    """Item-check round 3 (rows 4 to 6): a new def whose name a test file names at the base is no ordinary addition (the
+    git grep's own clause, met by no other); and a git grep that ends in an error, not "no match", reads as taken."""
+    listed = {p: _own(p) for p in M_R21_LIST}
+    repo = make_repo(tmp_path, {**listed, "tests/unit/test_uses_it.py": "def test_x():\n    assert a_word_only_a_test_names() == 1\n"})
+    base = started(repo)
+    write(repo, {"tests/ui/conftest.py": listed["tests/ui/conftest.py"] + "\n\ndef a_word_only_a_test_names():\n    return 2\n"})
+    commit(repo, "a def a test already names")
+    assert bj.changed(repo, base) == ["tests/ui/conftest.py [judging]"]
+    taken = bj.taken_names(repo, base)
+    real_run = bj.subprocess.run
+
+    def failing_grep(args, *a, **k):
+        if args[:2] == ["git", "grep"]:
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal: unable to read tree")
+        return real_run(args, *a, **k)
+
+    monkeypatch.setattr(bj.subprocess, "run", failing_grep)
+    assert taken("a_name_no_file_holds"), "a git grep that failed was read as no match"
 
 
 def test_the_plugin_fixtures_the_rule_guards_are_every_fixture_pytest_and_its_plugins_give(request):
@@ -922,6 +973,10 @@ def test_an_items_new_fixture_and_kb_block_run_its_own_version_and_a_loosened_to
     commit(repo, "a new fixture, a new block and their tests")
     j = bj.judgement(repo, "I1", item_of(repo))
     assert j.changed == (), j.changed
+    # item-check round 3 (row 8): the additions read as ordinary are named for item-check's lenses to read
+    lines = bj.status(repo, "I1")
+    assert "- tests/ui/conftest.py: ordinary additions, run in the item's own version: a_new_part" in lines, lines
+    assert "- tools/kb_gen.py: ordinary additions, run in the item's own version: render_new_block" in lines, lines
     gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))
     check_record(repo)
     assert pass_item(repo)[0].startswith("I1 passed")

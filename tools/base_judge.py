@@ -46,10 +46,10 @@ file in the working tree is held: written back to its base version for the run a
 - the test-side files a gate reads from the working tree (``tests/ui/conftest.py``, ``tests/ui/sketch/conftest.py``,
   ``tests/ui/golden/conftest.py``, ``tests/unit/sketch/conftest.py``, ``tests/ui/golden.py``,
   ``tests/ui/imagecompare.py``) and ``tools/kb_gen.py`` (item M-R21 (b), ``JUDGING_FILES``), each as one path,
-  ``<file> [judging]``: a change that only adds new top-level functions or classes overriding nothing, no hook and no
-  autouse fixture among them (and in kb_gen.py new ``BLOCKS`` entries), is ordinary content and runs the item's own
-  version; any other change judges and is held, the whole file at the base, since pytest and the gate read the file by
-  path (``judging_change``; item-check round 1, rows 1 to 4);
+  ``<file> [judging]``: a change that only adds new top-level functions that can act on nothing else (the rule beside
+  ``JUDGING_FILES``), and in kb_gen.py new ``BLOCKS`` entries, is ordinary content and runs the item's own version; any
+  other change judges and is held, the whole file at the base, since pytest and the gate read the file by path
+  (``judging_change``; item-check rounds 1 to 3; ``status`` names the ordinary additions for item-check's lenses);
 - ``items.py pass``, ``item_check.py resolve``, the mutation step (``mutate_lines.py`` with ``line_hits.py``,
   ``nightly.py``), the commit guard's ``--range`` report, ``verify_report.py`` and ``fault_hunt.py``: from the copy.
   ``items.py pass`` refuses, before it reads any record and by its own code (``items.pass_modules_refusal``, so a
@@ -166,12 +166,13 @@ TABLES = {
 # an auto-answer, the NEW-VIEW skip, the golden fixture and its check, kb_gen's --check comparison and --refs reading.
 # Each file is one checker path, "<file> [judging]"; a change to it is ordinary content, which runs the item's version so
 # its own new tests can pass, only where it adds new top-level functions (a new fixture, a golden helper, a renderer)
-# that can act on nothing else: a name that appears nowhere under tests/ or in kb_gen.py at the base and is no builtin or
-# plugin fixture, no decorator but a plain @pytest.fixture or @pytest.fixture(scope=<text>), constant defaults, simple
-# annotations; and in kb_gen.py new BLOCKS entries, a new text key to a name, every old entry kept (a new generated
-# block). Every other change judges (an edited part, an import, a class, a top-level statement or assignment, a removal;
-# item-check rounds 1 and 2), and the gate holds the whole file at the base, since pytest and the gate read these files
-# by path.
+# that can act on nothing else: a name that appears nowhere under tests/ or in kb_gen.py at the base (a failed search
+# reads as taken), no builtin, no plugin fixture and no __dunder__ name (a module's __dir__ or __getattr__), no
+# decorator but a plain @pytest.fixture or @pytest.fixture(scope=<text>), literal defaults, simple annotations; and in
+# kb_gen.py new BLOCKS entries, a new text key to a name, every old entry kept (a new generated block). Every other
+# change judges (an edited part, an import, a class, a top-level statement or assignment, a removal, a coding
+# declaration, the file being read as its bytes as import reads them; item-check rounds 1 to 3), and the gate holds the
+# whole file at the base, since pytest and the gate read these files by path.
 # tests/conftest.py stays on the list whole (S284).
 JUDGING = " [judging]"
 JUDGING_FILES = (
@@ -427,8 +428,9 @@ def _names(node: ast.stmt) -> list[str]:
     return [n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)]
 
 
-def _body(text: str) -> list[ast.stmt] | None:
-    """A file's top-level statements, its docstring apart; None where it does not parse."""
+def _body(text: str | bytes) -> list[ast.stmt] | None:
+    """A file's top-level statements, its docstring apart; None where it does not parse. Given the file's bytes, it is
+    read as import and pytest's rewriter read it, its coding declaration honoured (item-check round 3, row 2)."""
     try:
         body = ast.parse(text).body
     except SyntaxError:
@@ -457,6 +459,16 @@ def _simple(expr: ast.expr | None) -> bool:
     return expr is None or all(isinstance(n, _SIMPLE) for n in ast.walk(expr))
 
 
+def _literal(expr: ast.expr) -> bool:
+    """A default that runs nothing when the def is made: a literal, as ``ast.literal_eval`` reads one (a constant, a tuple,
+    list, set or dict of them, a sign; item-check round 3, row 13)."""
+    try:
+        ast.literal_eval(expr)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        return False
+    return True
+
+
 def _plain_fixture(decorator: ast.expr) -> bool:
     """``@pytest.fixture`` or ``@pytest.fixture(scope=<text>)``: no autouse, no name=, no params, nothing run."""
     target = decorator.func if isinstance(decorator, ast.Call) else decorator
@@ -478,10 +490,12 @@ def _ordinary_addition(node: ast.stmt, base_names: set[str], taken) -> bool:
         return False
     if node.name in base_names or node.name.startswith("pytest_") or taken(node.name):
         return False
+    if node.name.startswith("__") and node.name.endswith("__"):
+        return False  # a name Python's own protocols call: a module's __dir__ or __getattr__ (item-check round 3, rows 1 and 3)
     if not all(_plain_fixture(d) for d in node.decorator_list):
         return False
     defaults = [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
-    if not all(isinstance(d, ast.Constant) for d in defaults):
+    if not all(_literal(d) for d in defaults):
         return False
     arguments = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, *filter(None, [node.args.vararg, node.args.kwarg])]
     return _simple(node.returns) and all(_simple(a.annotation) for a in arguments)
@@ -512,7 +526,7 @@ def _dump(path: str, node: ast.stmt, base: list[ast.stmt]) -> str:
     return ast.dump(node)
 
 
-def judging_change(path: str, base_text: str, text: str, taken) -> bool:
+def judging_change(path: str, base_text: str | bytes, text: str | bytes, taken) -> bool:
     """Whether a listed file's change (base to rev) judges (item M-R21 (b)): it does unless, once its ordinary additions
     are set apart, every other top-level part reads as at the base, in order (formatting and comments apart). ``taken``
     says whether a name is in use at the base beyond this file (``taken_names``)."""
@@ -522,6 +536,25 @@ def judging_change(path: str, base_text: str, text: str, taken) -> bool:
     base_names = {name for node in base for name in _bound(node)}
     kept = [node for node in head if not _ordinary_addition(node, base_names, taken)]
     return [_dump(path, node, base) for node in kept] != [ast.dump(node) for node in base]
+
+
+def ordinary_additions(repo: Path, base: str, rev: str = "HEAD") -> dict[str, list[str]]:
+    """Each listed file whose change reads as ordinary content, with the new definitions that make it up, for the report
+    and item-check's lenses to read (item-check round 3, row 8)."""
+    before, after = listed(repo, base), listed(repo, rev)
+    taken = None
+    out: dict[str, list[str]] = {}
+    for path in JUDGING_FILES:
+        if path not in before or path not in after or before[path][1] == after[path][1]:
+            continue
+        old, new = (git_bytes(repo, "cat-file", "blob", files[path][1]) for files in (before, after))
+        taken = taken or taken_names(repo, base)
+        base_body, head_body = _body(old), _body(new)
+        if base_body is None or head_body is None or judging_change(path, old, new, taken):
+            continue
+        base_names = {name for node in base_body for name in _bound(node)}
+        out[path] = [n.name for n in head_body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and _ordinary_addition(n, base_names, taken)]
+    return out
 
 
 def taken_names(repo: Path, base: str):
@@ -543,7 +576,7 @@ def taken_names(repo: Path, base: str):
             return True
         if name not in seen:
             proc = subprocess.run(["git", "grep", "-q", "-w", "-F", "-e", name, base, "--", "tests", "tools/kb_gen.py"], cwd=repo, capture_output=True)
-            seen[name] = proc.returncode == 0
+            seen[name] = proc.returncode != 1  # 1 is "no match"; an error reads as taken (item-check round 3, row 4)
         return seen[name]
 
     return taken
@@ -570,8 +603,8 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
         return paths
     taken = taken_names(repo, base)
 
-    def text(sha: str) -> str:
-        return git_bytes(repo, "cat-file", "blob", sha).decode("utf-8", "replace").replace("\r\n", "\n")
+    def text(sha: str) -> bytes:
+        return git_bytes(repo, "cat-file", "blob", sha)  # the bytes, as import reads them
 
     return [p for p in paths if p not in both or judging_change(file_of(p), text(before[p]), text(after[p]), taken)]
 
@@ -1371,6 +1404,8 @@ def status(repo: Path, item_id: str) -> list[str]:
         if path in ("tools/verify_report.py", "tools/fault_hunt.py"):
             how.append("run from the copy when used")
         lines.append(f"- {path}: {'; '.join(how) or 'read by no judge of the pass'}")
+    for path, names in ordinary_additions(repo, j.base).items():
+        lines.append(f"- {path}: ordinary additions, run in the item's own version: {', '.join(names) or 'none (formatting or comments)'}")
     if any(gate_holds(p) for p in j.changed):
         lines.append(f"the gate's judged tree: {j.gate_tree[:12]}")
     return lines
