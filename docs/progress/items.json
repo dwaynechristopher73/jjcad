@@ -5357,8 +5357,14 @@
    "chunk": "phase-2-5",
    "title": "Model and effort as run; the window pinned",
    "spec": "docs/specs/phase-2-5.md#m-r19",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP54"
+   ],
+   "started": "2026-12-05",
+   "base": "0f019990dcd4278d8b2e7f350e865cd063680f21",
+   "blocked_by": null
   },
   {
    "id": "E15",

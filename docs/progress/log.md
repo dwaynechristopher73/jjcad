@@ -2105,3 +2105,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-04 17:47 gate full: passed, 4976 passed in 2044.19 s, 34.4 min (run 20261204-174718771779-34220)
 - 2026-12-04 17:47 pass M-R18: d640ab9, ecb498a, d40b711; full 4976 passed in 2044.19 s at d40b711; reviewer: item-check round 1 (wf_9675fbb8-949): the reviewer FLAG, majors 1 to 3 fixed in d40b711; Mr. Hamilton FLAG, rows 4 to 8 fixed in d40b711; notes 10, 11, 12, 15, 16 and 17 taken in d40b711, 9 and 13 answered (S277); no blocker, so one round; the pilot (5 of 6, 26.2M tokens in) and pilot-1b (2 of 2) in docs/testing/checker-eval.md; the full baseline for the planner chat (S276 (4))
 - 2026-12-04 17:47 method M46 (session PP53, d640ab9): Before: nothing showed whether a change to a checker (the reviewer's or Mr. Hamilton's agent file, what item-check tells or runs, the lenses' effort or model) s
+- 2026-12-04 18:25 gate full: passed, 4976 passed in 2041.58 s, 34.3 min (run 20261204-182531844562-38144)
+- 2026-12-05 04:10 gate quick: passed, 13 passed in 14.59 s, 0.4 min (run 20261205-041033225541-37148)
+- 2026-12-05 04:12 start M-R19: started in session PP54

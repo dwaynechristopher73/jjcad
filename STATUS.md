@@ -881,7 +881,7 @@ Build session PP53 (`get_session` on `self` read `claude-opus-5-5` at effort xhi
 | M-R18: the set and its runner; M-R17's pass files; M45 | `d640ab9` | quick: 130 passed in 102.12 s | 1233 (47418332927), attempt 1, green, 4094 passed in 1352.91 s, ui skipped |
 | M-R18: the pilot, the hand-back, S276 | `ecb498a` | quick: 130 passed in 101.99 s; full: 4975 passed in 2038.15 s | 1234 (47421335312), attempt 1, green, 4094 passed in 1294.42 s, ui skipped |
 | M-R18: item-check round 1's fixes (S277); the pass | `d40b711` | quick: 62 passed in 48.29 s; full: 4976 passed in 2059.4 s, the pointer moved (an input at about 17:07); again: 4976 passed in 2044.19 s, the pointer unmoved | 1235 (47430494624), attempt 1, green, 4095 passed in 1062.65 s, ui skipped |
-| Hand-off, closing commit | the closing commit | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| Hand-off, closing commit | `0f01999` | full on its tree before the commit (`.gate/records`, tree `db0dd16`): 4976 passed in 2041.58 s; quick on the closing tree: 13 passed in 14.59 s (session PP54's setup) | 1236 (47446658862), attempt 1, green, 4958 passed (headless 4095 in 1131.06 s, ui 863: shard 1 286 in 900.6 s, shard 2 289 in 868.42 s, shard 3 288 in 612.12 s), read by session PP54 with `python tools/run_count.py 47446658862` |
 
 ## Next step
 
