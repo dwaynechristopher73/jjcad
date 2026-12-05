@@ -960,6 +960,124 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** M-R18.
 
+### M-R21. The judging fixes before the gate changes (route B)
+
+**ITEM M-R21:** The base judge passes a whole-suite change that touches a quick-only file; the test-side files read from the working tree join M-R15's list; `time_limit.py` stops crashing its child; `verify_report.py` tells a reshaped hook command from a removal.
+
+**Behaviour.** (a) S266 (9): where the base's own quick reads `whole_suite`, the base-judged full gate of the same tree stands for that quick, with the checks only quick runs run from the base copy inside that record and named in it: the static checks (`tools/static_checks.py` with `tools/static_baseline.json` and pyproject's ruff, import-linter and pyright tables as they stood at the base), `kb_gen --check` and `--refs`, and the 1024 x 728 rerun of changed UI test files; every other refusal in words stays. (b) `tests/ui/conftest.py`, `tests/ui/sketch/conftest.py`, `tests/ui/golden/conftest.py`, `tests/unit/sketch/conftest.py`, `tests/ui/golden.py`, `tests/ui/imagecompare.py` and `tools/kb_gen.py` join M-R15's list for their judging parts: a tolerance, a skip, a timeout, an auto-answer, the NEW-VIEW skip, `kb_gen`'s `--check` comparison and `--refs` reading. A change to a judging part is judged at the base (in M-R20's way where the file is loaded by name, held where it is read by path); an item's ordinary content in them (a new fixture, a golden helper, a new generated block) runs the item's version, so its own new tests can pass. How the two are told apart is the builder's design with an S-entry (for example a judging-part list per file held by a test, the hold applied only when the diff touches one). A file that cannot be split stays off the list: an item's diff of it is named in its report for item-check's lenses as a checker change, and the S-entry says so. `tests/conftest.py` is read the same way, or the S-entry says why not; `tools/desktop_lock.py` stays off (S270 (4)). (c) The stack sampler's crash of its child (exit 3221225477; S245 (7), S272 (3)): root cause first, then a fix commit of its own naming it; `gate_reach.py 30` runs under the limit to its end. (d) `verify_report.py`: a settings hook entry whose command still runs the same script by its path through a loader is not "removed" only where the hook can refuse nothing in either version (`onFailure` `continue` before and after); a hook whose `onFailure` is `block`, put behind a loader that exits 0 when its script is missing, fails as weakened; a removed entry, a changed script path or a hook whose refusal is gone still fails, and the `Invariants: decision N` rule is unchanged. (e) `base_judge.py`'s note says which settings a session reads at its start and which while it runs, quoting Anthropic as decision 556 (b) does. How (a) and (b) are built is the builder's design, with an S-entry: no extra git worktree (invariant 6), no hook's refusal weakened (invariant 10).
+
+**Source.** Decisions 554 (f), 555 (b) and (c), 558 (a) and (e), 559 (a); S266 (9), S270 (4) and (5), S271 row 6, S272 (3); `hamilton-log-2026-12-04.md` section 2, N4. Not a Fusion behaviour.
+
+**Tests.**
+- A scratch item that changes `tools/static_baseline.json` and `pyproject.toml` passes on a base-judged full record holding the base's static checks, `kb_gen` checks and rerun, and is refused on one without the static checks. Seen failing with the stand-in stubbed out.
+- Each added path is held by the check: the list test, seen failing with one path left out.
+- A scratch item that adds a fixture to `tests/ui/conftest.py` and a block to `kb_gen.py`, each used by its own new test, passes the base judge; one that loosens `imagecompare.py`'s tolerance is refused. Seen failing with the split stubbed out.
+- `time_limit.py` runs a child of the replay's kind to its end with the sampler on: seen failing before the fix. Where the crash cannot be brought on in ten tries, a test of the root cause's mechanism, seen failing before the fix, stands for it, and the tries are in the report.
+- `verify_report.py` passes `f229fcd`'s reshaped command and fails a removed entry, a changed script path and `push_gate.py`'s entry put behind the same loader. Seen failing with the reshaped case stubbed to "removed".
+
+**Hands-on.** None.
+
+**Depends on.** M-R19.
+
+### M-R22. The timing marker (route B)
+
+**ITEM M-R22:** Every test that judges a wall-clock time carries a `timing` marker, and a test over the tree refuses one that reads a clock against a limit without it; the reading of the files that read a clock is kept in `docs/testing/`.
+
+**Behaviour.** The reading covers every test file that reads `time.perf_counter`, `time.monotonic` or `time.time` (44 test files name `perf_counter` at `d28923c` and at `82f39bb`, and 53 name one of the three clocks at `82f39bb`, by `git grep -lw`; H2 and Franklin A gave 47), each test named as judging a time or not, with the reason. The marker is registered in the pytest settings. No existing test's assertion, limit or selection changes; the full gate's count on the final tree is its base's plus the tests this item adds, each named. The marker is what M-R25 runs serially after the rest.
+
+**Source.** Decisions 549 (b), 559 (b); `hamilton-log-2026-12-02.md` section 2, H2 ("The timing marker (a reading of the 47 `perf_counter` files) is its own item first") and H10 (5). Not a Fusion behaviour.
+
+**Tests.**
+- The tree test refuses a scratch test that compares a `perf_counter` reading to a limit without the marker, and passes it with the marker. Seen failing with the check stubbed out.
+- The full gate's count on the item's final tree equals its base's plus the item's added tests, named, read from `runs.jsonl`; every node id of the base's run is in the final run's.
+
+**Hands-on.** None.
+
+**Depends on.** M-R21.
+
+### M-R23. The reach cut repaired (route B)
+
+**ITEM M-R23:** Quick's reach cut follows module-level names function by function, renews the record only from a whole committed run, and credits worker processes to the test file that sent them, with a replay proof that drops no test file that ran the changed code.
+
+**Behaviour.** Mr. Hamilton's H4 fix text word for word: "P4 starts with quick's cut line written into `runs.jsonl`. Each part goes in with a test seen failing first, and with a replay proof (`python tools/gate_reach.py 30` on the PC, before and after) that keeps every test file the old cut keeps, unless the record proves the file never ran the changed code. Five planted regressions, one per path, are caught, as M1's check was. These stay fail-closed: a name read in a default argument, a decorator, a class body or another module's module-level statement, or read by string. The renewal takes the union of a file's new and old functions, unless the quick gate ran that whole file at the full seed count. It is adopted only when a commit's tree equals the tree the quick gate tested, and is discarded otherwise. Worker recording credits each function to the test file that sent the job, proved with one worker reused across two test files." (M1 there is chunk 6b's, `docs/status/phase-2-chunk-6b-decisions.md`: five planted regressions caught by the real gate.) The cut line in `runs.jsonl` is in place (M-R16 (a)). The replay's rows where the cut keeps more test files than the import map (decision 555 (b)) are read first and explained in the S-entry. Revision 2's rule stands: any part that cannot show "no test that ran the changed code is dropped" is left out, and the report says which. Its detector of a defect let past (H10): the record comparison and the replay, run again at the two build items after it.
+
+**Source.** Decisions 549, 559 (c); `method-plan-2026-12-02.md` P4 and revision 2; `hamilton-log-2026-12-02.md` section 2, H4 and H10; `docs/testing/method-baselines.md` (a) and (c). Not a Fusion behaviour.
+
+**Tests.**
+- One test per path of H4's five (a name followed function by function; each fail-closed kind; the union renewal; the tree-equality rule; the reused worker), each seen failing with its part stubbed out.
+- The replay before and after, both under `tools/time_limit.py`, in the report: every test file the old cut kept is kept, or the record's proof that it never ran the changed code is named.
+
+**Hands-on.** None.
+
+**Depends on.** M-R22.
+
+### M-R24. The item gated, each commit a bounded tier (route B)
+
+**ITEM M-R24:** A commit's pass record comes from a bounded tier (static checks, reached headless tests, the smoke set, every changed test file with UI ones rerun at 1024 x 728, every test that failed earlier in the item); the reached UI tests run in the item's full gate.
+
+**Behaviour.** Mr. Hamilton's H1 fix text word for word, decided by Dwayne (decision 549 (a)): "Each commit's pass record comes from: the static checks and `kb_gen --check`; the headless tests the change reaches; the smoke set; every changed test file, with a changed UI test file run again at 1024 x 728 as today; and every reached test that failed earlier in the item. The reached UI tests run in the item's full gate, unchanged. This finds a reached UI fault at the item's end, not at its commit. It is an exception to decision 328 (X1's question). While P1 holds, setup runs the full gate whenever HEAD is not a hand-off commit with a full-gate record and a green run." An item passes, and a session hands off, only on a full-gate record of its final tree (unchanged). Invariant 6's words are unchanged; the record a pushed commit carries is this tier's (549 (a)). CLAUDE.md's Setup and gate lines say so, with the M-entry. The tier is the `quick` level's new content, so `tools/hooks/push_gate.py`'s accepted levels stay as they are; a new level name is put to the planner chat first. Its detector (H10): every item-end failure in a reached UI test the tier skipped, traced to its commit and listed in the report; one such fault reverts the change (549's guard), measured over two build items.
+
+**Source.** Decisions 328, 549 (a), 559 (c); `method-plan-2026-12-02.md` P1 and revision 2; `hamilton-log-2026-12-02.md` section 2, H1, H10 and X1; `docs/testing/gate-time.md` lines 209 to 213. Not a Fusion behaviour.
+
+**Tests.**
+- A scratch commit's tier on a change that reaches a UI test runs that test only if it is a changed file or failed earlier in the item; seen failing with the earlier-failed rule stubbed out.
+- Setup on a HEAD that is not a hand-off commit with a full-gate record and a green run asks for the full gate; seen failing with the rule stubbed out.
+- `items.py pass` and the hand-off refuse without a full-gate record of the final tree (held as today; the test named).
+
+**Hands-on.** None.
+
+**Depends on.** M-R23.
+
+### M-R25. Headless tests side by side (route B)
+
+**ITEM M-R25:** pytest-xdist 3.8.0 and execnet 2.1.2 (MIT, test-only) run the headless tests across workers, timing-marked tests serially after the rest, behind a proof run; UI tests stay one at a time until C1.
+
+**Behaviour.** Mr. Hamilton's H2 fix text word for word, decided by Dwayne (decision 549 (b)): "P2's proof, before it gates anything. On one tree, a serial full gate and an xdist full gate give the same test count, and the same failures on three planted stubs, one of them in a file whose tests are split across workers. For every test file, the xdist reach record holds every function the serial record holds, shown by a test seen failing first with a merge that keeps one worker's set. The serial-phase timing figures stay under 70 % of their limits, each the faster of two. The memory ceiling bounds the run's total. The timing marker (a reading of the 47 `perf_counter` files) is its own item first. The pin follows the upgrades rule's eight steps." Franklin A's wiring points are acceptance checks: the desktop lock, the memory ceiling, the durations file, the trace plugin and the idle-input hold each work with workers. A judged gate's workers load the base copy's modules (M-R20's hook, a marker each, S271 row 3); until that is shown, a judged run keeps `-p no:xdist`. `.github/workflows/tests.yml` is unchanged: the hosted headless run stays serial (decision 549 (a)); a change to it is named in a planner file first (M-R15). Its detector (H10): the serial and xdist reach records compared, and the count compared, at the two build items after it.
+
+**Source.** Decisions 549 (b), 555 (b), 559 (c); `method-plan-2026-12-02.md` P2 and revision 2; `hamilton-log-2026-12-02.md` section 2, H2 and H10; `franklin-2026-12-02-method-a-gating.md` section 4 and D2 (a); S271 row 3. Not a Fusion behaviour.
+
+**Tests.**
+- The proof run's three comparisons (count, the three stubs' failures, the reach records file by file), each in the report with its `runs.jsonl` lines.
+- The reach merge: a test seen failing with a merge that keeps one worker's set.
+- A judged gate's worker that loads no base module fails the level in words; seen failing with the marker check stubbed out.
+- Timing-marked tests run after the rest, never beside another worker: seen failing with the marker's ordering stubbed out.
+
+**Hands-on.** None.
+
+**Depends on.** M-R24.
+
+### M-R26. Red runs fail fast (route B)
+
+**ITEM M-R26:** A gate runs the changed and recently red tests first and stops on a red first phase, logging that the rest was not run; a green first phase runs everything else selected.
+
+**Behaviour.** "Recently red" as M-R16 (b) defines it (red in this PC's gate runs within the 3 days before). Mr. Hamilton's H3 fix text, the part that binds: "A run stopped after phase one logs 'phase one failed; the rest not run' in `runs.jsonl`." A stopped run's count is never read as the whole count (`verify_report.py` and `items.py` refuse it as a pass record). Phase two never drops a test the selection held. Its detector: the share of red runs that failed only in phase two, against M-R16 (b)'s twelve red runs (`docs/testing/method-baselines.md` (b)): 8 of 12 had no failure in a changed or recently red test (4 had one, 2 of them every failure); 5 of 30 failing tests (17 percent), 12 of 30 (40 percent) read the looser way. 27 and 50 percent are the first count, corrected there.
+
+**Source.** Decisions 549, 559 (c); `method-plan-2026-12-02.md` P3 and revision 2; `hamilton-log-2026-12-02.md` section 2, H3; `docs/testing/method-baselines.md` (b). Not a Fusion behaviour.
+
+**Tests.**
+- A scratch gate with a failing changed test stops after phase one and logs the line; seen failing with the stop stubbed out.
+- A green phase one runs every other selected test; the count equals the selection's.
+- A stopped run is refused as a pass record.
+
+**Hands-on.** None.
+
+**Depends on.** M-R25.
+
+### M-R27. The records: tokens, usage, holds, effort (route B)
+
+**ITEM M-R27:** `item_check.py record` counts tokens once per request; each item's pass writes its tokens and allowance; `items.py metrics` leaves `held` out of decision 113's mean; the record names an agent that ran below its file's effort.
+
+**Behaviour.** (a) The token count matches the transcript's per-request figure (about half today's, 555 (b)). (b) At `items.py pass`, `usage_report.py --by-item` writes the item's row to the progress log. (c) `held` joins `waited` outside decision 113's mean (556 (c)). (d) An agent whose as-run effort (`as_run.py`'s record) is below its agent file's `effort` is named in the check's record and the report: a note, never a refusal (decision 535 unchanged; S283 rows 10 and 14).
+
+**Source.** Decisions 535, 555 (b), 556 (c), 559 (d); S274 (3), S283. Not a Fusion behaviour.
+
+**Tests.**
+- Each of (a) to (d) on a scratch transcript or record, each seen failing with its part stubbed out.
+
+**Hands-on.** None.
+
+**Depends on.** M-R26.
+
 ### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.

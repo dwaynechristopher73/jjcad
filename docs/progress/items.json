@@ -5403,7 +5403,74 @@
     ".claude/settings.json",
     "tools/hooks/as_run.py"
    ],
-   "passed": "2026-12-05"
+   "passed": "2026-12-05",
+   "shown": {
+    "session": "PP55",
+    "date": "2026-12-05 10:25",
+    "text": "The showing (decisions 558 (b), 559 (g)): get_session read claude-opus-5-5 at medium after Dwayne typed /effort medium; one hamilton and one verifier started through the Agent tool with no effort parameter; as_run.py show --since 2026-12-05T15:00:00 read hamilton a70872d7: recorded xhigh, transcript xhigh (matches), CLAUDE_EFFORT xhigh; verifier a41f3d1b: recorded xhigh, transcript xhigh (matches), CLAUDE_EFFORT xhigh; the session's own line medium; Dwayne typed /effort xhigh and get_session read xhigh. The first live SessionStart line: 2026-12-05T14:19:09+00:00, source startup, no model in the input, effort and env_effort null. The window under the pin: get_usage contextWindow 1,000,000 at setup."
+   }
+  },
+  {
+   "id": "M-R21",
+   "chunk": "phase-2-5",
+   "title": "The judging fixes before the gate changes",
+   "spec": "docs/specs/phase-2-5.md#m-r21",
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP55"
+   ],
+   "started": "2026-12-05",
+   "base": "82f39bbb0edfd92cbc97ba6bc6befecc9828e048",
+   "blocked_by": null
+  },
+  {
+   "id": "M-R22",
+   "chunk": "phase-2-5",
+   "title": "The timing marker",
+   "spec": "docs/specs/phase-2-5.md#m-r22",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R23",
+   "chunk": "phase-2-5",
+   "title": "The reach cut repaired",
+   "spec": "docs/specs/phase-2-5.md#m-r23",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R24",
+   "chunk": "phase-2-5",
+   "title": "The item gated, each commit a bounded tier",
+   "spec": "docs/specs/phase-2-5.md#m-r24",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R25",
+   "chunk": "phase-2-5",
+   "title": "Headless tests side by side",
+   "spec": "docs/specs/phase-2-5.md#m-r25",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R26",
+   "chunk": "phase-2-5",
+   "title": "Red runs fail fast",
+   "spec": "docs/specs/phase-2-5.md#m-r26",
+   "status": "todo",
+   "route": "B"
+  },
+  {
+   "id": "M-R27",
+   "chunk": "phase-2-5",
+   "title": "The records: tokens, usage, holds, effort",
+   "spec": "docs/specs/phase-2-5.md#m-r27",
+   "status": "todo",
+   "route": "B"
   },
   {
    "id": "E15",
