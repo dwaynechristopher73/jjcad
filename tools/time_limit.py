@@ -11,10 +11,12 @@ refuses a background Python run that does not go through it.
 
 The child runs in a process group of its own and the whole tree is stopped at the limit (``taskkill /T /F`` on
 Windows). A Python child (``python script.py``, ``python -m module``, ``python -c code``) is started through a short
-bootstrap that turns on ``faulthandler.dump_traceback_later(sample, repeat=True)``: the stacks are written from
-faulthandler's own C watchdog thread, so a sample is taken even while a C extension (the solver, OCCT) holds the
-GIL. The tool prints the samples' profile at the end, whether the child finished or was stopped: each function's
-share of the samples, inclusive (anywhere on a stack) and innermost. Exit codes: the child's own when it finished;
+bootstrap that starts a sampling thread in the child: every ``sample`` seconds it takes the GIL and writes every
+other thread's stack (``sys._current_frames()``). A sample a C extension (the solver, OCCT) holds back by keeping the
+GIL is taken when the GIL comes free, at the stack the call returns to, and weighs the intervals it stood for
+(item M-R21 (c): faulthandler's ``dump_traceback_later``, used before, read the frames without the GIL and crashed
+the child with 0xC0000005). The tool prints the samples' profile at the end, whether the child finished or was
+stopped: each function's share of the samples, inclusive (anywhere on a stack) and innermost. Exit codes: the child's own when it finished;
 124 when it was stopped at the limit (as GNU ``timeout``); 2 when the command line is refused.
 """
 
@@ -35,10 +37,36 @@ MAX_LIMIT_S = 2400.0  # decision 539 (a): 40 minutes at most for any timing or b
 BEFORE_CAP_S = 600.0  # decision 539 (a): a "before" figure of a slow path stops at 10 minutes
 STOPPED = 124
 
+# The sampler (item M-R21 (c)): a thread of the child's own that takes the GIL for each sample and reads every other
+# thread's stack through sys._current_frames(). faulthandler's dump_traceback_later, used before, walks the threads'
+# frames from a C watchdog thread without the GIL, and they are freed under it (a thread's state as the thread ends, a
+# frame's data chunk as a deep call returns): the replay crashed with 0xC0000005 in 5 of 10 tries, the faults inside
+# _Py_DumpTracebackThreads and PyCode_Addr2Line (S245 (7), S272 (3)). A sample the GIL holds back (C code that keeps
+# it) is taken late, at the stack the call returns to, and weighs the intervals it stood for.
 BOOT = (
-    "import faulthandler, os, runpy, sys\n"
+    "import os, runpy, sys, threading, time\n"
     "out = open(sys.argv[1], 'w', encoding='utf-8')\n"
-    "faulthandler.dump_traceback_later(float(sys.argv[2]), repeat=True, file=out)\n"
+    "every = float(sys.argv[2])\n"
+    "def _time_limit_sampler():\n"
+    "    me, last = threading.get_ident(), time.perf_counter()\n"
+    "    try:\n"
+    "        while True:\n"
+    "            time.sleep(every)\n"
+    "            now = time.perf_counter()\n"
+    "            weight, last = max(1, round((now - last) / every)), now\n"
+    "            for ident, frame in sys._current_frames().items():\n"
+    "                if ident == me:\n"
+    "                    continue\n"
+    "                rows = []\n"
+    "                while frame is not None:\n"
+    "                    code = frame.f_code\n"
+    "                    rows.append('  File \"%s\", line %d in %s' % (code.co_filename, frame.f_lineno or 0, code.co_name))\n"
+    "                    frame = frame.f_back\n"
+    "                out.write('Thread 0x%016x (most recent call first; weight %d):\\n%s\\n\\n' % (ident, weight, '\\n'.join(rows)))\n"
+    "            out.flush()\n"
+    "    except Exception:\n"
+    "        pass\n"
+    "threading.Thread(target=_time_limit_sampler, name='time_limit sampler', daemon=True).start()\n"
     "args = sys.argv[3:]\n"
     "if args[0] == '-m':\n"
     "    sys.argv = [args[1]] + args[2:]\n"
@@ -56,6 +84,7 @@ BOOT = (
 _PYTHON = re.compile(r"(?i)^(.*[\\/])?(python(3(\.\d+)?)?|pythonw)(\.exe)?$")
 _FRAME = re.compile(r'^\s+File "(?P<file>[^"]*)", line (?P<line>\d+) in (?P<func>\S+)')
 _THREAD = re.compile(r"^(Current thread|Thread) 0x[0-9a-fA-F]+")
+_WEIGHT = re.compile(r"; weight (\d+)\)")
 
 
 class Refused(Exception):
@@ -105,21 +134,23 @@ def stop_tree(proc: subprocess.Popen) -> None:
         proc.kill()
 
 
-def read_samples(text: str) -> list[list[tuple[str, int, str]]]:
-    """Each sampled thread's stack, innermost frame first, as (file, line, function)."""
-    stacks: list[list[tuple[str, int, str]]] = []
+def read_samples(text: str) -> list[tuple[list[tuple[str, int, str]], int]]:
+    """Each sampled thread's stack, innermost frame first, as (file, line, function), with its weight: the sample
+    intervals it stands for (more than one where the GIL held the sample back; 1 where the header names none)."""
+    stacks: list[tuple[list[tuple[str, int, str]], int]] = []
     current: list[tuple[str, int, str]] | None = None
     for line in text.splitlines():
         if _THREAD.match(line):
             current = []
-            stacks.append(current)
+            weight = _WEIGHT.search(line)
+            stacks.append((current, int(weight[1]) if weight else 1))
             continue
         m = _FRAME.match(line)
         if m and current is not None:
             current.append((m["file"], int(m["line"]), m["func"]))
         elif not line.strip():
             current = None
-    return [s for s in stacks if s]
+    return [(s, w) for s, w in stacks if s]
 
 
 def profile(text: str, rows: int = 12) -> list[str]:
@@ -127,14 +158,14 @@ def profile(text: str, rows: int = 12) -> list[str]:
     stacks = read_samples(text)
     if not stacks:
         return ["profile: no samples (the run ended before the first sample, or the child is not Python)"]
-    total = len(stacks)
+    total = sum(weight for _, weight in stacks)
     inclusive: collections.Counter[str] = collections.Counter()
     innermost: collections.Counter[str] = collections.Counter()
-    for stack in stacks:
+    for stack, weight in stacks:
         names = [f"{func} ({Path(file).name}:{line})" for file, line, func in stack]
-        innermost[names[0]] += 1
+        innermost[names[0]] += weight
         for name in {f"{func} ({Path(file).name})" for file, _, func in stack}:
-            inclusive[name] += 1
+            inclusive[name] += weight
     out = [f"profile: {total} sampled stack(s); share of samples, inclusive (anywhere on the stack):"]
     out += [f"  {100.0 * n / total:5.1f} %  {name}" for name, n in inclusive.most_common(rows)]
     out.append("innermost frame (where the time went):")

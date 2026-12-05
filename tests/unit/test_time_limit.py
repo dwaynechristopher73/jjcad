@@ -51,6 +51,59 @@ def test_a_run_within_its_limit_gives_its_own_exit_code(tmp_path):
     assert lines[0].startswith("time_limit: finished in"), lines
 
 
+CHURN = """
+import subprocess, sys, threading, time
+
+def deep(n):
+    return deep(n - 1) if n else sum(range(20))
+
+def work():
+    deep(300)
+
+end = time.perf_counter() + 3.0
+rounds = 0
+while time.perf_counter() < end:
+    threads = [threading.Thread(target=work) for _ in range(8)]
+    for t in threads:
+        t.start()
+    deep(400)
+    for t in threads:
+        t.join()
+    if rounds % 20 == 0:
+        subprocess.run([sys.executable, "-c", "pass"], capture_output=True, text=True)
+    rounds += 1
+print("rounds", rounds)
+"""
+
+
+def test_the_sampler_never_crashes_a_child_whose_threads_and_frames_come_and_go(tmp_path):
+    """Item M-R21 (c), S245 (7), S272 (3): the replay (``gate_reach.py 30``, whose ``subprocess.run`` calls start and
+    end reader threads) crashed under the sampler with 0xC0000005 in 5 of 10 tries, the faults inside
+    ``_Py_DumpTracebackThreads`` and ``PyCode_Addr2Line``: faulthandler's watchdog thread walked the threads' frames
+    without the GIL while they were freed. A child that starts and ends threads and deep frames, sampled every 2 ms,
+    runs to its end and is profiled."""
+    script = tmp_path / "churn.py"
+    script.write_text(CHURN, encoding="utf-8")
+    lines: list[str] = []
+    code = time_limit.run([sys.executable, str(script)], limit=60, sample_s=0.002, echo=lines.append)
+    text = "\n".join(lines)
+    print(text)
+    assert code == 0, f"the sampled child ended with exit code {code} ({code:#x}): {text}"
+    assert "<module> (churn.py)" in text and "sampled stack(s)" in text, text
+
+
+def test_a_sample_the_gil_held_back_counts_for_the_time_it_stood_for():
+    """A sample taken late, because C code held the GIL, carries its weight (the intervals it stood for), so the
+    profile's shares stay shares of the time."""
+    text = (
+        'Thread 0x0000000000000001 (most recent call first; weight 3):\n  File "a.py", line 2 in long_c_call\n  File "a.py", line 9 in <module>\n\n'
+        'Thread 0x0000000000000001 (most recent call first; weight 1):\n  File "a.py", line 5 in short\n  File "a.py", line 9 in <module>\n\n'
+    )
+    out = "\n".join(time_limit.profile(text))
+    assert "profile: 4 sampled stack(s)" in out, out
+    assert "75.0 %  long_c_call (a.py:2)" in out and "25.0 %  short (a.py:5)" in out, out
+
+
 def test_a_limit_past_40_minutes_is_refused():
     with pytest.raises(time_limit.Refused, match="decision 539"):
         time_limit.run([sys.executable, "-c", "pass"], limit=2401, sample_s=5, echo=lambda line: None)
