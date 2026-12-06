@@ -405,7 +405,7 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | `addopts` | `--basetemp=.pytest_tmp` |
 | `qt_api` | `pyside6` |
 | `qt_log_level_fail` | `WARNING` |
-| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)`; `ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)`; `golden(name): a golden-image test of the canvas against tests/golden/screen/<name>.png (tests/ui/golden.py); deselected where the machine profile does not match`; `timing: the test judges a wall-clock time (a clock reading against a limit), so its verdict can turn on a busy machine; tests/unit/test_timing_marker.py holds the rule, docs/testing/timing-tests.md the reading (item M-R22)` |
+| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)`; `ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)`; `golden(name): a golden-image test of the canvas against tests/golden/screen/<name>.png (tests/ui/golden.py); deselected where the machine profile does not match` |
 <!-- kb:generated end:pytest-options -->
 
 `--basetemp=.pytest_tmp` puts every temporary folder in the repo, wiped each run, because a folder an elevated process made under `%TEMP%\pytest-of-<user>` is unusable afterwards (`pyproject.toml:131-136`); screenshots go to `test-output/`. Both are ignored by git (`CLAUDE.md`, "Commands").

@@ -17,8 +17,8 @@ _ROW = re.compile(r"^\| `(?P<file>tests/[^`]+)` \| (?:`(?P<test>[^`]+)`|\(none\)
 
 
 def test_every_test_that_compares_a_clock_reading_to_a_limit_carries_the_timing_marker():
-    # The marker's registration (pyproject.toml's pytest table) is not asserted here: the gate at the item's base holds
-    # that table at the base, where the line is not (tools/base_judge.py), and the item's pass is judged there (S292).
+    # The marker's registration (tests/conftest.py's pytest_configure) is not asserted here: the gate at the item's base
+    # holds that file at the base, where the line is not (tools/base_judge.py), and the item's pass is judged there (S292).
     unmarked = timing_reading.unmarked(REPO)
     assert not unmarked, (
         f"{len(unmarked)} test(s) compare a clock reading to a limit without @pytest.mark.timing (add it, and the test's row "
