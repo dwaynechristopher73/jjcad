@@ -2147,3 +2147,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-06 03:37 gate quick: passed, 13 passed in 14.79 s, 0.4 min (run 20261206-033744264110-16660)
 - 2026-12-06 03:39 gate quick: passed, 13 passed in 14.32 s, 0.3 min (run 20261206-033940744983-27136)
 - 2026-12-06 03:40 start M-R22: started in session PP56
+- 2026-12-06 04:32 gate full for quick: passed, 5053 passed in 2140.04 s, 36.2 min (run 20261206-043210720459-38604)
+- 2026-12-06 05:12 gate full: failed, 5052 passed in 2139.98 s, 1 failed, 5052 passed, 76 warnings in 2139.98s (0:35:39), 36.0 min (run 20261206-051210745813-16496)
+- 2026-12-06 05:52 gate full for quick: passed, 5053 passed in 2138.34 s, 36.1 min (run 20261206-055225163754-28008)
+- 2026-12-06 06:28 gate full: passed, 5053 passed in 2144.62 s, 36.1 min (run 20261206-062853594973-40860)
+- 2026-12-06 06:52 gate quick: passed, 603 passed in 88.03 s, 2.0 min (run 20261206-065242929042-11288)
+- 2026-12-06 07:29 gate full: passed, 5061 passed in 2141.25 s, 36.0 min (run 20261206-072904572131-38240)
+- 2026-12-06 07:29 method M50 (session PP56, b7cf186): Item M-R22 (decisions 549 (b), 559 (b)): the timing marker. Before: nothing told a test that judges a wall-clock time from one that does not, so M-R25 could not
+- 2026-12-06 07:29 pass M-R22: ffb017b, c95cee8, b7cf186; full 5061 passed in 2141.25 s at b7cf186; reviewer: item-check round 1 (wf_10dbf27d-0e9): the reviewer FLAG, its one major (two tests the reading missed) fixed in b7cf186; Mr. Hamilton FLAG: row 3 (the probe-budget survey) fixed in b7cf186 by the budget rule and 31 rows, row 2 (the judge's hold of a pyproject table without its KB block) answered in S293, its fix to the planner chat; every note decided in S293; no FAIL, no blocker, one round

@@ -5464,14 +5464,39 @@
    "chunk": "phase-2-5",
    "title": "The timing marker",
    "spec": "docs/specs/phase-2-5.md#m-r22",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP56"
    ],
    "started": "2026-12-06",
    "base": "2ee873c62073b27e7868db16fbc5764074367973",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "ffb017b",
+    "c95cee8",
+    "b7cf186"
+   ],
+   "gate": {
+    "tree": "e9f38e56d56d09e18e46f47d914768650d3c21f0",
+    "full": {
+     "count": 5061,
+     "seconds": 2141.25,
+     "head": "b7cf186",
+     "date": "2026-12-06T07:29:04"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_10dbf27d-0e9): the reviewer FLAG, its one major (two tests the reading missed) fixed in b7cf186; Mr. Hamilton FLAG: row 3 (the probe-budget survey) fixed in b7cf186 by the budget rule and 31 rows, row 2 (the judge's hold of a pyproject table without its KB block) answered in S293, its fix to the planner chat; every note decided in S293; no FAIL, no blocker, one round",
+   "check": "item-check wf_10dbf27d-0e9",
+   "judged": {
+    "base": "2ee873c",
+    "changed": [
+     "tests/conftest.py"
+    ],
+    "tree": "e9f38e56d56d",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-06"
   },
   {
    "id": "M-R23",
