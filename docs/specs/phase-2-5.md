@@ -1028,11 +1028,27 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** M-R23.
 
+### M-R28. The golden and watchdog files on the list (route B)
+
+**ITEM M-R28:** `tools/golden.py`, `tests/ui/watchdog.py`, `tests/replay_parity.py`, `tests/untyped_steps.py` and `tests/judged_at_once.py`, with the golden `compare_settings` values, are judged at the base under S290's rule, or held whole where a file cannot be split.
+
+**Behaviour.** The five files join `base_judge.py`'s `JUDGING_FILES` under S290 (1)'s rule with S291 (1)'s encoding clause; a file that cannot be split is held whole with an S-entry (`tools/golden.py` is also the promotion tool, so `golden.py promote` keeps running the item's own version where only it is called). A change to `T`, `P`, `A`, `TIMEOUT_S` or a `compare_settings` value in `tests/golden/screen/*.json` is judged at the base; a value `python tools/golden.py promote` writes is not a judging change. Decision 560 (a)'s interim rule ends when this item passes.
+
+**Source.** Decisions 559, 560 (a) and (b); S288 (5); `hamilton-log-2026-12-06.md` section 1, H1. Not a Fusion behaviour.
+
+**Tests.**
+- The list test, seen failing with one of the five files left out.
+- A scratch item that loosens `T` in `tools/golden.py`, or a `compare_settings` value by hand, is refused by the base judge; one that `golden.py promote` writes passes. Seen failing with the hold stubbed out.
+
+**Hands-on.** None.
+
+**Depends on.** M-R24.
+
 ### M-R25. Headless tests side by side (route B)
 
 **ITEM M-R25:** pytest-xdist 3.8.0 and execnet 2.1.2 (MIT, test-only) run the headless tests across workers, timing-marked tests serially after the rest, behind a proof run; UI tests stay one at a time until C1.
 
-**Behaviour.** Mr. Hamilton's H2 fix text word for word, decided by Dwayne (decision 549 (b)): "P2's proof, before it gates anything. On one tree, a serial full gate and an xdist full gate give the same test count, and the same failures on three planted stubs, one of them in a file whose tests are split across workers. For every test file, the xdist reach record holds every function the serial record holds, shown by a test seen failing first with a merge that keeps one worker's set. The serial-phase timing figures stay under 70 % of their limits, each the faster of two. The memory ceiling bounds the run's total. The timing marker (a reading of the 47 `perf_counter` files) is its own item first. The pin follows the upgrades rule's eight steps." Franklin A's wiring points are acceptance checks: the desktop lock, the memory ceiling, the durations file, the trace plugin and the idle-input hold each work with workers. A judged gate's workers load the base copy's modules (M-R20's hook, a marker each, S271 row 3); until that is shown, a judged run keeps `-p no:xdist`. `.github/workflows/tests.yml` is unchanged: the hosted headless run stays serial (decision 549 (a)); a change to it is named in a planner file first (M-R15). Its detector (H10): the serial and xdist reach records compared, and the count compared, at the two build items after it.
+**Behaviour.** Mr. Hamilton's H2 fix text word for word, decided by Dwayne (decision 549 (b)): "P2's proof, before it gates anything. On one tree, a serial full gate and an xdist full gate give the same test count, and the same failures on three planted stubs, one of them in a file whose tests are split across workers. For every test file, the xdist reach record holds every function the serial record holds, shown by a test seen failing first with a merge that keeps one worker's set. The serial-phase timing figures stay under 70 % of their limits, each the faster of two. The memory ceiling bounds the run's total. The timing marker (a reading of the 47 `perf_counter` files) is its own item first. The pin follows the upgrades rule's eight steps." Franklin A's wiring points are acceptance checks: the desktop lock, the memory ceiling, the durations file, the trace plugin and the idle-input hold each work with workers. A judged gate's workers load the base copy's modules (M-R20's hook, a marker each, S271 row 3); until that is shown, a judged run keeps `-p no:xdist`. `.github/workflows/tests.yml` is unchanged: the hosted headless run stays serial (decision 549 (a)); a change to it is named in a planner file first (M-R15). Its detector (H10): the serial and xdist reach records compared, and the count compared, at the two build items after it. Its desktop-lock wiring goes in a new module that `tests/conftest.py`'s change only imports, its tests loading the item's module, so the whole-file hold on `tests/conftest.py` (S284 (3)) does not fail them in the judged gate (decision 560 (f)).
 
 **Source.** Decisions 549 (b), 555 (b), 559 (c); `method-plan-2026-12-02.md` P2 and revision 2; `hamilton-log-2026-12-02.md` section 2, H2 and H10; `franklin-2026-12-02-method-a-gating.md` section 4 and D2 (a); S271 row 3. Not a Fusion behaviour.
 
@@ -1044,7 +1060,7 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Hands-on.** None.
 
-**Depends on.** M-R24.
+**Depends on.** M-R28.
 
 ### M-R26. Red runs fail fast (route B)
 
@@ -1067,12 +1083,14 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **ITEM M-R27:** `item_check.py record` counts tokens once per request; each item's pass writes its tokens and allowance; `items.py metrics` leaves `held` out of decision 113's mean; the record names an agent that ran below its file's effort.
 
-**Behaviour.** (a) The token count matches the transcript's per-request figure (about half today's, 555 (b)). (b) At `items.py pass`, `usage_report.py --by-item` writes the item's row to the progress log. (c) `held` joins `waited` outside decision 113's mean (556 (c)). (d) An agent whose as-run effort (`as_run.py`'s record) is below its agent file's `effort` is named in the check's record and the report: a note, never a refusal (decision 535 unchanged; S283 rows 10 and 14).
+**Behaviour.** (a) The token count matches the transcript's per-request figure (about half today's, 555 (b)). (b) At `items.py pass`, `usage_report.py --by-item` writes the item's row to the progress log. (c) `held` joins `waited` outside decision 113's mean (556 (c)). (d) An agent whose as-run effort (`as_run.py`'s record) is below its agent file's `effort` is named in the check's record and the report: a note, never a refusal (decision 535 unchanged; S283 rows 10 and 14). (e) `item_check.py record` keeps each round's token count beside that round's rows; a later round never replaces an earlier round's figure. (f) The item routine `.claude/skills/item-done/` carries `python tools/base_judge.py status <id>`'s ordinary-addition lines into each item-check brief and the report's item row for an item whose diff touches a file in `JUDGING_FILES` (decision 560 (d)).
 
 **Source.** Decisions 535, 555 (b), 556 (c), 559 (d); S274 (3), S283. Not a Fusion behaviour.
 
 **Tests.**
 - Each of (a) to (d) on a scratch transcript or record, each seen failing with its part stubbed out.
+- Two rounds recorded for one item read back with both figures. Seen failing first.
+- The item routine's brief for an item touching a listed file carries the status lines: seen failing with the step left out.
 
 **Hands-on.** None.
 
