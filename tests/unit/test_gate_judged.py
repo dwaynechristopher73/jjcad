@@ -45,6 +45,14 @@ FAKE_MODULES = {
     "tools/gate_reach.py": """
 def narrowed(repo, base, changed, select, record=None, read_new=None):
     return ["tests/test_judged.py"], ["quick: the stub's cut"]
+def pending_path(repo, level):  # item M-R23: a level's recording, kept as a renewal (the gate's own calls)
+    return Path(repo) / ".gate" / "reach-pending" / f"{level}.json"
+def keep(path, tree, level, whole):
+    return []
+def drop(path):
+    pass
+def adopt(repo):
+    return []
 def pytest_configure(config):
     _mark("gate_reach plugin")
 """,

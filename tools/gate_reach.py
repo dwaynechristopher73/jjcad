@@ -1,14 +1,30 @@
-"""What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172).
+"""What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item
+M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4).
 
 ``tools/gate_map.py`` follows imports, and every UI test builds the whole window, so a change to almost any module
 reaches every UI test: about 7 minutes a code commit. This module measures instead of reading imports:
 
-- As a pytest plugin (``-p tools.gate_reach``, on for every ``gate.py full``), it notes which functions of ``jjcad`` each
-  test file runs, and writes them to ``.gate/reach.json``. It uses ``sys.monitoring``'s function-start event, switched
+- As a pytest plugin (``-p tools.gate_reach``, on for every ``gate.py full`` and a code change's ``gate.py quick``), it
+  notes which functions of ``jjcad`` each test file runs. It uses ``sys.monitoring``'s function-start event, switched
   off for a function once seen and back on at the next test file, so a test pays for a function once a file: no line
-  tracing, the cost that turned a timing test red under pytest-testmon (KB B31).
+  tracing, the cost that turned a timing test red under pytest-testmon (KB B31). The recording starts before the first
+  conftest is imported, so what an import runs is the session's. A job's worker (``jjcad.core.jobs``) is recorded too,
+  job by job: the recorder notes each job's key, its start message's digest, and the test file that sent it as the test
+  sends it (the ``jjcad.job.sent`` audit event, raised in the sending test's own thread), and a start-up module it puts
+  first on the ``PYTHONPATH`` of the processes the tests start notes, in a job's worker alone, what runs under the key
+  of the job it took (``jjcad.job.taken``), so one worker serving two test files credits each the functions of its own
+  job; the message itself is never changed. A job its workers did not take as often as it was sent (a worker
+  cancelled, killed or crashed writes nothing), or whose worker started a process of its own, keeps the test files
+  that sent it whatever the record says, as any other child process keeps the test file that started it.
+- A passed level's recording is a renewal, kept in ``.gate/reach-pending`` with the tree the level tested, and adopted
+  into ``.gate/reach.json`` only once a commit's tree is that tree, the commit becoming the record's ``head``; it is
+  discarded once no commit since the record's holds its tree and the working tree no longer does. A test file the
+  level ran whole, at the full seed count, has its functions replaced; one it ran in part (a smoke node, the
+  random-order test at one seed) gets the new ones added to its old ones. The full level runs every file whole.
 - ``narrowed`` takes the import map's test files for a change and keeps those that ran what changed, read function by
-  function from the two versions' syntax trees: a comment, a docstring or an import changes no function.
+  function from the two versions' syntax trees: a comment, a docstring or an import changes no function. A module-level
+  name whose binding changed is followed to the functions that read it, in its own module and wherever it is imported
+  by name or read as an attribute, and reaches the test files that ran them and the test files that name it.
 
 What a change reaches, read from everything changed since the record's commit, not only since the last push: a function, every
 test file that ran it; a new method, whatever ran its class's own ``__init__``, as it can override an old one; a new function,
@@ -16,11 +32,18 @@ nothing of its own (its callers changed, or a new test calls it). No test that r
 the widely run functions read 1.1 minutes a commit, but let two of five planted regressions through.
 
 The cut fails closed: what it cannot place goes to the import map, for that file. A statement outside a function or a class's
-own statement (a constant or a field default is read without running anything), a removed or rebound import, a module
-docstring (tests read them), any change in a file holding a memoised function (a cache runs it once, so the record shows
-only the first files to miss), a function the record has no entry for or only an import ran, a class with no ``__init__`` on
-record (a dataclass's is generated, and an override's users are recorded under its base), a file the record never saw; a file
-that is gone keeps, beside the map's list, every test file the record holds for it.
+own statement that is not a plain assignment to names, a class's own statement (a field default is read without running a
+method), a removed or rebound import, a module docstring (tests read them), any change in a file holding a memoised function
+(a cache runs it once, so the record shows only the first files to miss), a function the record has no entry for or only an
+import ran, a class with no ``__init__`` on record (a dataclass's is generated, and an override's users are recorded under its
+base), a file the record never saw; a file that is gone keeps, beside the map's list, every test file the record holds for it.
+A changed module-level name stays with the import map when it is read at import (in a default argument, a decorator, a class
+body or a module-level statement, its own module's or another's), read by string (a string naming it, as ``getattr`` or a
+``"module:name"`` table reads it), named in a tool or a test helper, read by no function the record shows a test file running
+(or one an import or a session-wide fixture ran, whose result every test shares), bound to another name (an alias, as of a
+class ``inspect.getmembers`` reads), a dunder name, or one of a module that reads its own names (``globals()``, ``vars()``, a
+module ``__getattr__``), or read in a module holding a memoised function or a star import; and a changed top-level function
+called at import (a decorator, a module-level call) stays with the import map too.
 Kept whatever the record says: a test file edited since the record, and one that starts a child process, by its text or by
 the record's measure of who did, out of the record's sight. With no record, or a stale one, the import map's list stands.
 Nothing here is the last word: the whole suite still runs at every item's end (``gate.py full``, whose green run renews the
@@ -33,8 +56,11 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import NamedTuple
@@ -43,12 +69,112 @@ import pytest
 
 ENV_VAR = "JJCAD_GATE_REACH"  # the file the plugin writes; unset, the plugin does nothing
 RECORD = Path(".gate") / "reach.json"
+PENDING = Path(".gate") / "reach-pending"  # item M-R23: each passed level's recording, until a commit holds its tree
 TOOL_ID = 3  # a sys.monitoring slot no debugger, coverage tool or profiler claims (those are 0, 1 and 2, the optimizer 5)
 SESSION = "<session>"  # what ran before the first test, or in a session-wide fixture: shared by every test
 MODULE = "<module>"
 CLASS_BODY = ".<class>"
+NAME = "<name>."  # item M-R23: a module-level name's own statements, as "<name>.LIMIT"
 _MEMOISED = re.compile(r"\blru_cache\b|\bfunctools\.cache\b|^\s*@cache\b", re.MULTILINE)
 _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|check_output|check_call)\b")
+# Item M-R23: a job's worker, by jjcad.core.jobs' own names (tests/unit/test_gate_reach.py holds them equal)
+SENT_EVENT = "jjcad.job.sent"  # raised with a job's start message in the thread that starts the job
+TAKEN_EVENT = "jjcad.job.taken"  # raised with it in the worker once read
+JOB_THREAD = "job-"  # the thread that starts a job's worker is named "job-<the job's id>"
+WORKERS_VAR = "JJCAD_GATE_REACH_WORKERS"  # the start-up module's settings, in the environment the tests' processes inherit
+SITE = "sitecustomize.py"
+
+
+def message_key(message: dict) -> str:
+    """A job's key: the digest of its start message, which the sender and the worker read alike (the worker reads it back
+    from JSON, so its canonical JSON is the key); the start-up module computes the same, and nothing is added to the
+    message."""
+    import hashlib
+
+    return hashlib.sha1(json.dumps(message, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+# The start-up module (item M-R23), written into the recorder's worker folder, first on the PYTHONPATH of every process a
+# recorded test starts. It acts only in a job's worker (``python -m jjcad --job <kind>``) with the recorder's settings,
+# then hands on to the next sitecustomize on the path, as if it were not there.
+WORKER_SITE = r'''"""Written by tools/gate_reach.py's recorder (item M-R23): in a job's worker, what runs is noted under the key of
+the job it took (its start message's digest), for the test file that sent the job; in any other process nothing is
+noted. The next sitecustomize on the path runs after it."""
+import os as _os
+import sys as _sys
+
+
+def _gate_reach_worker():
+    import atexit
+    import hashlib
+    import json
+    import time
+
+    argv = list(getattr(_sys, "orig_argv", ()))
+    if "-m" not in argv or argv[argv.index("-m") + 1 : argv.index("-m") + 3] != ["jjcad", "--job"]:
+        return
+    settings = json.loads(_os.environ["JJCAD_GATE_REACH_WORKERS"])
+    package, strip = settings["package"], settings["strip"]
+    monitoring = _sys.monitoring
+    try:
+        monitoring.use_tool_id(settings["tool"], "jjcad-gate-reach-worker")
+    except ValueError:
+        return  # the slot is taken: no record, so the job's sender is kept whatever
+    jobs, spawned, early, current = {}, set(), set(), [None]
+
+    def seen(code, _offset):
+        name = code.co_filename
+        if name.startswith(package):
+            unit = (name[strip:].replace("\\", "/"), code.co_qualname.split(".<locals>", 1)[0])
+            (jobs[current[0]]["units"] if current[0] is not None else early).add(unit)
+        return monitoring.DISABLE
+
+    def heard(event, args):
+        if event == settings["taken"]:
+            message = args[0] if args else None
+            if isinstance(message, dict):
+                key = hashlib.sha1(json.dumps(message, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                first = not jobs  # what ran before the first job ran for it
+                job = jobs.setdefault(key, {"count": 0, "units": set()})
+                job["count"] += 1
+                job["units"].update(early if first else ())
+                current[0] = key
+                monitoring.restart_events()
+        elif event == "subprocess.Popen" and current[0] is not None:
+            spawned.add(current[0])  # a process of the worker's own is out of sight: its job's sender is kept
+
+    def write():
+        if jobs:
+            path = _os.path.join(settings["folder"], f"job-{_os.getpid()}-{time.time_ns()}.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as stream:
+                json.dump({"jobs": {k: {"count": j["count"], "units": sorted(j["units"])} for k, j in jobs.items()}, "spawned": sorted(spawned)}, stream)
+            _os.replace(path + ".tmp", path)
+
+    monitoring.register_callback(settings["tool"], monitoring.events.PY_START, seen)
+    monitoring.set_events(settings["tool"], monitoring.events.PY_START)
+    _sys.addaudithook(heard)
+    atexit.register(write)
+
+
+if _os.environ.get("JJCAD_GATE_REACH_WORKERS"):
+    try:
+        _gate_reach_worker()
+    except Exception:  # noqa: BLE001 - no record: the job's sender is kept whatever
+        pass
+_here = _os.path.dirname(_os.path.abspath(__file__))
+_rest = [p for p in _sys.path if _os.path.abspath(p or _os.curdir) != _here]
+try:
+    import importlib.machinery as _machinery
+    import importlib.util as _util
+
+    _spec = _machinery.PathFinder.find_spec("sitecustomize", _rest)
+    if _spec is not None and _spec.loader is not None:
+        _next = _util.module_from_spec(_spec)
+        _sys.modules["sitecustomize"] = _next  # the name is the next one's once this module's import ends
+        _spec.loader.exec_module(_next)
+except Exception:  # noqa: BLE001 - as site.py does with a failing sitecustomize
+    pass
+'''
 
 
 # ---------------------------------------------------------------------------- the recorder (a pytest plugin)
@@ -67,6 +193,14 @@ class Recorder:
         self.spawned: set[str] = set()
         self.current = self.files[SESSION]
         self.current_file = SESSION
+        # item M-R23: each job's key (its start message's digest) and the test files that sent a job of it, one entry a
+        # send; the jobs sent whose worker is not yet started, counted by the job's id
+        self.sent: dict[str, list[str]] = {}
+        self.waiting: dict[str, int] = {}
+        self.workers = out.parent / f"{out.stem}.workers"
+        self.stopped = False
+        self._lock = threading.Lock()
+        self._environ: dict[str, str | None] = {}
 
     def start(self) -> None:
         monitoring = sys.monitoring
@@ -74,17 +208,54 @@ class Recorder:
         monitoring.register_callback(TOOL_ID, monitoring.events.PY_START, self.seen)
         monitoring.set_events(TOOL_ID, monitoring.events.PY_START)
         sys.addaudithook(self.heard)  # stays for the process, which ends with the run; stop() leaves it idle
+        self.open_workers()
 
-    def heard(self, event: str, _args) -> None:
-        if event == "subprocess.Popen" and self.current_file != SESSION:
-            self.spawned.add(self.current_file)
+    def open_workers(self) -> None:
+        """Item M-R23: the worker folder with the start-up module, first on the PYTHONPATH the tests' processes inherit."""
+        shutil.rmtree(self.workers, ignore_errors=True)
+        self.workers.mkdir(parents=True, exist_ok=True)
+        (self.workers / SITE).write_text(WORKER_SITE, encoding="utf-8")
+        settings = {"folder": str(self.workers), "package": self.root, "strip": self.strip, "taken": TAKEN_EVENT, "tool": TOOL_ID}
+        for name, value in (
+            (WORKERS_VAR, json.dumps(settings)),
+            ("PYTHONPATH", os.pathsep.join([str(self.workers), *filter(None, [os.environ.get("PYTHONPATH")])])),
+        ):
+            self._environ[name] = os.environ.get(name)
+            os.environ[name] = value
+
+    def heard(self, event: str, args) -> None:
+        if self.stopped:
+            return
+        if event == SENT_EVENT:
+            message = args[0] if args else None
+            if isinstance(message, dict):
+                key = message_key(message)  # read, never changed: the worker gets the message as it was
+                with self._lock:
+                    self.sent.setdefault(key, []).append(self.current_file)
+                    job = str(message.get("job"))
+                    self.waiting[job] = self.waiting.get(job, 0) + 1
+        elif event == "subprocess.Popen":
+            name = threading.current_thread().name
+            with self._lock:
+                job = name[len(JOB_THREAD) :] if name.startswith(JOB_THREAD) else None
+                if job is not None and self.waiting.get(job):
+                    self.waiting[job] -= 1  # a job's worker: its own record says what it ran, or its sender is kept
+                    return
+            if self.current_file != SESSION:
+                self.spawned.add(self.current_file)
 
     def stop(self) -> None:
         self.current_file = SESSION  # the audit hook stays: what the run's end starts belongs to no test file
+        self.stopped = True
         monitoring = sys.monitoring
         monitoring.set_events(TOOL_ID, 0)
         monitoring.register_callback(TOOL_ID, monitoring.events.PY_START, None)
         monitoring.free_tool_id(TOOL_ID)
+        for name, value in self._environ.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
     def seen(self, code, _offset):
         name = code.co_filename
@@ -96,6 +267,30 @@ class Recorder:
         self.current_file = file
         self.current = self.files.setdefault(file, set())
         sys.monitoring.restart_events()
+
+    def gather(self) -> None:
+        """Item M-R23: each worker's record credited job by job to the test files that sent a job of that key. A key is
+        covered only when the workers took it as often as the tests sent it; one that is not (a worker cancelled, killed
+        or crashed, which writes nothing) or whose worker started a process of its own keeps its senders whatever the
+        record says, its noted functions credited all the same."""
+        taken: dict[str, int] = {}
+        units: dict[str, set[tuple[str, str]]] = {}
+        blind: set[str] = set()
+        for path in sorted(self.workers.glob("job-*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for key, job in data.get("jobs", {}).items():
+                taken[key] = taken.get(key, 0) + int(job.get("count", 0))
+                units.setdefault(key, set()).update((str(p), str(u)) for p, u in job.get("units", ()))
+            blind.update(data.get("spawned", ()))
+        for key, senders in self.sent.items():
+            for sender in senders:
+                self.files.setdefault(sender, set()).update(units.get(key, ()))
+            if taken.get(key, 0) != len(senders) or key in blind:
+                self.spawned.update(sender for sender in senders if sender != SESSION)
+        shutil.rmtree(self.workers, ignore_errors=True)
 
     def write(self, head: str) -> None:
         functions: dict[str, list[str]] = {}
@@ -119,12 +314,23 @@ class Recorder:
 _RECORDER: list[Recorder] = []
 
 
-def pytest_configure(config) -> None:
+def _start(config) -> None:
     path = os.environ.get(ENV_VAR)
     if path and not _RECORDER and not hasattr(config, "workerinput"):
         recorder = Recorder(Path(config.rootpath), Path(path))
         recorder.start()
         _RECORDER.append(recorder)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_load_initial_conftests(early_config, parser, args) -> None:
+    """Item M-R23: the recording starts before the first conftest is imported, so what an import runs there (a
+    module-level call) is on the record as the session's, never missing (a plugin given by -p hears this hook)."""
+    _start(early_config)
+
+
+def pytest_configure(config) -> None:
+    _start(config)  # a run that loaded the plugin too late for the hook above
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -160,8 +366,11 @@ def pytest_sessionfinish(session, exitstatus) -> None:
         recorder = _RECORDER.pop()
         recorder.stop()
         if exitstatus == 0:  # a failed or stopped run shows too little: the older record stands
+            recorder.gather()
             proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=session.config.rootpath, capture_output=True, text=True)
             recorder.write(proc.stdout.strip())
+        else:
+            shutil.rmtree(recorder.workers, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------- what changed, function by function
@@ -176,10 +385,29 @@ def _dump(nodes) -> str:
     return "\n".join(ast.dump(n) for n in nodes)
 
 
+def bound_names(node: ast.stmt) -> list[str] | None:
+    """Item M-R23: the names a module-level statement binds, where binding them is all it does (an assignment, an
+    annotated or an augmented one, to plain names or a tuple of them); None for any other statement."""
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+        targets = [node.target]
+    else:
+        return None
+    names: list[str] = []
+    for target in targets:
+        for item in target.elts if isinstance(target, (ast.Tuple, ast.List)) else [target]:
+            if not isinstance(item, ast.Name):
+                return None
+            names.append(item.id)
+    return names
+
+
 def units(source: str) -> dict[str, str]:
     """A module's code by unit: each function and method by its qualified name (decorators and signature included, its
-    docstring left out), each class's own statements under ``<name>.<class>``, the rest under ``<module>``; an import
-    or a docstring is in none of them, and a comment or a line's place never shows."""
+    docstring left out), each class's own statements under ``<name>.<class>``, each module-level name's own statements
+    under ``<name>.NAME`` (item M-R23), the rest under ``<module>``; an import or a docstring is in none of them, and a
+    comment or a line's place never shows."""
     out: dict[str, str] = {}
 
     def add(key: str, text: str) -> None:
@@ -193,7 +421,12 @@ def units(source: str) -> dict[str, str]:
             elif isinstance(node, ast.ClassDef):
                 add(f"{prefix}{node.name}{CLASS_BODY}", _dump([*node.decorator_list, *node.bases, *node.keywords]))
                 walk(_without_docstring(node), f"{prefix}{node.name}.", f"{prefix}{node.name}{CLASS_BODY}")
-            elif not isinstance(node, (ast.Import, ast.ImportFrom)):
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            elif rest == MODULE and (names := bound_names(node)) is not None:
+                for name in names:
+                    add(NAME + name, ast.dump(node))
+            else:
                 loose.append(node)
         if loose:
             add(rest, _dump(loose))
@@ -220,43 +453,408 @@ def surface_changed(old: str, new: str) -> bool:
     return any(bound.get(name) != target for name, target in imports_of(before).items()) or ast.get_docstring(before) != ast.get_docstring(after)
 
 
+def is_alias(source: str, name: str) -> bool:
+    """Item M-R23: whether a module-level statement binds ``name`` to another name (``Tool = LineTool``, ``x = a.b``):
+    an alias of a class or a function, which ``inspect.getmembers`` and identity checks read with no name of their own."""
+    for node in ast.parse(source).body:
+        if name in (bound_names(node) or ()) and isinstance(getattr(node, "value", None), (ast.Name, ast.Attribute)):
+            return True
+    return False
+
+
 class Change(NamedTuple):
-    """One file's change: the functions that differ, the classes whose every method counts, and whether something
-    outside any function differs (then only the import map can say what it reaches)."""
+    """One file's change: the functions that differ, the classes whose every method counts, whether something outside
+    any function differs that only the import map can place, and the module-level names whose binding changed (item
+    M-R23: followed to the functions that read them)."""
 
     functions: frozenset[str]
     classes: frozenset[str]
     module: bool
+    names: frozenset[str] = frozenset()
 
 
 def change_in(old: str | None, new: str | None) -> Change:
     """``old`` or ``new`` None: the file is new, so nothing older leans on it, or gone, so its callers changed too."""
     if old is None or new is None:
-        return Change(frozenset(units(old).keys() - {MODULE}) if old else frozenset(), frozenset(), False)
+        return Change(frozenset(k for k in units(old) if k != MODULE and not k.startswith(NAME)) if old else frozenset(), frozenset(), False)
     before, after = units(old), units(new)
     functions: set[str] = set()
     classes: set[str] = set()
+    names: set[str] = set()
     module = surface_changed(old, new)
     for key in before.keys() | after.keys():
         if before.get(key) == after.get(key):
             continue
         if key == MODULE:
             module = True
+        elif key.startswith(NAME):
+            name = key[len(NAME) :]
+            if name.startswith("__") and name.endswith("__"):
+                module = True  # a dunder (__all__, __version__) is read by the import system and by string
+            names.add(name)
         elif key.endswith(CLASS_BODY):
             module = module or key in before  # a field default or a base is read without running a method
         elif key in before:
             functions.add(key)
         elif "." in key:
             classes.add(key.rsplit(".", 1)[0])  # a new method can override an inherited one
-    if (functions or classes) and (_MEMOISED.search(old) or _MEMOISED.search(new)):
+    if names and any(is_alias(text, name) for text in (old, new) for name in names):
         module = True
-    return Change(frozenset(functions), frozenset(classes), module)
+    if (functions or classes or names) and (_MEMOISED.search(old) or _MEMOISED.search(new)):
+        module = True
+    return Change(frozenset(functions), frozenset(classes), module, frozenset(names))
+
+
+# ---------------------------------------------------------------------------- module-level names, followed (item M-R23)
+class Sources:
+    """The Python files of ``jjcad``, ``tools`` and ``tests`` as one version holds them: the working tree, or a commit
+    (the replay), read once."""
+
+    ROOTS = ("jjcad", "tools", "tests")
+
+    def __init__(self, repo: Path, rev: str | None = None) -> None:
+        self.repo, self.rev = repo, rev
+        self._texts: dict[str, str] | None = None
+
+    def texts(self) -> dict[str, str]:
+        if self._texts is None:
+            self._texts = self._read_tree() if self.rev is None else self._read_commit()
+        return self._texts
+
+    def _read_tree(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for root in self.ROOTS:
+            for path in sorted((self.repo / root).rglob("*.py")):
+                if "__pycache__" not in path.parts:
+                    try:
+                        out[path.relative_to(self.repo).as_posix()] = path.read_text(encoding="utf-8", errors="replace")
+                    except OSError:
+                        continue
+        return out
+
+    def _read_commit(self) -> dict[str, str]:
+        listed = subprocess.run(["git", "ls-tree", "-r", "--name-only", str(self.rev), "--", *self.ROOTS], cwd=self.repo, capture_output=True, text=True)
+        names = [n for n in listed.stdout.splitlines() if n.endswith(".py")]
+        batch = subprocess.run(["git", "cat-file", "--batch"], cwd=self.repo, input="".join(f"{self.rev}:{n}\n" for n in names).encode(), capture_output=True)
+        out, data, at = {}, batch.stdout, 0
+        for name in names:
+            end = data.index(b"\n", at)
+            header = data[at:end].split()
+            at = end + 1
+            if len(header) == 3 and header[1] == b"blob":
+                size = int(header[2])
+                out[name] = data[at : at + size].decode("utf-8", errors="replace")
+                at += size + 1
+        return out
+
+
+def module_of(rel: str) -> str:
+    parts = list(Path(rel).with_suffix("").parts)
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _word(names) -> re.Pattern:
+    return re.compile(r"\b(?:" + "|".join(re.escape(n) for n in sorted(names)) + r")\b")
+
+
+def _names_a_string(value: str, names) -> str | None:
+    return next((n for n in names if value == n or value.endswith(("." + n, ":" + n))), None)
+
+
+class Reads(NamedTuple):
+    """How one module reads some names: the functions reading them (by unit), and the reads at import, by string and
+    the star imports and dynamic reads that leave them to the import map, each as "<what> line N"."""
+
+    functions: frozenset[str]
+    at_import: tuple[str, ...]
+    by_string: tuple[str, ...]
+    blind: tuple[str, ...]
+
+
+def reads(text: str, names: set[str], own: bool, calls_only: bool = False) -> Reads | None:
+    """Where a module reads ``names``: its own (``own``) by their plain names, any module by the names it imports them as
+    and as attributes (``x.LIMIT``). A read inside a function belongs to it (its outer function for an inner one); one in
+    a default, a decorator, an annotation, a base, a class body or any module-level statement happens at import. With
+    ``calls_only``, only a call at import counts (a function: what calls it later is on the record). None when the text
+    does not parse."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    aliases = {name: name for name in names} if own else {}
+    blind: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "*":
+                    blind.append(f"a star import line {node.lineno}")
+                elif alias.name in names:
+                    aliases[alias.asname or alias.name] = alias.name
+    if own:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("globals", "vars") and not (node.func.id == "vars" and node.args):
+                blind.append(f"{node.func.id}() line {node.lineno}")
+        blind += [f"a module {n.name} line {n.lineno}" for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("__getattr__", "__dir__")]
+    docstrings = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+        and isinstance(n.body[0].value, ast.Constant)
+    }
+    functions: set[str] = set()
+    at_import: list[str] = []
+    by_string: list[str] = []
+
+    def named(node) -> str | None:
+        if isinstance(node, ast.Name) and node.id in aliases and not isinstance(node.ctx, ast.Store):
+            return aliases[node.id]
+        if isinstance(node, ast.Attribute) and node.attr in names and not isinstance(node.ctx, ast.Store):
+            return node.attr
+        return None
+
+    def check(node, unit: str | None) -> None:
+        if calls_only:
+            name = named(node.func) if isinstance(node, ast.Call) else None
+            if name and unit is None:
+                at_import.append(f"{name} called line {node.lineno}")
+            return
+        name = named(node)
+        if name:
+            if unit is None:
+                at_import.append(f"{name} line {node.lineno}")
+            else:
+                functions.add(unit)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            hit = _names_a_string(node.value, names)
+            if hit:
+                by_string.append(f"{hit} as {node.value!r} line {node.lineno}")
+
+    def visit(node, unit: str | None, prefix: str) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for part in (*node.decorator_list, node.args, *([node.returns] if node.returns else [])):
+                visit(part, unit, prefix)
+            if calls_only and unit is None:
+                for decorator in node.decorator_list:  # a bare decorator is called at import
+                    name = named(decorator)
+                    if name:
+                        at_import.append(f"{name} as a decorator line {decorator.lineno}")
+            for statement in node.body:
+                visit(statement, unit if unit is not None else prefix + node.name, prefix)
+            return
+        if isinstance(node, ast.ClassDef):
+            for part in (*node.decorator_list, *node.bases, *node.keywords):
+                visit(part, unit, prefix)
+            if calls_only and unit is None:
+                for decorator in node.decorator_list:
+                    name = named(decorator)
+                    if name:
+                        at_import.append(f"{name} as a decorator line {decorator.lineno}")
+            for statement in node.body:
+                visit(statement, unit, prefix + node.name + "." if unit is None else prefix)
+            return
+        check(node, unit)
+        for child in ast.iter_child_nodes(node):
+            visit(child, unit, prefix)
+
+    for statement in tree.body:
+        visit(statement, None, "")
+    return Reads(frozenset(functions), tuple(at_import), tuple(by_string), tuple(blind))
+
+
+class Followed(NamedTuple):
+    """What a file's change reaches beyond its changed functions (item M-R23): the test files, or None and why the
+    import map decides; the readers and the test files naming the names, for the replay's proof."""
+
+    files: set[str] | None
+    why: str
+    readers: tuple[str, ...] = ()
+    tests: tuple[str, ...] = ()
+
+
+def follow(rel: str, change: Change, record: dict, sources: Sources, wide: set[str]) -> Followed:
+    """A changed module-level name, followed function by function: the test files that ran a function reading it, and
+    the import map's test files whose text names it. Every way the record cannot see a read leaves the file to the
+    import map (the module's docstring lists them); so does a changed top-level function called at import."""
+    texts = sources.texts()
+    top = {name for name in change.functions if "." not in name}
+    if top:
+        pattern = _word(top)
+        for path, text in texts.items():
+            if path.startswith("jjcad/") and path.endswith(".py") and pattern.search(text):
+                found = reads(text, top, own=path == rel, calls_only=True)
+                if found is None:
+                    return Followed(None, f"{path} does not parse")
+                if found.at_import:
+                    return Followed(None, f"a changed function is called at import ({path}: {found.at_import[0]})")
+    if not change.names:
+        return Followed(set(), "")
+    names = set(change.names)
+    pattern = _word(names)
+    readers: set[str] = set()
+    tests: set[str] = set()
+    for path, text in texts.items():
+        if not pattern.search(text):
+            continue
+        if path.startswith("jjcad/"):
+            found = reads(text, names, own=path == rel)
+            if found is None:
+                return Followed(None, f"{path} does not parse")
+            for what, kind in ((found.at_import, "read at import"), (found.by_string, "read by string"), (found.blind, "read where the record cannot follow")):
+                if what:
+                    return Followed(None, f"{', '.join(sorted(names))} {kind} ({path}: {what[0]})")
+            if found.functions and _MEMOISED.search(text):
+                return Followed(None, f"{', '.join(sorted(names))} read in {path}, which holds a memoised function")
+            readers.update(f"{path}::{unit}" for unit in found.functions)
+        elif path.startswith("tests/") and Path(path).name.startswith("test_"):
+            if path in wide:
+                tests.add(path)
+        else:
+            return Followed(None, f"{', '.join(sorted(names))} named in {path}, which the record does not see")
+    if not readers and not tests:
+        return Followed(None, f"{', '.join(sorted(names))} read by no function or test the record sees")
+    called = {key.split("::", 1)[1].rsplit(".", 1)[-1] for key in readers}
+    pattern = _word(called)
+    for path, text in texts.items():
+        if path.startswith("jjcad/") and pattern.search(text):
+            found = reads(text, called, own=True, calls_only=True)  # any function of that name, in any module: the wider reading
+            if found is not None and found.at_import:
+                return Followed(None, f"a reader of {', '.join(sorted(names))} is called at import ({path}: {found.at_import[0]})")
+    out = set(tests)
+    for key in sorted(readers):
+        files = set(record["functions"].get(key, ()))
+        if SESSION in files or not files:
+            return Followed(None, f"{key}, a reader of {', '.join(sorted(names))}, " + ("ran in an import or a session-wide fixture" if files else "ran in no test file"))
+        out |= files
+    return Followed(out, "", tuple(sorted(readers)), tuple(sorted(tests)))
+
+
+# ---------------------------------------------------------------------------- the renewal (item M-R23)
+def pending_path(repo: Path, level: str) -> Path:
+    """Where a level's recording goes while it runs: its own file under ``.gate/reach-pending``."""
+    return repo / PENDING / f"{level}-{time.strftime('%Y%m%d-%H%M%S')}-{time.perf_counter_ns()}.json"
+
+
+def keep(path: Path, tree: str, level: str, whole: list[str] | None) -> list[str]:
+    """A passed level's recording kept as a renewal of the record: the tree it tested, and the test files it ran whole at
+    the full seed count (None: every file, as the full level runs them). Nothing when the run wrote no recording."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    data.update({"tree": tree, "level": level, "whole": sorted(whole) if whole is not None else None, "made": time.time()})
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(temp, path)
+    return [f"{level}: its recording of what each test file ran kept for the tree {tree[:12]}, until a commit holds that tree (tools/gate_reach.py)"]
+
+
+def drop(path: Path) -> None:
+    """A failed level's recording, and its worker folder, removed."""
+    path.unlink(missing_ok=True)
+    shutil.rmtree(path.parent / f"{path.stem}.workers", ignore_errors=True)
+
+
+def merged(record: dict, renewal: dict, head: str) -> dict:
+    """The record renewed: a test file the renewal ran whole has its functions, seconds and child processes replaced;
+    one it ran in part keeps its old ones beside the new; the others stand as they were."""
+    ran = set(renewal.get("files", ()))
+    whole = ran if renewal.get("whole") is None else ran & set(renewal["whole"])
+    functions: dict[str, list[str]] = {}
+    for key, files in record.get("functions", {}).items():
+        kept = [f for f in files if f not in whole]
+        if kept:
+            functions[key] = kept
+    for key, files in renewal.get("functions", {}).items():
+        functions[key] = sorted(set(functions.get(key, ())) | set(files))
+    seconds = {f: s for f, s in record.get("seconds", {}).items() if f not in whole}
+    seconds.update({f: s for f, s in renewal.get("seconds", {}).items() if f in whole or f not in seconds})
+    spawned = (set(record.get("spawned", ())) - whole) | set(renewal.get("spawned", ()))
+    return {
+        "head": head,
+        "date": renewal.get("date", time.strftime("%Y-%m-%dT%H:%M:%S")),
+        "seconds": seconds,
+        "files": sorted(set(record.get("files", ())) | ran),
+        "spawned": sorted(spawned),
+        "functions": functions,
+        "renewed": [*record.get("renewed", ())[-19:], {"level": renewal.get("level"), "tree": renewal.get("tree"), "head": head}],
+    }
+
+
+def working_tree(repo: Path) -> str:
+    """The working tree's id as a commit of it would hold it (``tools/gate.py``'s ``tree_id``: an index of its own, read
+    from HEAD with no file times, so every file is read again and a same-size edit is never taken for HEAD's file)."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+        subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, env=env, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, capture_output=True)
+        return subprocess.run(["git", "write-tree"], cwd=repo, env=env, capture_output=True, text=True).stdout.strip()
+
+
+def commits_since(repo: Path, head: str | None) -> list[tuple[str, str]]:
+    """(commit, tree) from HEAD back to ``head`` itself, newest first; the last 50 of HEAD's when ``head`` is None."""
+    spans = [["HEAD", f"^{head}"], ["-1", head]] if head else [["-n", "50", "HEAD"]]
+    out: list[tuple[str, str]] = []
+    for span in spans:
+        lines = subprocess.run(["git", "log", "--format=%H %T", *span], cwd=repo, capture_output=True, text=True).stdout.splitlines()
+        out += [(line.split()[0], line.split()[1]) for line in lines if len(line.split()) == 2]
+    return out
+
+
+def adopt(repo: Path) -> list[str]:
+    """Each kept renewal, oldest first: adopted where a commit since the record's (or the record's own) holds the tree it
+    tested, that commit becoming the record's head; left kept while the working tree is still that tree; else
+    discarded. A full level's renewal stands alone; a quick's renews an existing record."""
+    folder = repo / PENDING
+    if not folder.is_dir():
+        return []
+    notes: list[str] = []
+    renewals = []
+    for path in folder.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if "tree" in data:  # a recording whose level has not passed yet has none
+            renewals.append((data.get("made", 0.0), path, data))
+    working: str | None = None
+    for _made, path, data in sorted(renewals, key=lambda item: item[0]):
+        record = load(repo)
+        behind = record is not None and is_behind_head(repo, record.get("head", ""))
+        chain = commits_since(repo, record["head"] if behind and record is not None else None)
+        match = next((sha for sha, tree in chain if tree == data["tree"]), None)
+        what = f"the {data.get('level')} level's renewal of the tree {data['tree'][:12]}"
+        if match is None:
+            working = working or working_tree(repo)
+            if working == data["tree"]:
+                notes.append(f"reach: {what} waits for a commit of that tree")
+                continue
+            notes.append(f"reach: {what} discarded: no commit since the record's holds that tree, and the working tree no longer does")
+            drop(path)
+            continue
+        if data.get("whole") is None:
+            renewed = merged({}, data, match)
+        elif record is None or not behind:
+            notes.append(f"reach: {what} discarded: a quick level's recording renews a record, and there is none behind HEAD")
+            drop(path)
+            continue
+        else:
+            renewed = merged(record, data, match)
+        target = repo / RECORD
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_suffix(".tmp")
+        temp.write_text(json.dumps(renewed), encoding="utf-8")
+        os.replace(temp, target)
+        drop(path)
+        notes.append(f"reach: {what} adopted: the reach record's commit is now {match[:7]}")
+    return notes
 
 
 # ---------------------------------------------------------------------------- narrowing the import map's list
-def load(repo: Path) -> dict | None:
+def load(repo: Path, path: Path | None = None) -> dict | None:
     try:
-        return json.loads((repo / RECORD).read_text(encoding="utf-8"))
+        return json.loads((path or repo / RECORD).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -303,15 +901,21 @@ def is_behind_head(repo: Path, head: str) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", head, "HEAD"], cwd=repo, capture_output=True).returncode == 0
 
 
-def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | None = None, read_new=None) -> tuple[list[str] | None, list[str]]:
+def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | None = None, read_new=None, sources: Sources | None = None,
+             explain: dict | None = None) -> tuple[list[str] | None, list[str]]:
     """The import map's test files for ``changed``, cut to those the record shows running what changed, and the notes.
-    ``read_new`` gives a file's new text for a past commit (the replay), else the working tree is read, and the change is
-    everything since the record's commit: a call added before the last push is what the record does not know."""
+    ``read_new`` gives a file's new text for a past commit (the replay, with ``sources`` at that commit), else the
+    working tree is read, the kept renewals are adopted first (item M-R23), and the change is everything since the
+    record's commit: a call added before the last push is what the record does not know. ``explain`` gets, by file,
+    what each changed file's names were followed to (the replay's proof)."""
+    adopted: list[str] = []
+    if record is None and read_new is None:
+        adopted = adopt(repo)
     record = load(repo) if record is None else record
     if record is None:
-        return select(repo, changed), ["quick: no reach record yet (.gate/reach.json, written by a green gate.py full): the import map's list stands"]
+        return select(repo, changed), ["quick: no reach record yet (.gate/reach.json, written by a green gate.py full): the import map's list stands", *adopted]
     if not is_behind_head(repo, record.get("head", "")):
-        return select(repo, changed), [f"quick: the reach record's commit {record.get('head', '?')[:7]} is not behind HEAD: the import map's list stands"]
+        return select(repo, changed), [f"quick: the reach record's commit {record.get('head', '?')[:7]} is not behind HEAD: the import map's list stands", *adopted]
     edited: set[str] = set()
     if read_new is None:
         edited = edited_since(repo, record["head"])
@@ -319,7 +923,9 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         changed = sorted(set(changed) | edited)
     wide = select(repo, changed)
     if wide is None:
-        return None, []
+        return None, adopted
+    wide_set = set(wide)
+    sources = sources or Sources(repo)
     known = set(record["files"])
     kept: set[str] = set()
     code = [p for p in changed if p.startswith("jjcad/") and p.endswith(".py")]
@@ -327,6 +933,7 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
     if others:
         kept.update(select(repo, others) or [])
     unknown: list[str] = []
+    reasons: list[str] = []
     for rel in code:
         path = repo / rel
         try:
@@ -335,6 +942,15 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         except SyntaxError:
             change = Change(frozenset(), frozenset(), True)
         reached = reach_of(rel, change, record)
+        if reached is not None:
+            followed = follow(rel, change, record, sources, wide_set)
+            if explain is not None:
+                explain[rel] = {"names": sorted(change.names), "readers": list(followed.readers), "tests": list(followed.tests), "why": followed.why}
+            if followed.files is None:
+                reasons.append(f"quick: {rel}: {followed.why}: the import map decides")
+                reached = None
+            else:
+                reached |= followed.files
         if reached is None:
             unknown.append(rel)
             kept.update(select(repo, [rel]) or [])
@@ -342,7 +958,6 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         else:
             kept.update(reached)
     if code:
-        wide_set = set(wide)
         spawned = set(record.get("spawned", ()))
         kept.update(t for t in wide_set if t not in known)  # newer than the record
         kept.update(t for t in wide_set if t in spawned or starts_a_child_process(repo / t))  # a child process is out of its sight
@@ -354,37 +969,42 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
     ]
     if unknown:
         notes.append(f"quick: the import map decides for {', '.join(unknown)} (a change the record cannot place)")
-    return out, notes
+    return out, notes + reasons + adopted
 
 
 # ---------------------------------------------------------------------------- the measure
-def replay(repo: Path, last: int) -> list[str]:
-    """The last commits that changed code in ``jjcad``, each as a quick gate would have read it: the import map's files and
-    minutes against the cut's, by the record's own timings (today's import graph, so an estimate; N2's before and after)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gate_map import ImportMap, reachable
-
-    record = load(repo)
-    if record is None:
-        raise SystemExit("no reach record: run gate.py full first")
-    imports = ImportMap(repo)
-    seconds = record["seconds"]
+def _replayed(repo: Path, last: int):
+    """The last commits that changed code in ``jjcad``: each sha, its changed code files, and its version's reader."""
     shas = subprocess.run(["git", "log", f"-{last}", "--no-merges", "--format=%h", "--", "jjcad"], cwd=repo, capture_output=True, text=True).stdout.split()
-    lines = ["| Commit | Changed in jjcad | Import map | The cut |", "|---|---|---|---|"]
-    before = after = 0.0
     for sha in shas:
         changed = [
             p
             for p in subprocess.run(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", sha], cwd=repo, capture_output=True, text=True).stdout.split()
             if p.startswith("jjcad/") and p.endswith(".py")
         ]
-        if not changed:
-            continue
+        if changed:
 
-        def read_new(rel: str, sha: str = sha) -> str | None:
-            return read_at(repo, sha, rel)
+            def read_new(rel: str, sha: str = sha) -> str | None:
+                return read_at(repo, sha, rel)
 
-        kept, _notes = narrowed(repo, f"{sha}^", changed, lambda r, c: reachable(r, c, imports), record, read_new)
+            yield sha, changed, read_new
+
+
+def replay(repo: Path, last: int, record_path: Path | None = None) -> list[str]:
+    """The last commits that changed code in ``jjcad``, each as a quick gate would have read it: the import map's files and
+    minutes against the cut's, by the record's own timings (today's import graph, so an estimate; N2's before and after)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_map import ImportMap, reachable
+
+    record = load(repo, record_path)
+    if record is None:
+        raise SystemExit("no reach record: run gate.py full first")
+    imports = ImportMap(repo)
+    seconds = record["seconds"]
+    lines = ["| Commit | Changed in jjcad | Import map | The cut |", "|---|---|---|---|"]
+    before = after = 0.0
+    for sha, changed, read_new in _replayed(repo, last):
+        kept, _notes = narrowed(repo, f"{sha}^", changed, lambda r, c: reachable(r, c, imports), record, read_new, Sources(repo, sha))
         wide = reachable(repo, changed, imports) or []
         a, b = sum(seconds.get(t, 0.0) for t in wide) / 60, sum(seconds.get(t, 0.0) for t in kept or []) / 60
         before, after = before + a, after + b
@@ -394,5 +1014,70 @@ def replay(repo: Path, last: int) -> list[str]:
     return lines
 
 
+def compare(repo: Path, old_module: Path, last: int, record_path: Path | None = None) -> tuple[list[str], int]:
+    """Item M-R23's replay proof: each of the last commits cut by an older ``gate_reach.py`` (``old_module``) and by this
+    one on the same record. Every test file the older cut keeps is kept, or the record proves it never ran the changed
+    code: it ran none of the functions reading the changed names and its text names none of them. The lines, and the
+    count of files dropped without that proof (0 to pass)."""
+    import importlib.util
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_map import ImportMap, reachable
+
+    spec = importlib.util.spec_from_file_location("gate_reach_older", old_module)
+    assert spec is not None and spec.loader is not None
+    older = importlib.util.module_from_spec(spec)
+    sys.modules["gate_reach_older"] = older
+    spec.loader.exec_module(older)
+    record = load(repo, record_path)
+    if record is None:
+        raise SystemExit("no reach record: run gate.py full first")
+    imports = ImportMap(repo)
+    seconds = record["seconds"]
+    lines = ["| Commit | Import map | The older cut | This cut | Dropped | Added |", "|---|---|---|---|---|---|"]
+    unproved = 0
+    proofs: list[str] = []
+    for sha, changed, read_new in _replayed(repo, last):
+        select = lambda r, c: reachable(r, c, imports)  # noqa: E731
+        explain: dict = {}
+        old_kept = set(older.narrowed(repo, f"{sha}^", changed, select, record, read_new)[0] or [])
+        new_kept = set(narrowed(repo, f"{sha}^", changed, select, record, read_new, Sources(repo, sha), explain)[0] or [])
+        wide = reachable(repo, changed, imports) or []
+        dropped, added = sorted(old_kept - new_kept), sorted(new_kept - old_kept)
+        for test in dropped:
+            readers = {r for info in explain.values() for r in info["readers"]}
+            names = {n for info in explain.values() for n in info["names"]}
+            ran = sorted(r for r in readers if test in record["functions"].get(r, ()))
+            text = (repo / test).read_text(encoding="utf-8", errors="replace") if (repo / test).is_file() else ""
+            named = sorted(n for n in names if names and _word([n]).search(text))
+            proved = bool(names) and not ran and not named
+            unproved += 0 if proved else 1
+            proofs.append(
+                f"- {sha} drops {test}: "
+                + (f"it ran none of {len(readers)} reader(s) of {', '.join(sorted(names))} ({', '.join(sorted(readers)) or 'none'}) and names none of them"
+                   if proved else f"NOT PROVED (ran {ran}, names {named})")
+            )
+        minutes = lambda files: sum(seconds.get(t, 0.0) for t in files) / 60  # noqa: E731
+        lines.append(
+            f"| {sha} | {len(wide)} files, {minutes(wide):.1f} min | {len(old_kept)} files, {minutes(old_kept):.1f} min | "
+            f"{len(new_kept)} files, {minutes(new_kept):.1f} min | {len(dropped)} | {len(added)} |"
+        )
+    return [*lines, *proofs, f"{unproved} test file(s) dropped without the record's proof"], unproved
+
+
+def main(argv: list[str]) -> int:
+    repo = Path(__file__).resolve().parents[1]
+    record = None
+    if "--record" in argv:
+        at = argv.index("--record")
+        record, argv = Path(argv[at + 1]), argv[:at] + argv[at + 2 :]
+    if argv and argv[0] == "compare":
+        lines, unproved = compare(repo, Path(argv[1]), int(argv[2]) if len(argv) > 2 else 30, record)
+        print("\n".join(lines))
+        return 1 if unproved else 0
+    print("\n".join(replay(repo, int(argv[0]) if argv else 30, record)))
+    return 0
+
+
 if __name__ == "__main__":
-    print("\n".join(replay(Path(__file__).resolve().parents[1], int(sys.argv[1]) if len(sys.argv) > 1 else 30)))
+    sys.exit(main(sys.argv[1:]))

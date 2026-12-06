@@ -184,6 +184,45 @@ def test_a_progress_figure_with_its_message_or_none_where_the_work_gives_none(st
     assert job.progress == 0.25 and job.snapshot()["progress"] == 0.25  # the other job's 0.9 was not taken
 
 
+HEARD: list = []  # the listener of the hook below while a test runs one (an audit hook stays for the process)
+HOOKED: list = []
+
+
+def hear(event: str, args) -> None:
+    if HEARD and event in (jobs.SENT_EVENT, jobs.TAKEN_EVENT):
+        HEARD[0](event, args)
+
+
+def test_a_job_s_start_message_passes_the_sent_event_in_the_thread_that_starts_the_job(stand_in):
+    """Phase 2.5 item M-R23: ``Job.start`` raises ``jjcad.job.sent`` with the very message its worker is sent, in the
+    caller's own thread, before the worker starts; the gate's reach record keys the job by it."""
+    if not HOOKED:
+        sys.addaudithook(hear)
+        HOOKED.append(True)
+    heard = []
+    HEARD.append(lambda event, args: heard.append((event, threading.current_thread().name, json.loads(json.dumps(args[0])))))
+    try:
+        job = stand_in("done")
+    finally:
+        HEARD.clear()
+    assert job.wait(20) and job.state == jobs.DONE, job.snapshot()
+    assert [(event, thread) for event, thread, _message in heard] == [(jobs.SENT_EVENT, threading.current_thread().name)], heard
+    assert heard[0][2] == job.result["start"]  # the message the worker read is the one the event carried
+
+
+def test_the_worker_raises_the_taken_event_with_the_start_message_it_read():
+    """Phase 2.5 item M-R23: ``worker_main`` raises ``jjcad.job.taken`` with the start message once it has read it."""
+    script = (
+        "import json, sys\n"
+        "sys.addaudithook(lambda event, args: event == 'jjcad.job.taken' and print('TAKEN ' + json.dumps(args[0]), file=sys.stderr, flush=True))\n"
+        "from jjcad.core.jobs import worker_main\n"
+        "sys.exit(worker_main(['sketch.count']))\n"
+    )
+    start = {"type": "start", "contract": jobs.CONTRACT, "job": "job9", "kind": "sketch.count", "params": {"not": "a sketch"}}
+    code, _out, err = run_worker(start, [sys.executable, "-c", script])
+    assert code == 0 and [json.loads(line[len("TAKEN ") :]) for line in err.splitlines() if line.startswith("TAKEN ")] == [start], err
+
+
 def cancelled_in(job: jobs.Job, cancel=None) -> float:
     """The seconds from a cancel (the job's own, or ``cancel``) to the job's end."""
     started = time.perf_counter()

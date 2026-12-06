@@ -46,6 +46,11 @@ The kinds are a table of ``kind -> "module:function"``; the function is called i
 report)`` with ``report(fraction, message)`` for its progress, returns the result (a JSON-ready dict) or raises: an
 exception that carries a catalogue code keeps its own sentence, any other is ``internal.error``. No Qt here: a window
 polls ``Job.snapshot`` from a timer.
+
+The start message passes two audit events (Python's ``sys.audit``, PEP 578), each raised with the message itself:
+``jjcad.job.sent`` in the thread that starts the job, before its worker is started, and ``jjcad.job.taken`` in the
+worker once it has read the message. JJ CAD hears neither; the gate's reach record (``tools/gate_reach.py``, Phase 2.5
+item M-R23) credits what a worker runs to the test file that sent its job by them.
 """
 
 from __future__ import annotations
@@ -74,6 +79,8 @@ EXIT_GRACE_S = 5.0  # what a worker that said done or error gets to leave before
 CANCEL_EXIT = 4  # a worker that heard its cancel leaves with this (a killed one's code is Windows' 1)
 ORPHAN_EXIT = 5  # a worker whose input closed with no cancel: the parent has gone
 KEPT = 50  # finished jobs a session's list keeps, the newest
+SENT_EVENT = "jjcad.job.sent"  # the audit event of a start message as its job starts (see the module)
+TAKEN_EVENT = "jjcad.job.taken"  # the audit event of a start message as its worker reads it
 
 # kind -> "module:function", the function run in the worker (see the module)
 KINDS: dict[str, str] = {
@@ -257,6 +264,7 @@ class Job:
         self._last: dict[str, Any] | None = None  # the worker's done or error message
         self._stderr_tail = ""
         self._started = 0.0
+        self._start_message: dict[str, Any] = {}  # made by start(), sent to the worker as its first line
         self._threads: list[threading.Thread] = []
 
     # -- the parent's side ---------------------------------------------------------------------------------------
@@ -265,6 +273,8 @@ class Job:
         if self._threads:
             raise JobError(f"{self.id} was already started")
         self._started = time.perf_counter()
+        self._start_message = {"type": "start", "contract": CONTRACT, "job": self.id, "kind": self.kind, "params": self.params}
+        sys.audit(SENT_EVENT, self._start_message)
         runner = threading.Thread(target=self._run, name=f"job-{self.id}", daemon=True)
         self._threads.append(runner)
         runner.start()
@@ -361,7 +371,7 @@ class Job:
                 timer = threading.Timer(self.timeout, self._time_out)
                 timer.daemon = True
                 timer.start()
-            self._send(proc, {"type": "start", "contract": CONTRACT, "job": self.id, "kind": self.kind, "params": self.params})
+            self._send(proc, self._start_message)
             self._start_sent.set()
             assert proc.stdout is not None
             for line in proc.stdout:
@@ -550,6 +560,7 @@ def worker_main(argv: list[str]) -> int:
     if start is None or start.get("type") != "start" or start.get("contract") != CONTRACT or start.get("kind") != kind:
         print(f"the first line was not a start message of {CONTRACT} for {kind}", file=sys.stderr)
         return 2
+    sys.audit(TAKEN_EVENT, start)
     job_id = start.get("job")
     lock = threading.Lock()
 

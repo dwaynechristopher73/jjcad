@@ -77,7 +77,8 @@ SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
 REACH_VAR = "JJCAD_GATE_REACH"  # tools/gate_reach.py's ENV_VAR
-REACH_RECORD = Path(".gate") / "reach.json"
+REACH_RECORD = Path(".gate") / "reach.json"  # renewed by tools/gate_reach.py's adopt from a passed level's recording (item M-R23)
+REACH_PENDING = Path(".gate") / "reach-pending"  # tools/gate_reach.py's PENDING: each level's recording until a commit holds its tree
 RUN_LOCK = Path(".gate") / "run.lock"
 RUNS_LOG = Path(".gate") / "runs.jsonl"
 # Item M-R8 (decision 326): pytest's own report of the 20 slowest phases, printed with each run, and every test's set-up,
@@ -143,15 +144,16 @@ def git(repo: Path, *args: str, env: dict | None = None) -> str:
 
 def tree_id(repo: Path) -> str:
     """The id of the working tree as a commit of it would hold it: every tracked and untracked file git does not
-    ignore, added to a copy of the index and written as a tree (the real index is not touched)."""
-    index = Path(git(repo, "rev-parse", "--git-path", "index"))
-    if not index.is_absolute():
-        index = repo / index
+    ignore, added to an index of its own and written as a tree (the real index is not touched). The index is read from
+    HEAD with no file times, so every file is read again: a copy of the real one let git trust a file's time and size,
+    and a same-size edit in the second the index was written read as HEAD's tree (Git for Windows compares whole
+    seconds; item M-R23, whose renewal is keyed by this tree)."""
     with tempfile.TemporaryDirectory() as tmp:
-        temp_index = Path(tmp) / "index"
-        if index.exists():
-            shutil.copyfile(index, temp_index)
-        env = dict(os.environ, GIT_INDEX_FILE=str(temp_index))
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        try:
+            git(repo, "read-tree", "HEAD", env=env)
+        except GateError:
+            pass  # no commit yet: every file is new
         git(repo, "add", "-A", env=env)
         return git(repo, "write-tree", env=env)
 
@@ -759,6 +761,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     with desktop("gate.py quick") if shows_windows else nullcontext():
         env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
         plugins = ["-p", "trace_diag"]
+        recording, recorder = reach_recording(repo, "quick", env)  # item M-R23: what each test file ran, a renewal of the record
         if shows_windows:
             waits = Waits("quick", holds_file(repo, "quick", env))  # item M-R17: the start wait and the holds, told past 20 minutes
         with waits.watched() if waits is not None else nullcontext():
@@ -770,18 +773,48 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
             else:
                 notes.append("quick: no UI test reached: no idle-input wait")
             kept = keep_durations(repo, "quick", env, notes)
-            outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], env))
+            outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *recorder, *kept, REPORT], env))
             ui_tests = [p for p in changed_tests if is_ui_target(p)]
             if ui_tests:
                 small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN, **({HOLDS_VAR: env[HOLDS_VAR]} if waits is not None else {})})
                 kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
-                outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))
+                outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))  # no recording
                 notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
-    return finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits)
+    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits)
+    renew(repo, recording, tree, "quick", files, code)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
+    return code
+
+
+def reach_recording(repo: Path, level: str, env: dict) -> tuple[Path, list[str]]:
+    """Item M-R23: the level's pytest run records what each test file ran (the ``tools.gate_reach`` plugin) into a file
+    of its own under ``.gate/reach-pending``, never into the record itself: the file, and the plugin's arguments. The
+    gate's own process loads no reach module for it, so one that cannot load fails the judged run in its words."""
+    path = repo / REACH_PENDING / f"{level}-{datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}.json"
+    env[REACH_VAR] = str(path)
+    return path, ["-p", "tools.gate_reach"]
+
+
+def renew(repo: Path, recording: Path, tree: str, level: str, whole: list[str] | None, code: int) -> None:
+    """Item M-R23 (Mr. Hamilton's H4): a passed level's recording kept as a renewal of the reach record for the tree it
+    tested, with the files it ran whole (None: every file), and adopted once a commit holds that tree, now or at a later
+    quick (``tools/gate_reach.py``'s ``keep`` and ``adopt``); a failed level's recording removed."""
+    if code != 0:
+        recording.unlink(missing_ok=True)
+        shutil.rmtree(recording.parent / f"{recording.stem}.workers", ignore_errors=True)
+        return
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import gate_reach
+
+        notes = gate_reach.keep(recording, tree, level, whole) + gate_reach.adopt(repo)
+    except Exception as exc:  # noqa: BLE001 - the level passed; its recording is only not kept, which the line says
+        notes = [f"{level}: the recording of what each test file ran was not kept ({type(exc).__name__}: {exc}): the reach record stands as it was"]
+    for note in notes:
+        print(note)
 
 
 def static_check(repo: Path, base: str) -> bool:
@@ -832,9 +865,10 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
             waits.started(waited)
             before = pointer()
             plugins = ["-p", "trace_diag", "-p", IDLE_PLUGIN]
+            recording: Path | None = None
             if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
-                plugins += ["-p", "tools.gate_reach"]
-                env[REACH_VAR] = str(repo / REACH_RECORD)
+                recording, recorder = reach_recording(repo, level, env)
+                plugins += recorder
             kept_note: list[str] = []
             plugins += keep_durations(repo, level, env, kept_note)
             outcome = runner(repo, [*args, *plugins, REPORT], env)
@@ -844,7 +878,10 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits)
+        code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits)
+        if recording is not None:
+            renew(repo, recording, tree, level, None, code)  # the full level runs every file whole
+        return code
 
 
 def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock,

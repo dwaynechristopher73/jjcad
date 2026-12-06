@@ -66,7 +66,14 @@ def test_a_function_a_method_a_class_statement_and_a_module_statement_are_told_a
     assert change == gate_reach.Change(frozenset({"plain", "Shape.area"}), frozenset(), False)
     assert gate_reach.change_in(BEFORE, BEFORE.replace('return "shape"', 'return "form"')).functions == {"Shape.name"}  # a property's two halves are one name
     assert gate_reach.change_in(BEFORE, BEFORE.replace("sides = 4", "sides = 5")).module  # a field default is read without running a method
-    assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = 4")).module
+    # item M-R23: a module-level name's own statement is a name of its own, followed to its readers (narrowed); any other
+    # module-level statement, a dunder, an alias or a name beside a memoised function stays with the import map
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = 4")) == gate_reach.Change(frozenset(), frozenset(), False, frozenset({"LIMIT"}))
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = 3\nprint(LIMIT)")).module
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = 3\n__all__ = ['plain']")).module
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = os.sep")).module  # an alias: read as an object, by no name
+    memo = "\n\n@lru_cache\ndef icon():\n    return LIMIT\n"
+    assert gate_reach.change_in(BEFORE + memo, BEFORE.replace("LIMIT = 3", "LIMIT = 4") + memo).module
 
 
 def test_a_new_function_has_no_reach_of_its_own_a_new_method_reaches_its_class_and_a_gone_function_counts():
@@ -281,3 +288,266 @@ def test_the_change_is_everything_since_the_record_so_a_call_added_before_the_la
     wide = ["tests/test_one.py", "tests/test_two.py"]
     kept, _notes = gate_reach.narrowed(project, pushed, ["jjcad/x.py"], lambda _repo, _changed: list(wide), record)
     assert kept == wide
+
+
+# ---------------------------------------------------------------------------- item M-R23 (Mr. Hamilton's H4)
+# Each path of H4's five is shown by a planted regression the tests the cut keeps must catch, as M1's check was (chunk
+# 6b's S11): a module-level name followed function by function; each way a read stays with the import map; the renewal's
+# union for a file run in part; its adoption only at a commit of the tree it tested; one worker serving two test files.
+SHARED = "\n\ndef shared():\n    return 3\n"
+
+
+def write(root: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def commit(root: Path, files: dict[str, str]) -> None:
+    write(root, files)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "made")
+
+
+def record_of(root: Path) -> dict:
+    """The record of a whole run of the made suite, as ``gate.py full`` writes it."""
+    record = root / ".gate" / "reach.json"
+    proc = run_pytest(root, "tests", record=record)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return json.loads(record.read_text(encoding="utf-8"))
+
+
+def cut(root: Path, changed: list[str], record: dict, wide: list[str]) -> tuple[list[str], list[str]]:
+    return gate_reach.narrowed(root, git(root, "rev-parse", "HEAD"), changed, lambda _repo, _changed: list(wide), record)
+
+
+def caught(root: Path, kept: list[str], *words: str) -> None:
+    """The planted regression is caught by the tests the cut keeps: their run fails, saying these words."""
+    proc = run_pytest(root, *kept)
+    assert proc.returncode == 1 and all(word in proc.stdout for word in words), proc.stdout + proc.stderr
+
+
+def test_a_changed_module_level_name_reaches_the_test_files_that_ran_a_function_reading_it(project):
+    """Path 1: LIMIT is followed to one() in its own module and to three() in another, which imports it under a name of
+    its own; test_two ran neither and names it nowhere, so it is dropped, and the planted change is still caught."""
+    x = "LIMIT = 3\n\n\ndef one():\n    return LIMIT\n\n\ndef two():\n    return 2\n" + SHARED
+    commit(project, {
+        "jjcad/x.py": x,
+        "jjcad/y.py": "from jjcad.x import LIMIT as CAP\n\n\ndef three():\n    return CAP + 1\n",
+        "tests/test_one.py": "from jjcad.x import one\n\n\ndef test_one():\n    assert one() == 3\n",
+        "tests/test_three.py": "from jjcad.y import three\n\n\ndef test_three():\n    assert three() == 4\n",
+    })
+    record = record_of(project)
+    write(project, {"jjcad/x.py": x.replace("LIMIT = 3", "LIMIT = 4")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_three.py", "tests/test_two.py"])
+    assert kept == ["tests/test_one.py", "tests/test_three.py"], notes
+    caught(project, kept, "assert 4 == 3", "assert 5 == 4")
+
+
+# Each way a name is read where no recorded function shows it: the file goes to the import map (H4: "These stay
+# fail-closed"), so test_one, the only test that would catch the plant, is kept though no function it ran reads LIMIT.
+# two() reads LIMIT plainly and test_two runs it, so a cut that missed the read would keep test_two alone.
+READS = {
+    "a default argument": {"jjcad/x.py": "def one(limit=LIMIT):\n    return limit\n"},
+    "a decorator": {
+        "jjcad/x.py": "def tag(value):\n    def wrap(function):\n        function.value = value\n        return function\n\n    return wrap\n\n\n"
+        "@tag(LIMIT)\ndef one():\n    return one.value\n"
+    },
+    "a class body": {"jjcad/x.py": "class Box:\n    size = LIMIT\n\n\ndef one():\n    return Box.size\n"},
+    "another module's module-level statement": {
+        "jjcad/x.py": "",
+        "jjcad/y.py": "from jjcad.x import LIMIT\n\nDOUBLE = LIMIT\n\n\ndef one():\n    return DOUBLE\n",
+    },
+    "a string": {"jjcad/x.py": "import sys\n\n\ndef one():\n    return getattr(sys.modules[__name__], 'LIMIT')\n"},
+    "a reader run at import": {
+        "jjcad/x.py": "def table():\n    return LIMIT\n",
+        "jjcad/y.py": "from jjcad.x import table\n\nTABLE = table()\n\n\ndef one():\n    return TABLE\n",
+    },
+}
+
+
+@pytest.mark.parametrize("kind", sorted(READS))
+def test_a_name_read_at_import_or_by_string_leaves_its_file_to_the_import_map(project, kind):
+    """Path 2, each fail-closed kind: a default argument, a decorator, a class body, another module's module-level
+    statement, a string; and a function reading the name that runs at import (its answer kept in another name), which
+    test_two also runs, so the record alone would credit test_two."""
+    files = dict(READS[kind])
+    files["jjcad/x.py"] = "LIMIT = 3\n\n\ndef two():\n    return LIMIT\n" + SHARED + "\n\n" + files["jjcad/x.py"]
+    where = "jjcad.y" if "jjcad/y.py" in files else "jjcad.x"
+    also = ", table" if "def table" in files["jjcad/x.py"] else ""
+    commit(project, {
+        **files,
+        "tests/test_one.py": f"from {where} import one\n\n\ndef test_one():\n    assert one() == 3\n",
+        "tests/test_two.py": f"from jjcad.x import two{also}\n\n\ndef test_two():\n    assert two() > 0{' and table() > 0' if also else ''}\n",
+    })
+    record = record_of(project)
+    write(project, {"jjcad/x.py": files["jjcad/x.py"].replace("LIMIT = 3", "LIMIT = 4")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_one.py", "tests/test_two.py"], notes
+    assert any(why in n for n in notes for why in ("read at import", "read by string", "is called at import")), notes
+    caught(project, kept, "assert 4 == 3")
+
+
+def test_a_changed_function_called_at_import_leaves_its_file_to_the_import_map(project):
+    """Path 2 too: compute() runs at import (LIMIT holds its answer) and in test_two; the record credits test_two alone
+    beside the import, so only the import map keeps test_one, which reads what the import computed."""
+    x = "def compute():\n    return 7\n\n\nLIMIT = compute()\n\n\ndef one():\n    return LIMIT\n" + SHARED
+    commit(project, {
+        "jjcad/x.py": x,
+        "tests/test_one.py": "from jjcad.x import one\n\n\ndef test_one():\n    assert one() == 7\n",
+        "tests/test_two.py": "from jjcad.x import compute\n\n\ndef test_two():\n    assert compute() > 0\n",
+    })
+    record = record_of(project)
+    assert set(record["functions"]["jjcad/x.py::compute"]) == {gate_reach.SESSION, "tests/test_two.py"}, record["functions"]
+    write(project, {"jjcad/x.py": x.replace("return 7", "return 8")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_one.py", "tests/test_two.py"] and any("called at import" in n for n in notes), notes
+    caught(project, kept, "assert 8 == 7")
+
+
+def test_a_renewal_adds_to_a_file_it_ran_in_part_and_replaces_one_it_ran_whole(project):
+    """Path 3: the quick gate ran test_one in part (one node, as a smoke node runs) and test_two whole. test_one's
+    two() is kept beside its new functions, so a change to two() still keeps test_one, the only test that catches it."""
+    commit(project, {
+        "tests/test_one.py": "from jjcad.x import one, two\n\n\ndef test_a():\n    assert one() == 1\n\n\ndef test_b():\n    assert two() == 2\n",
+        "tests/test_two.py": "from jjcad.x import two\n\n\ndef test_two():\n    assert two() > 0\n",
+    })
+    record_of(project)
+    renewal = gate_reach.pending_path(project, "quick")
+    proc = run_pytest(project, "tests/test_one.py::test_a", "tests/test_two.py", record=renewal)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    gate_reach.keep(renewal, git(project, "rev-parse", "HEAD^{tree}"), "quick", ["tests/test_two.py"])
+    notes = gate_reach.adopt(project)
+    record = json.loads((project / ".gate" / "reach.json").read_text(encoding="utf-8"))
+    assert any("adopted" in n for n in notes) and not renewal.exists(), notes
+    assert sorted(record["functions"]["jjcad/x.py::two"]) == ["tests/test_one.py", "tests/test_two.py"], record["functions"]
+    write(project, {"jjcad/x.py": "def one():\n    return 1\n\n\ndef two():\n    return 3\n" + SHARED})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert "tests/test_one.py" in kept, notes
+    caught(project, kept, "assert 3 == 2")
+    # a file run whole is replaced: its old functions go, a file run in part keeps them, an unrun file stands
+    old = {"head": "a", "files": ["w.py", "p.py", "u.py"], "seconds": {"w.py": 9.0, "p.py": 9.0, "u.py": 9.0}, "spawned": ["w.py", "p.py"],
+           "functions": {"j.py::gone": ["w.py", "p.py", "u.py"], "j.py::kept": ["u.py"]}}
+    new = {"files": ["w.py", "p.py"], "whole": ["w.py"], "seconds": {"w.py": 1.0, "p.py": 0.5}, "spawned": [], "functions": {"j.py::new": ["w.py", "p.py"]}}
+    renewed = gate_reach.merged(old, new, "b")
+    assert renewed["functions"] == {"j.py::gone": ["p.py", "u.py"], "j.py::kept": ["u.py"], "j.py::new": ["p.py", "w.py"]}, renewed
+    assert renewed["seconds"] == {"w.py": 1.0, "p.py": 9.0, "u.py": 9.0} and renewed["spawned"] == ["p.py"] and renewed["head"] == "b", renewed
+
+
+def test_a_renewal_is_adopted_only_at_a_commit_of_the_tree_it_tested(project):
+    """Path 4: a renewal of an edit later thrown away is discarded, so the record still holds that test_one runs two();
+    one whose tree a commit holds is adopted, with that commit as the record's head."""
+    x = "def one():\n    return two() + 1\n\n\ndef two():\n    return 2\n" + SHARED
+    commit(project, {
+        "jjcad/x.py": x,
+        "tests/test_one.py": "from jjcad.x import one\n\n\ndef test_one():\n    assert one() == 3\n",
+        "tests/test_two.py": "from jjcad.x import two\n\n\ndef test_two():\n    assert two() > 0\n",
+    })
+    record_of(project)
+    reach = project / ".gate" / "reach.json"
+
+    def quick_on_the_edit() -> Path:
+        write(project, {"jjcad/x.py": x.replace("return two() + 1", "return 3")})  # one() no longer calls two()
+        renewal = gate_reach.pending_path(project, "quick")
+        proc = run_pytest(project, "tests/test_one.py", record=renewal)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        gate_reach.keep(renewal, gate_reach.working_tree(project), "quick", ["tests/test_one.py"])
+        return renewal
+
+    renewal = quick_on_the_edit()
+    assert any("waits for a commit" in n for n in gate_reach.adopt(project)) and renewal.exists()
+    git(project, "checkout", "--", "jjcad/x.py")  # the tested edit thrown away
+    assert any("discarded" in n for n in gate_reach.adopt(project)) and not renewal.exists()
+    record = json.loads(reach.read_text(encoding="utf-8"))
+    assert sorted(record["functions"]["jjcad/x.py::two"]) == ["tests/test_one.py", "tests/test_two.py"], record["functions"]
+    write(project, {"jjcad/x.py": x.replace("return 2", "return 5")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert "tests/test_one.py" in kept, notes
+    caught(project, kept, "assert 6 == 3")
+    git(project, "checkout", "--", "jjcad/x.py")
+    renewal = quick_on_the_edit()
+    git(project, "commit", "-q", "-am", "one() computes alone")
+    assert any("adopted" in n for n in gate_reach.adopt(project)) and not renewal.exists()
+    record = json.loads(reach.read_text(encoding="utf-8"))
+    assert record["head"] == git(project, "rev-parse", "HEAD") and record["functions"]["jjcad/x.py::two"] == ["tests/test_two.py"], record
+
+
+POOL = {
+    "jjcad/__main__.py": (
+        "import json\nimport os\nimport sys\n\nfrom jjcad import work\n\n\n"
+        "def serve():\n"
+        '    """One worker taking job after job, as one reused across test files would."""\n'
+        "    work.startup()\n"
+        "    for line in sys.stdin:\n"
+        "        message = json.loads(line)\n"
+        "        sys.audit('jjcad.job.taken', message)\n"
+        "        if message['kind'] == 'die':\n"
+        "            os._exit(3)\n"
+        "        sys.stdout.write(json.dumps({'result': getattr(work, message['kind'])()}) + '\\n')\n"
+        "        sys.stdout.flush()\n\n\n"
+        "if '--job' in sys.argv:\n    serve()\n"
+    ),
+    "jjcad/work.py": "def startup():\n    return 0\n\n\ndef one():\n    return 1\n\n\ndef two():\n    return 2\n",
+    "jjcad/client.py": (
+        "import json\nimport subprocess\nimport sys\n\n\n"
+        "class Pool:\n"
+        "    def __init__(self):\n"
+        "        self.proc = subprocess.Popen([sys.executable, '-m', 'jjcad', '--job', 'pool'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n\n"
+        "    def run(self, job, kind):\n"
+        "        message = {'type': 'start', 'job': job, 'kind': kind}\n"
+        "        sys.audit('jjcad.job.sent', message)\n"
+        "        self.proc.stdin.write(json.dumps(message) + '\\n')\n"
+        "        self.proc.stdin.flush()\n"
+        "        line = self.proc.stdout.readline()\n"
+        "        return json.loads(line)['result'] if line else None\n\n"
+        "    def close(self):\n"
+        "        self.proc.stdin.close()\n"
+        "        self.proc.wait(60)\n"
+        "        self.proc.stdout.close()\n"
+    ),
+    "tests/conftest.py": (
+        "import pytest\n\nfrom jjcad.client import Pool\n\n\n"
+        "@pytest.fixture(scope='session')\ndef pool():\n    pool = Pool()\n    yield pool\n    pool.close()\n"
+    ),
+    "tests/test_a.py": "def test_a(pool):\n    assert pool.run('a1', 'one') == 1\n",
+    "tests/test_b.py": "def test_b(pool):\n    assert pool.run('b1', 'two') == 2\n",
+}
+
+
+def test_one_worker_serving_two_test_files_credits_each_its_own_job(project):
+    """Path 5: one worker, started by a session-wide fixture, takes test_a's job and then test_b's; the record credits
+    one() to test_a and two() to test_b (what ran before its first job to that job's sender), and neither file is kept
+    as a starter of a process out of sight. The planted change to two() keeps test_b alone, which catches it."""
+    commit(project, POOL)
+    record = record_of(project)
+    functions = record["functions"]
+    assert functions["jjcad/work.py::one"] == ["tests/test_a.py"] and functions["jjcad/work.py::two"] == ["tests/test_b.py"], functions
+    assert functions["jjcad/work.py::startup"] == ["tests/test_a.py"] and record["spawned"] == [], record
+    assert not list((project / ".gate").glob("*.workers")), "the worker folder is removed with the run"
+    write(project, {"jjcad/work.py": POOL["jjcad/work.py"].replace("return 2", "return 3")})
+    kept, notes = cut(project, ["jjcad/work.py"], record, ["tests/test_a.py", "tests/test_b.py", "tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_b.py"], notes
+    caught(project, kept, "assert 3 == 2")
+
+
+def test_a_job_whose_worker_left_no_record_keeps_the_file_that_sent_it(project):
+    """Path 5 too: the worker dies in test_c's job and writes nothing, so neither test_a's job nor test_c's is on the
+    record: both files are kept whatever the record says, as a test that starts a process out of sight is."""
+    files = {rel: text for rel, text in POOL.items() if rel != "tests/test_b.py"}
+    commit(project, {**files, "tests/test_c.py": "def test_c(pool):\n    assert pool.run('c1', 'die') is None\n"})
+    record = record_of(project)
+    assert record["spawned"] == ["tests/test_a.py", "tests/test_c.py"] and "jjcad/work.py::one" not in record["functions"], record
+
+
+def test_the_recorder_hears_the_job_events_by_the_names_jjcad_raises_them():
+    """jjcad.core.jobs raises the two audit events the recorder and its start-up module hear, and names the thread that
+    starts a worker by the job's id."""
+    import inspect
+
+    from jjcad.core import jobs
+
+    assert (gate_reach.SENT_EVENT, gate_reach.TAKEN_EVENT) == (jobs.SENT_EVENT, jobs.TAKEN_EVENT)
+    assert 'name=f"' + gate_reach.JOB_THREAD + '{self.id}"' in inspect.getsource(jobs.Job.start)
+    gate_text = (REPO / "tools" / "gate.py").read_text(encoding="utf-8")  # the gate names the folder the renewals wait in
+    assert f'REACH_PENDING = Path(".gate") / "{gate_reach.PENDING.name}"' in gate_text and gate_reach.PENDING.parent.name == ".gate"

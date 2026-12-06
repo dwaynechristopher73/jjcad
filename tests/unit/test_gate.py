@@ -493,22 +493,78 @@ def test_a_moved_file_counts_at_its_old_path_too(repo):
     assert gate.changed_files(repo, git(repo, "rev-parse", "HEAD").strip()) == ["jjcad/core/names.py", "jjcad/core/titles.py"]
 
 
-def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, monkeypatch):
+def test_the_full_and_quick_levels_record_what_each_test_file_ran_and_screen_does_not(repo, monkeypatch):
+    """Item M-R23: full and a code change's quick record into a file of their own under ``.gate/reach-pending``, never
+    into the record (``tools/gate_reach.py`` adopts it once a commit holds the tree); quick's 1024 x 728 rerun and the
+    screen level record nothing."""
     monkeypatch.delenv(gate.REACH_VAR, raising=False)  # a real full run sets it for the suite running this test
-    runner = FakeRunner()
-    seen = {}
+    seen = []
 
     def run(root, args, env=None):
-        seen[tuple(args)] = dict(env or {})
-        return runner(root, args, env)
+        seen.append((list(args), dict(env or {})))
+        return FakeRunner()(root, args, env)
+
+    def recorded(level: str) -> bool:
+        args, env = seen.pop(0)
+        path = Path(env[gate.REACH_VAR]) if gate.REACH_VAR in env else None
+        return "tools.gate_reach" in args and path is not None and path.parent == repo / ".gate" / "reach-pending" and path.name.startswith(f"{level}-")
 
     assert gate.full(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
-    args, env = next(iter(seen.items()))
-    assert "tools.gate_reach" in args and env[gate.REACH_VAR].endswith("reach.json")
-    seen.clear()
+    assert recorded("full")
     assert gate.screen(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
-    args, env = next(iter(seen.items()))
+    args, env = seen.pop(0)
     assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
+    (repo / "tests" / "ui").mkdir()
+    edit(repo, "tests/ui/test_view.py", "def test_view():\n    assert True\n")
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=run, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
+    assert recorded("quick") and len(seen) == 1  # the rerun at 1024 x 728 is left
+    args, env = seen.pop(0)
+    assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
+
+
+def test_a_same_size_edit_with_the_file_s_old_time_is_still_a_new_tree(repo):
+    """Item M-R23: the tree id reads every file again. Built from a copy of the index, git trusted a file whose size and
+    time matched its entry (Git for Windows compares whole seconds), so an edit of the same size in the second the
+    index was written read as HEAD's tree, and a renewal of the edit would have been adopted at HEAD."""
+    path = repo / "jjcad" / "core" / "shapes.py"
+    git(repo, "config", "core.trustctime", "false")  # the change time, which no call can set back, out of git's comparison
+    old = time.time_ns() - 10 * 10**9  # an entry older than the index is trusted by its time (a newer one is "racily clean")
+    os.utime(path, ns=(old, old))
+    git(repo, "add", "jjcad/core/shapes.py")  # the index's entry takes that time
+    size, head = path.stat().st_size, git(repo, "rev-parse", "HEAD^{tree}")
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 2\n")  # "return 1" before: the same size
+    os.utime(path, ns=(old, old))
+    assert path.stat().st_size == size and git(repo, "show", "HEAD:jjcad/core/shapes.py") != path.read_text(encoding="utf-8").strip()
+    assert git(repo, "diff", "--name-only", "HEAD") == ""  # git's own diff trusts the index's time and size: the hole shown
+    assert gate.tree_id(repo) != head
+
+
+def test_a_passed_level_keeps_its_recording_as_a_renewal_of_its_tree_and_a_failed_one_drops_it(repo, monkeypatch, capsys):
+    """Item M-R23 (Mr. Hamilton's H4): a passed quick's recording is kept with the tree it tested and the files it ran
+    whole (its reached and changed test files; a smoke node or the one-seed random-order run is a part); it waits for a
+    commit of that tree. A failed level's is removed."""
+    monkeypatch.delenv(gate.REACH_VAR, raising=False)
+
+    def recording(ok: bool):
+        def run(root, args, env=None):
+            if env and gate.REACH_VAR in env:
+                path = Path(env[gate.REACH_VAR])
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"head": "", "files": ["tests/unit/test_shapes.py"], "seconds": {}, "spawned": [], "functions": {}}), encoding="utf-8")
+            return FakeRunner(ok)(root, args, env)
+
+        return run
+
+    pending = repo / ".gate" / "reach-pending"
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 30\n")
+    tree = gate.tree_id(repo)
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=recording(True), select=lambda repo, changed: ["tests/unit/test_shapes.py"], desktop=NO_DESKTOP) == 0
+    kept = list(pending.glob("quick-*.json"))
+    data = json.loads(kept[0].read_text(encoding="utf-8")) if len(kept) == 1 else {}
+    assert data.get("tree") == tree and data.get("level") == "quick" and data.get("whole") == ["tests/unit/test_shapes.py"], kept
+    assert "waits for a commit of that tree" in capsys.readouterr().out
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=recording(False), select=lambda repo, changed: ["tests/unit/test_shapes.py"], desktop=NO_DESKTOP) == 1
+    assert list(pending.glob("quick-*.json")) == kept
 
 
 def test_every_level_that_runs_tests_keeps_each_tests_durations_and_prints_the_20_slowest(repo, monkeypatch):
