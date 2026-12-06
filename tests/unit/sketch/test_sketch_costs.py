@@ -364,6 +364,7 @@ def test_the_value_only_path_reads_as_a_fresh_solve_of_the_same_params(edit):
     assert len(mine) == len(theirs) and all(_close(e, f) for e, f in zip(mine, theirs)), edit
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("what", ["freedoms", "redundancy"])
 def test_a_moved_piece_that_reads_otherwise_than_the_last_report_falls_back_to_the_full_solve(what):
     """The value-only path carries the last report over only while each piece a change moved reads, at its solution,

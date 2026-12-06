@@ -154,6 +154,7 @@ def test_pieces_are_the_entities_a_constraint_or_dimension_joins_and_the_origin_
     assert pieces(sketch) == [[a.id, b.id], [circle.id, d.id], [c.id], [lone.id]]
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("name", ["free", "one_unfixed", "conflict", "redundant"])
 def test_the_pieces_report_what_the_whole_sketch_reports(name):
     sketch = Sketch()

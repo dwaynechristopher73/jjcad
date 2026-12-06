@@ -213,6 +213,7 @@ def test_the_names_search_budget_is_defined_once():
     assert editor_module.SketchEditor.NAMING_BUDGET_S == judgement.NAMING_BUDGET_S
 
 
+@pytest.mark.timing
 def test_the_carried_report_is_the_one_a_whole_solve_makes(make_session):
     """The report after an edit that carried the import is, field by field, the one a solve of the same params from
     nothing makes: its freedoms, redundancy, colours and Tangent points."""
@@ -251,6 +252,7 @@ def test_proven_pieces_keep_the_latest_and_drop_the_oldest_unread():
     assert len(kept) == ProvenPieces.LIMIT + 10
 
 
+@pytest.mark.timing
 def test_a_piece_found_standing_by_a_value_edit_is_carried_without_its_colours_then_coloured_afresh():
     """The value-only path proves a piece it finds standing where it was moved (a Move since), without its colours: a
     later solve that asks no colours carries it unloaded, one that asks them loads it and colours it as a whole solve

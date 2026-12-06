@@ -291,6 +291,7 @@ def assert_close(a, b, where: str) -> None:
         assert a == b, where
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("name", list(CASES))
 def test_a_placed_pattern_reads_and_solves_as_its_full_form(name, monkeypatch):
     """The same report (status, dof, conflicts, redundancies, collapses, every entity's colour) as every copy solved

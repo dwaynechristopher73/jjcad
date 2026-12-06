@@ -343,6 +343,7 @@ def _chain(backend, n: int) -> None:
     backend.add_constraint("K0", "fix", ["L1.start"])
 
 
+@pytest.mark.timing
 def test_probe_stops_at_its_budget_and_says_so():
     backend = create_backend()
     _chain(backend, 60)

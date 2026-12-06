@@ -109,6 +109,7 @@ def test_holding_fixed_geometry_as_constants_changes_no_dof_redundancy_or_confli
     assert outcome(sketch) == without_constants(monkeypatch, sketches()[name])
 
 
+@pytest.mark.timing
 def test_an_exploded_texts_pieces_are_held_as_constants_and_its_dof_is_unchanged(monkeypatch):
     sketch = exploded()
     backend = build_backend(sketch)

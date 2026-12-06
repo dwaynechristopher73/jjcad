@@ -20,7 +20,12 @@ The reading is by the syntax tree of one file at a time, fail-closed where it ca
 
 What it does not see, the reading in ``docs/testing/timing-tests.md`` names by hand: a time a child process measures and
 prints, a time the product measures (``result.seconds``), and a verdict a product's own wall-clock budget decides (the
-probe's 50 ms) read on the faster of two runs.
+probe's 50 ms). For the last, every test that names the probe's figures (``probe_complete``, ``probe_seconds``,
+``probe_budget_s``) or compares solve reports (``report_of``, a ``.constrained`` equality), in its body or a function of
+its file it calls, is a test the reading must name (``budget``), judging or not (item-check round 1, Mr. Hamilton's
+row 3). It is also blind, and fails open, to a clock bound to a name at module level (``CLOCK = time.perf_counter``),
+a timing helper imported from another module or reached through a fixture's value, and a helper method of a class; no
+test in the tree uses those forms at the item's reading (item-check round 1, notes 8 and 13).
 
     python tools/timing_reading.py            # every test that judges a time by this reading, marked or not
     python tools/timing_reading.py --readers  # every test that reads a clock, directly or through its file's functions
@@ -36,9 +41,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parent.parent
-CLOCKS = frozenset({"perf_counter", "monotonic", "time", "perf_counter_ns", "monotonic_ns"})
-# A file that names one of the three clocks (the SPEC's set: 53 test files at 82f39bb by ``git grep -lw``).
-CLOCK_FILE = re.compile(r"\b(perf_counter|monotonic)\b|\btime\.time\b")
+CLOCKS = frozenset({"perf_counter", "monotonic", "time", "perf_counter_ns", "monotonic_ns", "time_ns"})
+# A file that names one of the clocks (the SPEC's set: 53 test files at 82f39bb by ``git grep -lw``), in every form the
+# reading follows: the ``_ns`` forms, ``from time import time`` and the module under another name.
+CLOCK_FILE = re.compile(
+    r"\b(?:perf_counter|monotonic)(?:_ns)?\b|\btime\.time(?:_ns)?\b|\btime_ns\b|\bfrom\s+time\s+import\b[^\n]*\btime\b|\bimport\s+time\s+as\b"
+)
+# A test the reading must name though it reads no clock: the probe's figures, or two solve reports compared.
+BUDGET = re.compile(r"\bprobe_(?:complete|seconds|budget_s)\b|\breport_of\(|\.constrained\s*==|==\s*[\w.\[\]()'\"]*\.constrained\b")
 MARKER = "timing"
 _ORDERING = (ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _FILLERS = frozenset({"append", "extend", "insert", "add", "update", "setdefault", "appendleft", "put"})
@@ -51,6 +61,7 @@ class Verdict(NamedTuple):
     reads: bool  # reads a clock, directly or through a function of its file
     judges: tuple[int, ...]  # the lines where it compares a clock reading to a limit
     marked: bool  # carries the ``timing`` marker (its own, its class's or the module's)
+    budget: bool = False  # names the probe's figures or compares solve reports (``BUDGET``), itself or through its file
 
 
 def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
@@ -61,8 +72,9 @@ def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
 class Reading:
     """One file's syntax tree, read for clock readings and the comparisons made on them."""
 
-    def __init__(self, tree: ast.Module):
+    def __init__(self, tree: ast.Module, text: str = ""):
         self.tree = tree
+        self.text = text
         self.time_names: set[str] = set()
         self.clock_names: set[str] = set()
         for node in ast.walk(tree):
@@ -74,6 +86,14 @@ class Reading:
         for node in tree.body:
             if isinstance(node, _FUNCS):
                 self.functions[node.name] = node
+        self.budgeted: set[str] = set()  # names the probe's figures or compares solve reports, itself or through the file
+        grown = True
+        while grown:
+            grown = False
+            for name, fn in self.functions.items():
+                if name not in self.budgeted and self.budget(fn):
+                    self.budgeted.add(name)
+                    grown = True
         self.clock_functions: set[str] = set()  # a call carries a clock read
         self.readers: set[str] = set()  # reads a clock somewhere in its body
         self.judging: set[str] = set()  # compares a clock reading to a limit
@@ -200,6 +220,14 @@ class Reading:
         ptaint = self.taint(fn, seed=set(_params(fn)))
         return any(isinstance(r, ast.Return) and r.value is not None and any(self._ordering_on(c, ptaint) for c in ast.walk(r.value)) for r in ast.walk(fn))
 
+    def budget(self, fn: ast.AST) -> bool:
+        """``fn`` names the probe's figures or compares solve reports (``BUDGET``), or names a function of the file that does."""
+        if BUDGET.search(ast.get_source_segment(self.text, fn) or ""):
+            return True
+        return any(
+            isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in self.budgeted and n.id != getattr(fn, "name", None) for n in ast.walk(fn)
+        )
+
     def reads(self, fn: ast.AST) -> bool:
         return any(
             self.is_clock(n) or (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in self.readers and n.id != getattr(fn, "name", None))
@@ -266,43 +294,62 @@ def _tests(tree: ast.Module):
 def read_source(text: str) -> list[Verdict]:
     """Every test of one file's source, read."""
     tree = ast.parse(text)
-    reading = Reading(tree)
+    reading = Reading(tree, text)
     whole = _module_marked(tree)
-    return [Verdict(name, fn.lineno, reading.reads(fn), tuple(reading.judgements(fn)), marked or whole) for name, fn, marked in _tests(tree)]
+    return [
+        Verdict(name, fn.lineno, reading.reads(fn), tuple(reading.judgements(fn)), marked or whole, reading.budget(fn)) for name, fn, marked in _tests(tree)
+    ]
+
+
+def _text(path: Path) -> str:
+    """A file's text as Python reads it: UTF-8, a leading byte order mark dropped (PowerShell's Set-Content writes one)."""
+    return path.read_bytes().decode("utf-8-sig")
 
 
 def read_file(path: Path) -> list[Verdict]:
-    return read_source(path.read_text(encoding="utf-8"))
+    return read_source(_text(path))
 
 
 def test_files(repo: Path = REPO) -> list[Path]:
     return sorted(p for p in (repo / "tests").rglob("*.py") if "__pycache__" not in p.parts)
 
 
+def read_tree(repo: Path = REPO) -> dict[str, list[Verdict]]:
+    """Every test file's reading by its repo path, read once."""
+    return {p.relative_to(repo).as_posix(): read_file(p) for p in test_files(repo)}
+
+
 def clock_files(repo: Path = REPO) -> list[str]:
-    """The test-tree files that name a clock, as repo paths (the set ``docs/testing/timing-tests.md`` reads)."""
-    return [p.relative_to(repo).as_posix() for p in test_files(repo) if CLOCK_FILE.search(p.read_text(encoding="utf-8"))]
+    """The test-tree files that name a clock, as repo paths (the files ``docs/testing/timing-tests.md`` reads whole)."""
+    return [p.relative_to(repo).as_posix() for p in test_files(repo) if CLOCK_FILE.search(_text(p))]
 
 
-def unmarked(repo: Path = REPO) -> list[str]:
+def unmarked(repo: Path = REPO, readings: dict[str, list[Verdict]] | None = None) -> list[str]:
     """Every test this reading finds comparing a clock reading to a limit without the marker, with its lines."""
-    out = []
-    for path in test_files(repo):
-        for v in read_file(path):
-            if v.judges and not v.marked:
-                out.append(f"{path.relative_to(repo).as_posix()}::{v.test} (line {v.line}; the comparison at line(s) {', '.join(map(str, v.judges))})")
-    return out
+    readings = read_tree(repo) if readings is None else readings
+    return [
+        f"{rel}::{v.test} (line {v.line}; the comparison at line(s) {', '.join(map(str, v.judges))})"
+        for rel, verdicts in readings.items()
+        for v in verdicts
+        if v.judges and not v.marked
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--readers", action="store_true", help="every test that reads a clock, judging or not")
+    parser.add_argument("--readers", action="store_true", help="every test that reads a clock or the probe's figures, judging or not")
     args = parser.parse_args(argv)
-    for path in test_files():
-        for v in read_file(path):
-            if v.judges or (args.readers and v.reads):
-                verdict = f"judges (line {', '.join(map(str, v.judges))})" if v.judges else "reads, judges nothing"
-                print(f"{path.relative_to(REPO).as_posix()}::{v.test}: {verdict}; {'marked' if v.marked else 'NOT MARKED'}")
+    for rel, verdicts in read_tree().items():
+        for v in verdicts:
+            if v.judges or (args.readers and (v.reads or v.budget)):
+                verdict = (
+                    f"judges (line {', '.join(map(str, v.judges))})"
+                    if v.judges
+                    else "reads a clock, judges nothing"
+                    if v.reads
+                    else "names the probe's figures"
+                )
+                print(f"{rel}::{v.test}: {verdict}; {'marked' if v.marked else 'NOT MARKED'}")
     return 0
 
 

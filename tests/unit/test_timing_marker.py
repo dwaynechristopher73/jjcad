@@ -16,10 +16,16 @@ READING = REPO / "docs" / "testing" / "timing-tests.md"
 _ROW = re.compile(r"^\| `(?P<file>tests/[^`]+)` \| (?:`(?P<test>[^`]+)`|\(none\)) \| (?P<judges>yes|no) \| (?P<why>.+) \|$")
 
 
-def test_every_test_that_compares_a_clock_reading_to_a_limit_carries_the_timing_marker():
+@pytest.fixture(scope="module")
+def tree_reading() -> dict[str, list[timing_reading.Verdict]]:
+    """Every test file's reading, read once for the module's two tree tests (item-check round 1, notes 9 and 15)."""
+    return timing_reading.read_tree(REPO)
+
+
+def test_every_test_that_compares_a_clock_reading_to_a_limit_carries_the_timing_marker(tree_reading):
     # The marker's registration (tests/conftest.py's pytest_configure) is not asserted here: the gate at the item's base
     # holds that file at the base, where the line is not (tools/base_judge.py), and the item's pass is judged there (S292).
-    unmarked = timing_reading.unmarked(REPO)
+    unmarked = timing_reading.unmarked(REPO, tree_reading)
     assert not unmarked, (
         f"{len(unmarked)} test(s) compare a clock reading to a limit without @pytest.mark.timing (add it, and the test's row "
         f"in {READING.relative_to(REPO).as_posix()}):\n" + "\n".join(unmarked)
@@ -115,6 +121,26 @@ JUDGING = {
             t0 = time.perf_counter()
             assert within(time.perf_counter() - t0, 1.0)
         """,
+    "a helper with no arguments that returns the time": """
+        import time
+
+        T0 = time.perf_counter()
+
+        def elapsed():
+            return time.perf_counter() - T0
+
+        {mark}
+        def test_it():
+            assert elapsed() < 1.0
+        """,
+    "a nanosecond clock": """
+        import time
+
+        {mark}
+        def test_it():
+            t0 = time.time_ns()
+            assert time.time_ns() - t0 < 10**9
+        """,
     "a judging helper the test calls": """
         import time
 
@@ -180,6 +206,21 @@ def test_a_scratch_test_that_compares_a_clock_reading_to_a_limit_is_refused_with
     assert scratch(tmp_path, METHOD.replace("{mark}", "@pytest.mark.timing")) == []
 
 
+def test_a_test_file_saved_with_a_byte_order_mark_is_read(tmp_path):
+    """PowerShell's Set-Content writes one, and pytest imports such a file (item-check round 1, notes 7 and 13)."""
+    path = tmp_path / "tests" / "unit" / "test_scratch.py"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\xef\xbb\xbf" + textwrap.dedent(JUDGING["a reading against a limit"].replace("{mark}", "")).lstrip("\n").encode("utf-8"))
+    assert [line.split(" ")[0] for line in timing_reading.unmarked(tmp_path)] == ["tests/unit/test_scratch.py::test_it"]
+    assert timing_reading.clock_files(tmp_path) == ["tests/unit/test_scratch.py"]
+
+
+@pytest.mark.parametrize("source", ["time.perf_counter_ns()", "time.monotonic_ns()", "time.time_ns()", "from time import time\n", "import time as clock\n"])
+def test_a_file_that_reads_any_clock_the_reading_follows_is_a_clock_file(source):
+    """The file set and the clock set read the same clocks (item-check round 1, notes 6 and 13)."""
+    assert timing_reading.CLOCK_FILE.search(source), source
+
+
 def reading_rows() -> list[dict[str, str]]:
     rows = []
     for line in READING.read_text(encoding="utf-8").splitlines():
@@ -190,23 +231,25 @@ def reading_rows() -> list[dict[str, str]]:
     return rows
 
 
-def test_the_reading_names_every_file_that_reads_a_clock_and_says_yes_exactly_where_a_test_carries_the_marker():
+def test_the_reading_names_every_file_that_reads_a_clock_and_says_yes_exactly_where_a_test_carries_the_marker(tree_reading):
     rows = reading_rows()
     files = timing_reading.clock_files(REPO)
-    assert sorted({row["file"] for row in rows}) == files, "the reading's files are not the files that name a clock"
+    missing = sorted(set(files) - {row["file"] for row in rows})
+    assert not missing, f"files that name a clock with no row in the reading: {missing}"
     named = {(row["file"], row["test"]): row["judges"] for row in rows if row["test"]}
-    wrong = []
-    for path in timing_reading.test_files(REPO):
-        rel = path.relative_to(REPO).as_posix()
-        verdicts = {v.test: v for v in timing_reading.read_file(path)}
+    wrong = [f"{file}: no such test file" for file in sorted({row["file"] for row in rows}) if file not in tree_reading]
+    for rel, found in tree_reading.items():
+        verdicts = {v.test: v for v in found}
         wrong += [f"{rel}::{test}: no such test" for (file, test) in named if file == rel and test not in verdicts]
         for v in verdicts.values():
             if v.marked and named.get((rel, v.test)) != "yes":
                 wrong.append(f"{rel}::{v.test}: carries the marker, but its row does not say yes")
-            elif rel in files and (v.reads or v.judges) and (rel, v.test) not in named:
+            elif (v.reads or v.judges) and (rel, v.test) not in named:
                 wrong.append(f"{rel}::{v.test}: reads a clock and has no row")
+            elif v.budget and (rel, v.test) not in named:
+                wrong.append(f"{rel}::{v.test}: reads the probe's figures or compares solve reports, and has no row")
             elif (rel, v.test) in named and named[(rel, v.test)] == "yes" and not v.marked:
                 wrong.append(f"{rel}::{v.test}: its row says yes, but it carries no marker")
     none_rows = {row["file"] for row in rows if not row["test"]}
     wrong += [f"{file}: a (none) row beside rows naming its tests" for file in none_rows if any(f == file for f, _ in named)]
-    assert not wrong, "\n".join(wrong)
+    assert not wrong, f"{len(wrong)} wrong:\n" + "\n".join(wrong)

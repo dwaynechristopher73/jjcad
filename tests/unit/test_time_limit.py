@@ -113,6 +113,7 @@ print("held", round(time.perf_counter() - start, 2))
 """
 
 
+@pytest.mark.timing
 def test_the_sampler_weighs_a_sample_a_c_call_held_back(tmp_path):
     """Item M-R21 (c), item-check round 1 (rows 6 and 9 (3)): the bootstrap itself gives a sample the GIL held back the
     intervals it stood for; a weight of 1 for every sample would count a long C call as one sample."""
