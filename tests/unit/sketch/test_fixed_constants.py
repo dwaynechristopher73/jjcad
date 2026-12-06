@@ -118,6 +118,7 @@ def test_an_exploded_texts_pieces_are_held_as_constants_and_its_dof_is_unchanged
     assert without_constants(monkeypatch, sketch)["dof"] == 0
 
 
+@pytest.mark.timing
 def test_a_free_line_made_coincident_with_an_exploded_letters_end_solves_onto_it():
     sketch = exploded()
     letter = first_line(sketch)
@@ -161,6 +162,7 @@ def test_a_joint_between_fixed_pieces_whose_ends_do_not_meet_is_solved_and_named
     assert report.status == "failed" and joint.id in report.conflicting and set(report.conflicting) <= fixes | {joint.id}, report
 
 
+@pytest.mark.timing
 def test_an_exploded_text_solves_with_its_diagnosis_inside_the_limit():
     sketch = exploded()
     times = []

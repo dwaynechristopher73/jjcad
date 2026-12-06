@@ -317,6 +317,7 @@ def test_an_arc_swept_past_a_half_turn_moves_its_centre_across_its_chord_and_is_
 # -- the cost ------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.timing
 def test_the_signature_on_the_8000_segment_import_adds_little_to_a_dimension_edit(monkeypatch):
     """The 8,000 segments end to end as an import arrives (fixed, joined), and a dimensioned line beside them: what the
     guard adds to the edit (the dimensions read, the start kept, the signature before and after) against the same edit
@@ -645,6 +646,7 @@ def test_a_kept_sketch_puts_back_its_offset_links_distance():
     assert s.constraints[made.constraint_id].params["distance"] == 3.0 and s.entities["C1"].radius == 10.0
 
 
+@pytest.mark.timing
 def test_a_stepped_edit_beside_the_8000_segment_import_steps_only_its_own_piece():
     """The triangle's there-and-back return, its stepped solve, beside the 8,000 segments end to end of an import: the
     steps solve and read the triangle's piece alone (decision 104), so the edit costs little more than the direct solve

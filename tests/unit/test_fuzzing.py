@@ -7,6 +7,8 @@ from __future__ import annotations
 import hashlib
 import time
 
+import pytest
+
 from tests import fuzzing
 
 ANSWERS_THEN = "import sys\nfor line in sys.stdin:\n    {then}\n"
@@ -20,6 +22,7 @@ def test_the_same_seed_gives_the_same_changed_files_and_another_seed_others():
     assert len(samples) >= 5 and sum(data != samples[name.split("-", 1)[1]] for name, data in first) >= 25, "the changed files are the samples unchanged"
 
 
+@pytest.mark.timing
 def test_a_reader_that_does_not_answer_in_time_is_a_hang_and_the_next_file_is_still_read(tmp_path):
     reader = fuzzing.Reader(time_limit=1.5, serve=ANSWERS_THEN.format(then="import time; time.sleep(60)"))
     try:

@@ -113,6 +113,7 @@ def test_the_font_list_names_the_common_fonts():
     assert "Arial" in fonts and "Times New Roman" in fonts and len(fonts) > 3
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("string, limit", [("JJ CAD 42", LIMIT_9_S), ("Jack James LLC leather card holder 1234!", LIMIT_40_S)])
 def test_building_the_letters_stays_within_the_spike_limits(string, limit):
     text.letters("warm", "Arial", 10.0)  # the font file loaded once

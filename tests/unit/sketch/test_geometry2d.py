@@ -247,6 +247,7 @@ def random_sketch(n: int, seed: int = 5) -> Sketch:
 MAX_FIRST_HOVER_S = 0.150 if RUNNER else 0.030
 
 
+@pytest.mark.timing
 def test_the_first_hover_after_a_commit_finds_a_curves_crossings_at_400_entities_in_time():
     s = random_sketch(400)
     picks = {"line": "L1", "ellipse": "E1", "spline": "S1"}

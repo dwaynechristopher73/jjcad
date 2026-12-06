@@ -250,6 +250,7 @@ def test_the_rubber_band_is_drawn_over_the_canvas(box, session, qtbot, qapp):
     assert not band.isVisible()
 
 
+@pytest.mark.timing
 def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, qtbot, qapp, request):
     """Addition A: box selection on the one-million-triangle scene stays
     quick. The mesh has no selectable entities, so the rectangle only costs

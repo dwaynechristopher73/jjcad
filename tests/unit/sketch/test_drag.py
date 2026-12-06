@@ -144,6 +144,7 @@ def _chain(n: int) -> Sketch:
     return sketch
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("n", [50, 400])
 def test_drag_move_cost_on_a_large_sketch(n: int):
     # the same 20 moves made twice, each in a fresh drag on a fresh chain, and each move's faster time kept (decision 168)

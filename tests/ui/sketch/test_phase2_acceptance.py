@@ -138,6 +138,7 @@ def colour_share(window, canvas, session, predicate) -> dict[str, float]:
     return shares
 
 
+@pytest.mark.timing
 def test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_constrained_with_the_padlock_in_under_50_ms(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     frame_the_bracket(qtbot, canvas, session)

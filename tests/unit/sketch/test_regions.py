@@ -297,6 +297,7 @@ def random_sketch(count: int, seed: int) -> Sketch:
     return sketch
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("count, limit", [(50, LIMIT_50_S), (400, LIMIT_400_S)])
 def test_region_split_timing(count, limit):
     sketch = random_sketch(count, seed=7)

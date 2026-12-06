@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import time
 
+import pytest
+
 from jjcad.kernel.meshes import BENCHMARK_GRID, benchmark_terrain, grid_triangle_count
 
 
+@pytest.mark.timing
 def test_benchmark_mesh_has_a_million_triangles():
     assert grid_triangle_count(BENCHMARK_GRID) >= 1_000_000
     timings = []

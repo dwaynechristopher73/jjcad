@@ -75,6 +75,7 @@ def _timed(canvas, qapp, action) -> tuple[float, float]:
     return frames / elapsed if elapsed > 0 else 0.0, worst
 
 
+@pytest.mark.timing
 def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, request):
     count = session.run("view.benchmark")
     assert count >= 1_000_000 and canvas.scene.triangle_count() == count

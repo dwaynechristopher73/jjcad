@@ -278,6 +278,7 @@ def test_the_unit_and_the_distances_place_the_drawing_in_millimetres_from_the_sk
     assert lines[0].start == pytest.approx((10.0, -5.0)) and lines[1].end == pytest.approx((10.0 + 50.8, -5.0 + 25.4))
 
 
+@pytest.mark.timing
 def test_a_large_import_joins_its_ends_inside_the_limit(tmp_path):
     """8,000 segments end to end, the largest of X1's spike (S115): with the join searching a list of every first end
     the read and placement took 2,972 ms here; with the grid about 200 ms. Timed together, the better of two passes."""

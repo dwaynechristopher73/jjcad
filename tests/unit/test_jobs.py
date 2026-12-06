@@ -192,6 +192,7 @@ def cancelled_in(job: jobs.Job, cancel=None) -> float:
     return time.perf_counter() - started
 
 
+@pytest.mark.timing
 def test_a_cancel_is_sent_as_a_message_and_ends_the_job_within_a_second(stand_in, tmp_path):
     def case() -> float:
         held = stand_in("hold")
@@ -210,6 +211,7 @@ def test_a_cancel_is_sent_as_a_message_and_ends_the_job_within_a_second(stand_in
     assert job.state == jobs.CANCELLED
 
 
+@pytest.mark.timing
 def test_a_worker_that_does_not_hear_the_cancel_is_killed_within_a_second(stand_in):
     ended: list[jobs.Job] = []
 
@@ -321,6 +323,7 @@ def test_a_worker_whose_parent_has_gone_ends_by_itself(boxes_step, tmp_path, mon
         proc.stdout.close()
 
 
+@pytest.mark.timing
 def test_a_step_import_on_the_job_class_reports_progress(boxes_step, session):
     read = importers.StepImport(boxes_step, jobs_list=session.jobs).start()
     seen: list[tuple[float | None, str]] = []
@@ -342,6 +345,7 @@ def test_a_step_import_on_the_job_class_reports_progress(boxes_step, session):
     assert [(job["id"], job["kind"], job["state"], job["progress"]) for job in listed["jobs"]] == [("job1", "import.step", "done", 1.0)]
 
 
+@pytest.mark.timing
 def test_a_step_import_cancels_within_a_second_and_leaves_the_design_unchanged(boxes_step, session, monkeypatch):
     session.execute("solid.box", {"length": 40, "width": 20, "height": 10}).unwrap()
     before = state.dumps(api.state_dump(session, model=True))

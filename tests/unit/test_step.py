@@ -155,6 +155,7 @@ def test_the_deliberate_crash_hides_itself_from_windows_error_reporting(monkeypa
         kernel32.SetErrorMode(before)
 
 
+@pytest.mark.timing
 def test_worker_hang_hits_the_time_limit(box_step, monkeypatch):
     monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")
     started = time.perf_counter()
@@ -176,6 +177,7 @@ def test_job_runs_in_the_background(box_step, monkeypatch):
     assert [b.id for b in job.finish().bodies] == ["Body1"]
 
 
+@pytest.mark.timing
 def test_job_cancel_stops_the_worker_quickly(box_step, monkeypatch):
     """Cancel during a slow read: the job ends as cancelled well before the
     worker would have finished, and the worker process is gone."""

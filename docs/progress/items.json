@@ -5464,8 +5464,14 @@
    "chunk": "phase-2-5",
    "title": "The timing marker",
    "spec": "docs/specs/phase-2-5.md#m-r22",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP56"
+   ],
+   "started": "2026-12-06",
+   "base": "2ee873c62073b27e7868db16fbc5764074367973",
+   "blocked_by": null
   },
   {
    "id": "M-R23",

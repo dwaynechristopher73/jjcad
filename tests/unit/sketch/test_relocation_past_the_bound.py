@@ -360,6 +360,7 @@ def test_a_joint_between_a_held_line_and_a_fixed_arc_left_apart_is_dropped_befor
     assert not solves, f"held solves made for a joint no solve can meet: {solves}"
 
 
+@pytest.mark.timing
 def test_a_modify_commands_answer_lists_what_it_added_and_removed_in_one_pass():
     """Item E14d's figures (session PP47): a modify command's answer (``modify_ops._answer``, every Move, Scale, Trim and
     the rest) built the set of the ids before the edit once for each id after it, 20.4 s of its own time beside the
@@ -904,6 +905,7 @@ def test_a_refusals_detail_from_the_worker_is_raised_with_it_by_the_window(make_
     assert getattr(raised.value, "detail", "") == "dof -1", "the refusal's detail was lost in the window"
 
 
+@pytest.mark.timing
 def test_the_workers_answer_takes_its_held_pieces_in_one_pass(monkeypatch):
     """S248 (4) (Mr. Hamilton's FLAG and the reviewer's note 12 of round 2): the worker's answer made the set of the cut's
     ids again for every entity, constraint and dimension of the whole sketch, as ``modify_ops._answer`` did (S245 (5)).
@@ -985,6 +987,7 @@ def test_a_held_short_search_tries_no_share_it_could_not_take(monkeypatch):
     assert not failed, f"failed held solves of the piece ({len(failed)}), of {failed[:2]} entities"
 
 
+@pytest.mark.timing
 def test_the_confirming_solve_holds_a_fixed_source_as_the_pieces_solve_does():
     """S248 (5) (Mr. Hamilton's FLAG of round 2): the confirming solve loaded a fixed entity free under its Fix's
     equations, so the offset link of a fixed outline's whole copy moved off it was a solve of every source parameter,
@@ -1028,6 +1031,7 @@ def _staircase(lines: int):
     return s, ids
 
 
+@pytest.mark.timing
 def test_the_confirming_solves_read_the_sketch_once(monkeypatch):
     """S248 (5), the reviewer's notes 13 and 19 of round 2: ``_kept_alone`` read the whole sketch again for each
     candidate (its items, every constraint and dimension, its entities), so a Rotate of a chain whose every line is held

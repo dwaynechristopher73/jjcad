@@ -34,6 +34,7 @@ def record(line: str) -> None:
 # -- a large free piece's count, deferred ----------------------------------------------------------------------------
 
 
+@pytest.mark.timing
 def test_a_2000_segment_free_outline_is_solved_within_its_bound_and_says_its_freedoms_were_not_counted():
     """The SPEC's third test: a free outline of 2,000 segments, one piece, was diagnosed twice at each solve (47 s in
     S115, one diagnosis 31.9 s today). Past ``COUNT_LIMIT`` the piece is solved without a diagnosis and the report
@@ -244,6 +245,7 @@ def test_count_freedoms_typed_and_as_a_job_gives_the_full_count(monkeypatch):
 # -- the probe's budget --------------------------------------------------------------------------------------------
 
 
+@pytest.mark.timing
 def test_the_probe_starts_no_diagnosis_its_budget_cannot_finish():
     """A chain of 400 free lines from a fixed point, its budget a quarter of one diagnosis of it measured in this run
     (about 40 ms on this PC; Mr. Hamilton's PP38 row 11: a fixed 5 ms held only while a diagnosis took longer): the probe
@@ -650,6 +652,7 @@ def test_planned_equations_whose_geometry_is_not_held_are_made_at_the_hold(case,
     assert planned == outcome(), planned
 
 
+@pytest.mark.timing
 def test_a_dimension_edit_beside_an_8000_segment_import_solves_its_own_piece():
     """Decision 372's cost: a dimensioned line beside an 8,000-segment import (fixed, joined, as an import arrives). The
     edit's value-only solve loaded the whole sketch on one backend and solved and diagnosed the import with the line,

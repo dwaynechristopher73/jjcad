@@ -249,6 +249,7 @@ def _box_part(canvas):
     return image.copy(QRect(0, image.height() // 3, image.width() * 2 // 3, image.height() // 3 + image.height() // 6))
 
 
+@pytest.mark.timing
 def test_the_window_answers_a_viewcube_click_within_a_second_while_a_file_is_read(canvas, window, session, qtbot, monkeypatch):
     """ROADMAP's pass criterion: a real click on the ViewCube while the import runs turns the view, on the screen,
     within one second of the click. Two clicks are set for 0.3 s and 1.6 s after Open is run and each is timed from

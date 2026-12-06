@@ -71,6 +71,7 @@ def seconds(text: str, word: str) -> float:
     return float(re.search(rf"{word}\b[^\n]*? after ([\d.]+) s", text).group(1))
 
 
+@pytest.mark.timing
 def test_a_second_process_waits_naming_the_holder_then_gives_up_with_a_plain_message(lock_args):
     with desktop_lock.DesktopLock("the first holder", **lock_args) as first:
         assert first.state == "acquired"
@@ -83,6 +84,7 @@ def test_a_second_process_waits_naming_the_holder_then_gives_up_with_a_plain_mes
     assert "STATE acquired" in proc.stdout and seconds(proc.stdout, "STATE") < 1.0, "the lock was not free once the first holder let go"
 
 
+@pytest.mark.timing
 def test_a_process_the_holder_starts_runs_inside_its_lock_without_waiting(lock_args):
     with desktop_lock.DesktopLock("gate.py full", **lock_args):
         proc = another_process(lock_args, timeout=5.0, holder=os.environ[HOLDER_ENV], purpose="its pytest run")
@@ -90,6 +92,7 @@ def test_a_process_the_holder_starts_runs_inside_its_lock_without_waiting(lock_a
     assert "STATE inherited" in proc.stdout and seconds(proc.stdout, "STATE") < 1.0, proc.stdout
 
 
+@pytest.mark.timing
 def test_a_holder_that_dies_leaves_no_stale_lock_and_its_record_is_ignored(lock_args):
     crashed = another_process(lock_args, timeout=2.0, purpose="a run that crashes", crash=True)
     assert "STATE acquired" in crashed.stdout and crashed.returncode == 1
@@ -99,6 +102,7 @@ def test_a_holder_that_dies_leaves_no_stale_lock_and_its_record_is_ignored(lock_
     assert "STATE acquired" in proc.stdout and seconds(proc.stdout, "STATE") < 1.0, proc.stdout + proc.stderr
 
 
+@pytest.mark.timing
 def test_a_shell_holds_the_desktop_with_hold_until_release(lock_args):
     """An explore pass runs from a shell, not one process (chunk 6 item T4): ``desktop_lock.py hold`` takes the lock
     in a background process and prints its pid, a second holder waits meanwhile, and ``release`` makes it let go and

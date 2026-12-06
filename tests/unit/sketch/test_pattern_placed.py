@@ -380,6 +380,7 @@ def test_a_held_solve_that_holds_a_patterns_copies_is_its_full_form(name, monkey
     assert_close(full[2], placed[2], name)
 
 
+@pytest.mark.timing
 def test_a_10_x_10_pattern_with_one_copy_held_ties_that_instance_alone_and_solves_within_its_tier():
     """A Fix on one copy of the 10 x 10 pattern of a free rectangle holds the seed through that copy's ties: its
     instance keeps them and the other 98 are placed, so the solve stays near the seed's cost; with every copy tied as
@@ -418,6 +419,7 @@ def ten_by_ten() -> Sketch:
     return patterned(constrained_rectangle, "rectangular", rect(10, 10, 15.0, 10.0), with_free_line)
 
 
+@pytest.mark.timing
 def test_a_10_x_10_pattern_of_a_rectangle_beside_a_free_line_solves_within_its_tier_and_no_copy_reads_free():
     """The pattern of decision 38 (A22): 396 copied lines of a fully constrained seed, a free line from its corner so
     the probe has work. Its ties took 2.3 s to solve and diagnose and the probe gave up, every copy coloured free;

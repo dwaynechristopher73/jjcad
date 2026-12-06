@@ -15,6 +15,7 @@ import textwrap
 import time
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -34,6 +35,7 @@ def _close_any_modal_after(ms: int) -> None:
     QTimer.singleShot(ms, close)
 
 
+@pytest.mark.timing
 def test_watchdog_closes_a_modal_box_left_open_and_names_it(qapp):
     watchdog = ModalWatchdog(timeout=0.5, poll_ms=50)
     watchdog.start()

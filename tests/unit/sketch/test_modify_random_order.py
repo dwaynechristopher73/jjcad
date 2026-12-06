@@ -515,6 +515,7 @@ def test_the_seeds_the_deep_run_found_faults_with_run_clean(seed, tmp_path):
     Sequence(seed, tmp_path).run()
 
 
+@pytest.mark.timing
 @pytest.mark.usefixtures("sketch_registry")
 def test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same(tmp_path):
     # each seed run twice and timed each time, the faster kept (decision 168): the sum of the faster runs is judged,

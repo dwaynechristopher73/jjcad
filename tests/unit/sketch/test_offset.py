@@ -489,6 +489,7 @@ def test_the_badge_sits_midway_between_the_chains_and_the_dimension_runs_between
     assert off.measure(s, link) == 5.0
 
 
+@pytest.mark.timing
 def test_the_offset_of_a_200_segment_chain_is_quick(capsys):
     """Timing with the two renderer tiers (a headless test keys its tier on the runner): spike F's rounded polygon of
     100 lines and 100 arcs offset by 1 mm, the whole model operation; the better of two passes, printed and appended

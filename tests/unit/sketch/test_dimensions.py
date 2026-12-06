@@ -422,6 +422,7 @@ def chain_document(sketch_registry, n: int) -> tuple[Document, UndoStack]:
     return doc, undo
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("n", [50, 400])
 def test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits(sketch_registry, n):
     doc, undo = chain_document(sketch_registry, n)

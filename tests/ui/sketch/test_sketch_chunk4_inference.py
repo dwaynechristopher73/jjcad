@@ -510,6 +510,7 @@ def test_the_snap_context_is_built_once_per_commit(window, canvas, session, qtbo
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+@pytest.mark.timing
 def test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     ed = editor(session)

@@ -217,6 +217,7 @@ def test_an_offset_links_distance_the_solver_sets_is_read_from_its_own_pieces_ba
     assert sketch.constraints[made.constraint_id].params["distance"] == pytest.approx(6.0, abs=1e-9)
 
 
+@pytest.mark.timing
 def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
     """X1's review, finding 1: the 50 ms the probe has is the probe's own time, never the earlier pieces' solves:
     a line drawn from the origin after 500 fixed slots is probed and coloured determined."""
@@ -233,6 +234,7 @@ def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
     assert report.constrained[line.id] and not report.constrained[free.id]
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("segments, case", sorted(SPIKE_MS), ids=[f"{n}-{c.replace(' ', '_')}" for n, c in sorted(SPIKE_MS)])
 def test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits(segments, case):
     sketch, determined = imported(segments, case)
@@ -252,6 +254,7 @@ def test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits(segment
     assert min(times) <= limit, line
 
 
+@pytest.mark.timing
 def test_one_free_piece_still_costs_its_diagnosis():
     """The split cannot help one large free piece: its two diagnoses grow about cubically (the spike: 0.46 s at 400
     segments, 47 s at 2,000; an open known issue, S115). Timed so a change that makes it worse shows."""
@@ -269,6 +272,7 @@ def test_one_free_piece_still_costs_its_diagnosis():
     assert min(times) <= limit, line
 
 
+@pytest.mark.timing
 def test_a_free_imported_piece_is_free_everywhere_without_a_probe():
     sketch = Sketch()
     slots(sketch, 500, fixed=False)

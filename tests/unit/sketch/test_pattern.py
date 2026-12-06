@@ -366,6 +366,7 @@ def test_the_badge_sits_beside_the_seed_or_at_the_centre_point():
     assert anchor.badge == "pattern_circular" and anchor.at == (0.0, 0.0)  # at the centre point
 
 
+@pytest.mark.timing
 def test_a_10_x_10_pattern_of_a_circle_solves_and_diagnoses_within_the_spike_limits(capsys):
     """Timing with the two tiers (a headless test keys its tier on the runner): the pattern's own equations, solve
     plus both diagnoses, the better of two passes, printed and appended to ``test-output/sketch_pattern.txt``."""

@@ -819,6 +819,7 @@ def test_the_interval_is_five_minutes_by_default_and_takes_fusions_range(session
     assert Preferences(file).get("recovery_minutes") == 5  # a hand-edited value outside the range is not used
 
 
+@pytest.mark.timing
 def test_a_copy_of_an_8000_segment_sketch_is_written_in_a_fraction_of_a_second(session):
     """The copy is written on the window's own thread, so its time is what the person could feel: the faster of two."""
     from jjcad.core.sketch.model import Sketch

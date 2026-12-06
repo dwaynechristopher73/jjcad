@@ -296,6 +296,7 @@ def faster_of_two(work) -> float:
     return min(times)
 
 
+@pytest.mark.timing
 def test_reading_what_changed_measures_no_body(session):
     """The review's third finding: every edit command measured every body twice on the calling thread (adaptive
     integration at 1e-6). The keys now read a body's corners and box only, judged against the measure of the same

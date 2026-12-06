@@ -202,6 +202,7 @@ def test_a_mirror_lines_badge_gives_way_inside_the_lines_length_only():
     assert project(0.0, 0.0)[0] <= kept[0] and kept[2] <= project(6.0, 0.0)[0], kept  # a lone badge too: beside its own line
 
 
+@pytest.mark.timing
 def test_placing_five_hundred_badges_takes_a_few_milliseconds():
     """N21's review, major 3: each badge was checked against every badge placed before it, on every paint and every
     pick. The placed badges are sorted into cells and a badge is checked against its neighbours only: 500 badges are

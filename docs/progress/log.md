@@ -2143,3 +2143,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-05 15:32 gate quick: passed, 162 passed in 205.15 s, 3.9 min (run 20261205-153239181072-19796)
 - 2026-12-05 16:08 gate full: passed, 5043 passed in 2116.73 s, 35.6 min (run 20261205-160835306249-24256)
 - 2026-12-05 16:08 pass M-R21: 74424e9, fb149bc, ef62cbd, 37795a9, 5087f3e, 908e7b4, 26481ce, 6eacf56, 385ebd4, 36bea0b, fbd6dc0; full 5043 passed in 2116.73 s at fbd6dc0; reviewer: item-check four rounds (decision 323), each recorded by the base copy: round 1 (wf_bf6f885a-4c2) the reviewer FLAG with four majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 26481ce, every row fixed or answered in S288; round 2 (wf_226bdbaa-54f) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (row 1) fixed in 385ebd4; round 3 (wf_f684376e-10c) the reviewer FAIL with a blocker and two majors, Mr. Hamilton FAIL (rows 1 and 2) fixed in 36bea0b, S290; round 4 (wf_8da172f2-a6c) the reviewer PASS, Mr. Hamilton FLAG with three FLAGs, rows 1 and 2 fixed and row 3 partly in fbd6dc0, the rest answered in S291; every FAIL resolved --fixed
+- 2026-12-05 16:51 gate full: passed, 5043 passed in 2124.36 s, 35.7 min (run 20261205-165123908413-24196)
+- 2026-12-06 03:37 gate quick: passed, 13 passed in 14.79 s, 0.4 min (run 20261206-033744264110-16660)
+- 2026-12-06 03:39 gate quick: passed, 13 passed in 14.32 s, 0.3 min (run 20261206-033940744983-27136)
+- 2026-12-06 03:40 start M-R22: started in session PP56

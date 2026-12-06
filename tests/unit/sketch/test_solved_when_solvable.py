@@ -190,6 +190,7 @@ def _conflicting_chain(n: int) -> Sketch:
     return sketch
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("n", [50, 400])
 def test_what_a_failed_solve_costs_with_its_second_tries(n, monkeypatch):
     # the same failed solve timed twice with the second tries and twice without (the cost before item E22), the

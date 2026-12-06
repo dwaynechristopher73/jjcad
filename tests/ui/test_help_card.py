@@ -9,6 +9,7 @@ import os
 import time
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QHelpEvent, QHoverEvent, QImage
 from PySide6.QtTest import QTest
@@ -97,6 +98,7 @@ def away(window, qtbot) -> None:
     qtbot.wait(SETTLE_MS)
 
 
+@pytest.mark.timing
 def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_click_key_and_focus_change(window, qtbot):
     cards, button = window.help_cards, control(window)
     away(window, qtbot)
@@ -144,6 +146,7 @@ def test_the_card_shows_its_two_stages_on_time_on_the_screen_and_goes_on_leave_c
         away(window, qtbot)
 
 
+@pytest.mark.timing
 def test_a_pointer_that_leaves_the_control_and_keeps_moving_gets_no_card_and_a_shown_card_goes(window, qtbot):
     """S150's blocker: a move off the control restarted the leave timer and left the stages pending, so a pointer that
     kept moving across the canvas got stage one at 0.5 s and stage two at 2.0 s away from the control."""
@@ -191,6 +194,7 @@ def test_a_pointer_that_leaves_the_control_and_keeps_moving_gets_no_card_and_a_s
     assert left < 10, "the card is still drawn on the screen while the pointer moves on away from it"
 
 
+@pytest.mark.timing
 def test_a_pointer_that_reaches_the_card_within_the_grace_keeps_it_and_gets_its_second_stage(window, qtbot):
     """S151's first return path (round 2 of E17's review): from stage one off the control and onto the card within the
     grace, the card stays and its second stage comes after its delay from the card, Learn more on it."""
@@ -217,6 +221,7 @@ def test_a_pointer_that_reaches_the_card_within_the_grace_keeps_it_and_gets_its_
     assert added(before, link, accent, region.topLeft()) >= 15, "stage two shows no Learn more link on the card the pointer reached"
 
 
+@pytest.mark.timing
 def test_a_pointer_that_comes_back_to_the_control_within_the_grace_keeps_the_card(window, qtbot):
     """S151's second return path (round 2 of E17's review): off the control and back onto it within the grace."""
     cards, button = window.help_cards, control(window)
@@ -234,6 +239,7 @@ def test_a_pointer_that_comes_back_to_the_control_within_the_grace_keeps_the_car
     assert back >= 60 and cards.stage() >= 1, "the card went though the pointer came back to its control within the grace"
 
 
+@pytest.mark.timing
 def test_the_card_never_covers_the_field_being_edited(window, qtbot):
     button = control(window)
     away(window, qtbot)
@@ -313,6 +319,7 @@ def test_with_show_tooltips_off_no_card_and_no_tooltip_shows(window, qtbot):
     assert window.help_cards.stage() == 0 and not qt_tooltip_shown(window, qtbot), "a card or a tooltip shows with Show Tooltips off"
 
 
+@pytest.mark.timing
 def test_with_the_second_stage_off_the_first_shows_and_the_second_never(window, qtbot):
     window.session.preferences.set("show_second_level_tooltips", False)
     cards, button = window.help_cards, control(window)
@@ -330,6 +337,7 @@ def test_with_the_second_stage_off_the_first_shows_and_the_second_never(window, 
     )
 
 
+@pytest.mark.timing
 def test_the_first_delay_moves_the_first_stage(window, qtbot):
     window.session.preferences.set("tooltip_delay_s", 1.2)
     away(window, qtbot)
@@ -343,6 +351,7 @@ def test_the_first_delay_moves_the_first_stage(window, qtbot):
     assert added(before, window.help_cards.card.frameGeometry(), light, region.topLeft()) >= 60, "stage one is not drawn on the screen"
 
 
+@pytest.mark.timing
 def test_the_second_delay_moves_the_second_stage(window, qtbot):
     window.session.preferences.set("second_level_tooltip_delay_s", 0.4)
     cards = window.help_cards
@@ -354,6 +363,7 @@ def test_the_second_delay_moves_the_second_stage(window, qtbot):
     assert 0.4 - EARLY_S <= second <= 0.4 + SLACK_S, f"stage two after {second:.3f} s, not about 0.4 s"
 
 
+@pytest.mark.timing
 def test_the_one_liner_is_on_the_status_bar_at_stage_one_never_over_the_app_s_message_and_in_the_accessible_description(window, qtbot):
     button = control(window)
     one_liner = window.session.registry.command(COMMAND).help_record()["one_liner"]
@@ -384,6 +394,7 @@ def test_the_one_liner_is_on_the_status_bar_at_stage_one_never_over_the_app_s_me
     bar.clearMessage()
 
 
+@pytest.mark.timing
 def test_learn_more_clicked_on_the_card_opens_the_command_s_entry_on_the_help_page(window, qtbot):
     cards, button = window.help_cards, control(window)
     opened: list = []

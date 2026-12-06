@@ -332,6 +332,7 @@ def test_a_second_file_chosen_replaces_the_drawing_shown_and_ok_inserts_the_seco
     assert (window.statusBar().currentMessage() or "").startswith("Inserted 6 entities from no_units.dxf.")
 
 
+@pytest.mark.timing
 def test_a_drawing_of_two_thousand_curves_is_shown_and_follows_a_typed_distance_without_a_stall(window, canvas, session, qtbot, monkeypatch, tmp_path):
     """What could stall: the preview is built again on every key typed into a distance and drawn on every frame. Two
     thousand lines, the faster of two timings of each (decision 168), the slowest single sample printed."""

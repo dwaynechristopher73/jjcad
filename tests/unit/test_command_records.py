@@ -158,6 +158,7 @@ def test_the_registrys_export_equals_its_golden_and_passes_its_own_schema_check(
     ]
 
 
+@pytest.mark.timing
 def test_python_m_jjcad_export_registry_writes_the_golden_with_no_window(tmp_path):
     """In a subprocess, on a data folder of its own (so no user plugin is loaded): the JSON on standard output and
     in a named file, exit 0, within ten seconds, and no QApplication made."""

@@ -251,6 +251,7 @@ def _output_file():
     yield
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("path", CASE_FILES, ids=[p.stem for p in CASE_FILES])
 def test_solver_case(path: Path):
     case = json.loads(path.read_text(encoding="utf-8"))
@@ -355,6 +356,7 @@ def test_probe_stops_at_its_budget_and_says_so():
     assert result.probe_complete and result.constrained["L1"] is False and result.constrained["L1.start"] is True
 
 
+@pytest.mark.timing
 def test_fully_constrained_sketch_probe_costs_one_diagnosis():
     # solved twice, each on a fresh backend, the faster probe judged and the slower printed (decision 168)
     results = []

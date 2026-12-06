@@ -350,6 +350,7 @@ def test_a_save_and_a_recovery_copy_write_the_base_bodies_bytes_as_read_and_ask_
     assert volume(back.bodies["Body1"].shape) == pytest.approx(volume(cached.bodies["Body1"].shape)) and back.features[0].params["edges"] == [edge]
 
 
+@pytest.mark.timing
 def test_copying_and_saving_a_model_of_many_bodies_is_quick_and_the_open_is_measured(sketch_registry, tmp_path):
     """What could stall the window (architecture rule 12): a recovery copy is written while the person works, a save
     at Ctrl+S, both on the window's thread. With the bodies' bytes kept neither grows with the model beyond writing

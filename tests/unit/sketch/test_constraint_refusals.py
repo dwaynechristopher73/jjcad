@@ -8,6 +8,8 @@ from __future__ import annotations
 import os
 import time
 
+import pytest
+
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.editor import SketchEditor
@@ -197,6 +199,7 @@ def timed(make_sketch, type_name: str, refs: list[str]) -> tuple[float, str]:
     return min(seconds), editor.message
 
 
+@pytest.mark.timing
 def test_the_names_come_from_the_new_constraint_s_piece_on_a_sketch_of_many_pieces():
     """Round 1's major 2: every constraint of the sketch was a candidate at two whole-sketch solves each, so on a
     rectangle beside 120 dimensioned holes the budget ran out and one Horizontal of the pair was named."""
@@ -223,6 +226,7 @@ def test_the_names_come_from_the_new_constraint_s_piece_on_a_sketch_of_many_piec
     assert seconds < (2.0 if ON_CI else 0.5), f"the refusal took {seconds:.3f} s"
 
 
+@pytest.mark.timing
 def test_a_redundant_refusal_on_a_long_chain_is_bounded_by_its_budget():
     """Round 1's major 3: Equal from the first of 150 lines to the last, set by the 149 Equals of the chain between
     them; the filter cannot try every one within its budget, so the refusal says the approved words alone, in about

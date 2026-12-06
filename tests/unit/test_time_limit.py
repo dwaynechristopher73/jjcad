@@ -29,6 +29,7 @@ slow_part()
 """
 
 
+@pytest.mark.timing
 def test_a_run_past_its_limit_is_stopped_with_a_lower_bound_and_the_profile_of_the_part_that_ran(tmp_path):
     script = tmp_path / "slow.py"
     script.write_text(SLOW, encoding="utf-8")

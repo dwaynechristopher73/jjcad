@@ -146,6 +146,7 @@ def _edges(face):
     return out
 
 
+@pytest.mark.timing
 def test_text_letters_bound_profiles_inside_a_rectangle_u18():
     sketch = Sketch()
     rectangle(sketch, -5, -10, 120, 30)
@@ -197,6 +198,7 @@ def test_faces_of_a_mixed_sketch_have_the_regions_areas():
         assert face_area(face) == pytest.approx(net_area(region), rel=1e-5, abs=1e-6)
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("count, limit", [(50, LIMIT_50_S), (400, LIMIT_400_S)])
 def test_mixed_region_split_timing(count, limit):
     sketch = mixed_sketch(count)

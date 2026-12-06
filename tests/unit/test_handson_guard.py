@@ -1133,6 +1133,7 @@ def test_a_region_view_stacks_its_widgets_with_their_masks_moved_and_a_sentinel_
     assert (395, 290, 60, 20) in masks and (0, 732, 8, 8) in masks, masks  # the field and the bottom-left corner in the window's own pixels
 
 
+@pytest.mark.timing
 def test_the_state_beside_a_view_is_read_once_its_file_is_quiet(scripts, tmp_path):
     """M-G review, major 3: ``view_state`` waits for the dump to be a quarter second old (the writer polls every 100
     ms) and gives its digest."""

@@ -331,6 +331,7 @@ def test_the_built_in_finders_are_registered_by_the_sketch_plugin():
     assert reg.snaps() == []
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("count", [50, 400])
 def test_snap_timing_stays_within_the_spike_limits(count):
     sketch = mixed_sketch(count)

@@ -1275,6 +1275,7 @@ def long_sketch(count: int) -> Sketch:
     return sketch
 
 
+@pytest.mark.timing
 def test_the_design_check_costs_little_at_50_and_400_entities(builtins):
     """Its cost, for the planner chat (decision 358: the switch stays off for the user until it is reported): the
     faster of two timings of ``Document.check()`` on a design of one sketch, the slower printed (decision 168)."""

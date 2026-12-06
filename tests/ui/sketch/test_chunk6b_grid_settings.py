@@ -177,6 +177,7 @@ def minor_line_at_the_middle(window, canvas, session) -> tuple[int, int]:
     return brightest(image, ratio, at(canvas, session, x, y)), brightest(image, ratio, at(canvas, session, x + 0.05, y), 0)
 
 
+@pytest.mark.timing
 def test_fixed_minor_lines_are_built_round_the_view_only_in_time_and_follow_a_pan(window, canvas, session, qtbot, adaptive_after):
     """N20's review, major 1: 10 mm and 100 subdivisions built 24 000 minor edges over the major lines' whole extent at
     every regrid, on the UI thread. They are built round what the view shows: drawing the grid again takes a small

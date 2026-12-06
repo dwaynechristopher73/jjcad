@@ -158,6 +158,7 @@ def test_layout_comes_back_after_close_and_relaunch_and_reset_returns_to_default
     assert _checks(second) == {"view.show_browser": True, "view.show_command_panel": True}
 
 
+@pytest.mark.timing
 def test_layout_is_written_shortly_after_a_change_so_a_crash_loses_nothing(qtbot, qapp, session, tmp_path):
     path = tmp_path / "layout.json"
     window = _launch(qtbot, qapp, session, path)

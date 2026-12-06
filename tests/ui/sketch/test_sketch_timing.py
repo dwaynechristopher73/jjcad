@@ -18,6 +18,7 @@ import statistics
 import time
 from pathlib import Path
 
+import pytest
 from PySide6.QtWidgets import QApplication
 
 from jjcad.plugins.sketch.controller import controller
@@ -38,6 +39,7 @@ def _zigzag(sketch, n: int) -> None:
         sketch.add_line((-60 + i * 0.3, (i % 2) * 10.0 - 5), (-60 + (i + 1) * 0.3, ((i + 1) % 2) * 10.0 - 5))
 
 
+@pytest.mark.timing
 def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     ed = editor(session)
@@ -91,6 +93,7 @@ MAX_DIMENSION_PAINT_SOFTWARE_S = 0.160
 DIMENSION_COUNTS = (50, 400)
 
 
+@pytest.mark.timing
 def test_painting_dimensions_per_frame_stays_within_the_spike_limits(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     ed = editor(session)

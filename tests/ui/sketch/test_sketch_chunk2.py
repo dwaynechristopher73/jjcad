@@ -259,6 +259,7 @@ def test_finish_sketch_clears_the_sketch_selection_and_its_label(window, canvas,
 # -- direct drag (reference 6.9) ---------------------------------------------------------------
 
 
+@pytest.mark.timing
 def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, ZIGZAG, window=window)
