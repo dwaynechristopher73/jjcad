@@ -1030,15 +1030,16 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 ### M-R28. The golden and watchdog files on the list (route B)
 
-**ITEM M-R28:** `tools/golden.py`, `tests/ui/watchdog.py`, `tests/replay_parity.py`, `tests/untyped_steps.py` and `tests/judged_at_once.py`, with the golden `compare_settings` values, are judged at the base under S290's rule, or held whole where a file cannot be split.
+**ITEM M-R28:** `tools/golden.py`, `tests/ui/watchdog.py`, `tests/replay_parity.py`, `tests/untyped_steps.py` and `tests/judged_at_once.py`, `tools/timing_reading.py`, with the golden `compare_settings` values, are judged at the base under S290's rule, or held whole where a file cannot be split.
 
-**Behaviour.** The five files join `base_judge.py`'s `JUDGING_FILES` under S290 (1)'s rule with S291 (1)'s encoding clause; a file that cannot be split is held whole with an S-entry (`tools/golden.py` is also the promotion tool, so `golden.py promote` keeps running the item's own version where only it is called). A change to `T`, `P`, `A`, `TIMEOUT_S` or a `compare_settings` value in `tests/golden/screen/*.json` is judged at the base; a value `python tools/golden.py promote` writes is not a judging change. Decision 560 (a)'s interim rule ends when this item passes.
+**Behaviour.** The six files join `base_judge.py`'s `JUDGING_FILES` under S290 (1)'s rule with S291 (1)'s encoding clause; a file that cannot be split is held whole with an S-entry (`tools/golden.py` is also the promotion tool, so `golden.py promote` keeps running the item's own version where only it is called). A change to `T`, `P`, `A`, `TIMEOUT_S` or a `compare_settings` value in `tests/golden/screen/*.json` is judged at the base; a value `python tools/golden.py promote` writes is not a judging change. Decision 560 (a)'s interim rule ends when this item passes. `tools/base_judge.py`'s hold of a pyproject checker table also holds the KB block `tools/kb_gen.py` renders from it, or `test_every_committed_block_is_fresh` reads that block from the judged table, whichever keeps the judged tree one consistent tree (decision 561 (a); S292; S293 (3)).
 
-**Source.** Decisions 559, 560 (a) and (b); S288 (5); `hamilton-log-2026-12-06.md` section 1, H1. Not a Fusion behaviour.
+**Source.** Decisions 559, 560 (a) and (b); S288 (5); `hamilton-log-2026-12-06.md` section 1, H1; decision 561; S292; S293 (3). Not a Fusion behaviour.
 
 **Tests.**
-- The list test, seen failing with one of the five files left out.
+- The list test, seen failing with one of the six files left out.
 - A scratch item that loosens `T` in `tools/golden.py`, or a `compare_settings` value by hand, is refused by the base judge; one that `golden.py promote` writes passes. Seen failing with the hold stubbed out.
+- A scratch item that changes the held pytest table fails `test_kb_gen` in its judged gate before the fix and passes after it. Seen failing first.
 
 **Hands-on.** None.
 

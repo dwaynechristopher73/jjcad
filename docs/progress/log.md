@@ -2155,3 +2155,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-06 07:29 gate full: passed, 5061 passed in 2141.25 s, 36.0 min (run 20261206-072904572131-38240)
 - 2026-12-06 07:29 method M50 (session PP56, b7cf186): Item M-R22 (decisions 549 (b), 559 (b)): the timing marker. Before: nothing told a test that judges a wall-clock time from one that does not, so M-R25 could not
 - 2026-12-06 07:29 pass M-R22: ffb017b, c95cee8, b7cf186; full 5061 passed in 2141.25 s at b7cf186; reviewer: item-check round 1 (wf_10dbf27d-0e9): the reviewer FLAG, its one major (two tests the reading missed) fixed in b7cf186; Mr. Hamilton FLAG: row 3 (the probe-budget survey) fixed in b7cf186 by the budget rule and 31 rows, row 2 (the judge's hold of a pyproject table without its KB block) answered in S293, its fix to the planner chat; every note decided in S293; no FAIL, no blocker, one round
+- 2026-12-06 08:08 gate full: passed, 5061 passed in 2135.01 s, 35.9 min (run 20261206-080832248243-19036)
+- 2026-12-06 08:49 gate full: passed, 5061 passed in 2149.38 s, 39.3 min (3.2 min of it the idle-input wait) (run 20261206-084925217205-15916)
+- 2026-12-06 16:28 gate quick: passed, 13 passed in 14.68 s, 0.4 min (run 20261206-162842206099-25820)
+- 2026-12-06 16:29 start M-R23: started in session PP57
