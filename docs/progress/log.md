@@ -2159,3 +2159,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-06 08:49 gate full: passed, 5061 passed in 2149.38 s, 39.3 min (3.2 min of it the idle-input wait) (run 20261206-084925217205-15916)
 - 2026-12-06 16:28 gate quick: passed, 13 passed in 14.68 s, 0.4 min (run 20261206-162842206099-25820)
 - 2026-12-06 16:29 start M-R23: started in session PP57
+- 2026-12-06 16:30 gate quick: passed, 13 passed in 14.49 s, 0.3 min (run 20261206-163018582235-17952)
+- 2026-12-06 17:53 gate quick: passed, 3626 passed in 1901.73 s, 32.3 min (run 20261206-175327383556-38996)
+- 2026-12-06 17:58 gate quick: failed, 423 passed in 166.27 s, 1 failed, 423 passed in 166.27s (0:02:46), 3.2 min (run 20261206-175856833212-15424)
+- 2026-12-06 19:46 gate quick: passed, 58 passed in 52.03 s, 5.5 min (4.1 min of it the idle-input wait) (run 20261206-194636015518-24544)
+- 2026-12-06 20:24 gate full: passed, 5078 passed in 2204.36 s, 37.1 min (run 20261206-202405177374-33212)
+- 2026-12-06 20:40 gate quick: passed, 93 passed in 65.22 s, 1.6 min (run 20261206-204033925074-19700)
+- 2026-12-06 21:23 gate quick: passed, 548 passed in 393.59 s, 7.1 min (run 20261206-212322224077-35136)
+- 2026-12-06 22:02 gate full: passed, 5089 passed in 2264.75 s, 38.1 min (run 20261206-220209720745-11604)
+- 2026-12-06 22:02 pass M-R23: f99e1ae, fd15c04, 2fcda40, b28ac02; full 5089 passed in 2264.75 s at b28ac02; reviewer: item-check round 1 (wf_66ca1e37-1cd): the reviewer FLAG, majors 3 and 4 fixed in b28ac02; Mr. Hamilton FAIL, rows 1 and 2 fixed in b28ac02 (resolved), FLAGs 6, 10, 11 fixed, 5, 7, 8, 9 answered (S297 to S299); the mutation survivor killed in 2fcda40; red run 1264 fixed in fd15c04
+- 2026-12-06 22:03 method M51 (session PP57, b28ac02): Item M-R23 (decisions 549, 559 (c); Mr. Hamilton's H4 fix text): the reach cut repaired. Before: a changed module-level name sent its whole file to the import m
