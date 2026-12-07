@@ -2180,3 +2180,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-07 10:54 gate full: passed, 5114 passed in 2304.82 s, 38.7 min (run 20261207-105413150868-27796)
 - 2026-12-07 10:54 pass M-R29: 14e7304, 9c4bc99; full 5114 passed in 2304.82 s at 9c4bc99; reviewer: item-check round 1 (wf_7b82439c-baf): the reviewer FLAG, majors 1 to 3 fixed in 9c4bc99, major 4 answered (the replay figure goes to the planner chat as the first open point and M-R24 waits for its answer, S303); Mr. Hamilton FLAG, no FAIL: FLAG 6 fixed in 9c4bc99, FLAGs 5 and 7 answered (S303, S304); notes 12, 13 and 16 taken in 9c4bc99, the rest decided in S305
 - 2026-12-07 10:55 method M52 (session PP58, 9c4bc99): Item M-R29 (decision 562 (a); Mr. Hamilton's R1, S297 (a) to (d), N4): the reach cut's blind spots closed. Before: a def, a class or an import moved read as no 
+- 2026-12-07 11:37 gate full: passed, 5114 passed in 2309.22 s, 38.8 min (run 20261207-113712767151-25128)
+- 2026-12-07 12:23 gate quick: passed, 94 passed in 58.92 s, 1.5 min (run 20261207-122327670074-41124)
+- 2026-12-07 15:38 gate full: passed, 5114 passed in 2307.66 s, 39.0 min (run 20261207-153812345157-41580)
+- 2026-12-07 17:32 gate quick: passed, 13 passed in 14.76 s, 0.4 min (run 20261207-173231719224-44004)
+- 2026-12-07 17:33 start M-R30: started in session PP59

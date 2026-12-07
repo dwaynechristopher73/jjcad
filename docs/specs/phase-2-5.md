@@ -1028,6 +1028,24 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** M-R23.
 
+### M-R30. The cache rule narrowed: a save and restore is no cache (route B)
+
+**ITEM M-R30:** `memoised` no longer counts a store into a module-level target that the same function saves first and restores from that save in a `finally`; the reach record names its recorder's version; the replay is run again before M-R24.
+
+**Behaviour.** In `tools/gate_reach.py`'s `memoised`, a store into a module-level target T (one root name and one attribute or subscript chain, as written) inside a function F is not counted when all hold: F binds a local L from T's value (`L = T` or `L = getattr(<root>, "<attr>", <default>)`) before the store; T is assigned L in the `finally` clause of a `try` statement that follows the store in F's body; F holds no `global` statement; and no other function of the module stores into T. Every other store, in F or elsewhere, is read as before. A function so excused that was run under `<session>` or `<import>` still goes to the import map (M-R29 (b)). The reach record gains a `recorder` field (a version number `gate_reach.py` raises at each recorder change, M-R29's marks being version 2); a quick cut on a record of another version prints one line naming both. The replay as M-R29's (d): `python tools/gate_reach.py compare <05bad55's gate_reach.py> 30` under `tools/time_limit.py`, on a recording of this item's tree, its minutes a commit by the import map and by the cut, and `bd5d4620`, `24e50a81` and `a2a1a80c` named.
+
+**Source.** Decisions 549 and 565; S302 to S304, M52; `hamilton-log-2026-12-07.md` section 1, S297 (c). Not a Fusion behaviour.
+
+**Tests.**
+- `relocate.py`'s `kept_pieces` shape in a made module reads as no cache, seen failing with the old rule.
+- Each of these still reads as a cache, each seen failing with its condition stubbed out: the restore outside a `finally`; the restore of another target or of another value; the save after the store; a second function storing into T; a `global` statement in F.
+- A record of another recorder version prints its line, seen failing with the field stubbed out.
+- The replay before and after, in the report, "0 test file(s) dropped without the record's proof".
+
+**Hands-on.** None.
+
+**Depends on.** M-R29.
+
 ### M-R24. The item gated, each commit a bounded tier (route B)
 
 **ITEM M-R24:** A commit's pass record comes from a bounded tier (static checks, reached headless tests, the smoke set, every changed test file with UI ones rerun at 1024 x 728, every test that failed earlier in the item); the reached UI tests run in the item's full gate.
@@ -1044,7 +1062,7 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Hands-on.** None.
 
-**Depends on.** M-R29.
+**Depends on.** M-R30.
 
 ### M-R28. The golden and watchdog files on the list (route B)
 
