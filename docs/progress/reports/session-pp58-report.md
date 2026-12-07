@@ -2,9 +2,9 @@
 
 Model and effort as read: `mcp__ccd_session_mgmt__get_session` on `self` read `claude-opus-5-5` at effort `xhigh` at the start; route B, as the prompt named (decision 318).
 
-Usage: session claude-opus-5-5 at xhigh: 179 requests, peak context 476664 tokens, cached re-reads 55116676 tokens, output 192723 tokens; no subagent (python tools/usage_report.py --session PP58; transcript C:\Users\dwayn\.claude\projects\C--Users-dwayn-Documents-jjcad\4ae7bfe7-bc20-4291-9056-0c8806baf1f2.jsonl)
+Usage: session claude-opus-5-5 at xhigh: 250 requests, peak context 565132 tokens, cached re-reads 91408390 tokens, output 251384 tokens; no subagent (python tools/usage_report.py --session PP58; transcript C:\Users\dwayn\.claude\projects\C--Users-dwayn-Documents-jjcad\4ae7bfe7-bc20-4291-9056-0c8806baf1f2.jsonl)
 
-The usage line was printed before the closing gate. item-check's five agents ran in one workflow, counted by `record` below. `get_usage` read 12 percent at setup, 35 after M-R29's first code, 39 before item-check, 46 at M-R29's pass. M-R24 was not started: the SPEC's M-R29 (d) sends the replay figure to the planner chat before M-R24 builds on the cut (S303), and M-R28 and the items after it depend on M-R24.
+The usage line was printed again before the second closing gate. item-check's five agents ran in one workflow, counted by `record` below. `get_usage` read 12 percent at setup, 35 after M-R29's first code, 39 before item-check, 46 at M-R29's pass. M-R24 was not started: the SPEC's M-R29 (d) sends the replay figure to the planner chat before M-R24 builds on the cut (S303), and M-R28 and the items after it depend on M-R24. The closing commit's run 1272 went red on a timing test on the runner (S306), fixed in `f2313ca`; run 1273's `ui-gate` job was not started for billing, so the session stopped and asked Dwayne. His answer: "I have updated my budget but i have also made repository public, we need to consider this going forward, also consider always billing we want to keep prices down when we can" (S307). The gate job alone was run again, green, and a second closing commit carries the prompt made again on the green fix.
 
 ## Setup
 
@@ -31,9 +31,11 @@ Step 2a (decision 333): M-R29 changed no `jjcad/core` or `jjcad/solver` line, no
 | `ef88e08` | setup: decision 562 and its edits, run 1268's counts, M-R29 started | quick (docs): 13 passed in 14.6 s | 1269 (47821004264), attempt 1, green, 4208 passed in 1540.95 s |
 | `14e7304` | M-R29: R1, S297 (a) to (c), N4 | quick: 247 passed in 325.44 s; full with HEAD's recorder: 5100 passed in 2305.16 s; full at the base: 5100 passed in 2310.35 s | 1270 (47826708355), attempt 1, green, 4219 passed in 1687.32 s |
 | `9c4bc99` | M-R29: item-check round 1's rows | quick: 261 passed in 327.34 s; full at the base: 5114 passed in 2304.82 s | 1271 (47851795083), attempt 1, green, 4233 passed in 1366.1 s |
-| the closing commit | hand-off | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
+| `cb2a432` | the closing commit: prompt, report, S300 to S305, M52 | full: 5114 passed in 2309.22 s | 1272 (47868751823), attempt 1, red: 4232 passed in 1659.24 s; 1 failed |
+| `f2313ca` | fix run 1272 | quick: 94 passed in 58.92 s | 1273 (47878200697), attempt 2, green, 5096 passed (headless 4233 in 1299.73 s, ui 863: shard 1 286 in 724.97 s, shard 2 289 in 926.07 s, shard 3 288 in 767.49 s); the tests' results are attempt 1's, whose `ui-gate` was not started (billing), and attempt 2 ran that job alone |
+| the second closing commit | hand-off | full on its tree before the commit (`.gate/records`) | read after the push, in the session's reply |
 
-Every run of the session was green; the hosted ui job ran on none of these commits (decision 153).
+Run 1272's failure (`python tools/run_count.py 47868751823`: "4232 passed in 1659.24 s; 1 failed"; `gh run view 47868751823 --log-failed`): `tests/unit/sketch/test_flip_guard.py::test_the_signature_on_the_8000_segment_import_adds_little_to_a_dimension_edit`, "it adds 1094 ms to a dimension edit (94.7 ms without it, 1189 ms with it), the faster of 2; the slower 1191 ms; runner tier, limit +1000 ms": the runner's speed on that run against a fixed tier, the collector ruled out on this PC (S306). Its fix `f2313ca` was its own commit naming the run; nothing else was pushed between. Run 1273's `ui-gate` ran no step: "The job was not started because recent account payments have failed or your spending limit needs to be increased" (its annotations); after Dwayne's answer, `gh run rerun 47878200697 --failed` ran that job alone, green at attempt 2, every test result attempt 1's (S307).
 
 ## M-R29: what changed
 
@@ -60,6 +62,8 @@ Round 1 (`wf_7b82439c-baf`): "item-check of M-R29 (run wf_7b82439c-baf, 5 agents
 - S303: S297 (d), the replay and the recorder's cost; M-R24 waits for the planner chat.
 - S304: the live record after a judged gate of a recorder change.
 - S305: item-check round 1's rows, each fixed or answered.
+- S306: red run 1272, the E10 guard's timing test on the runner, and its fix.
+- S307: run 1273's gate job not started for billing; the repository made public; what it changes, for the planner chat and Dwayne.
 
 ## Method changes
 
@@ -74,8 +78,9 @@ Round 1 (`wf_7b82439c-baf`): "item-check of M-R29 (run wf_7b82439c-baf, 5 agents
 
 - For the planner chat, before M-R24 (S303): the cut's gain fell from 3.6 to 1.3 minutes a commit; about 1.8 of the 2.3 lost is the cache rule reading `relocate.py`'s `_KEPT`, restored in a `finally`, as a cache; option: such a store is no cache.
 - For the planner chat (S304): the reach record names no recorder version; the closing commit's full gate, at HEAD, renews it with the `<import>` marks.
+- For the planner chat and Dwayne (S307): the repository is public since 2026-12-07 (no credential in its files or history); keep costs down (hosted runs, artifacts, the token-heavy checks); a licence; the authors' address for new commits.
 - For Dwayne: the worktree record at `b1910ec` (S204); candidates pending (decision 536 (b)).
 
 ## Hand-off
 
-STATUS.md's PP58 section and Next step, `docs/progress/handoff.md`, the next prompt (`python tools/make_prompt.py`: "21 claims checked, 0 FAIL", "written to C:/Users/dwayn/Documents/jjcad/docs/research/next-session-prompt.md (1194 words)", session PP59, M-R24 and M-R28) and this report ride in the closing commit; the full gate on its tree is recorded in `.gate/records` before the commit, its run read after the push.
+STATUS.md's PP58 section and Next step, `docs/progress/handoff.md`, the next prompt and this report rode in the closing commit `cb2a432`. After run 1272's fix, the prompt was made again on the green `f2313ca` (`python tools/make_prompt.py`: "21 claims checked, 0 FAIL", "written to C:/Users/dwayn/Documents/jjcad/docs/research/next-session-prompt.md (1185 words)", session PP59, M-R24), and it, STATUS.md's rows for runs 1272 and 1273, S306 and S307, the hand-off note and this report ride in the second closing commit; the full gate on its tree is recorded in `.gate/records` before the commit, its run read after the push.
