@@ -18,6 +18,10 @@ reaches every UI test: about 7 minutes a code commit. This module measures inste
   work a job's thread does here can outlast its test file); a job its workers did not take as often as it was sent (a
   worker cancelled, killed or crashed writes nothing), with no function noted, or whose worker started a process of its
   own keeps the test files that sent it too.
+- What runs while a module of the project's own runs its top-level code (an import in progress, at collection or inside
+  a test, in a job's worker too) is marked ``<import>`` beside the test file (item M-R29, Mr. Hamilton's S297 (a)): such
+  a module's start sees every function again, so one the file ran before is marked too. Its result (a table, a
+  registration) outlives the file, as a session-wide fixture's does (``<session>``).
 - A passed level's recording is a renewal, kept in ``.gate/reach-pending`` with the tree the level tested, and adopted
   into ``.gate/reach.json`` only once a commit's tree is that tree, the commit becoming the record's ``head``; it is
   discarded once no commit since the record's holds its tree and the working tree no longer does. A test file the
@@ -36,9 +40,14 @@ the widely run functions read 1.1 minutes a commit, but let two of five planted 
 The cut fails closed: what it cannot place goes to the import map, for that file. A statement outside a function or a class's
 own statement that is not a plain assignment to names, a class's own statement (a field default is read without running a
 method), a removed or rebound import, a module docstring (tests read them), any change in a file holding a memoised function
-(a cache runs it once, so the record shows only the first files to miss), a function the record has no entry for or only an
-import ran, a class with no ``__init__`` on record (a dataclass's is generated, and an override's users are recorded under its
-base), a file the record never saw; a file that is gone keeps, beside the map's list, every test file the record holds for it.
+(a cache runs it once, so the record shows only the first files to miss; item M-R29: a function that rebinds a module-level
+name by ``global`` or fills a module-level container, class or function in place counts as one), a function the record has
+no entry for, or one an import or a session-wide fixture ran (item M-R29: its result outlives the file that ran it), a class
+with no ``__init__`` on record (a dataclass's is generated, and an override's users are recorded under its base) or whose
+``__init__`` an import or a session fixture ran, a file the record never saw, a change in the order of the statements both
+versions of a module or a class hold (item M-R29, R1: a def, a class and an import too; a plain def moved, one that runs
+nothing at its definition and that nothing the import runs names, stays free); a file that is gone keeps, beside the map's
+list, every test file the record holds for it.
 A changed module-level name stays with the import map when it is read at import (in a default argument, a decorator, a class
 body or a module-level statement, its own module's or another's), read by string (a string naming it, as ``getattr`` or a
 ``"module:name"`` table reads it), named in a tool or a test helper, read by no function the record shows a test file running
@@ -55,6 +64,7 @@ record) and the headless suite on every push.
 from __future__ import annotations
 
 import ast
+import functools
 import json
 import os
 import re
@@ -74,10 +84,16 @@ RECORD = Path(".gate") / "reach.json"
 PENDING = Path(".gate") / "reach-pending"  # item M-R23: each passed level's recording, until a commit holds its tree
 TOOL_ID = 3  # a sys.monitoring slot no debugger, coverage tool or profiler claims (those are 0, 1 and 2, the optimizer 5)
 SESSION = "<session>"  # what ran before the first test, or in a session-wide fixture: shared by every test
+# Item M-R29 (Mr. Hamilton's S297 (a)): what ran while a module's top-level code was on the stack (an import in progress,
+# at collection or inside a test), noted beside the test file: its result can outlive the file, as a session's does
+IMPORT = "<import>"
+MARKS = frozenset({SESSION, IMPORT})  # a record's entries that are no test file
 MODULE = "<module>"
 CLASS_BODY = ".<class>"
 NAME = "<name>."  # item M-R23: a module-level name's own statements, as "<name>.LIMIT"
 ORDER = "<order>"  # item M-R23: the order of the module-level statements, a binding by its names, any other by its text
+# (item M-R29: a def or a class by its name, marked when its definition runs anything, an import by its text; a class's
+# own statements in their order under "<name>.<order>")
 # Item M-R23 (item-check round 1, Mr. Hamilton's row 11): the jjcad code that reads a module's names by a computed name,
 # each covered by a rule of follow() (a string naming the name; a class, not a name, by getmembers): a new one fails
 # tests/unit/test_gate_reach.py until it is read and listed here.
@@ -87,6 +103,8 @@ NAMESPACE_READERS = {
 }
 _NAMESPACE_READ = re.compile(r"getattr\(\s*importlib\.import_module\(|getattr\(\s*module\b|getmembers\(|\bvars\(\s*(?!self\b|exc\b)[a-z_]+\s*\)|\.__dict__\b|sys\.modules\[")
 _MEMOISED = re.compile(r"\blru_cache\b|\bfunctools\.cache\b|^\s*@cache\b", re.MULTILINE)
+# Item M-R29 (S297 (c)): the calls that fill a container in place, read as a store into it
+_FILLS = frozenset({"append", "add", "update", "setdefault", "extend", "insert", "pop", "popitem", "remove", "discard", "clear", "__setitem__"})
 _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|check_output|check_call)\b")
 # Item M-R23: a job's worker, by jjcad.core.jobs' own names (tests/unit/test_gate_reach.py holds them equal)
 SENT_EVENT = "jjcad.job.sent"  # raised with a job's start message in the thread that starts the job
@@ -131,13 +149,27 @@ def _gate_reach_worker():
         monitoring.use_tool_id(settings["tool"], "jjcad-gate-reach-worker")
     except ValueError:
         return  # the slot is taken: no record, so the job's sender is kept whatever
-    jobs, spawned, early, current = {}, set(), set(), [None]
+    jobs, spawned, early, imported, current = {}, set(), set(), set(), [None]
+    roots = tuple(settings["roots"])
+
+    def importing(frame):
+        # item M-R29: a module's top-level code on the stack, the program's own (__main__) apart
+        while frame is not None:
+            code = frame.f_code
+            if code.co_name == "<module>" and code.co_filename.startswith(roots) and frame.f_globals.get("__name__") != "__main__":
+                return True
+            frame = frame.f_back
+        return False
 
     def seen(code, _offset):
         name = code.co_filename
+        if code.co_name == "<module>" and name.startswith(roots):
+            monitoring.restart_events()  # what an import runs is seen again, even where a job ran it before
         if name.startswith(package):
             unit = (name[strip:].replace("\\", "/"), code.co_qualname.split(".<locals>", 1)[0])
             (jobs[current[0]]["units"] if current[0] is not None else early).add(unit)
+            if importing(_sys._getframe(1)):
+                imported.add(unit)
         return monitoring.DISABLE
 
     def heard(event, args):
@@ -162,7 +194,7 @@ def _gate_reach_worker():
             with open(path + ".tmp", "w", encoding="utf-8") as stream:
                 # what ran before the first job (imports, start-up) is the state every job of the worker runs on
                 # (item-check round 1, the reviewer's row 4): it is each job's
-                json.dump({"jobs": {k: {"count": j["count"], "units": sorted(j["units"] | early)} for k, j in jobs.items()}, "spawned": sorted(spawned)}, stream)
+                json.dump({"jobs": {k: {"count": j["count"], "units": sorted(j["units"] | early)} for k, j in jobs.items()}, "spawned": sorted(spawned), "imported": sorted(imported)}, stream)
             _os.replace(path + ".tmp", path)
 
     monitoring.register_callback(settings["tool"], monitoring.events.PY_START, seen)
@@ -201,9 +233,12 @@ def unit_of(qualname: str) -> str:
 class Recorder:
     def __init__(self, root: Path, out: Path) -> None:
         self.root = str(root / "jjcad") + os.sep
+        # item M-R29: the modules whose top-level code on the stack marks what runs as an import's (S297 (a)); the
+        # project's own, never a library's under .venv
+        self.roots = tuple(str(root / part) + os.sep for part in ("jjcad", "tests", "tools"))
         self.strip = len(str(root)) + 1
         self.out = out
-        self.files: dict[str, set[tuple[str, str]]] = {SESSION: set()}
+        self.files: dict[str, set[tuple[str, str]]] = {SESSION: set(), IMPORT: set()}
         self.seconds: dict[str, float] = {}
         self.spawned: set[str] = set()
         self.current = self.files[SESSION]
@@ -230,7 +265,7 @@ class Recorder:
         shutil.rmtree(self.workers, ignore_errors=True)
         self.workers.mkdir(parents=True, exist_ok=True)
         (self.workers / SITE).write_text(WORKER_SITE, encoding="utf-8")
-        settings = {"folder": str(self.workers), "package": self.root, "strip": self.strip, "taken": TAKEN_EVENT, "tool": TOOL_ID}
+        settings = {"folder": str(self.workers), "package": self.root, "roots": list(self.roots), "strip": self.strip, "taken": TAKEN_EVENT, "tool": TOOL_ID}
         for name, value in (
             (WORKERS_VAR, json.dumps(settings)),
             ("PYTHONPATH", os.pathsep.join([str(self.workers), *filter(None, [os.environ.get("PYTHONPATH")])])),
@@ -269,10 +304,26 @@ class Recorder:
             else:
                 os.environ[name] = value
 
+    def importing(self, frame) -> bool:
+        """Item M-R29 (S297 (a)): whether a module of the project's own is running its top-level code on this stack (an
+        import in progress, at collection or inside a test); the program's own ``__main__`` is no import."""
+        roots = self.roots
+        while frame is not None:
+            code = frame.f_code
+            if code.co_name == "<module>" and code.co_filename.startswith(roots) and frame.f_globals.get("__name__") != "__main__":
+                return True
+            frame = frame.f_back
+        return False
+
     def seen(self, code, _offset):
         name = code.co_filename
+        if code.co_name == "<module>" and name.startswith(self.roots):
+            sys.monitoring.restart_events()  # what the import runs is seen again, even where this file ran it before
         if name.startswith(self.root):
-            self.current.add((name[self.strip :].replace("\\", "/"), unit_of(code.co_qualname)))
+            unit = (name[self.strip :].replace("\\", "/"), unit_of(code.co_qualname))
+            self.current.add(unit)
+            if self.importing(sys._getframe(1)):
+                self.files[IMPORT].add(unit)
         return sys.monitoring.DISABLE
 
     def switch(self, file: str) -> None:
@@ -297,6 +348,7 @@ class Recorder:
                 taken[key] = taken.get(key, 0) + int(job.get("count", 0))
                 units.setdefault(key, set()).update((str(p), str(u)) for p, u in job.get("units", ()))
             blind.update(data.get("spawned", ()))
+            self.files[IMPORT].update((str(p), str(u)) for p, u in data.get("imported", ()))  # item M-R29: an import in a job
         for key, senders in self.sent.items():
             for sender in senders:
                 self.files.setdefault(sender, set()).update(units.get(key, ()))
@@ -313,7 +365,7 @@ class Recorder:
             "head": head,
             "date": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "seconds": self.seconds,
-            "files": sorted(f for f in self.files if f != SESSION),
+            "files": sorted(f for f in self.files if f not in MARKS),
             "spawned": sorted(self.spawned),
             "functions": functions,
         }
@@ -415,11 +467,112 @@ def bound_names(node: ast.stmt) -> list[str] | None:
     return names
 
 
+def _deferred(tree: ast.Module) -> bool:
+    """Whether the module's annotations are left unevaluated (``from __future__ import annotations``)."""
+    return any(isinstance(n, ast.ImportFrom) and n.module == "__future__" and any(a.name == "annotations" for a in n.names) for n in tree.body)
+
+
+def _header(node, deferred: bool) -> list:
+    """What a def's own statement evaluates when it runs: its decorators, defaults and, unless deferred, annotations."""
+    args = node.args
+    parts = [*node.decorator_list, *args.defaults, *(d for d in args.kw_defaults if d is not None)]
+    if not deferred:
+        every = [*args.posonlyargs, *args.args, *args.kwonlyargs, *(a for a in (args.vararg, args.kwarg) if a is not None)]
+        parts += [a.annotation for a in every if a.annotation is not None]
+        parts += [node.returns] if node.returns is not None else []
+    return parts
+
+
+def _plain(node, deferred: bool) -> bool:
+    """Item M-R29: a def whose statement runs nothing but the binding of its name: no decorator, and no default or
+    evaluated annotation that reads a name (R1's "undecorated", read to cover what else runs at the definition, so a
+    def moved above the binding its default reads is a move that counts)."""
+    return not node.decorator_list and not any(isinstance(n, ast.Name) for part in _header(node, deferred) for n in ast.walk(part))
+
+
+def _read_names(nodes) -> set[str]:
+    """Every name and attribute read anywhere in ``nodes``."""
+    out: set[str] = set()
+    for root in nodes:
+        for node in ast.walk(root):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Store):
+                out.add(node.id)
+            elif isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Store):
+                out.add(node.attr)
+    return out
+
+
+def read_at_import(tree: ast.Module) -> set[str]:
+    """Item M-R29: the names a module reads while its import runs: in a module-level statement, a default, a decorator, an
+    annotation, a base or a class body (an attribute's name too), and everything a def or a class so read reads in turn,
+    by its name, as a call at import runs it (the closure over the module's own defs and classes)."""
+    bodies: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bodies.setdefault(node.name, set()).update(_read_names(node.body))
+    found: set[str] = set()
+
+    def visit(node) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            found.update(_read_names(_header(node, False)))  # every part, deferred or not: the wider reading
+            return  # the body runs when called: followed below, by the def's name
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Store):
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Store):
+            found.add(node.attr)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    for statement in tree.body:
+        visit(statement)
+    todo = list(found)
+    while todo:
+        for name in bodies.get(todo.pop(), ()):
+            if name not in found:
+                found.add(name)
+                todo.append(name)
+    return found
+
+
+def free_defs(source: str) -> set[str]:
+    """Item M-R29 (Mr. Hamilton's R1): the defs whose place in their body is free: plain (``_plain``), the only statement
+    of their body binding that name, and named by nothing the module reads at its import (``read_at_import``), each by
+    its qualified name; a moved def of these changes nothing an import runs."""
+    tree = ast.parse(source)
+    deferred = _deferred(tree)
+    read = read_at_import(tree)
+    out: set[str] = set()
+
+    def walk(body, prefix: str) -> None:
+        bound: dict[str, int] = {}
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names = [node.name]
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [alias.asname or alias.name.split(".")[0] for alias in node.names]
+            else:
+                names = [n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+            for name in names:
+                bound[name] = bound.get(name, 0) + 1
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _plain(node, deferred) and bound.get(node.name) == 1 and node.name not in read:
+                out.add(prefix + node.name)
+            elif isinstance(node, ast.ClassDef):
+                walk(node.body, f"{prefix}{node.name}.")
+
+    walk(tree.body, "")
+    return out
+
+
 def units(source: str) -> dict[str, str]:
     """A module's code by unit: each function and method by its qualified name (decorators and signature included, its
     docstring left out), each class's own statements under ``<name>.<class>``, each module-level name's own statements
     under ``<name>.NAME`` (item M-R23), the rest under ``<module>``; an import or a docstring is in none of them, and a
-    comment or a line's place never shows."""
+    comment or a line's place never shows. The order of every statement of the module and of each class's body is a
+    unit of its own (``<order>``, ``<name>.<order>``, item M-R29): a def or a class by its name, marked ``@`` when its
+    statement runs anything (``_plain``), an import by its text, a binding by its names, any other statement by its text."""
+    tree = ast.parse(source)
+    deferred = _deferred(tree)
     out: dict[str, str] = {}
 
     def add(key: str, text: str) -> None:
@@ -427,30 +580,43 @@ def units(source: str) -> dict[str, str]:
 
     def walk(body, prefix: str, rest: str) -> None:
         loose = []
-        order = []  # the module's own statements in their order (item-check round 1, Mr. Hamilton's row 1)
+        order = []  # the body's own statements in their order (item-check round 1, Mr. Hamilton's row 1; item M-R29, R1)
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 add(prefix + node.name, _dump([*node.decorator_list, node.args, *_without_docstring(node)]))
+                # a decorated def by its decorators too: a property's getter and setter share a name, not an entry
+                marks = " ".join(ast.dump(d) for d in node.decorator_list)  # one line: the order is read line by line
+                order.append(f"def {node.name}" if _plain(node, deferred) else f"@def {node.name} {marks}")
             elif isinstance(node, ast.ClassDef):
                 add(f"{prefix}{node.name}{CLASS_BODY}", _dump([*node.decorator_list, *node.bases, *node.keywords]))
                 walk(_without_docstring(node), f"{prefix}{node.name}.", f"{prefix}{node.name}{CLASS_BODY}")
+                order.append(f"@class {node.name} {' '.join(ast.dump(d) for d in node.decorator_list)}" if node.decorator_list else f"class {node.name}")
             elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                continue
+                order.append("import " + ast.dump(node))
             elif rest == MODULE and (names := bound_names(node)) is not None:
                 for name in names:
                     add(NAME + name, ast.dump(node))
                 order.append("=" + ",".join(names))
             else:
                 loose.append(node)
-                if rest == MODULE:
-                    order.append("!" + ast.dump(node))
+                order.append("!" + ast.dump(node))
         if loose:
             add(rest, _dump(loose))
         if order:
-            out[ORDER] = "\n".join(order)
+            out[ORDER if rest == MODULE else prefix + ORDER] = "\n".join(order)
 
-    walk(_without_docstring(ast.parse(source)), "", MODULE)
+    walk(_without_docstring(tree), "", MODULE)
     return out
+
+
+def reordered(old: str | None, new: str | None, free: set[str]) -> bool:
+    """Item M-R29 (R1): whether the statements both versions of a body hold run in another order, a move of a free def
+    (``free``: its name in that body, free in both versions) apart; a statement added, changed or removed is its own
+    unit's change."""
+    drop = {f"def {name}" for name in free}
+    seqs = [[s for s in (text or "").split("\n") if s and s not in drop] for text in (old, new)]
+    common = set(seqs[0]) & set(seqs[1])
+    return [s for s in seqs[0] if s in common] != [s for s in seqs[1] if s in common]
 
 
 def imports_of(tree: ast.Module) -> dict[str, str]:
@@ -500,17 +666,20 @@ def change_in(old: str | None, new: str | None) -> Change:
     classes: set[str] = set()
     names: set[str] = set()
     module = surface_changed(old, new)
+    free: set[str] | None = None
     for key in before.keys() | after.keys():
         if before.get(key) == after.get(key):
             continue
         if key == MODULE:
             module = True
-        elif key == ORDER:
+        elif key == ORDER or key.endswith("." + ORDER):
             # the statements both versions hold, in their order: a reorder runs the import differently (Mr. Hamilton's
-            # row 1); a statement added, changed or removed is its own unit's change
-            seqs = [(before.get(ORDER) or "").split("\n"), (after.get(ORDER) or "").split("\n")]
-            common = set(seqs[0]) & set(seqs[1])
-            module = module or [s for s in seqs[0] if s in common] != [s for s in seqs[1] if s in common]
+            # row 1; item M-R29, his R1: a def, a class and an import too, the module's and each class's), a plain
+            # def's free move apart; a statement added, changed or removed is its own unit's change
+            free = free_defs(old) & free_defs(new) if free is None else free
+            prefix = key[: -len(ORDER)]
+            here = {name[len(prefix) :] for name in free if name.startswith(prefix) and "." not in name[len(prefix) :]}
+            module = module or reordered(before.get(key), after.get(key), here)
         elif key.startswith(NAME):
             name = key[len(NAME) :]
             if name.startswith("__") and name.endswith("__"):
@@ -526,9 +695,98 @@ def change_in(old: str | None, new: str | None) -> Change:
             classes.add(key.rsplit(".", 1)[0])  # a new method can override an inherited one
     if names and any(is_alias(text, name) for text in (old, new) for name in names):
         module = True
-    if (functions or classes or names) and (_MEMOISED.search(old) or _MEMOISED.search(new)):
+    if (functions or classes or names) and (memoised(old) or memoised(new)):
         module = True
     return Change(frozenset(functions), frozenset(classes), module, frozenset(names))
+
+
+def _module_statements(body):
+    """A module's statements outside any def or class, those inside its ``if``, ``try``, ``with``, ``for`` and ``while``
+    blocks included: all run at its import."""
+    for node in body:
+        yield node
+        if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.TryStar)):
+            for part in ("body", "orelse", "finalbody"):
+                yield from _module_statements(getattr(node, part, ()))
+            for handler in getattr(node, "handlers", ()):
+                yield from _module_statements(handler.body)
+
+
+def _locals_of(node) -> set[str]:
+    """The names a function binds as its own (its parameters, and what it stores but declares neither ``global`` nor
+    ``nonlocal``), a def or a class inside it by its name; what is inside a def, a lambda or a class within it apart."""
+    args = node.args
+    own = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, *(a for a in (args.vararg, args.kwarg) if a is not None))}
+    declared: set[str] = set()
+    for child in _own_nodes(node):
+        if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
+            own.add(child.id)
+        elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child is not node:
+            own.add(child.name)
+        elif isinstance(child, (ast.Import, ast.ImportFrom)):
+            own.update(alias.asname or alias.name.split(".")[0] for alias in child.names)
+        elif isinstance(child, ast.ExceptHandler) and child.name:
+            own.add(child.name)
+        elif isinstance(child, (ast.Global, ast.Nonlocal)):
+            declared.update(child.names)
+    return own - declared
+
+
+def _own_nodes(node):
+    """The nodes of a function (or a lambda) outside the defs, lambdas and classes written inside it, which bind their own."""
+    todo = list(ast.iter_child_nodes(node))
+    while todo:
+        child = todo.pop()
+        yield child
+        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            todo.extend(ast.iter_child_nodes(child))
+
+
+def _root_name(node) -> str | None:
+    """The plain name an attribute or an item chain starts from (``CACHE`` of ``CACHE.rows[k]``), if any."""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+@functools.lru_cache(maxsize=4096)
+def memoised(text: str) -> bool:
+    """Whether a module keeps what a function computed past the call, so the record shows only the first test files to
+    run it: a ``lru_cache`` or ``functools.cache``; and (item M-R29, Mr. Hamilton's S297 (c)) a function that rebinds a
+    module-level name (a ``global`` statement) or stores into a module-level container, class or function it reads (an
+    item or an attribute set or deleted, or a call that fills it in place: ``append``, ``setdefault``, ``update``, ...),
+    an imported name included (``sys.path[:] = ...``), a name it binds as its own apart. A module that does not parse
+    counts as one."""
+    if _MEMOISED.search(text):
+        return True
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return True
+    shared: set[str] = set()  # what the module binds at its top, in any of its module-level blocks
+    for node in _module_statements(tree.body):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            shared.add(node.name)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            shared.update(alias.asname or alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):
+            shared.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+    for function in ast.walk(tree):
+        if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        own = _locals_of(function)
+        for node in _own_nodes(function):
+            if isinstance(node, ast.Global):
+                return True
+            target = None
+            if isinstance(node, (ast.Subscript, ast.Attribute)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                target = node.value
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _FILLS:
+                target = node.func.value
+            name = _root_name(target) if target is not None else None
+            if name is not None and name in shared and name not in own:
+                return True
+    return False
 
 
 # ---------------------------------------------------------------------------- module-level names, followed (item M-R23)
@@ -617,9 +875,9 @@ def reads(text: str, names: set[str], own: bool, calls_only: bool = False) -> Re
                     blind.append(f"a star import line {node.lineno}")
                 elif alias.name in names:
                     aliases[alias.asname or alias.name] = alias.name
-    renamed = frozenset(
+    renamed = frozenset(  # item M-R29 (Mr. Hamilton's N4): an import in a module-level if, try or with block too
         alias.asname
-        for node in tree.body
+        for node in _module_statements(tree.body)
         if isinstance(node, ast.ImportFrom)
         for alias in node.names
         if alias.name in names and alias.asname and alias.asname != alias.name
@@ -742,7 +1000,7 @@ def follow(rel: str, change: Change, record: dict, sources: Sources, wide: set[s
                 for what, kind in ((found.at_import, "read at import"), (found.by_string, "read by string"), (found.blind, "read where the record cannot follow")):
                     if what:
                         return Followed(None, f"{', '.join(sorted(names))} {kind} ({path}: {what[0]})")
-                if found.functions and _MEMOISED.search(text):
+                if found.functions and memoised(text):
                     return Followed(None, f"{', '.join(sorted(names))} read in {path}, which holds a memoised function")
                 readers.update(f"{path}::{unit}" for unit in found.functions)
                 renamed |= found.renamed
@@ -766,7 +1024,7 @@ def follow(rel: str, change: Change, record: dict, sources: Sources, wide: set[s
     out = set(tests)
     for key in sorted(readers):
         files = set(record["functions"].get(key, ()))
-        if SESSION in files or not files:
+        if files & MARKS or not files:
             return Followed(None, f"{key}, a reader of {', '.join(sorted(names))}, " + ("ran in an import or a session-wide fixture" if files else "ran in no test file"))
         out |= files
     return Followed(out, "", tuple(sorted(readers)), tuple(sorted(tests)))
@@ -914,19 +1172,16 @@ def read_at(repo: Path, base: str, rel: str) -> str | None:
 
 
 def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
-    """The test files that ran what changed in ``path``; None when the record cannot place it, so the import map decides."""
+    """The test files that ran what changed in ``path``; None when the record cannot place it, so the import map decides:
+    a function no test file ran, or (item M-R29, Mr. Hamilton's S297 (b)) one an import or a session-wide fixture ran,
+    whose result outlives the test file that happened to run it, as ``follow`` reads a reader."""
     in_file = {key: files for key, files in record["functions"].items() if key.startswith(f"{path}::")}
     if not in_file or change.module:
         return None
     out: set[str] = set()
-    for name in change.functions:
-        files = set(in_file.get(f"{path}::{name}", ())) - {SESSION}
-        if not files:
-            return None  # no test here ran it, or only an import did
-        out |= files
-    for name in change.classes:
-        files = set(in_file.get(f"{path}::{name}.__init__", ())) - {SESSION}  # every user of the class ran it
-        if not files:
+    for key in [f"{path}::{name}" for name in change.functions] + [f"{path}::{name}.__init__" for name in change.classes]:
+        files = set(in_file.get(key, ()))  # a new method: every user of its class ran the class's own __init__
+        if not files or files & MARKS:
             return None
         out |= files
     return out
@@ -1000,7 +1255,7 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         if reached is None:
             unknown.append(rel)
             kept.update(select(repo, [rel]) or [])
-            kept.update(f for key, files in record["functions"].items() if key.startswith(f"{rel}::") for f in files if f != SESSION)
+            kept.update(f for key, files in record["functions"].items() if key.startswith(f"{rel}::") for f in files if f not in MARKS)
         else:
             kept.update(reached)
     if code:

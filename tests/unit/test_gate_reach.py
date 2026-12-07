@@ -111,7 +111,7 @@ def test_a_change_reaches_the_test_files_that_ran_it_and_what_the_record_cannot_
 
     assert reach(functions=["plain"]) == {"tests/test_a.py"}
     assert reach(classes=["Shape"]) == {"tests/test_b.py", "tests/test_c.py"}  # a new method: whatever ran its class
-    assert reach(functions=["everywhere"]) == {"tests/test_a.py"}
+    assert reach(functions=["everywhere"]) is None  # item M-R29 (S297 (b)): a session fixture or an import ran it too
     assert reach(module=True) is None  # outside any function
     assert reach(functions=["only_at_import"]) is None and reach(functions=["never_run"]) is None
     assert reach(classes=["Options"]) is None  # no __init__ on record: a dataclass's is generated, and its users left no trace
@@ -465,9 +465,13 @@ def test_a_changed_function_called_at_import_leaves_its_file_to_the_import_map(p
         "tests/test_two.py": "from jjcad.x import compute\n\n\ndef test_two():\n    assert compute() > 0\n",
     })
     record = record_of(project)
-    assert set(record["functions"]["jjcad/x.py::compute"]) == {gate_reach.SESSION, "tests/test_two.py"}, record["functions"]
+    assert set(record["functions"]["jjcad/x.py::compute"]) == {gate_reach.SESSION, gate_reach.IMPORT, "tests/test_two.py"}, record["functions"]
     write(project, {"jjcad/x.py": x.replace("return 7", "return 8")})
     kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_one.py", "tests/test_two.py"] and any("cannot place" in n for n in notes), notes  # item M-R29: by its marks
+    # a record without the marks (one written before item M-R29) still keeps test_one: the call at import is read
+    unmarked = {**record, "functions": {k: [f for f in v if f not in gate_reach.MARKS] or v for k, v in record["functions"].items()}}
+    kept, notes = cut(project, ["jjcad/x.py"], unmarked, ["tests/test_one.py", "tests/test_two.py"])
     assert kept == ["tests/test_one.py", "tests/test_two.py"] and any("called at import" in n for n in notes), notes
     caught(project, kept, "assert 8 == 7")
 
@@ -660,3 +664,206 @@ def test_a_same_size_edit_with_an_old_time_is_still_edited_since_the_record(tmp_
     path.write_text("def one():\n    return 7\n", encoding="utf-8", newline="\n")  # the same size
     os.utime(path, ns=(old, old))
     assert gate_reach.edited_since(root, head) == {"jjcad/x.py"}
+
+
+# ---------------------------------------------------------------------------- item M-R29 (Mr. Hamilton's R1, S297, N4)
+# E1 to E3: a def, a class or an import moved runs the import differently though no unit's own text changed. Each module
+# sits beside the fixture's jjcad/x.py, which the conftest imports, so a module that no longer imports fails its own
+# test files' collection (pytest's code 2) and not the conftest's.
+MOVES = {
+    "E1, a def moved above the binding its default reads": (
+        "LIMIT = 3\n\n\ndef six(limit=LIMIT):\n    return limit * 2\n\n\ndef seven():\n    return 7\n",
+        "def six(limit=LIMIT):\n    return limit * 2\n\n\nLIMIT = 3\n\n\ndef seven():\n    return 7\n",
+        ("NameError",),
+        (2,),
+    ),
+    "E2, two registered defs swapped": (
+        "TOOLS = []\n\n\ndef register(function):\n    TOOLS.append(function)\n    return function\n\n\n"
+        "@register\ndef six():\n    return 6\n\n\n@register\ndef seven():\n    return 7\n\n\ndef first():\n    return TOOLS[0]()\n",
+        "TOOLS = []\n\n\ndef register(function):\n    TOOLS.append(function)\n    return function\n\n\n"
+        "@register\ndef seven():\n    return 7\n\n\n@register\ndef six():\n    return 6\n\n\ndef first():\n    return TOOLS[0]()\n",
+        ("assert 7 == 6",),
+        (1,),
+    ),
+    "E3, a class moved above its base": (
+        "class Base:\n    size = 6\n\n\nclass Box(Base):\n    def six(self):\n        return self.size\n\n\ndef seven():\n    return 7\n",
+        "class Box(Base):\n    def six(self):\n        return self.size\n\n\nclass Base:\n    size = 6\n\n\ndef seven():\n    return 7\n",
+        ("NameError",),
+        (2,),
+    ),
+}
+MOVE_TESTS = {
+    "tests/test_six.py": "from jjcad import w\n\n\ndef test_six():\n    six = w.first() if hasattr(w, 'first') else w.Box().six() if hasattr(w, 'Box') else w.six()\n    assert six == 6\n",
+    "tests/test_seven.py": "from jjcad.w import seven\n\n\ndef test_seven():\n    assert seven() == 7\n",
+}
+
+
+@pytest.mark.parametrize("case", sorted(MOVES))
+def test_a_moved_def_class_or_import_is_a_module_change(project, case):
+    """R1: the order of a module's statements holds its defs, classes and imports, so each move keeps every test file
+    of the import map; test_seven ran nothing that changed and catches the plant (the import fails, or the registry
+    now starts with seven)."""
+    before, after, words, codes = MOVES[case]
+    commit(project, {"jjcad/w.py": before, **MOVE_TESTS})
+    record = record_of(project)
+    write(project, {"jjcad/w.py": after})
+    wide = ["tests/test_one.py", "tests/test_seven.py", "tests/test_six.py", "tests/test_two.py"]
+    kept, notes = cut(project, ["jjcad/w.py"], record, wide)
+    assert kept == wide, notes
+    caught(project, ["tests/test_seven.py"] if codes == (2,) else ["tests/test_six.py"], *words, codes=codes)
+    assert gate_reach.change_in(before, after) == gate_reach.Change(frozenset(), frozenset(), True)  # no unit's own text changed
+
+
+def test_a_plain_def_moves_free_and_an_import_or_a_def_the_import_runs_does_not():
+    """R1's exception: a def that runs nothing at its definition and that nothing the import runs names moves free; an
+    import moved below its reader, a def called at import (directly or through another def) or bound twice does not."""
+    one, two = "def one():\n    return 1\n", "def two():\n    return 2\n"
+    assert not gate_reach.change_in(one + two, two + one).module
+    shape, typed, deferred = "class Shape:\n    pass\n", "def one(a: Shape) -> Shape:\n    return a\n", "from __future__ import annotations\n"
+    assert not gate_reach.change_in(deferred + shape + typed, deferred + typed + shape).module  # a deferred annotation runs nothing
+    assert gate_reach.change_in(shape + typed, typed + shape).module  # an evaluated one reads Shape at the definition
+    assert gate_reach.change_in("import os\nSEP = os.sep\n", "SEP = os.sep\nimport os\n").module
+    called = "def helper():\n    return one()\n\n\nVALUE = helper()\n"
+    assert gate_reach.change_in(one + called, called + one).module  # one() runs at import through helper()
+    assert gate_reach.change_in(one + "one = 5\n", "one = 5\n" + one).module  # the later binding wins
+    method = "class Shape:\n    def area(self):\n        return 1\n\n    @property\n    def name(self):\n        return 'n'\n"
+    assert not gate_reach.change_in(method, method.replace("    def area(self):\n        return 1\n\n    @property\n    def name(self):\n        return 'n'\n",
+                                                           "    @property\n    def name(self):\n        return 'n'\n\n    def area(self):\n        return 1\n")).module  # a plain method too
+    setter = "class Shape:\n    @property\n    def name(self):\n        return 'n'\n\n    @name.setter\n    def name(self, value):\n        pass\n\n    def area(self):\n        return 1\n"
+    assert gate_reach.change_in(setter, setter.replace("    def area(self):\n        return 1\n", "").replace("class Shape:\n", "class Shape:\n    def area(self):\n        return 1\n\n")
+                                ).module is False  # the plain method moved, the decorated pair kept in order
+    swapped = "class Shape:\n    @name.setter\n    def name(self, value):\n        pass\n\n    @property\n    def name(self):\n        return 'n'\n"
+    assert gate_reach.change_in(setter.replace("\n    def area(self):\n        return 1\n", ""), swapped).module  # a property's halves swapped: by their decorators
+
+
+def test_a_function_a_session_fixture_ran_sends_its_file_to_the_import_map(project):
+    """E4 (S297 (b)): shared() is run by the conftest's session-wide fixture, whose value test_one reads, and by
+    test_two itself; the record credits test_two beside the session, so only the import map keeps test_one."""
+    commit(project, {
+        "tests/test_one.py": "def test_one(wide):\n    assert wide == 3\n",
+        "tests/test_two.py": "from jjcad.x import shared\n\n\ndef test_two():\n    assert shared() > 0\n",
+    })
+    record = record_of(project)
+    assert sorted(record["functions"]["jjcad/x.py::shared"]) == [gate_reach.SESSION, "tests/test_two.py"], record["functions"]
+    write(project, {"jjcad/x.py": "def one():\n    return 1\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 4\n"})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_one.py", "tests/test_two.py"], notes
+    caught(project, kept, "assert 4 == 3")
+
+
+LAZY = {
+    "jjcad/table.py": "class Table:\n    def __init__(self):\n        self.rows = {}\n\n    def put(self, key, value):\n        self.rows[key] = value\n\n\nTABLE = Table()\n",
+    "jjcad/lazy.py": "from jjcad.table import TABLE\n\nTABLE.put('size', 3)\n",
+    # the first test file puts a row itself, then imports lazy inside its test: put() is seen again in the import
+    "tests/test_a_load.py": (
+        "from jjcad.table import TABLE\n\n\ndef test_load():\n    TABLE.put('warm', 0)\n"
+        "    import jjcad.lazy  # noqa: F401 - its import fills the table\n\n    assert TABLE.rows['warm'] == 0\n"
+    ),
+    "tests/test_b_read.py": "from jjcad.table import TABLE\n\n\ndef test_read():\n    assert TABLE.rows['size'] == 3\n",
+}
+
+
+def test_a_method_run_during_an_import_inside_a_test_file_is_marked_and_sent_to_the_import_map(project):
+    """E5 (S297 (a), (b)): put() runs in test_a_load, first by the test and then in jjcad.lazy's import inside the same
+    test; the row it put stays for test_b_read, which never runs put(). The record marks put() as an import's, so a
+    change to it keeps test_b_read, which catches it."""
+    commit(project, LAZY)
+    record = record_of(project)
+    write(project, {"jjcad/table.py": LAZY["jjcad/table.py"].replace("self.rows[key] = value", "self.rows[key] = value * 2")})
+    wide = ["tests/test_a_load.py", "tests/test_b_read.py", "tests/test_one.py", "tests/test_two.py"]
+    kept, notes = cut(project, ["jjcad/table.py"], record, wide)
+    assert kept == wide, notes
+    caught(project, kept, "assert 6 == 3")
+    assert sorted(record["functions"]["jjcad/table.py::Table.put"]) == [gate_reach.IMPORT, "tests/test_a_load.py"], record["functions"]
+
+
+CACHES = {
+    "E6, a hand-filled cache": (
+        "_TABLES = {}\n\n\ndef table(key):\n    if key not in _TABLES:\n        _TABLES[key] = build(key)\n    return _TABLES[key]\n\n\n"
+        "def build(key):\n    return len(key)\n",
+        "return len(key)",
+        "return len(key) + 1",
+    ),
+    "E7, a global singleton": (
+        "_APP = None\n\n\ndef table(key):\n    global _APP\n    if _APP is None:\n        _APP = build(key)\n    return _APP\n\n\n"
+        "def build(key):\n    return len(key)\n",
+        "return len(key)",
+        "return len(key) + 1",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(CACHES))
+def test_a_function_a_module_level_cache_keeps_sends_its_file_to_the_import_map(project, case):
+    """E6 and E7 (S297 (c)): build() runs once, in test_a_first, and its answer is kept in a module-level dict filled by
+    hand or a name rebound by ``global``; test_b_again reads the kept answer and never runs build(). The module counts
+    as memoised, so a change to build() keeps test_b_again, which catches it."""
+    text, old, new = CACHES[case]
+    commit(project, {
+        "jjcad/cache.py": text,
+        "tests/test_a_first.py": "from jjcad.cache import table\n\n\ndef test_first():\n    assert table('abc') > 0\n",
+        "tests/test_b_again.py": "from jjcad.cache import table\n\n\ndef test_again():\n    assert table('abc') == 3\n",
+    })
+    record = record_of(project)
+    assert record["functions"]["jjcad/cache.py::build"] == ["tests/test_a_first.py"], record["functions"]
+    write(project, {"jjcad/cache.py": text.replace(old, new)})
+    wide = ["tests/test_a_first.py", "tests/test_b_again.py", "tests/test_one.py", "tests/test_two.py"]
+    kept, notes = cut(project, ["jjcad/cache.py"], record, wide)
+    assert kept == wide, notes
+    caught(project, kept, "assert 4 == 3")
+    assert gate_reach.memoised(text) and not gate_reach.memoised(text.replace("_TABLES[key] = build(key)", "pass").replace("    global _APP\n", ""))
+
+
+def test_what_a_function_stores_as_its_own_is_no_cache():
+    """S297 (c)'s reading: a store into the function's own names (a parameter, ``self``, a local) is no module-level
+    cache; one into an imported module's container or a class's attribute is."""
+    own = "def one(rows, key):\n    rows[key] = 1\n    table = {}\n    table.update(rows)\n    return table\n\n\nclass Box:\n    def put(self, key):\n        self.rows[key] = 1\n"
+    assert not gate_reach.memoised(own)
+    assert gate_reach.memoised("import sys\n\n\ndef one(paths):\n    sys.path[:] = paths\n")
+    assert gate_reach.memoised("class Box:\n    count = 0\n\n\ndef one():\n    Box.count += 1\n")
+    assert gate_reach.memoised("SEEN = []\n\n\nclass Box:\n    def put(self, key):\n        SEEN.append(key)\n")
+
+
+WORKER_IMPORT = {
+    **POOL,
+    "jjcad/work.py": (
+        "def startup():\n    return 0\n\n\ndef one():\n    import jjcad.lazy  # noqa: F401 - its import computes SIZE\n\n    return 1\n\n\n"
+        "def two():\n    import jjcad.lazy\n\n    return jjcad.lazy.SIZE - 1\n\n\ndef size():\n    return 3\n"
+    ),
+    # size() runs at the import through a function of lazy's own, which the syntax reading of a call at import cannot see
+    "jjcad/lazy.py": "from jjcad import work\n\n\ndef measured():\n    return work.size()\n\n\nSIZE = measured()\n",
+}
+
+
+def test_what_a_job_s_worker_runs_in_an_import_is_marked_and_its_program_s_main_module_is_no_import(project):
+    """E5 in a job's worker: test_a's job imports jjcad.lazy, whose import runs size(); test_b's job, on the same worker,
+    reads the kept SIZE and never runs size(). The worker marks size() as an import's, so a change to it keeps test_b.
+    The worker's own program (``python -m jjcad``, run as ``__main__``) is no import: one() is test_a's alone."""
+    commit(project, WORKER_IMPORT)
+    record = record_of(project)
+    write(project, {"jjcad/work.py": WORKER_IMPORT["jjcad/work.py"].replace("return 3", "return 4")})
+    wide = ["tests/test_a.py", "tests/test_b.py", "tests/test_one.py", "tests/test_two.py"]
+    kept, notes = cut(project, ["jjcad/work.py"], record, wide)
+    assert kept == wide, notes
+    caught(project, kept, "assert 3 == 2")
+    functions = record["functions"]
+    assert sorted(functions["jjcad/work.py::size"]) == [gate_reach.IMPORT, "tests/test_a.py"], functions
+    assert functions["jjcad/work.py::one"] == ["tests/test_a.py"] and functions["jjcad/work.py::two"] == ["tests/test_b.py"], functions
+
+
+def test_a_name_passed_on_inside_a_module_level_block_is_followed_to_its_readers(project):
+    """N4: y passes LIMIT on as CAP inside a module-level try block; the name is followed under CAP, so test_four, which
+    ran z's reader of CAP, is kept and catches the plant."""
+    x = "LIMIT = 3\n\n\ndef one():\n    return LIMIT\n\n\ndef two():\n    return 2\n" + SHARED
+    commit(project, {
+        "jjcad/x.py": x,
+        "jjcad/y.py": "try:\n    from jjcad.x import LIMIT as CAP  # noqa: F401 - passed on\nexcept ImportError:\n    CAP = 0\n",
+        "jjcad/z.py": "from jjcad.y import CAP\n\n\ndef four():\n    return CAP + 2\n",
+        "tests/test_one.py": "from jjcad.x import one\n\n\ndef test_one():\n    assert one() == 3\n",
+        "tests/test_four.py": "from jjcad.z import four\n\n\ndef test_four():\n    assert four() == 5\n",
+    })
+    record = record_of(project)
+    write(project, {"jjcad/x.py": x.replace("LIMIT = 3", "LIMIT = 4")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_four.py", "tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_four.py", "tests/test_one.py"], notes
+    caught(project, kept, "assert 6 == 5", "assert 4 == 3")
