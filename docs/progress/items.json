@@ -5544,14 +5544,38 @@
    "chunk": "phase-2-5",
    "title": "The cut's blind spots: order, imports, sessions, caches",
    "spec": "docs/specs/phase-2-5.md#m-r29",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP58"
    ],
    "started": "2026-12-07",
    "base": "05bad55a323ddcca5593bf7e03a9878fc3b628f6",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "14e7304",
+    "9c4bc99"
+   ],
+   "gate": {
+    "tree": "a27a21b86b0cc869457aab5f716c157736f11d2d",
+    "full": {
+     "count": 5114,
+     "seconds": 2304.82,
+     "head": "9c4bc99",
+     "date": "2026-12-07T10:54:13"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_7b82439c-baf): the reviewer FLAG, majors 1 to 3 fixed in 9c4bc99, major 4 answered (the replay figure goes to the planner chat as the first open point and M-R24 waits for its answer, S303); Mr. Hamilton FLAG, no FAIL: FLAG 6 fixed in 9c4bc99, FLAGs 5 and 7 answered (S303, S304); notes 12, 13 and 16 taken in 9c4bc99, the rest decided in S305",
+   "check": "item-check wf_7b82439c-baf",
+   "judged": {
+    "base": "05bad55",
+    "changed": [
+     "tools/gate_reach.py"
+    ],
+    "tree": "a27a21b86b0c",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-07"
   },
   {
    "id": "M-R24",
