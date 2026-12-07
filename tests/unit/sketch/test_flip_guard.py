@@ -344,7 +344,11 @@ def test_the_signature_on_the_8000_segment_import_adds_little_to_a_dimension_edi
             assert report is kept_report
     plain, kept = min(timings[False]), min(timings[True])
     added = kept - plain
-    limit = 1.0 if RUNNER else 0.25
+    # the runner's tier from the plain edit measured in the same run (CLAUDE.md's tests rule, as S172 for the stepped
+    # edit): run 1272 read +1094 ms on a 94.7 ms plain edit, 11.5 times it, against a fixed +1000 ms, where the same code
+    # passed in runs 1268 to 1271; this PC reads +130 to +164 ms on 20 ms, 7 to 8 times. 16 times the plain edit, never
+    # under 1 s, leaves the runner room and still fails a guard twice as slow; this PC's tier stays +250 ms (S306)
+    limit = max(1.0, 16 * plain) if RUNNER else 0.25
     words = (
         f"E10 guard on 8000 imported segments: it adds {added * 1000:.0f} ms to a dimension edit ({plain * 1000:.1f} ms "
         f"without it, {kept * 1000:.0f} ms with it), the faster of 2; the slower {max(timings[True]) * 1000:.0f} ms; "
