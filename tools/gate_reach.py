@@ -41,7 +41,9 @@ The cut fails closed: what it cannot place goes to the import map, for that file
 own statement that is not a plain assignment to names, a class's own statement (a field default is read without running a
 method), a removed or rebound import, a module docstring (tests read them), any change in a file holding a memoised function
 (a cache runs it once, so the record shows only the first files to miss; item M-R29: a function that rebinds a module-level
-name by ``global`` or fills a module-level container, class or function in place counts as one), a function the record has
+name by ``global`` or fills a module-level container, class or function in place counts as one; item M-R30: but not a
+store the same function saves first and puts back from that save in a ``finally``, which keeps nothing past the call),
+a function the record has
 no entry for, or one an import or a session-wide fixture ran (item M-R29: its result outlives the file that ran it), a class
 with no ``__init__`` on record (a dataclass's is generated, and an override's users are recorded under its base) or whose
 ``__init__`` an import or a session fixture ran, a file the record never saw, a change in the order of the statements both
@@ -60,6 +62,7 @@ Kept whatever the record says: a test file edited since the record, and one that
 the record's measure of who did, out of the record's sight. With no record, or a stale one, the import map's list stands.
 Nothing here is the last word: the whole suite still runs at every item's end (``gate.py full``, whose green run renews the
 record) and the headless suite on every push.
+The record names the version of the recorder that made it (item M-R30, S304); a cut on a record of another version says so.
 """
 
 from __future__ import annotations
@@ -81,6 +84,9 @@ from typing import NamedTuple
 import pytest
 
 ENV_VAR = "JJCAD_GATE_REACH"  # the file the plugin writes; unset, the plugin does nothing
+# item M-R30 (S304): the version of what the recorder notes, written into the record and raised at each change to the
+# recorder; 2 is M-R29's (its <import> marks and the worker's), a record with none is older or M-R29's own
+RECORDER = 2
 RECORD = Path(".gate") / "reach.json"
 PENDING = Path(".gate") / "reach-pending"  # item M-R23: each passed level's recording, until a commit holds its tree
 TOOL_ID = 3  # a sys.monitoring slot no debugger, coverage tool or profiler claims (those are 0, 1 and 2, the optimizer 5)
@@ -364,6 +370,7 @@ class Recorder:
                 functions.setdefault(f"{path}::{unit}", []).append(file)
         data = {
             "head": head,
+            "recorder": RECORDER,
             "date": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "seconds": self.seconds,
             "files": sorted(f for f in self.files if f not in MARKS),
@@ -782,14 +789,99 @@ def _root_name(node) -> str | None:
     return node.id if isinstance(node, ast.Name) else None
 
 
+def _stored_into(node) -> str | None:
+    """The target a node stores into, as written: an item or an attribute set or deleted, or a container filled in place."""
+    if isinstance(node, (ast.Subscript, ast.Attribute)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        return ast.unparse(node)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _FILLS:
+        return ast.unparse(node.func.value)
+    return None
+
+
+def _saves(value, target: str) -> bool:
+    """Whether ``value`` reads the target's value as it stands: ``<target>`` itself, or ``getattr(<root>, "<attr>",
+    <default>)`` for a target ``<root>.<attr>``."""
+    if ast.unparse(value) == target:
+        return True
+    if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "getattr" and len(value.args) == 3 and not value.keywords):
+        return False
+    attr = value.args[1]
+    return isinstance(attr, ast.Constant) and isinstance(attr.value, str) and f"{ast.unparse(value.args[0])}.{attr.value}" == target
+
+
+def _binds(function, name: str) -> int:
+    """How often a function binds ``name`` as its own (an inner def, lambda or class apart, which bind their own)."""
+    count = 0
+    for node in _own_nodes(function):
+        if isinstance(node, ast.Name):
+            count += node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+            count += getattr(node, "name", None) == name
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            count += sum((alias.asname or alias.name.split(".")[0]) == name for alias in node.names)
+        elif isinstance(node, ast.MatchMapping):
+            count += node.rest == name
+    return count
+
+
+def _restored(tree: ast.Module) -> set[int]:
+    """Item M-R30 (decision 565): the stores into a module-level target T that a function F saves first and puts back
+    from that save in a ``finally``, which keep nothing past the call, as ``relocate.kept_pieces`` holds its split while
+    a relocation runs. Each such store and its restore, by ``id``, when all hold: a statement of F's body binds a local L
+    from T's value (``L = T``, or ``L = getattr(<root>, "<attr>", <default>)``); a later statement of F's body is the
+    store ``T = <value>``, and the next is a ``try`` whose ``finally`` holds ``T = L`` as its own statement; F binds L
+    there alone and reads it nowhere but in that restore (so the saved value goes back as it was), and no function within
+    F declares it ``nonlocal``; F holds no ``global`` statement (``memoised``'s own rule: one makes the module a cache
+    whatever it stores); and no other function of the module stores into T. Every other store, in F or elsewhere, is
+    read as before. The ``try`` must come next: a statement between the store and it could raise or return and leave
+    T's new value past the call."""
+    functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
+    storers: dict[str, set[int]] = {}
+    for function in functions:
+        for node in _own_nodes(function):
+            target = _stored_into(node)
+            if target is not None:
+                storers.setdefault(target, set()).add(id(function))
+    excused: set[int] = set()
+    for function in functions:
+        if isinstance(function, ast.Lambda):  # no statements, so no try
+            continue
+        body = function.body
+        for at, (store, after) in enumerate(zip(body, body[1:])):
+            if not (isinstance(store, ast.Assign) and len(store.targets) == 1 and isinstance(store.targets[0], (ast.Attribute, ast.Subscript))):
+                continue
+            if not isinstance(after, (ast.Try, ast.TryStar)):
+                continue
+            target = ast.unparse(store.targets[0])
+            if storers.get(target) != {id(function)}:  # another function stores into it too
+                continue
+            for restore in after.finalbody:
+                if not (isinstance(restore, ast.Assign) and len(restore.targets) == 1 and isinstance(restore.value, ast.Name)):
+                    continue
+                if not isinstance(restore.targets[0], (ast.Attribute, ast.Subscript)) or ast.unparse(restore.targets[0]) != target:
+                    continue
+                saved = restore.value.id
+                saving = any(
+                    isinstance(line, ast.Assign) and len(line.targets) == 1 and isinstance(line.targets[0], ast.Name)
+                    and line.targets[0].id == saved and _saves(line.value, target)
+                    for line in body[:at]
+                )
+                reads = [n for n in ast.walk(function) if isinstance(n, ast.Name) and n.id == saved and isinstance(n.ctx, ast.Load)]
+                declared = any(isinstance(n, ast.Nonlocal) and saved in n.names for n in ast.walk(function))
+                if saving and _binds(function, saved) == 1 and reads == [restore.value] and not declared:
+                    excused.update({id(store.targets[0]), id(restore.targets[0])})
+    return excused
+
+
 @functools.lru_cache(maxsize=4096)
 def memoised(text: str) -> bool:
     """Whether a module keeps what a function computed past the call, so the record shows only the first test files to
     run it: a ``lru_cache`` or ``functools.cache``; and (item M-R29, Mr. Hamilton's S297 (c)) a function that rebinds a
     module-level name (a ``global`` statement) or stores into a module-level container, class or function it reads (an
     item or an attribute set or deleted, or a call that fills it in place: ``append``, ``setdefault``, ``update``, ...),
-    an imported name included (``sys.path[:] = ...``), a name it binds as its own apart. A module that does not parse
-    counts as one."""
+    an imported name included (``sys.path[:] = ...``), a name it binds as its own apart; a store the same function
+    saves first and puts back from that save in a ``finally`` apart (item M-R30, ``_restored``). A module that does
+    not parse counts as one."""
     if _MEMOISED.search(text):
         return True
     try:
@@ -804,6 +896,7 @@ def memoised(text: str) -> bool:
             shared.update(alias.asname or alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):
             shared.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+    excused = _restored(tree)
     for function in ast.walk(tree):
         if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             continue
@@ -817,7 +910,7 @@ def memoised(text: str) -> bool:
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _FILLS:
                 target = node.func.value
             name = _root_name(target) if target is not None else None
-            if name is not None and name in shared and name not in own:
+            if name is not None and name in shared and name not in own and id(node) not in excused:
                 return True
     return False
 
@@ -1104,8 +1197,13 @@ def merged(record: dict, renewal: dict, head: str) -> dict:
     seconds = {f: s for f, s in record.get("seconds", {}).items() if f not in whole}
     seconds.update({f: s for f, s in renewal.get("seconds", {}).items() if f in whole or f not in seconds})
     spawned = (set(record.get("spawned", ())) - whole) | set(renewal.get("spawned", ()))
+    version = renewal.get("recorder")  # item M-R30: a record renewed in part is as old as its oldest part
+    if record and record.get("recorder") != version:
+        older = record.get("recorder")
+        version = min(older, version) if isinstance(older, int) and isinstance(version, int) else None
     return {
         "head": head,
+        "recorder": version,
         "date": renewal.get("date", time.strftime("%Y-%m-%dT%H:%M:%S")),
         "seconds": seconds,
         "files": sorted(set(record.get("files", ())) | ran),
@@ -1303,6 +1401,11 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         f"quick: the reach record of {record.get('head', '?')[:7]} cuts the import map's {len(wide)} test file(s) to {len(out)} "
         f"(about {sum(seconds.get(t, 0.0) for t in out) / 60:.1f} of {sum(seconds.get(t, 0.0) for t in wide) / 60:.1f} min)"
     ]
+    if record.get("recorder") != RECORDER:  # item M-R30 (S304): an older record lacks what a later recorder marks
+        notes.append(
+            f"quick: the reach record of {record.get('head', '?')[:7]} was made by recorder version {record.get('recorder') or 'none named'}, "
+            f"this gate_reach.py's recorder is version {RECORDER}: the cut reads it as it stands"
+        )
     if unknown:
         notes.append(f"quick: the import map decides for {', '.join(unknown)} (a change the record cannot place)")
     return out, notes + reasons + adopted

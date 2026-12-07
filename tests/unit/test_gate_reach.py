@@ -850,6 +850,95 @@ def test_what_a_function_stores_as_its_own_is_no_cache():
     assert gate_reach.memoised("SEEN = []\n\n\nclass Box:\n    def put(self, key):\n        SEEN.append(key)\n")
 
 
+# item M-R30 (decision 565): relocate.py's kept_pieces shape, a store saved first and put back from the save in a finally
+KEPT = '''import threading
+from contextlib import contextmanager
+
+_KEPT = threading.local()
+
+
+@contextmanager
+def kept_pieces(sketch):
+    before = getattr(_KEPT, "now", None)
+    _KEPT.now = [sketch, None, None]
+    try:
+        yield
+    finally:
+        _KEPT.now = before
+
+
+def split_of(sketch):
+    kept = getattr(_KEPT, "now", None)
+    if kept is None or kept[0] is not sketch:
+        return [sketch]
+    if kept[1] is None:
+        kept[1], kept[2] = True, [sketch]
+    return kept[2]
+'''
+
+
+def test_a_store_the_function_saves_first_and_restores_in_a_finally_is_no_cache():
+    """M-R30: kept_pieces keeps its split only while the relocation runs, so the module is no cache, and a change to the
+    function reaches the test files that ran it; one an import or a session-wide fixture ran still goes to the import map."""
+    assert not gate_reach.memoised(KEPT)
+    change = gate_reach.change_in(KEPT, KEPT.replace("[sketch, None, None]", "[sketch, None, 0]"))
+    assert change == gate_reach.Change(frozenset({"kept_pieces"}), frozenset(), False), change
+    record = {"functions": {"jjcad/kept.py::kept_pieces": ["tests/test_a.py"], "jjcad/kept.py::split_of": ["tests/test_b.py"]}}
+    assert gate_reach.reach_of("jjcad/kept.py", change, record) == {"tests/test_a.py"}
+    record["functions"]["jjcad/kept.py::kept_pieces"].append(gate_reach.SESSION)
+    assert gate_reach.reach_of("jjcad/kept.py", change, record) is None
+
+
+SAVED = '''    before = getattr(_KEPT, "now", None)
+    _KEPT.now = [sketch, None, None]
+    try:
+        yield
+    finally:
+        _KEPT.now = before
+'''
+STILL_CACHES = {
+    "the restore outside a finally": SAVED.replace("    finally:\n        _KEPT.now = before\n", "    except ValueError:\n        pass\n    _KEPT.now = before\n"),
+    "the restore of another target": SAVED.replace("        _KEPT.now = before", "        _KEPT.then = before"),
+    "the restore of another value": SAVED.replace("    _KEPT.now = [", "    fresh = [sketch]\n    _KEPT.now = [").replace("        _KEPT.now = before", "        _KEPT.now = fresh"),
+    "the save after the store": SAVED.replace('    before = getattr(_KEPT, "now", None)\n', "") + "    before = _KEPT.now\n",
+    "a second function storing into it": SAVED + "\n\ndef swap(sketch):\n" + SAVED.replace("yield", "pass"),
+    "a global statement in the function": "    global _LAST\n    _LAST = sketch\n" + SAVED,
+    "the saved value changed in place": SAVED.replace("        yield", "        before.append(sketch)\n        yield"),
+    "the save bound again": SAVED.replace("        yield", "        before = None\n        yield"),
+    "a statement between the store and the try": SAVED.replace("    try:", "    print(sketch)\n    try:"),
+    "an inner function rebinding the save": SAVED.replace("    _KEPT.now = [", "    def forget():\n        nonlocal before\n        before = None\n\n    _KEPT.now = ["),
+}
+
+
+@pytest.mark.parametrize("case", sorted(STILL_CACHES))
+def test_a_store_restored_any_other_way_is_still_a_cache(case):
+    """M-R30: only the exact shape is excused; each other form keeps the module a cache, so a change goes to the import map."""
+    head = "import threading\n\n_KEPT = threading.local()\n\n\ndef kept_pieces(sketch):\n"
+    assert not gate_reach.memoised(head + SAVED)
+    assert gate_reach.memoised(head + STILL_CACHES[case]), head + STILL_CACHES[case]
+
+
+def test_a_record_names_its_recorder_and_a_cut_on_another_version_says_so(project):
+    """M-R30 (S304): the record names the recorder's version, a renewal in part is as old as its oldest part, and a cut on
+    a record of another version prints one line naming both."""
+    path = project / ".gate" / "reach.json"
+    assert run_pytest(project, "tests", record=path).returncode == 0
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["recorder"] == gate_reach.RECORDER, record
+    (project / "jjcad" / "x.py").write_text("def one():\n    return 99\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8")
+    base = git(project, "rev-parse", "HEAD")
+    select = lambda _repo, _changed: ["tests/test_one.py", "tests/test_two.py"]  # noqa: E731
+    kept, notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, record)
+    assert kept == ["tests/test_one.py"] and not any("recorder version" in n for n in notes), notes
+    _kept, notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, {**record, "recorder": 1})
+    line = [n for n in notes if "recorder version" in n]
+    assert len(line) == 1 and "version 1" in line[0] and f"version {gate_reach.RECORDER}" in line[0], notes
+    renewal = {**record, "whole": None}
+    assert gate_reach.merged({**record, "recorder": 1}, renewal, "b")["recorder"] == 1
+    assert gate_reach.merged({}, renewal, "b")["recorder"] == gate_reach.RECORDER
+    assert gate_reach.merged({k: v for k, v in record.items() if k != "recorder"}, renewal, "b")["recorder"] is None
+
+
 WORKER_IMPORT = {
     **POOL,
     # one() runs size() itself before the import runs it again (item-check round 1, row 2: the worker's restart)
