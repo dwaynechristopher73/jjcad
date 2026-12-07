@@ -46,8 +46,9 @@ no entry for, or one an import or a session-wide fixture ran (item M-R29: its re
 with no ``__init__`` on record (a dataclass's is generated, and an override's users are recorded under its base) or whose
 ``__init__`` an import or a session fixture ran, a file the record never saw, a change in the order of the statements both
 versions of a module or a class hold (item M-R29, R1: a def, a class and an import too; a plain def moved, one that runs
-nothing at its definition and that nothing the import runs names, stays free); a file that is gone keeps, beside the map's
-list, every test file the record holds for it.
+nothing at its definition, that no other statement of its body binds, in a block or by a star import, nor a function by
+``global``, and that nothing the import runs names, stays free); a file that is gone keeps, beside the map's list, every
+test file the record holds for it.
 A changed module-level name stays with the import map when it is read at import (in a default argument, a decorator, a class
 body or a module-level statement, its own module's or another's), read by string (a string naming it, as ``getattr`` or a
 ``"module:name"`` table reads it), named in a tool or a test helper, read by no function the record shows a test file running
@@ -541,27 +542,54 @@ def free_defs(source: str) -> set[str]:
     tree = ast.parse(source)
     deferred = _deferred(tree)
     read = read_at_import(tree)
+    # a name some function rebinds by ``global`` has a binding the body's statements do not show (item-check round 1)
+    rebound = {name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names}
     out: set[str] = set()
 
     def walk(body, prefix: str) -> None:
-        bound: dict[str, int] = {}
+        bound = _bindings(body)
         for node in body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                names = [node.name]
-            elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                names = [alias.asname or alias.name.split(".")[0] for alias in node.names]
-            else:
-                names = [n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
-            for name in names:
-                bound[name] = bound.get(name, 0) + 1
-        for node in body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _plain(node, deferred) and bound.get(node.name) == 1 and node.name not in read:
+            if (
+                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and bound is not None
+                and _plain(node, deferred)
+                and bound.get(node.name) == 1
+                and node.name not in read
+                and node.name not in rebound
+            ):
                 out.add(prefix + node.name)
             elif isinstance(node, ast.ClassDef):
                 walk(node.body, f"{prefix}{node.name}.")
 
     walk(tree.body, "")
     return out
+
+
+def _bindings(body) -> dict[str, int] | None:
+    """Item M-R29 (item-check round 1, rows 1 and 6): how many statements of a body bind each name, those inside its
+    ``if``, ``try``, ``with``, ``for``, ``while`` and ``match`` blocks included (a def, a class, an import's every
+    alias, a stored name, a loop's or a ``with``'s target, an ``except``'s name); None when a star import binds names
+    no text shows."""
+    bound: dict[str, int] = {}
+    for node in _module_statements(body):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names = [node.name]
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            if any(alias.name == "*" for alias in node.names):
+                return None
+            names = [alias.asname or alias.name.split(".")[0] for alias in node.names]
+        else:
+            # a block's own header (a loop's target, a with's names, a test's walrus, an except's name), or a whole
+            # simple statement; the statements inside a block are visited on their own
+            parts = [getattr(node, field) for field in ("target", "iter", "test", "items", "subject") if getattr(node, field, None) is not None]
+            parts = parts if isinstance(node, _BLOCKS) else [node]
+            names = [n.id for part in parts for item in (part if isinstance(part, list) else [part]) for n in ast.walk(item)
+                     if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+            names += [h.name for h in getattr(node, "handlers", ()) if h.name]
+            names += [n.name for case in getattr(node, "cases", ()) for n in ast.walk(case.pattern) if getattr(n, "name", None)]
+        for name in names:
+            bound[name] = bound.get(name, 0) + 1
+    return bound
 
 
 def units(source: str) -> dict[str, str]:
@@ -700,16 +728,21 @@ def change_in(old: str | None, new: str | None) -> Change:
     return Change(frozenset(functions), frozenset(classes), module, frozenset(names))
 
 
+_BLOCKS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.TryStar, ast.Match)
+
+
 def _module_statements(body):
-    """A module's statements outside any def or class, those inside its ``if``, ``try``, ``with``, ``for`` and ``while``
-    blocks included: all run at its import."""
+    """A module's statements outside any def or class, those inside its ``if``, ``try``, ``with``, ``for``, ``while``
+    and ``match`` blocks included: all run at its import (a class body's the same, at the class's)."""
     for node in body:
         yield node
-        if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.TryStar)):
+        if isinstance(node, _BLOCKS):
             for part in ("body", "orelse", "finalbody"):
                 yield from _module_statements(getattr(node, part, ()))
             for handler in getattr(node, "handlers", ()):
                 yield from _module_statements(handler.body)
+            for case in getattr(node, "cases", ()):
+                yield from _module_statements(case.body)
 
 
 def _locals_of(node) -> set[str]:

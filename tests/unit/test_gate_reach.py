@@ -101,6 +101,9 @@ RECORD = {
         "jjcad/x.py::Shape.name": ["tests/test_c.py"],
         "jjcad/x.py::everywhere": ["<session>", "tests/test_a.py"],
         "jjcad/x.py::only_at_import": ["<session>"],
+        # item M-R29 (S297 (b), item-check round 1's row 3): a class whose __init__ an import or a session fixture ran
+        "jjcad/x.py::Built.__init__": ["<import>", "tests/test_a.py"],
+        "jjcad/x.py::Window.__init__": ["<session>", "tests/test_b.py"],
     },
 }
 
@@ -112,6 +115,7 @@ def test_a_change_reaches_the_test_files_that_ran_it_and_what_the_record_cannot_
     assert reach(functions=["plain"]) == {"tests/test_a.py"}
     assert reach(classes=["Shape"]) == {"tests/test_b.py", "tests/test_c.py"}  # a new method: whatever ran its class
     assert reach(functions=["everywhere"]) is None  # item M-R29 (S297 (b)): a session fixture or an import ran it too
+    assert reach(classes=["Built"]) is None and reach(classes=["Window"]) is None  # a new method of a class an import or a session made
     assert reach(module=True) is None  # outside any function
     assert reach(functions=["only_at_import"]) is None and reach(functions=["never_run"]) is None
     assert reach(classes=["Options"]) is None  # no __init__ on record: a dataclass's is generated, and its users left no trace
@@ -691,6 +695,13 @@ MOVES = {
         ("NameError",),
         (2,),
     ),
+    # item-check round 1, note 13: an import's move as a made repository too
+    "E1b, an import moved below the binding that reads it": (
+        "import os\n\nSEP = os.sep\n\n\ndef six():\n    return 6\n\n\ndef seven():\n    return 7\n",
+        "SEP = os.sep\n\nimport os\n\n\ndef six():\n    return 6\n\n\ndef seven():\n    return 7\n",
+        ("NameError",),
+        (2,),
+    ),
 }
 MOVE_TESTS = {
     "tests/test_six.py": "from jjcad import w\n\n\ndef test_six():\n    six = w.first() if hasattr(w, 'first') else w.Box().six() if hasattr(w, 'Box') else w.six()\n    assert six == 6\n",
@@ -714,26 +725,41 @@ def test_a_moved_def_class_or_import_is_a_module_change(project, case):
     assert gate_reach.change_in(before, after) == gate_reach.Change(frozenset(), frozenset(), True)  # no unit's own text changed
 
 
-def test_a_plain_def_moves_free_and_an_import_or_a_def_the_import_runs_does_not():
-    """R1's exception: a def that runs nothing at its definition and that nothing the import runs names moves free; an
-    import moved below its reader, a def called at import (directly or through another def) or bound twice does not."""
-    one, two = "def one():\n    return 1\n", "def two():\n    return 2\n"
-    assert not gate_reach.change_in(one + two, two + one).module
-    shape, typed, deferred = "class Shape:\n    pass\n", "def one(a: Shape) -> Shape:\n    return a\n", "from __future__ import annotations\n"
-    assert not gate_reach.change_in(deferred + shape + typed, deferred + typed + shape).module  # a deferred annotation runs nothing
-    assert gate_reach.change_in(shape + typed, typed + shape).module  # an evaluated one reads Shape at the definition
-    assert gate_reach.change_in("import os\nSEP = os.sep\n", "SEP = os.sep\nimport os\n").module
-    called = "def helper():\n    return one()\n\n\nVALUE = helper()\n"
-    assert gate_reach.change_in(one + called, called + one).module  # one() runs at import through helper()
-    assert gate_reach.change_in(one + "one = 5\n", "one = 5\n" + one).module  # the later binding wins
-    method = "class Shape:\n    def area(self):\n        return 1\n\n    @property\n    def name(self):\n        return 'n'\n"
-    assert not gate_reach.change_in(method, method.replace("    def area(self):\n        return 1\n\n    @property\n    def name(self):\n        return 'n'\n",
-                                                           "    @property\n    def name(self):\n        return 'n'\n\n    def area(self):\n        return 1\n")).module  # a plain method too
-    setter = "class Shape:\n    @property\n    def name(self):\n        return 'n'\n\n    @name.setter\n    def name(self, value):\n        pass\n\n    def area(self):\n        return 1\n"
-    assert gate_reach.change_in(setter, setter.replace("    def area(self):\n        return 1\n", "").replace("class Shape:\n", "class Shape:\n    def area(self):\n        return 1\n\n")
-                                ).module is False  # the plain method moved, the decorated pair kept in order
-    swapped = "class Shape:\n    @name.setter\n    def name(self, value):\n        pass\n\n    @property\n    def name(self):\n        return 'n'\n"
-    assert gate_reach.change_in(setter.replace("\n    def area(self):\n        return 1\n", ""), swapped).module  # a property's halves swapped: by their decorators
+ONE, TWO = "def one():\n    return 1\n", "def two():\n    return 2\n"
+SHAPE, TYPED, DEFERRED = "class Shape:\n    pass\n", "def one(a: Shape) -> Shape:\n    return a\n", "from __future__ import annotations\n"
+CALLED = "def helper():\n    return one()\n\n\nVALUE = helper()\n"
+AREA, NAME = "    def area(self):\n        return 1\n", "    @property\n    def name(self):\n        return 'n'\n"
+SETTER = "    @name.setter\n    def name(self, value):\n        pass\n"
+GLOBAL = "def setup():\n    global one\n    one = 2\n\n\nsetup()\n"
+# (before, after, whether the move is a module change), each case seen failing on its own (item-check round 1, note 16)
+FREE_MOVES = {
+    "two plain defs swapped": (ONE + TWO, TWO + ONE, False),
+    "a plain def past a class, its annotations deferred": (DEFERRED + SHAPE + TYPED, DEFERRED + TYPED + SHAPE, False),
+    "a def above the class its evaluated annotation reads": (SHAPE + TYPED, TYPED + SHAPE, True),
+    "an import below its reader": ("import os\nSEP = os.sep\n", "SEP = os.sep\nimport os\n", True),
+    "a def run at import through another def": (ONE + CALLED, CALLED + ONE, True),
+    "a def and a later binding of its name": (ONE + "one = 5\n", "one = 5\n" + ONE, True),
+    "a plain method past a property": ("class Shape:\n" + AREA + "\n" + NAME, "class Shape:\n" + NAME + "\n" + AREA, False),
+    "a plain method past a property's two halves": ("class Shape:\n" + NAME + "\n" + SETTER + "\n" + AREA, "class Shape:\n" + AREA + "\n" + NAME + "\n" + SETTER, False),
+    "a property's halves swapped": ("class Shape:\n" + NAME + "\n" + SETTER, "class Shape:\n" + SETTER + "\n" + NAME, True),
+    # item-check round 1, rows 1 and 6: a binding of the name inside a block, a star import, a global rebinding
+    "a def past a try block importing its name": (ONE + "try:\n    from fast import one\nexcept ImportError:\n    pass\n",
+                                                  "try:\n    from fast import one\nexcept ImportError:\n    pass\n" + ONE, True),
+    "a def past an if block defining its name": ("FAST = True\n" + ONE + "if FAST:\n    def one():\n        return 2\n",
+                                                 "FAST = True\nif FAST:\n    def one():\n        return 2\n" + ONE, True),
+    "a def past a star import": (ONE + "from fast import *\n", "from fast import *\n" + ONE, True),
+    "a def a function rebinds by global": (ONE + GLOBAL, GLOBAL + ONE, True),
+}
+
+
+@pytest.mark.parametrize("case", sorted(FREE_MOVES))
+def test_a_plain_def_moves_free_and_an_import_or_a_def_the_import_runs_does_not(case):
+    """R1's exception: a def that runs nothing at its definition, the only binding of its name, and that nothing the
+    import runs names moves free; an import moved below its reader, a def called at import (directly or through another
+    def), bound twice (a later binding, an import or a def in a block, a star import, a global rebinding), or a
+    decorated one does not."""
+    before, after, module = FREE_MOVES[case]
+    assert gate_reach.change_in(before, after).module is module
 
 
 def test_a_function_a_session_fixture_ran_sends_its_file_to_the_import_map(project):
@@ -826,8 +852,9 @@ def test_what_a_function_stores_as_its_own_is_no_cache():
 
 WORKER_IMPORT = {
     **POOL,
+    # one() runs size() itself before the import runs it again (item-check round 1, row 2: the worker's restart)
     "jjcad/work.py": (
-        "def startup():\n    return 0\n\n\ndef one():\n    import jjcad.lazy  # noqa: F401 - its import computes SIZE\n\n    return 1\n\n\n"
+        "def startup():\n    return 0\n\n\ndef one():\n    size()\n    import jjcad.lazy  # noqa: F401 - its import computes SIZE\n\n    return 1\n\n\n"
         "def two():\n    import jjcad.lazy\n\n    return jjcad.lazy.SIZE - 1\n\n\ndef size():\n    return 3\n"
     ),
     # size() runs at the import through a function of lazy's own, which the syntax reading of a call at import cannot see
@@ -836,9 +863,10 @@ WORKER_IMPORT = {
 
 
 def test_what_a_job_s_worker_runs_in_an_import_is_marked_and_its_program_s_main_module_is_no_import(project):
-    """E5 in a job's worker: test_a's job imports jjcad.lazy, whose import runs size(); test_b's job, on the same worker,
-    reads the kept SIZE and never runs size(). The worker marks size() as an import's, so a change to it keeps test_b.
-    The worker's own program (``python -m jjcad``, run as ``__main__``) is no import: one() is test_a's alone."""
+    """E5 in a job's worker: test_a's job runs size(), then imports jjcad.lazy, whose import runs size() again; test_b's
+    job, on the same worker, reads the kept SIZE and never runs size(). The worker sees size() again inside the import
+    and marks it as an import's, so a change to it keeps test_b. The worker's own program (``python -m jjcad``, run as
+    ``__main__``) is no import: one() is test_a's alone."""
     commit(project, WORKER_IMPORT)
     record = record_of(project)
     write(project, {"jjcad/work.py": WORKER_IMPORT["jjcad/work.py"].replace("return 3", "return 4")})
@@ -849,6 +877,21 @@ def test_what_a_job_s_worker_runs_in_an_import_is_marked_and_its_program_s_main_
     functions = record["functions"]
     assert sorted(functions["jjcad/work.py::size"]) == [gate_reach.IMPORT, "tests/test_a.py"], functions
     assert functions["jjcad/work.py::one"] == ["tests/test_a.py"] and functions["jjcad/work.py::two"] == ["tests/test_b.py"], functions
+
+
+def test_a_project_module_s_top_level_code_is_an_import_unless_it_runs_as_the_program():
+    """Item-check round 1, note 12: in the test process too, a project module's top-level code on the stack is an import
+    in progress, unless it runs as the program (``__main__``); a module outside the project's own folders is none."""
+    recorder = gate_reach.Recorder(REPO, REPO / ".gate" / "unused.json")  # made, not started: its reading called by hand
+    text = "import sys\n\nFOUND = probe(sys._getframe())\n"
+    for path, name, expected in (
+        (REPO / "jjcad" / "probe_module.py", "jjcad.probe_module", True),
+        (REPO / "jjcad" / "probe_module.py", "__main__", False),
+        (REPO / ".venv" / "Lib" / "site-packages" / "probe_module.py", "probe_module", False),
+    ):
+        space = {"__name__": name, "probe": recorder.importing}
+        exec(compile(text, str(path), "exec"), space)  # noqa: S102 - a module's top-level code, run as an import runs it
+        assert space["FOUND"] is expected, (path, name)
 
 
 def test_a_name_passed_on_inside_a_module_level_block_is_followed_to_its_readers(project):
