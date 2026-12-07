@@ -2169,3 +2169,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-06 22:02 gate full: passed, 5089 passed in 2264.75 s, 38.1 min (run 20261206-220209720745-11604)
 - 2026-12-06 22:02 pass M-R23: f99e1ae, fd15c04, 2fcda40, b28ac02; full 5089 passed in 2264.75 s at b28ac02; reviewer: item-check round 1 (wf_66ca1e37-1cd): the reviewer FLAG, majors 3 and 4 fixed in b28ac02; Mr. Hamilton FAIL, rows 1 and 2 fixed in b28ac02 (resolved), FLAGs 6, 10, 11 fixed, 5, 7, 8, 9 answered (S297 to S299); the mutation survivor killed in 2fcda40; red run 1264 fixed in fd15c04
 - 2026-12-06 22:03 method M51 (session PP57, b28ac02): Item M-R23 (decisions 549, 559 (c); Mr. Hamilton's H4 fix text): the reach cut repaired. Before: a changed module-level name sent its whole file to the import m
+- 2026-12-06 22:43 gate full: passed, 5089 passed in 2253.68 s, 37.9 min (run 20261206-224306949078-32364)
+- 2026-12-07 07:29 gate quick: passed, 13 passed in 14.76 s, 0.4 min (run 20261207-072942860938-30072)
+- 2026-12-07 07:30 start M-R29: started in session PP58

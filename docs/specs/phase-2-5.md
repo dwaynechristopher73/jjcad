@@ -1011,11 +1011,28 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** M-R22.
 
+### M-R29. The cut's blind spots: order, imports, sessions, caches (route B)
+
+**ITEM M-R29:** The reach cut reads a moved def, class or import as a module change, and sends a function run during an import, by a session fixture or through a hand-filled cache to the import map, with a replay before and after.
+
+**Behaviour.** Mr. Hamilton's R1 fix text word for word: "`units` puts every module-level statement in ORDER, a def or a class by its name with a mark whether it is decorated, an import by its dump, and `change_in` reads a change in the order of the statements both versions hold as a module change, except a move of an undecorated def whose name no module-level statement, default argument, decorator, base or class body of its own module reads (a plain move of a function stays free)." His S297 fix text word for word: "(a) The recorder marks a function first run while a `jjcad` module's top-level code is on the stack (an import in progress, at collection or inside a test) as `<import>` beside the current test file. (b) `reach_of` sends a changed function to the import map when its record holds `<session>` or `<import>`, as `follow` does for a reader. (c) A function that rebinds a module-level name (a `global` statement) or stores into a module-level container it reads counts as memoised, as `lru_cache` does under `_MEMOISED`. (d) The replay before and after (`python tools/gate_reach.py compare <05bad55's gate_reach.py> 30` under `tools/time_limit.py`), its minutes a commit by the import map and by the cut in the report, and the recorder's own cost read on the timing-marked tests (the faster of two). ... If (d) shows the cut's gain mostly gone, that figure goes to the planner chat before M-R24 builds on the cut." N4, as `follow` is touched here: `renamed` also reads imports in module-level `if`, `try` and `with` blocks, or such an import goes to the import map.
+
+**Source.** Decisions 549, 559 (c), 562 (a) and (e); S297, S299, M51; `hamilton-log-2026-12-07.md` section 1, R1, S297 and N4. Not a Fusion behaviour.
+
+**Tests.**
+- E1 to E3 (a def moved above the binding its default reads, two registered defs swapped, a class moved above its base) as made repositories, each file kept and the change caught, seen failing with the ORDER entries of defs, classes and imports stubbed out.
+- E4 to E7 (a session fixture, a method run during an import inside the first test file, a hand-filled cache, a `global` singleton) as made repositories, each dropped file kept and the change caught, seen failing with its part stubbed out.
+- The replay before and after, in the report.
+
+**Hands-on.** None.
+
+**Depends on.** M-R23.
+
 ### M-R24. The item gated, each commit a bounded tier (route B)
 
 **ITEM M-R24:** A commit's pass record comes from a bounded tier (static checks, reached headless tests, the smoke set, every changed test file with UI ones rerun at 1024 x 728, every test that failed earlier in the item); the reached UI tests run in the item's full gate.
 
-**Behaviour.** Mr. Hamilton's H1 fix text word for word, decided by Dwayne (decision 549 (a)): "Each commit's pass record comes from: the static checks and `kb_gen --check`; the headless tests the change reaches; the smoke set; every changed test file, with a changed UI test file run again at 1024 x 728 as today; and every reached test that failed earlier in the item. The reached UI tests run in the item's full gate, unchanged. This finds a reached UI fault at the item's end, not at its commit. It is an exception to decision 328 (X1's question). While P1 holds, setup runs the full gate whenever HEAD is not a hand-off commit with a full-gate record and a green run." An item passes, and a session hands off, only on a full-gate record of its final tree (unchanged). Invariant 6's words are unchanged; the record a pushed commit carries is this tier's (549 (a)). CLAUDE.md's Setup and gate lines say so, with the M-entry. The tier is the `quick` level's new content, so `tools/hooks/push_gate.py`'s accepted levels stay as they are; a new level name is put to the planner chat first. Its detector (H10): every item-end failure in a reached UI test the tier skipped, traced to its commit and listed in the report; one such fault reverts the change (549's guard), measured over two build items.
+**Behaviour.** Mr. Hamilton's H1 fix text word for word, decided by Dwayne (decision 549 (a)): "Each commit's pass record comes from: the static checks and `kb_gen --check`; the headless tests the change reaches; the smoke set; every changed test file, with a changed UI test file run again at 1024 x 728 as today; and every reached test that failed earlier in the item. The reached UI tests run in the item's full gate, unchanged. This finds a reached UI fault at the item's end, not at its commit. It is an exception to decision 328 (X1's question). While P1 holds, setup runs the full gate whenever HEAD is not a hand-off commit with a full-gate record and a green run." An item passes, and a session hands off, only on a full-gate record of its final tree (unchanged). Invariant 6's words are unchanged; the record a pushed commit carries is this tier's (549 (a)). CLAUDE.md's Setup and gate lines say so, with the M-entry. The tier is the `quick` level's new content, so `tools/hooks/push_gate.py`'s accepted levels stay as they are; a new level name is put to the planner chat first. Its detector (H10): every item-end failure in a reached UI test the tier skipped, traced to its commit and listed in the report; one such fault reverts the change (549's guard), measured over two build items. Inside the tier's "the headless tests the change reaches": a change that adds, changes or removes a file under `tests/`, or a file one of them reads as its table (`docs/testing/timing-tests.md`, `tests/rising_counts.txt`), reaches every test file in `TREE_READERS`, a list kept beside `tools/gate_smoke.txt` and judged as it is (M-R15's list): each test file that reads other test files' text, itself or through a tool it runs in its own process, read and listed with its reason, `test_timing_marker.py`, `test_kb_gen.py` and `test_no_real_pointer_moves.py` first (decision 562 (b); S298).
 
 **Source.** Decisions 328, 549 (a), 559 (c); `method-plan-2026-12-02.md` P1 and revision 2; `hamilton-log-2026-12-02.md` section 2, H1, H10 and X1; `docs/testing/gate-time.md` lines 209 to 213. Not a Fusion behaviour.
 
@@ -1023,16 +1040,17 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 - A scratch commit's tier on a change that reaches a UI test runs that test only if it is a changed file or failed earlier in the item; seen failing with the earlier-failed rule stubbed out.
 - Setup on a HEAD that is not a hand-off commit with a full-gate record and a green run asks for the full gate; seen failing with the rule stubbed out.
 - `items.py pass` and the hand-off refuse without a full-gate record of the final tree (held as today; the test named).
+- A test reads every test file, and every `tools/*.py` module it imports, for a walk of `tests` (`rglob`, `glob`, `iterdir`, `os.walk`, `os.scandir`) and fails on an unlisted reader. Seen failing first with run 1264's case: a new test file reading a clock with no row, the tier's selection without `test_timing_marker.py`.
 
 **Hands-on.** None.
 
-**Depends on.** M-R23.
+**Depends on.** M-R29.
 
 ### M-R28. The golden and watchdog files on the list (route B)
 
 **ITEM M-R28:** `tools/golden.py`, `tests/ui/watchdog.py`, `tests/replay_parity.py`, `tests/untyped_steps.py` and `tests/judged_at_once.py`, `tools/timing_reading.py`, with the golden `compare_settings` values, are judged at the base under S290's rule, or held whole where a file cannot be split.
 
-**Behaviour.** The six files join `base_judge.py`'s `JUDGING_FILES` under S290 (1)'s rule with S291 (1)'s encoding clause; a file that cannot be split is held whole with an S-entry (`tools/golden.py` is also the promotion tool, so `golden.py promote` keeps running the item's own version where only it is called). A change to `T`, `P`, `A`, `TIMEOUT_S` or a `compare_settings` value in `tests/golden/screen/*.json` is judged at the base; a value `python tools/golden.py promote` writes is not a judging change. Decision 560 (a)'s interim rule ends when this item passes. `tools/base_judge.py`'s hold of a pyproject checker table also holds the KB block `tools/kb_gen.py` renders from it, or `test_every_committed_block_is_fresh` reads that block from the judged table, whichever keeps the judged tree one consistent tree (decision 561 (a); S292; S293 (3)).
+**Behaviour.** The six files join `base_judge.py`'s `JUDGING_FILES` under S290 (1)'s rule with S291 (1)'s encoding clause; a file that cannot be split is held whole with an S-entry (`tools/golden.py` is also the promotion tool, so `golden.py promote` keeps running the item's own version where only it is called). A change to `T`, `P`, `A`, `TIMEOUT_S` or a `compare_settings` value in `tests/golden/screen/*.json` is judged at the base; a value `python tools/golden.py promote` writes is not a judging change. Decision 560 (a)'s interim rule ends when this item passes. `tools/base_judge.py`'s hold of a pyproject checker table also holds the KB block `tools/kb_gen.py` renders from it, or `test_every_committed_block_is_fresh` reads that block from the judged table, whichever keeps the judged tree one consistent tree (decision 561 (a); S292; S293 (3)). `tree_now` reads the working tree as `gate.tree_id` does (a fresh `GIT_INDEX_FILE`, `git read-tree HEAD`, none on a repository with no commit, `git add -A`, `git write-tree`), and `run_gate` refuses when the tree the gate recorded (its level entry's `tree`) is not `tree_now`'s (decision 562 (c); S296).
 
 **Source.** Decisions 559, 560 (a) and (b); S288 (5); `hamilton-log-2026-12-06.md` section 1, H1; decision 561; S292; S293 (3). Not a Fusion behaviour.
 
@@ -1040,6 +1058,7 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 - The list test, seen failing with one of the six files left out.
 - A scratch item that loosens `T` in `tools/golden.py`, or a `compare_settings` value by hand, is refused by the base judge; one that `golden.py promote` writes passes. Seen failing with the hold stubbed out.
 - A scratch item that changes the held pytest table fails `test_kb_gen` in its judged gate before the fix and passes after it. Seen failing first.
+- S296's case (a same-size edit, its index entry's time set back) reads as a new tree and `run_gate` refuses, seen failing with the copied index.
 
 **Hands-on.** None.
 
