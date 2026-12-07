@@ -178,10 +178,18 @@ def base_of(repo: Path) -> str:
 
 
 def changed_files(repo: Path, base: str) -> list[str]:
-    """Every file that differs between ``base`` and the working tree, untracked files git does not ignore included."""
-    tracked = git(repo, "diff", "--name-only", "--no-renames", base).splitlines()  # a moved module: its old path too, for its tests
-    untracked = git(repo, "ls-files", "--others", "--exclude-standard").splitlines()
-    return sorted({p.strip() for p in tracked + untracked if p.strip()})
+    """Every file that differs between ``base`` and the working tree, untracked files git does not ignore included, read
+    from an index of its own made as ``tree_id`` makes it, so a same-size edit is never taken for the old file (item
+    M-R23, item-check round 1: git's diff against the real index trusts a file's time and size)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        try:
+            git(repo, "read-tree", "HEAD", env=env)
+        except GateError:
+            pass  # no commit yet: every file is new
+        git(repo, "add", "-A", env=env)
+        listed = git(repo, "diff", "--cached", "--name-only", "--no-renames", base, env=env).splitlines()  # a moved module: its old path too
+    return sorted({p.strip() for p in listed if p.strip()})
 
 
 def is_docs_only(paths: list[str]) -> bool:
@@ -649,9 +657,11 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         from gate_reach import narrowed
 
         imports = ImportMap(repo)
-        reached, cut_notes = narrowed(repo, base, changed, lambda r, c: reachable(r, c, imports))
+        dropped: list[str] = []
+        reached, cut_notes = narrowed(repo, base, changed, lambda r, c: reachable(r, c, imports), dropped=dropped)
         REACH.clear()
         REACH.update(reach_entry(cut_notes, whole=reached is None))
+        REACH["dropped"] = dropped  # item M-R23: the import map's test files the cut left out, so a miss can be traced
     else:
         reached = select(repo, changed)
     if reached is None:

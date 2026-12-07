@@ -13,9 +13,11 @@ reaches every UI test: about 7 minutes a code commit. This module measures inste
   sends it (the ``jjcad.job.sent`` audit event, raised in the sending test's own thread), and a start-up module it puts
   first on the ``PYTHONPATH`` of the processes the tests start notes, in a job's worker alone, what runs under the key
   of the job it took (``jjcad.job.taken``), so one worker serving two test files credits each the functions of its own
-  job; the message itself is never changed. A job its workers did not take as often as it was sent (a worker
-  cancelled, killed or crashed writes nothing), or whose worker started a process of its own, keeps the test files
-  that sent it whatever the record says, as any other child process keeps the test file that started it.
+  job, and what the worker ran before its first job to every job it took; the message itself is never changed. The
+  test file that starts a worker is still kept whatever the record says, as any test that starts a process is (the
+  work a job's thread does here can outlast its test file); a job its workers did not take as often as it was sent (a
+  worker cancelled, killed or crashed writes nothing), with no function noted, or whose worker started a process of its
+  own keeps the test files that sent it too.
 - A passed level's recording is a renewal, kept in ``.gate/reach-pending`` with the tree the level tested, and adopted
   into ``.gate/reach.json`` only once a commit's tree is that tree, the commit becoming the record's ``head``; it is
   discarded once no commit since the record's holds its tree and the working tree no longer does. A test file the
@@ -75,12 +77,20 @@ SESSION = "<session>"  # what ran before the first test, or in a session-wide fi
 MODULE = "<module>"
 CLASS_BODY = ".<class>"
 NAME = "<name>."  # item M-R23: a module-level name's own statements, as "<name>.LIMIT"
+ORDER = "<order>"  # item M-R23: the order of the module-level statements, a binding by its names, any other by its text
+# Item M-R23 (item-check round 1, Mr. Hamilton's row 11): the jjcad code that reads a module's names by a computed name,
+# each covered by a rule of follow() (a string naming the name; a class, not a name, by getmembers): a new one fails
+# tests/unit/test_gate_reach.py until it is read and listed here.
+NAMESPACE_READERS = {
+    "jjcad/core/jobs.py": "getattr(importlib.import_module(module), name): the names are the KINDS table's \"module:function\" strings",
+    "jjcad/core/plugins.py": "getattr(module, \"PLUGIN\", None) by its string; inspect.getmembers(module, inspect.isclass): classes, an alias of one sent to the import map",
+}
+_NAMESPACE_READ = re.compile(r"getattr\(\s*importlib\.import_module\(|getattr\(\s*module\b|getmembers\(|\bvars\(\s*(?!self\b|exc\b)[a-z_]+\s*\)|\.__dict__\b|sys\.modules\[")
 _MEMOISED = re.compile(r"\blru_cache\b|\bfunctools\.cache\b|^\s*@cache\b", re.MULTILINE)
 _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|check_output|check_call)\b")
 # Item M-R23: a job's worker, by jjcad.core.jobs' own names (tests/unit/test_gate_reach.py holds them equal)
 SENT_EVENT = "jjcad.job.sent"  # raised with a job's start message in the thread that starts the job
 TAKEN_EVENT = "jjcad.job.taken"  # raised with it in the worker once read
-JOB_THREAD = "job-"  # the thread that starts a job's worker is named "job-<the job's id>"
 WORKERS_VAR = "JJCAD_GATE_REACH_WORKERS"  # the start-up module's settings, in the environment the tests' processes inherit
 SITE = "sitecustomize.py"
 
@@ -91,7 +101,8 @@ def message_key(message: dict) -> str:
     message."""
     import hashlib
 
-    return hashlib.sha1(json.dumps(message, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    as_read = json.loads(json.dumps(message, default=str))  # as the worker reads it: every key a string (no mixed keys to sort)
+    return hashlib.sha1(json.dumps(as_read, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 # The start-up module (item M-R23), written into the recorder's worker folder, first on the PYTHONPATH of every process a
@@ -130,24 +141,28 @@ def _gate_reach_worker():
         return monitoring.DISABLE
 
     def heard(event, args):
-        if event == settings["taken"]:
-            message = args[0] if args else None
-            if isinstance(message, dict):
-                key = hashlib.sha1(json.dumps(message, sort_keys=True, default=str).encode("utf-8")).hexdigest()
-                first = not jobs  # what ran before the first job ran for it
-                job = jobs.setdefault(key, {"count": 0, "units": set()})
-                job["count"] += 1
-                job["units"].update(early if first else ())
-                current[0] = key
-                monitoring.restart_events()
-        elif event == "subprocess.Popen" and current[0] is not None:
-            spawned.add(current[0])  # a process of the worker's own is out of sight: its job's sender is kept
+        try:
+            if event == settings["taken"]:
+                message = args[0] if args else None
+                if isinstance(message, dict):
+                    as_read = json.loads(json.dumps(message, default=str))
+                    key = hashlib.sha1(json.dumps(as_read, sort_keys=True).encode("utf-8")).hexdigest()
+                    job = jobs.setdefault(key, {"count": 0, "units": set()})
+                    job["count"] += 1
+                    current[0] = key
+                    monitoring.restart_events()
+            elif event == "subprocess.Popen" and current[0] is not None:
+                spawned.add(current[0])  # a process of the worker's own is out of sight: its job's sender is kept
+        except Exception:  # noqa: BLE001 - never the worker's failure: a job left uncounted keeps its sender
+            pass
 
     def write():
         if jobs:
             path = _os.path.join(settings["folder"], f"job-{_os.getpid()}-{time.time_ns()}.json")
             with open(path + ".tmp", "w", encoding="utf-8") as stream:
-                json.dump({"jobs": {k: {"count": j["count"], "units": sorted(j["units"])} for k, j in jobs.items()}, "spawned": sorted(spawned)}, stream)
+                # what ran before the first job (imports, start-up) is the state every job of the worker runs on
+                # (item-check round 1, the reviewer's row 4): it is each job's
+                json.dump({"jobs": {k: {"count": j["count"], "units": sorted(j["units"] | early)} for k, j in jobs.items()}, "spawned": sorted(spawned)}, stream)
             _os.replace(path + ".tmp", path)
 
     monitoring.register_callback(settings["tool"], monitoring.events.PY_START, seen)
@@ -194,9 +209,9 @@ class Recorder:
         self.current = self.files[SESSION]
         self.current_file = SESSION
         # item M-R23: each job's key (its start message's digest) and the test files that sent a job of it, one entry a
-        # send; the jobs sent whose worker is not yet started, counted by the job's id
+        # send. A job's worker is a child process like any other: the file that starts it is kept whatever the record
+        # says (item-check round 1, Mr. Hamilton's rows 10 and 23: work its thread does after the file ended)
         self.sent: dict[str, list[str]] = {}
-        self.waiting: dict[str, int] = {}
         self.workers = out.parent / f"{out.stem}.workers"
         self.stopped = False
         self._lock = threading.Lock()
@@ -229,20 +244,17 @@ class Recorder:
         if event == SENT_EVENT:
             message = args[0] if args else None
             if isinstance(message, dict):
-                key = message_key(message)  # read, never changed: the worker gets the message as it was
+                try:
+                    key = message_key(message)  # read, never changed: the worker gets the message as it was
+                except Exception:  # noqa: BLE001 - never the job's failure: its sender is kept instead
+                    key = None
                 with self._lock:
-                    self.sent.setdefault(key, []).append(self.current_file)
-                    job = str(message.get("job"))
-                    self.waiting[job] = self.waiting.get(job, 0) + 1
-        elif event == "subprocess.Popen":
-            name = threading.current_thread().name
-            with self._lock:
-                job = name[len(JOB_THREAD) :] if name.startswith(JOB_THREAD) else None
-                if job is not None and self.waiting.get(job):
-                    self.waiting[job] -= 1  # a job's worker: its own record says what it ran, or its sender is kept
-                    return
-            if self.current_file != SESSION:
-                self.spawned.add(self.current_file)
+                    if key is not None:
+                        self.sent.setdefault(key, []).append(self.current_file)
+                    elif self.current_file != SESSION:
+                        self.spawned.add(self.current_file)
+        elif event == "subprocess.Popen" and self.current_file != SESSION:
+            self.spawned.add(self.current_file)
 
     def stop(self) -> None:
         self.current_file = SESSION  # the audit hook stays: what the run's end starts belongs to no test file
@@ -288,7 +300,7 @@ class Recorder:
         for key, senders in self.sent.items():
             for sender in senders:
                 self.files.setdefault(sender, set()).update(units.get(key, ()))
-            if taken.get(key, 0) != len(senders) or key in blind:
+            if taken.get(key, 0) != len(senders) or key in blind or not units.get(key):  # none noted: a worker blind to the package
                 self.spawned.update(sender for sender in senders if sender != SESSION)
         shutil.rmtree(self.workers, ignore_errors=True)
 
@@ -415,6 +427,7 @@ def units(source: str) -> dict[str, str]:
 
     def walk(body, prefix: str, rest: str) -> None:
         loose = []
+        order = []  # the module's own statements in their order (item-check round 1, Mr. Hamilton's row 1)
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 add(prefix + node.name, _dump([*node.decorator_list, node.args, *_without_docstring(node)]))
@@ -426,10 +439,15 @@ def units(source: str) -> dict[str, str]:
             elif rest == MODULE and (names := bound_names(node)) is not None:
                 for name in names:
                     add(NAME + name, ast.dump(node))
+                order.append("=" + ",".join(names))
             else:
                 loose.append(node)
+                if rest == MODULE:
+                    order.append("!" + ast.dump(node))
         if loose:
             add(rest, _dump(loose))
+        if order:
+            out[ORDER] = "\n".join(order)
 
     walk(_without_docstring(ast.parse(source)), "", MODULE)
     return out
@@ -476,7 +494,7 @@ class Change(NamedTuple):
 def change_in(old: str | None, new: str | None) -> Change:
     """``old`` or ``new`` None: the file is new, so nothing older leans on it, or gone, so its callers changed too."""
     if old is None or new is None:
-        return Change(frozenset(k for k in units(old) if k != MODULE and not k.startswith(NAME)) if old else frozenset(), frozenset(), False)
+        return Change(frozenset(k for k in units(old) if not k.startswith("<")) if old else frozenset(), frozenset(), False)
     before, after = units(old), units(new)
     functions: set[str] = set()
     classes: set[str] = set()
@@ -487,10 +505,18 @@ def change_in(old: str | None, new: str | None) -> Change:
             continue
         if key == MODULE:
             module = True
+        elif key == ORDER:
+            # the statements both versions hold, in their order: a reorder runs the import differently (Mr. Hamilton's
+            # row 1); a statement added, changed or removed is its own unit's change
+            seqs = [(before.get(ORDER) or "").split("\n"), (after.get(ORDER) or "").split("\n")]
+            common = set(seqs[0]) & set(seqs[1])
+            module = module or [s for s in seqs[0] if s in common] != [s for s in seqs[1] if s in common]
         elif key.startswith(NAME):
             name = key[len(NAME) :]
             if name.startswith("__") and name.endswith("__"):
                 module = True  # a dunder (__all__, __version__) is read by the import system and by string
+            if key not in after:
+                module = True  # a removed name fails every import of it, read or not (the reviewer's major, row 3)
             names.add(name)
         elif key.endswith(CLASS_BODY):
             module = module or key in before  # a field default or a base is read without running a method
@@ -569,6 +595,7 @@ class Reads(NamedTuple):
     at_import: tuple[str, ...]
     by_string: tuple[str, ...]
     blind: tuple[str, ...]
+    renamed: frozenset[str] = frozenset()  # a followed name the module imports at its top under a name of its own (a re-export)
 
 
 def reads(text: str, names: set[str], own: bool, calls_only: bool = False) -> Reads | None:
@@ -590,6 +617,13 @@ def reads(text: str, names: set[str], own: bool, calls_only: bool = False) -> Re
                     blind.append(f"a star import line {node.lineno}")
                 elif alias.name in names:
                     aliases[alias.asname or alias.name] = alias.name
+    renamed = frozenset(
+        alias.asname
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name in names and alias.asname and alias.asname != alias.name
+    )
     if own:
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("globals", "vars") and not (node.func.id == "vars" and node.args):
@@ -660,7 +694,7 @@ def reads(text: str, names: set[str], own: bool, calls_only: bool = False) -> Re
 
     for statement in tree.body:
         visit(statement, None, "")
-    return Reads(frozenset(functions), tuple(at_import), tuple(by_string), tuple(blind))
+    return Reads(frozenset(functions), tuple(at_import), tuple(by_string), tuple(blind), renamed)
 
 
 class Followed(NamedTuple):
@@ -690,28 +724,36 @@ def follow(rel: str, change: Change, record: dict, sources: Sources, wide: set[s
                     return Followed(None, f"a changed function is called at import ({path}: {found.at_import[0]})")
     if not change.names:
         return Followed(set(), "")
+    # each name followed under every name it is imported as at a module's top (a re-export: `from x import LIMIT as CAP`
+    # in y, read as CAP in z), the texts read again until no new name comes (item-check round 1, Mr. Hamilton's row 2)
     names = set(change.names)
-    pattern = _word(names)
-    readers: set[str] = set()
-    tests: set[str] = set()
-    for path, text in texts.items():
-        if not pattern.search(text):
-            continue
-        if path.startswith("jjcad/"):
-            found = reads(text, names, own=path == rel)
-            if found is None:
-                return Followed(None, f"{path} does not parse")
-            for what, kind in ((found.at_import, "read at import"), (found.by_string, "read by string"), (found.blind, "read where the record cannot follow")):
-                if what:
-                    return Followed(None, f"{', '.join(sorted(names))} {kind} ({path}: {what[0]})")
-            if found.functions and _MEMOISED.search(text):
-                return Followed(None, f"{', '.join(sorted(names))} read in {path}, which holds a memoised function")
-            readers.update(f"{path}::{unit}" for unit in found.functions)
-        elif path.startswith("tests/") and Path(path).name.startswith("test_"):
-            if path in wide:
-                tests.add(path)
-        else:
-            return Followed(None, f"{', '.join(sorted(names))} named in {path}, which the record does not see")
+    while True:
+        pattern = _word(names)
+        readers: set[str] = set()
+        tests: set[str] = set()
+        renamed: set[str] = set()
+        for path, text in texts.items():
+            if not pattern.search(text):
+                continue
+            if path.startswith("jjcad/"):
+                found = reads(text, names, own=path == rel)
+                if found is None:
+                    return Followed(None, f"{path} does not parse")
+                for what, kind in ((found.at_import, "read at import"), (found.by_string, "read by string"), (found.blind, "read where the record cannot follow")):
+                    if what:
+                        return Followed(None, f"{', '.join(sorted(names))} {kind} ({path}: {what[0]})")
+                if found.functions and _MEMOISED.search(text):
+                    return Followed(None, f"{', '.join(sorted(names))} read in {path}, which holds a memoised function")
+                readers.update(f"{path}::{unit}" for unit in found.functions)
+                renamed |= found.renamed
+            elif path.startswith("tests/") and Path(path).name.startswith("test_"):
+                if path in wide:
+                    tests.add(path)
+            else:
+                return Followed(None, f"{', '.join(sorted(names))} named in {path}, which the record does not see")
+        if renamed <= names:
+            break
+        names |= renamed
     if not readers and not tests:
         return Followed(None, f"{', '.join(sorted(names))} read by no function or test the record sees")
     called = {key.split("::", 1)[1].rsplit(".", 1)[-1] for key in readers}
@@ -891,10 +933,14 @@ def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
 
 
 def edited_since(repo: Path, head: str) -> set[str]:
-    """Every file that differs from the record's commit, untracked ones included."""
-    tracked = subprocess.run(["git", "diff", "--name-only", "--no-renames", head], cwd=repo, capture_output=True, text=True).stdout.split()
-    untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=repo, capture_output=True, text=True).stdout.split()
-    return set(tracked + untracked)
+    """Every file that differs from the record's commit, untracked ones included, read from an index of its own made
+    from HEAD with no file times (``working_tree``'s), so a same-size edit is never taken for the old file (item-check
+    round 1, the reviewer's note 17: git's diff against the real index trusts a file's time and size)."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+        subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, env=env, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, capture_output=True)
+        return set(subprocess.run(["git", "diff", "--cached", "--name-only", "--no-renames", head], cwd=repo, env=env, capture_output=True, text=True).stdout.split())
 
 
 def is_behind_head(repo: Path, head: str) -> bool:
@@ -902,7 +948,7 @@ def is_behind_head(repo: Path, head: str) -> bool:
 
 
 def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | None = None, read_new=None, sources: Sources | None = None,
-             explain: dict | None = None) -> tuple[list[str] | None, list[str]]:
+             explain: dict | None = None, dropped: list | None = None) -> tuple[list[str] | None, list[str]]:
     """The import map's test files for ``changed``, cut to those the record shows running what changed, and the notes.
     ``read_new`` gives a file's new text for a past commit (the replay, with ``sources`` at that commit), else the
     working tree is read, the kept renewals are adopted first (item M-R23), and the change is everything since the
@@ -962,6 +1008,8 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         kept.update(t for t in wide_set if t not in known)  # newer than the record
         kept.update(t for t in wide_set if t in spawned or starts_a_child_process(repo / t))  # a child process is out of its sight
     out = sorted(t for t in kept if (repo / t).is_file())
+    if dropped is not None:  # the import map's files the cut left out, for the run's log (Mr. Hamilton's row 5: a defect let past traced)
+        dropped.extend(sorted(wide_set - set(out)))
     seconds = record.get("seconds", {})
     notes = [
         f"quick: the reach record of {record.get('head', '?')[:7]} cuts the import map's {len(wide)} test file(s) to {len(out)} "

@@ -535,8 +535,8 @@ def test_a_same_size_edit_with_the_file_s_old_time_is_still_a_new_tree(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 2\n")  # "return 1" before: the same size
     os.utime(path, ns=(old, old))
     assert path.stat().st_size == size and git(repo, "show", "HEAD:jjcad/core/shapes.py") != path.read_text(encoding="utf-8").strip()
-    assert git(repo, "diff", "--name-only", "HEAD") == ""  # git's own diff trusts the index's time and size: the hole shown
     assert gate.tree_id(repo) != head
+    assert gate.changed_files(repo, "HEAD") == ["jjcad/core/shapes.py"]  # item-check round 1, the reviewer's note 17: the change list too
 
 
 def test_a_passed_level_keeps_its_recording_as_a_renewal_of_its_tree_and_a_failed_one_drops_it(repo, monkeypatch, capsys):
@@ -707,6 +707,7 @@ def test_a_quicks_runs_jsonl_entry_holds_its_reach_notes(repo):
         f"quick: the reach record of {first[:7]} cuts the import map's {cut['from']} test file(s) to {cut['to']} "
         f"(about {cut['minutes']:.1f} of {cut['of_minutes']:.1f} min)"
     ), entry
+    assert entry["reach"]["dropped"] == ["tests/unit/test_names.py"], entry  # item M-R23: what the cut left out, kept to trace a miss
 
 
 def test_a_quick_that_runs_the_full_level_runs_the_checks_only_quick_runs_and_names_them_in_the_full_record(repo, capsys):

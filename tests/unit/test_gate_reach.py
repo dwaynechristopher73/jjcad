@@ -322,10 +322,11 @@ def cut(root: Path, changed: list[str], record: dict, wide: list[str]) -> tuple[
     return gate_reach.narrowed(root, git(root, "rev-parse", "HEAD"), changed, lambda _repo, _changed: list(wide), record)
 
 
-def caught(root: Path, kept: list[str], *words: str) -> None:
-    """The planted regression is caught by the tests the cut keeps: their run fails, saying these words."""
+def caught(root: Path, kept: list[str], *words: str, codes: tuple[int, ...] = (1,)) -> None:
+    """The planted regression is caught by the tests the cut keeps: their run fails, saying these words (a module that
+    no longer imports fails the collection: pytest's code 2)."""
     proc = run_pytest(root, *kept)
-    assert proc.returncode == 1 and all(word in proc.stdout for word in words), proc.stdout + proc.stderr
+    assert proc.returncode in codes and all(word in proc.stdout for word in words), proc.stdout + proc.stderr
 
 
 def test_a_changed_module_level_name_reaches_the_test_files_that_ran_a_function_reading_it(project):
@@ -364,17 +365,27 @@ READS = {
         "jjcad/x.py": "def table():\n    return LIMIT\n",
         "jjcad/y.py": "from jjcad.x import table\n\nTABLE = table()\n\n\ndef one():\n    return TABLE\n",
     },
+    # item-check round 1, Mr. Hamilton's row 6: each other way the docstring names
+    "a star import": {"jjcad/y.py": "from jjcad.x import *\n\n\ndef one():\n    return LIMIT\n"},
+    "globals() in its own module": {"jjcad/x.py": "def one():\n    return globals()['LIM' + 'IT']\n"},
+    "a tool": {"tools/report.py": "import jjcad.x\n\n\ndef one():\n    return jjcad.x.LIMIT\n", "<where>": "tools.report"},
+    "a test helper": {"tests/helpers.py": "import jjcad.x\n\n\ndef one():\n    return jjcad.x.LIMIT\n", "<where>": "helpers"},
+    "a memoised reader": {  # the cache runs one() once: the record shows test_one alone, test_three reads it too
+        "jjcad/y.py": "from functools import lru_cache\n\nfrom jjcad.x import LIMIT\n\n\n@lru_cache\ndef one():\n    return LIMIT\n",
+        "tests/test_three.py": "from jjcad.y import one\n\n\ndef test_three():\n    assert one() == 3\n",
+    },
 }
 
 
 @pytest.mark.parametrize("kind", sorted(READS))
 def test_a_name_read_at_import_or_by_string_leaves_its_file_to_the_import_map(project, kind):
     """Path 2, each fail-closed kind: a default argument, a decorator, a class body, another module's module-level
-    statement, a string; and a function reading the name that runs at import (its answer kept in another name), which
-    test_two also runs, so the record alone would credit test_two."""
+    statement, a string; a function reading the name that runs at import (its answer kept in another name), which
+    test_two also runs, so the record alone would credit test_two; a star import, globals(), a tool and a test helper
+    reading it, and a reader whose cache hides its later callers."""
     files = dict(READS[kind])
-    files["jjcad/x.py"] = "LIMIT = 3\n\n\ndef two():\n    return LIMIT\n" + SHARED + "\n\n" + files["jjcad/x.py"]
-    where = "jjcad.y" if "jjcad/y.py" in files else "jjcad.x"
+    where = files.pop("<where>", "jjcad.y" if "jjcad/y.py" in files else "jjcad.x")
+    files["jjcad/x.py"] = "LIMIT = 3\n\n\ndef two():\n    return LIMIT\n" + SHARED + "\n\n" + files.get("jjcad/x.py", "")
     also = ", table" if "def table" in files["jjcad/x.py"] else ""
     commit(project, {
         **files,
@@ -383,10 +394,65 @@ def test_a_name_read_at_import_or_by_string_leaves_its_file_to_the_import_map(pr
     })
     record = record_of(project)
     write(project, {"jjcad/x.py": files["jjcad/x.py"].replace("LIMIT = 3", "LIMIT = 4")})
-    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_one.py", "tests/test_two.py"])
-    assert kept == ["tests/test_one.py", "tests/test_two.py"], notes
-    assert any(why in n for n in notes for why in ("read at import", "read by string", "is called at import")), notes
+    wide = sorted(["tests/test_one.py", "tests/test_two.py", *(rel for rel in files if rel.startswith("tests/test_"))])
+    kept, notes = cut(project, ["jjcad/x.py"], record, wide)
+    assert kept == wide, notes
+    assert any(why in n for n in notes for why in ("read at import", "read by string", "is called at import", "cannot follow", "memoised", "does not see")), notes
     caught(project, kept, "assert 4 == 3")
+
+
+def test_a_reorder_of_module_level_statements_is_a_module_change(project):
+    """Item-check round 1, Mr. Hamilton's row 1: SCALE and LIMIT swap places, so importing the module now fails, and no
+    binding's own text changed; the order of the module's statements sends the file to the import map."""
+    w = "SCALE = 2\nLIMIT = 3 * SCALE\n\n\ndef six():\n    return LIMIT\n\n\ndef seven():\n    return 7\n"
+    commit(project, {
+        "jjcad/w.py": w,
+        "tests/test_six.py": "from jjcad.w import six\n\n\ndef test_six():\n    assert six() == 6\n",
+        "tests/test_seven.py": "from jjcad.w import seven\n\n\ndef test_seven():\n    assert seven() == 7\n",
+    })
+    record = record_of(project)
+    assert gate_reach.change_in(w, w.replace("SCALE = 2\nLIMIT = 3 * SCALE", "LIMIT = 3 * SCALE\nSCALE = 2")).module
+    assert not gate_reach.change_in(w, "NEW = 1\n" + w.replace("SCALE = 2", "SCALE = 5")).module  # an added name, a changed value: no reorder
+    write(project, {"jjcad/w.py": w.replace("SCALE = 2\nLIMIT = 3 * SCALE", "LIMIT = 3 * SCALE\nSCALE = 2")})
+    kept, notes = cut(project, ["jjcad/w.py"], record, ["tests/test_seven.py", "tests/test_six.py"])
+    assert kept == ["tests/test_seven.py", "tests/test_six.py"], notes
+    caught(project, ["tests/test_seven.py"], "NameError", codes=(2,))  # test_seven ran nothing reading either name
+
+
+def test_a_name_passed_on_under_a_new_name_is_followed_to_its_readers(project):
+    """Item-check round 1, Mr. Hamilton's row 2 and the reviewer's row 3 (a): y re-exports LIMIT as CAP, z reads y's
+    CAP and never names LIMIT; the name is followed under CAP too, so test_four, which ran z's reader, is kept."""
+    x = "LIMIT = 3\n\n\ndef one():\n    return LIMIT\n\n\ndef two():\n    return 2\n" + SHARED
+    commit(project, {
+        "jjcad/x.py": x,
+        "jjcad/y.py": "from jjcad.x import LIMIT as CAP  # noqa: F401 - passed on\n",
+        "jjcad/z.py": "from jjcad.y import CAP\n\n\ndef four():\n    return CAP + 2\n",
+        "tests/test_one.py": "from jjcad.x import one\n\n\ndef test_one():\n    assert one() == 3\n",
+        "tests/test_four.py": "from jjcad.z import four\n\n\ndef test_four():\n    assert four() == 5\n",
+    })
+    record = record_of(project)
+    write(project, {"jjcad/x.py": x.replace("LIMIT = 3", "LIMIT = 4")})
+    kept, notes = cut(project, ["jjcad/x.py"], record, ["tests/test_four.py", "tests/test_one.py", "tests/test_two.py"])
+    assert kept == ["tests/test_four.py", "tests/test_one.py"], notes
+    caught(project, kept, "assert 6 == 5", "assert 4 == 3")
+
+
+def test_a_removed_name_sends_its_file_to_the_import_map(project):
+    """Item-check round 1, the reviewer's row 3 (b): y imports LIMIT and reads it in no function; removing LIMIT fails
+    every import of y, so the file goes to the import map and test_y, which only imports y, is kept."""
+    w = "LIMIT = 3\n\n\ndef six():\n    return 6\n\n\ndef seven():\n    return LIMIT\n"
+    commit(project, {
+        "jjcad/w.py": w,
+        "jjcad/y.py": "from jjcad.w import LIMIT  # noqa: F401 - passed on\n\n\ndef why():\n    return 'y'\n",
+        "tests/test_seven.py": "from jjcad.w import seven\n\n\ndef test_seven():\n    assert seven() == 3\n",
+        "tests/test_y.py": "from jjcad.y import why\n\n\ndef test_y():\n    assert why() == 'y'\n",
+    })
+    record = record_of(project)
+    assert gate_reach.change_in(w, w.replace("LIMIT = 3\n", "")).module
+    write(project, {"jjcad/w.py": w.replace("LIMIT = 3\n", "")})  # seven() reads it still: its file alone by the name
+    kept, notes = cut(project, ["jjcad/w.py"], record, ["tests/test_seven.py", "tests/test_y.py"])
+    assert kept == ["tests/test_seven.py", "tests/test_y.py"], notes
+    caught(project, ["tests/test_y.py"], "ImportError", codes=(2,))
 
 
 def test_a_changed_function_called_at_import_leaves_its_file_to_the_import_map(project):
@@ -523,7 +589,8 @@ def test_one_worker_serving_two_test_files_credits_each_its_own_job(project):
     record = record_of(project)
     functions = record["functions"]
     assert functions["jjcad/work.py::one"] == ["tests/test_a.py"] and functions["jjcad/work.py::two"] == ["tests/test_b.py"], functions
-    assert functions["jjcad/work.py::startup"] == ["tests/test_a.py"] and record["spawned"] == [], record
+    # what ran before the first job is the state every job runs on (item-check round 1, the reviewer's row 4): each job's
+    assert sorted(functions["jjcad/work.py::startup"]) == ["tests/test_a.py", "tests/test_b.py"] and record["spawned"] == [], record
     assert not list((project / ".gate").glob("*.workers")), "the worker folder is removed with the run"
     write(project, {"jjcad/work.py": POOL["jjcad/work.py"].replace("return 2", "return 3")})
     kept, notes = cut(project, ["jjcad/work.py"], record, ["tests/test_a.py", "tests/test_b.py", "tests/test_one.py", "tests/test_two.py"])
@@ -548,6 +615,48 @@ def test_the_recorder_hears_the_job_events_by_the_names_jjcad_raises_them():
     from jjcad.core import jobs
 
     assert (gate_reach.SENT_EVENT, gate_reach.TAKEN_EVENT) == (jobs.SENT_EVENT, jobs.TAKEN_EVENT)
-    assert 'name=f"' + gate_reach.JOB_THREAD + '{self.id}"' in inspect.getsource(jobs.Job.start)
+    assert "sys.audit(SENT_EVENT, self._start_message)" in inspect.getsource(jobs.Job.start)
     gate_text = (REPO / "tools" / "gate.py").read_text(encoding="utf-8")  # the gate names the folder the renewals wait in
     assert f'REACH_PENDING = Path(".gate") / "{gate_reach.PENDING.name}"' in gate_text and gate_reach.PENDING.parent.name == ".gate"
+
+
+def test_a_job_s_key_is_the_one_its_worker_reads_and_never_fails_the_job():
+    """Item-check round 1, the reviewer's note 14: params with int and str keys failed json.dumps(sort_keys=True), and
+    the hook's error escaped into Job.start. The key is the message as the worker reads it back from JSON."""
+    message = {"type": "start", "job": "job1", "kind": "k", "params": {1: "one", "b": [2, 3.5]}}
+    assert gate_reach.message_key(message) == gate_reach.message_key(json.loads(json.dumps(message)))
+    recorder = gate_reach.Recorder(REPO, REPO / ".gate" / "unused.json")  # made, not started: its hook called by hand
+    recorder.current_file = "tests/test_t.py"
+    recorder.heard(gate_reach.SENT_EVENT, (message,))
+    recorder.heard(gate_reach.SENT_EVENT, ({"params": {(1, 2): "a key no JSON holds"}},))  # no raise: its sender is kept instead
+    assert list(recorder.sent) == [gate_reach.message_key(message)] and recorder.spawned == {"tests/test_t.py"}, (recorder.sent, recorder.spawned)
+
+
+def test_jjcad_reads_a_module_s_names_by_a_computed_name_only_where_the_list_says():
+    """Item-check round 1, Mr. Hamilton's row 11: a module's names read by a computed name (getattr on a module, vars,
+    __dict__, getmembers, sys.modules) are out of the syntax reading's sight; each place jjcad does it is listed with
+    the rule that covers it, and a new one fails here until it is read and listed."""
+    found = {
+        path.relative_to(REPO).as_posix()
+        for path in (REPO / "jjcad").rglob("*.py")
+        if gate_reach._NAMESPACE_READ.search(path.read_text(encoding="utf-8", errors="replace"))
+    }
+    assert found == set(gate_reach.NAMESPACE_READERS), found
+
+
+def test_a_same_size_edit_with_an_old_time_is_still_edited_since_the_record(tmp_path):
+    """Item-check round 1, the reviewer's note 17: the change is read from an index of its own, so an edit whose size
+    and time match the index's entry is still a change (git's diff against the real index passes it over)."""
+    root = tmp_path / "r"
+    path = root / "jjcad" / "x.py"
+    write(root, {"jjcad/x.py": "def one():\n    return 1\n", ".gitignore": ".gate/\n__pycache__/\n"})
+    for args in (("init", "-q"), ("config", "core.autocrlf", "false"), ("config", "user.email", "t@example.com"), ("config", "user.name", "T"),
+                 ("add", "-A"), ("commit", "-q", "-m", "start"), ("config", "core.trustctime", "false")):
+        git(root, *args)
+    old = path.stat().st_mtime_ns - 10 * 10**9  # an entry older than the index is trusted by its time
+    os.utime(path, ns=(old, old))
+    git(root, "add", "jjcad/x.py")
+    head = git(root, "rev-parse", "HEAD")
+    path.write_text("def one():\n    return 7\n", encoding="utf-8", newline="\n")  # the same size
+    os.utime(path, ns=(old, old))
+    assert gate_reach.edited_since(root, head) == {"jjcad/x.py"}
