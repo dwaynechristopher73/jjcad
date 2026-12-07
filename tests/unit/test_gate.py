@@ -528,7 +528,7 @@ def test_a_same_size_edit_with_the_file_s_old_time_is_still_a_new_tree(repo):
     index was written read as HEAD's tree, and a renewal of the edit would have been adopted at HEAD."""
     path = repo / "jjcad" / "core" / "shapes.py"
     git(repo, "config", "core.trustctime", "false")  # the change time, which no call can set back, out of git's comparison
-    old = time.time_ns() - 10 * 10**9  # an entry older than the index is trusted by its time (a newer one is "racily clean")
+    old = path.stat().st_mtime_ns - 10 * 10**9  # an entry older than the index is trusted by its time (a newer one is "racily clean")
     os.utime(path, ns=(old, old))
     git(repo, "add", "jjcad/core/shapes.py")  # the index's entry takes that time
     size, head = path.stat().st_size, git(repo, "rev-parse", "HEAD^{tree}")
