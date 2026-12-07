@@ -189,7 +189,7 @@ HOOKED: list = []
 
 
 def hear(event: str, args) -> None:
-    if HEARD and event in (jobs.SENT_EVENT, jobs.TAKEN_EVENT):
+    if HEARD and event in ("jjcad.job.sent", "jjcad.job.taken"):  # the names tools/gate_reach.py's recorder hears, as written there
         HEARD[0](event, args)
 
 
@@ -206,7 +206,7 @@ def test_a_job_s_start_message_passes_the_sent_event_in_the_thread_that_starts_t
     finally:
         HEARD.clear()
     assert job.wait(20) and job.state == jobs.DONE, job.snapshot()
-    assert [(event, thread) for event, thread, _message in heard] == [(jobs.SENT_EVENT, threading.current_thread().name)], heard
+    assert [(event, thread) for event, thread, _message in heard] == [("jjcad.job.sent", threading.current_thread().name)], heard
     assert heard[0][2] == job.result["start"]  # the message the worker read is the one the event carried
 
 
