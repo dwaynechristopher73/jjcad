@@ -413,6 +413,56 @@ def test_a_bracketed_push_keeps_no_bracket_on_its_refspec(repo):
     assert "bracket or a variable" in (push_gate.decide(f"git push origin {SHA}:refs/heads/main)", repo) or "")
 
 
+CONTINUED = [
+    f"git `\npush origin {SHA}:refs/heads/main",
+    f"git -C . `\r\npush origin {SHA}:refs/heads/main",
+    f"git -C . \\\npush origin {SHA}:refs/heads/main",
+    f"git push -n --no-dry-run origin {SHA}:refs/heads/main",
+]
+
+
+@pytest.mark.parametrize("command", CONTINUED, ids=["backtick", "backtick-crlf", "backslash", "dry-run-off"])
+def test_a_push_continued_across_lines_is_read_as_one_statement(repo, command):
+    """Item-check round 4, row 2 and Hamilton's row 3: a line continued after git by a trailing backtick or backslash is
+    one part, read as the plain push it is (main's checks run), and a dry run switched back off is checked (note 10)."""
+    gated(repo, "quick")
+    repo.not_on_origin = 0
+    assert "no full gate record" in (push_gate.decide(command, repo) or ""), repr(command)
+
+
+UNREADABLE = [
+    ("git a origin x", "cannot read"),  # an alias chain in the repository's config: a -> b -> push
+    ("git loop", "cannot read"),  # an alias that names itself
+    ("git $cmd origin x", "cannot read"),
+    ("git @args", "cannot read"),
+    (f"git -c alias.q=a q origin {SHA}:refs/heads/x", "cannot read"),  # a chain from the line into the config
+    (f"$g='git'; & $g push origin {SHA}:refs/heads/main", "calls through a variable"),
+    ("g=git; $g push origin x", "calls through a variable"),
+    ("$f='--no-'+'verify'; git status", "switches git's own hooks off"),
+    ("powershell -enc QQBCAEMA", "encoded command"),
+    ("pwsh -ec QQBCAEMA", "encoded command"),
+    ("powershell /e QQBCAEMA", "encoded command"),
+    ('gh run list --json x "$(gh issue create -t a -b b)"', "decision 576 (c)"),
+    ("gh auth status -th github.com", "decision 576 (c)"),
+]
+
+
+@pytest.mark.parametrize("command, words", UNREADABLE, ids=[f"case-{n}" for n in range(len(UNREADABLE))])
+def test_a_form_the_reader_cannot_read_is_refused(repo, command, words):
+    """Item-check round 4, rows 3 and 4 and notes 11 and 16: git's command word read to its end (an alias chain on the
+    line or in the repository's config, a variable, a splat), a call through a variable in a command naming git, a
+    hooks-off word joined at run time, an encoded PowerShell text and a gh inside a quoted part are refused."""
+    gated(repo, "quick")
+    repo.aliases = {"a": "b", "b": "push", "loop": "loop", "lg": "log --graph"}
+    assert words in (push_gate.decide(command, repo) or ""), command
+
+
+def test_ordinary_commands_beside_the_new_readings_pass(repo):
+    repo.aliases = {"lg": "log --graph"}
+    for command in ("git lg", "git -c alias.lg=log lg", "git status; $LASTEXITCODE", "$id = (gh run list --json databaseId)", "pwsh -NoProfile -Command Get-Date", "gh auth status"):
+        assert push_gate.decide(command, repo) is None, command
+
+
 def test_a_plain_push_waits_while_gits_hooks_are_not_set(repo):
     """(k): where HEAD holds tools/githooks, a plain push is refused while core.hooksPath does not read it or a shim
     differs from HEAD's."""

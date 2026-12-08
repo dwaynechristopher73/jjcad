@@ -80,6 +80,12 @@ def split_commands(command: str) -> list[str]:
         elif ch in "'\"":
             quote = ch
             current.append(ch)
+        elif ch in "\n\r" and current and current[-1] in "`\\":
+            # a line continued by a trailing backtick (PowerShell) or backslash (Bash) is one statement: one part
+            # (item-check round 4, row 2); a path's backslash at a line's end joins two lines too, and fails safe
+            current[-1] = " "
+            if ch == "\r" and command[i + 1 : i + 2] == "\n":
+                i += 1
         elif ch in ";\n\r" or (ch == "|" or (ch == "&" and command[i : i + 2] == "&&")):
             parts.append("".join(current))
             current = []
@@ -180,7 +186,8 @@ def _variants(text: str) -> list[str]:
     (``g"i"t``, PowerShell's ``hooks`Path``), and with backslashes taken out too (Bash's ``hooks\\Path``)."""
     lowered = text.lower()
     bare = re.sub(r"\s+", " ", re.sub(r"[\"'`]", "", lowered))
-    return [lowered, bare, bare.replace("\\", "")]
+    # and with + and spaces taken out too: a word joined at run time, `'--no-' + 'verify'` (item-check round 4, row 4)
+    return [lowered, bare, bare.replace("\\", ""), re.sub(r"[\s+]", "", bare)]
 
 
 def hook_off_word(command: str) -> str | None:
@@ -231,7 +238,9 @@ def _gh_part(words: list[str]) -> str | None:
                 return "gh api with a field or an input, which sends a write"
         return None
     if first == "auth" and second == "status":
-        return "gh auth status with --show-token" if any(w in ("-t", "--show-token") or w.startswith("--show-token=") for w in rest[2:]) else None
+        # -t in a cluster of short options (-th <host>) shows the token too (item-check round 4, note 16)
+        shows = any(w.startswith("--show-token") or (w.startswith("-") and not w.startswith("--") and "t" in w) for w in rest[2:])
+        return "gh auth status with --show-token" if shows else None
     if first in GH_READS and (GH_READS[first] is None or second in GH_READS[first]):
         return None
     return f"gh {first} {second}".strip()
@@ -246,7 +255,8 @@ def gh_refusal(command: str) -> str | None:
             continue
         words = [w.lstrip("($@`{").rstrip(")}`") for w in tokens(part)]
         at = [k for k, w in enumerate(words) if Path(w.replace("\\", "/")).name.lower() in ("gh", "gh.exe")]
-        if not at:
+        # a gh the tokens do not show as a call (inside a quoted subexpression, item-check round 4, note 16) is unread
+        if not at or len(_GH.findall(part.lower())) > len(at):
             return "This command names gh in a form the reader cannot read as one of a build session's read-only gh commands (decision 576 (c)): write it as a plain gh read, or Dwayne runs it."
         for k in at:
             why = _gh_part(words[k:])
@@ -255,12 +265,50 @@ def gh_refusal(command: str) -> str | None:
     return None
 
 
+_CALLERS = ("&", ".", "call", "exec", "command")
+
+
+def variable_call(command: str) -> bool:
+    """Whether a command that names git anywhere calls through a variable, a splat or an expression (``& $g push``,
+    Bash's ``$g push origin x``), so what it runs cannot be read (item-check round 4, rows 3 and 4). An assignment
+    (``$r = ...``) and a variable alone are no call."""
+    if not any(_GIT.search(v) for v in _variants(command)):
+        return False
+    for part in split_commands(command):
+        words = tokens(part)
+        if len(words) > 1 and words[0] in _CALLERS and words[1][:1] in "$(@{":
+            return True
+        opens_on_git = _is_git(words[0].lstrip("($@`{")) if words else False  # `$(git push ...)`: the plain reader's
+        if len(words) > 1 and words[0].startswith("$") and not opens_on_git and "=" not in words[0] and not re.match(r"[-+*/%]?=|-|\|", words[1]):
+            return True
+    return False
+
+
+def encoded_shell(command: str) -> bool:
+    """Whether a part runs PowerShell on an encoded command (-EncodedCommand or any shorter spelling, -e, -ec), whose
+    text the hooks cannot read (item-check round 4, note 11)."""
+    for part in split_commands(command):
+        words = [w.lower() for w in tokens(part)]
+        shells = [k for k, w in enumerate(words) if Path(w.replace("\\", "/")).name.removesuffix(".exe") in ("powershell", "pwsh")]
+        for k in shells:
+            for word in words[k + 1 :]:
+                flag = "-" + word[1:] if word[:1] in "-/" else ""
+                if flag in ("-e", "-ec") or (len(flag) > 2 and "-encodedcommand".startswith(flag)):
+                    return True
+    return False
+
+
 def shell_refusal(command: str) -> str | None:
     """What every Bash and PowerShell command is refused for before anything is read: a word that switches git's
-    hooks off (k), or a gh command off the read-only list (l)."""
+    hooks off (k), a call through a variable in a command naming git and an encoded PowerShell text (round 4), or a gh
+    command off the read-only list (l)."""
     word = hook_off_word(command)
     if word:
         return f"This command holds `{word}`, which switches git's own hooks off or reaches past them (decision 576 (b)): a build session never runs it, and reads such text with the Read and Grep tools."
+    if variable_call(command):
+        return "This command names git and calls through a variable, a splat or an expression, so the hooks cannot read what it runs (decision 576 (b)): write the command itself."
+    if encoded_shell(command):
+        return "This command runs PowerShell on an encoded command, whose text the hooks cannot read (decision 576 (b)): write the command itself."
     return gh_refusal(command)
 
 
@@ -293,15 +341,35 @@ def hidden_git(part: str, sub: str, alias_of=None) -> bool:
         return False
     if _is_git(words[0]):
         i, configs = _git_sub(words)
+        line_aliases: dict[str, str] = {}
         for kind, value in configs:
             key, _, body = value.partition("=")
-            if key.lower().startswith("alias.") and (kind == "--config-env" or body.strip().startswith("!") or body.split()[:1] == [sub]):
-                return True
+            if key.lower().startswith("alias."):
+                if kind == "--config-env":
+                    return True
+                line_aliases[key[len("alias.") :].lower()] = body
         if i < len(words) and words[i] not in _GIT_BUILTINS:
             if sub == "push" and words[i] in ("send-pack", "http-push"):
                 return True
-            body = alias_of(words[i]) if alias_of is not None else None
-            return body is not None and (body.strip().startswith("!") or body.split()[:1] == [sub])
+            # item-check round 4, rows 3 and 4: an alias read to its end, through a chain, on the line or in the
+            # repository's config; a command word the reader cannot read (a variable, a splat, an expression) is refused
+            word, seen = words[i], set()
+            while word not in _GIT_BUILTINS:
+                if sub == "push" and word in ("send-pack", "http-push"):
+                    return True
+                if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", word) or word.lower() in seen or len(seen) > 8:
+                    return True
+                seen.add(word.lower())
+                body = line_aliases.get(word.lower())
+                if body is None:
+                    body = alias_of(word) if alias_of is not None else None
+                if body is None:
+                    return False  # no alias: an outside program named git-<word>, or git's own refusal
+                body = body.strip()
+                if body.startswith("!") or not body.split():
+                    return True
+                word = body.split()[0]
+            return word == sub or (sub == "push" and word in ("send-pack", "http-push"))
         return False
     first = Path(words[0].replace("\\", "/")).name.lower().removesuffix(".exe")
     if "=" in words[0] or first in _WRAPPERS:
@@ -559,7 +627,7 @@ def decide(command: str, repo, warn=lambda text: None) -> str | None:
     if len(pushes) > 1:
         return "This command holds more than one git push: push one commit at a time, each in its own command, so each is read and gets its own run (decisions 100 and 566)."
     push = pushes[0]
-    if "-n" in push.flags or "--dry-run" in push.flags:
+    if ("-n" in push.flags or "--dry-run" in push.flags) and "--no-dry-run" not in push.flags:  # round 4, note 10
         return None
     try:
         return _check_push(push, repo, warn)

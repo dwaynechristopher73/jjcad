@@ -307,9 +307,18 @@ def test_a_part_naming_git_commit_that_is_not_a_plain_commit_or_one_that_skips_g
         "wsl git commit -m x",
     ):
         assert "cannot read this git commit" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
-    for command in ('git commit -n -m "P2: x"', 'git commit -qnm "P2: x"', 'git commit -m "P2: x" -n'):
+    for command in ('git commit -n -m "P2: x"', 'git commit -qnm "P2: x"', 'git commit -m "P2: x" -n', 'git commit `\n-n -m "P2: x"'):
         assert "skips git's own hooks" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
     assert commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[]) is None
+
+
+def test_a_bracketed_commit_reads_its_message_file(tmp_path):
+    """Item-check round 4, note 17: ``(git commit -F msg.txt)`` reads ``msg.txt``, not ``msg.txt)``."""
+    repo = guarded_repo(tmp_path)
+    git(repo, "add", "-A")
+    (repo / "msg.txt").write_text(f"P2: x\n\nthe box at {PRIVATE}\n", encoding="utf-8")
+    why = commit_guard.public_refusal("(git commit -q -F msg.txt)", repo, known=[])
+    assert why and "the commit message, line 3" in why and "(private-address)" in why, why
 
 
 def test_a_deny_file_the_guard_cannot_read_refuses_in_plain_words(tmp_path):

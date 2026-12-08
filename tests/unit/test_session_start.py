@@ -66,6 +66,8 @@ def items_text(blocked: int = 0) -> str:
 def commit(repo: Path, subject: str) -> str:
     # the made repository sets git's own hooks as jjcad does (the fourteenth stop) but has no venv for its shims to run
     git(repo, "add", "-A")
+    if (repo / "tools" / "githooks").is_dir():
+        git(repo, "add", "--chmod=+x", "tools/githooks")
     git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", subject)
     return git(repo, "rev-parse", "HEAD")
 

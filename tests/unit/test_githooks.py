@@ -236,7 +236,22 @@ def committed_shims(work: Work) -> None:
     git's autocrlf writes CRLF and the shim no longer matches HEAD's)."""
     shutil.copytree(SHIMS, work.path / "tools" / "githooks")
     shutil.copy2(REPO / ".gitattributes", work.path / ".gitattributes")
+    git(work.path, "add", "--chmod=+x", "tools/githooks")
     assert work.commit("P2: the shims").returncode == 0
+
+
+def test_the_shims_are_executable_and_one_that_is_not_is_a_problem(work):
+    """Item-check round 4, row 6: git on POSIX skips a hook that is not executable, so the shims are committed 100755
+    and the check names a shim that is not."""
+    rows = git(REPO, "ls-files", "-s", "--", "tools/githooks/").stdout.splitlines()
+    assert sorted(row.split()[0] for row in rows) == ["100755"] * len(pg.SHIMS), rows
+    shutil.copytree(SHIMS, work.path / "tools" / "githooks")
+    shutil.copy2(REPO / ".gitattributes", work.path / ".gitattributes")
+    assert work.commit("P2: the shims, not executable").returncode == 0
+    git(work.path, "config", "core.hooksPath", "tools/githooks")
+    assert pg.hooks_problem(work.path) == "tools/githooks/pre-commit is not executable in the index (mode 100644)"
+    git(work.path, "add", "--chmod=+x", "tools/githooks")
+    assert pg.hooks_problem(work.path) is None
 
 
 def test_hooks_install_sets_the_folder_once_and_the_check_stops_when_unset_another_or_a_shim_differs(work, monkeypatch, capsys):

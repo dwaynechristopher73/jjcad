@@ -649,6 +649,9 @@ def hooks_path(repo: Path) -> str | None:
     return proc.stdout.strip()
 
 
+EXECUTABLE = "100755"  # a shim's mode: git on POSIX skips a hook that is not executable (item-check round 4, row 6)
+
+
 def head_shims(repo: Path) -> dict[str, bytes] | None:
     """The files HEAD holds in ``tools/githooks``, by name; None when HEAD holds no such folder (or there is no HEAD)."""
     if not _has_head(repo):
@@ -663,6 +666,12 @@ def head_shims(repo: Path) -> dict[str, bytes] | None:
     return out
 
 
+def index_modes(repo: Path) -> dict[str, str]:
+    """Each ``tools/githooks`` file's mode in the index: the next commit's, and what a checkout writes."""
+    rows = [row for row in _git(repo, "ls-files", "-s", "-z", "--", HOOKS_DIR + "/").split("\0") if row]
+    return {row.partition("\t")[2].rsplit("/", 1)[-1]: row.split()[0] for row in rows}
+
+
 def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
     """Why git's own hooks are not as decision 576 sets them in ``repo``, or None: ``core.hooksPath`` not reading
     ``tools/githooks``, or a shim not HEAD's. With ``need_head`` off (the Claude hooks' reading, (k)) a HEAD that holds
@@ -673,9 +682,12 @@ def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
     value = hooks_path(repo)
     if value != HOOKS_DIR:
         return f"core.hooksPath {'is unset' if value is None else 'reads another folder'}, not {HOOKS_DIR}"
+    modes = index_modes(repo)
     for name in SHIMS:
         if name not in shims:
             return f"HEAD's {HOOKS_DIR} holds no {name}"
+        if modes.get(name) != EXECUTABLE:
+            return f"{HOOKS_DIR}/{name} is not executable in the index (mode {modes.get(name, 'none')})"
     for name, blob in sorted(shims.items()):
         file = repo / HOOKS_DIR / name
         if not file.is_file() or file.read_bytes() != blob:

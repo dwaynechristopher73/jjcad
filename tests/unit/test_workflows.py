@@ -164,6 +164,14 @@ def test_a_secret_in_an_expression_folded_across_lines_is_read(folded):
     assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(text, "made.yml")), folded
 
 
+def test_the_secrets_context_is_read_in_any_case():
+    """Item-check round 4, row 8: GitHub reads a context's name in any case."""
+    for written in ("${{ Secrets.DEPLOY_KEY }}", "${{ SECRETS.DEPLOY_KEY }}"):
+        text = GOOD.replace("${{ secrets.GITHUB_TOKEN }}", written, 1)
+        assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(text, "made.yml")), written
+    assert workflow_rules.problems(GOOD.replace("secrets.GITHUB_TOKEN", "Secrets.github_token", 1), "made.yml") == []
+
+
 def test_a_secret_in_an_if_folded_across_lines_is_read():
     """Item-check round 3, rows 5 and 8: an if: whose condition is folded (``>-``) or runs on is read with its lines;
     the step's next key is not part of it."""

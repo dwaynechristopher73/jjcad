@@ -147,8 +147,9 @@ def problems(text: str, name: str) -> list[str]:
             if "${{" not in whole:
                 exprs.append(whole)
     for expr in exprs:
-        for secret in re.finditer(r"\bsecrets\b(?:\s*\.\s*([\w-]+))?", expr):
-            if secret.group(1) != "GITHUB_TOKEN":
+        # GitHub reads a context's name and a secret's name in any case (item-check round 4, row 8)
+        for secret in re.finditer(r"\bsecrets\b(?:\s*\.\s*([\w-]+))?", expr, re.IGNORECASE):
+            if (secret.group(1) or "").upper() != "GITHUB_TOKEN":
                 out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
     for i, line in enumerate(lines):
         if _UPLOAD.search(line):
