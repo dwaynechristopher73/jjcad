@@ -3,7 +3,7 @@
     python tools/stream.py list                  the registered streams and their worktrees
     python tools/stream.py where                 the WHERE YOU RUN check: the main checkout or a worktree
                                                  docs/streams.md registers, on its branch (exit 0); else exit 1
-    python tools/stream.py new NAME [--no-venv]  from the main checkout: the worktree ..\\jjcad-NAME on the stream's
+    python tools/stream.py new NAME [--skip-venv] from the main checkout: the worktree ..\\jjcad-NAME on the stream's
                                                  branch, its own .venv and its own TMP
     python tools/stream.py merge NAME            from the main checkout: the side branch rebased on the main branch in
                                                  its worktree, its changes (all inside its owned paths) staged here as
@@ -272,7 +272,7 @@ def main(argv: list[str] | None = None, start: Path | None = None) -> int:
     sub.add_parser("where")
     n = sub.add_parser("new")
     n.add_argument("name")
-    n.add_argument("--no-venv", action="store_true", help="make the worktree only (the .venv later, by hand)")
+    n.add_argument("--skip-venv", action="store_true", help="make the worktree only (the .venv later, by hand)")
     for command in ("merge", "rejoin"):
         sub.add_parser(command).add_argument("name")
     args = parser.parse_args(argv)
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None, start: Path | None = None) -> int:
         if args.command == "list":
             lines = listing(start)
         elif args.command == "new":
-            lines = new(start, args.name, venv=None if args.no_venv else make_venv)
+            lines = new(start, args.name, venv=None if args.skip_venv else make_venv)
         elif args.command == "merge":
             lines = merge(start, args.name)
         else:

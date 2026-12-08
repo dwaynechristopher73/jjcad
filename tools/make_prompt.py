@@ -81,6 +81,8 @@ MERGE_LINE = "{{MERGE}}\n\n"
 ROUTE_FIELD = "{{ROUTE}}"  # item M-R1: WHERE YOU RUN names the route's model and effort
 # Decision 247 (M3): the session's report, as verify_report.py passed it, rides in the closing commit at this path
 COMMITTED_REPORT = "docs/progress/reports/session-{{SESSION_LOWER}}-report.md"
+# Item M-R31's amendment (j), decisions 576 and 577: every setup checks git's own hooks, a STOP for Dwayne when unset
+HOOKS_CHECK = "`python tools/public_guard.py hooks check`"
 # Decisions 181 and 182, and the push gate's rule for main; the commands are the ones session AP1's merge ran.
 MERGE_BLOCK = (
     "MERGE (decision 182). Every item of {chunk} has passed. Run the chunk's whole hands-on script and "
@@ -242,6 +244,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(f"{TEMPLATE.as_posix()} has no {{{{MERGE}}}} line with a gap after it: the close-out's prompt would lose decision 182's merge block")
     if COMMITTED_REPORT not in template:
         raise PromptError(f"{TEMPLATE.as_posix()} names no `{COMMITTED_REPORT}`: the closing commit would not carry the session's report (decision 247)")
+    if "SETUP" not in template or HOOKS_CHECK not in template.split("SETUP", 1)[1].split("\n", 1)[0]:
+        raise PromptError(f"{TEMPLATE.as_posix()}'s SETUP does not name {HOOKS_CHECK}: the session would start without checking git's own hooks (decision 577)")
     if ROUTE_FIELD not in template:
         raise PromptError(f"{TEMPLATE.as_posix()} has no {ROUTE_FIELD} in WHERE YOU RUN: the session would not know its model and effort (item M-R1, decision 318)")
     data = json.loads(read(repo, ITEMS))

@@ -21,6 +21,13 @@ the staged diff's added lines and new names (every change and untracked file whe
 the author's address and the baseline, and blocks a commit that adds a hit the baseline does not hold, is authored by
 another address than the noreply one, or grows the baseline. Unlike the message checks, its own error refuses the
 commit, naming the error, never a value.
+
+The SPEC's amendment (k) (decisions 576 and 577): git's own ``pre-commit`` and ``commit-msg`` hooks
+(``tools/githooks``) hold every commit git makes; this hook only refuses more. It refuses every part that names git and
+commit (each a whole word, quotes, brackets and case ignored) but is not a plain git commit (``push_gate.unread``: prose
+included, a fail-safe over-refusal), a plain commit that skips git's hooks (``-n`` in a cluster of short options; the
+long form is one of the push gate's refused words), and, where HEAD holds ``tools/githooks/``, a plain commit while
+``core.hooksPath`` does not read it or a shim differs from HEAD's.
 """
 
 from __future__ import annotations
@@ -35,7 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from push_gate import _git_sub, _is_git, _words, hidden_git, split_commands  # noqa: E402
+from push_gate import _git_sub, _is_git, _words, split_commands, unread  # noqa: E402
 from verify_report import UI_JOB_WORDS, placeholders_in  # noqa: E402
 
 VARIABLE = "a message file named by a shell variable"  # a sentinel: the file cannot be read before the shell runs
@@ -112,11 +119,12 @@ def _address(text: str) -> str:
     return found.group(1) if found else text.strip()
 
 
-def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None]]:
-    """``(folder, stages, author)`` for every ``git commit`` in the command: its folder (``-C``), whether the command
-    stages files for it (a staging git command before it, ``-a``, ``-i``, ``-o`` or a pathspec), and the author's
-    address the command line itself gives (``-c user.email=``, ``--author``), else None."""
-    found: list[tuple[Path, bool, str | None]] = []
+def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None, bool]]:
+    """``(folder, stages, author, skips)`` for every ``git commit`` in the command: its folder (``-C``), whether the
+    command stages files for it (a staging git command before it, ``-a``, ``-i``, ``-o`` or a pathspec), the author's
+    address the command line itself gives (``-c user.email=``, ``--author``), else None, and whether it skips git's own
+    hooks (``-n`` in a cluster of short options, the SPEC's amendment (k))."""
+    found: list[tuple[Path, bool, str | None, bool]] = []
     staged = False
     for part in split_commands(command):
         words = _words(part)
@@ -132,7 +140,7 @@ def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None]]
             continue
         if words[i] != "commit":
             continue
-        args, stages, j = words[i + 1 :], staged, 0
+        args, stages, skips, j = words[i + 1 :], staged, False, 0
         while j < len(args):
             word = args[j]
             if word in COMMIT_VALUES:
@@ -149,11 +157,12 @@ def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None]]
             elif not word.startswith("--"):
                 for k, letter in enumerate(word[1:]):  # a cluster of short options (-am): the first that takes a value ends it
                     stages = stages or letter in "aio"
+                    skips = skips or letter == "n"
                     if letter in "mFCct":
                         j += 1 if k == len(word) - 2 else 0
                         break
             j += 1
-        found.append((folder, stages, author))
+        found.append((folder, stages, author, skips))
     return found
 
 
@@ -172,18 +181,23 @@ def public_refusal(command: str, cwd: Path, known=None) -> str | None:
             proc = subprocess.run(["git", "config", "--get", f"alias.{word}"], cwd=cwd if cwd.is_dir() else None, capture_output=True, text=True)
             return proc.stdout.strip() if proc.returncode == 0 else None
 
-        if any(hidden_git(part, "commit", alias_of) for part in split_commands(command)):
-            return "The public-repo guard cannot read this git commit (after a prefix or a wrapper, inside another program's command text, or through an alias): write it as a plain git commit (decision 566 (b))."
+        if any(unread(part, "commit", alias_of) for part in split_commands(command)):
+            return "The public-repo guard cannot read this git commit as a plain one (in another statement, after a prefix or a wrapper, inside another program's command text or in prose, through an alias): write it as a plain git commit in its own part, and keep the words out of any other (decisions 566 (b) and 576 (b))."
         parts = commit_parts(command, cwd)
         if not parts:
             return None
         import public_guard as pg  # here, not at the top: a fault in it refuses commits, never every command
 
         messages = [text for _where, text in commit_messages(command, cwd) if text is not VARIABLE]
-        for folder, stages, author in parts:
+        for folder, stages, author, skips in parts:
+            if skips:
+                return "This git commit skips git's own hooks (-n), which hold every commit (decision 576 (a)): commit without it."
             top = _top(folder) if folder.is_dir() else None
             if top is None:
                 continue
+            problem = pg.hooks_problem(top, need_head=False)
+            if problem:
+                return f"git's own hooks are not set as decisions 576 and 577 set them ({problem}): Dwayne runs `python tools/public_guard.py hooks install` (and puts a changed shim back from HEAD), then the commit goes."
             values = pg.known_values(deny=top / pg.DENY_FILE) if known is None else known
             added, names, before, after = pg.staged_content(top, stages)
             email = author if author is not None else pg.author_email(top)

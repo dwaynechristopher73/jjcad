@@ -1,0 +1,2 @@
+# git's own hooks keep LF line ends on every checkout (item M-R31, decision 577, F7)
+tools/githooks/** text eol=lf

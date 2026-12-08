@@ -149,6 +149,31 @@ def test_a_step_named_for_secrets_is_no_secret():
     assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(bad, "made.yml"))
 
 
+@pytest.mark.parametrize(
+    "folded",
+    [
+        "          GITHUB_TOKEN: ${{\n            secrets.DEPLOY_KEY }}\n",
+        "          GITHUB_TOKEN: ${{ secrets.\n            DEPLOY_KEY }}\n",
+        "          GITHUB_TOKEN: ${{ github.event_name == 'push' &&\n            secrets.DEPLOY_KEY || '' }}\n",
+    ],
+)
+def test_a_secret_in_an_expression_folded_across_lines_is_read(folded):
+    """Item-check round 3, rows 5 and 8: an expression is read from its ${{ to its }} across the lines it spans."""
+    text = GOOD.replace("          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n", folded, 1)
+    assert text != GOOD
+    assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(text, "made.yml")), folded
+
+
+def test_a_secret_in_an_if_folded_across_lines_is_read():
+    """Item-check round 3, rows 5 and 8: an if: whose condition is folded (``>-``) or runs on is read with its lines;
+    the step's next key is not part of it."""
+    for condition in ("        if: >-\n          secrets.DEPLOY_KEY != ''\n", "        if: github.event_name == 'push'\n          && secrets.DEPLOY_KEY != ''\n"):
+        text = GOOD.replace("        run: python tools/x.py\n", condition + "        run: python tools/x.py\n", 1)
+        assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(text, "made.yml")), condition
+    plain = GOOD.replace("        run: python tools/x.py\n", "        if: >-\n          github.event_name == 'push'\n        run: echo secrets\n", 1)
+    assert workflow_rules.problems(plain, "made.yml") == []
+
+
 @pytest.mark.parametrize("what, text, said", BAD, ids=[b[0] for b in BAD])
 def test_a_made_workflow_breaking_a_rule_is_caught(what, text, said):
     assert text != GOOD, f"the made workflow for {what} did not change"

@@ -130,15 +130,26 @@ def problems(text: str, name: str) -> list[str]:
                 out.append(f"uses: {action}, not one of GitHub's own actions")
         if _USES_EMPTY.search(line):
             out.append("a uses: with its value on another line, which the reader cannot read")
-        # the secrets context is read inside expressions alone: ${{ ... }} and an if:'s bare condition (round 2, row 3)
-        exprs = re.findall(r"\$\{\{(.*?)(?:\}\}|$)", line)
-        condition = re.match(r"""\s*(?:-\s+)?["']?if["']?\s*:\s*(.+)$""", line)
-        if condition and "${{" not in condition.group(1):
-            exprs.append(condition.group(1))
-        for expr in exprs:
-            for secret in re.finditer(r"\bsecrets\b(?:\.([\w-]+))?", expr):
-                if secret.group(1) != "GITHUB_TOKEN":
-                    out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
+    # the secrets context is read inside expressions alone: ${{ ... }} and an if:'s bare condition (round 2, row 3), each
+    # read across the lines it is folded over (item-check round 3, rows 5 and 8): an expression from its ${{ to its }},
+    # and an if: with the lines nested under its key (a folded or a plain multi-line condition)
+    exprs = re.findall(r"\$\{\{(.*?)(?:\}\}|\Z)", "\n".join(lines), re.S)
+    for i, line in enumerate(lines):
+        condition = re.match(r"""\s*(?:-\s+)?["']?if["']?\s*:\s*(.*)$""", line)
+        if condition:
+            column = len(line) - len(line.lstrip(" -"))
+            nested = []
+            for row in lines[i + 1 :]:
+                if row.strip() and _indent(row) <= column:
+                    break
+                nested.append(row.strip())
+            whole = " ".join([condition.group(1), *nested])
+            if "${{" not in whole:
+                exprs.append(whole)
+    for expr in exprs:
+        for secret in re.finditer(r"\bsecrets\b(?:\s*\.\s*([\w-]+))?", expr):
+            if secret.group(1) != "GITHUB_TOKEN":
+                out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
     for i, line in enumerate(lines):
         if _UPLOAD.search(line):
             step = _step(lines, i)

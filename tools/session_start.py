@@ -38,7 +38,11 @@ standard library, ``git`` and ``gh`` only. It stops, in this order, when:
     prompt runs on. The GO line names the route of a header that has one;
 13. the planner's answers (item M-R6, decision 311): ``.gate/planner-answers.md``, written by the scheduled planner
     check (``tools/planner_check.py``), holds a K line not marked read (a point decision 295 keeps for Dwayne: it stops
-    at once), or an A line not marked read with three sessions' hand-offs since the hand-off it was made on.
+    at once), or an A line not marked read with three sessions' hand-offs since the hand-off it was made on;
+14. git's own hooks are not set (item M-R31's amendment (j), decisions 576 and 577; checked after the eleventh):
+    ``core.hooksPath`` does not read ``tools/githooks``, a shim differs from HEAD's, or HEAD holds none
+    (``public_guard.hooks_problem``, the check ``python tools/public_guard.py hooks check`` runs), with the command
+    Dwayne runs.
 
 It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file, a mark) is a STOP saying so.
 """
@@ -58,6 +62,7 @@ REPO = Path(__file__).resolve().parents[1]
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import model_out  # noqa: E402 - standard library only, like this file (item M-R2)
+import public_guard  # noqa: E402 - standard library only, like this file (item M-R31's amendment (j))
 import routes  # noqa: E402 - standard library only, like this file (item M-R1)
 
 OUT_MODEL = {"B": "opus", "F": "fable"}  # the mark that says a route's own model is out (decision 318; route C keeps none)
@@ -284,6 +289,14 @@ def no_other_session_is_at_work(repo: Path, git: Runner, gh: Runner) -> None:
         )
 
 
+def git_hooks_are_set(repo: Path, git: Runner, gh: Runner) -> None:
+    """The fourteenth stop (item M-R31's amendment (j)): git's own hooks as decision 576 sets them, the same reading
+    ``python tools/public_guard.py hooks check`` makes."""
+    why = public_guard.hooks_problem(repo)
+    if why:
+        raise Stop(public_guard.stop_line(why).removeprefix("STOP: "))
+
+
 def the_route_holds(repo: Path, route: str | None = None, model: str | None = None, effort: str | None = None, now: datetime | None = None) -> str:
     """The twelfth stop (item M-R2, decision 318): the route the prompt runs on, the out marks considered. Returns the GO
     line's words on it ("route F: run on claude-fable-5-2 at medium"), or "" for a header with no route checked by hand."""
@@ -385,6 +398,7 @@ CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
     hand_off_note_does_not_say_stop,
     planner_has_checked_all_but_the_last,
     no_other_session_is_at_work,
+    git_hooks_are_set,
 )
 
 

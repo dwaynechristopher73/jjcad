@@ -3,6 +3,16 @@
     python tools/public_guard.py scan [--known]   every hit in the tracked tree (and untracked files git does not
                                                   ignore) the baseline does not hold; exit 1 on any
     python tools/public_guard.py prune            drop the baseline's entries whose line is gone (it only shrinks)
+    python tools/public_guard.py hooks install    set git's own hooks (core.hooksPath to tools/githooks), once
+    python tools/public_guard.py hooks check      every setup's check: exit 1 with a STOP line when they are not set
+    python tools/public_guard.py hook <name> ...  the entry point the shims in tools/githooks run (pre-commit,
+                                                  commit-msg, pre-push); exit 1 on a refusal or on any error
+
+Git's own hooks (the SPEC's amendment (j), decisions 576 and 577) hold the commit and the push wherever a command line
+runs them: ``pre-commit`` reads the staged diff, its names and the author's address, ``commit-msg`` the message, and
+``pre-push`` each pushed ref and the commits ``git ls-remote`` shows the remote does not hold. The Claude hooks
+(``tools/hooks/commit_guard.py`` and ``push_gate.py``) only refuse more: the plain forms early, every other form that
+names git with a push or a commit, the words that switch git's hooks off, and ``gh`` but its read-only commands.
 
 The repository is public (decision 563). The rules (the SPEC's "The rules", decision 566 (c)) bind every commit; this
 module holds by pattern the ones a pattern can hold: credentials (private-key headers, token shapes, password and
@@ -511,7 +521,7 @@ def describe(hits: list[Hit], known: Iterable[Known] = (), limit: int = 5) -> st
 
 def author_refusal(email: str, who: str = "author") -> str | None:
     if email.strip().lower() != NOREPLY:
-        return f"the {who}'s address is not the noreply address decision 566 (b) names (set user.email to it, or --author), so rule (8) refuses it"
+        return f"the {who}'s address is not the noreply address decision 566 (b) names (set user.email to it, or --author), so rule (8) refuses it ({who})"
     return None
 
 
@@ -526,7 +536,7 @@ def refusal(message: str, added, names, emails: Iterable[tuple[str, str]], befor
     held = baseline_entries(after)
     more = grown(baseline_entries(before), held)
     if more:
-        return f"it adds {sum(more.values())} entr(ies) to {BASELINE.as_posix()}, which only shrinks (decision 566 (e)): a new entry, a new allowed address or a narrowed pattern goes to the planner chat"
+        return f"it adds {sum(more.values())} entr(ies) to {BASELINE.as_posix()}, which only shrinks (decision 566 (e)): a new entry, a new allowed address or a narrowed pattern goes to the planner chat (baseline)"
     hits = content_hits(message, added, names, held, known)
     if hits:
         return f"it adds what never goes into a public jjcad commit (decision 566): {describe(hits, known)}; take it out (a held line put back as it was is no new hit)"
@@ -612,6 +622,182 @@ def commit_content(repo: Path, sha: str) -> dict:
     }
 
 
+# -- git's own hooks (the SPEC's amendment (j), decisions 576 and 577) ---------------------------------------------------
+
+HOOKS_DIR = "tools/githooks"  # core.hooksPath as this item sets it, relative to the work tree's root, where git runs hooks
+SHIMS = ("pre-commit", "commit-msg", "pre-push")
+INSTALL = "python tools/public_guard.py hooks install"
+ZERO = "0" * 40
+
+
+def _top(cwd: Path) -> Path:
+    """The work tree's root that holds ``cwd`` (where git runs its hooks)."""
+    return Path(_git(cwd, "rev-parse", "--show-toplevel").strip())
+
+
+def _has_head(repo: Path) -> bool:
+    return subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=repo, capture_output=True).returncode == 0
+
+
+def hooks_path(repo: Path) -> str | None:
+    """``core.hooksPath`` as git reads it in ``repo`` (every configuration level), None when it is unset."""
+    proc = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if proc.returncode == 1:
+        return None
+    if proc.returncode:
+        raise GuardError("git could not read core.hooksPath")
+    return proc.stdout.strip()
+
+
+def head_shims(repo: Path) -> dict[str, bytes] | None:
+    """The files HEAD holds in ``tools/githooks``, by name; None when HEAD holds no such folder (or there is no HEAD)."""
+    if not _has_head(repo):
+        return None
+    rows = [row for row in _git(repo, "ls-tree", "-z", "HEAD", HOOKS_DIR + "/").split("\0") if row]
+    if not rows:
+        return None
+    out = {}
+    for row in rows:
+        meta, _, path = row.partition("\t")
+        out[path.rsplit("/", 1)[-1]] = _git(repo, "cat-file", "blob", meta.split()[2], binary=True)
+    return out
+
+
+def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
+    """Why git's own hooks are not as decision 576 sets them in ``repo``, or None: ``core.hooksPath`` not reading
+    ``tools/githooks``, or a shim not HEAD's. With ``need_head`` off (the Claude hooks' reading, (k)) a HEAD that holds
+    no ``tools/githooks`` is no problem: the hooks came in with this item. The value read is never shown."""
+    shims = head_shims(repo)
+    if shims is None:
+        return f"HEAD holds no {HOOKS_DIR}/" if need_head else None
+    value = hooks_path(repo)
+    if value != HOOKS_DIR:
+        return f"core.hooksPath {'is unset' if value is None else 'reads another folder'}, not {HOOKS_DIR}"
+    for name in SHIMS:
+        if name not in shims:
+            return f"HEAD's {HOOKS_DIR} holds no {name}"
+    for name, blob in sorted(shims.items()):
+        file = repo / HOOKS_DIR / name
+        if not file.is_file() or file.read_bytes() != blob:
+            return f"{HOOKS_DIR}/{name} differs from HEAD's"
+    return None
+
+
+def stop_line(why: str) -> str:
+    """The STOP line ``hooks check`` and ``tools/session_start.py`` print: the cause and what Dwayne runs."""
+    return (
+        f"STOP: git's own hooks are not set as decisions 576 and 577 set them ({why}): Dwayne runs `{INSTALL}` in the jjcad folder "
+        f"(and puts a changed shim back from HEAD with `git checkout HEAD -- {HOOKS_DIR}`), then the session starts again."
+    )
+
+
+def install(repo: Path) -> str:
+    """Sets ``core.hooksPath`` to ``tools/githooks`` in the repository's own configuration (``--local``); a second run
+    changes nothing. Returns what it did, in plain words."""
+    proc = subprocess.run(["git", "config", "--local", "--get", "core.hooksPath"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if proc.returncode not in (0, 1):
+        raise GuardError("git could not read the repository's own core.hooksPath")
+    before = proc.stdout.strip() if proc.returncode == 0 else None
+    if before == HOOKS_DIR:
+        return f"core.hooksPath already reads {HOOKS_DIR} in this repository's own configuration: nothing changed"
+    subprocess.run(["git", "config", "--local", "core.hooksPath", HOOKS_DIR], cwd=repo, capture_output=True, check=True)
+    return f"set core.hooksPath to {HOOKS_DIR} in this repository's own configuration (it {'was unset' if before is None else 'read another folder'} there)"
+
+
+def remote_tips(repo: Path, where: str) -> list[str]:
+    """The heads and tags ``git ls-remote`` reads at ``where`` (the push's URL, or a remote's name), each sha the local
+    object store holds; a sha it does not hold is left out, so the commits below it are read (decision 577, F5)."""
+    rows = _git(repo, "ls-remote", "--heads", "--tags", where).splitlines()
+    shas = sorted({row.split("\t", 1)[0].strip() for row in rows if row.strip()})
+    if not shas:
+        return []
+    proc = subprocess.run(["git", "cat-file", "--batch-check=%(objectname)"], cwd=repo, input="\n".join(shas) + "\n", capture_output=True, text=True, check=True)
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip() and not line.rstrip().endswith(" missing")]
+
+
+def pushed_commits(repo: Path, sha: str, tips: Iterable[str]) -> list[str]:
+    """The commits a push of ``sha`` sends that no tip holds, oldest first (``git rev-list <sha> --not <tips>``)."""
+    stdin = sha + "\n" + "".join(f"^{tip}\n" for tip in tips)
+    proc = subprocess.run(["git", "rev-list", "--reverse", "--stdin"], cwd=repo, input=stdin, capture_output=True, text=True, check=True)
+    return proc.stdout.split()
+
+
+def _record_name(ref: str) -> bool:
+    name = ref.removeprefix("refs/heads/").lower()
+    return name in {r.lower() for r in RECORD_REFS}
+
+
+def hook_pre_commit(repo: Path, known: Iterable[Known]) -> str | None:
+    """``pre-commit``: the staged diff's added lines and names (git sets ``GIT_INDEX_FILE`` for ``-a`` and a pathspec),
+    the author's address (git exports ``--author`` to the hook) and the baseline."""
+    added, names, before, after = staged_content(repo)
+    return refusal("", added, names, [("author", author_email(repo))], before, after, known)
+
+
+def hook_commit_msg(path: Path, known: Iterable[Known]) -> str | None:
+    """``commit-msg``: the message file git gives the hook, read whole (a message that is not text is refused)."""
+    lines = decode(path.read_bytes())
+    if lines is None:
+        raise GuardError("the message file is not text the guard can read")
+    return refusal("\n".join(lines), [], [], [], None, None, known)
+
+
+def hook_pre_push(repo: Path, url: str, lines: Iterable[str], known: Iterable[Known]) -> str | None:
+    """``pre-push``: each line git gives (local ref, local sha, remote ref, remote sha). Refused: a records name on either
+    side (``refs/heads/`` dropped, case ignored), a deletion (an all-zero local sha: Dwayne deletes on github.com), a
+    remote ref outside ``refs/heads/`` (a tag, a note), and each commit ``git ls-remote`` shows the remote not to hold
+    that the guard refuses (decision 577, F5 and F6)."""
+    known = list(known)
+    tips: list[str] | None = None
+    for line in lines:
+        if not line.strip():
+            continue
+        parts = line.split()
+        if len(parts) != 4:
+            raise GuardError("a line git gave the pre-push hook that the guard cannot read")
+        local_ref, local_sha, remote_ref, _remote_sha = parts
+        if _record_name(local_ref) or _record_name(remote_ref):
+            return "it pushes a records branch, which stays in the private records repository and never goes to jjcad (decision 566, rule 1) (record-ref)"
+        if set(local_sha) == {"0"}:
+            return "it deletes a ref on the remote, which Dwayne does on github.com if it is meant (decision 567 (c)) (deletion)"
+        if not remote_ref.startswith("refs/heads/"):
+            return "it pushes to a ref outside refs/heads/ (a tag, a note or another kind), whose objects the guard does not read: Dwayne pushes it by hand if it is meant (remote-ref)"
+        if tips is None:
+            tips = remote_tips(repo, url)
+        for commit in pushed_commits(repo, local_sha, tips):
+            info = commit_content(repo, commit)
+            emails = [("author", info["author"]), ("committer", info["committer"])]
+            why = refusal(info["message"], info["added"], info["names"], emails, info["before"], info["after"], known)
+            if why:
+                return f"{commit[:7]} is refused: {why}"
+    return None
+
+
+def run_hook(name: str, args: list[str], stdin: Iterable[str] = ()) -> int:
+    """The entry point a shim runs: 0 to let git go on, 1 on a refusal or on any error (fail closed). A refusal names
+    its rule; an error names its kind, never a value."""
+    kind = "push" if name == "pre-push" else "commit"
+    try:
+        repo = _top(Path.cwd())
+        known = known_values(deny=repo / DENY_FILE)
+        if name == "pre-commit":
+            why = hook_pre_commit(repo, known)
+        elif name == "commit-msg":
+            why = hook_commit_msg(Path(args[0]), known)
+        elif name == "pre-push":
+            why = hook_pre_push(repo, args[1], stdin, known)
+        else:
+            raise GuardError(f"no hook named {name}")
+    except Exception as exc:  # noqa: BLE001 - a commit or a push the guard cannot check is refused (decision 566 (b))
+        what = str(exc) if isinstance(exc, GuardError) else type(exc).__name__  # the guard's own errors hold no value
+        print(f"public_guard ({name}): the guard could not check this {kind} ({what}), so git's hook refuses it (decision 566 (b)) (guard-error)", file=sys.stderr)
+        return 1
+    if why:
+        print(f"public_guard ({name}): git's hook refuses this {kind}: {why}.", file=sys.stderr)
+        return 1
+    return 0
+
+
 # -- the command line ----------------------------------------------------------------------------------------------------
 
 
@@ -621,9 +807,28 @@ def main(argv: list[str] | None = None) -> int:
     scan = sub.add_parser("scan", help="the tree's hits the baseline does not hold, and its stale entries")
     scan.add_argument("--known", action="store_true", help="also the machine's known values (named by rule, never shown)")
     sub.add_parser("prune", help="drop the baseline's entries whose line is gone")
+    hooks = sub.add_parser("hooks", help="git's own hooks: install sets core.hooksPath once; check is every setup's")
+    hooks.add_argument("action", choices=("install", "check"))
+    hook = sub.add_parser("hook", help="the entry point tools/githooks' shims run")
+    hook.add_argument("name", choices=SHIMS)
+    hook.add_argument("args", nargs="*")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
+    if args.command == "hook":
+        return run_hook(args.name, args.args, sys.stdin.read().splitlines() if args.name == "pre-push" else ())
+    if args.command == "hooks":
+        try:
+            if args.action == "install":
+                print(f"public_guard: {install(REPO)}")
+            why = hooks_problem(REPO)
+        except Exception as exc:  # noqa: BLE001 - a check that cannot run is a stop
+            why = str(exc) if isinstance(exc, GuardError) else f"the check failed ({type(exc).__name__})"
+        if why:
+            print(stop_line(why))
+            return 1
+        print(f"public_guard: git's own hooks are set: core.hooksPath reads {HOOKS_DIR} and its shims ({', '.join(SHIMS)}) are HEAD's")
+        return 0
     if args.command == "prune":
         dropped, kept = prune(REPO)
         print(f"public_guard: {dropped} entr(ies) whose line is gone dropped; {kept} kept")

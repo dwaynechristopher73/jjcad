@@ -1,0 +1,6 @@
+#!/bin/sh
+# git's pre-commit hook for jjcad (item M-R31, decisions 576 and 577): the public-repo guard on the staged diff, its names and the author's address.
+# Set once by `python tools/public_guard.py hooks install`; fails closed: any error refuses.
+# The interpreter is the venv's at this repository's root, found from this file's own place.
+root=$(cd "$(dirname "$0")/../.." && pwd) || exit 1
+exec "$root/.venv/Scripts/python.exe" "$root/tools/public_guard.py" hook pre-commit "$@"

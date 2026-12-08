@@ -36,6 +36,8 @@ TEMPLATE = (
 
 WHERE YOU RUN. This PC's checkout, {{ROUTE}}. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
 
+SETUP. `git status -sb` clean; `python tools/public_guard.py hooks check`; `python tools/gate.py quick`.
+
 ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the report goes to .gate\\session-{{SESSION_LOWER}}-report.md, also committed as `docs/progress/reports/session-{{SESSION_LOWER}}-report.md`.
 
 {{DECISIONS}}
@@ -567,6 +569,17 @@ def test_a_route_its_spec_heading_does_not_name_or_no_route_at_all_is_refused(tm
         make_prompt.build(repo, recorded)
     real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
     assert "{{ROUTE}}" in lint_prompt.sections(real)["WHERE YOU RUN"] and "decision 294 names" not in real
+
+
+def test_a_template_whose_setup_does_not_check_gits_own_hooks_is_refused(tmp_path):
+    """Item M-R31's amendment (j), decision 577: the prompt's SETUP names the hooks check every later session runs."""
+    repo = a_repo(tmp_path)
+    for template in (TEMPLATE.replace(" `python tools/public_guard.py hooks check`;", ""), TEMPLATE.replace("SETUP. ", "Setup. ")):
+        (repo / "docs" / "prompt-template.md").write_text(template, encoding="utf-8")
+        with pytest.raises(make_prompt.PromptError, match="SETUP does not name `python tools/public_guard.py hooks check`"):
+            make_prompt.build(repo, recorded)
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
+    assert make_prompt.HOOKS_CHECK in lint_prompt.sections(real)["SETUP"]
 
 
 def test_the_linter_fails_a_prompt_that_mixes_routes_or_names_another_route_in_its_header(tmp_path):

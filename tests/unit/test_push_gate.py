@@ -50,6 +50,10 @@ class FakeRepo:
         self.aliases: dict[str, str] = {}  # the repository's aliases (round 2)
         self.follow = False  # push.followTags in the repository's config
         self.known_values: list = []
+        self.hooks_state: str | None = None  # why git's own hooks are not set (the SPEC's amendment (k)); None: set
+
+    def hooks(self):
+        return self.hooks_state
 
     def rev(self, ref):
         return self.commits.get(ref)
@@ -122,7 +126,8 @@ def gated(repo, *levels):
 
 def test_a_command_with_no_push_passes(repo):
     assert push_gate.decide("git status --short; git log --oneline -3", repo) is None
-    assert push_gate.decide('git commit -q -m "P2: fix; git push later" && git status', repo) is None, "a quoted git push was taken for a push"
+    # since the SPEC's amendment (k), text that names git and push outside a plain push is refused, a quoted one too
+    assert push_gate.decide('git commit -q -m "P2: fix; git push later" && git status', repo) == push_gate.UNREAD
 
 
 def test_a_push_without_a_gate_record_is_blocked_and_with_one_on_a_clean_tree_it_passes(repo):
@@ -172,7 +177,7 @@ def test_a_push_to_main_needs_the_full_gate_and_a_green_run_on_its_commit(repo):
 
 
 def test_a_push_chained_after_a_commit_or_behind_git_dash_c_is_found(repo):
-    for command in (f"git commit -F msg.txt && {PUSH}", f"git add -A; git commit -q -F msg.txt; {PUSH} 2>&1 | Out-String", f"git -C C:/Users/dwayn/Documents/jjcad -c core.quotepath=off push origin {SHA}:refs/heads/x"):
+    for command in (f"git commit -F msg.txt && {PUSH}", f"git add -A; git commit -q -F msg.txt; {PUSH} 2>&1 | Out-String", f"git -C C:/Users/dwayn/Documents/jjcad -c color.ui=never push origin {SHA}:refs/heads/x"):
         message = push_gate.decide(command, repo)
         assert message and "no gate record" in message, command
     assert push_gate.find_push(f"git -C C:/repo push origin {SHA}:x").repo == "C:/repo"
@@ -280,8 +285,8 @@ def test_a_push_the_gate_cannot_read_or_a_second_push_or_a_tag_is_refused(repo):
         assert "pushes a tag" in (push_gate.decide(command, repo) or ""), command
     repo.kinds["v1"] = "tag"
     assert "pushes a tag" in push_gate.decide("git push origin v1", repo)
-    # text that only names a push is no push
-    assert push_gate.decide('Select-String -Pattern "git push" -Path notes.md', repo) is None
+    # text that only names a push is refused since the SPEC's amendment (k): a fail-safe over-refusal (decision 576 (b))
+    assert push_gate.decide('Select-String -Pattern "git push" -Path notes.md', repo) == push_gate.UNREAD
     assert push_gate.decide(PUSH, repo) is None
 
 
@@ -304,14 +309,119 @@ def test_round_2s_forms_of_a_push_are_read_or_refused_and_ordinary_commands_pass
         f"git send-pack origin {SHA}:refs/heads/x",
     ):
         message = push_gate.decide(command, repo)
-        assert message and "cannot read" in message, command
+        # --config-env and send-pack are among (k)'s refused words since the amendment
+        assert message and ("cannot read" in message or "switches git's own hooks off" in message), command
     for command in (f"git -c push.followTags=true push origin {SHA}:refs/heads/phase-2-chunk-6",):
         assert "pushes a tag" in push_gate.decide(command, repo), command
     repo.follow = True
     assert "pushes a tag" in push_gate.decide(PUSH, repo)
     repo.follow = False
-    for command in ("git lg", "git -c alias.lg=log lg", "git log --grep push", "python tools/items.py note x @'\nthe gate's reading of git push forms\n'@"):
+    for command in ("git lg", "git -c alias.lg=log lg"):
         assert push_gate.decide(command, repo) is None, command
+    # prose and git commands that only name a push are refused since the amendment (k): a fail-safe over-refusal
+    for command in ("git log --grep push", "python tools/items.py note x @'\nthe gate's reading of git push forms\n'@"):
+        assert push_gate.decide(command, repo) == push_gate.UNREAD, command
+
+
+# -- the SPEC's amendment (k) to (m), decisions 576 and 577: the Claude hooks only refuse ----------------------------------
+
+
+def test_the_words_that_switch_gits_hooks_off_are_refused_anywhere_in_a_command(repo):
+    """(k): each refused word, case ignored, in any command, reads included; quotes, backticks and a backslash do not
+    hide one."""
+    for command in (
+        "git commit --no-veri -m x",
+        "git config Core.HooksPath x",
+        "git --config-env=core.hookspath=X status",
+        "$env:git_config_count = 1",
+        "git config include.path ../x",
+        "git config includeIf.gitdir:x.path y",
+        "git send-pack origin main",
+        f"git --git-dir .git push --no-veri origin {SHA}:refs/heads/x",
+        "git -c core.fsmonitor=x status",
+        "git -c 'core.editor=x' status",
+        "Select-String -Pattern hooks`Path .git/config",
+        "git config hooks\\Path x",
+    ):
+        message = push_gate.decide(command, repo)
+        assert message and "switches git's own hooks off" in message, command
+    assert push_gate.decide("git -c color.ui=never status; git config --get user.name", repo) is None
+
+
+def test_a_part_naming_git_push_that_is_not_a_plain_push_is_refused(repo):
+    """(k), and item-check round 3's rows 1, 2, 4 and 7: a git push in another statement, a wrapper, a shell's text, a
+    git command that runs another, or prose is refused; a plain push still reaches its checks."""
+    gated(repo, "quick")
+    for command in (
+        f"$r = git push origin {SHA}:refs/heads/x",
+        f"if ($?) {{ git push origin {SHA}:refs/heads/x }}",
+        f"try {{ git push origin {SHA}:refs/heads/x }} catch {{}}",
+        f"iex 'git push origin {SHA}:refs/heads/x'",
+        f"Invoke-Expression 'git push origin {SHA}:refs/heads/x'",
+        f"bash -lc 'git push origin {SHA}:refs/heads/x'",
+        f'powershell "git push origin {SHA}:refs/heads/x"',
+        f"wsl git push origin {SHA}:refs/heads/x",
+        "git subtree push --prefix d origin x",
+        "git submodule foreach git push",
+        f"Start-Process git -ArgumentList 'push origin {SHA}:refs/heads/x'",
+        f"then git push origin {SHA}:refs/heads/x",
+        "echo 'git push'",
+    ):
+        assert push_gate.decide(command, repo) == push_gate.UNREAD, command
+    assert push_gate.decide(PUSH, repo) is None
+
+
+def test_gh_is_read_only_for_a_build_session(repo):
+    """(l): one gh command of each refused family is refused; the reads on the list pass."""
+    for command in (
+        "gh run rerun 5",
+        "gh workflow enable tests.yml",
+        "gh auth token",
+        "gh issue create -t x -b y",
+        "gh api -X POST repos/o/r/issues",
+        "gh api --method=PATCH repos/o/r",
+        "gh api repos/o/r/issues -f title=x",
+        "gh api graphql --input q.json",
+        "gh alias set x y",
+        "gh auth status --show-token",
+        "Select-String -Pattern 'gh issue create' notes.md",
+    ):
+        message = push_gate.decide(command, repo)
+        assert message and "decision 576 (c)" in message, command
+    for command in (
+        "gh run list --workflow tests.yml --json number,databaseId",
+        "gh run view 5 --log-failed",
+        "gh run watch 5 --exit-status",
+        "gh api repos/o/r/actions/runs --jq .total_count",
+        "gh api -X GET repos/o/r/actions/runs",
+        "gh pr checks 3",
+        "gh auth status",
+        "gh search issues digest",
+        "$id = (gh run list --json databaseId --jq '.[0].databaseId')",
+    ):
+        assert push_gate.decide(command, repo) is None, command
+
+
+def test_a_bracketed_push_keeps_no_bracket_on_its_refspec(repo):
+    """Item-check round 3, rows 3 and 6: a bracketed or substituted push reaches main's checks and the records
+    branch's refusal with its closing bracket taken off; a refspec still holding one is refused."""
+    gated(repo, "quick")
+    repo.not_on_origin = 0
+    for command in (f"(git push origin {SHA}:refs/heads/main)", f"$(git push origin {SHA}:main)"):
+        assert "no full gate record" in (push_gate.decide(command, repo) or ""), command
+    assert "records branch" in (push_gate.decide(f"(git push origin {SHA}:docs/team-records)", repo) or "")
+    assert "bracket or a variable" in (push_gate.decide(f"git push origin {SHA}:refs/heads/main)", repo) or "")
+
+
+def test_a_plain_push_waits_while_gits_hooks_are_not_set(repo):
+    """(k): where HEAD holds tools/githooks, a plain push is refused while core.hooksPath does not read it or a shim
+    differs from HEAD's."""
+    gated(repo, "quick")
+    repo.hooks_state = "core.hooksPath is unset, not tools/githooks"
+    message = push_gate.decide(PUSH, repo)
+    assert message and "git's own hooks are not set" in message and "hooks install" in message, message
+    repo.hooks_state = None
+    assert push_gate.decide(PUSH, repo) is None
 
 
 def test_a_dirty_trees_refusal_withholds_a_name_holding_a_known_value(repo):
@@ -326,7 +436,9 @@ def test_a_dirty_trees_refusal_withholds_a_name_holding_a_known_value(repo):
 def test_an_added_line_that_starts_with_two_pluses_is_read_from_git(tmp_path):
     """Item-check round 1 (Mr. Hamilton's row 1): the line after an added "++ note" is read, and refused."""
     work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "--bare", str(tmp_path / "origin.git"))  # the remote's heads are read at the push (m)
     _git(tmp_path, "init", "-q", str(work))
+    _git(work, "remote", "add", "origin", str(tmp_path / "origin.git"))
     (work / "c.md").write_text("x\n++ note\nthe key " + TOKEN + "\n", encoding="utf-8")
     _git(work, "add", "-A")
     _git(work, "-c", "user.name=D", "-c", f"user.email={public_guard.NOREPLY}", "commit", "-q", "-m", "P2: c")

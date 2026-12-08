@@ -64,13 +64,14 @@ def items_text(blocked: int = 0) -> str:
 
 
 def commit(repo: Path, subject: str) -> str:
+    # the made repository sets git's own hooks as jjcad does (the fourteenth stop) but has no venv for its shims to run
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "--allow-empty", "-m", subject)
+    git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", subject)
     return git(repo, "rev-parse", "HEAD")
 
 
 def push(repo: Path) -> None:
-    git(repo, "push", "-q", "origin", f"HEAD:refs/heads/{git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')}")
+    git(repo, "push", "-q", "--no-verify", "origin", f"HEAD:refs/heads/{git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')}")
 
 
 class Made:
@@ -86,6 +87,9 @@ class Made:
         bare = tmp_path / "origin.git"
         git(tmp_path, "init", "-q", "--bare", str(bare))
         git(self.repo, "remote", "add", "origin", str(bare))
+        shutil.copytree(TOOLS / "githooks", self.repo / "tools" / "githooks")  # git's own hooks, as jjcad holds them
+        shutil.copy2(TOOLS.parent / ".gitattributes", self.repo / ".gitattributes")
+        git(self.repo, "config", "core.hooksPath", "tools/githooks")
         commit(self.repo, "P9: the first commit")
         self.earlier = commit(self.repo, "P9: chunk 1 session A1 hand-off: K0 passed")
         self.item = commit(self.repo, "P9: chunk 1 A2 the item")
@@ -313,6 +317,24 @@ def test_the_one_ahead_cap_stops_a_second_unchecked_session(made):
     )
 
 
+def test_gits_own_hooks_not_set_stop_with_the_command_dwayne_runs(made):
+    """The fourteenth stop (item M-R31's amendment (j), decisions 576 and 577): core.hooksPath unset or another folder,
+    or a shim that differs from HEAD's, stops the start, naming the install command."""
+    git(made.repo, "config", "--unset", "core.hooksPath")
+    line = made.stop()
+    assert "git's own hooks are not set" in line and "is unset" in line and "python tools/public_guard.py hooks install" in line, line
+    git(made.repo, "config", "core.hooksPath", "elsewhere")
+    assert "reads another folder" in made.stop()
+    git(made.repo, "config", "core.hooksPath", "tools/githooks")
+    (made.repo / "tools" / "githooks" / "commit-msg").write_bytes(b"#!/bin/sh\nexit 0\n")
+    assert "the working tree is not clean" in made.stop()  # the first stop already holds a changed shim
+    with pytest.raises(start.Stop, match="tools/githooks/commit-msg differs from HEAD's"):
+        start.git_hooks_are_set(made.repo, made.gh, made.gh)
+    git(made.repo, "checkout", "HEAD", "--", "tools/githooks")
+    go, line = made.check()
+    assert go, line
+
+
 def test_a_missing_record_fails_closed(made, tmp_path, capsys):
     assert start.check(tmp_path / "nowhere", gh=made.gh) == (False, f"STOP: there is no folder {tmp_path / 'nowhere'}.")
     assert start.main(["--force"], repo=made.repo, gh=made.gh) == 1, "an argument is refused: the task never retries with different arguments"
@@ -450,12 +472,12 @@ def test_a_mark_older_than_its_hours_does_not_stop(made, monkeypatch):
     # HEAD's hand-off made two days ago, a mark after it but MARK_HOURS and a minute old
     old = int(git(made.repo, "log", "-1", "--format=%ct", "HEAD")) - 2 * 86400
     subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--amend", "--no-edit"],
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--no-verify", "--amend", "--no-edit"],
         cwd=made.repo,
         check=True,
         env={**os.environ, "GIT_COMMITTER_DATE": f"@{old} +0000"},
     )
-    git(made.repo, "push", "-q", "-f", "origin", f"HEAD:refs/heads/{BRANCH}")
+    git(made.repo, "push", "-q", "--no-verify", "-f", "origin", f"HEAD:refs/heads/{BRANCH}")
     put_mark(made, OTHER, time.time() - session_mark.MARK_HOURS * 3600 - 60)
     go, line = made.check()
     assert go, f"a mark past its {session_mark.MARK_HOURS} hours still stopped the start: {line}"

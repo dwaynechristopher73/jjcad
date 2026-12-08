@@ -288,7 +288,28 @@ def test_round_2s_forms_of_a_commit_are_read_or_refused(tmp_path):
         assert "(private-address)" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
     git(repo, "config", "alias.ci", "commit")
     assert "cannot read this git commit" in (commit_guard.public_refusal('git ci -q -m "P2: x"', repo, known=[]) or "")
-    assert commit_guard.public_refusal('git log --grep commit; git -c alias.lg=log lg', repo, known=[]) is None
+    assert commit_guard.public_refusal("git -c alias.lg=log lg", repo, known=[]) is None
+    # a git command that only names a commit is refused since the SPEC's amendment (k): a fail-safe over-refusal
+    assert "cannot read this git commit" in (commit_guard.public_refusal("git log --grep commit", repo, known=[]) or "")
+
+
+def test_a_part_naming_git_commit_that_is_not_a_plain_commit_or_one_that_skips_gits_hooks_is_refused(tmp_path):
+    """The SPEC's amendment (k): a git commit in another statement, a wrapper, a shell's text or prose, a git command
+    that makes a commit (commit-tree), and a plain commit with -n are refused; a plain commit is read."""
+    repo = guarded_repo(tmp_path)
+    git(repo, "add", "-A")
+    for command in (
+        '$r = git commit -q -m "P2: x"',
+        'if ($?) { git commit -q -m "P2: x" }',
+        "bash -lc 'git commit -q -m x'",
+        "echo 'git commit'",
+        "git commit-tree HEAD^{tree} -m x",
+        "wsl git commit -m x",
+    ):
+        assert "cannot read this git commit" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
+    for command in ('git commit -n -m "P2: x"', 'git commit -qnm "P2: x"', 'git commit -m "P2: x" -n'):
+        assert "skips git's own hooks" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
+    assert commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[]) is None
 
 
 def test_a_deny_file_the_guard_cannot_read_refuses_in_plain_words(tmp_path):

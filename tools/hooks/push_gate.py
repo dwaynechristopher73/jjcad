@@ -9,19 +9,29 @@ passes:
 1. a pass record from ``tools/gate.py`` for the pushed commit's tree at ``quick`` or above (``full`` for ``main``);
 2. a clean working tree (``git status --porcelain`` empty);
 3. one commit per push: the pushed commit exactly one ahead of the remote branch (decision 100); for ``main``, every
-   pushed commit already on ``origin``, where it was pushed and run on its chunk branch;
+   pushed commit already on ``origin``, where it was pushed and run on its chunk branch; the remote's heads and tags
+   read with ``git ls-remote`` at the push, as git's own ``pre-push`` reads them (the SPEC's amendment (m));
 4. the red-run stop (decision 100): when the branch's latest completed run is red, its fix (a commit whose message
    names "run N") is already on the remote branch or is this commit; ``gh`` unreachable: a warning, and the push goes;
 5. a push to ``main`` waits for green: the commit's own run completed and successful (``gh`` unreachable: blocked);
 6. no force push, no remote delete, no ``--all``, ``--mirror`` or ``--tags``: "ask Dwayne";
 7. the public-repo guard (item M-R31, decisions 566 and 575): no push of a ref named ``docs/team-records`` or
-   ``docs/leather-kb``; each commit of ``git rev-list <sha> --not --remotes=origin`` read by ``tools/public_guard.py``
-   (its message, added lines with rename detection, new names, author and committer addresses, the baseline before
-   and after), and a hit the baseline does not hold, another address than the noreply one or a grown baseline refused
-   (a fast-forward of ``main`` holds no such commit, check 3 having put every one on origin).
+   ``docs/leather-kb``; each commit of ``git rev-list <sha> --not <the remote's heads and tags>`` read by
+   ``tools/public_guard.py`` (its message, added lines with rename detection, new names, author and committer
+   addresses, the baseline before and after), and a hit the baseline does not hold, another address than the noreply
+   one or a grown baseline refused (a fast-forward of ``main`` holds no such commit, check 3 having put every one on
+   origin);
+8. git's own hooks set (the SPEC's amendment (k)): where HEAD holds ``tools/githooks/``, a plain push waits while
+   ``core.hooksPath`` does not read it or a shim differs from HEAD's (``public_guard.hooks_problem``).
+
+The Claude hooks only refuse (decisions 576 and 577; ``shell_refusal`` and ``unread``), before any of that, for every
+Bash and PowerShell command: (k) the words that switch git's hooks off or reach past them (``HOOK_OFF_WORDS``, anywhere,
+case ignored), and every part that names git with push or send-pack (each a whole word, quotes, brackets and case
+ignored) but is not a plain git push the checks above read, prose included (a fail-safe over-refusal); (l) ``gh`` but
+its read-only commands (``GH_READS``). Git's own hooks in ``tools/githooks`` hold every push these rules do not see.
 
 It fails closed only for a push: an error after a push is found exits 2 naming the error; an error before that
-exits 0, so the hook never blocks ordinary work.
+exits 0, so the hook never blocks ordinary work (a command naming ``gh`` that the reader cannot read is refused).
 """
 
 from __future__ import annotations
@@ -128,14 +138,130 @@ _GIT_BUILTINS = frozenset(
 
 def _words(part: str) -> list[str]:
     """A command part's words, a call operator dropped and a group's or a substitution's opening ((, $(, @(, `, {)
-    taken off its first word, so ``(git push ...)`` reads as a git push."""
+    taken off its first word, so ``(git push ...)`` reads as a git push; with an opening taken off, the closing
+    brackets are taken off its last word too, so the refspec is ``main``, not ``main)`` (item-check round 3, rows 3
+    and 6)."""
     words = tokens(part)
     while words and words[0] in ("&", "call", "exec", "command"):
         words = words[1:]
     if words:
         first = words[0].lstrip("($@`{")
+        opened = first != words[0]
         words = ([first] if first else []) + words[1:]
+        if opened and words:
+            last = words[-1].rstrip(")}`")
+            words = words[:-1] + ([last] if last else [])
     return words
+
+
+# -- (k) and (l): the Claude hooks only refuse (decisions 576 and 577) --------------------------------------------------
+
+# The words that switch git's own hooks off or reach past them, refused anywhere in a command's text, case ignored:
+# every spelling git accepts of --no-verify, the hooks folder's setting, the config environment, a -c core.* setting,
+# a config include, and send-pack, which pushes with no pre-push hook (the SPEC's amendment (k)).
+HOOK_OFF_WORDS = ("--no-v", "hookspath", "git_config", "-c core.", "--config-env", "include.path", "includeif", "send-pack")
+# A build session's gh is read-only (the SPEC's amendment (l)): each command word and the second words allowed after it
+# (None: any); `gh auth status` without --show-token and `gh api` reads are checked in `_gh_part`.
+GH_READS: dict[str, frozenset[str] | None] = {
+    "run": frozenset({"list", "view", "watch", "download"}),
+    "workflow": frozenset({"list", "view"}),
+    "issue": frozenset({"list", "view"}),
+    "pr": frozenset({"list", "view", "diff", "checks", "status"}),
+    "release": frozenset({"list", "view"}),
+    "repo": frozenset({"view"}),
+    "search": None,
+}
+_GH = re.compile(r"\bgh(?:\.exe)?\b")
+_GIT = re.compile(r"\bgit(?:\.exe)?\b")
+
+
+def _variants(text: str) -> list[str]:
+    """The text as the rules read it, case ignored: as written, with quotes and backticks taken out and spaces joined
+    (``g"i"t``, PowerShell's ``hooks`Path``), and with backslashes taken out too (Bash's ``hooks\\Path``)."""
+    lowered = text.lower()
+    bare = re.sub(r"\s+", " ", re.sub(r"[\"'`]", "", lowered))
+    return [lowered, bare, bare.replace("\\", "")]
+
+
+def hook_off_word(command: str) -> str | None:
+    """The first of ``HOOK_OFF_WORDS`` the command holds, in any of its readings, or None."""
+    variants = _variants(command)
+    return next((word for word in HOOK_OFF_WORDS if any(word in v for v in variants)), None)
+
+
+def names(part: str, sub: str) -> bool:
+    """Whether the part names git and ``sub``: each a whole word anywhere in its text, quotes, brackets and case
+    ignored (a path ending in git or git.exe is git)."""
+    word = re.compile(rf"\b{re.escape(sub)}\b")
+    return any(_GIT.search(v) and word.search(v) for v in _variants(part))
+
+
+def plain(part: str, sub: str) -> bool:
+    """Whether the plain reader reads the part as ``git <sub>``, so its checks run."""
+    words = _words(part)
+    if not words or not _is_git(words[0]):
+        return False
+    i, _configs = _git_sub(words)
+    return i < len(words) and words[i] == sub
+
+
+def unread(part: str, sub: str, alias_of=None) -> bool:
+    """Whether a part runs or may run ``git <sub>`` in a form the checks do not read: it names git and ``sub`` and is not
+    plain (round 1's broad rule, prose included as a fail-safe over-refusal), or it is a form ``hidden_git`` reads as
+    one (an alias on the line or in the repository's config)."""
+    return (names(part, sub) and not plain(part, sub)) or hidden_git(part, sub, alias_of)
+
+
+def _gh_part(words: list[str]) -> str | None:
+    """Why the gh call these words begin (the first is gh) is refused, or None for a read on the list."""
+    rest = [w.lower() for w in words[1:]]
+    first, second = (rest + ["", ""])[:2]
+    if first == "api":
+        for k, word in enumerate(rest[1:], 1):
+            method = None
+            if word in ("-x", "--method"):
+                method = rest[k + 1] if k + 1 < len(rest) else ""
+            elif word.startswith("--method="):
+                method = word.split("=", 1)[1]
+            elif word.startswith("-x") and len(word) > 2:
+                method = word[2:]
+            if method is not None and method != "get":
+                return "gh api with a method other than GET"
+            if words[k + 1].startswith(("-f", "-F", "--field", "--raw-field", "--input")):
+                return "gh api with a field or an input, which sends a write"
+        return None
+    if first == "auth" and second == "status":
+        return "gh auth status with --show-token" if any(w in ("-t", "--show-token") or w.startswith("--show-token=") for w in rest[2:]) else None
+    if first in GH_READS and (GH_READS[first] is None or second in GH_READS[first]):
+        return None
+    return f"gh {first} {second}".strip()
+
+
+def gh_refusal(command: str) -> str | None:
+    """(l): the sentence that refuses a command naming gh as a word, unless each gh part is a read on the list."""
+    if not any(_GH.search(v) for v in _variants(command)):
+        return None
+    for part in split_commands(command):
+        if not any(_GH.search(v) for v in _variants(part)):
+            continue
+        words = [w.lstrip("($@`{").rstrip(")}`") for w in tokens(part)]
+        at = [k for k, w in enumerate(words) if Path(w.replace("\\", "/")).name.lower() in ("gh", "gh.exe")]
+        if not at:
+            return "This command names gh in a form the reader cannot read as one of a build session's read-only gh commands (decision 576 (c)): write it as a plain gh read, or Dwayne runs it."
+        for k in at:
+            why = _gh_part(words[k:])
+            if why:
+                return f"This command runs {why}, which is not on a build session's read-only list (decision 576 (c): run list, view, watch and download; workflow, issue and release list and view; pr list, view, diff, checks and status; repo view; search; auth status without --show-token; api reads): Dwayne runs it."
+    return None
+
+
+def shell_refusal(command: str) -> str | None:
+    """What every Bash and PowerShell command is refused for before anything is read: a word that switches git's
+    hooks off (k), or a gh command off the read-only list (l)."""
+    word = hook_off_word(command)
+    if word:
+        return f"This command holds `{word}`, which switches git's own hooks off or reaches past them (decision 576 (b)): a build session never runs it, and reads such text with the Read and Grep tools."
+    return gh_refusal(command)
 
 
 def _git_sub(words: list[str]) -> tuple[int, list[tuple[str, str]]]:
@@ -238,10 +364,35 @@ def find_push(command: str) -> Push | None:
 
 
 class GitRepo:
-    """The repository state the checks read, from ``git``, ``gh`` and the gate's records."""
+    """The repository state the checks read, from ``git``, ``gh`` and the gate's records; the remote's heads and tags
+    from ``git ls-remote`` at the push (``remote``), as git's own ``pre-push`` reads them."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, remote: str = "origin"):
         self.root = root
+        self.remote = remote
+        self._tips: list[str] | None = None
+        self._heads: dict[str, str] | None = None
+
+    def tips(self) -> list[str]:
+        """The remote's heads and tags the local object store holds (``public_guard.remote_tips``), read once."""
+        if self._tips is None:
+            import public_guard
+
+            self._tips = public_guard.remote_tips(self.root, self.remote)
+        return self._tips
+
+    def remote_head(self, branch: str) -> str | None:
+        """The sha the remote's ``refs/heads/<branch>`` holds (``git ls-remote``), None when it has no such branch."""
+        if self._heads is None:
+            rows = [row.split("\t", 1) for row in self.git("ls-remote", "--heads", self.remote).splitlines() if "\t" in row]
+            self._heads = {ref.strip(): sha.strip() for sha, ref in rows}
+        return self._heads.get(f"refs/heads/{branch}")
+
+    def hooks(self) -> str | None:
+        """Why git's own hooks are not set as decision 576 sets them, or None (none needed where HEAD holds none)."""
+        import public_guard
+
+        return public_guard.hooks_problem(self.root, need_head=False)
 
     def git(self, *args: str) -> str:
         proc = subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -265,13 +416,18 @@ class GitRepo:
         return [line for line in self.git("status", "--porcelain").splitlines() if line.strip()]
 
     def ahead(self, sha: str, branch: str) -> int | None:
-        """Commits of ``sha`` not on ``origin/<branch>``; None when that remote branch does not exist."""
-        if self.rev(f"origin/{branch}") is None:
+        """Commits of ``sha`` the remote's ``<branch>`` does not hold, read at the push; None when the remote has no
+        such branch. A branch tip the local store does not hold leaves every commit no other tip holds counted."""
+        tip = self.remote_head(branch)
+        if tip is None:
             return None
-        return int(self.git("rev-list", "--count", f"origin/{branch}..{sha}"))
+        import public_guard
+
+        held = [tip] if tip in self.tips() else self.tips()
+        return len(public_guard.pushed_commits(self.root, sha, held))
 
     def unpushed(self, sha: str) -> int:
-        return int(self.git("rev-list", "--count", sha, "--not", "--remotes=origin"))
+        return len(self.pending(sha))
 
     def levels(self, tree: str) -> set[str]:
         from gate import read_record
@@ -318,8 +474,11 @@ class GitRepo:
         return proc.stdout.strip() if proc.returncode == 0 else ""
 
     def pending(self, sha: str) -> list[str]:
-        """The commits the push sends that no origin branch holds, oldest first."""
-        return self.git("rev-list", "--reverse", sha, "--not", "--remotes=origin").split()
+        """The commits the push sends that none of the remote's heads and tags holds, read at the push (a remote-tracking
+        ref the remote no longer holds is not read as holding them), oldest first."""
+        import public_guard
+
+        return public_guard.pushed_commits(self.root, sha, self.tips())
 
     def content(self, sha: str) -> dict:
         import public_guard
@@ -384,10 +543,16 @@ def _shown(line: str, repo) -> str:
         return "a file whose name is withheld"
 
 
+UNREAD = "This command names git push in a form the push gate cannot read as a plain push (in another statement, after a prefix or a wrapper, inside another program's command text or in prose, through an alias): write it as a plain git push of one sha in its own part, and keep the words out of any other (decisions 566 (b) and 576 (b))."
+
+
 def decide(command: str, repo, warn=lambda text: None) -> str | None:
     """The sentence that blocks this command, or None to let it run. ``repo`` is a ``GitRepo`` or a test's stand-in."""
-    if any(hidden_git(part, "push", repo.alias) for part in split_commands(command)):
-        return "This command runs git push in a form the push gate cannot read (after a prefix or a wrapper, inside another program's command text, through an alias, or as send-pack): write it as a plain git push of one sha (decision 566 (b))."
+    why = shell_refusal(command)
+    if why:
+        return why
+    if any(unread(part, "push", repo.alias) for part in split_commands(command)):
+        return UNREAD
     pushes = find_pushes(command)
     if not pushes:
         return None
@@ -403,6 +568,11 @@ def decide(command: str, repo, warn=lambda text: None) -> str | None:
 
 
 def _check_push(push: Push, repo, warn) -> str | None:
+    problem = repo.hooks()
+    if problem:
+        raise Blocked(f"git's own hooks are not set as decisions 576 and 577 set them ({problem}): Dwayne runs `python tools/public_guard.py hooks install` (and puts a changed shim back from HEAD), then the push goes.")
+    if any(ch in spec for spec in push.positionals for ch in "(){}`$"):
+        raise Blocked("A remote or a refspec of this push holds a bracket or a variable the gate cannot read: write the full sha and the branch themselves, as a plain git push.")
     if any(f.startswith("--force-with-lease") or f in _FORCE for f in push.flags) or any(p.startswith("+") for p in push.positionals[1:]):
         raise Blocked("A force push (or --all, --mirror, --tags) rewrites or widens what the remote holds: ask Dwayne, who pushes it by hand if it is meant.")
     if any(f in _DELETE for f in push.flags) or any(p.startswith(":") for p in push.positionals[1:]):
@@ -469,6 +639,17 @@ def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         command = (payload.get("tool_input") or {}).get("command") or ""
+    except Exception:
+        return 0
+    try:
+        early = shell_refusal(command) or (UNREAD if any(names(p, "push") and not plain(p, "push") for p in split_commands(command)) else None)
+    except Exception as exc:  # noqa: BLE001 - a reader's fault refuses a command naming gh or a git push, never other work
+        lowered = command.lower()
+        early = f"push_gate could not read this command ({type(exc).__name__}): write it more plainly." if (_GH.search(lowered) or (_GIT.search(lowered) and "push" in lowered)) else None
+    if early:
+        print(f"push_gate: {early}", file=sys.stderr)
+        return 2
+    try:
         push = find_push(command)
         hidden = any(hidden_git(part, "push") for part in split_commands(command))
         # a git word that is not one of git's own may be an alias of push: read through the repository (round 2, row 2)
@@ -482,7 +663,8 @@ def main() -> int:
         if push is not None and push.repo:
             start = (Path(payload.get("cwd") or start) / push.repo).resolve()
         root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=start, capture_output=True, text=True, check=True).stdout.strip())
-        message = decide(command, GitRepo(root), warn=lambda text: print(text, file=sys.stderr))
+        remote = push.positionals[0] if push is not None and push.positionals else "origin"
+        message = decide(command, GitRepo(root, remote), warn=lambda text: print(text, file=sys.stderr))
     except Exception as exc:
         if push is None and not hidden:
             return 0  # an unknown git word outside a repository: no alias of this repository to read
