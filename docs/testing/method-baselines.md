@@ -3,7 +3,7 @@
 The figures the method changes of decisions 549 and 553 are judged against, measured once and kept here, each with the
 command or the file it was read from (decision 553 (b) and (g); `method-plan-2026-12-02.md` revision 2, H10;
 `hamilton-log-2026-12-02.md` section 2, H3, H4, H5, H10, N1; `franklin-2026-12-03-autocompact-400k.md` section 9, M1,
-M3, M4; `franklin-2026-12-02-method-a-gating.md` U1 and `-c-audit.md`, all on branch `docs/team-records`). Measured by
+M3, M4; `franklin-2026-12-02-method-a-gating.md` U1 and `-c-audit.md`, all in the private records repository). Measured by
 build session PP52 on 2026-12-04, at `phase-2-5` `df54820` with M-R16's own changes in the working tree. A figure that
 could not be read is written "not readable" with the reason; none is guessed.
 

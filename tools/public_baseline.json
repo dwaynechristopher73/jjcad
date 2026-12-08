@@ -1,0 +1,81 @@
+{
+ "about": "The public-repo guard's baseline (item M-R31, decision 566 (e)): the tree's hits when the guard came in, by file, rule and line hash, never the text. It only shrinks: python tools/public_guard.py prune drops entries whose line is gone; a new entry stops for the planner chat.",
+ "version": 1,
+ "hits": [
+  {
+   "file": ".claude/settings.json",
+   "rule": "ssh-file",
+   "hash": "05d76f9a0bb357d7"
+  },
+  {
+   "file": ".claude/settings.json",
+   "rule": "ssh-file",
+   "hash": "74dd5633c4af1a1b"
+  },
+  {
+   "file": ".claude/settings.json",
+   "rule": "ssh-file",
+   "hash": "903d49368a69d453"
+  },
+  {
+   "file": ".claude/settings.json",
+   "rule": "ssh-file",
+   "hash": "93945f59e19eb416"
+  },
+  {
+   "file": "docs/progress/reports/session-pp39-report.md",
+   "rule": "ssh-file",
+   "hash": "36161be9515b9607"
+  },
+  {
+   "file": "docs/research/shop-inputs-2026-11.md",
+   "rule": "email",
+   "hash": "61f049fc6e9a6c80"
+  },
+  {
+   "file": "docs/specs/phase-2-5.md",
+   "rule": "shell-prompt",
+   "hash": "0a93b615971ab756"
+  },
+  {
+   "file": "docs/specs/phase-2-5.md",
+   "rule": "ssh-file",
+   "hash": "0a93b615971ab756"
+  },
+  {
+   "file": "docs/status/phase-2-5-decisions.md",
+   "rule": "host-name",
+   "hash": "1c36b0ef61f6457e"
+  },
+  {
+   "file": "docs/status/phase-2-5-decisions.md",
+   "rule": "ssh-file",
+   "hash": "2d1eb92d740c2e37"
+  },
+  {
+   "file": "docs/status/phase-2-5-decisions.md",
+   "rule": "ssh-file",
+   "hash": "aa7f9cef6ee0df6b"
+  },
+  {
+   "file": "tests/unit/test_guardrails.py",
+   "rule": "ssh-file",
+   "hash": "8df4119e3ba4c565"
+  },
+  {
+   "file": "tests/unit/test_guardrails.py",
+   "rule": "ssh-file",
+   "hash": "9d1e8fea74318d45"
+  },
+  {
+   "file": "tests/unit/test_guardrails.py",
+   "rule": "ssh-file",
+   "hash": "a779435a095eeaf2"
+  },
+  {
+   "file": "tests/unit/test_guardrails.py",
+   "rule": "ssh-file",
+   "hash": "cd3a9aaad4f11e39"
+  }
+ ]
+}

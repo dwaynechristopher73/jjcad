@@ -1,0 +1,446 @@
+"""The public-repo guard (item M-R31, decisions 566 and 575): what never goes into a ``jjcad`` commit, held by pattern.
+
+    python tools/public_guard.py scan [--known]   every hit in the tracked tree (and untracked files git does not
+                                                  ignore) the baseline does not hold; exit 1 on any
+    python tools/public_guard.py prune            drop the baseline's entries whose line is gone (it only shrinks)
+
+The repository is public (decision 563). The rules (the SPEC's "The rules", decision 566 (c)) bind every commit; this
+module holds by pattern the ones a pattern can hold: credentials (private-key headers, token shapes, password and
+passphrase assignments), private IPv4 addresses, MAC-shaped strings, ``DESKTOP-`` host names, shell prompts, the SSH and
+firewall files, email addresses outside the allow-list, phone-number shapes, the team records' and the credential
+files' names; the commit guard adds the author's address (rule 8), the push gate the records branches' names (rule
+1), ``tests/unit/test_workflows.py`` the workflows (rule 9). The rest (raw transcripts, third parties' terms, house
+values, other people's details) are held by the session's own read and the reviewer's brief, which names them.
+
+Known values (decision 575, Mr. Hamilton's H1): the machine's host name (a whole word, in any case), its IPv4
+addresses outside 127.0.0.0/8 (read from the machine at run time) and the lines of the optional, git-ignored
+``.gate/public-deny.txt`` (each a whole word, as written). The Windows user name and home folder are not known
+values: the repository's path is public by decision and every report's WHERE YOU RUN line carries it. A known value
+is never written into the repository, a log or a report: a refusal names the rule, never the value.
+
+The baseline (``tools/public_baseline.json``) holds the hits the tree held when the guard came in, by file, rule and
+a hash of the line, never the line's text; it may only shrink. A new entry, a new allow-list address or a narrowed
+pattern stops for the planner chat (decision 566 (e)). This module and its tests hold no literal a rule matches: test
+inputs are built from parts at run time and the word rules are written so their source does not match.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import ipaddress
+import json
+import re
+import socket
+import subprocess
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parents[1]
+BASELINE = Path("tools") / "public_baseline.json"
+DENY_FILE = Path(".gate") / "public-deny.txt"
+NOREPLY = "100168064+dwaynechristopher73@users.noreply.github.com"  # decision 566 (b): every commit's author
+RECORD_REFS = ("docs/team-records", "docs/leather-kb")  # rule (1): never pushed to jjcad
+
+# Rule (3)'s allow-list: the noreply address, the Co-Authored-By trailer's, the reserved example domains, and the
+# upstream projects' published addresses already in the tree at the item's base (each judged: a library's author or
+# its project list in a vendored licence or a quoted header). A new address here stops for the planner chat.
+ALLOWED_EMAILS = frozenset({NOREPLY, "noreply@anthropic.com"})
+ALLOWED_DOMAINS = ("example.com", "example.invalid", "example.org", "example.net")
+UPSTREAM_EMAILS: frozenset[str] = frozenset()
+# MAC-shaped strings judged to be no machine's address (a certificate's fingerprint is read as one longer run and is
+# never a MAC match): none yet. A new entry stops for the planner chat.
+ALLOWED_MACS: frozenset[str] = frozenset()
+
+
+class Rule(NamedTuple):
+    """One line rule: its name (the baseline's key), the plain words a refusal uses, its pattern, and a test a match
+    must pass to be a hit (an allowed address is no hit)."""
+
+    name: str
+    words: str
+    pattern: re.Pattern
+    is_hit: Callable[[re.Match], bool] | None = None
+
+
+# Rule (4)'s private ranges, written as numbers so this file holds no address a rule matches (H8): 10/8, 172.16/12,
+# 192.168/16 and 169.254/16. 127/8 and 0/8 are not refused.
+PRIVATE_NETWORKS = tuple(ipaddress.IPv4Network((a << 24 | b << 16, bits)) for a, b, bits in ((10, 0, 8), (172, 16, 12), (192, 168, 16), (169, 254, 16)))
+
+
+def _private_ipv4(match: re.Match) -> bool:
+    try:
+        address = ipaddress.IPv4Address(match.group(0))
+    except ValueError:  # an octet past 255: a version number, not an address
+        return False
+    return any(address in net for net in PRIVATE_NETWORKS)
+
+
+def _not_allowed_email(match: re.Match) -> bool:
+    address = match.group(0).lower()
+    domain = address.rsplit("@", 1)[1]
+    if address in ALLOWED_EMAILS or address in UPSTREAM_EMAILS:
+        return False
+    return not any(domain == d or domain.endswith("." + d) for d in ALLOWED_DOMAINS)
+
+
+def _not_allowed_mac(match: re.Match) -> bool:
+    return match.group(0).lower() not in ALLOWED_MACS
+
+
+_HEX2 = "[0-9A-Fa-f]{2}"
+LINE_RULES: tuple[Rule, ...] = (
+    Rule("private-key", "a private key's header", re.compile(r"-{5}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-{5}")),
+    Rule(
+        "token",
+        "an access token's shape",
+        re.compile(
+            r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}"
+            r"|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20}|hf_[A-Za-z0-9]{34})(?![A-Za-z0-9_])"
+        ),
+    ),
+    Rule(
+        "password",
+        "a password or passphrase assignment",
+        re.compile(r"(?i)\b(?:pass[w]ord|pass[p]hrase)\s*=\s*(?!=|None\b|null\b|\{|\$)(?:\"[^\"\s]+\"|'[^'\s]+'|[^\s\"'`,;)\]}]+)"),
+    ),
+    Rule(
+        "private-address",
+        "a private network address",
+        re.compile(r"(?<![\d.])(?:10|172|192|169)\.\d{1,3}\.\d{1,3}\.\d{1,3}(?!\d|\.\d)"),
+        _private_ipv4,
+    ),
+    Rule(
+        "mac-address",
+        "a MAC-shaped string",
+        re.compile(rf"(?<![0-9A-Fa-f:-]){_HEX2}([:-])(?:{_HEX2}\1){{4}}{_HEX2}(?![0-9A-Fa-f:-])"),
+        _not_allowed_mac,
+    ),
+    Rule("host-name", "a machine's host name", re.compile(r"(?i)(?<![A-Za-z0-9_-])DESKTOP-[A-Z0-9]{7}(?![A-Za-z0-9_-])")),
+    Rule("shell-prompt", "a shell prompt naming a user and a host", re.compile(r"(?<![\w.@-])[A-Za-z_][\w.-]*@[A-Za-z0-9][\w.-]*:[~/][\w./~-]*[$#]")),
+    Rule(
+        "ssh-file",
+        "an SSH or firewall setting",
+        re.compile(
+            r"(?i)\bauthorized[_]keys\b|\bsshd[_]config\b|\bufw\s+(?:allow|deny|reject|limit|default|enable|insert|delete)\b"
+            r"|(?:[A-Z]:[\\/]+Users[\\/]+[^\\/\s]+|/home/[^/\s]+|/Users/[^/\s]+|~)[\\/]+\.ssh\b"
+        ),
+    ),
+    Rule(
+        "email",
+        "an email address",
+        re.compile(r"(?<![\w.%+\\-])[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])"),
+        _not_allowed_email,
+    ),
+    Rule(
+        "phone",
+        "a phone number",
+        re.compile(
+            r"(?<![\w.+/-])(?:\+1[-. ]?)?\(\d{3}\)[ ]?\d{3}[-. ]\d{4}(?![\w-]|\.\d)"
+            r"|(?<![\w.+/-])(?:\+1[-. ])?\d{3}([-.])\d{3}\1\d{4}(?![\w-]|\.\d)"
+            r"|(?<![\w+])\+\d{1,3}(?:[-. ]?\d{2,4}){3,5}(?![\w-]|\.\d)"
+        ),
+    ),
+)
+
+# Rule (1)'s records and rule (2)'s credential files, by name: a prefix of the path, or a pattern of its last part
+# (neither of the last two forms matches docs/progress/handoff.md or docs/HANDOFF.md).
+RECORD_PREFIXES = ("docs/research/team/", "docs/research/team-out/")
+RECORD_NAMES = ("review-handoff*", "planner-file-*", "planner-decisions*", "hamilton-log-*", "*-handoff.md", "research-handoff*", "secure-boot-*")
+CREDENTIAL_NAMES = ("*.env", "*.pem", "*.key", "*.pfx", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "settings.local.json")
+PATH_WORDS = {"record-file": "a team record's file name", "credential-file": "a credential file's name"}
+
+
+class Known(NamedTuple):
+    """A known value's rule: its name, its words and its pattern; the value itself is never kept as text."""
+
+    name: str
+    words: str
+    pattern: re.Pattern
+
+
+class Hit(NamedTuple):
+    """One hit: the file (or "the commit message"), the line (0 for a file's name), the rule and the line's hash."""
+
+    file: str
+    line: int
+    rule: str
+    digest: str
+
+
+def digest(text: str) -> str:
+    """A line's hash as the baseline keeps it: never the text."""
+    return hashlib.sha256(text.rstrip("\r").encode("utf-8")).hexdigest()[:16]
+
+
+def line_rules(text: str, known: Iterable[Known] = ()) -> list[str]:
+    """The rules one line breaks, each once, in rule order."""
+    found = [r.name for r in LINE_RULES if any(r.is_hit is None or r.is_hit(m) for m in r.pattern.finditer(text))]
+    return found + [k.name for k in known if k.pattern.search(text)]
+
+
+def path_rules(path: str) -> list[str]:
+    """The rules a file's name breaks (rule 1's records, rule 2's credential files), each once."""
+    norm = path.replace("\\", "/").lower()
+    name = norm.rsplit("/", 1)[-1]
+    found = []
+    if norm.startswith(RECORD_PREFIXES) or any(fnmatch.fnmatchcase(name, p) for p in RECORD_NAMES):
+        found.append("record-file")
+    if any(fnmatch.fnmatchcase(name, p) for p in CREDENTIAL_NAMES):
+        found.append("credential-file")
+    return found
+
+
+def words_for(rule: str, known: Iterable[Known] = ()) -> str:
+    for r in LINE_RULES:
+        if r.name == rule:
+            return r.words
+    for k in known:
+        if k.name == rule:
+            return k.words
+    return PATH_WORDS.get(rule, rule)
+
+
+# -- known values (decision 575) ---------------------------------------------------------------------------------------
+
+
+def machine_record() -> dict:
+    """This machine's host name and IPv4 addresses, read at run time (never written anywhere)."""
+    host = socket.gethostname()
+    addresses: set[str] = set()
+    try:
+        addresses |= {info[4][0] for info in socket.getaddrinfo(host, None, socket.AF_INET)}
+    except OSError:
+        pass
+    try:  # the address of the default route's interface; a UDP connect sends nothing
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 9))
+            addresses.add(probe.getsockname()[0])
+    except OSError:
+        pass
+    return {"host": host, "addresses": sorted(addresses)}
+
+
+def known_values(record: dict | None = None, deny: Path | None = None) -> list[Known]:
+    """The known values' rules: the host name (a whole word, any case), each IPv4 address outside 127.0.0.0/8, each
+    line of the deny file (a whole word, as written; blank lines and lines starting with # left out)."""
+    record = machine_record() if record is None else record
+    out: list[Known] = []
+    host = (record.get("host") or "").strip()
+    if host:
+        out.append(Known("known-host", "this machine's host name", re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(host)}(?![A-Za-z0-9_-])", re.IGNORECASE)))
+    for text in record.get("addresses") or []:
+        try:
+            address = ipaddress.IPv4Address(text)
+        except ValueError:
+            continue
+        if address in ipaddress.IPv4Network("127.0.0.0/8") or address.is_unspecified:
+            continue
+        out.append(Known("known-address", "one of this machine's addresses", re.compile(rf"(?<![\d.]){re.escape(str(address))}(?!\d|\.\d)")))
+    if deny is not None and deny.is_file():
+        for line in deny.read_text(encoding="utf-8").splitlines():
+            word = line.strip()
+            if word and not word.startswith("#"):
+                out.append(Known("known-word", "a word of .gate/public-deny.txt", re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")))
+    return out
+
+
+def deny_count(repo: Path = REPO) -> int:
+    """The deny file's line count (the report gives this, never the lines)."""
+    path = repo / DENY_FILE
+    return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and not line.strip().startswith("#")) if path.is_file() else 0
+
+
+# -- reading text --------------------------------------------------------------------------------------------------------
+
+
+def _git(repo: Path, *args: str, binary: bool = False):
+    proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, capture_output=True, check=True)
+    return proc.stdout if binary else proc.stdout.decode("utf-8", errors="replace")
+
+
+def is_text(data: bytes) -> bool:
+    """Text as ``git grep -I`` reads it: no NUL byte in the first 8,000 bytes."""
+    return b"\0" not in data[:8000]
+
+
+def text_lines(data: bytes) -> list[str]:
+    return [line.rstrip("\r") for line in data.decode("utf-8", errors="replace").split("\n")]
+
+
+def scan_text(path: str, data: bytes, known: Iterable[Known] = ()) -> list[Hit]:
+    """Every hit of one file: its name's, then its lines' (a binary file's name alone)."""
+    known = list(known)
+    hits = [Hit(path, 0, rule, digest(path)) for rule in path_rules(path)]
+    if is_text(data):
+        for n, line in enumerate(text_lines(data), 1):
+            hits += [Hit(path, n, rule, digest(line)) for rule in line_rules(line, known)]
+    return hits
+
+
+def tree_files(repo: Path = REPO) -> list[str]:
+    """The tracked files and the untracked ones git does not ignore: what a commit could hold."""
+    out = _git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    return sorted({p for p in out.split("\0") if p})
+
+
+def scan_tree(repo: Path = REPO, known: Iterable[Known] = ()) -> list[Hit]:
+    known = list(known)
+    hits: list[Hit] = []
+    for path in tree_files(repo):
+        file = repo / path
+        if file.is_file():
+            hits += scan_text(path, file.read_bytes(), known)
+    return hits
+
+
+# -- the baseline (decision 566 (e)) -------------------------------------------------------------------------------------
+
+
+def baseline_entries(text: str | None) -> Counter:
+    """The baseline's entries as (file, rule, hash), each as often as it is held; none for no file."""
+    if not text:
+        return Counter()
+    data = json.loads(text)
+    return Counter((e["file"], e["rule"], e["hash"]) for e in data.get("hits", []))
+
+
+def load_baseline(repo: Path = REPO) -> Counter:
+    path = repo / BASELINE
+    return baseline_entries(path.read_text(encoding="utf-8") if path.is_file() else None)
+
+
+def baseline_text(entries: Counter) -> str:
+    rows = [{"file": f, "rule": r, "hash": h} for (f, r, h), n in sorted(entries.items()) for _ in range(n)]
+    head = "The public-repo guard's baseline (item M-R31, decision 566 (e)): the tree's hits when the guard came in, by file, rule and line hash, never the text. It only shrinks: python tools/public_guard.py prune drops entries whose line is gone; a new entry stops for the planner chat."
+    return json.dumps({"about": head, "version": 1, "hits": rows}, indent=1, ensure_ascii=False) + "\n"
+
+
+def compare(hits: Iterable[Hit], entries: Counter) -> tuple[list[Hit], Counter]:
+    """The hits the baseline does not hold, and the entries no hit holds (stale: their line is gone)."""
+    left = Counter(entries)
+    new = []
+    for hit in hits:
+        key = (hit.file, hit.rule, hit.digest)
+        if left[key] > 0:
+            left[key] -= 1
+        else:
+            new.append(hit)
+    return new, +left
+
+
+def prune(repo: Path = REPO) -> tuple[int, int]:
+    """The one writer of the baseline: drops the entries whose line is gone, adds none. Returns (dropped, kept)."""
+    entries = load_baseline(repo)
+    _new, stale = compare(scan_tree(repo), entries)
+    kept = entries - stale
+    if stale:
+        (repo / BASELINE).write_text(baseline_text(kept), encoding="utf-8", newline="\n")
+    return sum(stale.values()), sum(kept.values())
+
+
+def grown(before: Counter, after: Counter) -> Counter:
+    """The entries ``after`` holds beyond ``before``: a baseline that grew (refused, decision 566 (e))."""
+    return +(Counter(after) - Counter(before))
+
+
+# -- a commit's added lines ------------------------------------------------------------------------------------------------
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def added_lines(diff: str) -> list[tuple[str, int, str]]:
+    """``(file, line, text)`` for every line a ``-U0`` unified diff adds (renames read for what changed in them)."""
+    out: list[tuple[str, int, str]] = []
+    path, n = "", 0
+    for row in diff.split("\n"):
+        if row.startswith("+++ "):
+            path = row[6:].rstrip("\t").rstrip("\r") if row.startswith("+++ b/") else ""
+        elif row.startswith("--- ") or row.startswith("diff --git") or row.startswith("\\"):
+            continue
+        elif (m := _HUNK.match(row)) is not None:
+            n = int(m.group(1))
+        elif row.startswith("+") and path:
+            out.append((path, n, row[1:].rstrip("\r")))
+            n += 1
+    return out
+
+
+def new_names(name_status: str) -> list[str]:
+    """The names a commit adds, copies or renames to, from ``--name-status -z`` output."""
+    parts = name_status.split("\0")
+    names, i = [], 0
+    while i < len(parts):
+        status = parts[i]
+        if not status:
+            i += 1
+            continue
+        if status[0] in "RC":
+            names.append(parts[i + 2])
+            i += 3
+        else:
+            if status[0] == "A":
+                names.append(parts[i + 1])
+            i += 2
+    return names
+
+
+def content_hits(message: str, added: Iterable[tuple[str, int, str]], names: Iterable[str], entries: Counter, known: Iterable[Known] = ()) -> list[Hit]:
+    """A commit's hits the baseline does not hold: its message's lines, its added lines, its new file names. A line
+    the baseline holds as it is (moved within its file, put back) is no new hit."""
+    known = list(known)
+    hits = [Hit("the commit message", n, rule, digest(line)) for n, line in enumerate(message.split("\n"), 1) for rule in line_rules(line, known)]
+    hits += [Hit(path, n, rule, digest(text)) for path, n, text in added for rule in line_rules(text, known)]
+    hits += [Hit(name, 0, rule, digest(name)) for name in names for rule in path_rules(name)]
+    new, _stale = compare(hits, entries)
+    return [h for h in new if h.file == "the commit message"] + [h for h in new if h.file != "the commit message"]
+
+
+def describe(hits: list[Hit], known: Iterable[Known] = (), limit: int = 5) -> str:
+    """Plain words naming each hit's file, line and rule, never its text."""
+    known = list(known)
+    shown = [f"{h.file}{', its name' if h.line == 0 else f', line {h.line}'}: {words_for(h.rule, known)} ({h.rule})" for h in hits[:limit]]
+    more = f"; and {len(hits) - limit} more" if len(hits) > limit else ""
+    return "; ".join(shown) + more
+
+
+def author_refusal(email: str, who: str = "author") -> str | None:
+    if email.strip().lower() != NOREPLY:
+        return f"the {who}'s address is not the noreply address decision 566 (b) names (set user.email to it, or --author), so rule (8) refuses it"
+    return None
+
+
+# -- the command line ----------------------------------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="public_guard.py", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    scan = sub.add_parser("scan", help="the tree's hits the baseline does not hold, and its stale entries")
+    scan.add_argument("--known", action="store_true", help="also the machine's known values (named by rule, never shown)")
+    sub.add_parser("prune", help="drop the baseline's entries whose line is gone")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    if args.command == "prune":
+        dropped, kept = prune(REPO)
+        print(f"public_guard: {dropped} entr(ies) whose line is gone dropped; {kept} kept")
+        return 0
+    known = known_values(deny=REPO / DENY_FILE) if args.known else []
+    hits = scan_tree(REPO, known)
+    new, stale = compare(hits, load_baseline(REPO))
+    for hit in new:
+        print(f"{hit.file}:{hit.line}: {words_for(hit.rule, known)} ({hit.rule})")
+    print(
+        f"public_guard: {len(hits)} hit(s) in {len(tree_files(REPO))} file(s), {len(new)} not in the baseline, {sum(stale.values())} stale entr(ies)"
+        + (f"; known values: {len(known)} rule(s), the deny file {deny_count(REPO)} line(s)" if known else "")
+    )
+    return 1 if new or stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
