@@ -47,6 +47,9 @@ def test_the_ui_job_words_are_refused_outside_the_subject(tmp_path):
     assert commit_guard.decide(here, tmp_path) is None
     assert commit_guard.decide("git commit -m @'\nP2: fix run 448: the gate\n\nThe fix for run 448.\n'@", tmp_path) is None
     assert "'hand-off'" in commit_guard.decide("git commit -m @'\nP2: chunk 6 M-C: the template\n\nThe last hand-off note.\n'@", tmp_path)
+    # decision 572 (item M-R31): an item's pass commit names "item pass <ID>" in its subject, and no other message names it
+    assert "'item pass'" in commit_guard.decide('git commit -m "P2.5: M-R31: the rows" -m "the item pass M-R31 follows"', tmp_path)
+    assert commit_guard.decide('git commit -m "P2.5: M-R31: the rows; item pass M-R31" -m "The body."', tmp_path) is None
 
 
 def test_a_message_file_named_by_a_shell_variable_is_refused_and_a_command_with_no_commit_goes(tmp_path):

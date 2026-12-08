@@ -126,7 +126,8 @@ def test_pass_records_the_commits_the_full_gate_and_the_reviewer_and_logs_it(tmp
     log = (repo / items.LOG).read_text(encoding="utf-8")
     assert "start I1: started in session B" in log
     assert "pass I1: 1111111, 2222222; full 1576 passed in 423.44 s" in log and "reviewer: no findings" in log
-    assert out == ["I1 passed: 1111111, 2222222; full 1576 passed in 423.44 s"]
+    assert out == ["I1 passed: 1111111, 2222222; full 1576 passed in 423.44 s", items.pass_words("I1")]
+    assert "'item pass I1' in its subject" in out[1]  # decision 572 (item M-R31): the words that run the ui job
 
 
 def test_pass_writes_the_full_gates_counts_into_the_rising_counts_where_they_rose_and_never_lowers_one(tmp_path):
@@ -138,7 +139,7 @@ def test_pass_writes_the_full_gates_counts_into_the_rising_counts_where_they_ros
     counts.write_bytes(b"# the counts\r\nunit 10\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n")
     items.cmd_start(repo, "I1", "B")
     out = items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, sequential=SEQUENTIAL, runner=fake_git())
-    assert out[1:] == ["the counts that only rise, written in tests/rising_counts.txt: unit 10 to 12"], out
+    assert out[1:] == [items.pass_words("I1"), "the counts that only rise, written in tests/rising_counts.txt: unit 10 to 12"], out
     assert counts.read_bytes() == b"# the counts\r\nunit 12\r\ngolden 3\r\nregen 2\r\nui 9\r\ntest_goldens 4\r\nhandson_goldens 5\r\n\r\n# Lowerings\r\n"
     assert "counts" not in status_of(repo, "I1")["gate"], "the counts were copied into items.json"
 

@@ -542,7 +542,12 @@ def cmd_pass(
         if start_only
         else []
     )
-    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", *rose, *shown]
+    return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", pass_words(item_id), *rose, *shown]
+
+
+def pass_words(item_id: str) -> str:
+    """Decision 572 (item M-R31): the words that run the hosted ui job on the commit carrying this pass."""
+    return f"the commit that carries this pass names 'item pass {item_id}' in its subject, which runs the hosted ui job (decision 572); no other commit's message holds those words"
 
 
 def cmd_shown(repo: Path, item_id: str, session: str, text: str) -> list[str]:

@@ -154,7 +154,7 @@ def test_a_pin_row_says_the_new_version_its_wheel_and_a_changed_licence_or_pytho
 
 
 def test_a_watched_project_without_releases_is_read_from_its_tags(files):
-    assert "| kernel | solidcore | GitHub solidcore-v1.0.1 [link](https://github.com/tangency-labs/solidcore/tags) |" in body_of(files)
+    assert "| kernel | solidcore | GitHub solidcore-v1.0.1 [link](https://redirect.github.com/tangency-labs/solidcore/tags) |" in body_of(files)
 
 
 def test_a_watched_projects_new_version_licence_or_python_is_bold_against_what_is_recorded(files):
@@ -187,16 +187,16 @@ def test_an_items_failure_class_is_read_from_its_title(title, kind):
 
 def test_the_lessons_list_each_item_once_with_its_ladder_parts_and_propose_a_part_for_an_uncovered_class(files):
     lines = body_of(files).split("## Lessons (decision 245)", 1)[1]
-    assert "- SHELL: operation failed (tangency-labs/solidcraft, issue): https://github.com/tangency-labs/solidcraft/issues/1; ladder: B2, P4" in lines
+    assert "- SHELL: operation failed (tangency-labs/solidcraft, issue): https://redirect.github.com/tangency-labs/solidcraft/issues/1; ladder: B2, P4" in lines
     assert "Newton step" in lines and "issues/2; ladder: none" in lines, "a Newton step is no STEP file"
     assert "issues/3; ladder: none" in lines and "issues/4" not in lines, "titles must start with DRAFT"
     assert lines.count("pull/5") == 1, "one line per item"
-    assert "(tangency-labs/solidcraft, commit to tests/KNOWN_FAILING.md): https://github.com/tangency-labs/solidcraft/commit/abc" in lines
+    assert "(tangency-labs/solidcraft, commit to `tests/KNOWN_FAILING.md`): https://redirect.github.com/tangency-labs/solidcraft/commit/abc" in lines
     assert "releases/tag/v0.31.0" in lines and "v0.29.0" not in lines, "releases in the window only"
     proposals = lines.split("### Proposed new ladder parts", 1)[1].split("###", 1)[0]
     assert re.search(r"- DRAFT: 1 item\(s\), e\.g\. \S+issues/3: a proposed new ladder part", proposals), proposals
     assert re.search(r"- EXTRUDE: 1 item\(s\), e\.g\. \S+commit/abc", proposals), proposals
-    assert "- NVIDIA-Omniverse/usd-brep: commits to KNOWN_ISSUES.md could not be read (HTTP 403)" in lines
+    assert "- NVIDIA-Omniverse/usd-brep: commits to `KNOWN_ISSUES.md` could not be read (HTTP 403)" in lines
 
 
 def test_a_reset_connection_is_a_source_not_read_and_the_token_goes_to_github_alone(monkeypatch):
@@ -248,7 +248,7 @@ def test_items_beyond_a_search_page_and_a_watched_path_with_no_file_are_said(fil
     )
     net.table = net.table[-2:] + net.table  # these two answers first
     unread = body_of(files, net).split("### Not read this week", 1)[1]
-    assert "the search is:pr in:title solidcore holds 140 items and 1 are listed: [the rest](https://github.com/tangency-labs/solidcraft/issues?q=" in unread, (
+    assert "the search is:pr in:title solidcore holds 140 items and 1 are listed: [the rest](https://redirect.github.com/tangency-labs/solidcraft/issues?q=" in unread, (
         unread
     )
     assert "NVIDIA-Omniverse/usd-brep: no file at KNOWN_ISSUES.md: the watch list's path needs reading again" in unread, unread
@@ -261,13 +261,48 @@ def test_a_tag_only_projects_newest_tag_is_its_highest_version_not_its_first_nam
 
 def test_the_one_open_issue_is_edited_and_a_missing_one_opened():
     repo = "dwaynechristopher73/jjcad"
-    found = Net([(f"repos/{repo}/issues?state=open", [{"title": "Upstream digest", "number": 9, "pull_request": {}}, {"title": "Upstream digest", "number": 7}]),
+    found = Net([(f"repos/{repo}/issues?state=open", [{"title": "Upstream digest", "number": 9, "pull_request": {}}, {"title": "Upstream digest", "number": 7, "user": {"login": digest.BOT}}]),
                  (f"repos/{repo}/issues/7", {"html_url": "https://github.com/x/issues/7"})])  # fmt: skip
     assert digest.post("body", repo, found) == "https://github.com/x/issues/7"
     assert found.calls[-1] == (f"{digest.GITHUB}/repos/{repo}/issues/7", {"body": "body"}, "PATCH"), found.calls
     none = Net([(f"repos/{repo}/issues?state=open", []), (f"repos/{repo}/issues", {"html_url": "https://github.com/x/issues/8"})])
     assert digest.post("body", repo, none) == "https://github.com/x/issues/8"
     assert none.calls[-1] == (f"{digest.GITHUB}/repos/{repo}/issues", {"title": "Upstream digest", "body": "body"}, None), none.calls
+
+
+def test_a_strangers_issue_of_the_same_title_is_left_untouched():
+    """Item M-R31 (decision 566 (g)): the digest keeps its own issue current, matched by its number when known and by
+    its author, never by its title alone; anyone may open an issue titled "Upstream digest" on a public repository."""
+    bot, theirs = {"login": digest.BOT}, {"login": "someone"}
+    ours = {"title": "Upstream digest", "number": 7, "user": bot, "state": "open", "html_url": "u7"}
+    stranger = {"title": "Upstream digest", "number": 12, "user": theirs, "state": "open", "html_url": "u12"}
+    net = Net([("repos/o/r/issues?state=open", [stranger, ours]), ("repos/o/r/issues/7", ours), ("repos/o/r/issues/12", stranger)])
+    assert digest.post("body", "o/r", net) == "u7"
+    assert not any("issues/12" in url for url, _body, _method in net.calls), net.calls
+    alone = Net([("repos/o/r/issues?state=open", [stranger]), ("repos/o/r/issues/12", stranger), ("repos/o/r/issues", {"html_url": "u13"})])
+    assert digest.post("body", "o/r", alone) == "u13" and alone.calls[-1][2] is None, alone.calls
+    known = Net([("repos/o/r/issues/7", ours)])
+    assert digest.post("body", "o/r", known, number=7) == "u7" and [m for _u, _b, m in known.calls] == [None, "PATCH"], known.calls
+    named = Net([("repos/o/r/issues/12", stranger), ("repos/o/r/issues?state=open", []), ("repos/o/r/issues", {"html_url": "u13"})])
+    assert digest.post("body", "o/r", named, number=12) == "u13", "a known number that is a stranger's issue was taken"
+
+
+def test_upstream_links_leave_no_backlink_and_upstream_text_is_inert(files):
+    """Item M-R31 (decision 573 (c), H11): every GitHub link goes through redirect.github.com, and an upstream title or
+    commit subject holding an @ mention, a #reference, a link or emphasis is printed as a code span, inert."""
+    net = Net(
+        [
+            ("label%3A%22area%3Akernel%22", {"items": [issue("SHELL: fails, as @octocat says in #12 **now**", 1)]}),
+            ("commits?path=tests/KNOWN_FAILING.md", [{"html_url": "https://github.com/tangency-labs/solidcraft/commit/abc", "commit": {"message": "STEP: thanks @someone for [this](https://evil.example)\n\nbody"}}]),
+        ]
+    )
+    net.table = net.table[-2:] + net.table
+    body = body_of(files, net)
+    assert "https://github.com/" not in body, "a GitHub link that leaves a backlink"
+    assert "- `SHELL: fails, as @octocat says in #12 **now**` (tangency-labs/solidcraft, issue)" in body
+    assert "- `STEP: thanks @someone for [this](https://evil.example)` (tangency-labs/solidcraft, commit to" in body
+    assert "@" not in re.sub(r"(`+).*?\1", "", body), "an @ outside a code span"
+    assert (digest.as_data("v1.4.5"), digest.as_data("a`b"), digest.as_data("`x`"), digest.as_data("V8_0_2")) == ("v1.4.5", "``a`b``", "`` `x` ``", "`V8_0_2`")
 
 
 def test_the_workflow_runs_weekly_on_ubuntu_reads_and_writes_issues_only_and_never_commits():
@@ -349,7 +384,7 @@ def test_a_source_is_read_by_words_anywhere_in_a_title_and_only_among_the_issues
     lines, _proposals, unread = digest.lessons(tomllib.loads(OCCT_LESSONS)["lessons"], net, NOW)
     text = "\n".join(lines)
     assert not unread, unread
-    assert "- BRepFill: wrong result of a pipe (Open-Cascade-SAS/OCCT, issue): https://github.com/Open-Cascade-SAS/OCCT/issues/11" in text
+    assert "- BRepFill: wrong result of a pipe (Open-Cascade-SAS/OCCT, issue): https://redirect.github.com/Open-Cascade-SAS/OCCT/issues/11" in text
     assert "issues/12; ladder: G2" in text, "a title that holds the word fillet, in any case, is a lesson"
     assert "issues/13" not in text, "Filleting is another word"
     assert "issues/14; ladder: S1" in text and "issues/15" not in text, "STEP only in capitals: a step is no STEP file"

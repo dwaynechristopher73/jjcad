@@ -3,7 +3,8 @@ name: upstream-digest
 # The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I: a third
 # workflow, not a test run. tools/upstream_digest.py reads every pin in pyproject.toml and the projects in
 # tools/upstream_watch.toml (PyPI, GitHub releases, OSV advisories) and four public repositories' kernel lessons, and
-# keeps the one open issue titled "Upstream digest" current. It never commits and makes no branch: a pin moves only
+# keeps its own open issue ("Upstream digest", written by github-actions[bot]; never a stranger's issue of that title,
+# item M-R31) current. It never commits and makes no branch: a pin moves only
 # through a build item under decision 236. The tools that read a sha's run (run_count, make_prompt, verify_report,
 # lint_prompt, items and the push gate) read the tests workflow's alone, so a digest run never counts as a sha's run.
 # GitHub runs a scheduled or dispatched workflow from the default branch only (main), so its first run follows the
@@ -13,8 +14,10 @@ on:
     - cron: "17 6 * * 1"  # Mondays 06:17 UTC
   workflow_dispatch:
 
-# issues: write to keep the issue current; contents: read only because the repository is private and the job reads
-# its own files (S102). Nothing else: no contents: write, no pull-requests, no actions.
+# issues: write to keep the digest's own issue current; contents: read so the job can read its own files (S102; the
+# repository is public since decision 563, and the token's least scope is the same). Nothing else: no contents: write,
+# no pull-requests, no actions (tests/unit/test_workflows.py, item M-R31). The schedule is switched off in GitHub's
+# settings until Phase 2.5's merge (decision 573 (a)): a scheduled run reads main's files, which lack M-R31's fixes.
 permissions:
   contents: read
   issues: write

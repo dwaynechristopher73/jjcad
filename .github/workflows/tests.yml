@@ -19,6 +19,11 @@ on:
         type: boolean
         default: false
 
+# The repository is public (decision 563): the token reads the repository's files and nothing more (item M-R31,
+# decision 566 (c) rule 9; tests/unit/test_workflows.py holds every workflow's rules).
+permissions:
+  contents: read
+
 env:
   # Mesa (llvmpipe) gives the GPU-less runner a real OpenGL 4.5 for the
   # viewer tests. Pinned release of pal1000/mesa-dist-win; the checksum was
@@ -100,6 +105,7 @@ jobs:
             test-output/
             !test-output/dumps/
           if-no-files-found: warn
+          retention-days: 14
       - name: Upload crash dumps
         if: always()
         uses: actions/upload-artifact@v7
@@ -110,15 +116,16 @@ jobs:
           retention-days: 14
 
   # The Actions cost (decision 153): the RTX PC's full local gate is the main gate (decision 99), so the hosted ui job
-  # runs only on a hand-off commit, on a red run's fix ("fix run N" or "fix for run N") and by hand; on any other push
-  # it is skipped and the run's count is the headless line alone (tests/unit/test_ci_ui_rule.py evaluates this line).
+  # runs only on a hand-off commit, on a red run's fix ("fix run N" or "fix for run N"), on the commit that carries an
+  # item's pass ("item pass <ID>" in its subject, decision 572) and by hand; on any other push it is skipped and the
+  # run's count is the headless line alone (tests/unit/test_ci_ui_rule.py evaluates this line).
   # contains() ignores case and reads the whole message (an expression cannot take the subject alone), so a body
   # naming a hand-off runs it too: the rule errs towards running.
   # Three shards (item M-Q): fail-fast is off, so one shard's failure never cancels the others and every shard
   # leaves its count; a test that fails only once split is a real fault (order dependence), root cause first, never
   # a move back to one job (decision 289).
   ui:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run ')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run ') || contains(github.event.head_commit.message, 'item pass ')
     strategy:
       fail-fast: false
       matrix:
@@ -217,6 +224,7 @@ jobs:
           path: tests/ui/.test_durations
           include-hidden-files: true
           if-no-files-found: error
+          retention-days: 14
 
       # Always: the end-to-end test writes a screenshot of the real window
       # (test-output/e2e_window.png); failures add actual and diff images.
@@ -229,6 +237,7 @@ jobs:
             test-output/
             !test-output/dumps/
           if-no-files-found: warn
+          retention-days: 14
       # A crash dump, when Windows Error Reporting wrote one (kept two weeks, Dwayne's choice of 2026-10-31: a full dump is large).
       - name: Upload crash dumps
         if: always()
@@ -244,7 +253,7 @@ jobs:
   # still runs when a shard failed; on a push that skips the ui job (decision 153) it is skipped with it.
   ui-gate:
     needs: ui
-    if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run '))
+    if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run ') || contains(github.event.head_commit.message, 'item pass '))
     runs-on: windows-latest
     steps:
       - name: Every ui shard passed

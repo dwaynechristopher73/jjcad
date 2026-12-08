@@ -88,7 +88,7 @@ _KNOWN = re.compile(r"access violation|fatal exception|Redraw fault|known issue"
 _RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decision 153: the subjects whose run keeps its ui job
 # The words .github/workflows/tests.yml reads anywhere in a commit message to run the ui job (decision 153); the commit
 # guard keeps them in the subject (M2).
-UI_JOB_WORDS = re.compile(r"hand-off|fix (?:for )?run ", re.IGNORECASE)
+UI_JOB_WORDS = re.compile(r"hand-off|fix (?:for )?run |item pass ", re.IGNORECASE)  # decisions 153 and 572
 _FIELDS = "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs,workflowName"
 TESTS_WORKFLOW = "tests"  # the one workflow whose run is a sha's run: an upstream-digest run never is (decision 235)
 # The invariants guard and the M-entries (chunk 6 item M-B, decision 137).

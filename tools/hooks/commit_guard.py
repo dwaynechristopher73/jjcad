@@ -6,8 +6,8 @@ It finds ``git commit`` in the command (split as the push gate splits it, after 
 ``-m``/``--message`` text, and blocks (exit 2, one sentence on stderr) a message holding one of the markers
 ``tools/verify_report.py`` lists, or naming its ``-F`` file by a shell variable (``-F $m``: the hook reads the
 command before the shell expands it, so it asks for the path itself), or holding the words that run the hosted ui
-job ("hand-off", "fix run N", "fix for run N"; decision 153, ``.github/workflows/tests.yml`` reads the whole
-message) anywhere but in its subject (M2: four of session M1's runs ran the ui job on a body word). A command with no
+job ("hand-off", "fix run N", "fix for run N", and "item pass <ID>" since decision 572; decision 153,
+``.github/workflows/tests.yml`` reads the whole message) anywhere but in its subject (M2: four of session M1's runs ran the ui job on a body word). A command with no
 commit, or a commit whose message it cannot read (``-F -``, a file that is not there: git itself then refuses), exits
 0. Exec form, ``.venv``'s python on this script.
 
@@ -99,9 +99,10 @@ def decide(command: str, cwd: Path) -> str | None:
         if lines and lines[0].strip() in ("@", "@'", '@"'):  # a PowerShell here-string: its opener and closer are not the message
             lines = [line for line in lines[1:] if line.strip() not in ("@", "'@", '"@')]
         subject, body = (lines[0] if lines else ""), "\n".join(lines[1:])
-        words = sorted({"hand-off" if m.group(0).lower().startswith("hand") else "fix run" for m in UI_JOB_WORDS.finditer(body)})
+        named = {"hand": "hand-off", "fix ": "fix run", "item": "item pass"}  # decision 572 (item M-R31): the pass words too
+        words = sorted({named[m.group(0).lower()[:4]] for m in UI_JOB_WORDS.finditer(body)})
         if words and not UI_JOB_WORDS.search(subject):
-            return f"The commit message ({where}) names {', '.join(repr(w) for w in words)} in its body, which runs the hosted ui job (decision 153 reads the whole message): a closing commit or a run's fix says so in its subject, any other message rewords it."
+            return f"The commit message ({where}) names {', '.join(repr(w) for w in words)} in its body, which runs the hosted ui job (decision 153 reads the whole message): a closing commit, a run's fix or an item's pass commit (decision 572) says so in its subject, any other message rewords it."
     return None
 
 

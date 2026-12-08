@@ -1,6 +1,7 @@
 """The ui job's ``if:`` in ``.github/workflows/tests.yml`` (decision 153, the Actions cost), headless: the expression is
-read from the file and evaluated for each case the rule names, so the job runs on a hand-off commit, on a red run's fix
-and by hand, and is skipped on any other push; the headless job runs on every push. Since Phase 2.5 item M-Q
+read from the file and evaluated for each case the rule names, so the job runs on a hand-off commit, on a red run's fix,
+on the commit that carries an item's pass (decision 572, item M-R31: "item pass <ID>" in its subject) and by hand, and is
+skipped on any other push; the headless job runs on every push. Since Phase 2.5 item M-Q
 (decisions 288 and 289) the ui job is a matrix of three shards and a gate job that needs them all."""
 
 from __future__ import annotations
@@ -130,6 +131,8 @@ def push(message: str) -> dict[str, object]:
         (push("P2: chunk 6 B10: the property test of the sketch editor"), False),
         (push("P2: chunk 6 session C6 step 0: the hands-on goldens promoted (decision 150)"), False),
         (push("P2: chunk 6 session C5: the startup failures on d29e182 recorded (run 423 and its push run; docs only)"), False),
+        (push("P2.5: M-R31: item-check round 1's rows; item pass M-R31\n\nThe body.\n"), True),
+        (push("P2.5: M-R31: the guard's tests; the item passes once its gate does"), False),
     ],
     ids=[
         "a hand-off",
@@ -140,6 +143,8 @@ def push(message: str) -> dict[str, object]:
         "a feature commit",
         "a step 0 commit",
         "a docs commit naming a run",
+        "an item's pass commit (decision 572)",
+        "an item named with no pass words",
     ],
 )
 def test_the_ui_job_runs_only_where_decision_153_says(context, runs):
@@ -157,6 +162,7 @@ CASES = [
     push("P2: fix run 346: mesh alone only the sketch shapes with a curved edge"),
     {"github.event_name": "workflow_dispatch", "github.event.head_commit.message": None},
     push("P2: chunk 6 B10: the property test of the sketch editor"),
+    push("P2.5: M-R31: item-check round 1's rows; item pass M-R31"),
 ]
 
 

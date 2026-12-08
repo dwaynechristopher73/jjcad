@@ -1,7 +1,7 @@
 """The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I.
 
     python tools/upstream_digest.py           the digest as Markdown on stdout; no issue written
-    python tools/upstream_digest.py --post    the same, and the one open issue titled "Upstream digest" kept current
+    python tools/upstream_digest.py --post    the same, and its own open issue ("Upstream digest", by github-actions[bot]) kept current
 
 Run once a week by ``.github/workflows/upstream-digest.yml`` on ubuntu-latest (``issues: write``, never a commit).
 For every exact pin in ``pyproject.toml`` it reads PyPI's JSON: the latest version, whether that version has a
@@ -46,6 +46,29 @@ _ABI3 = re.compile(r"-cp3(\d+)-abi3-win_amd64\.whl$")
 
 class FetchError(Exception):
     """A source that could not be read; its message is said in the digest."""
+
+
+# Item M-R31 (decisions 566 and 573 (c); Mr. Hamilton's H11): what upstream wrote is printed as data. A link to GitHub
+# goes through redirect.github.com, so the digest's issue leaves no backlink on the upstream project ("By default,
+# references generate a backlink"); an upstream string (an issue's or a PR's title, a commit's subject, a release's or a
+# tag's name, a version, a licence, a requires-python, a file's path) holding anything Markdown or GitHub reads (an @
+# mention, a #reference, a link, emphasis, a tag, a table bar) is printed as a code span, where nothing is read.
+_PLAIN = re.compile(r"[A-Za-z0-9 .,;:()'\"+=<>!-]*")
+
+
+def nobacklink(url: str) -> str:
+    """A GitHub link through the redirect host, which leaves no backlink; any other link as it is."""
+    return "https://redirect.github.com/" + url.removeprefix("https://github.com/") if url.startswith("https://github.com/") else url
+
+
+def as_data(text) -> str:
+    """An upstream string as data: as it is when it holds no character Markdown or GitHub reads, else a code span."""
+    text = " ".join(str(text).split())
+    if _PLAIN.fullmatch(text) and not re.search(r"<[A-Za-z/!?]", text) and "www." not in text.lower():
+        return text
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", text)), default=0) + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
 
 
 class Fetch:
@@ -169,7 +192,8 @@ def github_latest(repo: str, fetch: Callable, recorded: str | None = None) -> tu
 def _against(label: str, now: str, recorded: str | None) -> str:
     """``label now``, in bold with the recorded value beside it when the two differ (decision 235: a new version, a
     changed licence or a changed requires-python is named)."""
-    return f"{label} {now}" if now == recorded else f"**{label} {now}** (recorded: {recorded or 'nothing'})"
+    shown = as_data(now)  # what upstream says now is data (M-R31); the recorded value is the watch list's own
+    return f"{label} {shown}" if now == recorded else f"**{label} {shown}** (recorded: {recorded or 'nothing'})"
 
 
 def project_row(project: dict, fetch: Callable) -> dict:
@@ -192,7 +216,7 @@ def project_row(project: dict, fetch: Callable) -> dict:
     if project.get("github"):
         try:
             tag, date, link = github_latest(project["github"], fetch, project.get("tag"))
-            row["found"].append(f"{_against('GitHub', tag, project.get('tag'))} [link]({link})" + (f" {date}" if date else ""))
+            row["found"].append(f"{_against('GitHub', tag, project.get('tag'))} [link]({nobacklink(link)})" + (f" {as_data(date)}" if date else ""))
         except FetchError as exc:
             row["found"].append(f"GitHub could not be read ({exc})")
     return row
@@ -220,7 +244,7 @@ def _search(repo: str, query: str, since: str, fetch: Callable, unread: list[str
     found = fetch(f"{GITHUB}/search/issues?q={urllib.parse.quote(words)}&per_page={SEARCH_PAGE}")
     items = found.get("items", [])
     if found.get("total_count", 0) > len(items) or found.get("incomplete_results"):
-        link = f"https://github.com/{repo}/issues?q={urllib.parse.quote(words)}"
+        link = nobacklink(f"https://github.com/{repo}/issues?q={urllib.parse.quote(words)}")
         unread.append(f"{repo}: the search {query} holds {found.get('total_count')} items and {len(items)} are listed: [the rest]({link})")
     return items
 
@@ -273,12 +297,12 @@ def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[
                 unread.append(f"{repo}: no file at {path}: the watch list's path needs reading again")
             for target in targets:
                 commits = read(
-                    f"commits to {target}",
+                    f"commits to {as_data(target)}",
                     lambda target=target: fetch(f"{GITHUB}/repos/{repo}/commits?path={urllib.parse.quote(target)}&since={stamp}&per_page=30"),
                 )
                 for commit in commits:
                     message = commit["commit"]["message"].splitlines()[0]
-                    items.setdefault(commit["html_url"], (repo, f"commit to {target}", message))
+                    items.setdefault(commit["html_url"], (repo, f"commit to {as_data(target)}", message))
         for release in read("releases", lambda: fetch(f"{GITHUB}/repos/{repo}/releases?per_page=10")):
             if (release.get("published_at") or "") >= stamp:
                 items.setdefault(release["html_url"], (repo, "release", release.get("name") or release.get("tag_name", "")))
@@ -289,12 +313,12 @@ def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[
     for (repo, what, title), links in grouped.items():
         kind = failure_class(title, ladder)
         parts = ladder.get(kind, []) if kind else []
-        shown = ", ".join(links[:3]) + (f" and {len(links) - 3} more" if len(links) > 3 else "")
-        lines.append(f"- {title} ({repo}, {what}){f' x{len(links)}' if len(links) > 1 else ''}: {shown}; ladder: {', '.join(parts) if parts else 'none'}")
+        shown = ", ".join(nobacklink(link) for link in links[:3]) + (f" and {len(links) - 3} more" if len(links) > 3 else "")
+        lines.append(f"- {as_data(title)} ({repo}, {what}){f' x{len(links)}' if len(links) > 1 else ''}: {shown}; ladder: {', '.join(parts) if parts else 'none'}")
         if kind and not parts:
             uncovered.setdefault(kind, []).extend(links)
     proposals = [
-        f"- {kind}: {len(links)} item(s), e.g. {', '.join(links[:3])}: a proposed new ladder part, for the planner chat (decision 245)"
+        f"- {as_data(kind)}: {len(links)} item(s), e.g. {', '.join(nobacklink(link) for link in links[:3])}: a proposed new ladder part, for the planner chat (decision 245)"
         for kind, links in uncovered.items()
     ]
     return lines, proposals, unread
@@ -322,16 +346,17 @@ def render(rows: list[dict], advised: dict | str, projects: list[dict], lesson: 
         if "error" in row:
             out.append(f"| {row['name']} | {row['pinned']} | {row['error']} | | | | {', '.join(found)} |")
             continue
-        latest = row["latest"] if row["latest"] == row["pinned"] else f"**{row['latest']}**"
-        lic = "; ".join(row["licence"]) if row["licence"][0] == row["licence"][1] else f"**{row['licence'][0]}; {row['licence'][1]}**"
-        py = "; ".join(row["python"]) if row["python"][0] == row["python"][1] else f"**{row['python'][0]}; {row['python'][1]}**"
+        latest = as_data(row["latest"]) if row["latest"] == row["pinned"] else f"**{as_data(row['latest'])}**"
+        lic_texts, py_texts = [as_data(t) for t in row["licence"]], [as_data(t) for t in row["python"]]
+        lic = "; ".join(lic_texts) if row["licence"][0] == row["licence"][1] else f"**{lic_texts[0]}; {lic_texts[1]}**"
+        py = "; ".join(py_texts) if row["python"][0] == row["python"][1] else f"**{py_texts[0]}; {py_texts[1]}**"
         named = ", ".join(found[:3]) + (f" and {len(found) - 3} more" if len(found) > 3 else "")
         advised_cell = f"**{len(found)}: {named}** ([OSV](https://osv.dev/list?ecosystem=PyPI&q={row['name']}))" if found else "none"
-        out.append(f"| {row['name']} | {row['pinned']} | {latest} | {row['wheel']} | {_cell(lic)} | {_cell(py)} | {advised_cell} |")
+        out.append(f"| {row['name']} | {row['pinned']} | {_cell(latest)} | {row['wheel']} | {_cell(lic)} | {_cell(py)} | {advised_cell} |")
     if isinstance(advised, str):
         out += ["", f"Advisories: {advised}."]
     out += ["", "## Watched projects (`tools/upstream_watch.toml`)", "", "| Group | Project | Latest |", "|---|---|---|"]
-    out += [f"| {p['group']} | {p['name']} | {'; '.join(p['found'])} |" for p in projects]
+    out += [f"| {p['group']} | {p['name']} | {_cell('; '.join(p['found']))} |" for p in projects]
     lines, proposals, unread = lesson
     out += ["", "## Lessons (decision 245)", ""]
     out += lines or ["- Nothing new in the window."]
@@ -376,12 +401,28 @@ def fit(body: str, limit: int = ISSUE_LIMIT - 1024) -> str:
         cut += 1
 
 
-def post(body: str, repository: str, fetch: Callable) -> str:
-    """Keep one open issue titled ``TITLE`` current, its body cut to GitHub's limit (``fit``): the body replaced, or
-    the issue opened. Returns its link."""
+BOT = "github-actions[bot]"  # the workflow's token writes as this author
+
+
+def _ours(issue: dict) -> bool:
+    """The digest's own issue: open, not a pull request, and written by the workflow, never anyone else's (M-R31)."""
+    return (issue.get("user") or {}).get("login") == BOT and "pull_request" not in issue and issue.get("state", "open") == "open"
+
+
+def post(body: str, repository: str, fetch: Callable, number: int | None = None) -> str:
+    """Keep the digest's own open issue current, its body cut to GitHub's limit (``fit``): matched by its number when
+    known (``DIGEST_ISSUE``) and by its author, ``github-actions[bot]``, never by its title alone, so a stranger's
+    issue of the same title is never touched (item M-R31); the body replaced, or the issue opened. Returns its link."""
     body = fit(body)
-    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100"):
-        if issue.get("title") == TITLE and "pull_request" not in issue:
+    if number:
+        try:
+            known = fetch(f"{GITHUB}/repos/{repository}/issues/{number}")
+        except FetchError:
+            known = None
+        if known and _ours(known):
+            return fetch(f"{GITHUB}/repos/{repository}/issues/{number}", {"body": body}, "PATCH")["html_url"]
+    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&creator={urllib.parse.quote(BOT)}&per_page=100"):
+        if _ours(issue) and issue.get("title") == TITLE:
             return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]
     return fetch(f"{GITHUB}/repos/{repository}/issues", {"title": TITLE, "body": body})["html_url"]
 
@@ -401,8 +442,9 @@ def main(argv: list[str] | None = None) -> int:
         if not repository or not fetch.token:
             print("--post needs GITHUB_REPOSITORY and GITHUB_TOKEN (the workflow sets both): no issue written.", file=sys.stderr)
             return 1
+        number = os.environ.get("DIGEST_ISSUE", "").strip()
         try:
-            print(f"issue: {post(body, repository, fetch)}")
+            print(f"issue: {post(body, repository, fetch, int(number) if number.isdigit() else None)}")
         except FetchError as exc:
             print(f"The issue could not be written ({exc}).", file=sys.stderr)
             return 1
