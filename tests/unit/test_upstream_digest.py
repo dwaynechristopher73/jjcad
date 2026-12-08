@@ -285,6 +285,10 @@ def test_a_strangers_issue_of_the_same_title_is_left_untouched():
     assert digest.post("body", "o/r", known, number=7) == "u7" and [m for _u, _b, m in known.calls] == [None, "PATCH"], known.calls
     named = Net([("repos/o/r/issues/12", stranger), ("repos/o/r/issues?state=open", []), ("repos/o/r/issues", {"html_url": "u13"})])
     assert digest.post("body", "o/r", named, number=12) == "u13", "a known number that is a stranger's issue was taken"
+    # round 2 (Mr. Hamilton's note 17): a hundred newer issues on the first page never hide the digest's own
+    crowd = [dict(stranger, number=100 + n, title=f"issue {n}") for n in range(100)]
+    paged = Net([("&page=1", crowd), ("&page=2", [ours]), ("repos/o/r/issues/7", ours)])
+    assert digest.post("body", "o/r", paged) == "u7" and paged.calls[-1][2] == "PATCH", paged.calls[-3:]
 
 
 def test_upstream_links_leave_no_backlink_and_upstream_text_is_inert(files):

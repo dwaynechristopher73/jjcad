@@ -421,10 +421,15 @@ def post(body: str, repository: str, fetch: Callable, number: int | None = None)
             known = None
         if known and _ours(known):
             return fetch(f"{GITHUB}/repos/{repository}/issues/{number}", {"body": body}, "PATCH")["html_url"]
-    # every open issue, the author read here: GitHub's creator filter is not shown to take a bot's login (round 1, note 20)
-    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100"):
-        if _ours(issue) and issue.get("title") == TITLE:
-            return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]
+    # every open issue, the author read here: GitHub's creator filter is not shown to take a bot's login (round 1, note
+    # 20); page after page, so a hundred newer issues never hide the digest's own (round 2, note 17)
+    for page in range(1, 11):
+        listed = fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100&page={page}")
+        for issue in listed:
+            if _ours(issue) and issue.get("title") == TITLE:
+                return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]
+        if len(listed) < 100:
+            break
     return fetch(f"{GITHUB}/repos/{repository}/issues", {"title": TITLE, "body": body})["html_url"]
 
 

@@ -110,7 +110,43 @@ BAD = [
         "no retention-days",
     ),
     ("a runner given as a list", GOOD.replace("runs-on: windows-latest", "runs-on: [windows-latest]", 1), "runs-on: [windows-latest]"),
+    # item-check round 2 (Mr. Hamilton's row 3)
+    (
+        "a flow list across lines",
+        GOOD.replace("on:\n  push:\n", "on: [push,\n  pull_request_target]\n", 1).replace(
+            '  workflow_dispatch:\n    inputs:\n      flag:\n        type: boolean\n  schedule:\n    - cron: "17 6 * * 1"  # a comment that names write-all and pull_request_target is no rule\n',
+            "",
+            1,
+        ),
+        "an on: the reader cannot read",
+    ),
+    (
+        "a uses value on the next line",
+        GOOD.replace("      - uses: actions/checkout@v7\n", "      - uses:\n          some-org/setup-thing@v1\n", 1),
+        "a uses: with its value on another line",
+    ),
+    (
+        "the merge upload with no retention-days",
+        GOOD.replace("uses: actions/upload-artifact@v7", "uses: actions/upload-artifact/merge@v7", 1).replace("          retention-days: 14\n", "", 1),
+        "no retention-days",
+    ),
+    ("retention-days of 0", GOOD.replace("retention-days: 14", "retention-days: 0", 1), "not 1 to 90"),
 ]
+
+
+def test_yaml_files_are_workflows_too(tmp_path):
+    """Round 2 (the reviewer's note 9): GitHub runs .yaml workflows as it runs .yml ones."""
+    for name in ("a.yml", "b.yaml", "c.txt"):
+        (tmp_path / name).write_text("x\n", encoding="utf-8")
+    assert [p.name for p in workflow_rules.workflow_files(tmp_path)] == ["a.yml", "b.yaml"]
+
+
+def test_a_step_named_for_secrets_is_no_secret():
+    """Round 2 (Mr. Hamilton's row 3): the word "secrets" outside an expression reads nothing."""
+    text = GOOD.replace("      - name: Read with the token\n", "      - name: Check that no secrets leak\n", 1)
+    assert text != GOOD and workflow_rules.problems(text, "made.yml") == []
+    bad = GOOD.replace("        run: python tools/x.py\n", "        if: secrets.DEPLOY_KEY != ''\n        run: python tools/x.py\n", 1)
+    assert any("the secret DEPLOY_KEY" in p for p in workflow_rules.problems(bad, "made.yml"))
 
 
 @pytest.mark.parametrize("what, text, said", BAD, ids=[b[0] for b in BAD])

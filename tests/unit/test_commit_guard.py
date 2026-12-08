@@ -278,6 +278,19 @@ def test_a_commit_the_guard_cannot_read_is_refused_and_a_message_error_still_run
     assert "public-repo guard refuses" in capsys.readouterr().err
 
 
+def test_round_2s_forms_of_a_commit_are_read_or_refused(tmp_path):
+    """Item-check round 2 (Mr. Hamilton's row 2): git's value-taking global options and a bracketed call are read as
+    the commit they are; an alias of commit in the repository's config is refused."""
+    repo = guarded_repo(tmp_path)
+    (repo / "notes.md").write_text(f"a line\nthe box at {PRIVATE}\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    for command in ('git --git-dir .git commit -q -m "P2: x"', '(git commit -q -m "P2: x")'):
+        assert "(private-address)" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
+    git(repo, "config", "alias.ci", "commit")
+    assert "cannot read this git commit" in (commit_guard.public_refusal('git ci -q -m "P2: x"', repo, known=[]) or "")
+    assert commit_guard.public_refusal('git log --grep commit; git -c alias.lg=log lg', repo, known=[]) is None
+
+
 def test_a_deny_file_the_guard_cannot_read_refuses_in_plain_words(tmp_path):
     repo = guarded_repo(tmp_path)
     git(repo, "add", "-A")

@@ -35,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from push_gate import hidden_git, split_commands, tokens  # noqa: E402
+from push_gate import _git_sub, _is_git, _words, hidden_git, split_commands  # noqa: E402
 from verify_report import UI_JOB_WORDS, placeholders_in  # noqa: E402
 
 VARIABLE = "a message file named by a shell variable"  # a sentinel: the file cannot be read before the shell runs
@@ -45,19 +45,11 @@ def commit_messages(command: str, cwd: Path) -> list[tuple[str, str]]:
     """``(where, text)`` for every message a ``git commit`` in the command gives: its ``-F`` file, its ``-m`` texts."""
     found = []
     for part in split_commands(command):
-        words = tokens(part)
-        while words and words[0] in ("&", "call", "exec", "command"):
-            words = words[1:]
-        if not words or Path(words[0].replace("\\", "/")).name.lower() not in ("git", "git.exe"):
+        words = _words(part)
+        if not words or not _is_git(words[0]):
             continue
-        folder, i = cwd, 1
-        while i < len(words) and words[i].startswith("-"):
-            if words[i] in ("-C", "-c") and i + 1 < len(words):
-                if words[i] == "-C":
-                    folder = (cwd / words[i + 1]).resolve()
-                i += 2
-            else:
-                i += 1
+        i, _configs = _git_sub(words)
+        folder = next(((cwd / words[k + 1]).resolve() for k in range(1, i - 1) if words[k] == "-C"), cwd)
         if i >= len(words) or words[i] != "commit":
             continue
         args = words[i + 1 :]
@@ -127,21 +119,12 @@ def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None]]
     found: list[tuple[Path, bool, str | None]] = []
     staged = False
     for part in split_commands(command):
-        words = tokens(part)
-        while words and words[0] in ("&", "call", "exec", "command"):
-            words = words[1:]
-        if not words or Path(words[0].replace("\\", "/")).name.lower() not in ("git", "git.exe"):
+        words = _words(part)
+        if not words or not _is_git(words[0]):
             continue
-        folder, author, i = cwd, None, 1
-        while i < len(words) and words[i].startswith("-"):
-            if words[i] in ("-C", "-c") and i + 1 < len(words):
-                if words[i] == "-C":
-                    folder = (cwd / words[i + 1]).resolve()
-                elif words[i + 1].lower().startswith("user.email="):
-                    author = words[i + 1].split("=", 1)[1]
-                i += 2
-            else:
-                i += 1
+        i, configs = _git_sub(words)
+        folder = next(((cwd / words[k + 1]).resolve() for k in range(1, i - 1) if words[k] == "-C"), cwd)
+        author = next((value.split("=", 1)[1] for kind, value in configs if kind == "-c" and value.lower().startswith("user.email=")), None)
         if i >= len(words):
             continue
         if words[i] in STAGING:
@@ -185,8 +168,12 @@ def public_refusal(command: str, cwd: Path, known=None) -> str | None:
     baseline; None to let it run. A commit outside a work tree is git's own refusal. An error here refuses, naming the
     error, never a value (decision 566 (b))."""
     try:
-        if any(hidden_git(part, "commit") for part in split_commands(command)):
-            return "The public-repo guard cannot read this git commit (after a prefix or a wrapper, inside a second shell's command text, or under an alias): write it as a plain git commit (decision 566 (b))."
+        def alias_of(word: str) -> str | None:  # the repository's alias named word (round 2, row 2)
+            proc = subprocess.run(["git", "config", "--get", f"alias.{word}"], cwd=cwd if cwd.is_dir() else None, capture_output=True, text=True)
+            return proc.stdout.strip() if proc.returncode == 0 else None
+
+        if any(hidden_git(part, "commit", alias_of) for part in split_commands(command)):
+            return "The public-repo guard cannot read this git commit (after a prefix or a wrapper, inside another program's command text, or through an alias): write it as a plain git commit (decision 566 (b))."
         parts = commit_parts(command, cwd)
         if not parts:
             return None

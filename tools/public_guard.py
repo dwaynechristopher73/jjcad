@@ -272,14 +272,18 @@ class GuardError(Exception):
 
 
 def deny_words(path: Path) -> list[str]:
-    """The deny file's words: UTF-8 with or without a byte-order mark, or UTF-16 with one (what PowerShell 5.1's
-    ``Set-Content``, ``Out-File`` and ``>`` write; item-check round 1, Mr. Hamilton's row 11); blank lines and lines
-    starting with # left out. Other bytes refuse with a sentence naming the file, never its lines."""
+    """The deny file's words: UTF-8 with or without a byte-order mark (``Out-File -Encoding utf8``), or UTF-16 with one
+    (PowerShell 5.1's ``>`` and ``Out-File``; item-check round 1, Mr. Hamilton's row 11); blank lines and lines starting
+    with # left out. Other bytes refuse with a sentence naming the file, never its lines: ANSI text with a letter past
+    ASCII (5.1's ``Set-Content`` by default), and UTF-16 with no byte-order mark, whose NUL bytes would hide every word
+    (round 2, note 14)."""
     data = path.read_bytes()
     try:
+        if not data.startswith(UTF16_BOMS) and b"\0" in data:
+            raise UnicodeDecodeError("utf-8", data, 0, 1, "a NUL byte")
         text = data.decode("utf-16") if data.startswith(UTF16_BOMS) else data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise GuardError(f"{DENY_FILE.as_posix()} is neither UTF-8 nor UTF-16 text: write it again as UTF-8") from None
+        raise GuardError(f"{DENY_FILE.as_posix()} is neither UTF-8 nor UTF-16 text with a byte-order mark: write it again as UTF-8") from None
     return [w for w in (line.strip() for line in text.splitlines()) if w and not w.startswith("#")]
 
 
@@ -426,6 +430,9 @@ def added_lines(diff: str) -> list[tuple[str, int, str]]:
             n, header = int(m.group(1)), False
         elif header:
             if row.startswith("+++ "):
+                if not row.startswith("+++ b/") and row.rstrip("\r") != "+++ /dev/null":
+                    # a quoted name (a double quote, tab, newline or backslash in it): refused, never dropped (round 2, note 11)
+                    raise GuardError("a diff header the guard cannot read (a file name git quotes): rename the file, then commit")
                 path = row[6:].rstrip("\t").rstrip("\r") if row.startswith("+++ b/") else ""
         elif row.startswith("+") and path:
             out.append((path, n, row[1:].rstrip("\r")))

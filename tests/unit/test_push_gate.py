@@ -47,6 +47,9 @@ class FakeRepo:
         self.pending_shas: list[str] = []  # check 7 (item M-R31): the commits no origin branch holds
         self.contents: dict[str, dict] = {}
         self.kinds: dict[str, str] = {}  # a ref's object type, "commit" unless a test names a tag
+        self.aliases: dict[str, str] = {}  # the repository's aliases (round 2)
+        self.follow = False  # push.followTags in the repository's config
+        self.known_values: list = []
 
     def rev(self, ref):
         return self.commits.get(ref)
@@ -90,14 +93,21 @@ class FakeRepo:
     def kind(self, ref):
         return self.kinds.get(ref, "commit")
 
+    def alias(self, word):
+        return self.aliases.get(word)
+
+    def follow_tags(self):
+        return self.follow
+
+    def known(self):
+        return self.known_values
+
     def pending(self, sha):
         return self.pending_shas
 
     def content(self, sha):
         return self.contents[sha]
 
-    def known(self):
-        return []
 
 
 @pytest.fixture
@@ -273,6 +283,44 @@ def test_a_push_the_gate_cannot_read_or_a_second_push_or_a_tag_is_refused(repo):
     # text that only names a push is no push
     assert push_gate.decide('Select-String -Pattern "git push" -Path notes.md', repo) is None
     assert push_gate.decide(PUSH, repo) is None
+
+
+def test_round_2s_forms_of_a_push_are_read_or_refused_and_ordinary_commands_pass(repo):
+    """Item-check round 2 (Mr. Hamilton's row 2, the reviewer's notes 5 to 7, his note 15): git's value-taking global
+    options and a bracketed or substituted call are read as the push they are; an alias of push, on the line or in
+    the repository's config, a wrapper's or a program's command text and send-pack are refused; push.followTags is a
+    tag push; prose and ordinary git commands that only name a push pass."""
+    for command in (f"git --git-dir .git push origin {SHA}:refs/heads/x", f"(git push origin {SHA}:refs/heads/x)", f"$(git push origin {SHA}:refs/heads/x)"):
+        message = push_gate.decide(command, repo)
+        assert message and "no gate record" in message, (command, message)  # read as a push: its checks ran
+    gated(repo, "quick")
+    repo.aliases = {"p": "push", "lg": "log --graph"}
+    for command in (
+        f"git --config-env=alias.q=PUSHCMD q origin {SHA}:refs/heads/x",  # q is no alias of the repository's
+        f"git p origin {SHA}:refs/heads/x",
+        f"Start-Process git -ArgumentList push,origin,{SHA}:refs/heads/x",
+        "python -c \"import subprocess; subprocess.run(['git', 'push'])\"",
+        f"timeout 60 git push origin {SHA}:refs/heads/x",
+        f"git send-pack origin {SHA}:refs/heads/x",
+    ):
+        message = push_gate.decide(command, repo)
+        assert message and "cannot read" in message, command
+    for command in (f"git -c push.followTags=true push origin {SHA}:refs/heads/phase-2-chunk-6",):
+        assert "pushes a tag" in push_gate.decide(command, repo), command
+    repo.follow = True
+    assert "pushes a tag" in push_gate.decide(PUSH, repo)
+    repo.follow = False
+    for command in ("git lg", "git -c alias.lg=log lg", "git log --grep push", "python tools/items.py note x @'\nthe gate's reading of git push forms\n'@"):
+        assert push_gate.decide(command, repo) is None, command
+
+
+def test_a_dirty_trees_refusal_withholds_a_name_holding_a_known_value(repo):
+    host = "BOX" + "-7Q2"
+    gated(repo, "quick")
+    repo.known_values = public_guard.known_values({"host": host, "addresses": []}, None)
+    repo.changed = [f"?? notes/{host.lower()}.md"]
+    message = push_gate.decide(PUSH, repo)
+    assert message and "not clean" in message and host.lower() not in message.lower(), message
 
 
 def test_an_added_line_that_starts_with_two_pluses_is_read_from_git(tmp_path):

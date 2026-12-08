@@ -105,7 +105,8 @@ def problems(text: str, name: str) -> list[str]:
         # a mapping, a flow list on the line, or a block sequence (- name rows; item-check round 1, row 4)
         items = [re.sub(r"^-\s*", "", row.strip()).strip("'\"") for row in block if _indent(row) == _block_indent(block) and row.lstrip().startswith("-")]
         named = re.findall(r"[\w-]+", value) if value else [key for key, _v, _i in _keys(block)] + items
-        if not named:
+        unclosed = bool(value) and value[0] in "[{" and value.count(value[0]) != value.count("]" if value[0] == "[" else "}")
+        if not named or unclosed:  # a flow list running across lines is not read (round 2, row 3)
             out.append("an on: the reader cannot read")
         out += [f"the trigger {t}, which no decision names" for t in named if t not in TRIGGERS]
     if "jobs" in top:
@@ -127,15 +128,30 @@ def problems(text: str, name: str) -> list[str]:
             action = found.group(1)
             if not action.startswith("actions/"):
                 out.append(f"uses: {action}, not one of GitHub's own actions")
-        for secret in re.finditer(r"\bsecrets\b(?:\.([\w-]+))?", line):
-            if secret.group(1) != "GITHUB_TOKEN":
-                out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
+        if _USES_EMPTY.search(line):
+            out.append("a uses: with its value on another line, which the reader cannot read")
+        # the secrets context is read inside expressions alone: ${{ ... }} and an if:'s bare condition (round 2, row 3)
+        exprs = re.findall(r"\$\{\{(.*?)(?:\}\}|$)", line)
+        condition = re.match(r"""\s*(?:-\s+)?["']?if["']?\s*:\s*(.+)$""", line)
+        if condition and "${{" not in condition.group(1):
+            exprs.append(condition.group(1))
+        for expr in exprs:
+            for secret in re.finditer(r"\bsecrets\b(?:\.([\w-]+))?", expr):
+                if secret.group(1) != "GITHUB_TOKEN":
+                    out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
     for i, line in enumerate(lines):
-        if "actions/upload-artifact@" in line:
+        if _UPLOAD.search(line):
             step = _step(lines, i)
-            if not any(re.search(r"\bretention-days['\"]?\s*:", row) for row in step):
+            days = [m.group(1) for row in step if (m := re.search(r"""\bretention-days['"]?\s*:\s*['"]?([^\s,'"}]*)""", row))]
+            if not days:
                 out.append(f"the upload at line {i + 1} keeps its files with no retention-days")
+            elif not all(d.isdigit() and 1 <= int(d) <= 90 for d in days):
+                out.append(f"the upload at line {i + 1} keeps its files for {days[0]} days, not 1 to 90 (0 reads as the repository's default)")
     return out
+
+
+_UPLOAD = re.compile(r"actions/upload-artifact(?:/[\w-]+)?@")  # the merge action too (round 2, row 3)
+_USES_EMPTY = re.compile(r"""["']?\buses\b["']?\s*:\s*$""")
 
 
 _RUNS_ON = re.compile(r"""["']?\bruns-on\b["']?\s*:\s*([^,}#]*)""")

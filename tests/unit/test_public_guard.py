@@ -243,9 +243,18 @@ def test_the_deny_file_is_read_with_a_byte_order_mark_or_as_utf16_and_other_byte
         deny.write_bytes(data)
         known = pg.known_values({"host": "", "addresses": []}, deny)
         assert [k.name for k in known] == ["known-word"] and known[0].pattern.search(f"the {word} sled"), data
-    deny.write_bytes(b"\x80\x81 not text")
-    with pytest.raises(pg.GuardError, match="public-deny.txt is neither UTF-8 nor UTF-16 text"):
-        pg.known_values({"host": "", "addresses": []}, deny)
+    for data in (b"\x80\x81 not text", (word + "\r\n").encode("utf-16-le")):  # round 2, note 14: UTF-16 with no mark
+        deny.write_bytes(data)
+        with pytest.raises(pg.GuardError, match="public-deny.txt is neither UTF-8 nor UTF-16 text"):
+            pg.known_values({"host": "", "addresses": []}, deny)
+
+
+def test_a_quoted_diff_header_refuses_rather_than_drops_its_lines():
+    """Round 2 (Mr. Hamilton's note 11): a name git quotes gives a header not of the form +++ b/."""
+    diff = "\n".join(['diff --git "a/we\\"ird.md" "b/we\\"ird.md"', "--- /dev/null", '+++ "b/we\\"ird.md"', "@@ -0,0 +1 @@", "+x"])
+    with pytest.raises(pg.GuardError, match="a diff header the guard cannot read"):
+        pg.added_lines(diff)
+    assert pg.added_lines("\n".join(["diff --git a/x.md b/x.md", "deleted file mode 100644", "--- a/x.md", "+++ /dev/null", "@@ -1 +0,0 @@", "-x"])) == []
 
 
 # -- known values (decision 575) ------------------------------------------------------------------------------------------
@@ -343,7 +352,7 @@ def test_the_trees_hits_are_the_baselines_and_it_holds_no_line_text():
     assert all(set(e) == {"file", "rule", "hash"} and len(e["hash"]) == 16 for e in data["hits"])
     for hit in hits:
         if hit.line:
-            line = pg.text_lines((REPO / hit.file).read_bytes())[hit.line - 1].strip()
+            line = (pg.decode((REPO / hit.file).read_bytes()) or [""] * hit.line)[hit.line - 1].strip()  # UTF-16 too (round 2, note 16)
             assert line not in text, f"the baseline holds the text of {hit.file} line {hit.line}"
 
 
