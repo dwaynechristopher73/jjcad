@@ -2185,3 +2185,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-07 15:38 gate full: passed, 5114 passed in 2307.66 s, 39.0 min (run 20261207-153812345157-41580)
 - 2026-12-07 17:32 gate quick: passed, 13 passed in 14.76 s, 0.4 min (run 20261207-173231719224-44004)
 - 2026-12-07 17:33 start M-R30: started in session PP59
+- 2026-12-07 17:34 gate quick: passed, 13 passed in 14.31 s, 0.4 min (run 20261207-173418690455-33176)
+- 2026-12-07 17:51 gate quick: passed, 273 passed in 331.9 s, 6.1 min (run 20261207-175119289431-32908)
+- 2026-12-07 18:30 gate full: passed, 5126 passed in 2317.44 s, 39.0 min (run 20261207-183048567777-35064)
+- 2026-12-07 19:06 gate quick: passed, 279 passed in 332.31 s, 6.1 min (run 20261207-190654165682-41508)
+- 2026-12-07 19:46 gate full: passed, 5132 passed in 2317.76 s, 39.0 min (run 20261207-194613879235-36092)
+- 2026-12-07 19:50 pass M-R30: 7479494, 2da4fb3, 138707b; full 5132 passed in 2317.76 s at 138707b; reviewer: item-check round 1 (wf_621e46fc-d05): the reviewer FLAG, major 1 fixed in 138707b; Mr. Hamilton FLAG, no FAIL: FLAGs 2, 3, 4 and 6 fixed in 138707b, FLAG 5 answered (S309: the replay's figure is the first open point, M-R24 under decision 565 (c)), FLAG 7 answered (S308: the survey's command and output); note 10 taken in 138707b, notes 8 and 9 with FLAGs 4 and 2, notes 11 to 13 decided in S308 (S310)
+- 2026-12-07 19:51 start M-R24: started in session PP59
+- 2026-12-07 19:52 method M53 (session PP59, 138707b): Before: tools/gate_reach.py's memoised counted every store a function makes into a module-level target as a cache, one the same function saves first and puts ba

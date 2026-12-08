@@ -5582,22 +5582,53 @@
    "chunk": "phase-2-5",
    "title": "The cache rule narrowed: a save and restore is no cache",
    "spec": "docs/specs/phase-2-5.md#m-r30",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP59"
    ],
    "started": "2026-12-07",
    "base": "cf4c82e253947e1ebb77a6c688b872991c381188",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7479494",
+    "2da4fb3",
+    "138707b"
+   ],
+   "gate": {
+    "tree": "bb169343f32217722332aaef344b8c43d95a0223",
+    "full": {
+     "count": 5132,
+     "seconds": 2317.76,
+     "head": "138707b",
+     "date": "2026-12-07T19:46:13"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_621e46fc-d05): the reviewer FLAG, major 1 fixed in 138707b; Mr. Hamilton FLAG, no FAIL: FLAGs 2, 3, 4 and 6 fixed in 138707b, FLAG 5 answered (S309: the replay's figure is the first open point, M-R24 under decision 565 (c)), FLAG 7 answered (S308: the survey's command and output); note 10 taken in 138707b, notes 8 and 9 with FLAGs 4 and 2, notes 11 to 13 decided in S308 (S310)",
+   "check": "item-check wf_621e46fc-d05",
+   "judged": {
+    "base": "cf4c82e",
+    "changed": [
+     "tools/gate_reach.py"
+    ],
+    "tree": "bb169343f322",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-07"
   },
   {
    "id": "M-R24",
    "chunk": "phase-2-5",
    "title": "The item gated, each commit a bounded tier",
    "spec": "docs/specs/phase-2-5.md#m-r24",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP59"
+   ],
+   "started": "2026-12-07",
+   "base": "138707bce5614cb6e3cf44c0992d27f89e6ec0cb",
+   "blocked_by": null
   },
   {
    "id": "M-R28",
