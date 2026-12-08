@@ -907,6 +907,19 @@ STILL_CACHES = {
     "the save bound again": SAVED.replace("        yield", "        before = None\n        yield"),
     "a statement between the store and the try": SAVED.replace("    try:", "    print(sketch)\n    try:"),
     "an inner function rebinding the save": SAVED.replace("    _KEPT.now = [", "    def forget():\n        nonlocal before\n        before = None\n\n    _KEPT.now = ["),
+    # item-check round 1 (row 1, the reviewer's major; FLAG 3): what runs ahead of the restore in the finally can skip it
+    "a return ahead of the restore in the finally": SAVED.replace("    finally:\n", "    finally:\n        if sketch is None:\n            return\n"),
+    "a call ahead of the restore in the finally": SAVED.replace("    finally:\n", "    finally:\n        print(sketch)\n"),
+    # FLAG 2 (note 9): a default the restore puts back where the attribute was unset stays past the call
+    "a default other than None": SAVED.replace('getattr(_KEPT, "now", None)', 'getattr(_KEPT, "now", ())'),
+    # FLAG 4 (note 8): a key the function rebinds makes the restore write another slot than the store
+    "the key rebound in the try": (
+        "    key = sketch\n    before = _SLOTS[key]\n    _SLOTS[key] = sketch\n    try:\n        key = None\n        yield\n    finally:\n"
+        "        _SLOTS[key] = before\n\n\n_SLOTS = {}\n"
+    ),
+    # FLAG 6: beside an excused pair, every other store is read as before
+    "a second store of the function into another target": SAVED + "    _KEPT.count = 1\n",
+    "another function storing into another target": SAVED + "\n\ndef other():\n    _KEPT.other = 1\n",
 }
 
 
@@ -933,10 +946,14 @@ def test_a_record_names_its_recorder_and_a_cut_on_another_version_says_so(projec
     _kept, notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, {**record, "recorder": 1})
     line = [n for n in notes if "recorder version" in n]
     assert len(line) == 1 and "version 1" in line[0] and f"version {gate_reach.RECORDER}" in line[0], notes
+    unnamed = {k: v for k, v in record.items() if k != "recorder"}  # a record an older recorder made (note 10)
+    _kept, notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, unnamed)
+    line = [n for n in notes if "recorder version" in n]
+    assert len(line) == 1 and "version none named" in line[0] and f"version {gate_reach.RECORDER}" in line[0], notes
     renewal = {**record, "whole": None}
     assert gate_reach.merged({**record, "recorder": 1}, renewal, "b")["recorder"] == 1
     assert gate_reach.merged({}, renewal, "b")["recorder"] == gate_reach.RECORDER
-    assert gate_reach.merged({k: v for k, v in record.items() if k != "recorder"}, renewal, "b")["recorder"] is None
+    assert gate_reach.merged(unnamed, renewal, "b")["recorder"] is None
 
 
 WORKER_IMPORT = {

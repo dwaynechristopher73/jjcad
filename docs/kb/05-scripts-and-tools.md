@@ -24,7 +24,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_judged.py` | 183 | The gate's own modules judged at the base (item M-R20, decision 554 (a); item M-R15's "a change never judges itself"). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
-| `tools/gate_reach.py` | 1522 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4). |
+| `tools/gate_reach.py` | 1537 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
 | `tools/handson/__init__.py` | 12 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 672 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |

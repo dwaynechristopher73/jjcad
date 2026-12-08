@@ -800,13 +800,27 @@ def _stored_into(node) -> str | None:
 
 def _saves(value, target: str) -> bool:
     """Whether ``value`` reads the target's value as it stands: ``<target>`` itself, or ``getattr(<root>, "<attr>",
-    <default>)`` for a target ``<root>.<attr>``."""
+    None)`` for a target ``<root>.<attr>`` (item-check round 1, FLAG 2: another default is what the restore puts back
+    where the attribute was unset, and stays past the call)."""
     if ast.unparse(value) == target:
         return True
     if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "getattr" and len(value.args) == 3 and not value.keywords):
         return False
-    attr = value.args[1]
+    attr, default = value.args[1], value.args[2]
+    if not (isinstance(default, ast.Constant) and default.value is None):
+        return False
     return isinstance(attr, ast.Constant) and isinstance(attr.value, str) and f"{ast.unparse(value.args[0])}.{attr.value}" == target
+
+
+def _fixed_place(node) -> bool:
+    """Whether a target names one place whatever runs between its store and its restore: a root name followed by
+    attributes and constant keys alone (item-check round 1, FLAG 4: a key the function rebinds, or a call, makes the
+    restore write another place than the store)."""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        if isinstance(node, ast.Subscript) and not isinstance(node.slice, ast.Constant):
+            return False
+        node = node.value
+    return isinstance(node, ast.Name)
 
 
 def _binds(function, name: str) -> int:
@@ -828,13 +842,14 @@ def _restored(tree: ast.Module) -> set[int]:
     """Item M-R30 (decision 565): the stores into a module-level target T that a function F saves first and puts back
     from that save in a ``finally``, which keep nothing past the call, as ``relocate.kept_pieces`` holds its split while
     a relocation runs. Each such store and its restore, by ``id``, when all hold: a statement of F's body binds a local L
-    from T's value (``L = T``, or ``L = getattr(<root>, "<attr>", <default>)``); a later statement of F's body is the
-    store ``T = <value>``, and the next is a ``try`` whose ``finally`` holds ``T = L`` as its own statement; F binds L
-    there alone and reads it nowhere but in that restore (so the saved value goes back as it was), and no function within
-    F declares it ``nonlocal``; F holds no ``global`` statement (``memoised``'s own rule: one makes the module a cache
-    whatever it stores); and no other function of the module stores into T. Every other store, in F or elsewhere, is
-    read as before. The ``try`` must come next: a statement between the store and it could raise or return and leave
-    T's new value past the call."""
+    from T's value (``L = T``, or ``L = getattr(<root>, "<attr>", None)``); a later statement of F's body is the store
+    ``T = <value>``, T a root name with attributes and constant keys alone, and the next is a ``try`` whose ``finally``
+    begins with ``T = L``; F binds L there alone and reads it nowhere but in that restore (so the saved value goes back
+    as it was), and no function within F declares it ``nonlocal``; F holds no ``global`` statement (``memoised``'s own
+    rule: one makes the module a cache whatever it stores); and no other function of the module stores into T. Every
+    other store, in F or elsewhere, is read as before. The ``try`` must come next, and the restore first in its
+    ``finally``: a statement between the store and either could raise or return and leave T's new value past the call
+    (item-check round 1, the reviewer's major and FLAG 3)."""
     functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
     storers: dict[str, set[int]] = {}
     for function in functions:
@@ -850,12 +865,12 @@ def _restored(tree: ast.Module) -> set[int]:
         for at, (store, after) in enumerate(zip(body, body[1:])):
             if not (isinstance(store, ast.Assign) and len(store.targets) == 1 and isinstance(store.targets[0], (ast.Attribute, ast.Subscript))):
                 continue
-            if not isinstance(after, (ast.Try, ast.TryStar)):
+            if not isinstance(after, (ast.Try, ast.TryStar)) or not _fixed_place(store.targets[0]):
                 continue
             target = ast.unparse(store.targets[0])
             if storers.get(target) != {id(function)}:  # another function stores into it too
                 continue
-            for restore in after.finalbody:
+            for restore in after.finalbody[:1]:  # the finally's first statement: nothing ahead of it can skip it
                 if not (isinstance(restore, ast.Assign) and len(restore.targets) == 1 and isinstance(restore.value, ast.Name)):
                     continue
                 if not isinstance(restore.targets[0], (ast.Attribute, ast.Subscript)) or ast.unparse(restore.targets[0]) != target:
