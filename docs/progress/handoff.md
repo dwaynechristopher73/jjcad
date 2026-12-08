@@ -1,17 +1,16 @@
-# Hand-off note: build session PP59 (Phase 2.5: method session two, M-R30 passed), 2026-12-07
+# Hand-off note: build session PP60 (Phase 2.5: method session two, M-R31 built, stopped on a Hamilton FAIL), 2026-12-08
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 565 and S1 to S312 of `docs/status/phase-2-5-decisions.md` in force; M1 to M53. `get_session` read `claude-opus-5-5` at xhigh at the start (route B). No summary of the context. Runs 1275 to 1277 green at attempt 1. The first closing gate, paused 7 hours, failed 2 tests: a test's clock fault fixed in `a536afd`, a run disturbed at the PC (S312).
-- M-R30 passed: a store saved first and put back from the save as the first statement of a `finally` right after it, into a target of fixed places, is no cache; the reach record names its recorder (2) (S308, M53). item-check one round (S310): the major and FLAGs 2, 3, 4 and 6 fixed in `138707b`, no FAIL, no blocker. M-R24 started at base `138707b`, no commit (S311).
+- Branch `phase-2-5`; decisions 1 to 575 and S1 to S316 of `docs/status/phase-2-5-decisions.md` in force; M1 to M53. `get_session` read `claude-opus-5-5` at xhigh at the start (route B). No summary of the context. Runs 1280 to 1285 green at attempt 1.
+- M-R31 built in `e9d534f`, `f7954fe`, `d56cf8b`, `13431a2` and `34fcf4d`, not passed: item-check round 3 (held at the base, M-R15) found round 2's narrowing of the hidden-git reader reopened forms round 1 refused (Hamilton FAIL row 1, reviewer blocker row 2), and majors on a bracketed push's closing bracket, aliases and folded secrets (S316). The guard is live and refuses every plain commit and push form a session uses.
 ## Items left
-- M-R24 (in progress, no commit), M-R28, M-R25 to M-R27 (decisions 559 to 562, 565), McKinley's K1 to K7, E15 (F), the route F item for E14e's and E14c's returns, E16 and the close-out (decision 552).
+- M-R31 (in progress, at `34fcf4d`), M-R33, M-R24, M-R28, M-R25 to M-R27 (decisions 559 to 562, 565, 566, 574), McKinley's K1 to K7, E15 (F), the route F item for E14e's and E14c's returns, E16 and the close-out (decision 552).
 ## Open points for Dwayne
-- For the planner chat (S309; FLAG 5): M-R30's replay: 0 files dropped without proof, but 25.1 min a commit by the cut before and after; M-R29's rule (b) holds `relocate.py`'s functions, marked by `tests/unit/sketch/cases/_make_chunk5_move_cases.py:88`'s Rotate at import; with (b) off, 22.9; option: a helper that does no work at its import.
-- Next: M-R24 continued from its base under decision 565 (c), then M-R28, M-R25 to M-R27; decision 560 (a) and (d) bind every item until M-R28 and M-R27 pass.
-- For the planner chat and Dwayne (S307): the repository is public since 2026-12-07; keep costs down (hosted runs, artifacts, item-check's tokens); a licence; the authors' address.
+- For Mr. Hamilton and the planner chat (S316, invariant 11): M-R31's round 3 FAIL; proposal: git's own hooks (`core.hooksPath`) run the guard on every commit and push.
+- For Dwayne and the planner chat (S314): a home network address reused as a made test value in `e9d534f` (public; replaced in `13431a2`; already in decision 448's old text); no rewrite (invariant 6).
+- For the planner chat (S313 to S316): `workflow_rules.py` on M-R28's list; 100.64/10; BOM-less UTF-16; the baseline after a decision; `gh` writes; the host-name and phone rules' false positives.
 - For Dwayne: the worktree record at `b1910ec` (S204); candidates pending (decision 536 (b)).
-- For the planner chat (S308, S312): M52's residual risks (out-of-order exits, `setattr`, `vars`); a pin of `RECORDER`; a pause's end does not wait for the PC to be left alone.
 ## Minors decided
-- M-R30: every note of item-check round 1 taken or decided in S308 and S310.
+- M-R31: every note of rounds 1 to 3 taken or decided in S313 to S316.
 ## Method changes
-- M53 (M-R30: the cache rule narrowed, the recorder's version in the record).
+- None (decision 572's ui-job words built into `tests.yml`, the commit guard, `items.py pass`, the item routine's step 6 and CLAUDE.md's Runs line).
