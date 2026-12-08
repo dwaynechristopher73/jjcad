@@ -546,7 +546,11 @@ def test_a_prompt_whose_header_names_no_route_or_two_stops_the_task(built, tmp_p
 
 
 def mark_out(made: Made, name: str, hours: float) -> None:
-    write(made.repo / ".gate" / f"{name}-out", json.dumps({"model": name, "reset": (NOW + timedelta(hours=hours)).isoformat()}))
+    """A mark whose reset is ``hours`` from the moment it is written: the checks that read it take the clock's time, so a
+    mark dated from the module's ``NOW`` (its collection) went under a day away when a full gate held its tests for
+    hours between the collection and this test (session PP59's closing gate, held 7 hours; S312)."""
+    reset = datetime.now(timezone.utc) + timedelta(hours=hours)
+    write(made.repo / ".gate" / f"{name}-out", json.dumps({"model": name, "reset": reset.isoformat()}))
 
 
 def test_a_model_out_of_usage_passes_its_route_to_the_other_model_or_makes_it_wait(built, tmp_path):
