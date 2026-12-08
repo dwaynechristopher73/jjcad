@@ -2209,3 +2209,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-08 11:09 gate full: passed, 5279 passed in 2329.64 s, 39.2 min (run 20261208-110931510643-43028)
 - 2026-12-08 14:40 gate quick: passed, 13 passed in 14.48 s, 0.4 min (run 20261208-144000210921-32184)
 - 2026-12-08 14:41 start M-R31: continued in session PP61
+- 2026-12-08 14:41 gate quick: passed, 13 passed in 14.34 s, 0.4 min (run 20261208-144149605573-39808)
+- 2026-12-08 15:13 gate quick: passed, 479 passed in 320.94 s, 5.9 min (run 20261208-151338708390-27892)
+- 2026-12-08 15:54 gate full: passed, 5308 passed in 2369.07 s, 39.8 min (run 20261208-155407126029-43104)
+- 2026-12-08 16:28 gate quick: passed, 359 passed in 166.68 s, 3.3 min (run 20261208-162844581034-21160)
+- 2026-12-08 17:08 gate full: passed, 5329 passed in 2371.63 s, 39.9 min (run 20261208-170852135153-23860)
+- 2026-12-08 17:09 pass M-R31: e9d534f, f7954fe, d56cf8b, 13431a2, 34fcf4d, 5a0b563, 89a5a72; full 5329 passed in 2371.63 s at 89a5a72; reviewer: item-check rounds 1 to 4, the last held at the base (run wf_2b1d94d4-3d3): round 4's reviewer 0 blocker and 1 major (a line continued after the command's name read as two parts), fixed in 89a5a72; Mr. Hamilton no FAIL in round 4, his round 3 FAIL answered at its root by the amendment (row 25; resolved as fixed in 5a0b563), FLAGs 3, 4, 6, 7 and 8 fixed in 89a5a72, FLAG 5 (no route to change a shim) for the planner chat; every note taken or answered in S318

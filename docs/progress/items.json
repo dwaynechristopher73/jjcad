@@ -5621,7 +5621,7 @@
    "chunk": "phase-2-5",
    "title": "The public-repo guard",
    "spec": "docs/specs/phase-2-5.md#m-r31",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP60",
@@ -5629,7 +5629,40 @@
    ],
    "started": "2026-12-08",
    "base": "4c202db8a62c3b24ec987a219f910113e2bf0bf6",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "e9d534f",
+    "f7954fe",
+    "d56cf8b",
+    "13431a2",
+    "34fcf4d",
+    "5a0b563",
+    "89a5a72"
+   ],
+   "gate": {
+    "tree": "70faf90a72d746f21e5e75e271755a4f6c85e6ce",
+    "full": {
+     "count": 5329,
+     "seconds": 2371.63,
+     "head": "89a5a72",
+     "date": "2026-12-08T17:08:52"
+    }
+   },
+   "reviewer": "item-check rounds 1 to 4, the last held at the base (run wf_2b1d94d4-3d3): round 4's reviewer 0 blocker and 1 major (a line continued after the command's name read as two parts), fixed in 89a5a72; Mr. Hamilton no FAIL in round 4, his round 3 FAIL answered at its root by the amendment (row 25; resolved as fixed in 5a0b563), FLAGs 3, 4, 6, 7 and 8 fixed in 89a5a72, FLAG 5 (no route to change a shim) for the planner chat; every note taken or answered in S318",
+   "check": "item-check wf_2b1d94d4-3d3",
+   "judged": {
+    "base": "4c202db",
+    "changed": [
+     ".claude/skills/item-done/SKILL.md",
+     "tools/hooks/commit_guard.py",
+     "tools/hooks/push_gate.py",
+     "tools/items.py",
+     "tools/verify_report.py"
+    ],
+    "tree": "70faf90a72d7",
+    "pass_by": "a2ea8e486cb02965cdd136237c65595510a6e0ee"
+   },
+   "passed": "2026-12-08"
   },
   {
    "id": "M-R33",
