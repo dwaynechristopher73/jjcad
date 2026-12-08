@@ -350,7 +350,7 @@ def render(rows: list[dict], advised: dict | str, projects: list[dict], lesson: 
         lic_texts, py_texts = [as_data(t) for t in row["licence"]], [as_data(t) for t in row["python"]]
         lic = "; ".join(lic_texts) if row["licence"][0] == row["licence"][1] else f"**{lic_texts[0]}; {lic_texts[1]}**"
         py = "; ".join(py_texts) if row["python"][0] == row["python"][1] else f"**{py_texts[0]}; {py_texts[1]}**"
-        named = ", ".join(found[:3]) + (f" and {len(found) - 3} more" if len(found) > 3 else "")
+        named = ", ".join(as_data(f) for f in found[:3]) + (f" and {len(found) - 3} more" if len(found) > 3 else "")  # OSV's ids are upstream text too
         advised_cell = f"**{len(found)}: {named}** ([OSV](https://osv.dev/list?ecosystem=PyPI&q={row['name']}))" if found else "none"
         out.append(f"| {row['name']} | {row['pinned']} | {_cell(latest)} | {row['wheel']} | {_cell(lic)} | {_cell(py)} | {advised_cell} |")
     if isinstance(advised, str):
@@ -421,7 +421,8 @@ def post(body: str, repository: str, fetch: Callable, number: int | None = None)
             known = None
         if known and _ours(known):
             return fetch(f"{GITHUB}/repos/{repository}/issues/{number}", {"body": body}, "PATCH")["html_url"]
-    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&creator={urllib.parse.quote(BOT)}&per_page=100"):
+    # every open issue, the author read here: GitHub's creator filter is not shown to take a bot's login (round 1, note 20)
+    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100"):
         if _ours(issue) and issue.get("title") == TITLE:
             return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]
     return fetch(f"{GITHUB}/repos/{repository}/issues", {"title": TITLE, "body": body})["html_url"]

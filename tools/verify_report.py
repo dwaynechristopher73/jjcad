@@ -85,7 +85,7 @@ _SHARD_PART = re.compile(r"shard (\d+) (\d+) in ([\d.]+) ?s")
 _SKIPPED_WITH_UI = re.compile(r"^ui(?: \(\d+\))?$|^ui-gate$")  # what decision 153's skip takes with it: the ui job and its gate
 _CRASH = re.compile(r"fatal exception|access violation", re.IGNORECASE)
 _KNOWN = re.compile(r"access violation|fatal exception|Redraw fault|known issue", re.IGNORECASE)
-_RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decision 153: the subjects whose run keeps its ui job
+_RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d|item pass \S", re.IGNORECASE)  # decisions 153 and 572: the subjects whose run keeps its ui job
 # The words .github/workflows/tests.yml reads anywhere in a commit message to run the ui job (decision 153); the commit
 # guard keeps them in the subject (M2).
 UI_JOB_WORDS = re.compile(r"hand-off|fix (?:for )?run |item pass ", re.IGNORECASE)  # decisions 153 and 572
@@ -552,7 +552,7 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
                 title = info.get("displayTitle") or ""
                 ran = [j.get("name") for j in info.get("jobs") or [] if j.get("conclusion") != "skipped" and _SKIPPED_WITH_UI.match(str(j.get("name")))]
                 allowed = "ui" in skipped and all(_SKIPPED_WITH_UI.match(str(name)) for name in skipped) and not ran and info.get("event") == "push" and not _RUNS_UI.search(title)
-                why = "decision 153: a push that is not a hand-off or a red run's fix" if allowed else f"decision 153 keeps the ui job on this run ({info.get('event')}: {title})"
+                why = "decision 153: a push that is not a hand-off, a red run's fix or an item's pass (decision 572)" if allowed else f"decision 153 keeps the ui job on this run ({info.get('event')}: {title})"
                 rows.append(Row(f"run {number} ({run_id}): {', '.join(map(str, skipped))} skipped", allowed, why))
             claims = list(_SPLIT_COUNT.finditer(segment))
             shard_claims = list(_SHARD_COUNT.finditer(segment))

@@ -35,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from push_gate import split_commands, tokens  # noqa: E402
+from push_gate import hidden_git, split_commands, tokens  # noqa: E402
 from verify_report import UI_JOB_WORDS, placeholders_in  # noqa: E402
 
 VARIABLE = "a message file named by a shell variable"  # a sentinel: the file cannot be read before the shell runs
@@ -185,6 +185,8 @@ def public_refusal(command: str, cwd: Path, known=None) -> str | None:
     baseline; None to let it run. A commit outside a work tree is git's own refusal. An error here refuses, naming the
     error, never a value (decision 566 (b))."""
     try:
+        if any(hidden_git(part, "commit") for part in split_commands(command)):
+            return "The public-repo guard cannot read this git commit (after a prefix or a wrapper, inside a second shell's command text, or under an alias): write it as a plain git commit (decision 566 (b))."
         parts = commit_parts(command, cwd)
         if not parts:
             return None
@@ -202,7 +204,8 @@ def public_refusal(command: str, cwd: Path, known=None) -> str | None:
             if why:
                 return f"The public-repo guard refuses this commit: {why}."
     except Exception as exc:  # noqa: BLE001 - a commit the guard cannot check is refused (decision 566 (b))
-        return f"The public-repo guard could not check this commit ({type(exc).__name__}); decision 566 (b) refuses a commit it cannot check: fix the cause, then commit."
+        what = str(exc) if type(exc).__name__ == "GuardError" else type(exc).__name__  # the guard's own errors hold no value
+        return f"The public-repo guard could not check this commit ({what}); decision 566 (b) refuses a commit it cannot check: fix the cause, then commit."
     return None
 
 
@@ -353,11 +356,14 @@ def main() -> int:
         payload = json.loads(sys.stdin.read() or "{}")
         command = (payload.get("tool_input") or {}).get("command") or ""
         cwd = Path(payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-        message = decide(command, cwd)
-    except Exception as exc:  # the guard never blocks ordinary work on its own fault
-        print(f"commit_guard: could not read the commit message ({exc}); the command goes ahead.", file=sys.stderr)
+    except Exception:  # no command to read: nothing to check
         return 0
-    message = message or public_refusal(command, cwd)  # item M-R31: its own errors refuse a commit, never other work
+    try:
+        message = decide(command, cwd)
+    except Exception as exc:  # the message checks never block ordinary work on their own fault
+        print(f"commit_guard: could not read the commit message ({exc}); its checks are skipped, the public-repo guard still runs.", file=sys.stderr)
+        message = None
+    message = message or public_refusal(command, cwd)  # item M-R31: its own errors refuse a commit, never other work (round 1, note 18)
     if message:
         print(f"commit_guard: {message}", file=sys.stderr)
         return 2

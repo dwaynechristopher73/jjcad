@@ -101,7 +101,12 @@ def problems(text: str, name: str) -> list[str]:
         out.append("no on:")
     else:
         value, i = trigger
-        named = re.findall(r"[\w-]+", value) if value else [key for key, _v, _i in _keys(_children(lines, i))]
+        block = _children(lines, i)
+        # a mapping, a flow list on the line, or a block sequence (- name rows; item-check round 1, row 4)
+        items = [re.sub(r"^-\s*", "", row.strip()).strip("'\"") for row in block if _indent(row) == _block_indent(block) and row.lstrip().startswith("-")]
+        named = re.findall(r"[\w-]+", value) if value else [key for key, _v, _i in _keys(block)] + items
+        if not named:
+            out.append("an on: the reader cannot read")
         out += [f"the trigger {t}, which no decision names" for t in named if t not in TRIGGERS]
     if "jobs" in top:
         jobs = _children(lines, top["jobs"][1])
@@ -111,26 +116,40 @@ def problems(text: str, name: str) -> list[str]:
                 if key == "permissions":
                     out += _permissions(value, _children(body, k), f"the job {job}", allowed)
     for line in lines:
-        stripped = line.strip().removeprefix("- ")
-        if "self-hosted" in stripped:
+        if "self-hosted" in line:
             out.append("a self-hosted runner")
-        if stripped.startswith("runs-on:"):
-            runner = stripped.split(":", 1)[1].strip().strip("'\"")
+        # each key read wherever it stands: after a dash and any spaces, quoted, or inside a flow mapping (round 1, row 8)
+        for found in _RUNS_ON.finditer(line):
+            runner = found.group(1).strip().strip("'\"")
             if runner not in RUNNERS:
                 out.append(f"runs-on: {runner}, not windows-latest or ubuntu-latest")
-        if stripped.startswith("uses:"):
-            action = stripped.split(":", 1)[1].strip().strip("'\"")
+        for found in _USES.finditer(line):
+            action = found.group(1)
             if not action.startswith("actions/"):
                 out.append(f"uses: {action}, not one of GitHub's own actions")
-        for secret in re.findall(r"secrets\.([\w-]+)", stripped):
-            if secret != "GITHUB_TOKEN":
-                out.append(f"the secret {secret}, not GITHUB_TOKEN")
+        for secret in re.finditer(r"\bsecrets\b(?:\.([\w-]+))?", line):
+            if secret.group(1) != "GITHUB_TOKEN":
+                out.append(f"the secret {secret.group(1) or 'read by index or whole'}, not GITHUB_TOKEN")
     for i, line in enumerate(lines):
-        if re.match(r"\s*(?:- )?uses:\s*['\"]?actions/upload-artifact@", line):
+        if "actions/upload-artifact@" in line:
             step = _step(lines, i)
-            if not any(row.strip().startswith("retention-days:") for row in step):
+            if not any(re.search(r"\bretention-days['\"]?\s*:", row) for row in step):
                 out.append(f"the upload at line {i + 1} keeps its files with no retention-days")
     return out
+
+
+_RUNS_ON = re.compile(r"""["']?\bruns-on\b["']?\s*:\s*([^,}#]*)""")
+_USES = re.compile(r"""["']?\buses\b["']?\s*:\s*["']?([^\s,"'}\]]+)""")
+
+
+def _block_indent(block: list[str]) -> int:
+    rows = [row for row in block if row.strip()]
+    return min((_indent(row) for row in rows), default=0)
+
+
+def workflow_files(folder: Path = WORKFLOWS) -> list[Path]:
+    """Every workflow file GitHub runs: ``*.yml`` and ``*.yaml`` (round 1, row 8)."""
+    return sorted(p for p in folder.iterdir() if p.suffix in (".yml", ".yaml"))
 
 
 def _step(lines: list[str], at: int) -> list[str]:
@@ -149,7 +168,7 @@ def _step(lines: list[str], at: int) -> list[str]:
 
 def main() -> int:
     found = 0
-    for path in sorted(WORKFLOWS.glob("*.yml")):
+    for path in workflow_files():
         for problem in problems(path.read_text(encoding="utf-8"), path.name):
             print(f"{path.name}: {problem}")
             found += 1

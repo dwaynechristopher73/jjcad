@@ -46,6 +46,7 @@ class FakeRepo:
         self.gh_down = False
         self.pending_shas: list[str] = []  # check 7 (item M-R31): the commits no origin branch holds
         self.contents: dict[str, dict] = {}
+        self.kinds: dict[str, str] = {}  # a ref's object type, "commit" unless a test names a tag
 
     def rev(self, ref):
         return self.commits.get(ref)
@@ -85,6 +86,9 @@ class FakeRepo:
     def runs_on(self, sha):
         self._gh()
         return self.sha_runs
+
+    def kind(self, ref):
+        return self.kinds.get(ref, "commit")
 
     def pending(self, sha):
         return self.pending_shas
@@ -178,7 +182,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import public_guard  # noqa: E402
 
 TOKEN = "gh" + "p_" + "Q7" * 18  # built from parts: this file holds no literal a rule matches
-OTHER = "someone" + "@" + "gmail.com"
+OTHER = "someone" + "@" + "mail.invalid"
 
 
 def made(message="P2: a change", added=(), names=(), author=public_guard.NOREPLY, committer=public_guard.NOREPLY, before=None, after=None):
@@ -247,6 +251,41 @@ def test_main_goes_out_over_old_address_history_and_a_new_commit_is_read_from_gi
     assert real.pending(sha) == [sha]
     why = push_gate.content_refusal(real, sha)
     assert why and "c.md, line 2" in why and "(token)" in why and TOKEN not in why, why
+
+
+def test_a_push_the_gate_cannot_read_or_a_second_push_or_a_tag_is_refused(repo):
+    """Item-check round 1 (Mr. Hamilton's rows 7 and 14): check 7 reads every push a command holds or refuses it."""
+    gated(repo, "quick")
+    for command in (
+        f"X=1 git push origin {SHA}:refs/heads/phase-2-chunk-6",
+        f"env git push origin {SHA}:refs/heads/phase-2-chunk-6",
+        f'bash -c "git push origin {SHA}:refs/heads/phase-2-chunk-6"',
+        f"powershell -Command 'git -C . push origin {SHA}:refs/heads/x'",
+        f"git -c alias.p=push p origin {SHA}:refs/heads/phase-2-chunk-6",
+    ):
+        message = push_gate.decide(command, repo)
+        assert message and "cannot read" in message, command
+    assert "more than one git push" in push_gate.decide(f"{PUSH}; git push origin {SHA}:refs/heads/scratch", repo)
+    for command in (f"{PUSH} --follow-tags", "git push origin refs/tags/v1:refs/tags/v1"):
+        assert "pushes a tag" in (push_gate.decide(command, repo) or ""), command
+    repo.kinds["v1"] = "tag"
+    assert "pushes a tag" in push_gate.decide("git push origin v1", repo)
+    # text that only names a push is no push
+    assert push_gate.decide('Select-String -Pattern "git push" -Path notes.md', repo) is None
+    assert push_gate.decide(PUSH, repo) is None
+
+
+def test_an_added_line_that_starts_with_two_pluses_is_read_from_git(tmp_path):
+    """Item-check round 1 (Mr. Hamilton's row 1): the line after an added "++ note" is read, and refused."""
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", str(work))
+    (work / "c.md").write_text("x\n++ note\nthe key " + TOKEN + "\n", encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "-c", "user.name=D", "-c", f"user.email={public_guard.NOREPLY}", "commit", "-q", "-m", "P2: c")
+    real = push_gate.GitRepo(work)
+    sha = _git(work, "rev-parse", "HEAD")
+    why = push_gate.content_refusal(real, sha)
+    assert why and "c.md, line 3" in why and "(token)" in why, why
 
 
 def test_the_runs_the_gate_reads_are_the_tests_workflows_alone(monkeypatch):

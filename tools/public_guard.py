@@ -27,6 +27,7 @@ inputs are built from parts at run time and the word rules are written so their 
 from __future__ import annotations
 
 import argparse
+import codecs
 import fnmatch
 import hashlib
 import ipaddress
@@ -94,13 +95,16 @@ def _not_allowed_mac(match: re.Match) -> bool:
 
 _HEX2 = "[0-9A-Fa-f]{2}"
 LINE_RULES: tuple[Rule, ...] = (
-    Rule("private-key", "a private key's header", re.compile(r"-{5}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-{5}")),
+    # item-check round 1, Mr. Hamilton's row 13: an OpenPGP key's "BLOCK"; the token shapes at their length or longer
+    # (a longer token is still a token), and PyPI's upload token
+    Rule("private-key", "a private key's header", re.compile(r"-{5}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-{5}")),
     Rule(
         "token",
         "an access token's shape",
         re.compile(
-            r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}"
-            r"|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20}|hf_[A-Za-z0-9]{34})(?![A-Za-z0-9_])"
+            r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}"
+            r"|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{34,}"
+            r"|pypi-[A-Za-z0-9_-]{50,})(?![A-Za-z0-9_])"
         ),
     ),
     Rule(
@@ -141,7 +145,7 @@ LINE_RULES: tuple[Rule, ...] = (
         "a phone number",
         re.compile(
             r"(?<![\w.+/-])(?:\+1[-. ]?)?\(\d{3}\)[ ]?\d{3}[-. ]\d{4}(?![\w-]|\.\d)"
-            r"|(?<![\w.+/-])(?:\+1[-. ])?\d{3}([-.])\d{3}\1\d{4}(?![\w-]|\.\d)"
+            r"|(?<![\w.+/-])(?:\+1[-. ])?\d{3}([-. ])\d{3}\1\d{4}(?![\w-]|\.\d)"
             r"|(?<![\w+])\+\d{1,3}(?:[-. ]?\d{2,4}){3,5}(?![\w-]|\.\d)"
         ),
     ),
@@ -151,7 +155,23 @@ LINE_RULES: tuple[Rule, ...] = (
 # (neither of the last two forms matches docs/progress/handoff.md or docs/HANDOFF.md).
 RECORD_PREFIXES = ("docs/research/team/", "docs/research/team-out/")
 RECORD_NAMES = ("review-handoff*", "planner-file-*", "planner-decisions*", "hamilton-log-*", "*-handoff.md", "research-handoff*", "secure-boot-*")
-CREDENTIAL_NAMES = ("*.env", "*.pem", "*.key", "*.pfx", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "settings.local.json")
+CREDENTIAL_NAMES = (
+    "*.env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.pfx",
+    "*.ppk",
+    "id_rsa*",
+    "id_dsa*",
+    "id_ecdsa*",
+    "id_ed25519*",
+    "settings.local.json",
+    ".git-credentials",
+    ".netrc",
+    ".pypirc",
+    "credentials.json",
+)  # the SPEC's list, and from item-check round 1 (Mr. Hamilton's row 13) .env.*, PuTTY's .ppk and the usual credential stores
 PATH_WORDS = {"record-file": "a team record's file name", "credential-file": "a credential file's name"}
 
 
@@ -242,17 +262,31 @@ def known_values(record: dict | None = None, deny: Path | None = None) -> list[K
             continue
         out.append(Known("known-address", "one of this machine's addresses", re.compile(rf"(?<![\d.]){re.escape(str(address))}(?!\d|\.\d)")))
     if deny is not None and deny.is_file():
-        for line in deny.read_text(encoding="utf-8").splitlines():
-            word = line.strip()
-            if word and not word.startswith("#"):
-                out.append(Known("known-word", "a word of .gate/public-deny.txt", re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")))
+        for word in deny_words(deny):
+            out.append(Known("known-word", "a word of .gate/public-deny.txt", re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")))
     return out
+
+
+class GuardError(Exception):
+    """An error whose words hold no value, so the hooks print them as they are (decision 566 (b))."""
+
+
+def deny_words(path: Path) -> list[str]:
+    """The deny file's words: UTF-8 with or without a byte-order mark, or UTF-16 with one (what PowerShell 5.1's
+    ``Set-Content``, ``Out-File`` and ``>`` write; item-check round 1, Mr. Hamilton's row 11); blank lines and lines
+    starting with # left out. Other bytes refuse with a sentence naming the file, never its lines."""
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-16") if data.startswith(UTF16_BOMS) else data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise GuardError(f"{DENY_FILE.as_posix()} is neither UTF-8 nor UTF-16 text: write it again as UTF-8") from None
+    return [w for w in (line.strip() for line in text.splitlines()) if w and not w.startswith("#")]
 
 
 def deny_count(repo: Path = REPO) -> int:
     """The deny file's line count (the report gives this, never the lines)."""
     path = repo / DENY_FILE
-    return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and not line.strip().startswith("#")) if path.is_file() else 0
+    return len(deny_words(path)) if path.is_file() else 0
 
 
 # -- reading text --------------------------------------------------------------------------------------------------------
@@ -261,6 +295,9 @@ def deny_count(repo: Path = REPO) -> int:
 def _git(repo: Path, *args: str, binary: bool = False):
     proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, capture_output=True, check=True)
     return proc.stdout if binary else proc.stdout.decode("utf-8", errors="replace")
+
+
+UTF16_BOMS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 
 
 def is_text(data: bytes) -> bool:
@@ -272,13 +309,35 @@ def text_lines(data: bytes) -> list[str]:
     return [line.rstrip("\r") for line in data.decode("utf-8", errors="replace").split("\n")]
 
 
+def decode(data: bytes) -> list[str] | None:
+    """A file's lines: UTF-16 when it starts with a UTF-16 byte-order mark, else UTF-8 text as ``git grep -I`` reads
+    it; None for a binary file."""
+    if data.startswith(UTF16_BOMS):
+        return [line.rstrip("\r") for line in data.decode("utf-16", errors="replace").split("\n")]
+    return text_lines(data) if is_text(data) else None
+
+
+def name_rules(name: str, known: Iterable[Known] = ()) -> list[str]:
+    """The rules a file's name breaks: the record and credential names, and every line rule and known value (a name
+    is part of what a commit publishes; item-check round 1, the reviewer's row 5 and Mr. Hamilton's row 10)."""
+    return path_rules(name) + line_rules(name, known)
+
+
+def shown_name(file: str, known: Iterable[Known] = ()) -> str:
+    """A file as a refusal or the scan names it: withheld, with its folder where the folder holds no match, when its
+    name holds a line rule's match or a known value."""
+    if file == "the commit message" or not line_rules(file, known):
+        return file
+    folder = file.rsplit("/", 1)[0] if "/" in file else ""
+    return f"a file in {folder} whose name is withheld" if folder and not line_rules(folder, known) else "a file whose name is withheld"
+
+
 def scan_text(path: str, data: bytes, known: Iterable[Known] = ()) -> list[Hit]:
     """Every hit of one file: its name's, then its lines' (a binary file's name alone)."""
     known = list(known)
-    hits = [Hit(path, 0, rule, digest(path)) for rule in path_rules(path)]
-    if is_text(data):
-        for n, line in enumerate(text_lines(data), 1):
-            hits += [Hit(path, n, rule, digest(line)) for rule in line_rules(line, known)]
+    hits = [Hit(path, 0, rule, digest(path)) for rule in name_rules(path, known)]
+    for n, line in enumerate(decode(data) or [], 1):
+        hits += [Hit(path, n, rule, digest(line)) for rule in line_rules(line, known)]
     return hits
 
 
@@ -354,19 +413,54 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def added_lines(diff: str) -> list[tuple[str, int, str]]:
-    """``(file, line, text)`` for every line a ``-U0`` unified diff adds (renames read for what changed in them)."""
+    """``(file, line, text)`` for every line a ``-U0`` unified diff adds (renames read for what changed in them). A
+    ``---`` or ``+++`` row is a file's header only between its ``diff --git`` row and its first ``@@``: inside a hunk
+    every row is read by its first character, so an added line that starts "++ " is an added line (item-check round
+    1, Mr. Hamilton's row 1)."""
     out: list[tuple[str, int, str]] = []
-    path, n = "", 0
+    path, n, header = "", 0, False
     for row in diff.split("\n"):
-        if row.startswith("+++ "):
-            path = row[6:].rstrip("\t").rstrip("\r") if row.startswith("+++ b/") else ""
-        elif row.startswith("--- ") or row.startswith("diff --git") or row.startswith("\\"):
-            continue
+        if row.startswith("diff --git "):
+            path, header = "", True
         elif (m := _HUNK.match(row)) is not None:
-            n = int(m.group(1))
+            n, header = int(m.group(1)), False
+        elif header:
+            if row.startswith("+++ "):
+                path = row[6:].rstrip("\t").rstrip("\r") if row.startswith("+++ b/") else ""
         elif row.startswith("+") and path:
             out.append((path, n, row[1:].rstrip("\r")))
             n += 1
+    return out
+
+
+def changed_names(name_status: str) -> list[str]:
+    """Every name a commit adds, changes, copies or renames to (all but deletions), from ``--name-status -z``."""
+    parts = name_status.split("\0")
+    names, i = [], 0
+    while i < len(parts):
+        status = parts[i]
+        if not status:
+            i += 1
+            continue
+        if status[0] in "RC":
+            names.append(parts[i + 2])
+            i += 3
+        else:
+            if status[0] != "D":
+                names.append(parts[i + 1])
+            i += 2
+    return names
+
+
+def wide_lines(names: Iterable[str], read: Callable[[str], bytes | None]) -> list[tuple[str, int, str]]:
+    """The lines of each changed file written as UTF-16 (a byte-order mark first: what PowerShell 5.1's ``>`` and
+    ``Out-File`` write), which git's diff shows as binary and so adds none of: every line counts as added (item-check
+    round 1, Mr. Hamilton's row 9)."""
+    out: list[tuple[str, int, str]] = []
+    for name in names:
+        data = read(name)
+        if data and data.startswith(UTF16_BOMS):
+            out += [(name, n, line) for n, line in enumerate(decode(data) or [], 1)]
     return out
 
 
@@ -395,7 +489,7 @@ def content_hits(message: str, added: Iterable[tuple[str, int, str]], names: Ite
     known = list(known)
     hits = [Hit("the commit message", n, rule, digest(line)) for n, line in enumerate(message.split("\n"), 1) for rule in line_rules(line, known)]
     hits += [Hit(path, n, rule, digest(text)) for path, n, text in added for rule in line_rules(text, known)]
-    hits += [Hit(name, 0, rule, digest(name)) for name in names for rule in path_rules(name)]
+    hits += [Hit(name, 0, rule, digest(name)) for name in names for rule in name_rules(name, known)]
     new, _stale = compare(hits, entries)
     return [h for h in new if h.file == "the commit message"] + [h for h in new if h.file != "the commit message"]
 
@@ -403,7 +497,7 @@ def content_hits(message: str, added: Iterable[tuple[str, int, str]], names: Ite
 def describe(hits: list[Hit], known: Iterable[Known] = (), limit: int = 5) -> str:
     """Plain words naming each hit's file, line and rule, never its text."""
     known = list(known)
-    shown = [f"{h.file}{', its name' if h.line == 0 else f', line {h.line}'}: {words_for(h.rule, known)} ({h.rule})" for h in hits[:limit]]
+    shown = [f"{shown_name(h.file, known)}{', its name' if h.line == 0 else f', line {h.line}'}: {words_for(h.rule, known)} ({h.rule})" for h in hits[:limit]]
     more = f"; and {len(hits) - limit} more" if len(hits) > limit else ""
     return "; ".join(shown) + more
 
@@ -435,7 +529,8 @@ def refusal(message: str, added, names, emails: Iterable[tuple[str, str]], befor
 # -- what git holds: a commit about to be made, a commit about to be pushed ------------------------------------------------
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-_DIFF = ("-M", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/")
+_DIFF = ("-M", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/")
+_NAMES = ("-M", "--no-textconv", "--name-status", "-z")
 
 
 def _blob(repo: Path, spec: str) -> str | None:
@@ -443,6 +538,13 @@ def _blob(repo: Path, spec: str) -> str | None:
     if subprocess.run(["git", "cat-file", "-e", spec], cwd=repo, capture_output=True).returncode:
         return None
     return _git(repo, "show", spec)
+
+
+def _blob_bytes(repo: Path, spec: str) -> bytes | None:
+    """A blob's bytes at ``<rev>:<path>`` or ``:<path>``, None when it is not there."""
+    if subprocess.run(["git", "cat-file", "-e", spec], cwd=repo, capture_output=True).returncode:
+        return None
+    return _git(repo, "cat-file", "blob", spec, binary=True)
 
 
 def author_email(repo: Path) -> str:
@@ -462,13 +564,20 @@ def staged_content(repo: Path, superset: bool = False) -> tuple[list[tuple[str, 
     base = "HEAD" if has_head else EMPTY_TREE
     where = [] if superset else ["--cached"]
     added = added_lines(_git(repo, "diff", *where, base, *_DIFF))
-    names = new_names(_git(repo, "diff", *where, base, "-M", "--name-status", "-z"))
+    status = _git(repo, "diff", *where, base, *_NAMES)
+    names = new_names(status)
+
+    def read(name: str) -> bytes | None:
+        if superset:
+            return (repo / name).read_bytes() if (repo / name).is_file() else None
+        return _blob_bytes(repo, ":" + name)
+
+    added += wide_lines(changed_names(status), read)
     if superset:
         for path in [p for p in _git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0") if p]:
             data = (repo / path).read_bytes() if (repo / path).is_file() else b""
             names.append(path)
-            if is_text(data):
-                added += [(path, n, line) for n, line in enumerate(text_lines(data), 1)]
+            added += [(path, n, line) for n, line in enumerate(decode(data) or [], 1)]
         file = repo / BASELINE
         after = file.read_text(encoding="utf-8") if file.is_file() else None
     else:
@@ -483,12 +592,14 @@ def commit_content(repo: Path, sha: str) -> dict:
     parents = _git(repo, "rev-list", "--parents", "-n", "1", sha).split()[1:]
     base = parents[0] if parents else EMPTY_TREE
     author, committer = _git(repo, "log", "-1", "--format=%ae%n%ce", sha).split("\n")[:2]
+    status = _git(repo, "diff", base, sha, *_NAMES)
+    added = added_lines(_git(repo, "diff", base, sha, *_DIFF)) + wide_lines(changed_names(status), lambda name: _blob_bytes(repo, f"{sha}:{name}"))
     return {
         "message": _git(repo, "log", "-1", "--format=%B", sha),
         "author": author,
         "committer": committer,
-        "added": added_lines(_git(repo, "diff", base, sha, *_DIFF)),
-        "names": new_names(_git(repo, "diff", base, sha, "-M", "--name-status", "-z")),
+        "added": added,
+        "names": new_names(status),
         "before": _blob(repo, f"{base}:{BASELINE.as_posix()}") if parents else None,
         "after": _blob(repo, f"{sha}:{BASELINE.as_posix()}"),
     }
@@ -514,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     hits = scan_tree(REPO, known)
     new, stale = compare(hits, load_baseline(REPO))
     for hit in new:
-        print(f"{hit.file}:{hit.line}: {words_for(hit.rule, known)} ({hit.rule})")
+        print(f"{shown_name(hit.file, known)}:{hit.line}: {words_for(hit.rule, known)} ({hit.rule})")
     print(
         f"public_guard: {len(hits)} hit(s) in {len(tree_files(REPO))} file(s), {len(new)} not in the baseline, {sum(stale.values())} stale entr(ies)"
         + (f"; known values: {len(known)} rule(s), the deny file {deny_count(REPO)} line(s)" if known else "")

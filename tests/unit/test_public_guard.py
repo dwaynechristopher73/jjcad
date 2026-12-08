@@ -44,12 +44,12 @@ MADE = [
     ("token", "h" + "f_" + "d" * 34),
     ("password", "pass" + "word=hunter2"),
     ("password", "PASS" + "PHRASE = 'x1y2z3'"),
-    ("private-address", "the router at " + "10" + ".0.0.105 answered"),
+    ("private-address", "a made address " + "10" + ".20.30.40 answered"),
     ("private-address", "172.20" + ".0.5"),
     ("private-address", "ping " + "192" + ".168.1.1."),
     ("private-address", "169" + ".254.10.20"),
-    ("mac-address", "ether " + "a4:5e:60:" + "c1:22:9f"),
-    ("mac-address", "A4-5E-60-" + "C1-22-9F"),
+    ("mac-address", "ether " + "02:4a:6b:" + "7c:8d:9e"),
+    ("mac-address", "02-4A-6B-" + "7C-8D-9E"),
     ("host-name", "the PC " + "DESKTOP" + "-AB12CD3"),
     ("host-name", "desktop" + "-ab12cd3.local"),
     ("shell-prompt", "user" + AT + "box:~$ ls"),
@@ -58,12 +58,18 @@ MADE = [
     ("ssh-file", "sudo " + "uf" + "w allow 22/tcp"),
     ("ssh-file", "C:\\Users\\someone\\" + ".ssh\\id_key.pub"),
     ("ssh-file", "~/" + ".ssh/config"),
-    ("email", "write to someone" + AT + "gmail.com"),
-    ("email", "<First.Last" + AT + "mail.co.uk>"),
+    ("email", "write to someone" + AT + "mail.invalid"),
+    ("email", "<First.Last" + AT + "post.mail.invalid>"),
     ("phone", "call " + "555" + "-123-4567"),
     ("phone", "(555) 123" + "-4567"),
     ("phone", "+1 555 123" + " 4567"),
     ("phone", "+44 20" + " 7946 0958"),
+    # item-check round 1 (Mr. Hamilton's row 13, the reviewer's note 17): the widened shapes
+    ("private-key", "-----BEGIN " + "PGP PRIVATE" + " KEY BLOCK-----"),
+    ("token", "pypi-" + "AgEIcHlwaS5vcmc" + "x" * 50),
+    ("token", "gl" + "pat-" + "c" * 26),
+    ("token", "gh" + "o_" + "Z9" * 20),
+    ("phone", "call 555 123" + " 4567"),
 ]
 
 
@@ -116,6 +122,12 @@ MADE_NAMES = [
     ("credential-file", "keys/id_" + "ed25519.pub"),
     ("credential-file", "id_" + "rsa"),
     ("credential-file", ".claude/settings" + ".local.json"),
+    ("credential-file", ".env" + ".local"),
+    ("credential-file", "keys/server" + ".ppk"),
+    ("credential-file", ".git-" + "credentials"),
+    ("credential-file", ".ne" + "trc"),
+    ("credential-file", ".py" + "pirc"),
+    ("credential-file", "config/credentials" + ".json"),
 ]
 
 
@@ -165,6 +177,75 @@ def test_added_lines_and_new_names_are_read_from_a_diff():
     assert pg.new_names(status) == ["server.pem", "docs/new.md"]
     hits = pg.content_hits("P2.5: x", pg.added_lines(diff), pg.new_names(status), Counter())
     assert [(h.file, h.line, h.rule) for h in hits] == [("docs/a.md", 5, "private-address"), ("server.pem", 0, "credential-file")]
+
+
+def test_an_added_line_that_starts_with_two_pluses_is_an_added_line():
+    """Item-check round 1 (Mr. Hamilton's row 1, the reviewer's row 3): an added "++ note" shows in the diff as a row
+    starting "+++ ", which the first reader took for a file's header, dropping every later added line of that file."""
+    token = "gh" + "p_" + "Q7" * 18
+    diff = "\n".join(
+        [
+            "diff --git a/c.md b/c.md",
+            "new file mode 100644",
+            "index 0000000..1111111",
+            "--- /dev/null",
+            "+++ b/c.md",
+            "@@ -0,0 +1,3 @@",
+            "+x",
+            "+++ note",
+            "+the key " + token,
+            "diff --git a/d.md b/d.md",
+            "--- a/d.md",
+            "+++ b/d.md",
+            "@@ -1 +1 @@",
+            "--- an old line that starts with two dashes",
+            "+y",
+        ]
+    )
+    assert pg.added_lines(diff) == [("c.md", 1, "x"), ("c.md", 2, "++ note"), ("c.md", 3, "the key " + token), ("d.md", 1, "y")]
+
+
+def test_a_utf16_file_is_read_as_text_by_the_scan_and_by_both_readers(tmp_path):
+    """Item-check round 1 (Mr. Hamilton's row 9): PowerShell 5.1's > writes UTF-16 with a byte-order mark, which git
+    reads as binary, so its lines were never read."""
+    repo = _repo(tmp_path)
+    (repo / "a.md").write_text("one\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "P2.5: a"], cwd=repo, check=True)
+    (repo / "out.txt").write_bytes(("ipconfig\r\nIPv4 Address: " + "192" + ".168.7.9\r\n").encode("utf-16"))
+    want = ("out.txt", 2, "private-address")
+    assert want in [(h.file, h.line, h.rule) for h in pg.scan_tree(repo)]
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    added, _names, _before, _after = pg.staged_content(repo)
+    assert [(f, n) for f, n, text in added if pg.line_rules(text)] == [("out.txt", 2)], added
+    subprocess.run(["git", "commit", "-q", "-m", "P2.5: out"], cwd=repo, check=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+    assert [(f, n) for f, n, text in pg.commit_content(repo, sha)["added"] if pg.line_rules(text)] == [("out.txt", 2)]
+
+
+def test_a_file_name_is_read_by_the_line_rules_and_known_values_and_withheld_from_the_refusal():
+    """Item-check round 1 (the reviewer's row 5, Mr. Hamilton's row 10): a name is published as its file is."""
+    host = "BOX" + "-7Q2"
+    known = pg.known_values({"host": host, "addresses": []}, None)
+    named = "logs/" + "DESKTOP" + "-AB12CD3" + ".txt"
+    hits = pg.content_hits("P2.5: x", [], [named, f"notes/{host.lower()}.md", "docs/plain.md"], Counter(), known)
+    assert [(h.line, h.rule) for h in hits] == [(0, "host-name"), (0, "known-host")]
+    shown = pg.describe(hits + [pg.Hit(named, 3, "email", "0" * 16)], known)
+    assert shown.count("a file in logs whose name is withheld") == 2 and "a file in notes whose name is withheld" in shown, shown
+    assert "AB12CD3" not in shown.upper() and host.lower() not in shown.lower(), shown
+
+
+def test_the_deny_file_is_read_with_a_byte_order_mark_or_as_utf16_and_other_bytes_refuse_plainly(tmp_path):
+    """Item-check round 1 (Mr. Hamilton's row 11): PowerShell writes a byte-order mark, which hid the first word."""
+    word = "Rose" + "bud"
+    deny = tmp_path / "public-deny.txt"
+    for data in (("﻿" + word + "\n").encode("utf-8"), (word + "\r\n").encode("utf-16")):
+        deny.write_bytes(data)
+        known = pg.known_values({"host": "", "addresses": []}, deny)
+        assert [k.name for k in known] == ["known-word"] and known[0].pattern.search(f"the {word} sled"), data
+    deny.write_bytes(b"\x80\x81 not text")
+    with pytest.raises(pg.GuardError, match="public-deny.txt is neither UTF-8 nor UTF-16 text"):
+        pg.known_values({"host": "", "addresses": []}, deny)
 
 
 # -- known values (decision 575) ------------------------------------------------------------------------------------------
@@ -226,14 +307,14 @@ def _repo(tmp_path: Path) -> Path:
 
 def test_the_baseline_holds_hits_refuses_a_new_one_and_drops_a_gone_line(tmp_path):
     repo = _repo(tmp_path)
-    held = "the old router " + "10" + ".0.0.1"
+    held = "a made old address " + "10" + ".99.88.77"
     (repo / "notes.md").write_text(f"one\n{held}\nthree\n", encoding="utf-8")
     hits = pg.scan_tree(repo)
     (repo / pg.BASELINE).parent.mkdir(parents=True)
     (repo / pg.BASELINE).write_text(pg.baseline_text(Counter((h.file, h.rule, h.digest) for h in hits)), encoding="utf-8")
     assert held not in (repo / pg.BASELINE).read_text(encoding="utf-8"), "the baseline holds a line's text"
     assert pg.compare(pg.scan_tree(repo), pg.load_baseline(repo)) == ([], Counter())
-    (repo / "notes.md").write_text(f"one\n{held}\nthree\nmail someone" + AT + "gmail.com\n", encoding="utf-8")
+    (repo / "notes.md").write_text(f"one\n{held}\nthree\nmail someone" + AT + "mail.invalid\n", encoding="utf-8")
     new, stale = pg.compare(pg.scan_tree(repo), pg.load_baseline(repo))
     assert [(h.file, h.line, h.rule) for h in new] == [("notes.md", 4, "email")] and not stale
     (repo / "notes.md").write_text("one\nthree\n", encoding="utf-8")

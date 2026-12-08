@@ -196,7 +196,7 @@ def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_
 # -- item M-R31 (decisions 566 and 575): the public-repo guard before a commit ---------------------------------------------
 
 AT = "@"
-OTHER = "someone" + AT + "gmail.com"  # built from parts: this file holds no literal a rule matches
+OTHER = "someone" + AT + "mail.invalid"  # built from parts: this file holds no literal a rule matches
 PRIVATE = "192" + ".168.4.2"
 
 
@@ -255,6 +255,36 @@ def test_a_staged_diff_that_grows_the_baseline_is_refused_and_an_unreadable_one_
     git(repo, "add", "-A")
     why = commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[])
     assert why and "could not check this commit (JSONDecodeError)" in why, why
+
+
+def test_a_commit_the_guard_cannot_read_is_refused_and_a_message_error_still_runs_the_guard(tmp_path, monkeypatch, capsys):
+    """Item-check round 1 (Mr. Hamilton's row 7, the reviewer's note 18): a hidden commit is refused, and an error in
+    the message checks no longer skips the public-repo guard."""
+    import io
+
+    repo = guarded_repo(tmp_path)
+    for command in ('X=1 git commit -q -m "P2: x"', 'bash -c "git commit -q -m x"', 'git -c alias.ci=commit ci -q -m "P2: x"'):
+        assert "cannot read this git commit" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
+    (repo / "notes.md").write_text(f"a line\nthe box at {PRIVATE}\n", encoding="utf-8")
+    git(repo, "add", "-A")
+
+    def broken(command, cwd):
+        raise OSError("the message file could not be read")
+
+    monkeypatch.setattr(commit_guard, "decide", broken)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"command": 'git commit -q -m "P2: notes"'}, "cwd": str(repo)})))
+    monkeypatch.setattr(sys, "argv", ["commit_guard.py"])
+    assert commit_guard.main() == 2
+    assert "public-repo guard refuses" in capsys.readouterr().err
+
+
+def test_a_deny_file_the_guard_cannot_read_refuses_in_plain_words(tmp_path):
+    repo = guarded_repo(tmp_path)
+    git(repo, "add", "-A")
+    (repo / ".gate").mkdir()
+    (repo / ".gate" / "public-deny.txt").write_bytes(b"\x80\x81 not text")
+    why = commit_guard.public_refusal('git commit -q -m "P2: notes"', repo)
+    assert why and ".gate/public-deny.txt is neither UTF-8 nor UTF-16 text" in why, why
 
 
 def test_the_hook_refuses_a_staged_secret_through_its_entry_point(tmp_path):

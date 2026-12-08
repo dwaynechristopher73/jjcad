@@ -46,7 +46,10 @@ jobs:
 
 
 def test_every_workflow_holds_rule_9():
-    files = sorted((REPO / ".github" / "workflows").glob("*.yml"))
+    files = workflow_rules.workflow_files()
+    assert [p.name for p in files] == sorted(p.name for p in (REPO / ".github" / "workflows").iterdir() if p.suffix in (".yml", ".yaml")), (
+        "a workflow file left unread"
+    )
     assert files, "no workflow read"
     found = {path.name: workflow_rules.problems(path.read_text(encoding="utf-8"), path.name) for path in files}
     assert not any(found.values()), found
@@ -79,6 +82,34 @@ BAD = [
     ),
     ("another secret", GOOD.replace("secrets.GITHUB_TOKEN", "secrets.DEPLOY_KEY", 1), "the secret DEPLOY_KEY"),
     ("an upload with no retention-days", GOOD.replace("          retention-days: 14\n", "", 1), "no retention-days"),
+    # item-check round 1 (the reviewer's row 4, Mr. Hamilton's row 8): forms the first reader did not read
+    (
+        "a block-sequence trigger list",
+        GOOD.replace("on:\n  push:\n", "on:\n  - push\n  - pull_request_target\n", 1).replace(
+            '  workflow_dispatch:\n    inputs:\n      flag:\n        type: boolean\n  schedule:\n    - cron: "17 6 * * 1"  # a comment that names write-all and pull_request_target is no rule\n',
+            "",
+            1,
+        ),
+        "the trigger pull_request_target",
+    ),
+    (
+        "a third-party action after a spaced dash",
+        GOOD.replace("      - uses: actions/checkout@v7\n", "      -   uses: some-org/setup-thing@v1\n", 1),
+        "uses: some-org/setup-thing@v1",
+    ),
+    ("a quoted uses key", GOOD.replace("      - uses: actions/checkout@v7\n", '      - "uses": some-org/setup-thing@v1\n', 1), "uses: some-org/setup-thing@v1"),
+    ("a secret read by index", GOOD.replace("secrets.GITHUB_TOKEN", "secrets['DEPLOY_KEY']", 1), "the secret read by index or whole, not GITHUB_TOKEN"),
+    ("every secret as JSON", GOOD.replace("${{ secrets.GITHUB_TOKEN }}", "${{ toJSON(secrets) }}", 1), "the secret read by index or whole, not GITHUB_TOKEN"),
+    (
+        "a flow-style upload with no retention-days",
+        GOOD.replace(
+            "      - name: Upload\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: out\n          path: out/\n          retention-days: 14\n",
+            "      - {name: Upload, uses: actions/upload-artifact@v7, with: {name: out, path: out/}}\n",
+            1,
+        ),
+        "no retention-days",
+    ),
+    ("a runner given as a list", GOOD.replace("runs-on: windows-latest", "runs-on: [windows-latest]", 1), "runs-on: [windows-latest]"),
 ]
 
 

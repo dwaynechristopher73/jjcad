@@ -353,7 +353,8 @@ def test_a_skipped_ui_job_passes_on_a_feature_push_and_fails_on_a_hand_off():
     rows = verify_report.verify(report, runner=feature, branch="phase-2-chunk-6")
     assert not failed(rows), verify_report.table(rows)
     assert any(r.claim.endswith("ui skipped") for r in rows), verify_report.table(rows)
-    for title in ("P2: chunk 6 harness session C6 hand-off: B10 and B11", "P2: fix run 431: the gate's count"):
+    # decision 572 (item M-R31, item-check round 1's row 15): an item's pass commit keeps its ui job too
+    for title in ("P2: chunk 6 harness session C6 hand-off: B10 and B11", "P2: fix run 431: the gate's count", "P2.5: M-R31: the rows; item pass M-R31"):
         kept = Recorded({RUN_KEY: json.dumps(RUN | {"jobs": skipped, "displayTitle": title}), ("gh", "run", "view", "40862017565", "--log"): headless_only})
         rows = verify_report.verify(report, runner=kept)
         assert [r.claim for r in failed(rows)] == ["run 363 (40862017565): ui skipped"], verify_report.table(rows)

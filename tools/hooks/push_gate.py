@@ -102,6 +102,48 @@ def tokens(part: str) -> list[str]:
     return out
 
 
+def _is_git(word: str) -> bool:
+    return Path(word.replace("\\", "/")).name.lower() in ("git", "git.exe")
+
+
+# programs that run a command line given to them as text (item-check round 1, Mr. Hamilton's row 7)
+_SHELLS = frozenset({"bash", "sh", "zsh", "pwsh", "powershell", "cmd", "wsl", "iex", "invoke-expression"})
+
+
+def hidden_git(part: str, sub: str) -> bool:
+    """Whether one command part runs ``git <sub>`` in a form the hooks do not read as one: git after a prefix or a
+    wrapper word (``X=1 git push``, ``env``, ``time``, ``nohup``), inside a second shell's command text (``bash -c``,
+    ``powershell -Command``, ``cmd /c``), or under an alias given on the line (``git -c alias.p=push p``). The hooks
+    refuse such a part rather than let it through unread (item-check round 1, Mr. Hamilton's row 7)."""
+    words = tokens(part)
+    while words and words[0] in ("&", "call", "exec", "command"):
+        words = words[1:]
+    if not words:
+        return False
+    if _is_git(words[0]):
+        i = 1
+        while i < len(words) and words[i].startswith("-"):
+            if words[i] == "-c" and i + 1 < len(words) and words[i + 1].lower().startswith("alias."):
+                return True
+            i += 2 if words[i] in ("-C", "-c") else 1
+        return False
+    if any(_is_git(word) and sub in words[k + 1 :] for k, word in enumerate(words[1:], 1)):
+        return True
+    shell = Path(words[0].replace("\\", "/")).name.lower().removesuffix(".exe")
+    inner = re.compile(rf"(?:^|[\s;&|(])(?:\S*[\\/])?git(?:\.exe)?['\"]?\s(?:.*\s)?{sub}\b")
+    return shell in _SHELLS and any(inner.search(word) for word in words[1:])
+
+
+def find_pushes(command: str) -> list[Push]:
+    """Every ``git ... push`` the command holds, in order."""
+    found = []
+    for part in split_commands(command):
+        push = find_push(part)
+        if push is not None:
+            found.append(push)
+    return found
+
+
 def find_push(command: str) -> Push | None:
     """The first ``git ... push`` in the command, or None."""
     for part in split_commands(command):
@@ -203,6 +245,11 @@ class GitRepo:
     def runs_on(self, sha: str) -> list[dict]:
         return self.gh("run", "list", "--commit", sha, "--workflow", TESTS, "--limit", "5", "--json", "number,databaseId,status,conclusion,headBranch")
 
+    def kind(self, ref: str) -> str:
+        """The object type a ref names (``commit``, ``tag``...), "" when it names none."""
+        proc = subprocess.run(["git", "cat-file", "-t", ref], cwd=self.root, capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
     def pending(self, sha: str) -> list[str]:
         """The commits the push sends that no origin branch holds, oldest first."""
         return self.git("rev-list", "--reverse", sha, "--not", "--remotes=origin").split()
@@ -231,7 +278,8 @@ def content_refusal(repo, sha: str) -> str | None:
             if why:
                 return f"{commit[:7]} is refused by the public-repo guard: {why}; amend it before the push (decision 566)."
     except Exception as exc:  # noqa: BLE001 - a push the guard cannot read waits (decision 566 (b))
-        return f"The public-repo guard could not read the pushed commits ({type(exc).__name__}): the push waits until it can (decision 566 (b))."
+        what = str(exc) if type(exc).__name__ == "GuardError" else type(exc).__name__  # the guard's own errors hold no value
+        return f"The public-repo guard could not read the pushed commits ({what}): the push waits until it can (decision 566 (b))."
     return None
 
 
@@ -260,9 +308,14 @@ class Blocked(Exception):
 
 def decide(command: str, repo, warn=lambda text: None) -> str | None:
     """The sentence that blocks this command, or None to let it run. ``repo`` is a ``GitRepo`` or a test's stand-in."""
-    push = find_push(command)
-    if push is None:
+    if any(hidden_git(part, "push") for part in split_commands(command)):
+        return "This command runs git push in a form the push gate cannot read (after a prefix or a wrapper, inside a second shell's command text, or under an alias): write it as a plain git push of one sha (decision 566 (b))."
+    pushes = find_pushes(command)
+    if not pushes:
         return None
+    if len(pushes) > 1:
+        return "This command holds more than one git push: push one commit at a time, each in its own command, so each is read and gets its own run (decisions 100 and 566)."
+    push = pushes[0]
     if "-n" in push.flags or "--dry-run" in push.flags:
         return None
     try:
@@ -276,10 +329,15 @@ def _check_push(push: Push, repo, warn) -> str | None:
         raise Blocked("A force push (or --all, --mirror, --tags) rewrites or widens what the remote holds: ask Dwayne, who pushes it by hand if it is meant.")
     if any(f in _DELETE for f in push.flags) or any(p.startswith(":") for p in push.positionals[1:]):
         raise Blocked("This deletes a branch on the remote: ask Dwayne, who does it by hand if it is meant.")
-    named = {side.removeprefix("refs/heads/") for spec in push.positionals[1:] for side in spec.partition(":")[::2]}
+    sides = [side for spec in push.positionals[1:] for side in spec.partition(":")[::2] if side]
+    named = {side.removeprefix("refs/heads/") for side in sides}
     records = "This pushes a records branch, which stays in the private records repository and never goes to jjcad (decision 566, rule 1)."
     if named & set(RECORD_REFS):
         raise Blocked(records)
+    # a tag's object carries its own message and tagger, which check 7 does not read (item-check round 1, row 14)
+    tagged = "--follow-tags" in push.flags or any(side.startswith("refs/tags/") for side in sides)
+    if tagged or any(repo.kind(spec.partition(":")[0]) == "tag" for spec in push.positionals[1:] if spec.partition(":")[0]):
+        raise Blocked("This pushes a tag, whose message and tagger the gate does not read: ask Dwayne, who pushes it by hand if it is meant.")
     sha, branch = target(push, repo)
     if branch in RECORD_REFS:
         raise Blocked(records)
@@ -333,13 +391,14 @@ def main() -> int:
         payload = json.loads(sys.stdin.read() or "{}")
         command = (payload.get("tool_input") or {}).get("command") or ""
         push = find_push(command)
+        hidden = any(hidden_git(part, "push") for part in split_commands(command))
     except Exception:
         return 0
-    if push is None:
+    if push is None and not hidden:
         return 0
     try:
         start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
-        if push.repo:
+        if push is not None and push.repo:
             start = (Path(payload.get("cwd") or start) / push.repo).resolve()
         root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=start, capture_output=True, text=True, check=True).stdout.strip())
         message = decide(command, GitRepo(root), warn=lambda text: print(text, file=sys.stderr))
