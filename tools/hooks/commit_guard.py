@@ -15,6 +15,12 @@ Item M-R10 (decision 331): before a command that commits it notes HEAD; ``--afte
 commit made since and reports, never blocks, one that changes or removes an existing test's assertion while it changes
 code under ``jjcad/`` with no "Test changed:" line giving the reason (``test_changes``); ``--range <base>`` reads every
 commit since ``base`` the same way, the item routine's step 3, so a commit no hook read is read all the same.
+
+Item M-R31 (decisions 566 and 575): before a commit, ``public_refusal`` runs ``tools/public_guard.py`` on the message,
+the staged diff's added lines and new names (every change and untracked file when the command stages files itself),
+the author's address and the baseline, and blocks a commit that adds a hit the baseline does not hold, is authored by
+another address than the noreply one, or grows the baseline. Unlike the message checks, its own error refuses the
+commit, naming the error, never a value.
 """
 
 from __future__ import annotations
@@ -96,6 +102,106 @@ def decide(command: str, cwd: Path) -> str | None:
         words = sorted({"hand-off" if m.group(0).lower().startswith("hand") else "fix run" for m in UI_JOB_WORDS.finditer(body)})
         if words and not UI_JOB_WORDS.search(subject):
             return f"The commit message ({where}) names {', '.join(repr(w) for w in words)} in its body, which runs the hosted ui job (decision 153 reads the whole message): a closing commit or a run's fix says so in its subject, any other message rewords it."
+    return None
+
+
+# -- item M-R31 (decisions 566 and 575): the public-repo guard on the commit about to be made ----------------------------
+
+# git commands that change the index or the tree before a commit in the same command, so the hook (which runs before
+# the command) reads every change rather than the index alone
+STAGING = frozenset({"add", "rm", "mv", "apply", "checkout", "restore", "reset", "stash", "cherry-pick", "revert", "merge", "pull", "am", "switch", "update-index", "read-tree", "rebase"})
+# git commit's options that take the next word as their value
+COMMIT_VALUES = frozenset({"-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c", "--reedit-message", "--author", "--date", "-t", "--template", "--fixup", "--squash", "--cleanup", "--trailer"})
+
+
+def _address(text: str) -> str:
+    found = re.search(r"<([^>]*)>", text)
+    return found.group(1) if found else text.strip()
+
+
+def commit_parts(command: str, cwd: Path) -> list[tuple[Path, bool, str | None]]:
+    """``(folder, stages, author)`` for every ``git commit`` in the command: its folder (``-C``), whether the command
+    stages files for it (a staging git command before it, ``-a``, ``-i``, ``-o`` or a pathspec), and the author's
+    address the command line itself gives (``-c user.email=``, ``--author``), else None."""
+    found: list[tuple[Path, bool, str | None]] = []
+    staged = False
+    for part in split_commands(command):
+        words = tokens(part)
+        while words and words[0] in ("&", "call", "exec", "command"):
+            words = words[1:]
+        if not words or Path(words[0].replace("\\", "/")).name.lower() not in ("git", "git.exe"):
+            continue
+        folder, author, i = cwd, None, 1
+        while i < len(words) and words[i].startswith("-"):
+            if words[i] in ("-C", "-c") and i + 1 < len(words):
+                if words[i] == "-C":
+                    folder = (cwd / words[i + 1]).resolve()
+                elif words[i + 1].lower().startswith("user.email="):
+                    author = words[i + 1].split("=", 1)[1]
+                i += 2
+            else:
+                i += 1
+        if i >= len(words):
+            continue
+        if words[i] in STAGING:
+            staged = True
+            continue
+        if words[i] != "commit":
+            continue
+        args, stages, j = words[i + 1 :], staged, 0
+        while j < len(args):
+            word = args[j]
+            if word in COMMIT_VALUES:
+                if word == "--author" and j + 1 < len(args):
+                    author = _address(args[j + 1])
+                j += 2
+                continue
+            if word.startswith("--author="):
+                author = _address(word.split("=", 1)[1])
+            elif word in ("-a", "--all", "-i", "--include", "-o", "--only") or word.startswith("--pathspec-from-file"):
+                stages = True
+            elif not word.startswith("-"):
+                stages = True  # a pathspec
+            elif not word.startswith("--"):
+                for k, letter in enumerate(word[1:]):  # a cluster of short options (-am): the first that takes a value ends it
+                    stages = stages or letter in "aio"
+                    if letter in "mFCct":
+                        j += 1 if k == len(word) - 2 else 0
+                        break
+            j += 1
+        found.append((folder, stages, author))
+    return found
+
+
+def _top(folder: Path) -> Path | None:
+    proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return Path(proc.stdout.strip()) if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def public_refusal(command: str, cwd: Path, known=None) -> str | None:
+    """The public-repo guard (item M-R31): the sentence that refuses a commit whose message, added lines or new names
+    hold what never goes into a public jjcad commit, whose author is not the noreply address, or whose diff grows the
+    baseline; None to let it run. A commit outside a work tree is git's own refusal. An error here refuses, naming the
+    error, never a value (decision 566 (b))."""
+    try:
+        parts = commit_parts(command, cwd)
+        if not parts:
+            return None
+        import public_guard as pg  # here, not at the top: a fault in it refuses commits, never every command
+
+        messages = [text for _where, text in commit_messages(command, cwd) if text is not VARIABLE]
+        for folder, stages, author in parts:
+            top = _top(folder) if folder.is_dir() else None
+            if top is None:
+                continue
+            values = pg.known_values(deny=top / pg.DENY_FILE) if known is None else known
+            added, names, before, after = pg.staged_content(top, stages)
+            email = author if author is not None else pg.author_email(top)
+            why = pg.refusal("\n\n".join(messages), added, names, [("author", email)], before, after, values)
+            if why:
+                return f"The public-repo guard refuses this commit: {why}."
+    except Exception as exc:  # noqa: BLE001 - a commit the guard cannot check is refused (decision 566 (b))
+        return f"The public-repo guard could not check this commit ({type(exc).__name__}); decision 566 (b) refuses a commit it cannot check: fix the cause, then commit."
     return None
 
 
@@ -250,6 +356,7 @@ def main() -> int:
     except Exception as exc:  # the guard never blocks ordinary work on its own fault
         print(f"commit_guard: could not read the commit message ({exc}); the command goes ahead.", file=sys.stderr)
         return 0
+    message = message or public_refusal(command, cwd)  # item M-R31: its own errors refuse a commit, never other work
     if message:
         print(f"commit_guard: {message}", file=sys.stderr)
         return 2

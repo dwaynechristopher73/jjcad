@@ -13,7 +13,12 @@ passes:
 4. the red-run stop (decision 100): when the branch's latest completed run is red, its fix (a commit whose message
    names "run N") is already on the remote branch or is this commit; ``gh`` unreachable: a warning, and the push goes;
 5. a push to ``main`` waits for green: the commit's own run completed and successful (``gh`` unreachable: blocked);
-6. no force push, no remote delete, no ``--all``, ``--mirror`` or ``--tags``: "ask Dwayne".
+6. no force push, no remote delete, no ``--all``, ``--mirror`` or ``--tags``: "ask Dwayne";
+7. the public-repo guard (item M-R31, decisions 566 and 575): no push of a ref named ``docs/team-records`` or
+   ``docs/leather-kb``; each commit of ``git rev-list <sha> --not --remotes=origin`` read by ``tools/public_guard.py``
+   (its message, added lines with rename detection, new names, author and committer addresses, the baseline before
+   and after), and a hit the baseline does not hold, another address than the noreply one or a grown baseline refused
+   (a fast-forward of ``main`` holds no such commit, check 3 having put every one on origin).
 
 It fails closed only for a push: an error after a push is found exits 2 naming the error; an error before that
 exits 0, so the hook never blocks ordinary work.
@@ -198,6 +203,40 @@ class GitRepo:
     def runs_on(self, sha: str) -> list[dict]:
         return self.gh("run", "list", "--commit", sha, "--workflow", TESTS, "--limit", "5", "--json", "number,databaseId,status,conclusion,headBranch")
 
+    def pending(self, sha: str) -> list[str]:
+        """The commits the push sends that no origin branch holds, oldest first."""
+        return self.git("rev-list", "--reverse", sha, "--not", "--remotes=origin").split()
+
+    def content(self, sha: str) -> dict:
+        import public_guard
+
+        return public_guard.commit_content(self.root, sha)
+
+    def known(self) -> list:
+        import public_guard
+
+        return public_guard.known_values(deny=self.root / public_guard.DENY_FILE)
+
+
+def content_refusal(repo, sha: str) -> str | None:
+    """Check 7: the first pushed commit the public-repo guard refuses, and why; an error refuses, naming the error alone."""
+    try:
+        import public_guard
+
+        known = repo.known()
+        for commit in repo.pending(sha):
+            info = repo.content(commit)
+            emails = [("author", info["author"]), ("committer", info["committer"])]
+            why = public_guard.refusal(info["message"], info["added"], info["names"], emails, info["before"], info["after"], known)
+            if why:
+                return f"{commit[:7]} is refused by the public-repo guard: {why}; amend it before the push (decision 566)."
+    except Exception as exc:  # noqa: BLE001 - a push the guard cannot read waits (decision 566 (b))
+        return f"The public-repo guard could not read the pushed commits ({type(exc).__name__}): the push waits until it can (decision 566 (b))."
+    return None
+
+
+RECORD_REFS = ("docs/team-records", "docs/leather-kb")  # rule (1): the records stay in the private records repository
+
 
 def target(push: Push, repo) -> tuple[str, str]:
     """The pushed commit's sha and the remote branch it goes to."""
@@ -237,7 +276,13 @@ def _check_push(push: Push, repo, warn) -> str | None:
         raise Blocked("A force push (or --all, --mirror, --tags) rewrites or widens what the remote holds: ask Dwayne, who pushes it by hand if it is meant.")
     if any(f in _DELETE for f in push.flags) or any(p.startswith(":") for p in push.positionals[1:]):
         raise Blocked("This deletes a branch on the remote: ask Dwayne, who does it by hand if it is meant.")
+    named = {side.removeprefix("refs/heads/") for spec in push.positionals[1:] for side in spec.partition(":")[::2]}
+    records = "This pushes a records branch, which stays in the private records repository and never goes to jjcad (decision 566, rule 1)."
+    if named & set(RECORD_REFS):
+        raise Blocked(records)
     sha, branch = target(push, repo)
+    if branch in RECORD_REFS:
+        raise Blocked(records)
     dirty = repo.dirty()
     if dirty:
         raise Blocked(f"The working tree is not clean ({len(dirty)} changed or untracked file(s), first: {dirty[0].strip()}): commit or clear them, run the gate, then push.")
@@ -247,6 +292,9 @@ def _check_push(push: Push, repo, warn) -> str | None:
             raise Blocked(f"{sha[:7]} has no full gate record: run `python tools/gate.py full` on that tree before it goes to main.")
         if repo.unpushed(sha):
             raise Blocked(f"{sha[:7]} has commits that are on no origin branch: push them to the chunk branch one at a time first; main only takes commits already run there.")
+        why = content_refusal(repo, sha)
+        if why:
+            raise Blocked(why)
         try:
             runs = repo.runs_on(sha)
         except GhUnavailable as exc:
@@ -260,6 +308,9 @@ def _check_push(push: Push, repo, warn) -> str | None:
     count = repo.unpushed(sha) if ahead is None else ahead
     if count > 1:
         raise Blocked(f"{sha[:7]} is {count} commits ahead of origin/{branch}: push one commit at a time, each by its sha, so each gets its own run (decision 100).")
+    why = content_refusal(repo, sha)
+    if why:
+        raise Blocked(why)
     try:
         run = repo.latest_completed_run(branch)
     except GhUnavailable as exc:

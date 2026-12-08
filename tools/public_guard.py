@@ -414,6 +414,86 @@ def author_refusal(email: str, who: str = "author") -> str | None:
     return None
 
 
+def refusal(message: str, added, names, emails: Iterable[tuple[str, str]], before: str | None, after: str | None, known: Iterable[Known] = ()) -> str | None:
+    """Why one commit is refused, or None: an author or committer other than the noreply address (rule 8), a baseline
+    that grew (566 (e)), a hit the baseline does not hold in the message, an added line or a new name."""
+    known = list(known)
+    for who, email in emails:
+        why = author_refusal(email, who)
+        if why:
+            return why
+    held = baseline_entries(after)
+    more = grown(baseline_entries(before), held)
+    if more:
+        return f"it adds {sum(more.values())} entr(ies) to {BASELINE.as_posix()}, which only shrinks (decision 566 (e)): a new entry, a new allowed address or a narrowed pattern goes to the planner chat"
+    hits = content_hits(message, added, names, held, known)
+    if hits:
+        return f"it adds what never goes into a public jjcad commit (decision 566): {describe(hits, known)}; take it out (a held line put back as it was is no new hit)"
+    return None
+
+
+# -- what git holds: a commit about to be made, a commit about to be pushed ------------------------------------------------
+
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+_DIFF = ("-M", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def _blob(repo: Path, spec: str) -> str | None:
+    """A file's text at ``<rev>:<path>`` or ``:<path>`` (the index), None when it is not there."""
+    if subprocess.run(["git", "cat-file", "-e", spec], cwd=repo, capture_output=True).returncode:
+        return None
+    return _git(repo, "show", spec)
+
+
+def author_email(repo: Path) -> str:
+    """The address the next commit is authored by (git's own reading of its configuration)."""
+    ident = _git(repo, "var", "GIT_AUTHOR_IDENT")
+    found = re.search(r"<([^>]*)>", ident)
+    if not found:
+        raise ValueError("git var GIT_AUTHOR_IDENT gave no address")
+    return found.group(1)
+
+
+def staged_content(repo: Path, superset: bool = False) -> tuple[list[tuple[str, int, str]], list[str], str | None, str | None]:
+    """A commit about to be made: its added lines and new names against HEAD, and the baseline before and after.
+    ``superset``: the command stages files itself (``git add`` before the commit, ``-a``, a pathspec), so the hook,
+    which runs before the command, reads every tracked change and every untracked file git does not ignore."""
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=repo, capture_output=True).returncode == 0
+    base = "HEAD" if has_head else EMPTY_TREE
+    where = [] if superset else ["--cached"]
+    added = added_lines(_git(repo, "diff", *where, base, *_DIFF))
+    names = new_names(_git(repo, "diff", *where, base, "-M", "--name-status", "-z"))
+    if superset:
+        for path in [p for p in _git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0") if p]:
+            data = (repo / path).read_bytes() if (repo / path).is_file() else b""
+            names.append(path)
+            if is_text(data):
+                added += [(path, n, line) for n, line in enumerate(text_lines(data), 1)]
+        file = repo / BASELINE
+        after = file.read_text(encoding="utf-8") if file.is_file() else None
+    else:
+        after = _blob(repo, ":" + BASELINE.as_posix())
+    before = _blob(repo, "HEAD:" + BASELINE.as_posix()) if has_head else None
+    return added, names, before, after
+
+
+def commit_content(repo: Path, sha: str) -> dict:
+    """A commit about to be pushed: its message, author and committer addresses, added lines and new names against its
+    first parent (the empty tree for a root), and the baseline before and after."""
+    parents = _git(repo, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    base = parents[0] if parents else EMPTY_TREE
+    author, committer = _git(repo, "log", "-1", "--format=%ae%n%ce", sha).split("\n")[:2]
+    return {
+        "message": _git(repo, "log", "-1", "--format=%B", sha),
+        "author": author,
+        "committer": committer,
+        "added": added_lines(_git(repo, "diff", base, sha, *_DIFF)),
+        "names": new_names(_git(repo, "diff", base, sha, "-M", "--name-status", "-z")),
+        "before": _blob(repo, f"{base}:{BASELINE.as_posix()}") if parents else None,
+        "after": _blob(repo, f"{sha}:{BASELINE.as_posix()}"),
+    }
+
+
 # -- the command line ----------------------------------------------------------------------------------------------------
 
 

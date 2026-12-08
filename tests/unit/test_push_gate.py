@@ -5,6 +5,7 @@ in a Bash or PowerShell chain, behind ``git -C path``, a quoted ``git push`` tha
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -43,6 +44,8 @@ class FakeRepo:
         self.pushed_message = "P2: a change"
         self.sha_runs: list[dict] = []
         self.gh_down = False
+        self.pending_shas: list[str] = []  # check 7 (item M-R31): the commits no origin branch holds
+        self.contents: dict[str, dict] = {}
 
     def rev(self, ref):
         return self.commits.get(ref)
@@ -82,6 +85,15 @@ class FakeRepo:
     def runs_on(self, sha):
         self._gh()
         return self.sha_runs
+
+    def pending(self, sha):
+        return self.pending_shas
+
+    def content(self, sha):
+        return self.contents[sha]
+
+    def known(self):
+        return []
 
 
 @pytest.fixture
@@ -158,6 +170,83 @@ def test_gh_out_of_reach_lets_a_branch_push_go_with_a_warning(repo):
     warnings = []
     assert push_gate.decide(PUSH, repo, warn=warnings.append) is None
     assert warnings and "red-run check is skipped" in warnings[0]
+
+
+# -- check 7, item M-R31 (decisions 566 and 575): the public-repo guard ----------------------------------------------------
+
+sys.path.insert(0, str(REPO / "tools"))
+import public_guard  # noqa: E402
+
+TOKEN = "gh" + "p_" + "Q7" * 18  # built from parts: this file holds no literal a rule matches
+OTHER = "someone" + "@" + "gmail.com"
+
+
+def made(message="P2: a change", added=(), names=(), author=public_guard.NOREPLY, committer=public_guard.NOREPLY, before=None, after=None):
+    return {"message": message, "added": list(added), "names": list(names), "author": author, "committer": committer, "before": before, "after": after}
+
+
+def test_a_records_branch_is_never_pushed(repo):
+    gated(repo, "quick")
+    for command in ("git push origin docs/team-records", "git push origin HEAD:refs/heads/docs/leather-kb", f"git push origin {SHA}:docs/team-records"):
+        message = push_gate.decide(command, repo)
+        assert message and "records branch" in message, command
+    repo.branch = "docs/leather-kb"
+    assert "records branch" in push_gate.decide("git push origin HEAD", repo)
+
+
+def test_a_pushed_commit_with_a_secret_in_a_line_or_its_message_or_by_another_address_is_refused(repo):
+    gated(repo, "quick")
+    repo.pending_shas = [SHA]
+    repo.contents[SHA] = made(added=[("docs/a.md", 3, "the key " + TOKEN)])
+    message = push_gate.decide(PUSH, repo)
+    assert message and "docs/a.md, line 3" in message and "(token)" in message and TOKEN not in message, message
+    repo.contents[SHA] = made(message="P2: a change\n\nthe key " + TOKEN + "\n")
+    message = push_gate.decide(PUSH, repo)
+    assert message and "the commit message, line 3" in message and TOKEN not in message, message
+    repo.contents[SHA] = made(author=OTHER)
+    message = push_gate.decide(PUSH, repo)
+    assert message and "author's address" in message and OTHER not in message, message
+    repo.contents[SHA] = made(committer=OTHER)
+    assert "committer's address" in push_gate.decide(PUSH, repo)
+    repo.contents[SHA] = made(after=public_guard.baseline_text(public_guard.Counter({("a.md", "email", "0" * 16): 1})))
+    assert "only shrinks" in push_gate.decide(PUSH, repo)
+    repo.contents[SHA] = made(added=[("docs/a.md", 3, "an ordinary line")], names=["docs/a.md"])
+    assert push_gate.decide(PUSH, repo) is None
+
+
+def test_a_guard_that_cannot_read_the_commits_refuses_the_push(repo):
+    gated(repo, "quick")
+    repo.pending_shas = [SHA]  # no content for it: the reading fails
+    message = push_gate.decide(PUSH, repo)
+    assert message and "could not read the pushed commits (KeyError)" in message, message
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_main_goes_out_over_old_address_history_and_a_new_commit_is_read_from_git(tmp_path):
+    """The real reading: a history already on origin holding commits by another address is never read again (main's
+    fast-forward holds no new commit); a commit not yet on origin is read from git, its added line refused."""
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    _git(tmp_path, "init", "-q", "--bare", str(origin))
+    _git(tmp_path, "init", "-q", str(work))
+    _git(work, "remote", "add", "origin", str(origin))
+    for name, email in (("a.md", OTHER), ("b.md", public_guard.NOREPLY)):
+        (work / name).write_text("one line\n", encoding="utf-8")
+        _git(work, "add", "-A")
+        _git(work, "-c", "user.name=D", "-c", f"user.email={email}", "commit", "-q", "-m", f"P2: {name}")
+    _git(work, "push", "-q", "origin", "HEAD:refs/heads/main")
+    real = push_gate.GitRepo(work)
+    head = _git(work, "rev-parse", "HEAD")
+    assert real.pending(head) == [] and push_gate.content_refusal(real, head) is None
+    (work / "c.md").write_text("x\nthe key " + TOKEN + "\n", encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "-c", "user.name=D", "-c", f"user.email={public_guard.NOREPLY}", "commit", "-q", "-m", "P2: c")
+    sha = _git(work, "rev-parse", "HEAD")
+    assert real.pending(sha) == [sha]
+    why = push_gate.content_refusal(real, sha)
+    assert why and "c.md, line 2" in why and "(token)" in why and TOKEN not in why, why
 
 
 def test_the_runs_the_gate_reads_are_the_tests_workflows_alone(monkeypatch):

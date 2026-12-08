@@ -78,7 +78,13 @@ def commit(repo: Path, files: dict[str, str], message: str) -> str:
 
 def a_repo(repo: Path) -> None:
     git(repo, "init", "-q")
+    # item M-R31: the hook's public-repo guard reads the author git would use, which must be the noreply address
+    git(repo, "config", "user.name", "Dwayne Christopher")
+    git(repo, "config", "user.email", NOREPLY)
     commit(repo, {"jjcad/core/x.py": "def f(x):\n    return x * 2\n", "tests/unit/test_x.py": TEST_X}, "base")
+
+
+NOREPLY = "100168064+dwaynechristopher73@users.noreply.github.com"
 
 
 def test_an_assertion_changed_with_product_code_is_reported_unless_the_message_says_why(tmp_path):
@@ -182,3 +188,77 @@ def test_the_hook_reports_after_the_commit_never_blocks_it_and_keeps_the_report_
     settings = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
     (entry,) = [e for e in settings["hooks"]["PostToolUse"] if "commit_guard.py" in json.dumps(e)]
     assert entry["matcher"] == "Bash|PowerShell" and entry["hooks"][0]["args"][-1] == "--after"
+
+
+# -- item M-R31 (decisions 566 and 575): the public-repo guard before a commit ---------------------------------------------
+
+AT = "@"
+OTHER = "someone" + AT + "gmail.com"  # built from parts: this file holds no literal a rule matches
+PRIVATE = "192" + ".168.4.2"
+
+
+def guarded_repo(repo: Path) -> Path:
+    a_repo(repo)
+    (repo / "notes.md").write_text("a line\n", encoding="utf-8")
+    return repo
+
+
+def test_the_public_guard_refuses_a_staged_secret_shape_and_lets_a_clean_commit_go(tmp_path):
+    repo = guarded_repo(tmp_path)
+    git(repo, "add", "-A")
+    assert commit_guard.public_refusal('git commit -q -m "P2: notes"', repo, known=[]) is None
+    (repo / "notes.md").write_text(f"a line\nthe box at {PRIVATE}\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    why = commit_guard.public_refusal('git commit -q -m "P2: notes"', repo, known=[])
+    assert why and "notes.md, line 2" in why and "(private-address)" in why and PRIVATE not in why, why
+    git(repo, "reset", "-q")  # unstaged: a bare commit holds none of it, a command that stages it holds it all
+    assert commit_guard.public_refusal('git commit -q -m "P2: notes"', repo, known=[]) is None
+    for command in ('git add -A; git commit -q -m "P2: notes"', 'git commit -a -m "P2: notes"', 'git commit -qam "P2: notes"', 'git commit -m "P2: notes" notes.md'):
+        assert "(private-address)" in (commit_guard.public_refusal(command, repo, known=[]) or ""), command
+    (repo / "notes.md").write_text("a line\n", encoding="utf-8")
+    (repo / "server.pem").write_text("not a key\n", encoding="utf-8")
+    assert "server.pem, its name" in commit_guard.public_refusal('git add -A && git commit -q -m "P2: x"', repo, known=[])
+    (repo / "server.pem").unlink()
+    why = commit_guard.public_refusal(f'git commit -q -m "P2: x" -m "the box at {PRIVATE}"', repo, known=[])
+    assert why and "the commit message, line 3" in why, why
+
+
+def test_the_public_guard_refuses_another_author(tmp_path):
+    repo = guarded_repo(tmp_path)
+    git(repo, "add", "-A")
+    for command in (f'git -c user.email={OTHER} commit -q -m "P2: x"', f'git commit --author="D <{OTHER}>" -q -m "P2: x"'):
+        why = commit_guard.public_refusal(command, repo, known=[])
+        assert why and "author's address" in why and OTHER not in why, command
+    git(repo, "config", "user.email", OTHER)
+    assert "author's address" in commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[])
+
+
+def test_a_staged_diff_that_grows_the_baseline_is_refused_and_an_unreadable_one_refuses(tmp_path):
+    sys.path.insert(0, str(REPO / "tools"))
+    import public_guard as pg
+
+    repo = guarded_repo(tmp_path)
+    one = pg.Counter({("docs/a.md", "email", "0" * 16): 1})
+    commit(repo, {"tools/public_baseline.json": pg.baseline_text(one)}, "P2: the baseline")
+    git(repo, "config", "user.email", NOREPLY)
+    (repo / "tools" / "public_baseline.json").write_text(pg.baseline_text(one + pg.Counter({("docs/b.md", "phone", "1" * 16): 1})), encoding="utf-8")
+    git(repo, "add", "-A")
+    why = commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[])
+    assert why and "only shrinks" in why, why
+    (repo / "tools" / "public_baseline.json").write_text(pg.baseline_text(pg.Counter()), encoding="utf-8")
+    git(repo, "add", "-A")
+    assert commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[]) is None  # it shrinks
+    (repo / "tools" / "public_baseline.json").write_text("{ not json", encoding="utf-8")
+    git(repo, "add", "-A")
+    why = commit_guard.public_refusal('git commit -q -m "P2: x"', repo, known=[])
+    assert why and "could not check this commit (JSONDecodeError)" in why, why
+
+
+def test_the_hook_refuses_a_staged_secret_through_its_entry_point(tmp_path):
+    repo = guarded_repo(tmp_path)
+    (repo / "notes.md").write_text(f"a line\nthe box at {PRIVATE}\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    hook = REPO / "tools" / "hooks" / "commit_guard.py"
+    payload = {"tool_input": {"command": 'git commit -q -m "P2: notes"'}, "cwd": str(repo)}
+    done = subprocess.run([sys.executable, str(hook)], input=json.dumps(payload), capture_output=True, text=True)
+    assert done.returncode == 2 and "public-repo guard refuses" in done.stderr and PRIVATE not in done.stderr, done.stderr
