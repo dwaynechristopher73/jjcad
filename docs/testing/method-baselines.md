@@ -164,7 +164,7 @@ in each report ("`record`'s tokens"), adds the usage of every transcript line, a
 lines: for M-R20's run it says 48,682,150 tokens in, where the per-request count above says 24,507,831 (verify hamilton
 0's transcript has 22 assistant lines for its 11 requests). The per-request count is the right one; earlier reports'
 swarm figures are about twice it. `item_check.py` is a checker file: its count is for the planner chat to have fixed by
-M-R15's route. **Who records these from now on** (row 10): no item-routine step does yet (`.claude/skills/item-done/SKILL.md`
+M-R15's route. (Fixed by item M-R27, 2026-12-09: `record` counts each request once, by `usage_report.py`'s reading; PP62's run `wf_47779593-c78`, recorded at 24,989,692 tokens in, counts 13,540,507, `--workflow`'s sum.) **Who records these from now on** (row 10): no item-routine step does yet (`.claude/skills/item-done/SKILL.md`
 is a checker file); the planner chat places the step (a line in the routine or the prompt); until then each session adds
 its items' rows here.
 
@@ -176,7 +176,9 @@ The workflow's own run took 1,032 s for its five agents (the harness's notificat
 split by each item's window, `python tools/usage_report.py --session <id> --by-item [--name <the log's name>]`
 (the window from the item's `start` line to its `pass` line in `docs/progress/log.md`; held by
 `tests/unit/test_usage_report.py::test_a_sessions_usage_is_split_by_its_items_windows`). A workflow's agents
-(item-check) are under `subagents/workflows/` and are counted by `--workflow`, not in the split.
+(item-check) are under `subagents/workflows/` and are counted by `--workflow`, not in the split. (Since item M-R27,
+2026-12-09, the split and the session's usage line count them too, as its subagents', and `items.py pass` writes
+each item's row and allowance into `docs/progress/log.md`; the rows below are as read before it.)
 
 | Item | At its start | At its pass | Its window's requests (`--by-item`) | Its item-check's agents (`--workflow`) |
 |---|---|---|---|---|

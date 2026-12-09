@@ -35,8 +35,10 @@ def lens(overall: str, *findings: dict) -> dict:
     return {"overall": overall, "findings": list(findings)}
 
 
-def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | None = "xhigh", run_id: str = "wf_test-1", efforts=None) -> Path:
-    """A run record: one (type, label, result) per agent, in the journal's order; ``efforts`` a recorded effort by label."""
+def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | None = "xhigh", run_id: str = "wf_test-1", efforts=None, ran: str = "xhigh") -> Path:
+    """A run record: one (type, label, result) per agent, in the journal's order; ``efforts`` a recorded effort by label;
+    ``ran`` the effort the transcripts' requests show. Each agent made one request (100 tokens in, 5 out), written in two
+    lines as Claude Code writes it, each with the request's usage, the output whole in the last."""
     run = tmp_path / "projects" / "proj" / "sess" / "subagents" / "workflows" / run_id
     run.mkdir(parents=True)
     lines = [{"type": "launched"}]
@@ -48,8 +50,16 @@ def a_run(tmp_path: Path, agents: list[tuple[str, str, object]], effort: str | N
         recorded_effort = (efforts or {}).get(label, effort)
         meta = {"agentType": kind, "model": "claude-opus-5-5", **({"effort": recorded_effort} if recorded_effort else {})}
         (run / f"agent-{agent_id}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
-        usage = {"message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 5}}}
-        (run / f"agent-{agent_id}.jsonl").write_text(json.dumps(usage) + "\n", encoding="utf-8")
+        request = [
+            {
+                "type": "assistant",
+                "requestId": f"req-{agent_id}",
+                "effort": ran,
+                "message": {"id": f"msg-{agent_id}", "model": "claude-opus-5-5", "usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": out}},
+            }
+            for out in (2, 5)
+        ]
+        (run / f"agent-{agent_id}.jsonl").write_text("\n".join(json.dumps(line) for line in request) + "\n", encoding="utf-8")
     (run / "journal.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n", encoding="utf-8")
     return run
 
@@ -325,3 +335,77 @@ def test_each_verifier_is_given_its_own_temp_folder_by_the_workflow_and_its_file
     assert "--basetemp=.pytest_tmp/verify-<n>" in verifier and "decision 542" in verifier
     routine = (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
     assert "--basetemp=.pytest_tmp/verify-<n>" in routine
+
+
+# ---------------------------------------------------------------------------- item M-R27
+def _record(repo: Path, projects: Path, run_id: str) -> int:
+    return item_check.main(["record", "T1", "--run", run_id, "--session-effort", "xhigh", "--projects", str(projects / "projects")], repo=repo)
+
+
+def test_the_records_tokens_are_the_transcripts_requests_each_counted_once(tmp_path):
+    """Item M-R27 (a), decision 555 (b): the record's count is ``usage_report.py --workflow``'s, not a count of every
+    transcript line, which read about twice it (a request is written in several lines)."""
+    import usage_report
+
+    run = a_run(tmp_path, LENSES_PASS)
+    record = item_check.merge("T1", item_check.read_run(run), "wf_test-1", "xhigh")
+    rows = usage_report.workflow_agents(tmp_path / "projects", "wf_test-1")
+    assert record["tokens"] == {"input": sum(r["in"] for r in rows), "output": sum(r["output"] for r in rows)} == {"input": 200, "output": 10}, record["tokens"]
+
+
+@pytest.mark.parametrize(
+    "as_run, ran, in_file, note",
+    [
+        ("high", "xhigh", "xhigh", "hamilton T1 ran at high, below its file's xhigh (the as-run record)"),
+        (None, "medium", "xhigh", "hamilton T1 ran at medium, below its file's xhigh (its transcript)"),  # the hook wrote no line
+        (None, "an unstated effort", "xhigh", "hamilton T1: neither the as-run record nor its transcript shows its effort (its file's is xhigh)"),
+        ("xhigh", "xhigh", "xhigh", None),
+        ("medium", "medium", "medium", None),  # the file's own level, whatever the session's
+    ],
+)
+def test_an_agent_run_below_its_files_effort_is_named_in_the_record_and_never_refused(tmp_path, capsys, as_run, ran, in_file, note):
+    """Item M-R27 (d), S283 rows 10 and 14: a session at xhigh merged such an agent without a word."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    (repo / ".claude" / "agents").mkdir(parents=True)
+    (repo / ".claude" / "agents" / "hamilton.md").write_text(f"---\nname: hamilton\neffort: {in_file}\n---\n\neffort: low\n", encoding="utf-8")
+    run = a_run(tmp_path, LENSES_PASS, effort=None)
+    transcript = run / "agent-a001.jsonl"  # hamilton's
+    transcript.write_text(transcript.read_text(encoding="utf-8").replace('"effort": "xhigh"', f'"effort": "{ran}"'), encoding="utf-8")
+    lines = [{"event": "SessionStart", "effort": None}, {"event": "SubagentStop", "agent_id": "another", "effort": "low"}]
+    lines += [{"event": "SubagentStop", "agent_id": "a001", "agent_type": "hamilton", "effort": as_run}] if as_run else []
+    (repo / ".gate").mkdir()
+    (repo / ".gate" / "as-run.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + '\n{"event": "Sub', encoding="utf-8")
+    assert _record(repo, tmp_path, "wf_test-1") == 0
+    out = capsys.readouterr().out
+    assert item_check.load(repo, "T1")["effort_notes"] == ([note] if note else []), out
+    assert (f"- effort, for the report (a note, not a refusal, decision 535): {note}" in out) == bool(note), out
+    assert item_check.check(repo, "T1") is None, "a note never refuses the pass"
+
+
+def test_each_rounds_tokens_stay_beside_its_rows_when_a_later_round_is_recorded(tmp_path, capsys):
+    """Item M-R27 (e), decision 560 (e): a later round replaced the record, and with it the earlier round's figure."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    three = [("reviewer", "reviewer T1", lens("FLAG", MAJOR)), LENSES_PASS[1], ("verifier", "verify reviewer 0", {"verdict": "stands", "reason": "x"})]
+    a_run(tmp_path / "r1", three, run_id="wf_1")
+    a_run(tmp_path / "r2", LENSES_PASS, run_id="wf_2")
+    for folder, run_id in (("r1", "wf_1"), ("r2", "wf_2"), ("r2", "wf_2")):  # round 2 recorded again is no third round
+        assert _record(repo, tmp_path / folder, run_id) == 0
+    record = item_check.load(repo, "T1")
+    assert (record["run"], record["tokens"]) == ("wf_2", {"input": 200, "output": 10})
+    assert [(r["run"], r["tokens"], [row["severity"] for row in r["rows"]]) for r in record["rounds"]] == [("wf_1", {"input": 300, "output": 15}, ["major"])], record
+    shown = capsys.readouterr().out
+    assert "- round 1 (run wf_1): 3 agents, tokens in 300, out 15\n- round 2 (run wf_2): 2 agents, tokens in 200, out 10\n" in shown, shown
+
+
+def test_the_item_routines_brief_carries_the_ordinary_additions_base_judge_names():
+    """Item M-R27 (f), decision 560 (d): an ordinary addition to a file a gate reads runs the item's own version, so each
+    item-check brief and the report's item row name it, in the words ``base_judge.py status`` prints."""
+    import inspect
+
+    import base_judge
+
+    body = (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    step = body[body.index("2b. **`item-check`") : body.index("2c. **")]
+    for words in ("`JUDGING_FILES`", "`python tools/base_judge.py status <id>`", '"ordinary additions"', "each of the three prompts", "the report's row for the item"):
+        assert words in step, words
+    assert ": ordinary additions, " in inspect.getsource(base_judge.status), "base_judge.py status words its lines another way than the routine names them"

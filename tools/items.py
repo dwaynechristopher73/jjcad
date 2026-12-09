@@ -6,13 +6,17 @@
                                                                 (item M-R15); refuses a sixth item in session S
                                                                 (decision 54) and a second item in progress at once
     python tools/items.py pass ID --commit SHA [--commit SHA ...] --reviewer TEXT [--explore TEXT] [--sequential REVIEWER HAMILTON]
+                         [--allowance TEXT]
                                                                 passed, with its commits, the `gate.py full` record of
                                                                 HEAD's tree (and the `screen` record, if any) and the verdicts;
                                                                 the full record's counts written into
                                                                 tests/rising_counts.txt where they rose (item M-R11);
                                                                 an item that changed a checker file passes only on
                                                                 gates and checks run with it at the item's base
-                                                                (item M-R15, tools/base_judge.py)
+                                                                (item M-R15, tools/base_judge.py); then the item's usage
+                                                                row in the log: its tokens as `usage_report.py --by-item
+                                                                --item ID` reads them, and the weekly allowance at its
+                                                                start and pass as --allowance gives it (item M-R27)
     python tools/items.py shown ID --session S TEXT              a start-only change's effect (the settings, a new hook)
                                                                 as a fresh session after the item saw it (item M-R15)
     python tools/items.py block ID --question TEXT --option TEXT [--option TEXT ...]
@@ -54,6 +58,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -98,7 +103,7 @@ MAX_BLOCKED = 3
 QUICK_MINUTES_LIMIT = 5.0
 _GATE_LINE = re.compile(
     r"^- (?P<at>[\d-]+ [\d:]+) gate (?P<level>\w+)(?: for (?P<asked>\w+))?: (?P<result>passed|failed)\b.*, (?P<minutes>[\d.]+) min"
-    r"(?: \((?P<waited>[\d.]+) min of it the idle-input wait\))? \(run (?P<run>[\w-]+)\)$"
+    r"(?: \((?:(?P<waited>[\d.]+) min of it the idle-input wait)?(?:, )?(?:(?P<held>[\d.]+) min of it its tests' holds)?\))? \(run (?P<run>[\w-]+)\)$"
 )
 _QUEUE_ROW = re.compile(r"^\| (?P<id>Q\d+) \|")
 _NIGHT_LINE = re.compile(r"^- [\d-]+ [\d:]+ nightly [\d-]+ \(night (?P<night>[\w-]+)\):")
@@ -217,7 +222,9 @@ def gate_line(entry: dict) -> str:
     result = "passed" if entry.get("ok") else "failed"
     detail = f", {entry['count']} passed in {entry['seconds']} s" if entry.get("count") else ""
     note = f", {cell(entry['note'])}" if entry.get("note") else ""
-    waited = f" ({entry['waited']} min of it the idle-input wait)" if entry.get("waited") else ""  # decision 261; M-J's review, major 3
+    apart = [f"{entry['waited']} min of it the idle-input wait"] if entry.get("waited") else []  # decision 261; M-J's review, major 3
+    apart += [f"{entry['held']} min of it its tests' holds"] if entry.get("held") else []  # item M-R27 (c)
+    waited = f" ({', '.join(apart)})" if apart else ""
     return f"- {entry['end']} gate {entry['level']}{asked}: {result}{detail}{note}, {entry['minutes']} min{waited} (run {entry['run']})"
 
 
@@ -545,6 +552,30 @@ def cmd_pass(
     return [f"{item_id} passed{' again after its fix' if fix else ''}: {', '.join(short)}; full {full['count']} passed in {full['seconds']} s", pass_words(item_id), *rose, *shown]
 
 
+def usage_row(repo: Path, item_id: str, runner: Runner = run) -> str:
+    """Item M-R27 (b): the item's tokens in this session, as ``usage_report.py --by-item --item`` prints them, or why they
+    were not read. The report runs as a process of its own, so nothing in it reaches the pass; Claude Code names the
+    session by ``CLAUDE_CODE_SESSION_ID`` (its title need not hold the session's name in the log)."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not session:
+        return "not read (no CLAUDE_CODE_SESSION_ID: not run in a Claude Code session)"
+    try:
+        name = (find(load(repo), item_id).get("sessions") or ["?"])[-1]
+        tool = Path(__file__).resolve().with_name("usage_report.py")
+        code, out = runner([sys.executable, str(tool), "--session", session, "--by-item", "--name", name, "--item", item_id, "--log", str(repo / LOG)])
+    except (ItemsError, OSError, ValueError) as exc:
+        return f"not read ({cell(str(exc))[:160]})"
+    rows = [line.split(":", 1)[1] for line in out.splitlines() if line.startswith(f"{item_id}:")]
+    return f"session {name} {cell(rows[0])}" if code == 0 and rows else f"not read ({cell(out)[-160:]})"
+
+
+def log_usage(repo: Path, item_id: str, usage: str, allowance: str | None) -> list[str]:
+    """The item's usage row in the progress log, beside its pass."""
+    given = cell(allowance or "") or "not given (get_usage's weekly percentages at the item's start and pass: --allowance)"
+    append_log(repo, [f"- {now()} usage {item_id}: {usage}; weekly allowance {given}"])
+    return [f"usage {item_id}: {usage}; weekly allowance {given}"]
+
+
 def pass_words(item_id: str) -> str:
     """Decision 572 (item M-R31): the words that run the hosted ui job on the commit carrying this pass."""
     return f"the commit that carries this pass names 'item pass {item_id}' in its subject, which runs the hosted ui job (decision 572); no other commit's message holds those words"
@@ -726,21 +757,24 @@ def cmd_metrics(repo: Path, chunk: str | None = None, offline: bool = False, run
         lines.append("Dwayne-minutes per item: 0 (no answered question in the queue; target under 10)")
     runs_seen = {r["run"]: r for r in logged_runs(repo)}
     for entry in gate_runs(repo):
-        runs_seen.setdefault(entry["run"], {"level": entry["level"], "minutes": str(entry["minutes"]), "waited": str(entry.get("waited") or 0),
-                                            "result": "passed" if entry.get("ok") else "failed"})
+        seen = runs_seen.setdefault(entry["run"], {"level": entry["level"], "minutes": str(entry["minutes"]), "waited": str(entry.get("waited") or 0),
+                                                   "result": "passed" if entry.get("ok") else "failed"})
+        if not seen.get("held"):  # a run logged before item M-R27 has its holds in runs.jsonl alone
+            seen["held"] = str(entry.get("held") or 0)
     by_level: dict[str, list[float]] = {}
-    waits: set[str] = set()  # the levels with a run that waited for idle input
+    waits: dict[str, set[str]] = {}  # by level, what was left out of its runs' minutes
     for r in runs_seen.values():
-        waited = float(r.get("waited") or 0)  # decision 261: the idle-input wait is not the gate's own time (M-J's review, major 3)
-        if waited:
-            waits.add(r["level"])
-        by_level.setdefault(r["level"], []).append(max(float(r["minutes"]) - waited, 0.0))
+        # decision 261: the idle-input wait is not the gate's own time (M-J's review, major 3), nor is a hold of its tests while
+        # Dwayne is at the PC (item M-R27 (c), decision 559 (d))
+        apart = {"the idle-input wait": float(r.get("waited") or 0), "the tests' holds": float(r.get("held") or 0)}
+        waits.setdefault(r["level"], set()).update(name for name, minutes in apart.items() if minutes)
+        by_level.setdefault(r["level"], []).append(max(float(r["minutes"]) - sum(apart.values()), 0.0))
     if not by_level:
         lines.append("gate runs: none logged yet")
     for level in sorted(by_level):
         values = by_level[level]
         mean = sum(values) / len(values)
-        flag = " (the idle-input wait left out)" if level in waits else ""
+        flag = f" ({' and '.join(sorted(waits[level]))} left out)" if waits[level] else ""
         if level == "quick" and mean > QUICK_MINUTES_LIMIT:
             flag += f": over decision 113's {QUICK_MINUTES_LIMIT:g} minutes on average, so the planner chat reopens test selection"
         lines.append(f"gate {level}: {len(values)} run(s), mean {mean:.1f} min, longest {max(values):.1f} min{flag}")
@@ -767,6 +801,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         help="the sequential trial's two verdicts (the reviewer's, then Mr. Hamilton's), in place of the item-check record (decision 535)",
     )
     p.add_argument("--explore", help="the explore pass's verdict (UI items, once T4 exists)")
+    p.add_argument("--allowance", help="get_usage's weekly percentages at the item's start and pass, for its usage row (item M-R27)")
     p = sub.add_parser("shown")
     p.add_argument("id")
     p.add_argument("--session", required=True, help="the fresh session that saw the start-only change act")
@@ -799,7 +834,9 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         elif args.command == "start":
             lines = cmd_start(repo, args.id, args.session)
         elif args.command == "pass":
+            usage = usage_row(repo, args.id)  # read before the pass line ends the item's window; it decides nothing
             lines = cmd_pass(repo, args.id, args.commit, args.reviewer, args.explore, sequential=tuple(args.sequential) if args.sequential else None)
+            lines += log_usage(repo, args.id, usage, args.allowance)
         elif args.command == "shown":
             lines = cmd_shown(repo, args.id, args.session, args.text)
         elif args.command == "block":

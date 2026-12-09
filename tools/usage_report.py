@@ -12,6 +12,13 @@ item M-R5, decision 312).
                                                         that session's requests split by each item's window (item M-R16
                                                         (f), Franklin's M3): from its ``start`` line to its ``pass`` line in
                                                         ``docs/progress/log.md`` (``--log`` for another file), local time
+    python tools/usage_report.py --session PP5 --by-item --item M-R27
+                                                        that item's row alone, its windows since its last earlier pass: what
+                                                        ``tools/items.py pass`` writes into the progress log (item M-R27 (b))
+    python tools/usage_report.py --session PP5 --stages the "Usage by stage" table a hand-off report copies (decision 579,
+                                                        item M-R27 (g)): setup, each item's build, each item-check round with
+                                                        its agents, each fix stretch and the hand-off, the rows adding up to
+                                                        the session's usage line
     python tools/usage_report.py --workflow <run id>    each agent of a workflow run (item-check's lenses and verifiers) by
                                                         the label the run gave it: its tokens and its wall time (item M-R16 (e))
 
@@ -30,12 +37,21 @@ What a figure is:
 - peak context: the largest context one request carried (input + cached re-read + cache write), in tokens;
 - cached re-reads: tokens read again from the cache, summed over every request: the price of carrying a long session,
   since every request sends everything before it again;
+- new input: the rest of what the requests sent (input + cache write), summed;
 - output: tokens the model wrote.
 
 A session's own requests and its subagents' are kept apart (a subagent's transcript is
-``<session>/subagents/agent-<id>.jsonl``; a line marked ``isSidechain`` is a subagent's too), each by model and by the
-effort its lines carry, so a session that ran at two levels shows as two. The usage line names its source, the
-command and the transcript's path (invariant 5): ``tools/verify_report.py`` wants the line in a report's first lines.
+``<session>/subagents/agent-<id>.jsonl``, a workflow's agent's ``<session>/subagents/workflows/<run>/agent-<id>.jsonl``,
+counted since item M-R27: the reports of sessions before it say "no subagent" of an item-check's five; a line marked
+``isSidechain`` is a subagent's too), each by model and by the effort its lines carry, so a session that ran at two
+levels shows as two. The usage line names its source, the command and the transcript's path (invariant 5):
+``tools/verify_report.py`` wants the line in a report's first lines.
+
+The stages (``--stages``): the log's times are this machine's, to the minute, so a request made in the minute of a start
+or a pass may count in the stage beside it. An item-check run is known by its lenses' labels (``reviewer <item>``,
+``hamilton <item>``); its round holds every agent of the run and what the session itself asked while it ran, and the
+fix stretch runs from its last agent's last request. The hand-off runs from the last item's pass or block; where that
+item is still open, from the session's first edit of ``docs/progress/handoff.md`` or run of ``tools/make_prompt.py``.
 """
 
 from __future__ import annotations
@@ -45,11 +61,16 @@ import csv
 import json
 import re
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 GATE = ".gate"
 REPO = Path(__file__).resolve().parents[1]  # the repository this tool is in: its .gate/ is the one place a CSV may go
+CONTEXT_WINDOW = 1_000_000  # the sessions' window in tokens, as get_usage's contextWindow reads it (decision 554 (g)'s pin)
+HAND_OFF = "docs/progress/handoff.md"
+_MAKES_PROMPT = re.compile(r"python\S*\s+tools[/\\]make_prompt\.py\b")  # a command that runs it, every hand-off's
 ID_START = re.compile(r"[0-9a-f-]{8,}", re.IGNORECASE)  # what reads as the start of a session's id: never a session's name (C6, BC1)
 
 
@@ -123,10 +144,12 @@ def requests_of(path: Path, sub: bool) -> list[dict]:
             "effort": str(effort) if effort else "an unstated effort",
             "context": tokens("input_tokens") + tokens("cache_read_input_tokens") + tokens("cache_creation_input_tokens"),
             "reread": tokens("cache_read_input_tokens"),
+            "fresh": tokens("input_tokens") + tokens("cache_creation_input_tokens"),
             "output": tokens("output_tokens"),
             "at": entry.get("timestamp") or "",
             "sub": bool(sub or entry.get("isSidechain")),
             "agent": entry.get("agentId") or (path.stem if sub else ""),
+            "run": path.parent.name if sub and path.parent.parent.name == "workflows" else "",
         }
     return list(found.values())
 
@@ -134,7 +157,8 @@ def requests_of(path: Path, sub: bool) -> list[dict]:
 def read_session(path: Path) -> dict:
     """One session: its own requests and its subagents', from its transcript and the files beside it."""
     requests = requests_of(path, sub=False)
-    for sub in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
+    folder = path.parent / path.stem / "subagents"
+    for sub in [*sorted(folder.glob("*.jsonl")), *sorted(folder.glob("workflows/*/agent-*.jsonl"))]:  # a workflow's agents too (item M-R27)
         requests += requests_of(sub, sub=True)
     stamps = sorted(r["at"] for r in requests if r["at"])
     return {"id": path.stem, "path": path, "title": kept_title(path), "said": first_message(path), "requests": requests, "start": stamps[0] if stamps else ""}
@@ -144,10 +168,11 @@ def groups(requests: list[dict]) -> list[tuple[tuple[str, str], dict]]:
     """The requests by model and effort, in the order each pair was first used."""
     out: dict[tuple[str, str], dict] = {}
     for request in sorted(requests, key=lambda r: r["at"]):
-        row = out.setdefault((request["model"], request["effort"]), {"requests": 0, "peak": 0, "reread": 0, "output": 0, "agents": set()})
+        row = out.setdefault((request["model"], request["effort"]), {"requests": 0, "peak": 0, "reread": 0, "fresh": 0, "output": 0, "agents": set()})
         row["requests"] += 1
         row["peak"] = max(row["peak"], request["context"])
         row["reread"] += request["reread"]
+        row["fresh"] += request["fresh"]
         row["output"] += request["output"]
         row["agents"].add(request["agent"])
     return list(out.items())
@@ -155,7 +180,10 @@ def groups(requests: list[dict]) -> list[tuple[tuple[str, str], dict]]:
 
 def figures(row: dict) -> str:
     plural = "" if row["requests"] == 1 else "s"
-    return f"{row['requests']} request{plural}, peak context {row['peak']} tokens, cached re-reads {row['reread']} tokens, output {row['output']} tokens"
+    return (
+        f"{row['requests']} request{plural}, peak context {row['peak']} tokens, cached re-reads {row['reread']} tokens, "
+        f"new input {row['fresh']} tokens, output {row['output']} tokens"
+    )
 
 
 def usage_line(session: dict, name: str) -> str:
@@ -235,17 +263,25 @@ def _utc(text: str) -> datetime | None:
     return (when if when.tzinfo else when.astimezone()).astimezone(timezone.utc)
 
 
-def item_windows(log_text: str, name: str) -> list[tuple[str, datetime, datetime | None]]:
+class Window(NamedTuple):
+    """One stretch of work on an item: its start, its end (None while open) and the log line that ended it."""
+
+    item: str
+    start: datetime
+    end: datetime | None = None
+    ended: str = ""  # "pass", "block" or "start"; "" while open
+
+
+def item_windows(log_text: str, name: str) -> list[Window]:
     """Each window of an item the session ``name`` started, as ``docs/progress/log.md`` gives them: from its ``start`` line
     to its item's next ``pass`` or ``block`` line, or to the session's next ``start`` (one item runs at a time, so a start
     ends any window still open: item-check rows 2 and 8); None while open. An item blocked and taken up again has two."""
-    windows: list[tuple[str, datetime, datetime | None]] = []
+    windows: list[Window] = []
 
-    def close(at: datetime, item: str | None = None) -> None:
-        for n in range(len(windows) - 1, -1, -1):
-            who, start, end = windows[n]
-            if end is None and start <= at and (item is None or who == item):
-                windows[n] = (who, start, at)
+    def close(at: datetime, how: str, item: str | None = None) -> None:
+        for n, window in enumerate(windows):
+            if window.end is None and window.start <= at and (item is None or window.item == item):
+                windows[n] = window._replace(end=at, ended=how)
 
     for line in log_text.splitlines():
         match = _LOG_LINE.match(line.strip())
@@ -253,34 +289,46 @@ def item_windows(log_text: str, name: str) -> list[tuple[str, datetime, datetime
         if match is None or at is None:
             continue
         if match["what"] == "start" and re.search(rf"\bsession {re.escape(name)}\b", match["rest"]):
-            close(at)
-            windows.append((match["item"], at, None))
+            close(at, "start")
+            windows.append(Window(match["item"], at))
         elif match["what"] in ("pass", "block"):
-            close(at, match["item"])
+            close(at, match["what"], match["item"])
     return windows
 
 
-def split_by_items(requests: list[dict], windows: list[tuple[str, datetime, datetime | None]]) -> dict[str, dict]:
+def last_stretch(windows: list[Window], item: str) -> list[Window]:
+    """The item's windows since its last earlier pass: what its pass now records. A fix after a pass is a row of its own,
+    and an item blocked and taken up again is one row over its windows (item M-R27 (b))."""
+    own = [w for w in windows if w.item == item]
+    first = max(len(own) - 1, 0)
+    while first > 0 and own[first - 1].ended != "pass":
+        first -= 1
+    return own[first:]
+
+
+def split_by_items(requests: list[dict], windows: list[Window]) -> dict[str, dict]:
     """The requests (the session's and its subagents') of each item's window, and those of no window, summed."""
     out: dict[str, dict] = {}
     outside = "outside the items' windows"
     for request in requests:
         at = _utc(request["at"]) if request["at"] else None
-        key = next((item for item, start, end in windows if at is not None and start <= at and (end is None or at < end)), outside)
-        row = out.setdefault(key, {"requests": 0, "own": 0, "sub": 0, "in": 0, "reread": 0, "output": 0})
+        key = next((w.item for w in windows if at is not None and w.start <= at and (w.end is None or at < w.end)), outside)
+        row = out.setdefault(key, {"requests": 0, "own": 0, "sub": 0, "in": 0, "sub_in": 0, "reread": 0, "fresh": 0, "output": 0})
         row["requests"] += 1
         row["sub" if request["sub"] else "own"] += 1
         row["in"] += request["context"]
+        row["sub_in"] += request["context"] if request["sub"] else 0
         row["reread"] += request["reread"]
+        row["fresh"] += request["fresh"]
         row["output"] += request["output"]
-    ordered = {item: out[item] for item, _, _ in windows if item in out}
+    ordered = {w.item: out[w.item] for w in windows if w.item in out}
     return {**ordered, **({outside: out[outside]} if outside in out else {})}
 
 
-def item_lines(session: dict, windows: list[tuple[str, datetime, datetime | None]]) -> list[str]:
+def item_lines(session: dict, windows: list[Window]) -> list[str]:
     spans: dict[str, list[tuple[datetime, datetime | None]]] = {}
-    for item, start, end in windows:
-        spans.setdefault(item, []).append((start, end))
+    for window in windows:
+        spans.setdefault(window.item, []).append((window.start, window.end))
     lines = []
     for key, row in split_by_items(session["requests"], windows).items():
         plural = "" if row["requests"] == 1 else "s"
@@ -289,10 +337,104 @@ def item_lines(session: dict, windows: list[tuple[str, datetime, datetime | None
         count = f"{len(own)} windows, " if len(own) > 1 else ""
         when = f" ({count}{start:%Y-%m-%d %H:%M}Z to {f'{end:%H:%M}Z' if end else 'the session end'})" if start else ""
         lines.append(
-            f"{key}:{when} {row['requests']} request{plural} ({row['own']} the session's, {row['sub']} its subagents'), tokens in {row['in']}, "
-            f"cached re-reads {row['reread']}, output {row['output']}"
+            f"{key}:{when} {row['requests']} request{plural} ({row['own']} the session's, {row['sub']} its subagents'), tokens in {row['in']} "
+            f"({row['in'] - row['sub_in']} the session's, {row['sub_in']} its subagents'), cached re-reads {row['reread']}, new input {row['fresh']}, "
+            f"output {row['output']}"
         )
     return lines
+
+
+# ---------------------------------------------------------------------------- by stage (decision 579, item M-R27 (g))
+_LENS_LABEL = re.compile(r"^(?:reviewer|hamilton) (?P<item>[A-Za-z0-9-]+)$")
+
+
+def check_rounds(session: dict) -> list[tuple[str, str, datetime, datetime]]:
+    """The session's item-check runs in the order they began: each run's id, its item (its lenses' label) and its first
+    and last agent's request. A workflow that is not item-check (fault-hunt's) is no round: its agents count in the stage
+    they ran in."""
+    rounds = []
+    for run in sorted({r["run"] for r in session["requests"] if r["run"]}):
+        folder = session["path"].parent / session["path"].stem / "subagents" / "workflows" / run
+        labels = [_LENS_LABEL.match(str(e.get("label", ""))) for e in entries(folder / "journal.jsonl") if e.get("type") == "started"]
+        item = next((match["item"] for match in labels if match), "")
+        stamps = [at for at in (_utc(r["at"]) for r in session["requests"] if r["run"] == run) if at]
+        if item and stamps:
+            rounds.append((run, item, min(stamps), max(stamps)))
+    return sorted(rounds, key=lambda r: r[2])
+
+
+def hand_off_began(path: Path, after: datetime) -> datetime | None:
+    """When the session first edited the hand-off note or made the next prompt after ``after``: where a hand-off inside an
+    open item begins (a note written by a script shows as no edit of it, as PP60's did)."""
+    for entry in entries(path):
+        content = (entry.get("message") or {}).get("content")
+        at = _utc(entry.get("timestamp") or "")
+        if entry.get("type") != "assistant" or entry.get("isSidechain") or not isinstance(content, list) or at is None or at < after:
+            continue
+        for part in content:
+            if not isinstance(part, dict) or part.get("type") != "tool_use":
+                continue
+            given = part.get("input") or {}
+            edits = part.get("name") in ("Edit", "Write") and str(given.get("file_path", "")).replace("\\", "/").endswith(HAND_OFF)
+            if edits or _MAKES_PROMPT.search(str(given.get("command", ""))):
+                return at
+    return None
+
+
+def stage_rows(session: dict, windows: list[Window]) -> list[dict]:
+    """Each stage's figures in the order the stages began: every request of the session and of its subagents in exactly one
+    stage, an item-check agent's in its run's round, any other in the stage that had begun last when it was made."""
+    rounds = check_rounds(session)
+    marks: list[tuple[datetime, int, str]] = []  # a stage's start, a tie's order (an end before a start), its name
+    begun: set[str] = set()
+    for n, window in enumerate(windows):
+        marks.append((window.start, 1, f"{window.item}: {'build, taken up again' if window.item in begun else 'build'}"))
+        begun.add(window.item)
+        if window.end is not None:
+            marks.append((window.end, 0, "the hand-off" if n == len(windows) - 1 else "between items"))
+    named: dict[str, str] = {}
+    count: Counter[str] = Counter()  # this session's rounds of each item
+    for run, item, start, end in rounds:
+        count[item] += 1
+        named[run] = f"{item}: item-check round {count[item]} ({run})"
+        marks += [(start, 2, named[run]), (end, 3, f"{item}: fixes after round {count[item]}")]
+    last = max((at for at in (_utc(r["at"]) for r in session["requests"] if r["at"] and not r["sub"]) if at), default=None)
+    if windows and last and (windows[-1].end is None or windows[-1].end > last):  # open when the session ended, whoever passed it later
+        began = hand_off_began(session["path"], max([windows[-1].start, *(end for *_, end in rounds)]))
+        if began is not None:
+            marks.append((began, 4, "the hand-off"))
+    marks.sort()
+    out: dict[str, dict] = {}
+    for name in ["setup", *(name for _, _, name in marks)]:
+        out.setdefault(name, {"stage": name, "requests": 0, "own": 0, "sub": 0, "reread": 0, "fresh": 0, "output": 0, "context": 0})
+    for request in sorted(session["requests"], key=lambda r: r["at"]):
+        at = _utc(request["at"]) if request["at"] else None
+        name = named.get(request["run"]) or next((name for start, _, name in reversed(marks) if at is not None and start <= at), "setup")
+        row = out[name]
+        row["requests"] += 1
+        row["sub" if request["sub"] else "own"] += 1
+        for key in ("reread", "fresh", "output"):
+            row[key] += request[key]
+        if not request["sub"]:
+            row["context"] = request["context"]  # the session's own last request of the stage: its context at the stage's end
+    return [row for row in out.values() if row["requests"]]
+
+
+def stage_table(session: dict, rows: list[dict], window: int = CONTEXT_WINDOW) -> tuple[list[str], str | None]:
+    """The "Usage by stage" table as markdown, and why its rows do not add up to the usage line's figures, or None."""
+    line = {"requests": 0, "reread": 0, "fresh": 0, "output": 0}
+    for _, row in [*groups([r for r in session["requests"] if not r["sub"]]), *groups([r for r in session["requests"] if r["sub"]])]:
+        for key in line:
+            line[key] += row[key]
+    total = {key: sum(row[key] for row in rows) for key in line}
+    lines = ["| Stage | Requests (the session's, its agents') | Cached re-reads | New input | Output | Context at its end |", "|---|---|---|---|---|---|"]
+    for row in rows:
+        context = f"{100 * row['context'] / window:.0f} %" if row["own"] else "-"
+        lines.append(f"| {row['stage']} | {row['requests']} ({row['own']}, {row['sub']}) | {row['reread']} | {row['fresh']} | {row['output']} | {context} |")
+    own = sum(row["own"] for row in rows)
+    lines.append(f"| all stages | {total['requests']} ({own}, {total['requests'] - own}) | {total['reread']} | {total['fresh']} | {total['output']} | |")
+    wrong = [f"{key} {total[key]} against {line[key]}" for key in line if total[key] != line[key]]
+    return lines, f"the stages do not add up to the session's usage line: {', '.join(wrong)}" if wrong else None
 
 
 def workflow_agents(root: Path, run_id: str) -> list[dict]:
@@ -335,8 +477,11 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser.add_argument("--min-requests", type=int, default=5, help="leave out sessions shorter than this (idle ticks)")
     parser.add_argument("--csv", default="")
     parser.add_argument("--by-item", action="store_true", help="with --session: its requests split by each item's window (log.md)")
+    parser.add_argument("--item", default="", help="with --by-item: this item's row alone, its windows since its last earlier pass")
+    parser.add_argument("--stages", action="store_true", help="with --session: the 'Usage by stage' table of decision 579")
+    parser.add_argument("--window", type=int, default=CONTEXT_WINDOW, help="with --stages: the session's context window in tokens")
     parser.add_argument("--log", default="", help="the progress log the items' windows are read from (default: docs/progress/log.md)")
-    parser.add_argument("--name", default="", help="with --by-item: the session's name in the log, where its title and first message do not say it")
+    parser.add_argument("--name", default="", help="with --by-item or --stages: the session's name in the log, where its title and first message do not say it")
     parser.add_argument("--workflow", default="", help="a workflow run's id: each agent's tokens and wall time")
     args = parser.parse_args(argv)
     repo = repo or REPO
@@ -376,7 +521,7 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
             print(f"{len(sessions)} transcripts are called {args.session}: {each}. Name the one you mean by its id.", file=sys.stderr)
             return 1
         print(usage_line(sessions[0], args.session))
-        if args.by_item:
+        if args.by_item or args.stages:
             log = Path(args.log) if args.log else repo / "docs" / "progress" / "log.md"
             name = args.name or name_in(sessions[0]["title"]) or name_in(sessions[0]["said"]) or args.session
             try:
@@ -384,7 +529,18 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
             except OSError as exc:
                 print(f"{log} cannot be read ({exc}): no item's window.", file=sys.stderr)
                 return 1
-            print("\n".join(item_lines(sessions[0], windows)) or f"session {name} started no item in {log}")
+            if args.by_item:
+                if args.item:
+                    windows = last_stretch(windows, args.item)
+                shown = [text for text in item_lines(sessions[0], windows) if not args.item or text.startswith(f"{args.item}:")]
+                print("\n".join(shown) or f"session {name} started no item {args.item + ' ' if args.item else ''}in {log}")
+            if args.stages:
+                table, wrong = stage_table(sessions[0], stage_rows(sessions[0], windows), args.window)
+                print("\n".join(table))
+                if wrong:
+                    print(f"{wrong}.", file=sys.stderr)
+                    return 1
+                print(f"The stages add up to the session's usage line (python tools/usage_report.py --session {args.session} --stages --name {name}).")
         return 0
 
     rows, short = [], 0

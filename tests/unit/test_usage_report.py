@@ -7,9 +7,12 @@ the line in a report's first lines."""
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -23,9 +26,9 @@ ID = "0a1b2c3d-0000-4000-8000-00000000000"  # the fixture's five sessions end in
 ONE, TWO = FOLDER / f"{ID}1.jsonl", FOLDER / f"{ID}2.jsonl"
 
 LINE = (
-    "Usage: session claude-fable-5-2 at high: 2 requests, peak context 2020 tokens, cached re-reads 3000 tokens, output 120 tokens; "
-    "session claude-fable-5-2 at xhigh: 1 request, peak context 5105 tokens, cached re-reads 5000 tokens, output 30 tokens; "
-    "subagents claude-haiku-5-5 at low (2 agents): 3 requests, peak context 604 tokens, cached re-reads 1000 tokens, output 22 tokens "
+    "Usage: session claude-fable-5-2 at high: 2 requests, peak context 2020 tokens, cached re-reads 3000 tokens, new input 230 tokens, output 120 tokens; "
+    "session claude-fable-5-2 at xhigh: 1 request, peak context 5105 tokens, cached re-reads 5000 tokens, new input 105 tokens, output 30 tokens; "
+    "subagents claude-haiku-5-5 at low (2 agents): 3 requests, peak context 604 tokens, cached re-reads 1000 tokens, new input 48 tokens, output 22 tokens "
     f"(python tools/usage_report.py --session ZZ9; transcript {ONE})"
 )
 
@@ -51,7 +54,7 @@ def test_a_session_with_no_title_file_is_named_by_its_first_message_and_says_it_
     code, out, _ = run(capsys, "--session", "ZZ8")
     assert code == 0
     assert out == (
-        "Usage: session claude-fable-5-2 at an unstated effort: 1 request, peak context 777 tokens, cached re-reads 70 tokens, output 3 tokens; "
+        "Usage: session claude-fable-5-2 at an unstated effort: 1 request, peak context 777 tokens, cached re-reads 70 tokens, new input 707 tokens, output 3 tokens; "
         f"no subagent (python tools/usage_report.py --session ZZ8; transcript {TWO})\n"
     ), out
 
@@ -262,3 +265,132 @@ def test_a_blocked_item_and_the_item_after_it_each_keep_their_own_requests(capsy
     assert set(lines) == {"A", "B"}, out
     assert "2 requests" in lines["A"] and "output 9" in lines["A"], lines["A"]
     assert "2 requests" in lines["B"] and "output 6" in lines["B"], lines["B"]
+
+
+# ---------------------------------------------------------------------------- item M-R27 (b) and (g)
+def _lines(path: Path, *lines: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _check_run(session: Path, run: str, agents: dict[str, tuple[str, str]]) -> None:
+    """An item-check run beside the session's transcript as the Workflow tool keeps it: a journal naming each agent's label
+    and a transcript for each ({agent id: (label, its one request's line)})."""
+    folder = session / "subagents" / "workflows" / run
+    _lines(folder / "journal.jsonl", *(json.dumps({"type": "started", "agentId": agent, "label": label}) for agent, (label, _) in agents.items()))
+    for agent, (_, line) in agents.items():
+        _lines(folder / f"agent-{agent}.jsonl", line)
+
+
+def _staged(tmp_path: Path, last: str) -> tuple[Path, list[str]]:
+    """A session of one item with two item-check rounds, ``last`` its last request's line: the transcripts' root, and the
+    log's start and pass lines."""
+    folder = tmp_path / "root" / "C--x-Documents-jjcad"
+    sid = "0f0f0f0f-0000-4000-8000-000000000004"
+    _lines(
+        folder / f"{sid}.jsonl",
+        _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ3."),
+        _asked("2026-12-04T13:00:00Z", "a1", 85, 5),
+        _asked("2026-12-04T13:30:00Z", "a2", 185, 7),
+        _asked("2026-12-04T13:43:00Z", "a3", 285, 9),  # the session's own, while round 1 runs
+        _asked("2026-12-04T13:50:00Z", "a4", 385, 11),
+        _asked("2026-12-04T14:10:00Z", "a5", 485, 4),
+        last,
+    )
+    _lines(folder / sid / "subagents" / "agent-s1.jsonl", _asked("2026-12-04T13:31:00Z", "s1", 50, 2, "claude-haiku-5-5", sub=True))
+    _check_run(
+        folder / sid,
+        "wf_one-1",
+        {
+            "r1": ("reviewer I1", _asked("2026-12-04T13:40:00Z", "r1", 1000, 13, sub=True)),
+            "h1": ("hamilton I1", _asked("2026-12-04T13:41:00Z", "h1", 2000, 17, sub=True)),
+            "v1": ("verify hamilton 0", _asked("2026-12-04T13:45:00Z", "v1", 500, 3, sub=True)),
+        },
+    )
+    _check_run(
+        folder / sid,
+        "wf_two-2",
+        {
+            "r2": ("reviewer I1", _asked("2026-12-04T14:00:00Z", "r2", 100, 1, sub=True)),
+            "h2": ("hamilton I1", _asked("2026-12-04T14:02:00Z", "h2", 200, 2, sub=True)),
+        },
+    )
+    log = [f"- {_local('2026-12-04T13:20:00Z')} start I1: started in session QQ3", f"- {_local('2026-12-04T14:20:00Z')} pass I1: c1; full 3 passed"]
+    return tmp_path / "root", log
+
+
+def _stages(capsys, root: Path, log: Path) -> tuple[str, list[str]]:
+    code = usage_report.main(["--root", str(root), "--session", "QQ3", "--stages", "--window", "1000", "--log", str(log)], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    return out.splitlines()[0], [line for line in out.splitlines() if line.startswith("| ") and not line.startswith("| Stage")]
+
+
+def test_the_stages_give_each_stages_figures_and_add_up_to_the_sessions_usage_line(capsys, tmp_path):
+    """Item M-R27 (g), decision 579 (a): setup, the item's build, each item-check round with its agents' tokens, each fix
+    stretch and the hand-off, each request in one stage, so the rows add up to the usage line, which counts a workflow's
+    agents too."""
+    root, log = _staged(tmp_path, _asked("2026-12-04T14:30:00Z", "a6", 585, 6))
+    _lines(tmp_path / "log.md", *log)
+    line, rows = _stages(capsys, root, tmp_path / "log.md")
+    assert rows == [
+        "| setup | 1 (1, 0) | 85 | 15 | 5 | 10 % |",
+        "| I1: build | 2 (1, 1) | 235 | 30 | 9 | 20 % |",
+        "| I1: item-check round 1 (wf_one-1) | 4 (1, 3) | 3785 | 60 | 42 | 30 % |",
+        "| I1: fixes after round 1 | 1 (1, 0) | 385 | 15 | 11 | 40 % |",
+        "| I1: item-check round 2 (wf_two-2) | 2 (0, 2) | 300 | 30 | 3 | - |",
+        "| I1: fixes after round 2 | 1 (1, 0) | 485 | 15 | 4 | 50 % |",
+        "| the hand-off | 1 (1, 0) | 585 | 15 | 6 | 60 % |",
+        "| all stages | 12 (6, 6) | 5860 | 180 | 80 | |",
+    ], "\n".join(rows)
+    figures = (r"(\d+) requests?,", r"cached re-reads (\d+)", r"new input (\d+)", r"output (\d+)")
+    assert [sum(int(n) for n in re.findall(figure, line)) for figure in figures] == [12, 5860, 180, 80], line
+    session = usage_report.read_session(next((root / "C--x-Documents-jjcad").glob("*.jsonl")))
+    _, wrong = usage_report.stage_table(session, [{"stage": "setup", "requests": 1, "own": 1, "sub": 0, "reread": 85, "fresh": 15, "output": 5, "context": 100}])
+    assert wrong and "requests 1 against 12" in wrong, "a table whose rows miss requests is not called whole"
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        {"name": "Write", "input": {"file_path": "C:\\x\\docs\\progress\\handoff.md"}},
+        {"name": "PowerShell", "input": {"command": ".venv\\Scripts\\python.exe tools/make_prompt.py --session PP61"}},  # the note written by a script, as PP60's
+    ],
+)
+def test_a_hand_off_inside_an_open_item_begins_at_its_note_or_its_prompt(capsys, tmp_path, call):
+    """Item M-R27 (g): a session that hands off mid-item has no pass line to end the item's work."""
+    last = json.loads(_asked("2026-12-04T14:30:00Z", "a6", 585, 6))
+    last["message"]["content"] = [{"type": "tool_use", **call}]
+    root, log = _staged(tmp_path, json.dumps(last))
+    _lines(tmp_path / "log.md", log[0])
+    _, live = _stages(capsys, root, tmp_path / "log.md")  # as the session reads it
+    later = [f"- {_local('2026-12-04T17:00:00Z')} start I1: continued in session QQ9", f"- {_local('2026-12-04T18:00:00Z')} pass I1: c1; full 3 passed"]
+    _lines(tmp_path / "log.md", log[0], *later)  # and as it is read once the next session passed the item (PP60's, PP61's pass)
+    _, rows = _stages(capsys, root, tmp_path / "log.md")
+    assert rows[-3:-1] == ["| I1: fixes after round 2 | 1 (1, 0) | 485 | 15 | 4 | 50 % |", "| the hand-off | 1 (1, 0) | 585 | 15 | 6 | 60 % |"], "\n".join(rows)
+    assert live == rows, "\n".join(live)
+
+
+def test_an_items_row_covers_its_windows_since_its_last_earlier_pass(capsys, tmp_path):
+    """Item M-R27 (b): what a pass records: an item blocked and taken up again is one row over both windows; a fix after a
+    pass is a row of its own, so no request is in two rows."""
+    _lines(
+        tmp_path / "root" / "C--x-Documents-jjcad" / "0f0f0f0f-0000-4000-8000-000000000005.jsonl",
+        _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ4."),
+        _asked("2026-12-04T13:05:00Z", "a1", 100, 1),
+        _asked("2026-12-04T13:25:00Z", "a2", 200, 2),
+        _asked("2026-12-04T13:45:00Z", "a3", 400, 4),
+    )
+    words = ["13:00 start I1: started in session QQ4", "13:10 block I1: Q1, a question", "13:20 start I1: started in session QQ4", "13:30 pass I1: c1; full 3 passed",
+             "13:40 start I1: reopened for a fix in session QQ4"]
+    lines = [f"- {_local(f'2026-12-04T{word[:5]}:00Z')}{word[5:]}" for word in words]
+
+    def row(upto: int) -> str:
+        _lines(tmp_path / "log.md", *lines[:upto])
+        args = ["--root", str(tmp_path / "root"), "--session", "QQ4", "--by-item", "--item", "I1", "--log", str(tmp_path / "log.md")]
+        assert usage_report.main(args, repo=REPO) == 0
+        (found,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith(("I1:", "outside"))]
+        return found
+
+    assert "2 requests (2 the session's, 0 its subagents')" in row(4) and "cached re-reads 300, new input 30, output 3" in row(4), row(4)
+    assert "1 request (1 the session's, 0 its subagents')" in row(5) and "cached re-reads 400, new input 15, output 4" in row(5), row(5)

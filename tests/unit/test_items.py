@@ -7,6 +7,7 @@ import json
 import os
 import stat
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -287,6 +288,63 @@ def test_a_gate_run_s_idle_input_wait_is_logged_apart_and_left_out_of_decision_1
     runs.write_text("", encoding="utf-8")  # the log alone now holds them: the wait is read back from its line
     line = next(x for x in items.cmd_metrics(repo, offline=True) if x.startswith("gate quick"))
     assert line == "gate quick: 2 run(s), mean 1.2 min, longest 2.2 min (the idle-input wait left out)", line
+
+
+def test_a_gate_runs_held_minutes_are_logged_apart_and_left_out_of_decision_113_s_mean(tmp_path):
+    """Item M-R27 (c), decisions 556 (c) and 559 (d): a hold is Dwayne at the PC, not the gate's work, so ``held`` is left out
+    as ``waited`` is; a run logged before the log line carried it has its holds read from runs.jsonl."""
+    repo = make_repo(tmp_path)
+    runs = repo / items.RUNS
+    runs.parent.mkdir(parents=True)
+    entry = {"level": "full", "asked": "full", "ok": True, "count": 5, "seconds": 60.0}
+    old = {**entry, "run": "r0", "minutes": 463.3, "waited": 0.0, "held": 424.2, "end": "2026-12-08 03:39"}
+    new = [{**entry, "run": "r1", "minutes": 70.0, "waited": 5.0, "held": 25.5, "end": "2026-12-09 10:00"}, {**entry, "run": "r2", "minutes": 50.0, "held": 10.5, "end": "2026-12-09 11:00"}]
+    (repo / items.LOG).write_text(items.LOG_HEAD + "- 2026-12-08 03:39 gate full: passed, 5 passed in 60.0 s, 463.3 min (run r0)\n", encoding="utf-8")
+    runs.write_text("".join(json.dumps(e) + "\n" for e in (old, *new)), encoding="utf-8")
+    items.cmd_start(repo, "I1", "B")
+    log = (repo / items.LOG).read_text(encoding="utf-8").splitlines()
+    assert "- 2026-12-09 10:00 gate full: passed, 5 passed in 60.0 s, 70.0 min (5.0 min of it the idle-input wait, 25.5 min of it its tests' holds) (run r1)" in log, log
+    assert "- 2026-12-09 11:00 gate full: passed, 5 passed in 60.0 s, 50.0 min (10.5 min of it its tests' holds) (run r2)" in log, log
+    runs.write_text(json.dumps(old) + "\n", encoding="utf-8")  # the log alone now holds r1 and r2: read back from their lines
+    line = next(x for x in items.cmd_metrics(repo, offline=True) if x.startswith("gate full"))
+    assert line == "gate full: 3 run(s), mean 39.4 min, longest 39.5 min (the idle-input wait and the tests' holds left out)", line
+
+
+def test_a_pass_writes_the_items_tokens_and_allowance_into_the_log(tmp_path, monkeypatch, capsys):
+    """Item M-R27 (b): the pass command writes the item's row as ``usage_report.py --by-item`` reads this session's transcript
+    (named by CLAUDE_CODE_SESSION_ID) with the allowance it was given; where the tokens cannot be read it says why, and the
+    pass stands; a refused pass writes no row."""
+    repo = make_repo(tmp_path / "repo")
+    session = "0f0f0f0f-0000-4000-8000-000000000006"
+    items.cmd_start(repo, "I1", "B")
+    usage = {"input_tokens": 10, "cache_read_input_tokens": 85, "cache_creation_input_tokens": 5, "output_tokens": 7}
+    request = {"type": "assistant", "timestamp": datetime.now(timezone.utc).isoformat(), "requestId": "r", "effort": "xhigh", "message": {"id": "m", "model": "claude-opus-5-5", "usage": usage}}
+    transcript = tmp_path / "home" / ".claude" / "projects" / "C--x-Documents-jjcad" / f"{session}.jsonl"
+    transcript.parent.mkdir(parents=True)
+    transcript.write_text((json.dumps(request) + "\n") * 2, encoding="utf-8")
+    for name in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(name, str(tmp_path / "home"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", session)
+    monkeypatch.setattr(items, "cmd_pass", lambda *args, **more: ["I1 passed"])  # the pass itself: the tests above and below
+    command = ["pass", "I1", "--commit", "1111111", "--reviewer", "PASS"]
+
+    def last() -> str:
+        return (repo / items.LOG).read_text(encoding="utf-8").splitlines()[-1]
+
+    assert items.main([*command, "--allowance", "51 to 53 percent"], repo) == 0
+    assert " usage I1: session B (" in last() and "1 request (1 the session's, 0 its subagents'), tokens in 100 " in last(), last()
+    assert last().endswith("cached re-reads 85, new input 15, output 7; weekly allowance 51 to 53 percent"), last()
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    assert items.main(command, repo) == 0
+    assert " usage I1: not read (no CLAUDE_CODE_SESSION_ID" in last() and "; weekly allowance not given" in last(), last()
+
+    def refused(*args, **more):
+        raise items.ItemsError("not yet")
+
+    before = last()
+    monkeypatch.setattr(items, "cmd_pass", refused)
+    assert items.main(command, repo) == 1 and last() == before
+    capsys.readouterr()
 
 
 def test_the_red_run_rate_is_read_from_each_commits_runs(tmp_path):

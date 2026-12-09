@@ -2224,3 +2224,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-09 07:04 gate quick: passed, 470 passed in 309.21 s, 5.7 min (run 20261209-070437478154-39568)
 - 2026-12-09 07:45 gate full: passed, 5340 passed in 2380.11 s, 40.0 min (run 20261209-074520354539-7992)
 - 2026-12-09 07:47 pass M-R33: d0a9576, ae9da26; full 5340 passed in 2380.11 s at ae9da26; reviewer: item-check round 1 (wf_47779593-c78, held at the base, record stamped): the reviewer PASS, 0 blocker, 0 major, its minor (the survey's S-entry) written as S319, notes 9, 10 and 12 taken in ae9da26, the rest answered in S321; Mr. Hamilton FLAG, no FAIL: rows 1, 2, 4 and 5 fixed in ae9da26 (each test seen failing first), row 3 answered (S321), rows 6 and 7 written as S319
+- 2026-12-09 08:30 gate full: passed, 5340 passed in 2384.74 s, 40.1 min (run 20261209-083012643170-17364)
+- 2026-12-09 17:00 gate quick: passed, 13 passed in 14.94 s, 0.4 min (run 20261209-170047998911-34952)
+- 2026-12-09 17:02 gate quick: passed, 13 passed in 14.51 s, 0.4 min (run 20261209-170215774685-1028)
+- 2026-12-09 17:02 start M-R27: started in session PP63

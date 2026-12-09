@@ -22,7 +22,12 @@ whether that verdict dropped it, and writes it with each lens's state (returned,
 - the run holds at most ``MAX_AGENTS`` agents (two lenses and three verifiers), or it is refused;
 - each agent's effort is read from its record; where the record does not show it, ``item-check`` stands only in a
   session whose own effort is xhigh, and a session at a lower effort keeps the sequential trial (decision 535);
-- each agent's tokens are summed from its transcript, for the report's swarm usage (guardrail 5).
+- each agent's tokens are summed from its transcript, one count a request (``usage_report.requests_of``; until item
+  M-R27 every transcript line was added, about twice that), for the report's swarm usage (guardrail 5);
+- an agent that ran below the ``effort`` its agent file sets is named in the record and the table, from the as-run
+  hook's record (``.gate/as-run.jsonl``) and the agent's own transcript: a note, never a refusal (item M-R27 (d));
+- an item's earlier rounds stay in its record (``rounds``), each with its run, its tokens and its rows as they stood, so
+  a later round never replaces an earlier one's figure (item M-R27 (e)).
 
 ``tools/items.py pass`` calls ``check``: it refuses an item whose file is missing, names a lens not checked, or holds a
 ``hamilton`` FAIL neither fixed nor decided; ``--sequential`` names the sequential trial's two verdicts instead.
@@ -50,7 +55,11 @@ VERIFIED = ("FAIL", "blocker", "major", "FLAG")
 # and the verifiers no longer at the session's effort, so a session below xhigh does not lower the check).
 HAMILTON_HOLDS = ("FAIL", "blocker", "major")
 FILE_EFFORT = {"reviewer": "xhigh", "hamilton": "xhigh", "verifier": "xhigh"}
+LEVELS = ("low", "medium", "high", "xhigh", "max")  # Claude Code's effort levels, lowest first
 CHECK_DIR = Path(".gate") / "review"
+AS_RUN = Path(".gate") / "as-run.jsonl"  # tools/hooks/as_run.py's record
+AGENTS = Path(".claude") / "agents"
+COUNTED = "once a request"  # how the record's tokens are counted; a record with no such word was counted a line at a time
 PROJECTS = Path.home() / ".claude" / "projects"
 _VERIFY_LABEL = re.compile(r"^verify (?P<lens>reviewer|hamilton) (?P<index>\d+)\b")
 
@@ -72,21 +81,12 @@ def find_run(run_id: str, projects: Path = PROJECTS) -> Path:
     return found[0]
 
 
-def tokens_of(transcript: Path) -> dict[str, int]:
-    """The tokens an agent's transcript records: input (with the cache's reads and writes) and output."""
-    total = {"input": 0, "output": 0}
-    try:
-        lines = transcript.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return total
-    for line in lines:
-        try:
-            usage = (json.loads(line).get("message") or {}).get("usage") or {}
-        except (ValueError, AttributeError):
-            continue
-        total["input"] += sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-        total["output"] += int(usage.get("output_tokens") or 0)
-    return total
+def requests_in(transcript: Path) -> list[dict]:
+    """The requests an agent's transcript records, each once (it is written in several lines, each with the request's
+    usage): ``usage_report``'s reading, the one the reports use."""
+    import usage_report  # here, not at the top: `items.py pass` loads this module and reads no transcript
+
+    return usage_report.requests_of(transcript, sub=True)
 
 
 def read_run(run_dir: Path) -> list[dict]:
@@ -117,8 +117,49 @@ def read_run(run_dir: Path) -> list[dict]:
         agent["type"] = meta.get("agentType")
         agent["model"] = meta.get("model")
         agent["effort"] = meta.get("effort")
-        agent["tokens"] = tokens_of(run_dir / f"agent-{agent_id}.jsonl")
+        requests = requests_in(run_dir / f"agent-{agent_id}.jsonl")
+        agent["tokens"] = {"input": sum(r["context"] for r in requests), "output": sum(r["output"] for r in requests)}
+        agent["shown"] = [r["effort"] for r in requests]
     return list(agents.values())
+
+
+def file_effort(repo: Path, kind: str) -> str | None:
+    """The ``effort`` the agent's file sets (None where it sets none), ``FILE_EFFORT``'s where there is no such file."""
+    try:
+        text = (repo / AGENTS / f"{kind}.md").read_text(encoding="utf-8")
+    except OSError:
+        return FILE_EFFORT.get(kind)
+    head = text.split("---", 2)[1] if text.startswith("---") and text.count("---") > 1 else ""
+    found = re.search(r"^effort:\s*(\S+)", head, re.M)
+    return found.group(1) if found else None
+
+
+def note_efforts(repo: Path, agents: list[dict]) -> None:
+    """Write into each agent the effort it ran at and, where that is below its file's or nothing shows it, the note that
+    says so (item M-R27 (d)): the as-run hook's lines for the agent, and its transcript's requests, the lowest of them."""
+    lines: dict[str, list[str]] = {}
+    try:
+        text = (repo / AS_RUN).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    for raw in text.splitlines():
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(line, dict) and line.get("event") == "SubagentStop":
+            lines.setdefault(str(line.get("agent_id")), []).append(str(line.get("effort")))
+    for agent in agents:
+        seen = [(LEVELS.index(e), e, "the as-run record") for e in lines.get(agent["id"], []) if e in LEVELS]
+        seen += [(LEVELS.index(e), e, "its transcript") for e in agent.get("shown") or [] if e in LEVELS]
+        level, agent["as_run"], source = min(seen, key=lambda s: s[0], default=(None, None, ""))
+        want = file_effort(repo, str(agent.get("type")))
+        if want not in LEVELS:
+            continue
+        if level is None:
+            agent["effort_note"] = f"{agent['label']}: neither the as-run record nor its transcript shows its effort (its file's is {want})"
+        elif level < LEVELS.index(want):
+            agent["effort_note"] = f"{agent['label']} ran at {agent['as_run']}, below its file's {want} ({source})"
 
 
 def _lens_state(agent: dict | None) -> tuple[str, list[dict]]:
@@ -160,6 +201,7 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
             "state": state,
             "model": (agent or {}).get("model"),
             "effort": (agent or {}).get("effort") or (f"the session's, {session_effort}" if agent else None),
+            "as_run": (agent or {}).get("as_run"),
             "overall": overall.get("overall") if isinstance(overall, dict) else None,
             "tokens": (agent or {}).get("tokens"),
         }
@@ -195,6 +237,7 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
             "reason": str((result or {}).get("reason", "")),
             "model": agent.get("model"),
             "effort": agent.get("effort") or f"the session's, {session_effort}",
+            "as_run": agent.get("as_run"),
             "tokens": agent.get("tokens"),
         }
         if verdict == "dropped":
@@ -214,6 +257,8 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
         "rows": rows,
         "unverified": unverified(rows),
         "tokens": {k: sum((a.get("tokens") or {}).get(k, 0) for a in agents) for k in ("input", "output")},
+        "counted": COUNTED,
+        "effort_notes": [a["effort_note"] for a in agents if a.get("effort_note")],
         "recorded": datetime.now().isoformat(timespec="seconds"),
     }
 
@@ -225,6 +270,11 @@ def table(check: dict) -> list[str]:
     ]
     for lens, state in check["lenses"].items():
         out.append(f"- {lens}: {state['state']}, overall {state['overall'] or '-'}, {state['model'] or '-'} at {state['effort'] or '-'}")
+    out += [f"- effort, for the report (a note, not a refusal, decision 535): {note}" for note in check.get("effort_notes") or []]
+    if check.get("rounds"):
+        for number, r in enumerate([*check["rounds"], check], 1):
+            counted = "" if r.get("counted") == COUNTED else " (counted a transcript line at a time, before item M-R27: about twice the requests')"
+            out.append(f"- round {number} (run {r['run']}): {r['agents']} agents, tokens in {r['tokens']['input']}, out {r['tokens']['output']}{counted}")
     out.append("| # | Lens | Severity | Finding | Verifier | Dropped |")
     out.append("|---|---|---|---|---|---|")
     for r in check["rows"]:
@@ -258,10 +308,20 @@ def open_holds(record: dict | None) -> list[dict]:
     return [r for r in (record or {}).get("rows", []) if r.get("lens") == "hamilton" and r.get("severity") in HAMILTON_HOLDS and not r.get("resolution")]
 
 
+ROUND_KEYS = ("run", "head", "recorded", "agents", "tokens", "counted", "rows")  # what a record keeps of an earlier round
+
+
 def record_run(repo: Path, record: dict) -> dict:
     """Write a run's record, carrying forward every open Hamilton FAIL of the item's earlier record: decision 323's
-    further round runs on the fix alone and cannot see it, and only a fix or a decision ends it (decision 535)."""
+    further round runs on the fix alone and cannot see it, and only a fix or a decision ends it (decision 535). The
+    earlier rounds stay in it, each with its tokens beside its rows as they stood (item M-R27 (e)); a run recorded again
+    is no new round."""
     earlier = load(repo, record["item"]) or {}
+    rounds = [r for r in earlier.get("rounds") or [] if r.get("run") != record["run"]]
+    if earlier and earlier.get("run") != record["run"]:
+        rounds.append({key: earlier.get(key) for key in ROUND_KEYS})
+    if rounds:
+        record["rounds"] = rounds
     # a run recorded again carries nothing of its own (its rows are there already), only what it carried before
     carried = [
         {**row, "carried_from": row.get("carried_from") or earlier.get("run")}
@@ -372,7 +432,9 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
         pass
     try:
         if args.command == "record":
-            record = merge(args.item, read_run(find_run(args.run, args.projects)), args.run, args.session_effort)
+            agents = read_run(find_run(args.run, args.projects))
+            note_efforts(repo, agents)
+            record = merge(args.item, agents, args.run, args.session_effort)
             head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True)
             record["head"] = head.stdout.strip() if head.returncode == 0 else None  # the commit the lenses read
             record_run(repo, record)
