@@ -356,9 +356,11 @@ def test_the_records_tokens_are_the_transcripts_requests_each_counted_once(tmp_p
 @pytest.mark.parametrize(
     "as_run, ran, in_file, note",
     [
+        ("high", "xhigh", "", "hamilton T1 ran at high, below its file's xhigh (the as-run record)"),  # no level in the file: the one it is known to set
+        ("xhigh", "an unstated effort", '"max"', "hamilton T1 ran at xhigh, below its file's max (the as-run record)"),  # the level in quotes
         ("high", "xhigh", "xhigh", "hamilton T1 ran at high, below its file's xhigh (the as-run record)"),
         (None, "medium", "xhigh", "hamilton T1 ran at medium, below its file's xhigh (its transcript)"),  # the hook wrote no line
-        (None, "an unstated effort", "xhigh", "hamilton T1: neither the as-run record nor its transcript shows its effort (its file's is xhigh)"),
+        (None, "an unstated effort", "xhigh", "hamilton T1: no record shows the effort it ran at (its file's is xhigh)"),
         ("xhigh", "xhigh", "xhigh", None),
         ("medium", "medium", "medium", None),  # the file's own level, whatever the session's
     ],
@@ -367,7 +369,8 @@ def test_an_agent_run_below_its_files_effort_is_named_in_the_record_and_never_re
     """Item M-R27 (d), S283 rows 10 and 14: a session at xhigh merged such an agent without a word."""
     repo = a_repo_with_t1_in_progress(tmp_path)
     (repo / ".claude" / "agents").mkdir(parents=True)
-    (repo / ".claude" / "agents" / "hamilton.md").write_text(f"---\nname: hamilton\neffort: {in_file}\n---\n\neffort: low\n", encoding="utf-8")
+    # a byte-order mark before the front matter, as PowerShell writes one, hides no level
+    (repo / ".claude" / "agents" / "hamilton.md").write_text(f"---\nname: hamilton\neffort: {in_file}\n---\n\neffort: low\n", encoding="utf-8-sig")
     run = a_run(tmp_path, LENSES_PASS, effort=None)
     transcript = run / "agent-a001.jsonl"  # hamilton's
     transcript.write_text(transcript.read_text(encoding="utf-8").replace('"effort": "xhigh"', f'"effort": "{ran}"'), encoding="utf-8")
@@ -409,3 +412,30 @@ def test_the_item_routines_brief_carries_the_ordinary_additions_base_judge_names
     for words in ("`JUDGING_FILES`", "`python tools/base_judge.py status <id>`", '"ordinary additions"', "each of the three prompts", "the report's row for the item"):
         assert words in step, words
     assert ": ordinary additions, " in inspect.getsource(base_judge.status), "base_judge.py status words its lines another way than the routine names them"
+
+
+def test_the_effort_the_run_record_itself_gives_is_read_too(tmp_path):
+    """Item M-R27 (d), item-check round 1's row 5: with the as-run record and the transcript silent, meta.json's effort is
+    the one that shows the agent below its file's; a session at xhigh merges it."""
+    agents = item_check.read_run(a_run(tmp_path, LENSES_PASS, efforts={"hamilton T1": "high"}, ran="an unstated effort"))
+    item_check.note_efforts(tmp_path, agents)
+    assert [a.get("effort_note") for a in agents] == [None, "hamilton T1 ran at high, below its file's xhigh (the run record)"]
+
+
+def test_a_figure_that_cannot_be_read_never_stops_the_record(tmp_path, capsys):
+    """Item M-R27, item-check round 1's row 4: the tokens and the efforts only inform, so an agent file that is not UTF-8, a
+    transcript line whose message is no object and an earlier record with no tokens leave the record written and read."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    (repo / ".claude" / "agents").mkdir(parents=True)
+    (repo / ".claude" / "agents" / "hamilton.md").write_bytes("---\neffort: xhigh\n---\nd\u00e9j\u00e0\n".encode("cp1252"))
+    run = a_run(tmp_path / "r1", LENSES_PASS, run_id="wf_1")
+    transcript = run / "agent-a001.jsonl"
+    transcript.write_text('{"type": "assistant", "message": "cut"}\n' + transcript.read_text(encoding="utf-8"), encoding="utf-8")
+    assert _record(repo, tmp_path / "r1", "wf_1") == 0
+    record = item_check.load(repo, "T1")
+    assert record["tokens"] == {"input": 200, "output": 10}
+    item_check.write(repo, {key: value for key, value in record.items() if key != "tokens"})  # as a record repaired by hand
+    a_run(tmp_path / "r2", LENSES_PASS, run_id="wf_2")
+    assert _record(repo, tmp_path / "r2", "wf_2") == 0
+    assert item_check.main(["show", "T1"], repo=repo) == 0
+    assert "- round 1 (run wf_1): 2 agents, tokens not recorded" in capsys.readouterr().out

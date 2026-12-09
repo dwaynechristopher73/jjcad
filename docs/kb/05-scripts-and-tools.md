@@ -59,7 +59,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/hooks/time_limit_guard.py` | 92 | PreToolUse hook (``Bash\|PowerShell``): a background Python run goes through ``tools/time_limit.py`` (decision 539). |
 | `tools/idle_input.py` | 207 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
-| `tools/item_check.py` | 460 | ``item-check``'s merge and its record (decision 535, item M-R13): the table, made by this script, not by an agent. |
+| `tools/item_check.py` | 464 | ``item-check``'s merge and its record (decision 535, item M-R13): the table, made by this script, not by an agent. |
 | `tools/items.py` | 862 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1227 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/line_hits.py` | 115 | A pytest plugin: which lines of the named source files each test runs (item M-R9, decision 330). |
@@ -117,7 +117,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/timing_reading.py` | 357 | Which tests judge a wall-clock time: the reading behind the ``timing`` marker (item M-R22, decisions 549 (b), 559 (b)). |
 | `tools/ui_durations.py` | 106 | The timings file of the hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289). |
 | `tools/upstream_digest.py` | 461 | The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I. |
-| `tools/usage_report.py` | 606 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |
+| `tools/usage_report.py` | 647 | Token use of a Claude Code session, by model and effort, read from the transcripts on this PC (Phase 2.5 method item M-R5, decision 312). |
 | `tools/verify_report.py` | 661 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tools/workflow_rules.py` | 208 | The workflows' rules (item M-R31, decision 566 (c), rule 9), read from ``.github/workflows/*.yml``. |
 | `tests/data/make_addon_v11.py` | 56 | Writes ``addon_v11.jjcad``: a design saved by the schema version 11 code, before Phase 2.5 item E12 gave each saved feature its owner add-on and version (schema 12). It holds Box1, Spacer1 (the feature type of the test add-on ``tests/data/addons/spacers``), Fillet1 on Spacer1's body (``Body2``) and Box2. The tests open it through ``migrate_v11_to_v12`` with the add-on loaded (every feature comes back and is saved with its owner) and without it (Spacer1 opens as a placeholder naming the add-on it needs, Fillet1 waits on it, Box1 and Box2 are built, and a save writes Spacer1 back as it was). Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 11 (``python tests/data/make_addon_v11.py``); it refuses to run at any other. |

@@ -164,9 +164,10 @@ in each report ("`record`'s tokens"), adds the usage of every transcript line, a
 lines: for M-R20's run it says 48,682,150 tokens in, where the per-request count above says 24,507,831 (verify hamilton
 0's transcript has 22 assistant lines for its 11 requests). The per-request count is the right one; earlier reports'
 swarm figures are about twice it. `item_check.py` is a checker file: its count is for the planner chat to have fixed by
-M-R15's route. (Fixed by item M-R27, 2026-12-09: `record` counts each request once, by `usage_report.py`'s reading; PP62's run `wf_47779593-c78`, recorded at 24,989,692 tokens in, counts 13,540,507, `--workflow`'s sum.) **Who records these from now on** (row 10): no item-routine step does yet (`.claude/skills/item-done/SKILL.md`
-is a checker file); the planner chat places the step (a line in the routine or the prompt); until then each session adds
-its items' rows here.
+M-R15's route. (Fixed by item M-R27, 2026-12-09: `record` counts each request once, by `usage_report.py`'s reading; PP62's run `wf_47779593-c78`, recorded at 24,989,692 tokens in, counts 13,540,507, `--workflow`'s sum; the lines a request takes vary, so the old count was two to five times the requests'.)
+**Who records these from now on** (row 10; settled by item M-R27): `items.py pass` writes each item's row into
+`docs/progress/log.md`, its agents' tokens in it, and each item's record keeps each round's and each agent's; no session adds
+a row here by hand.
 
 The workflow's own run took 1,032 s for its five agents (the harness's notification, `duration_ms` 1032208).
 

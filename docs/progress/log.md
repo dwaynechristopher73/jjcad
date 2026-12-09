@@ -2228,3 +2228,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-09 17:00 gate quick: passed, 13 passed in 14.94 s, 0.4 min (run 20261209-170047998911-34952)
 - 2026-12-09 17:02 gate quick: passed, 13 passed in 14.51 s, 0.4 min (run 20261209-170215774685-1028)
 - 2026-12-09 17:02 start M-R27: started in session PP63
+- 2026-12-09 17:23 gate quick: passed, 1123 passed in 602.29 s, 10.6 min (run 20261209-172346210885-2220)
+- 2026-12-09 17:36 gate quick: passed, 1124 passed in 597.75 s, 10.5 min (run 20261209-173605076699-2456)
+- 2026-12-09 18:16 gate full: passed, 5354 passed in 2371.74 s, 39.9 min (run 20261209-181626813335-10020)
+- 2026-12-09 18:34 method M54 (session PP63, 26b2036): Item M-R27 (decisions 555 (b), 556 (c), 559 (d), 560 (d) and (e), 579): the records. Before: item_check.py's record added the usage of every transcript line, tw

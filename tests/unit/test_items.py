@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import stat
 import sys
 from datetime import datetime, timezone
@@ -332,8 +333,9 @@ def test_a_pass_writes_the_items_tokens_and_allowance_into_the_log(tmp_path, mon
         return (repo / items.LOG).read_text(encoding="utf-8").splitlines()[-1]
 
     assert items.main([*command, "--allowance", "51 to 53 percent"], repo) == 0
-    assert " usage I1: session B (" in last() and "1 request (1 the session's, 0 its subagents'), tokens in 100 " in last(), last()
-    assert last().endswith("cached re-reads 85, new input 15, output 7; weekly allowance 51 to 53 percent"), last()
+    figures = "1 request (1 the session's, 0 its subagents'), tokens in 100 (100 the session's, 0 its subagents'), cached re-reads 85, new input 15, output 7"
+    row = rf"- [-\d]+ [:\d]+ usage I1: session B \([-\d]+ [:\d]+Z to [:\d]+Z, the last request read\) {re.escape(figures)}; weekly allowance 51 to 53 percent"
+    assert re.fullmatch(row, last()), last()
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
     assert items.main(command, repo) == 0
     assert " usage I1: not read (no CLAUDE_CODE_SESSION_ID" in last() and "; weekly allowance not given" in last(), last()

@@ -323,6 +323,8 @@ def _stages(capsys, root: Path, log: Path) -> tuple[str, list[str]]:
     code = usage_report.main(["--root", str(root), "--session", "QQ3", "--stages", "--window", "1000", "--log", str(log)], repo=REPO)
     out = capsys.readouterr().out
     assert code == 0, out
+    # a table copied while the session still runs stops there: it says where (item-check round 1, row 16)
+    assert out.splitlines()[-1].startswith("Read up to the request of 2026-12-04 14:30Z; the stages add up to the session's usage line"), out
     return out.splitlines()[0], [line for line in out.splitlines() if line.startswith("| ") and not line.startswith("| Stage")]
 
 
@@ -337,9 +339,9 @@ def test_the_stages_give_each_stages_figures_and_add_up_to_the_sessions_usage_li
         "| setup | 1 (1, 0) | 85 | 15 | 5 | 10 % |",
         "| I1: build | 2 (1, 1) | 235 | 30 | 9 | 20 % |",
         "| I1: item-check round 1 (wf_one-1) | 4 (1, 3) | 3785 | 60 | 42 | 30 % |",
-        "| I1: fixes after round 1 | 1 (1, 0) | 385 | 15 | 11 | 40 % |",
+        "| I1: after round 1 (fixes) | 1 (1, 0) | 385 | 15 | 11 | 40 % |",
         "| I1: item-check round 2 (wf_two-2) | 2 (0, 2) | 300 | 30 | 3 | - |",
-        "| I1: fixes after round 2 | 1 (1, 0) | 485 | 15 | 4 | 50 % |",
+        "| I1: after round 2 (fixes) | 1 (1, 0) | 485 | 15 | 4 | 50 % |",
         "| the hand-off | 1 (1, 0) | 585 | 15 | 6 | 60 % |",
         "| all stages | 12 (6, 6) | 5860 | 180 | 80 | |",
     ], "\n".join(rows)
@@ -355,6 +357,7 @@ def test_the_stages_give_each_stages_figures_and_add_up_to_the_sessions_usage_li
     [
         {"name": "Write", "input": {"file_path": "C:\\x\\docs\\progress\\handoff.md"}},
         {"name": "PowerShell", "input": {"command": ".venv\\Scripts\\python.exe tools/make_prompt.py --session PP61"}},  # the note written by a script, as PP60's
+        {"name": "Bash", "input": {"command": "& 'C:\\x\\.venv\\Scripts\\python.exe' C:\\x\\jjcad\\tools\\make_prompt.py"}},
     ],
 )
 def test_a_hand_off_inside_an_open_item_begins_at_its_note_or_its_prompt(capsys, tmp_path, call):
@@ -367,7 +370,7 @@ def test_a_hand_off_inside_an_open_item_begins_at_its_note_or_its_prompt(capsys,
     later = [f"- {_local('2026-12-04T17:00:00Z')} start I1: continued in session QQ9", f"- {_local('2026-12-04T18:00:00Z')} pass I1: c1; full 3 passed"]
     _lines(tmp_path / "log.md", log[0], *later)  # and as it is read once the next session passed the item (PP60's, PP61's pass)
     _, rows = _stages(capsys, root, tmp_path / "log.md")
-    assert rows[-3:-1] == ["| I1: fixes after round 2 | 1 (1, 0) | 485 | 15 | 4 | 50 % |", "| the hand-off | 1 (1, 0) | 585 | 15 | 6 | 60 % |"], "\n".join(rows)
+    assert rows[-3:-1] == ["| I1: after round 2 (fixes) | 1 (1, 0) | 485 | 15 | 4 | 50 % |", "| the hand-off | 1 (1, 0) | 585 | 15 | 6 | 60 % |"], "\n".join(rows)
     assert live == rows, "\n".join(live)
 
 
@@ -394,3 +397,26 @@ def test_an_items_row_covers_its_windows_since_its_last_earlier_pass(capsys, tmp
 
     assert "2 requests (2 the session's, 0 its subagents')" in row(4) and "cached re-reads 300, new input 30, output 3" in row(4), row(4)
     assert "1 request (1 the session's, 0 its subagents')" in row(5) and "cached re-reads 400, new input 15, output 4" in row(5), row(5)
+    # the pass's row is read while its window is open: it says up to when, never "the session end" (row 7)
+    assert row(5).startswith("I1: (2026-12-04 13:40Z to 13:45Z, the last request read) "), row(5)
+
+
+def test_an_item_continued_from_an_earlier_session_says_whose_part_is_not_counted_and_whose_rounds_these_are(capsys, tmp_path):
+    """Item M-R27, item-check round 1's rows 2 and 3: a session's transcript holds its own part alone, so M-R31's row, passed
+    in PP61, would have left out PP60's three rounds without a word, and PP61's round, the item's fourth, read "round 1"."""
+    root, log = _staged(tmp_path, _asked("2026-12-04T14:30:00Z", "a6", 585, 6))
+    # QQ0's part ended in an earlier pass and is in that pass's row; QQ1's is in this stretch
+    earlier = ["08:00 start I1: started in session QQ0", "09:00 pass I1: c0; full 3 passed", "10:00 start I1: reopened for a fix in session QQ1"]
+    lines = [f"- {_local(f'2026-12-04T{word[:5]}:00Z')}{word[5:]}" for word in earlier]
+    _lines(tmp_path / "log.md", *lines, log[0].replace("started in", "continued in"), log[1])
+    _, rows = _stages(capsys, root, tmp_path / "log.md")
+    assert [row.split(" | ")[0] for row in rows[2:6]] == [
+        "| I1: item-check round 1 of this session (wf_one-1)",
+        "| I1: after round 1 of this session (fixes)",
+        "| I1: item-check round 2 of this session (wf_two-2)",
+        "| I1: after round 2 of this session (fixes)",
+    ], "\n".join(rows)
+    args = ["--root", str(root), "--session", "QQ3", "--by-item", "--item", "I1", "--log", str(tmp_path / "log.md")]
+    assert usage_report.main(args, repo=REPO) == 0
+    (row,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith("I1:")]
+    assert row.endswith("; not counted here: the part of session QQ1"), row

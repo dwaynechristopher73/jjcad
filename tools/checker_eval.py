@@ -506,9 +506,9 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
                     "model": "",
                     "effort": checked.get("session_effort", ""),
                     "requests": 0,
-                    "tokens_in": int(spent.get("in", 0)) // 2,
+                    "tokens_in": int(spent.get("input", 0)) // 2,  # item_check.py's keys
                     "tokens_reread": 0,
-                    "tokens_out": int(spent.get("out", 0)) // 2,
+                    "tokens_out": int(spent.get("output", 0)) // 2,
                     "seconds": 0.0,
                 }
             entry = {

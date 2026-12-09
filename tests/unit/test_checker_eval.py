@@ -27,6 +27,9 @@ def load(name: str):
 
 
 checker_eval = load("checker_eval")
+sys.path.insert(0, str(REPO / "tools"))
+
+import item_check  # noqa: E402
 
 CASE = {
     "id": "made-1",
@@ -227,12 +230,14 @@ def test_a_score_is_never_taken_again_unsaid_and_compare_refuses_a_side_it_canno
     whose lens read two versions of its agent file."""
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "checker_eval_set.json").write_text(json.dumps({"cases": [CASE]}), encoding="utf-8")
-    on = {"severity": "major", "finding": "COUNT_LIMIT never checked", "evidence": "jjcad/core/shapes.py:12", "fix": "", "dropped": False}
-    record = {
-        "tokens": {"in": 1000, "out": 10},
-        "session_effort": "xhigh",
-        "rows": [{**on, "lens": "reviewer"}, {**on, "lens": "hamilton", "severity": "FLAG", "dropped": True}],
-    }
+    on = {"severity": "major", "finding": "COUNT_LIMIT never checked", "evidence": "jjcad/core/shapes.py:12", "fix": ""}
+    # the record as item_check.py writes one, so the keys read here are the keys it has (M-R27's round 1, rows 6 and 9)
+    agents = [
+        {"label": "reviewer made-1", "type": "reviewer", "result": {"overall": "FLAG", "findings": [on]}, "tokens": {"input": 600, "output": 6}},
+        {"label": "hamilton made-1", "type": "hamilton", "result": {"overall": "FLAG", "findings": [{**on, "severity": "FLAG"}]}, "tokens": {"input": 300, "output": 3}},
+        {"label": "verify hamilton 0", "type": "verifier", "result": {"verdict": "dropped", "reason": "x"}, "tokens": {"input": 100, "output": 1}},
+    ]
+    record = item_check.merge("made-1", agents, "wf_made", "xhigh")
     check = tmp_path / "made-1-check.json"
     check.write_text(json.dumps(record), encoding="utf-8")
     main = checker_eval.main

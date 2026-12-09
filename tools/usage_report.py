@@ -50,7 +50,9 @@ levels shows as two. The usage line names its source, the command and the transc
 The stages (``--stages``): the log's times are this machine's, to the minute, so a request made in the minute of a start
 or a pass may count in the stage beside it. An item-check run is known by its lenses' labels (``reviewer <item>``,
 ``hamilton <item>``); its round holds every agent of the run and what the session itself asked while it ran, and the
-fix stretch runs from its last agent's last request. The hand-off runs from the last item's pass or block; where that
+stretch after it, its fixes and whatever else came before the next round or the pass, runs from its last agent's last
+request. The rounds are the session's own: of an item an earlier session began, they are named "of this session", since
+the item's record counts them all. The hand-off runs from the last item's pass or block; where that
 item is still open, from the session's first edit of ``docs/progress/handoff.md`` or run of ``tools/make_prompt.py``.
 """
 
@@ -70,7 +72,7 @@ GATE = ".gate"
 REPO = Path(__file__).resolve().parents[1]  # the repository this tool is in: its .gate/ is the one place a CSV may go
 CONTEXT_WINDOW = 1_000_000  # the sessions' window in tokens, as get_usage's contextWindow reads it (decision 554 (g)'s pin)
 HAND_OFF = "docs/progress/handoff.md"
-_MAKES_PROMPT = re.compile(r"python\S*\s+tools[/\\]make_prompt\.py\b")  # a command that runs it, every hand-off's
+_MAKES_PROMPT = re.compile(r"python\S*\s+\S*tools[/\\]make_prompt\.py\b")  # a command that runs it, by any path: every hand-off's
 ID_START = re.compile(r"[0-9a-f-]{8,}", re.IGNORECASE)  # what reads as the start of a session's id: never a session's name (C6, BC1)
 
 
@@ -93,8 +95,14 @@ def entries(path: Path):
                 yield entry
 
 
+def message_of(entry: dict) -> dict:
+    """A line's message, {} where it has none or it is no object."""
+    message = entry.get("message")
+    return message if isinstance(message, dict) else {}
+
+
 def text_of(entry: dict) -> str:
-    content = (entry.get("message") or {}).get("content")
+    content = message_of(entry).get("content")
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -126,9 +134,9 @@ def requests_of(path: Path, sub: bool) -> list[dict]:
     and whether it is a subagent's (the file is one, or the line says so)."""
     found: dict[tuple, dict] = {}
     for entry in entries(path):
-        message = entry.get("message") or {}
+        message = message_of(entry)
         usage = message.get("usage")
-        model = message.get("model") or ""
+        model = str(message.get("model") or "")
         if entry.get("type") != "assistant" or not isinstance(usage, dict) or not model or model.startswith("<"):
             continue
         effort = entry.get("effort")
@@ -306,6 +314,22 @@ def last_stretch(windows: list[Window], item: str) -> list[Window]:
     return own[first:]
 
 
+def stretch_sessions(log_text: str, name: str, item: str) -> list[str]:
+    """The sessions that worked on the item in the stretch the session ``name`` worked on, from one pass of the item to its
+    next, in the log's order: each one's requests are in its own transcript, so one session's row is a part where there are
+    others (item M-R27, item-check round 1's rows 2 and 3)."""
+    stretches: list[list[str]] = [[]]
+    for line in log_text.splitlines():
+        match = _LOG_LINE.match(line.strip())
+        if match is None or match["item"] != item:
+            continue
+        if match["what"] == "pass":
+            stretches.append([])
+        elif match["what"] == "start" and (found := re.search(r"\bsession ([A-Za-z0-9-]+)", match["rest"])):
+            stretches[-1].append(found[1])
+    return list(dict.fromkeys(next((s for s in reversed(stretches) if name in s), [name])))
+
+
 def split_by_items(requests: list[dict], windows: list[Window]) -> dict[str, dict]:
     """The requests (the session's and its subagents') of each item's window, and those of no window, summed."""
     out: dict[str, dict] = {}
@@ -325,17 +349,23 @@ def split_by_items(requests: list[dict], windows: list[Window]) -> dict[str, dic
     return {**ordered, **({outside: out[outside]} if outside in out else {})}
 
 
+def last_request(requests: list[dict]) -> datetime | None:
+    return max((at for at in (_utc(r["at"]) for r in requests if r["at"]) if at), default=None)
+
+
 def item_lines(session: dict, windows: list[Window]) -> list[str]:
     spans: dict[str, list[tuple[datetime, datetime | None]]] = {}
     for window in windows:
         spans.setdefault(window.item, []).append((window.start, window.end))
+    read = last_request(session["requests"])
     lines = []
     for key, row in split_by_items(session["requests"], windows).items():
         plural = "" if row["requests"] == 1 else "s"
         own = spans.get(key, [])
         start, end = (own[0][0], own[-1][1]) if own else (None, None)
         count = f"{len(own)} windows, " if len(own) > 1 else ""
-        when = f" ({count}{start:%Y-%m-%d %H:%M}Z to {f'{end:%H:%M}Z' if end else 'the session end'})" if start else ""
+        until = f"{end:%H:%M}Z" if end else f"{read:%H:%M}Z, the last request read" if read else "now"  # an open window: up to what was read
+        when = f" ({count}{start:%Y-%m-%d %H:%M}Z to {until})" if start else ""
         lines.append(
             f"{key}:{when} {row['requests']} request{plural} ({row['own']} the session's, {row['sub']} its subagents'), tokens in {row['in']} "
             f"({row['in'] - row['sub_in']} the session's, {row['sub_in']} its subagents'), cached re-reads {row['reread']}, new input {row['fresh']}, "
@@ -367,7 +397,7 @@ def hand_off_began(path: Path, after: datetime) -> datetime | None:
     """When the session first edited the hand-off note or made the next prompt after ``after``: where a hand-off inside an
     open item begins (a note written by a script shows as no edit of it, as PP60's did)."""
     for entry in entries(path):
-        content = (entry.get("message") or {}).get("content")
+        content = message_of(entry).get("content")
         at = _utc(entry.get("timestamp") or "")
         if entry.get("type") != "assistant" or entry.get("isSidechain") or not isinstance(content, list) or at is None or at < after:
             continue
@@ -381,9 +411,10 @@ def hand_off_began(path: Path, after: datetime) -> datetime | None:
     return None
 
 
-def stage_rows(session: dict, windows: list[Window]) -> list[dict]:
+def stage_rows(session: dict, windows: list[Window], continued: frozenset[str] = frozenset()) -> list[dict]:
     """Each stage's figures in the order the stages began: every request of the session and of its subagents in exactly one
-    stage, an item-check agent's in its run's round, any other in the stage that had begun last when it was made."""
+    stage, an item-check agent's in its run's round, any other in the stage that had begun last when it was made.
+    ``continued`` names the items an earlier session began: their rounds here are not the item's first."""
     rounds = check_rounds(session)
     marks: list[tuple[datetime, int, str]] = []  # a stage's start, a tie's order (an end before a start), its name
     begun: set[str] = set()
@@ -391,14 +422,15 @@ def stage_rows(session: dict, windows: list[Window]) -> list[dict]:
         marks.append((window.start, 1, f"{window.item}: {'build, taken up again' if window.item in begun else 'build'}"))
         begun.add(window.item)
         if window.end is not None:
-            marks.append((window.end, 0, "the hand-off" if n == len(windows) - 1 else "between items"))
+            marks.append((window.end, 0, "the hand-off" if n == len(windows) - 1 else f"between {window.item} and {windows[n + 1].item}"))
     named: dict[str, str] = {}
     count: Counter[str] = Counter()  # this session's rounds of each item
     for run, item, start, end in rounds:
         count[item] += 1
-        named[run] = f"{item}: item-check round {count[item]} ({run})"
-        marks += [(start, 2, named[run]), (end, 3, f"{item}: fixes after round {count[item]}")]
-    last = max((at for at in (_utc(r["at"]) for r in session["requests"] if r["at"] and not r["sub"]) if at), default=None)
+        number = f"{count[item]}{' of this session' if item in continued else ''}"
+        named[run] = f"{item}: item-check round {number} ({run})"
+        marks += [(start, 2, named[run]), (end, 3, f"{item}: after round {number} (fixes)")]
+    last = last_request([r for r in session["requests"] if not r["sub"]])
     if windows and last and (windows[-1].end is None or windows[-1].end > last):  # open when the session ended, whoever passed it later
         began = hand_off_began(session["path"], max([windows[-1].start, *(end for *_, end in rounds)]))
         if began is not None:
@@ -525,7 +557,8 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
             log = Path(args.log) if args.log else repo / "docs" / "progress" / "log.md"
             name = args.name or name_in(sessions[0]["title"]) or name_in(sessions[0]["said"]) or args.session
             try:
-                windows = item_windows(log.read_text(encoding="utf-8"), name)
+                log_text = log.read_text(encoding="utf-8")
+                windows = item_windows(log_text, name)
             except OSError as exc:
                 print(f"{log} cannot be read ({exc}): no item's window.", file=sys.stderr)
                 return 1
@@ -533,14 +566,22 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
                 if args.item:
                     windows = last_stretch(windows, args.item)
                 shown = [text for text in item_lines(sessions[0], windows) if not args.item or text.startswith(f"{args.item}:")]
+                others = [s for s in stretch_sessions(log_text, name, args.item) if s != name] if args.item else []
+                if others:  # never left out without a word: the item's row is this session's part of it
+                    shown = [f"{text}; not counted here: the part of session {', '.join(others)}" for text in shown]
                 print("\n".join(shown) or f"session {name} started no item {args.item + ' ' if args.item else ''}in {log}")
             if args.stages:
-                table, wrong = stage_table(sessions[0], stage_rows(sessions[0], windows), args.window)
+                continued = frozenset(w.item for w in windows if stretch_sessions(log_text, name, w.item)[0] != name)
+                table, wrong = stage_table(sessions[0], stage_rows(sessions[0], windows, continued), args.window)
                 print("\n".join(table))
                 if wrong:
                     print(f"{wrong}.", file=sys.stderr)
                     return 1
-                print(f"The stages add up to the session's usage line (python tools/usage_report.py --session {args.session} --stages --name {name}).")
+                read = last_request(sessions[0]["requests"])  # a table printed while the session runs holds nothing after it
+                print(
+                    f"Read up to the request of {f'{read:%Y-%m-%d %H:%M}Z' if read else 'none'}; the stages add up to the session's usage line "
+                    f"(python tools/usage_report.py --session {args.session} --stages --name {name})."
+                )
         return 0
 
     rows, short = [], 0

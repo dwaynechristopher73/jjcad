@@ -23,9 +23,10 @@ whether that verdict dropped it, and writes it with each lens's state (returned,
 - each agent's effort is read from its record; where the record does not show it, ``item-check`` stands only in a
   session whose own effort is xhigh, and a session at a lower effort keeps the sequential trial (decision 535);
 - each agent's tokens are summed from its transcript, one count a request (``usage_report.requests_of``; until item
-  M-R27 every transcript line was added, about twice that), for the report's swarm usage (guardrail 5);
+  M-R27 every transcript line was added, two to five times that), for the report's swarm usage (guardrail 5);
 - an agent that ran below the ``effort`` its agent file sets is named in the record and the table, from the as-run
-  hook's record (``.gate/as-run.jsonl``) and the agent's own transcript: a note, never a refusal (item M-R27 (d));
+  hook's record (``.gate/as-run.jsonl``), the agent's own transcript and the run record: a note, never a refusal (item
+  M-R27 (d)), as a figure that cannot be read is none;
 - an item's earlier rounds stay in its record (``rounds``), each with its run, its tokens and its rows as they stood, so
   a later round never replaces an earlier one's figure (item M-R27 (e)).
 
@@ -124,19 +125,20 @@ def read_run(run_dir: Path) -> list[dict]:
 
 
 def file_effort(repo: Path, kind: str) -> str | None:
-    """The ``effort`` the agent's file sets (None where it sets none), ``FILE_EFFORT``'s where there is no such file."""
+    """The ``effort`` the agent's file sets; ``FILE_EFFORT``'s where there is no such file or no level can be read in it."""
     try:
-        text = (repo / AGENTS / f"{kind}.md").read_text(encoding="utf-8")
+        text = (repo / AGENTS / f"{kind}.md").read_text(encoding="utf-8-sig", errors="replace")  # a byte-order mark read away
     except OSError:
-        return FILE_EFFORT.get(kind)
+        text = ""
     head = text.split("---", 2)[1] if text.startswith("---") and text.count("---") > 1 else ""
-    found = re.search(r"^effort:\s*(\S+)", head, re.M)
-    return found.group(1) if found else None
+    found = re.search(r"^effort:[ \t]*[\"']?(\w+)", head, re.M)
+    return found.group(1) if found and found.group(1) in LEVELS else FILE_EFFORT.get(kind)
 
 
 def note_efforts(repo: Path, agents: list[dict]) -> None:
     """Write into each agent the effort it ran at and, where that is below its file's or nothing shows it, the note that
-    says so (item M-R27 (d)): the as-run hook's lines for the agent, and its transcript's requests, the lowest of them."""
+    says so (item M-R27 (d)): the as-run hook's lines for the agent, its transcript's requests and the run record's
+    ``meta.json``, the lowest of them."""
     lines: dict[str, list[str]] = {}
     try:
         text = (repo / AS_RUN).read_text(encoding="utf-8", errors="replace")
@@ -152,12 +154,13 @@ def note_efforts(repo: Path, agents: list[dict]) -> None:
     for agent in agents:
         seen = [(LEVELS.index(e), e, "the as-run record") for e in lines.get(agent["id"], []) if e in LEVELS]
         seen += [(LEVELS.index(e), e, "its transcript") for e in agent.get("shown") or [] if e in LEVELS]
+        seen += [(LEVELS.index(e), e, "the run record") for e in [agent.get("effort")] if e in LEVELS]
         level, agent["as_run"], source = min(seen, key=lambda s: s[0], default=(None, None, ""))
         want = file_effort(repo, str(agent.get("type")))
         if want not in LEVELS:
             continue
         if level is None:
-            agent["effort_note"] = f"{agent['label']}: neither the as-run record nor its transcript shows its effort (its file's is {want})"
+            agent["effort_note"] = f"{agent['label']}: no record shows the effort it ran at (its file's is {want})"
         elif level < LEVELS.index(want):
             agent["effort_note"] = f"{agent['label']} ran at {agent['as_run']}, below its file's {want} ({source})"
 
@@ -265,16 +268,17 @@ def merge(item_id: str, agents: list[dict], run_id: str, session_effort: str) ->
 
 def table(check: dict) -> list[str]:
     """The merged table as markdown rows, most severe first, then each dropped finding with its reason."""
-    out = [
-        f"item-check of {check['item']} (run {check['run']}, {check['agents']} agents, tokens in {check['tokens']['input']}, out {check['tokens']['output']}):"
-    ]
+    spent = check.get("tokens") or {}  # a record repaired by hand may lack it: a figure, never a refusal
+    out = [f"item-check of {check['item']} (run {check['run']}, {check['agents']} agents, tokens in {spent.get('input', '-')}, out {spent.get('output', '-')}):"]
     for lens, state in check["lenses"].items():
         out.append(f"- {lens}: {state['state']}, overall {state['overall'] or '-'}, {state['model'] or '-'} at {state['effort'] or '-'}")
     out += [f"- effort, for the report (a note, not a refusal, decision 535): {note}" for note in check.get("effort_notes") or []]
     if check.get("rounds"):
         for number, r in enumerate([*check["rounds"], check], 1):
-            counted = "" if r.get("counted") == COUNTED else " (counted a transcript line at a time, before item M-R27: about twice the requests')"
-            out.append(f"- round {number} (run {r['run']}): {r['agents']} agents, tokens in {r['tokens']['input']}, out {r['tokens']['output']}{counted}")
+            counted = "" if r.get("counted") == COUNTED else " (counted a transcript line at a time, before item M-R27: more than the requests')"
+            spent = r.get("tokens") or {}
+            figures = f"in {spent.get('input')}, out {spent.get('output')}{counted}" if spent else "not recorded"
+            out.append(f"- round {number} (run {r.get('run')}): {r.get('agents')} agents, tokens {figures}")
     out.append("| # | Lens | Severity | Finding | Verifier | Dropped |")
     out.append("|---|---|---|---|---|---|")
     for r in check["rows"]:
