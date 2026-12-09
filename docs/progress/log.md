@@ -2219,3 +2219,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-09 05:22 gate quick: passed, 13 passed in 14.85 s, 0.4 min (run 20261209-052229254545-44600)
 - 2026-12-09 05:24 gate quick: passed, 13 passed in 14.6 s, 0.4 min (run 20261209-052409686668-22868)
 - 2026-12-09 05:24 start M-R33: started in session PP62
+- 2026-12-09 05:51 gate quick: passed, 467 passed in 307.09 s, 5.6 min (run 20261209-055113013892-35396)
+- 2026-12-09 06:31 gate full: passed, 5337 passed in 2380.16 s, 40.0 min (run 20261209-063148677971-18748)
+- 2026-12-09 07:04 gate quick: passed, 470 passed in 309.21 s, 5.7 min (run 20261209-070437478154-39568)
+- 2026-12-09 07:45 gate full: passed, 5340 passed in 2380.11 s, 40.0 min (run 20261209-074520354539-7992)
+- 2026-12-09 07:47 pass M-R33: d0a9576, ae9da26; full 5340 passed in 2380.11 s at ae9da26; reviewer: item-check round 1 (wf_47779593-c78, held at the base, record stamped): the reviewer PASS, 0 blocker, 0 major, its minor (the survey's S-entry) written as S319, notes 9, 10 and 12 taken in ae9da26, the rest answered in S321; Mr. Hamilton FLAG, no FAIL: rows 1, 2, 4 and 5 fixed in ae9da26 (each test seen failing first), row 3 answered (S321), rows 6 and 7 written as S319
