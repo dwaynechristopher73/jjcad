@@ -290,8 +290,10 @@ def no_other_session_is_at_work(repo: Path, git: Runner, gh: Runner) -> None:
 
 
 def git_hooks_are_set(repo: Path, git: Runner, gh: Runner) -> None:
-    """The fourteenth stop (item M-R31's amendment (j)): git's own hooks as decision 576 sets them, the same reading
-    ``python tools/public_guard.py hooks check`` makes."""
+    """The fourteenth stop (item M-R31's amendment (j)): git's own hooks as decision 576 sets them, the set reading
+    ``python tools/public_guard.py hooks check`` makes. The check's proof that git's commit-msg hook refuses a made
+    message (item M-R33 (e)) is not run here: every session's setup runs ``hooks check`` itself, proof and all, before
+    any commit or push (S321)."""
     why = public_guard.hooks_problem(repo)
     if why:
         raise Stop(public_guard.stop_line(why).removeprefix("STOP: "))

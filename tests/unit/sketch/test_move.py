@@ -516,9 +516,38 @@ def test_create_copy_of_a_lone_pattern_copy_makes_a_free_circle_outside_the_patt
 REPO = Path(__file__).resolve().parents[3]
 CASES_DIR = Path(__file__).resolve().parent / "cases"
 ROTATE_CASES = ["178_rotated_slot_keeps_everything_but_its_horizontal", "179_rotated_dimensioned_rectangle_keeps_its_joints_and_dimensions"]
-# the digest of the two cases as the module built them at its import before item M-R33 (sha256 of json.dumps(cases,
-# sort_keys=True), read in session PP62 from the old module's CASES, which equalled the committed JSON files)
-ROTATE_CASES_DIGEST = "048989e6af2006eeea3e7728707fa325158d44c5c97580f3f29ca69c094f97a0"
+# the digest of the two cases as the module built them at its import before item M-R33: sha256 of
+# json.dumps(cases, sort_keys=True) with every number rounded to 9 places, read in session PP62 from the old module's
+# CASES (which equalled the committed JSON files) and from cases(); rounded, so a last-bit change of a solver or a
+# library build is no fault (item M-R33's check round 1, Mr. Hamilton's row 5)
+ROTATE_CASES_DIGEST = "eb634243a65e1a6cc22ea6c676a6ad5aa5ae1df27c7761117976e9527079bdd5"
+
+
+def rounded(value):
+    """``value`` with every float rounded to 9 places, through dicts and lists."""
+    if isinstance(value, float):
+        return round(value, 9)
+    if isinstance(value, dict):
+        return {key: rounded(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [rounded(item) for item in value]
+    return value
+
+
+def same_case(a, b, path: str = "case") -> str | None:
+    """Where two cases differ, or None: ids, types, refs, statuses and counts exactly, every float within 1e-9."""
+    if isinstance(a, float) or isinstance(b, float):
+        ok = isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and math.isclose(a, b, rel_tol=0.0, abs_tol=1e-9)
+        return None if ok else f"{path}: {a!r} against {b!r}"
+    if isinstance(a, dict) and isinstance(b, dict):
+        if a.keys() != b.keys():
+            return f"{path}: keys {sorted(a)} against {sorted(b)}"
+        return next((why for key in a if (why := same_case(a[key], b[key], f"{path}.{key}"))), None)
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return f"{path}: {len(a)} items against {len(b)}"
+        return next((why for n, (x, y) in enumerate(zip(a, b, strict=True)) if (why := same_case(x, y, f"{path}[{n}]"))), None)
+    return None if a == b and type(a) is type(b) else f"{path}: {a!r} against {b!r}"
 _IMPORT_PROBE = """
 import json, os, sys
 repo = sys.argv[1]
@@ -547,14 +576,15 @@ def test_importing_the_rotate_cases_module_imports_and_runs_no_jjcad_code():
 
 
 def test_the_rotate_cases_built_on_use_are_the_committed_solver_cases_178_and_179():
-    """Item M-R33: ``cases()`` builds the two cases when a test asks; each equals the JSON file ``test_solver_cases.py``
-    runs (the same id, entities, constraints and expected values), and their digest is the one the old module's import
-    built."""
+    """Item M-R33: ``cases()`` builds the two cases when a test asks; each matches the JSON file ``test_solver_cases.py``
+    runs (the same ids, types, refs and expected status and dof, every number within 1e-9), and their digest, over values
+    rounded to 9 places, is the one the old module's import built."""
     built = rotate_cases()
     assert [case["name"] for case in built] == ROTATE_CASES
     for case in built:
         committed = json.loads((CASES_DIR / f"{case['name']}.json").read_text(encoding="utf-8"))
-        assert case == committed, f"{case['name']} as built differs from its committed solver case"
-    digest = hashlib.sha256(json.dumps(built, sort_keys=True).encode("utf-8")).hexdigest()
-    print(f"solver cases 178 and 179 built on use: sha256 {digest}")
+        why = same_case(case, committed)
+        assert why is None, f"{case['name']} as built differs from its committed solver case: {why}"
+    digest = hashlib.sha256(json.dumps(rounded(built), sort_keys=True).encode("utf-8")).hexdigest()
+    print(f"solver cases 178 and 179 built on use: sha256 {digest} (every number rounded to 9 places)")
     assert digest == ROTATE_CASES_DIGEST, digest

@@ -118,6 +118,7 @@ def wait_for_quiet(
     poll_s: float = POLL_S,
     say_every_s: float = SAY_EVERY_S,
     parts: dict | None = None,
+    seen: bool = False,
 ) -> float:
     """Return once ``.gate/dwayne-here`` is absent and the last mouse or keyboard input is ``quiet_s`` old: at once when
     both hold, else after polling every ``poll_s``. Once the file has been seen there, its going starts the quiet time
@@ -125,14 +126,14 @@ def wait_for_quiet(
     went, as at the gate's start, so a pause ended from away from the PC (the file removed while the PC sat idle under
     it) still leaves the PC 5 minutes before the next real input. Says why it waits at its start, when the file goes and
     once a minute, and when it ends. Returns the seconds it waited; ``parts``, when given, gets the two waits: ``paused``,
-    the seconds until the file went (0.0 when it was never there), and ``quiet``, the rest."""
+    the seconds until the file went (0.0 when it was never there), and ``quiet``, the rest. ``seen``: the caller has just
+    seen the file there (the gate's plugin), so a going before the first poll still counts (the check's round 1, note 10)."""
     age = input_age_s if age is None else age
     sleep = time.sleep if sleep is None else sleep
     clock = time.monotonic if clock is None else clock
     start = clock()
     said_at: float | None = None
     gone_at: float | None = None  # when the file was seen gone, once it had been seen there
-    seen = False
     while True:
         present = here(path)
         now = clock()
@@ -183,7 +184,7 @@ def pytest_runtest_setup(item) -> None:
     if here():
         test, start, parts = getattr(item, "nodeid", ""), time.time(), {}
         note_hold(test, start)
-        held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True), parts=parts)
+        held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True), parts=parts, seen=True)
         note_hold(test, start, held, parts)
 
 

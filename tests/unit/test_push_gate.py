@@ -193,6 +193,40 @@ def test_a_push_that_names_no_refspec_is_refused_and_one_naming_its_sha_and_bran
     assert push_gate.decide(PUSH, repo) is None
 
 
+def test_a_refspec_with_no_destination_is_refused(repo):
+    """Item M-R33's check round 1, Mr. Hamilton's row 2: git sends a refspec with no ``:<dst>`` through a configured
+    ``remote.<name>.push`` (keeping its ``+``) or ``push.default``, which can send it, forced, to another branch than the
+    one the gate judged: a branch, HEAD or a sha alone is refused; the prescribed ``<sha>:refs/heads/<branch>`` passes."""
+    gated(repo, "quick")
+    for command in ("git push origin phase-2-chunk-6", "git push origin HEAD", f"git push origin {SHA}", "git push -q origin phase-2-chunk-6"):
+        assert push_gate.decide(command, repo) == push_gate.NO_DESTINATION, command
+    assert push_gate.decide(PUSH, repo) is None
+    assert push_gate.decide(f"git push origin {SHA}:phase-2-chunk-6", repo) is None
+
+
+def test_a_force_or_delete_flag_in_any_form_git_reads_is_refused(repo):
+    """Item M-R33's check round 1, Mr. Hamilton's row 4: git reads grouped short options (``-qf`` is ``-q -f``) and a long
+    option by any unique prefix (``--force-w`` is ``--force-with-lease``, ``--tag`` is ``--tags``), so each force, wide or
+    delete flag is refused in those forms too; a quiet push passes."""
+    gated(repo, "quick")
+    for command in (
+        f"git push -qf origin {SHA}:refs/heads/x",
+        f"git push --force-w origin {SHA}:refs/heads/x",
+        f"git push --forc origin {SHA}:refs/heads/x",
+        f"git push --tag origin {SHA}:refs/heads/x",
+        f"git push --mir origin {SHA}:refs/heads/x",
+        f"git push --al origin {SHA}:refs/heads/x",
+        f"git push --force-if origin {SHA}:refs/heads/x",
+        "git push -qd origin refs/heads/x",
+        "git push --del origin x:refs/heads/x",
+        f"git push --pru origin {SHA}:refs/heads/x",
+    ):
+        message = push_gate.decide(command, repo)
+        assert message and "ask Dwayne" in message, command
+    assert push_gate.decide(f"git push -q origin {SHA}:refs/heads/phase-2-chunk-6", repo) is None
+    assert push_gate.decide(f"git push --quiet origin {SHA}:refs/heads/phase-2-chunk-6", repo) is None
+
+
 def test_gh_out_of_reach_lets_a_branch_push_go_with_a_warning(repo):
     gated(repo, "quick")
     repo.gh_down = True

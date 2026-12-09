@@ -163,3 +163,22 @@ def test_a_held_gate_whose_pause_file_goes_waits_the_quiet_minutes_before_its_ne
     started, ended = [json.loads(line) for line in holds.read_text(encoding="utf-8").splitlines()]
     assert started["test"] == ended["test"] == "tests/ui/test_a.py::test_one" and "seconds" not in started, started
     assert (ended["seconds"], ended["paused"], ended["quiet"]) == (700.0, 400.0, 300.0), ended
+
+
+def test_a_pause_file_gone_before_the_holds_first_poll_still_gets_its_quiet_minutes(tmp_path, monkeypatch):
+    """Item M-R33's check round 1, the reviewer's note 10: the plugin saw the file, and it went before the wait's first
+    poll; the wait is told the file was seen, so the next test still waits 5 minutes from then on an idle PC."""
+    monkeypatch.delenv(idle_input.HOLDS_VAR, raising=False)
+    monkeypatch.setattr(idle_input, "HERE", tmp_path / "dwayne-here")
+    idle_input.HERE.write_text("", encoding="utf-8")
+    world = World(now=4000.0, last_input=0.0)
+    real = idle_input.wait_for_quiet
+
+    def gone_first(**kwargs):
+        idle_input.HERE.unlink()  # between the plugin's here() and the wait's first poll
+        kwargs.update(path=idle_input.HERE, age=world.age, sleep=world.sleep, clock=lambda: world.now, say=world.said.append)
+        return real(**kwargs)
+
+    monkeypatch.setattr(idle_input, "wait_for_quiet", gone_first)
+    idle_input.pytest_runtest_setup(type("Item", (), {"nodeid": "tests/ui/test_a.py::test_one"})())
+    assert world.now == 4300.0, f"the next test started at {world.now} s, not 5 minutes after the file went at 4000 s"

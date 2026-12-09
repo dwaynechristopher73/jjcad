@@ -22,7 +22,12 @@ passes:
    one or a grown baseline refused (a fast-forward of ``main`` holds no such commit, check 3 having put every one on
    origin);
 8. git's own hooks set (the SPEC's amendment (k)): where HEAD holds ``tools/githooks/``, a plain push waits while
-   ``core.hooksPath`` does not read it or a shim differs from HEAD's (``public_guard.hooks_problem``).
+   ``core.hooksPath`` does not read it or a shim differs from HEAD's (``public_guard.hooks_problem``);
+9. the push names itself in full (item M-R33 (d), decision 578 (a), Mr. Hamilton's G3, and its check round 1): a remote
+   and one refspec with its destination, ``<sha>:refs/heads/<branch>`` (``NO_REFSPEC``, ``NO_DESTINATION``), since a
+   configured ``remote.<name>.push`` or ``push.default`` sends a push without them where it says, force mark and all;
+   and check 6's flags are read as git reads them, grouped short options split and a long option by its prefix
+   (``flag_words``, ``names_one_of``).
 
 The Claude hooks only refuse (decisions 576 and 577; ``shell_refusal`` and ``unread``), before any of that, for every
 Bash and PowerShell command: (k) the words that switch git's hooks off or reach past them (``HOOK_OFF_WORDS``, anywhere,
@@ -51,6 +56,9 @@ MAIN = "main"
 TESTS = "tests.yml"  # the runs read: the tests workflow's alone, never an upstream-digest run (decision 235)
 _FORCE = ("-f", "--force", "--force-if-includes", "--mirror", "--all", "--tags")
 _DELETE = ("-d", "--delete", "--prune")
+# item M-R33's check round 1, row 4: git takes a long option by any unique prefix, so these are read by prefix too
+_FORCE_LONG = ("--force", "--force-with-lease", "--force-if-includes", "--mirror", "--all", "--tags")
+_DELETE_LONG = ("--delete", "--prune")
 _VALUE_OPTIONS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed")
 _REDIRECT = re.compile(r"^[0-9*]?>>?(?:&[0-9])?")  # 2>&1, >, >>, *>, 2>file (Bash and PowerShell)
 
@@ -642,6 +650,34 @@ NO_REFSPEC = (
 )
 
 
+NO_DESTINATION = (
+    "This push's refspec names no destination (no `:refs/heads/<branch>`): git sends such a ref through a configured "
+    "remote.<name>.push, keeping its force mark, or push.default, which can send it to another branch than the one the "
+    "gate judged. Write the commit's full sha and its branch, as `git push origin <sha>:refs/heads/<branch>` (item M-R33's "
+    "check round 1, Mr. Hamilton's row 2)."
+)
+
+
+def flag_words(flags: list[str]) -> list[str]:
+    """Each flag as git reads it (item M-R33's check round 1, Mr. Hamilton's row 4): a group of short options split
+    (``-qf`` is ``-q`` and ``-f``), a long option without its ``=value``."""
+    words: list[str] = []
+    for flag in flags:
+        if flag.startswith("--"):
+            words.append(flag.split("=", 1)[0])
+        elif flag.startswith("-") and len(flag) > 2:
+            words.extend("-" + letter for letter in flag[1:])
+        else:
+            words.append(flag)
+    return words
+
+
+def names_one_of(word: str, options: tuple[str, ...]) -> bool:
+    """Whether a long option word names one of ``options`` as git reads it: the option itself or a prefix of it (git takes
+    a unique prefix; an ambiguous one, which git refuses, is refused here too)."""
+    return word.startswith("--") and len(word) > 2 and any(option.startswith(word) for option in options)
+
+
 def _check_push(push: Push, repo, warn) -> str | None:
     if len(push.positionals) < 2:  # item M-R33 (d): every prescribed push names a remote and one refspec
         raise Blocked(NO_REFSPEC)
@@ -650,9 +686,10 @@ def _check_push(push: Push, repo, warn) -> str | None:
         raise Blocked(f"git's own hooks are not set as decisions 576 and 577 set them ({problem}): Dwayne runs `python tools/public_guard.py hooks install` (and puts a changed shim back from HEAD), then the push goes.")
     if any(ch in spec for spec in push.positionals for ch in "(){}`$"):
         raise Blocked("A remote or a refspec of this push holds a bracket or a variable the gate cannot read: write the full sha and the branch themselves, as a plain git push.")
-    if any(f.startswith("--force-with-lease") or f in _FORCE for f in push.flags) or any(p.startswith("+") for p in push.positionals[1:]):
+    words = flag_words(push.flags)
+    if any(w in _FORCE or names_one_of(w, _FORCE_LONG) for w in words) or any(p.startswith("+") for p in push.positionals[1:]):
         raise Blocked("A force push (or --all, --mirror, --tags) rewrites or widens what the remote holds: ask Dwayne, who pushes it by hand if it is meant.")
-    if any(f in _DELETE for f in push.flags) or any(p.startswith(":") for p in push.positionals[1:]):
+    if any(w in _DELETE or names_one_of(w, _DELETE_LONG) for w in words) or any(p.startswith(":") for p in push.positionals[1:]):
         raise Blocked("This deletes a branch on the remote: ask Dwayne, who does it by hand if it is meant.")
     sides = [side for spec in push.positionals[1:] for side in spec.partition(":")[::2] if side]
     named = {side.removeprefix("refs/heads/") for side in sides}
@@ -661,12 +698,14 @@ def _check_push(push: Push, repo, warn) -> str | None:
         raise Blocked(records)
     # a tag's object carries its own message and tagger, which check 7 does not read (item-check round 1, row 14)
     follow = any(value.lower().startswith("push.followtags") for value in push.configs) or repo.follow_tags()  # round 2's note 15
-    tagged = follow or "--follow-tags" in push.flags or any(side.startswith("refs/tags/") for side in sides)
+    tagged = follow or any(names_one_of(w, ("--follow-tags",)) for w in words) or any(side.startswith("refs/tags/") for side in sides)
     if tagged or any(repo.kind(spec.partition(":")[0]) == "tag" for spec in push.positionals[1:] if spec.partition(":")[0]):
         raise Blocked("This pushes a tag, whose message and tagger the gate does not read: ask Dwayne, who pushes it by hand if it is meant.")
     sha, branch = target(push, repo)
     if branch in RECORD_REFS:
         raise Blocked(records)
+    if ":" not in push.positionals[1]:  # a ref with no destination goes where git's push configuration sends it
+        raise Blocked(NO_DESTINATION)
     dirty = repo.dirty()
     if dirty:
         raise Blocked(f"The working tree is not clean ({len(dirty)} changed or untracked file(s), first: {_shown(dirty[0].strip(), repo)}): commit or clear them, run the gate, then push.")

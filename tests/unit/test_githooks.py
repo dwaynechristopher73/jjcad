@@ -333,6 +333,17 @@ def test_a_shim_changed_only_in_the_index_is_refused_by_the_check_and_by_a_plain
     (made.path / "tools" / "githooks" / "post-commit").write_bytes(b"#!/bin/sh\nexit 0\n")
     git(made.path, "add", "tools/githooks/post-commit")
     assert pg.hooks_problem(made.path) == "tools/githooks/post-commit is staged in the index, and HEAD holds no such file"
+    git(made.path, "rm", "-q", "--cached", "tools/githooks/post-commit")
+    (made.path / "tools" / "githooks" / "post-commit").unlink()
+    # item-check round 1, Mr. Hamilton's row 1: a file of the same name in a sub-folder, holding HEAD's shim, staged
+    # executable after the lax one, must not stand in for it (each file is read by its path in the folder)
+    shim.write_bytes(b"#!/bin/sh\nexit 0\n")
+    git(made.path, "add", "tools/githooks/pre-commit")
+    shim.write_bytes(kept)
+    (made.path / "tools" / "githooks" / "sub").mkdir()
+    (made.path / "tools" / "githooks" / "sub" / "pre-commit").write_bytes(kept)
+    git(made.path, "add", "--chmod=+x", "tools/githooks/sub/pre-commit")
+    assert pg.hooks_problem(made.path) == "tools/githooks/pre-commit's staged copy in the index differs from HEAD's", pg.hooks_problem(made.path)
 
 
 @pytest.mark.parametrize("hook_run", [True, False], ids=["git hook run", "a made commit"])
@@ -355,6 +366,10 @@ def test_the_hooks_check_shows_the_commit_msg_hook_refusing_a_made_message_by_it
     assert pg.main(["hooks", "check"]) == 1
     line = capsys.readouterr().out.strip()
     assert line.startswith("STOP: git's own hooks are not set") and "let a made message holding a private address through" in line, line
+    # item-check round 1, the reviewer's note 9: a hook that refuses by another rule is named by that rule
+    odd = shimmed(tmp_path / "odd", template, commit_msg=b"#!/bin/sh\necho 'refused (token)' >&2\nexit 1\n")
+    why, _how = pg.hooks_proof(odd.path, hook_run=hook_run)
+    assert why and "by the rule token, not by the rule private-address" in why, why
 
 
 def test_the_claude_hooks_refuse_a_plain_commit_or_push_while_gits_hooks_are_not_set(work):

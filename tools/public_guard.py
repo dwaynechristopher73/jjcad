@@ -655,22 +655,28 @@ def hooks_path(repo: Path) -> str | None:
 EXECUTABLE = "100755"  # a shim's mode: git on POSIX skips a hook that is not executable (item-check round 4, row 6)
 
 
-def head_blobs(repo: Path) -> dict[str, str] | None:
-    """The files HEAD holds in ``tools/githooks``, each name's blob id; None when HEAD holds no such folder (or there is
-    no HEAD)."""
+def _in_hooks(path: str) -> str:
+    """A repository path under ``tools/githooks`` as its path there (``sub/pre-commit`` stays apart from ``pre-commit``:
+    item M-R33's check round 1, Mr. Hamilton's row 1)."""
+    return path.removeprefix(HOOKS_DIR + "/")
+
+
+def head_blobs(repo: Path) -> dict[str, tuple[str, str]] | None:
+    """Every file HEAD holds under ``tools/githooks``, a sub-folder's too, by its path there: its mode and blob id; None
+    when HEAD holds no such folder (or there is no HEAD)."""
     if not _has_head(repo):
         return None
-    rows = [row for row in _git(repo, "ls-tree", "-z", "HEAD", HOOKS_DIR + "/").split("\0") if row]
+    rows = [row for row in _git(repo, "ls-tree", "-r", "-z", "HEAD", HOOKS_DIR + "/").split("\0") if row]
     if not rows:
         return None
-    return {path.rsplit("/", 1)[-1]: meta.split()[2] for meta, _, path in (row.partition("\t") for row in rows)}
+    return {_in_hooks(path): (meta.split()[0], meta.split()[2]) for meta, _, path in (row.partition("\t") for row in rows)}
 
 
 def index_entries(repo: Path) -> dict[str, tuple[str, str]]:
-    """Each ``tools/githooks`` file in the index, by name: its mode and its blob id, the next commit's (what a checkout
-    writes)."""
+    """Every file the index holds under ``tools/githooks``, a sub-folder's too, by its path there: its mode and blob id,
+    the next commit's (what a checkout writes)."""
     rows = [row for row in _git(repo, "ls-files", "-s", "-z", "--", HOOKS_DIR + "/").split("\0") if row]
-    return {row.partition("\t")[2].rsplit("/", 1)[-1]: (row.split()[0], row.split()[1]) for row in rows}
+    return {_in_hooks(row.partition("\t")[2]): (row.split()[0], row.split()[1]) for row in rows}
 
 
 def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
@@ -692,12 +698,14 @@ def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
             return f"HEAD's {HOOKS_DIR} holds no {name}"
         if modes.get(name) != EXECUTABLE:
             return f"{HOOKS_DIR}/{name} is not executable in the index (mode {modes.get(name, 'none')})"
+    # the index and HEAD hold the same paths and blobs (a shim's mode is the check above's: executable in the index,
+    # which a commit making HEAD's shims executable needs, M-R31's round 4, row 6)
     for name in sorted(set(blobs) | set(staged)):
         if name not in blobs:
             return f"{HOOKS_DIR}/{name} is staged in the index, and HEAD holds no such file"
-        if name not in staged or staged[name][1] != blobs[name]:
+        if name not in staged or staged[name][1] != blobs[name][1]:
             return f"{HOOKS_DIR}/{name}'s staged copy in the index differs from HEAD's"
-    for name, blob in sorted(blobs.items()):
+    for name, (_mode, blob) in sorted(blobs.items()):
         file = repo / HOOKS_DIR / name
         if not file.is_file() or file.read_bytes() != _git(repo, "cat-file", "blob", blob, binary=True):
             return f"{HOOKS_DIR}/{name} differs from HEAD's"
@@ -751,7 +759,10 @@ def hooks_proof(repo: Path, hook_run: bool | None = None) -> tuple[str | None, s
     if done.returncode == 0:
         return f"git's commit-msg hook, run by {how}, let a made message holding a private address through", how
     if f"({PROOF_RULE})" not in done.stderr:
-        return f"git's commit-msg hook, run by {how}, failed (exit {done.returncode}) but not by the rule {PROOF_RULE}", how
+        # the rule it did refuse by (a rule's name holds no value; item M-R33's check round 1, the reviewer's note 9)
+        rules = re.findall(r"\(([a-z][a-z-]*)\)", done.stderr)
+        seen = f"by the rule {rules[-1]}" if rules else "with no rule named"
+        return f"git's commit-msg hook, run by {how}, refused it (exit {done.returncode}) {seen}, not by the rule {PROOF_RULE}", how
     return None, how
 
 
