@@ -1112,7 +1112,7 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Hands-on.** None.
 
-**Depends on.** M-R33.
+**Depends on.** M-R27.
 
 ### M-R28. The golden and watchdog files on the list (route B)
 
@@ -1171,18 +1171,19 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **ITEM M-R27:** `item_check.py record` counts tokens once per request; each item's pass writes its tokens and allowance; `items.py metrics` leaves `held` out of decision 113's mean; the record names an agent that ran below its file's effort.
 
-**Behaviour.** (a) The token count matches the transcript's per-request figure (about half today's, 555 (b)). (b) At `items.py pass`, `usage_report.py --by-item` writes the item's row to the progress log. (c) `held` joins `waited` outside decision 113's mean (556 (c)). (d) An agent whose as-run effort (`as_run.py`'s record) is below its agent file's `effort` is named in the check's record and the report: a note, never a refusal (decision 535 unchanged; S283 rows 10 and 14). (e) `item_check.py record` keeps each round's token count beside that round's rows; a later round never replaces an earlier round's figure. (f) The item routine `.claude/skills/item-done/` carries `python tools/base_judge.py status <id>`'s ordinary-addition lines into each item-check brief and the report's item row for an item whose diff touches a file in `JUDGING_FILES` (decision 560 (d)).
+**Behaviour.** (a) The token count matches the transcript's per-request figure (about half today's, 555 (b)). (b) At `items.py pass`, `usage_report.py --by-item` writes the item's row to the progress log. (c) `held` joins `waited` outside decision 113's mean (556 (c)). (d) An agent whose as-run effort (`as_run.py`'s record) is below its agent file's `effort` is named in the check's record and the report: a note, never a refusal (decision 535 unchanged; S283 rows 10 and 14). (e) `item_check.py record` keeps each round's token count beside that round's rows; a later round never replaces an earlier round's figure. (f) The item routine `.claude/skills/item-done/` carries `python tools/base_judge.py status <id>`'s ordinary-addition lines into each item-check brief and the report's item row for an item whose diff touches a file in `JUDGING_FILES` (decision 560 (d)). (g) `python tools/usage_report.py --session <id> --stages` prints the "Usage by stage" table of decision 579 (a) from the session's transcript and the progress log (setup; each item's build; each item-check round with its agents' tokens; each fix stretch; the hand-off), each row its requests, cached re-reads, new input, output and the context percent at its end, the rows adding up to the session's usage line; the hand-off report copies it.
 
-**Source.** Decisions 535, 555 (b), 556 (c), 559 (d); S274 (3), S283. Not a Fusion behaviour.
+**Source.** Decisions 535, 555 (b), 556 (c), 559 (d); S274 (3), S283; decision 579. Not a Fusion behaviour.
 
 **Tests.**
 - Each of (a) to (d) on a scratch transcript or record, each seen failing with its part stubbed out.
 - Two rounds recorded for one item read back with both figures. Seen failing first.
 - The item routine's brief for an item touching a listed file carries the status lines: seen failing with the step left out.
+- `--stages` on a scratch transcript and log prints each stage's row and rows that add up to the session's total, seen failing with the split stubbed out.
 
 **Hands-on.** None.
 
-**Depends on.** M-R26.
+**Depends on.** M-R33.
 
 ### E15. Import hardening (route F)
 
