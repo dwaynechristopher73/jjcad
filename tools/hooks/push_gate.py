@@ -581,11 +581,11 @@ RECORD_REFS = ("docs/team-records", "docs/leather-kb")  # rule (1): the records 
 
 
 def target(push: Push, repo) -> tuple[str, str]:
-    """The pushed commit's sha and the remote branch it goes to."""
+    """The pushed commit's sha and the remote branch it goes to (``_check_push`` has refused a push naming no refspec)."""
     refspecs = push.positionals[1:]
     if len(refspecs) > 1:
         raise Blocked("This pushes more than one refspec: push one commit, by its sha, to one branch (decision 100).")
-    spec = refspecs[0] if refspecs else "HEAD"
+    spec = refspecs[0]
     source, _, dest = spec.partition(":")
     if not _:
         dest = repo.current_branch() if source == "HEAD" else source
@@ -635,7 +635,16 @@ def decide(command: str, repo, warn=lambda text: None) -> str | None:
         return str(exc)
 
 
+NO_REFSPEC = (
+    "This push does not name its remote and its refspec (a bare git push, a remote alone, or a remote given by --repo): "
+    "a configured remote.<name>.push can make such a push send, even force, every branch unseen. Write the remote, the "
+    "commit's full sha and its branch, as `git push origin <sha>:refs/heads/<branch>` (decision 578 (a), Mr. Hamilton's G3)."
+)
+
+
 def _check_push(push: Push, repo, warn) -> str | None:
+    if len(push.positionals) < 2:  # item M-R33 (d): every prescribed push names a remote and one refspec
+        raise Blocked(NO_REFSPEC)
     problem = repo.hooks()
     if problem:
         raise Blocked(f"git's own hooks are not set as decisions 576 and 577 set them ({problem}): Dwayne runs `python tools/public_guard.py hooks install` (and puts a changed shim back from HEAD), then the push goes.")

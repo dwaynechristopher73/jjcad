@@ -5,6 +5,8 @@
     python tools/public_guard.py prune            drop the baseline's entries whose line is gone (it only shrinks)
     python tools/public_guard.py hooks install    set git's own hooks (core.hooksPath to tools/githooks), once
     python tools/public_guard.py hooks check      every setup's check: exit 1 with a STOP line when they are not set
+                                                  (a shim's staged or working-tree copy not HEAD's included) or
+                                                  when git's commit-msg hook does not refuse a made message (M-R33)
     python tools/public_guard.py hook <name> ...  the entry point the shims in tools/githooks run (pre-commit,
                                                   commit-msg, pre-push); exit 1 on a refusal or on any error
 
@@ -46,6 +48,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -652,45 +655,51 @@ def hooks_path(repo: Path) -> str | None:
 EXECUTABLE = "100755"  # a shim's mode: git on POSIX skips a hook that is not executable (item-check round 4, row 6)
 
 
-def head_shims(repo: Path) -> dict[str, bytes] | None:
-    """The files HEAD holds in ``tools/githooks``, by name; None when HEAD holds no such folder (or there is no HEAD)."""
+def head_blobs(repo: Path) -> dict[str, str] | None:
+    """The files HEAD holds in ``tools/githooks``, each name's blob id; None when HEAD holds no such folder (or there is
+    no HEAD)."""
     if not _has_head(repo):
         return None
     rows = [row for row in _git(repo, "ls-tree", "-z", "HEAD", HOOKS_DIR + "/").split("\0") if row]
     if not rows:
         return None
-    out = {}
-    for row in rows:
-        meta, _, path = row.partition("\t")
-        out[path.rsplit("/", 1)[-1]] = _git(repo, "cat-file", "blob", meta.split()[2], binary=True)
-    return out
+    return {path.rsplit("/", 1)[-1]: meta.split()[2] for meta, _, path in (row.partition("\t") for row in rows)}
 
 
-def index_modes(repo: Path) -> dict[str, str]:
-    """Each ``tools/githooks`` file's mode in the index: the next commit's, and what a checkout writes."""
+def index_entries(repo: Path) -> dict[str, tuple[str, str]]:
+    """Each ``tools/githooks`` file in the index, by name: its mode and its blob id, the next commit's (what a checkout
+    writes)."""
     rows = [row for row in _git(repo, "ls-files", "-s", "-z", "--", HOOKS_DIR + "/").split("\0") if row]
-    return {row.partition("\t")[2].rsplit("/", 1)[-1]: row.split()[0] for row in rows}
+    return {row.partition("\t")[2].rsplit("/", 1)[-1]: (row.split()[0], row.split()[1]) for row in rows}
 
 
 def hooks_problem(repo: Path, need_head: bool = True) -> str | None:
     """Why git's own hooks are not as decision 576 sets them in ``repo``, or None: ``core.hooksPath`` not reading
-    ``tools/githooks``, or a shim not HEAD's. With ``need_head`` off (the Claude hooks' reading, (k)) a HEAD that holds
-    no ``tools/githooks`` is no problem: the hooks came in with this item. The value read is never shown."""
-    shims = head_shims(repo)
-    if shims is None:
+    ``tools/githooks``, or a shim not HEAD's, in the index (its staged copy, item M-R33 (c), Mr. Hamilton's G1: a shim
+    changed only there is refused before the commit that would carry it) or in the working tree. With ``need_head`` off
+    (the Claude hooks' reading, (k)) a HEAD that holds no ``tools/githooks`` is no problem: the hooks came in with this
+    item. The value read is never shown."""
+    blobs = head_blobs(repo)
+    if blobs is None:
         return f"HEAD holds no {HOOKS_DIR}/" if need_head else None
     value = hooks_path(repo)
     if value != HOOKS_DIR:
         return f"core.hooksPath {'is unset' if value is None else 'reads another folder'}, not {HOOKS_DIR}"
-    modes = index_modes(repo)
+    staged = index_entries(repo)
+    modes = {name: mode for name, (mode, _blob) in staged.items()}
     for name in SHIMS:
-        if name not in shims:
+        if name not in blobs:
             return f"HEAD's {HOOKS_DIR} holds no {name}"
         if modes.get(name) != EXECUTABLE:
             return f"{HOOKS_DIR}/{name} is not executable in the index (mode {modes.get(name, 'none')})"
-    for name, blob in sorted(shims.items()):
+    for name in sorted(set(blobs) | set(staged)):
+        if name not in blobs:
+            return f"{HOOKS_DIR}/{name} is staged in the index, and HEAD holds no such file"
+        if name not in staged or staged[name][1] != blobs[name]:
+            return f"{HOOKS_DIR}/{name}'s staged copy in the index differs from HEAD's"
+    for name, blob in sorted(blobs.items()):
         file = repo / HOOKS_DIR / name
-        if not file.is_file() or file.read_bytes() != blob:
+        if not file.is_file() or file.read_bytes() != _git(repo, "cat-file", "blob", blob, binary=True):
             return f"{HOOKS_DIR}/{name} differs from HEAD's"
     return None
 
@@ -701,6 +710,49 @@ def stop_line(why: str) -> str:
         f"STOP: git's own hooks are not set as decisions 576 and 577 set them ({why}): Dwayne runs `{INSTALL}` in the jjcad folder "
         f"(and puts a changed shim back from HEAD with `git checkout HEAD -- {HOOKS_DIR}`), then the session starts again."
     )
+
+
+PROOF_RULE = "private-address"  # the rule git's commit-msg hook must refuse the made message by (item M-R33 (e))
+HOOK_RUN = (2, 36)  # the first git with `git hook run`
+
+
+def made_message() -> str:
+    """The hooks check's made commit message: a private network address, built from parts at run time, so this file holds
+    no literal a rule matches (H8) and the value is one ``git log -S`` finds nowhere (decision 576 (f))."""
+    return "P2: the hooks check's made message, never committed, names " + ".".join(("10", "20", "30", "40")) + "\n"
+
+
+def git_version(repo: Path) -> tuple[int, int]:
+    """git's major and minor version (``git version 2.56.1.windows.1`` reads (2, 56)); (0, 0) when it cannot be read."""
+    match = re.search(r"(\d+)\.(\d+)", _git(repo, "--version"))
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+
+
+def hooks_proof(repo: Path, hook_run: bool | None = None) -> tuple[str | None, str]:
+    """Item M-R33 (e), Mr. Hamilton's G4: git's own ``commit-msg`` hook, run on a made message holding a private address,
+    must refuse it by its rule's name, so the hooks are shown to run, not only to be set. Through ``git hook run
+    commit-msg`` where git is 2.36 or later (``hook_run`` None), else through a made commit in a temporary repository
+    whose hooks path is this repository's ``tools/githooks``. Returns (why the proof failed, or None; how it ran). The
+    hook's output is never shown: it is read for the rule's name alone."""
+    hook_run = git_version(repo) >= HOOK_RUN if hook_run is None else hook_run
+    with tempfile.TemporaryDirectory(prefix="jjcad-hooks-proof-") as tmp:
+        message = Path(tmp) / "COMMIT_EDITMSG"
+        message.write_text(made_message(), encoding="utf-8")
+        if hook_run:
+            how = "`git hook run commit-msg`"
+            done = subprocess.run(["git", "hook", "run", "commit-msg", "--", str(message)], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        else:
+            how = "a made commit in a temporary repository with this folder's hooks"
+            work = Path(tmp) / "proof"
+            subprocess.run(["git", "init", "-q", str(work)], capture_output=True, check=True)
+            for key, value in (("user.name", "JJ CAD hooks check"), ("user.email", NOREPLY), ("core.hooksPath", (repo / HOOKS_DIR).as_posix())):
+                subprocess.run(["git", "config", key, value], cwd=work, capture_output=True, check=True)
+            done = subprocess.run(["git", "commit", "-q", "--allow-empty", "-F", str(message)], cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode == 0:
+        return f"git's commit-msg hook, run by {how}, let a made message holding a private address through", how
+    if f"({PROOF_RULE})" not in done.stderr:
+        return f"git's commit-msg hook, run by {how}, failed (exit {done.returncode}) but not by the rule {PROOF_RULE}", how
+    return None, how
 
 
 def install(repo: Path) -> str:
@@ -830,16 +882,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "hook":
         return run_hook(args.name, args.args, sys.stdin.read().splitlines() if args.name == "pre-push" else ())
     if args.command == "hooks":
+        how = ""
         try:
             if args.action == "install":
                 print(f"public_guard: {install(REPO)}")
             why = hooks_problem(REPO)
+            if not why:  # item M-R33 (e): set, and shown to run
+                why, how = hooks_proof(REPO)
         except Exception as exc:  # noqa: BLE001 - a check that cannot run is a stop
             why = str(exc) if isinstance(exc, GuardError) else f"the check failed ({type(exc).__name__})"
         if why:
             print(stop_line(why))
             return 1
-        print(f"public_guard: git's own hooks are set: core.hooksPath reads {HOOKS_DIR} and its shims ({', '.join(SHIMS)}) are HEAD's")
+        print(
+            f"public_guard: git's own hooks are set: core.hooksPath reads {HOOKS_DIR} and its shims ({', '.join(SHIMS)}) are HEAD's; "
+            f"git's commit-msg hook, run by {how} on a made message holding a private address, refused it by its rule ({PROOF_RULE})"
+        )
         return 0
     if args.command == "prune":
         dropped, kept = prune(REPO)

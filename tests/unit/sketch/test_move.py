@@ -14,13 +14,19 @@ manipulator on the real window are ``tests/ui/sketch/test_sketch_chunk5_move.py`
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch import move as mv
 from jjcad.core.sketch.pattern import members
+from tests.unit.sketch.cases._make_chunk5_move_cases import cases as rotate_cases
 from tests.unit.sketch.cases._make_chunk5_move_cases import dimensioned_rectangle, straight_slot
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_constraints import make
@@ -503,3 +509,52 @@ def test_create_copy_of_a_lone_pattern_copy_makes_a_free_circle_outside_the_patt
     assert the_pattern(sk).params == pattern and [close(sk.entities[i].center, (10.0 + 20.0 * k, 5.0)) for k, i in enumerate(["C1", *copies])] == [True] * 3
     assert editor.report.status == "ok" and editor.report.dof == dof + 3
     assert editor.message == "Copied this circle 0 mm along X and 30 mm along Y", editor.message
+
+
+# -- item M-R33 (decision 574 (b), S309): solver cases 178 and 179 built when a test asks, not at their module's import --
+
+REPO = Path(__file__).resolve().parents[3]
+CASES_DIR = Path(__file__).resolve().parent / "cases"
+ROTATE_CASES = ["178_rotated_slot_keeps_everything_but_its_horizontal", "179_rotated_dimensioned_rectangle_keeps_its_joints_and_dimensions"]
+# the digest of the two cases as the module built them at its import before item M-R33 (sha256 of json.dumps(cases,
+# sort_keys=True), read in session PP62 from the old module's CASES, which equalled the committed JSON files)
+ROTATE_CASES_DIGEST = "048989e6af2006eeea3e7728707fa325158d44c5c97580f3f29ca69c094f97a0"
+_IMPORT_PROBE = """
+import json, os, sys
+repo = sys.argv[1]
+sys.path.insert(0, repo)
+root = os.path.normcase(os.path.join(repo, "jjcad")) + os.sep
+ran = []
+def watch(frame, event, arg):
+    if event == "call" and os.path.normcase(frame.f_code.co_filename).startswith(root):
+        ran.append(os.path.relpath(frame.f_code.co_filename, repo).replace(os.sep, "/") + "::" + frame.f_code.co_qualname)
+sys.setprofile(watch)
+import tests.unit.sketch.cases._make_chunk5_move_cases
+sys.setprofile(None)
+print(json.dumps([ran, sorted(m for m in sys.modules if m == "jjcad" or m.startswith("jjcad."))]))
+"""
+
+
+def test_importing_the_rotate_cases_module_imports_and_runs_no_jjcad_code():
+    """Item M-R33: this file imports the cases module's two builders while it is collected, and the Rotate the module ran
+    at its import marked ``relocate.py``'s functions ``<import>`` in the gate's reach record (S309). In a fresh interpreter
+    the import calls no function of a file under ``jjcad/`` (a module's own top-level code counts as one) and leaves no
+    ``jjcad`` module imported."""
+    done = subprocess.run([sys.executable, "-c", _IMPORT_PROBE, str(REPO)], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert done.returncode == 0, done.stderr
+    ran, modules = json.loads(done.stdout.strip().splitlines()[-1])
+    assert ran == [] and modules == [], f"importing the cases module ran {len(ran)} jjcad function(s), first {ran[:5]}, and imported {len(modules)} jjcad module(s), first {modules[:5]}"
+
+
+def test_the_rotate_cases_built_on_use_are_the_committed_solver_cases_178_and_179():
+    """Item M-R33: ``cases()`` builds the two cases when a test asks; each equals the JSON file ``test_solver_cases.py``
+    runs (the same id, entities, constraints and expected values), and their digest is the one the old module's import
+    built."""
+    built = rotate_cases()
+    assert [case["name"] for case in built] == ROTATE_CASES
+    for case in built:
+        committed = json.loads((CASES_DIR / f"{case['name']}.json").read_text(encoding="utf-8"))
+        assert case == committed, f"{case['name']} as built differs from its committed solver case"
+    digest = hashlib.sha256(json.dumps(built, sort_keys=True).encode("utf-8")).hexdigest()
+    print(f"solver cases 178 and 179 built on use: sha256 {digest}")
+    assert digest == ROTATE_CASES_DIGEST, digest

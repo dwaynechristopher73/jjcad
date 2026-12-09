@@ -54,11 +54,11 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/edit_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): no edit to this worktree's files while a gate run reads them (chunk 6 item B5; the rule "no tracked-file edits during a local full run" enforced by code). |
 | `tools/hooks/no_compact.py` | 48 | PreCompact hook: no compaction in the jjcad folder, manual or automatic (Phase 2.5 method item M-R7, decision 315). |
 | `tools/hooks/no_ultracode.py` | 43 | UserPromptSubmit hook (``.claude/settings.json``): no ultracode in a JJ CAD session (decision 428, guardrail 3). |
-| `tools/hooks/push_gate.py` | 748 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
+| `tools/hooks/push_gate.py` | 757 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/hooks/time_limit_guard.py` | 92 | PreToolUse hook (``Bash\|PowerShell``): a background Python run goes through ``tools/time_limit.py`` (decision 539). |
-| `tools/idle_input.py` | 181 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
+| `tools/idle_input.py` | 206 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
 | `tools/item_check.py` | 398 | ``item-check``'s merge and its record (decision 535, item M-R13): the table, made by this script, not by an agent. |
 | `tools/items.py` | 825 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1227 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
@@ -70,7 +70,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/mutate_lines.py` | 545 | Mutation on an item's changed core and solver lines (item M-R9, decisions 330, 333 and 399): the tests shown able to fail. |
 | `tools/nightly.py` | 460 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/planner_check.py` | 623 | The planner's check on a schedule (Phase 2.5 item M-R6; decisions 267, 271, 295 and 311). |
-| `tools/public_guard.py` | 861 | The public-repo guard (item M-R31, decisions 566 and 575): what never goes into a ``jjcad`` commit, held by pattern. |
+| `tools/public_guard.py` | 919 | The public-repo guard (item M-R31, decisions 566 and 575): what never goes into a ``jjcad`` commit, held by pattern. |
 | `tools/routes.py` | 88 | The routes: which model and effort build an item (Phase 2.5 item M-R1; decisions 310 and 318). |
 | `tools/run_count.py` | 139 | The count of an Actions run split in jobs (chunk 6 item B3; Phase 2.5 item M-Q): each job's pytest summary line from the run's log, their sum and the run's artifacts. Since M-Q the ui job is three shards, so a closing run's line reads "N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)"; a run of before M-Q reads "N passed (headless A in X s, ui B in Y s)". |
 | `tools/session_brief.py` | 349 | The session brief (chunk 6 item M-E): the state a session otherwise reads from STATUS.md, as plain statements. |

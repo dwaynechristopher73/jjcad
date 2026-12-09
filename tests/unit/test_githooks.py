@@ -254,9 +254,11 @@ def test_the_shims_are_executable_and_one_that_is_not_is_a_problem(work):
     assert pg.hooks_problem(work.path) is None
 
 
-def test_hooks_install_sets_the_folder_once_and_the_check_stops_when_unset_another_or_a_shim_differs(work, monkeypatch, capsys):
+def test_hooks_install_sets_the_folder_once_and_the_check_stops_when_unset_another_or_a_shim_differs(template, work, monkeypatch, capsys):
     """(j): the install command sets core.hooksPath in the repository's own configuration and a second run changes
-    nothing; the check names the cause and the install command, for an unset value, another folder and a changed shim."""
+    nothing; the check names the cause and the install command, for an unset value, another folder and a changed shim.
+    Since item M-R33 (e) the check also runs the commit-msg hook, so the repository is given the venv and the guard its
+    shims run (untracked, as jjcad's own .venv is)."""
     assert pg.hooks_problem(work.path) == "HEAD holds no tools/githooks/"
     assert pg.hooks_problem(work.path, need_head=False) is None
     committed_shims(work)
@@ -276,8 +278,83 @@ def test_hooks_install_sets_the_folder_once_and_the_check_stops_when_unset_anoth
     line = capsys.readouterr().out.strip()
     assert line.startswith("STOP: git's own hooks are not set") and pg.INSTALL in line and "differs from HEAD's" in line, line
     git(work.path, "checkout", "HEAD", "--", "tools/githooks")
+    given_the_shims_venv(work.path, template)
     assert pg.main(["hooks", "check"]) == 0
-    assert "are set" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "are set" in out and f"refused it by its rule ({pg.PROOF_RULE})" in out, out
+
+
+def given_the_shims_venv(path: Path, template: Path) -> None:
+    """The venv and the guard a repository's committed shims run (``$root/.venv``, ``$root/tools/public_guard.py``),
+    copied from the template and left untracked."""
+    shutil.copytree(template / ".venv", path / ".venv")
+    shutil.copy2(template / "tools" / "public_guard.py", path / "tools" / "public_guard.py")
+
+
+def shimmed(base: Path, template: Path, commit_msg: bytes | None = None) -> Work:
+    """A repository whose HEAD holds the shims, executable, and whose core.hooksPath reads them, with the venv and the
+    guard they run beside them untracked; ``commit_msg``, a commit-msg shim of other bytes committed in its place."""
+    base.mkdir(parents=True, exist_ok=True)
+    made = Work(base)
+    committed_shims(made)
+    if commit_msg is not None:
+        (made.path / "tools" / "githooks" / "commit-msg").write_bytes(commit_msg)
+        assert made.commit("P2: another commit-msg shim").returncode == 0
+    git(made.path, "config", "core.hooksPath", "tools/githooks")
+    given_the_shims_venv(made.path, template)
+    assert pg.hooks_problem(made.path) is None, pg.hooks_problem(made.path)
+    return made
+
+
+def test_a_shim_changed_only_in_the_index_is_refused_by_the_check_and_by_a_plain_commit(template, tmp_path, monkeypatch, capsys):
+    """Item M-R33 (c) (decision 578 (a), Mr. Hamilton's G1): a shim changed and staged, its working-tree copy put back to
+    HEAD's, would go into the next commit unseen by a working-tree compare: ``hooks check`` stops on it and the commit
+    guard refuses a plain commit before it; a file staged in the hooks folder that HEAD lacks is refused too."""
+    import commit_guard
+
+    made = shimmed(tmp_path, template)
+    shim = made.path / "tools" / "githooks" / "pre-commit"
+    kept = shim.read_bytes()
+    shim.write_bytes(b"#!/bin/sh\nexit 0\n")
+    git(made.path, "add", "tools/githooks/pre-commit")
+    shim.write_bytes(kept)  # the working tree as HEAD holds it; the change stays staged
+    assert git(made.path, "diff", "--quiet", "HEAD", "--", "tools/githooks", check=False).returncode == 0  # the working tree is HEAD's
+    assert git(made.path, "diff", "--cached", "--quiet", "--", "tools/githooks", check=False).returncode == 1  # the index is not
+    why = pg.hooks_problem(made.path)
+    assert why == "tools/githooks/pre-commit's staged copy in the index differs from HEAD's", why
+    monkeypatch.setattr(pg, "REPO", made.path)
+    assert pg.main(["hooks", "check"]) == 1
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("STOP: git's own hooks are not set") and "staged copy in the index differs from HEAD's" in line, line
+    refusal = commit_guard.public_refusal('git commit -q -m "P2: x"', made.path, known=[])
+    assert refusal and "pre-commit's staged copy in the index differs from HEAD's" in refusal, refusal
+    git(made.path, "reset", "-q", "--", "tools/githooks/pre-commit")
+    assert pg.hooks_problem(made.path) is None
+    (made.path / "tools" / "githooks" / "post-commit").write_bytes(b"#!/bin/sh\nexit 0\n")
+    git(made.path, "add", "tools/githooks/post-commit")
+    assert pg.hooks_problem(made.path) == "tools/githooks/post-commit is staged in the index, and HEAD holds no such file"
+
+
+@pytest.mark.parametrize("hook_run", [True, False], ids=["git hook run", "a made commit"])
+def test_the_hooks_check_shows_the_commit_msg_hook_refusing_a_made_message_by_its_rule(template, tmp_path, monkeypatch, capsys, hook_run):
+    """Item M-R33 (e) (decision 578 (a), Mr. Hamilton's G4): the hooks set as HEAD holds them are also shown to run: git's
+    own commit-msg hook, run on a made message holding a private address (by ``git hook run``, or for a git before 2.36 by
+    a made commit in a temporary repository with these hooks), refuses it by its rule, and the check's line names the
+    rule; a committed commit-msg shim that exits 0 passes the set check but not this one, and the check stops."""
+    made = shimmed(tmp_path / "good", template)
+    why, how = pg.hooks_proof(made.path, hook_run=hook_run)
+    assert why is None and ("git hook run" in how) is hook_run, (why, how)
+    monkeypatch.setattr(pg, "REPO", made.path)
+    assert pg.main(["hooks", "check"]) == 0
+    out = capsys.readouterr().out
+    assert f"refused it by its rule ({pg.PROOF_RULE})" in out and pg.PROOF_RULE == "private-address", out
+    lax = shimmed(tmp_path / "lax", template, commit_msg=b"#!/bin/sh\nexit 0\n")
+    why, _how = pg.hooks_proof(lax.path, hook_run=hook_run)
+    assert why and "let a made message holding a private address through" in why, why
+    monkeypatch.setattr(pg, "REPO", lax.path)
+    assert pg.main(["hooks", "check"]) == 1
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("STOP: git's own hooks are not set") and "let a made message holding a private address through" in line, line
 
 
 def test_the_claude_hooks_refuse_a_plain_commit_or_push_while_gits_hooks_are_not_set(work):

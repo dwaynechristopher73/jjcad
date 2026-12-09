@@ -183,6 +183,16 @@ def test_a_push_chained_after_a_commit_or_behind_git_dash_c_is_found(repo):
     assert push_gate.find_push(f"git -C C:/repo push origin {SHA}:x").repo == "C:/repo"
 
 
+def test_a_push_that_names_no_refspec_is_refused_and_one_naming_its_sha_and_branch_passes(repo):
+    """Item M-R33 (d) (decision 578 (a), Mr. Hamilton's G3): a bare git push and a push naming its remote alone name no
+    refspec, so a configured ``remote.<name>.push`` could make it send, even force, every branch unseen: each is refused,
+    as is one whose remote comes by ``--repo``; a push naming the remote, the full sha and the branch passes."""
+    gated(repo, "quick")
+    for command in ("git push", "git push origin", "git push -q origin", "git push --repo=origin", f"git push --repo origin {SHA}:refs/heads/phase-2-chunk-6"):
+        assert push_gate.decide(command, repo) == push_gate.NO_REFSPEC, command
+    assert push_gate.decide(PUSH, repo) is None
+
+
 def test_gh_out_of_reach_lets_a_branch_push_go_with_a_warning(repo):
     gated(repo, "quick")
     repo.gh_down = True

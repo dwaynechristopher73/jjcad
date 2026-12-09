@@ -5,7 +5,13 @@ rectangle with a corner joined to a fixed outside line, which loses its two Hori
 joint and keeps its corner joints and both dimensions. The expectation is the turned geometry solved as it stands
 (nothing redundant, nothing conflicting, the spike's dof). Run from the repo root inside .venv
 (``python tests/unit/sketch/cases/_make_chunk5_move_cases.py``); it prints each case's solved result next to the
-expectation so a wrong expectation is caught by eye before the test runs."""
+expectation so a wrong expectation is caught by eye before the test runs.
+
+Item M-R33 (decision 574 (b), S309): the module does no work at its import. ``tests/unit/sketch/test_move.py`` imports
+its two builders while it is collected, and the Rotate the cases are made by ran then (``rotated`` reaching
+``relocate.settle``), which marked those functions ``<import>`` in the gate's reach record. The cases are built when a
+test or this script asks for them (``cases``), and every ``jjcad`` module is imported inside the function that needs
+it, so importing this file imports no ``jjcad`` module and runs no ``jjcad`` function."""
 
 from __future__ import annotations
 
@@ -13,19 +19,13 @@ import json
 import math
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from jjcad.core.sketch.model import Sketch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-sys.path.insert(0, str(REPO))
-
-from jjcad.core.sketch.model import Sketch  # noqa: E402
-from jjcad.core.sketch.move import MoveSpec, move_entities  # noqa: E402
-from jjcad.core.sketch.solve import solve_sketch  # noqa: E402
-from jjcad.solver.backend import create_backend  # noqa: E402
-from tests.unit.sketch.cases._make_chunk5_offset_cases import CASES, case  # noqa: E402
-from tests.unit.sketch.test_solver_cases import load_case  # noqa: E402
-
-CASES.clear()  # the offset maker's cases are its own
 TURN = math.radians(30)
 
 
@@ -72,6 +72,10 @@ def dimensioned_rectangle(s: Sketch) -> list[str]:
 
 
 def rotated(build) -> tuple[Sketch, list[str]]:
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.move import MoveSpec, move_entities
+    from jjcad.core.sketch.solve import solve_sketch
+
     s = Sketch()
     ids = build(s)
     solve_sketch(s)
@@ -83,23 +87,53 @@ def points_of(s: Sketch, refs) -> dict[str, list[float]]:
     return {ref: [round(v, 9) for v in s.point(ref)] for ref in refs}
 
 
-# 178: the slot turned 30 degrees about its centre: the Horizontal on the centreline goes (the one constraint the
-# turn forbids), the joints, the four tangents, the Equal and both dimensions stay: dof 3, the turned ends exact
-slot, removed = rotated(straight_slot)
-case("178_rotated_slot_keeps_everything_but_its_horizontal", slot,
-     {"status": "ok", "dof": 3, "points": points_of(slot, ["L1.start", "L1.end", "L2.start", "L2.end", "A1.center", "A1.start", "L3.start", "L3.end"])})
-print("178 removed:", removed)
+def record(name: str, sketch: Sketch, expect: dict) -> dict:
+    """One solver case as the offset maker's ``case`` writes it (``_make_chunk5_offset_cases.py``), returned instead of
+    collected: each constraint with its params, each dimension that drives with its solver value."""
+    from jjcad.core.sketch.dimensions import solver_value
 
-# 179: the dimensioned rectangle turned 30 degrees about its centre with the outside line fixed: the two Horizontals,
-# the two Verticals and the joint to the fixed line go, the corner joints and both dimensions stay: dof 6 (spike I)
-rect, removed = rotated(dimensioned_rectangle)
-case("179_rotated_dimensioned_rectangle_keeps_its_joints_and_dimensions", rect,
-     {"status": "ok", "dof": 6, "points": points_of(rect, ["L1.start", "L1.end", "L2.end", "L3.end", "L5.start", "L5.end"])})
-print("179 removed:", removed)
+    constraints = []
+    for c in sketch.constraints.values():
+        entry = {"id": c.id, "type": c.type, "refs": list(c.refs)}
+        if c.params:
+            entry["params"] = dict(c.params)
+        constraints.append(entry)
+    constraints += [{"id": d.id, "type": d.type, "refs": list(d.refs), "value": solver_value(d)} for d in sketch.dimensions.values() if not d.driven]
+    return {"name": name, "entities": [e.to_dict() for e in sketch.entities.values()], "constraints": constraints, "expect": expect}
+
+
+def made() -> list[tuple[dict, list[str]]]:
+    """Solver cases 178 and 179, each with the constraints its Rotate removed, built now."""
+    # 178: the slot turned 30 degrees about its centre: the Horizontal on the centreline goes (the one constraint the
+    # turn forbids), the joints, the four tangents, the Equal and both dimensions stay: dof 3, the turned ends exact
+    slot, slot_removed = rotated(straight_slot)
+    slot_case = record(
+        "178_rotated_slot_keeps_everything_but_its_horizontal",
+        slot,
+        {"status": "ok", "dof": 3, "points": points_of(slot, ["L1.start", "L1.end", "L2.start", "L2.end", "A1.center", "A1.start", "L3.start", "L3.end"])},
+    )
+    # 179: the dimensioned rectangle turned 30 degrees about its centre with the outside line fixed: the two Horizontals,
+    # the two Verticals and the joint to the fixed line go, the corner joints and both dimensions stay: dof 6 (spike I)
+    rect, rect_removed = rotated(dimensioned_rectangle)
+    rect_case = record(
+        "179_rotated_dimensioned_rectangle_keeps_its_joints_and_dimensions",
+        rect,
+        {"status": "ok", "dof": 6, "points": points_of(rect, ["L1.start", "L1.end", "L2.end", "L3.end", "L5.start", "L5.end"])},
+    )
+    return [(slot_case, slot_removed), (rect_case, rect_removed)]
+
+
+def cases() -> list[dict]:
+    """Solver cases 178 and 179 as ``main`` writes them to ``cases/``, built when a test asks (item M-R33)."""
+    return [case for case, _removed in made()]
 
 
 def main() -> None:
-    for c in CASES:
+    from jjcad.solver.backend import create_backend
+    from tests.unit.sketch.test_solver_cases import load_case
+
+    for c, removed in made():
+        print(f"{c['name'][:3]} removed:", removed)
         backend = create_backend()
         load_case(backend, c)
         result = backend.solve()
@@ -111,4 +145,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(REPO))
     main()

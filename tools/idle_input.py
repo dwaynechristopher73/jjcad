@@ -4,7 +4,8 @@ keyboard input, and ``.gate/dwayne-here`` pauses it.
 It replaced two countdowns: the gate's 30 seconds before ``full`` and ``screen`` (``tools/gate.py``) and the hands-on
 scripts' 5 seconds before their first input (``tools/handson/driver.py``). Windows keeps the time of the session's last
 mouse or keyboard input (``GetLastInputInfo``, on the ``GetTickCount`` millisecond clock); a wait reads it once a second
-until it is 300 s old and ``.gate/dwayne-here`` is absent. Input a program sends (pyautogui's) counts as input too, so
+until it is 300 s old and ``.gate/dwayne-here`` is absent, and once the file has been there, until 300 s have passed
+with no input since it went (item M-R33: a pause ended while the PC sat idle still leaves it 5 minutes). Input a program sends (pyautogui's) counts as input too, so
 the hands-on driver tells its own from Dwayne's by time: input stamped more than ``SLACK_MS`` after the driver's own
 last input came from outside the run (``input_after``).
 
@@ -96,10 +97,13 @@ def _span(seconds: float) -> str:
     return f"{whole // 60} min {whole % 60} s" if whole >= 60 else f"{whole} s"
 
 
-def waiting_line(present: bool, age_s: float, quiet_s: float) -> str:
-    """What a wait says, at its start and once a minute while it lasts."""
+def waiting_line(present: bool, age_s: float, quiet_s: float, gone_s: float | None = None) -> str:
+    """What a wait says, at its start and once a minute while it lasts; ``gone_s``, the seconds since
+    ``.gate/dwayne-here`` went during this wait (item M-R33)."""
     if present:
         return f"Idle-input check (decision 215): real input waits while .gate/dwayne-here is there (`python tools/idle_input.py away` removes it); the last input {_span(age_s)} ago."
+    if gone_s is not None:
+        return f"Idle-input check (decision 215): .gate/dwayne-here went {_span(gone_s)} ago; real input waits for {_span(quiet_s)} with no mouse or keyboard input from then; the last input {_span(age_s)} ago."
     return f"Idle-input check (decision 215): real input waits for {_span(quiet_s)} with no mouse or keyboard input; the last input {_span(age_s)} ago."
 
 
@@ -113,37 +117,57 @@ def wait_for_quiet(
     say: Callable[[str], None] = print,
     poll_s: float = POLL_S,
     say_every_s: float = SAY_EVERY_S,
+    parts: dict | None = None,
 ) -> float:
     """Return once ``.gate/dwayne-here`` is absent and the last mouse or keyboard input is ``quiet_s`` old: at once when
-    both hold, else after polling every ``poll_s``. Says why it waits at its start and once a minute, and when it ends.
-    Returns the seconds it waited."""
+    both hold, else after polling every ``poll_s``. Once the file has been seen there, its going starts the quiet time
+    again (item M-R33, S312, decision 574 (c)): real input then waits ``quiet_s`` with no input counted from the moment it
+    went, as at the gate's start, so a pause ended from away from the PC (the file removed while the PC sat idle under
+    it) still leaves the PC 5 minutes before the next real input. Says why it waits at its start, when the file goes and
+    once a minute, and when it ends. Returns the seconds it waited; ``parts``, when given, gets the two waits: ``paused``,
+    the seconds until the file went (0.0 when it was never there), and ``quiet``, the rest."""
     age = input_age_s if age is None else age
     sleep = time.sleep if sleep is None else sleep
     clock = time.monotonic if clock is None else clock
     start = clock()
     said_at: float | None = None
+    gone_at: float | None = None  # when the file was seen gone, once it had been seen there
+    seen = False
     while True:
         present = here(path)
-        idle = age()
-        if not present and idle >= quiet_s:
-            waited = clock() - start
-            if said_at is not None:
-                say(f"Idle-input check (decision 215): {_span(idle)} with no mouse or keyboard input; real input goes on after {_span(waited)} of waiting.")
-            return waited
         now = clock()
+        if present:
+            seen, gone_at = True, None
+        elif seen and gone_at is None:
+            gone_at = now
+            say(f"Idle-input check (decision 215): .gate/dwayne-here is gone after {_span(now - start)}; real input waits for {_span(quiet_s)} with no mouse or keyboard input from now, as at the gate's start.")
+            said_at = now
+        last = age()
+        idle = last if gone_at is None else min(last, now - gone_at)
+        if not present and idle >= quiet_s:
+            waited = now - start
+            paused = 0.0 if gone_at is None else gone_at - start
+            if parts is not None:
+                parts.update(paused=paused, quiet=waited - paused)
+            if said_at is not None:
+                held = f" ({_span(paused)} while .gate/dwayne-here was there, {_span(waited - paused)} of quiet after it went)" if gone_at is not None else ""
+                say(f"Idle-input check (decision 215): {_span(idle)} with no mouse or keyboard input; real input goes on after {_span(waited)} of waiting{held}.")
+            return waited
         if said_at is None or now - said_at >= say_every_s:
-            say(waiting_line(present, idle, quiet_s))
+            say(waiting_line(present, last, quiet_s, None if gone_at is None else now - gone_at))
             said_at = now
         sleep(poll_s)
 
 
-def note_hold(test: str, start: float, seconds: float | None = None) -> None:
+def note_hold(test: str, start: float, seconds: float | None = None, parts: dict | None = None) -> None:
     """Item M-R17: one line in the gate's holds file (``JJCAD_GATE_HOLDS``), none when the run has no such file: a hold
-    as it starts (``start``, on ``time.time``'s clock), then again with the ``seconds`` it lasted."""
+    as it starts (``start``, on ``time.time``'s clock), then again with the ``seconds`` it lasted and, from item M-R33,
+    its two waits (``parts``: ``paused`` while ``.gate/dwayne-here`` was there, ``quiet`` after it went)."""
     path = os.environ.get(HOLDS_VAR)
     if not path:
         return
     entry = {"test": test, "start": start, **({} if seconds is None else {"seconds": round(seconds, 3)})}
+    entry.update({key: round(value, 3) for key, value in (parts or {}).items()})
     try:
         with open(path, "a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry) + "\n")
@@ -154,12 +178,13 @@ def note_hold(test: str, start: float, seconds: float | None = None) -> None:
 def pytest_runtest_setup(item) -> None:
     """The gate's ``full`` and ``screen`` levels and a ``quick`` that reaches a UI test: while ``.gate/dwayne-here`` is
     there the next test waits for it to go and for 5 minutes with no input (the level's start waited the same way,
-    ``tools/gate.py``); the hold is written to the gate's holds file as it starts and as it ends (item M-R17)."""
+    ``tools/gate.py``); once it goes, the 5 minutes count from its going (item M-R33). The hold is written to the gate's
+    holds file as it starts and as it ends (item M-R17), its end with both waits."""
     if here():
-        test, start = getattr(item, "nodeid", ""), time.time()
+        test, start, parts = getattr(item, "nodeid", ""), time.time(), {}
         note_hold(test, start)
-        held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True))
-        note_hold(test, start, held)
+        held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True), parts=parts)
+        note_hold(test, start, held, parts)
 
 
 def main(argv: list[str] | None = None) -> int:
