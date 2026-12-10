@@ -30,7 +30,7 @@
     python tools/gate.py status              each level's record for the working tree and for HEAD
 
 A passing level writes ``.gate/records/<tree>.json``, keyed by the id of the working tree as tested (every
-tracked and untracked file git does not ignore, written as a tree through a copy of the index), so the push gate
+tracked and untracked file git does not ignore, written as a tree through an index of its own), so the push gate
 (``tools/hooks/push_gate.py``) can match a pushed commit's tree. A failing level writes none, and neither does a
 level whose tree changed while it ran (no edits during a local run, KB B25). Any failure, error or skip fails a
 level, save a golden test skipped as NEW-VIEW (no approved golden yet, ``tests/ui/golden.py``), which the level lists

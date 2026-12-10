@@ -2256,3 +2256,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 12:54 start M-R28: started in session PP65
 - 2026-12-10 14:16 gate full for quick: passed, 5425 passed in 2447.76 s, 41.3 min (run 20261210-141626033179-8604)
 - 2026-12-10 14:20 method M56 (session PP65, 95f67a0): Before: the hosted headless step of .github/workflows/tests.yml had a limit of 30 minutes, set at run 1072 (M28) when the headless suite held 3455 tests. After:
+- 2026-12-10 14:35 gate quick: passed, 1629 passed in 601.59 s, 10.6 min (run 20261210-143538993206-44644)
+- 2026-12-10 15:18 gate full: passed, 5460 passed in 2485.69 s, 41.8 min (run 20261210-151850581351-12496)
+- 2026-12-10 15:41 method M57 (session PP65, 539ff08): Item M-R28 (decisions 559, 560 (a) and (b), 561, 562 (c), 566 (e), 576, 577, 578 (b), 584 (b); Mr. Hamilton's H1, S292, S296 and G2). Before: an item that loose

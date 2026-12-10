@@ -58,8 +58,8 @@ file in the working tree is held: written back to its base version for the run a
 - a golden's profile, ``tests/golden/screen/<name>.json [compare_settings]`` (item M-R28): the T, P and A its test
   compares by. A value ``tools/golden.py promote`` writes with its picture runs as it is; one changed by hand is held
   at the base's (``golden_hold``);
-- beside a held file, the KB's generated blocks ``tools/kb_gen.py`` renders from it are held too, so the judged tree is
-  one ``test_kb_gen.py`` finds fresh (item M-R28, decision 561 (a), ``held_pages``);
+- beside a held file, a gate's or item-check's, the KB's generated blocks ``tools/kb_gen.py`` renders from it are held
+  too, so the judged tree is one ``test_kb_gen.py`` finds fresh (item M-R28, decision 561 (a), ``held_pages``);
 - ``items.py pass``, ``item_check.py resolve``, the mutation step (``mutate_lines.py`` with ``line_hits.py``,
   ``nightly.py``), the commit guard's ``--range`` report, ``verify_report.py`` and ``fault_hunt.py``: from the copy.
   ``items.py pass`` refuses, before it reads any record and by its own code (``items.pass_modules_refusal``, so a
@@ -644,17 +644,21 @@ def ordinary_additions(repo: Path, base: str, rev: str = "HEAD") -> dict[str, li
         lines = [git_bytes(repo, "cat-file", "blob", files[READERS_LIST][1]).decode("utf-8", "replace").splitlines() for files in (before, after)]
         if not readers_change("\n".join(lines[0]), "\n".join(lines[1]), after.__contains__):
             out[READERS_LIST] = [f"{sign} {line.strip()}" for sign, a, b in (("-", 0, 1), ("+", 1, 0)) for line in lines[a] if line not in lines[b]]
-    out.update(promoted_elsewhere(repo, base, before, after))
+    out.update(golden_notes(repo, before, after))
     return out
 
 
-def promoted_elsewhere(repo: Path, base: str, before: dict, after: dict) -> dict[str, list[str]]:
-    """Each golden profile ``promote`` wrote, its picture new with it, whose test runs on other machines than the base's did,
-    or a new golden's: where the profile's renderer, screen or pixel ratio is not this machine's, the golden test is
-    deselected, which no rule here can read (item M-R28)."""
+def golden_notes(repo: Path, before: dict, after: dict) -> dict[str, list[str]]:
+    """What the goldens' rule lets through and a lens must read (item M-R28; item-check round 1, rows 1 and 3): a golden with a
+    new picture whose test runs on other machines than the base's did, its settings held or not, or a new golden's (where the
+    profile's renderer, screen or pixel ratio is not this machine's, the golden test is deselected, and no rule here can tell
+    which machine is meant); and a golden taken out, whose test, if it stays, is skipped as NEW-VIEW, which a gate passes."""
     out = {}
-    for path in sorted(p for p in after if GOLDENS.fullmatch(p) and before.get(p, ("", ""))[1] != after[p][1]):
-        if golden_hold(repo, base, before, after, path)[0]:
+    for path in sorted({p for p in (*before, *after) if GOLDENS.fullmatch(p)}):
+        was, now_ = (files.get(path[: -len(".json")] + ".png", ("", ""))[1] for files in (before, after))
+        if was and not now_:
+            out[path] = ["taken out with its picture; its test, if it stays, is skipped as NEW-VIEW"]
+        if was == now_ or not now_:  # a profile changed beside its standing picture is held whole
             continue
         old, new = (_profile(repo, files, path) or {} for files in (before, after))
         where = [f"{key} is {new.get(key)!r}" for key in RUNS_WHERE if key not in old or old[key] != new.get(key)]
@@ -761,7 +765,8 @@ def golden_hold(repo: Path, base: str, before: dict, after: dict, path: str) -> 
       screen its test runs on) and is held, the base's whole profile;
     - a new picture: the item's profile, its ``compare_settings`` as ``promote`` gives them, which is the profile itself
       where nobody touched it;
-    - no picture any more: the golden went with its test, and nothing reads the profile.
+    - no picture any more: nothing compares by the profile; the test, if it stays, is a NEW-VIEW skip, which ``status``
+      names (``golden_notes``) and the count of goldens holds (``tests/rising_counts.txt``).
 
     A profile that cannot be read, or that is gone from its picture (the test then compares by the tool's own), is the
     base's. The formatting apart, as JSON reads it."""
@@ -866,7 +871,7 @@ def held_rows(body: str, base_body: str, files: set[str]) -> str:
 
 
 def held_pages(repo: Path, base: str, head: str, held) -> dict[str, bytes]:
-    """The KB pages a gate hold writes beside the held files (item M-R28, decision 561 (a)): the item's own page, with what
+    """The KB pages a hold writes beside the held files (item M-R28, decision 561 (a)): the item's own page, with what
     ``tools/kb_gen.py`` rendered from a held file as it read at the base, so the judged tree is fresh to the base's reading
     of it. A page none of them changes is left out."""
     files = {path for path in real(held) if path.endswith(".py")}
@@ -886,17 +891,18 @@ def held_pages(repo: Path, base: str, head: str, held) -> dict[str, bytes]:
     return {path: new.encode("utf-8") for path, (text, new) in pages.items() if new != text}
 
 
-def gate_writes(repo: Path, base: str, head: str, held) -> dict[str, bytes | None]:
-    """What a gate's hold writes: each held file at the base (None: removed) and the KB pages rendered from them."""
+def hold_writes(repo: Path, base: str, head: str, held) -> dict[str, bytes | None]:
+    """What a hold writes, a gate's or item-check's: each held file at the base (None: removed) and the KB pages rendered from
+    them, so the headless tests a lens runs under its hold read one consistent tree too (item-check round 1, row 2)."""
     return {**{path: base_content(repo, base, head, path) for path in real(held)}, **held_pages(repo, base, head, held)}
 
 
 def judged_tree(repo: Path, head: str, base: str, held) -> str:
-    """HEAD's tree with the held paths at the base (``gate_writes``), written from a scratch index (the real index and the
+    """HEAD's tree with the held paths at the base (``hold_writes``), written from a scratch index (the real index and the
     object store untouched): the tree a gate run under the hold records."""
     head_files, base_files = listed(repo, head), listed(repo, base)
     lines = []
-    for path, content in gate_writes(repo, base, head, held).items():
+    for path, content in hold_writes(repo, base, head, held).items():
         mode = (head_files.get(path) or base_files.get(path) or ("100644", ""))[0]
         lines.append(f"0 {_ZERO}\t{path}" if content is None else f"{mode} {blob_id(content)}\t{path}")
     with tempfile.TemporaryDirectory() as tmp:
@@ -1330,7 +1336,7 @@ def hold(repo: Path, item_id: str, base: str, judge: str, paths) -> dict:
     head = git(repo, "rev-parse", "HEAD")
     kept = KEPT / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     manifest = {"item": item_id, "base": base, "head": head, "judge": judge, "held_at": now(), "kept": kept.as_posix(), "paths": {}}
-    writes = gate_writes(repo, base, head, paths) if judge == "gate" else {path: base_content(repo, base, head, path) for path in real(paths)}
+    writes = hold_writes(repo, base, head, paths)
     for path, content in writes.items():
         target = repo / path
         entry = {"had": target.is_file()}
@@ -1482,8 +1488,9 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
         raise JudgeError(f"{repo} is not the top of a git work tree")
     copy = export(repo, j.base)
     held = [p for p in j.changed if gate_holds(p)]
+    manifest: dict = {}
     if held:
-        hold(repo, item_id, j.base, "gate", held)
+        manifest = hold(repo, item_id, j.base, "gate", held)
     else:
         clean(repo)
     try:
@@ -1525,7 +1532,7 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
         # item M-R20: what the copy's gate's processes loaded, as their start-up hooks wrote it (none for a copy's gate
         # from before that item, which loads these from the working tree)
         "loaded": dict((entry.get("judged") or {}).get("loaded") or {}),
-        "held": {p: checker_ids(repo, j.base).get(p) for p in held},
+        "held": {path: entry["base"] for path, entry in manifest.get("paths", {}).items()},  # each file as the hold wrote it
         "date": now(),
     }
     write_json(path, record)
@@ -1576,7 +1583,7 @@ def record_check(repo: Path, item_id: str, run_id: str, effort: str, projects: P
     manifest = read_hold(repo)
     if held_paths and (manifest is None or manifest.get("item") != item_id or manifest.get("judge") != "check"):
         raise JudgeError(f"{item_id} changes {held_paths[0]}: item-check runs under its hold (`python tools/base_judge.py hold {item_id}`), and none stands")
-    if held_paths and set(manifest["paths"]) != set(held_paths):
+    if held_paths and set(manifest["paths"]) != set(hold_writes(repo, j.base, "HEAD", [p for p in j.changed if check_holds(p)])):
         raise JudgeError(f"the hold holds {', '.join(manifest['paths'])}, not the item's {', '.join(held_paths)}")
     if "tools/item_check.py" in j.changed:
         # the base's record_run drops a resolved row from the carry, so the record this one replaces is checked first
