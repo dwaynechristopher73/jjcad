@@ -234,6 +234,47 @@ def test_the_list_of_tests_that_read_the_test_tree_is_judged_as_the_smoke_set_an
         assert bj.is_checker(path) and path in bj.GATE_COPY and not bj.gate_loaded(path), path
 
 
+READERS_AT_BASE = (
+    "# the list\ntests/unit/test_a.py docs/clocks.md  # reads every test file\nonly tests/unit/test_c.py tests/ui/conftest.py  # reads its text\n"
+    "not tests/unit/test_d.py  # made repositories\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("what", "text", "gone", "judges"),
+    [
+        ("a new walking test and its line", READERS_AT_BASE + "tests/unit/test_new.py  # walks tests/\n", (), False),
+        ("a not line and a reason", READERS_AT_BASE.replace("# made", "# only made") + "not tests/unit/test_b.py  # made\n", (), False),
+        ("a not line that has no use any more", READERS_AT_BASE.replace("not tests/unit/test_d.py  # made repositories\n", ""), (), False),
+        ("an only line widened", READERS_AT_BASE.replace("only tests", "tests"), (), False),
+        ("a listed test file removed with its line", "only tests/unit/test_c.py tests/ui/conftest.py  # reads its text\n", ("tests/unit/test_a.py",), False),
+        ("a reader taken off the list", READERS_AT_BASE.replace("tests/unit/test_a.py docs/clocks.md  # reads every test file\n", ""), (), True),
+        ("a reader turned into a not line", READERS_AT_BASE.replace("tests/unit/test_a.py docs", "not tests/unit/test_a.py docs"), (), True),
+        ("a reader narrowed to its table", READERS_AT_BASE.replace("tests/unit/test_a.py docs", "only tests/unit/test_a.py docs"), (), True),
+        ("a table taken off", READERS_AT_BASE.replace(" docs/clocks.md", ""), (), True),
+        ("a line that cannot be read", READERS_AT_BASE + "tests/unit/test_new.py\n", (), True),
+    ],
+)
+def test_a_line_added_to_the_tree_readers_runs_with_the_item_and_a_reader_taken_off_is_held(tmp_path, what, text, gone, judges):
+    """Item M-R24's item-check round 1, rows 1 and 2 (Mr. Hamilton's FAIL): the item's own test asks the list for each
+    test that walks ``tests/``, so with the base's list held in every case an item that added one could never pass its
+    judged gate. A change that takes no test off quick runs in the item's version, named as an ordinary addition; one that
+    does is held at the base, and the judged tree holds the base's list."""
+    path = "tools/gate_tree_readers.txt"
+    files = {f"tests/unit/test_{name}.py": "def test_x():\n    pass\n" for name in "abcd"}
+    repo = make_repo(tmp_path, {path: READERS_AT_BASE, "docs/clocks.md": "# Clocks\n", "tests/ui/conftest.py": "", **files})
+    base = started(repo)
+    for rel in gone:
+        (repo / rel).unlink()
+    write(repo, {path: text, "tests/unit/test_new.py": "def test_x():\n    pass\n"})
+    commit(repo, what)
+    judged = bj.judgement(repo, "I1", item_of(repo))
+    assert judged is not None and (path in judged.changed) is judges, what
+    in_tree = git(repo, "show", f"{judged.gate_tree}:{path}")
+    assert in_tree == (READERS_AT_BASE if judges else text).strip(), "the judged gate's list"
+    assert (path in bj.ordinary_additions(repo, base)) is not judges
+
+
 def test_items_start_records_the_base_and_the_checker_paths_an_item_changed_are_named(tmp_path):
     repo = make_repo(tmp_path)
     head = git(repo, "rev-parse", "HEAD")

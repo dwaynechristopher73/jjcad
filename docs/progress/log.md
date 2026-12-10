@@ -2240,3 +2240,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 05:01 gate quick: passed, 13 passed in 14.85 s, 0.4 min (run 20261210-050153092343-15900)
 - 2026-12-10 05:02 gate quick: passed, 13 passed in 14.51 s, 0.4 min (run 20261210-050245588969-29304)
 - 2026-12-10 05:04 start M-R24: started in session PP64
+- 2026-12-10 05:56 gate quick: failed, 1549 passed in 509.45 s, 7 failed, 1549 passed in 509.45s (0:08:29), 9.0 min (run 20261210-055627466869-18664)
+- 2026-12-10 06:07 gate quick: passed, 1556 passed in 538.07 s, 9.5 min (run 20261210-060703349464-44328)
+- 2026-12-10 06:48 gate full: passed, 5404 passed in 2423.18 s, 40.7 min (run 20261210-064821044763-33408)
+- 2026-12-10 07:19 method M55 (session PP64, 9a302bd): Item M-R24 (decisions 549 (a), 559 (c), 562 (b); Mr. Hamilton's H1, H10 and S298's text): the item gated, each commit a bounded tier. Before: a commit's quick g

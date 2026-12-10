@@ -2,6 +2,8 @@
 # removes a file under tests/, or one of the files a line names as its table, reaches every test file below in
 # `python tools/gate.py quick`, since what they read has no reach the import map or the reach record sees. One a line:
 #     <test file> [its tables]  # what it reads
+# A line that starts with `only` names a test that reads just the files on its line: a change of one of them runs it,
+# which no import, and no name in the import map's reading, does.
 # A line that starts with `not` names a test file the reading in tests/unit/test_gate_tree_readers.py finds (it, or a
 # module it imports, can walk tests/) and that reads no file of the test tree, with the reason. Each was measured on
 # 2026-12-10 (PP64) by the files under tests/ that the headless suite opened, beside the reading.
@@ -24,8 +26,10 @@ tests/unit/test_commands_fuzz.py  # walks tests/data/fuzz/commands
 tests/unit/test_dxf_fuzz.py  # walks tests/data for every .dxf
 tests/unit/test_svg_fuzz.py  # walks tests/data for every .svg
 tests/unit/test_fuzzing.py  # walks tests/data and its kept fuzz inputs
-not tests/unit/test_base_judge.py  # made repositories; reads kb_gen.py and five helpers under tests/ui by name, no test file
-not tests/unit/test_command_records.py  # asks kb_gen.py for the commands' records, never its inventory
+tests/unit/test_usage_report.py  # walks tests/data/usage_transcripts
+only tests/unit/test_base_judge.py tests/ui/conftest.py tests/ui/golden.py tests/ui/golden/conftest.py tests/ui/imagecompare.py tests/ui/sketch/conftest.py tests/unit/sketch/conftest.py  # edits their real text and judges the change; 136 s, so not at every change
+only tests/unit/test_command_records.py tests/golden/registry.json  # compares the registry with its golden
+only tests/unit/test_addon_placeholder.py tests/data/addons/spacers/__init__.py tests/data/addons/spacers/addon.json  # loads the sample add-on
 not tests/unit/test_commit_guard.py  # public_guard.py on made repositories
 not tests/unit/test_githooks.py  # public_guard.py on made repositories
 not tests/unit/test_push_gate.py  # public_guard.py on made repositories

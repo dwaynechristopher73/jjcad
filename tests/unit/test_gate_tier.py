@@ -190,8 +190,8 @@ def test_a_failure_the_tier_cannot_name_leaves_nothing_to_the_full_gate(repo, ca
 
 def test_a_gate_stopped_before_its_end_leaves_nothing_to_the_full_gate_for_its_item(repo, capsys, monkeypatch):
     """A gate killed while it runs (a session that saw an F and stopped it) writes no line of what failed: the next level
-    finds its lock, its process gone, and logs it for its item, so every reached UI test runs; a lock whose process
-    lives is left alone."""
+    finds its lock, its process gone, and notes it for its item, so every reached UI test runs; a lock whose process
+    lives is left alone. It is noted beside the log, never as a run with a made count or minutes (round 1, row 18)."""
     desktop_lock = load("desktop_lock")  # the module the gate asks, by its own name
 
     edit(repo, SHAPES, "def area():\n    return 1  # one\n")
@@ -203,10 +203,83 @@ def test_a_gate_stopped_before_its_end_leaves_nothing_to_the_full_gate_for_its_i
         runner = Runner()
         assert quick(repo, runner) == 0
         assert ({UI, OTHER_UI} <= set(runner.calls[0])) is not alive, runner.calls
-    assert "the full gate of" in capsys.readouterr().out
-    lines = [json.loads(line) for line in (repo / ".gate" / "runs.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [line["note"] for line in lines if line.get("failed_unknown")] == ["stopped before its end (started 2026-12-10T05:00:00)"]
+    why = "the full gate started 2026-12-10T05:00:00 was stopped before its end"
+    assert f"quick: {why}, so nothing is left to M-X1's full gate" in capsys.readouterr().out
+    assert [(n["item"], n["unknown"]) for n in gate_tier.lines_of(repo / gate_tier.FAILURES)] == [("M-X1", why)]
+    assert [line["level"] for line in gate_tier.runs(repo)] == ["quick", "quick"]
     assert not (repo / ".gate" / "run.lock").exists()
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt(), RuntimeError("git went away")])
+def test_a_level_that_ends_in_an_error_after_its_tests_began_leaves_nothing_to_the_full_gate(repo, error):
+    """Item-check round 1, rows 6 and 11: the lock goes with the level, so no later level finds it; the level logs its own
+    line, with no test named. An error before any test ran says nothing of a test."""
+
+    class Cut(Runner):
+        def __call__(self, repo_, args, env=None):
+            raise error
+
+    edit(repo, SHAPES, "def area():\n    return 1  # one\n")
+    with pytest.raises(type(error)):
+        full(repo, Cut())
+    assert logged(repo)["failed_unknown"] is True and type(error).__name__ in logged(repo)["note"]
+    runner = Runner()
+    assert quick(repo, runner) == 0
+    assert {UI, OTHER_UI} <= set(runner.calls[0])
+
+
+def test_an_error_before_any_test_ran_keeps_the_tier(repo):
+    edit(repo, SHAPES, "def area():\n    return 1  # one\n")
+
+    def wait(at):
+        raise gate.GateError("the desktop is not there")
+
+    with pytest.raises(gate.GateError):
+        gate.full(repo, runner=Runner(), wait=wait, pointer=lambda: None, desktop=lambda purpose: nullcontext())
+    runner = Runner()
+    assert quick(repo, runner) == 0
+    assert UI not in runner.calls[0]
+
+
+def test_a_failed_line_of_an_older_gate_and_a_torn_line_count_only_since_the_item_started(repo):
+    """Round 1, rows 6 and 14: a base copy's gate from before this log names no item: failed since the item started, it
+    may hide the test, and an older one does not; so does a line that cannot be read, only where no line after it is
+    older than the item or another's."""
+    items = {"items": [{"id": "M-X1", "status": "in-progress", "started": "2026-12-10"}]}
+    edit(repo, "docs/progress/items.json", json.dumps(items))
+    commit(repo, "started")
+    edit(repo, SHAPES, "def area():\n    return 1  # one\n")
+    log = repo / ".gate" / "runs.jsonl"
+    log.parent.mkdir(exist_ok=True)
+
+    def line(**entry) -> str:
+        return json.dumps({"run": "1", "level": "full", "ok": False, **entry})
+
+    torn = '{"run": "2", "le'
+    cases = {
+        (line(end="2026-12-09 10:00"),): False,
+        (line(end="2026-12-10 10:00"),): True,
+        (line(end="2026-12-10 10:00", ok=True),): False,
+        (torn, line(end="2026-12-09 10:00")): False,
+        (torn, line(end="2026-12-10 10:00", item="M-X0", failed=["tests/unit/test_names.py::test_name"])): False,
+        (line(end="2026-12-10 10:00", item="M-X1", ok=True), torn): True,
+    }
+    for lines, hidden in cases.items():
+        log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        runner = Runner()
+        assert quick(repo, runner) == 0
+        assert (UI in runner.calls[0]) is hidden, lines
+
+
+def test_a_test_recorded_as_failed_outside_the_gate_runs_in_the_items_later_quicks(repo, capsys):
+    """Round 1, rows 7 and 12: decision 549 (a) says "every reached test that failed earlier in the item"; one seen failing in
+    a plain pytest run, a hosted run or a checker's counts once ``gate_tier.py failed`` records it."""
+    edit(repo, SHAPES, "def area():\n    return 1  # one\n")
+    assert gate_tier.main(["failed", f"{UI}::test_window"], repo) == 0
+    assert gate_tier.main(["failed", "tests/ui/test_gone.py::test_x"], repo) == 2 and "no test file here" in capsys.readouterr().out
+    runner = Runner()
+    assert quick(repo, runner) == 0
+    assert UI in runner.calls[0] and OTHER_UI not in runner.calls[0]
 
 
 def test_a_quicks_renewal_of_the_reach_record_names_the_files_its_tier_left(repo):
@@ -284,7 +357,7 @@ def test_a_full_gate_that_fails_in_a_ui_test_the_tier_left_names_the_commits_tha
     assert late[0]["commits"][:2] == [f"{shas[0][:8]} M-X1: two", f"{shas[1][:8]} M-X1: three"] and late[0]["commits"][2].startswith("no commit: the tree ")
     assert gate_tier.main(["M-X1"], repo) == 0
     report = capsys.readouterr().out
-    assert "item-end failures in a reached UI test the tier left: 1" in report and f"{shas[0][:8]} M-X1: two" in report
+    assert "item-end failures in a reached UI test the tier left: 1 traced" in report and f"{shas[0][:8]} M-X1: two" in report
     assert "4 quick gate(s) of the tier, 2 full or screen gate(s)" in report
 
     edit(repo, SHAPES, "def area():\n    return 1  # the fix\n")
@@ -292,6 +365,47 @@ def test_a_full_gate_that_fails_in_a_ui_test_the_tier_left_names_the_commits_tha
     commit(repo, "M-X1: the fix")
     assert full(repo, Runner(fails=[f"{UI}::test_window"])) == 1
     assert "late" not in logged(repo), "a failure in a file the last quick ran was read as found late"
+
+
+def test_a_gate_that_dies_with_no_test_named_is_never_counted_as_nothing_late(repo, capsys):
+    """Round 1, rows 4 and 16: a full gate that crashes may have crashed in a file the tier left: the level names the commits
+    that left one, and the item's report says the failure is not traced, never that there was none."""
+    edit(repo, SHAPES, "def area():\n    return 1  # one\n")
+    assert quick(repo, Runner()) == 0
+    sha = commit(repo, "M-X1: one")
+    assert full(repo, Runner(crash=True)) == 1
+    said = capsys.readouterr().out
+    assert "full: NOT TRACED" in said and f"{sha[:8]} M-X1: one" in said
+    gate_tier.note_failure(repo, "M-X1", unknown="the screen gate started X was stopped before its end")
+    assert gate_tier.main(["M-X1"], repo) == 0
+    said = capsys.readouterr().out
+    assert said.count("not traced, read by hand: ") == 2 and "0 traced, and 2 failure(s) that name no test" in said
+
+
+def test_the_detector_reads_every_items_commits_a_judged_gates_and_a_failed_gate_the_file_passed_in(repo):
+    """Round 1, rows 4, 16 and 19: the fault may be an earlier item's, blocked since, or come out at a gate with no item in
+    progress; a gate at an item's base reads a tree no commit holds and stands for the commit it ran on; a full gate that
+    failed elsewhere still passed this file."""
+    items = {"items": [{"id": "M-X0", "status": "blocked"}, {"id": "M-X1", "status": "in-progress"}]}
+    edit(repo, "docs/progress/items.json", json.dumps(items))
+    first = commit(repo, "M-X0: an earlier item")
+    log = repo / ".gate" / "runs.jsonl"
+    log.parent.mkdir(exist_ok=True)
+
+    def entry(**more) -> str:
+        return json.dumps({"run": "1", "level": "quick", "ok": True, "item": "M-X0", "end": "2026-12-10 10:00", **more}) + "\n"
+
+    left = {"tier": {"left": [UI], "ran": []}}
+    judged = entry(**left, tree="a" * 40, head=first, judged=True)
+    log.write_text(judged, encoding="utf-8")
+    assert [row["commits"] for row in gate_tier.late(repo, [f"{UI}::test_window"])] == [[f"{first[:8]} M-X0: an earlier item"]]
+    elsewhere = entry(level="full", ok=False, failed=[f"{OTHER_UI}::test_panel"])
+    log.write_text(judged + elsewhere, encoding="utf-8")
+    assert gate_tier.late(repo, [f"{UI}::test_window"]) == [], "the file passed in that gate: the commit before it is out of it"
+    log.write_text(judged + entry(level="full", ok=False, failed=[f"{UI}::test_window"]), encoding="utf-8")
+    assert gate_tier.late(repo, [f"{UI}::test_window"]) != []
+    log.write_text(judged + entry(level="full", ok=False, failed_unknown=True), encoding="utf-8")
+    assert gate_tier.late(repo, [f"{UI}::test_window"]) != []
 
 
 # ---------------------------------------------------------------------------- the tests that read the test tree

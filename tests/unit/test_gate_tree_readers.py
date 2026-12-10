@@ -337,7 +337,7 @@ def test_each_line_of_the_list_names_a_headless_test_file_once_with_tables_that_
     assert len(paths) == len(set(paths)), "a test file is named twice"
     assert not [p for p in paths if not (REPO / p).is_file() or gate_tier.is_ui_test(p)], paths
     assert not [t for reader in lines for t in reader.tables if not (REPO / t).is_file()]
-    idle = [r.path for r in lines if not r.listed and not readers(tree_tests()[r.path], r.path)]
+    idle = [r.path for r in lines if r.kind == "not" and not readers(tree_tests()[r.path], r.path)]
     assert not idle, f"a `not` line for a test file the reading does not find: {idle}"
 
 
@@ -353,6 +353,19 @@ def test_a_new_test_file_reaches_the_tests_run_1264_failed_on():
         reached = gate_tier.reached_readers(REPO, changed)
         assert {"tests/unit/test_timing_marker.py", "tests/unit/test_kb_gen.py", "tests/unit/test_no_real_pointer_moves.py"} <= set(reached), changed
     assert gate_tier.reached_readers(REPO, ["jjcad/core/jobs.py", "docs/kb/INDEX.md"]) == []
+
+
+def test_a_changed_helper_reaches_the_test_that_reads_its_text_and_a_changed_tool_the_lists_own():
+    """Item-check round 1, rows 3, 5 and 13: ``test_base_judge.py`` edits the real text of six helpers and fails where one's
+    layout moves, though nothing imports them for it: a change of one runs it, and a change of any other test does not. A
+    tool that gains a walk of ``tests/`` is a test's import, so a changed tool runs the list's own test."""
+    judge, own = "tests/unit/test_base_judge.py", "tests/unit/test_gate_tree_readers.py"
+    for helper in ("tests/ui/sketch/conftest.py", "tests/ui/golden.py", "tests/unit/sketch/conftest.py"):
+        assert judge in gate_tier.reached_readers(REPO, [helper]), helper
+    assert "tests/unit/test_command_records.py" in gate_tier.reached_readers(REPO, ["tests/golden/registry.json"])
+    assert judge not in gate_tier.reached_readers(REPO, ["tests/unit/test_undo.py"])
+    assert gate_tier.reached_readers(REPO, ["tools/run_count.py"]) == [own]
+    assert gate_tier.reached_readers(REPO, ["tools/handson/driver.py"]) == []
 
 
 HEAD = "import os\nfrom pathlib import Path\n\nTESTS = Path(__file__).resolve().parents[1]\nROOT = Path(__file__).resolve().parents[2]\n\n\n"

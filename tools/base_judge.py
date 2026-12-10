@@ -31,7 +31,8 @@ file in the working tree is held: written back to its base version for the run a
   1024 x 728, each named in that full record's ``stands_for_quick``, stand for quick: item M-R21 (a), S266 (9)):
   ``gate.py``, ``gate_map.py``, ``gate_tier.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
   imports them from its own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/gate_tree_readers.txt`` (the
-  tests that read the test tree, item M-R24), ``tools/static_baseline.json``,
+  tests that read the test tree, item M-R24; held where the change takes a test off quick, else the item's own version,
+  its added lines named as ordinary additions: ``readers_change``), ``tools/static_baseline.json``,
   ``pyproject.toml``'s four checker tables and the files that override them held, so the gate's record is of the judged
   tree, HEAD's with those files at the base (``judged_tree``); the modules the gate's processes load by name
   (``gate_reach.py``, ``gate_durations.py``, ``gate_counts.py``, any other ``tools/gate_*.py``, ``idle_input.py``,
@@ -188,6 +189,9 @@ JUDGING_FILES = (
     "tools/kb_gen.py",
 )
 JUDGING_PATHS = frozenset(path + JUDGING for path in JUDGING_FILES)
+# Item M-R24: the tests that read the test tree, each on a line; held as tools/gate_smoke.txt is, but for a change that
+# takes no test off quick (``readers_change``), which is ordinary content.
+READERS_LIST = "tools/gate_tree_readers.txt"
 ADD_ONLY = {"tools/kb_gen.py": ("BLOCKS",)}  # a dict that may gain entries, every entry it had kept as it was
 # A new definition of one of these names overrides one: a fixture of pytest or a plugin the suite uses, by name.
 PLUGIN_FIXTURES = frozenset(
@@ -578,6 +582,10 @@ def ordinary_additions(repo: Path, base: str, rev: str = "HEAD") -> dict[str, li
             old_keys, new_keys = (_dict_keys(body, name) for body in (base_body, head_body))
             names += [f"{name}[{key!r}]" for key in new_keys if key not in old_keys]
         out[path] = names
+    if READERS_LIST in before and READERS_LIST in after and before[READERS_LIST][1] != after[READERS_LIST][1]:
+        lines = [git_bytes(repo, "cat-file", "blob", files[READERS_LIST][1]).decode("utf-8", "replace").splitlines() for files in (before, after)]
+        if not readers_change("\n".join(lines[0]), "\n".join(lines[1]), after.__contains__):
+            out[READERS_LIST] = [f"{sign} {line.strip()}" for sign, a, b in (("-", 0, 1), ("+", 1, 0)) for line in lines[a] if line not in lines[b]]
     return out
 
 
@@ -614,6 +622,27 @@ def taken_names(repo: Path, base: str):
     return taken
 
 
+def readers_change(base_text: str, text: str, there) -> bool:
+    """Whether a change of ``READERS_LIST`` judges (item M-R24, its item-check round 1, rows 1 and 2). The list says which
+    tests quick runs, and an item's own test holds it whole, so an item that adds a test walking ``tests/`` must run with
+    its own line: a line added, a ``not`` line, a reason, and the line of a file gone from the tree (``there``) take no
+    test off quick and are ordinary content. A test the base's list runs that lost its line, runs on less (``only`` or
+    ``not`` in place of every change) or lost one of its files judges, and the gate holds the base's list."""
+    import gate_tier
+
+    try:
+        before, after = gate_tier.parse_list(base_text), {r.path: r for r in gate_tier.parse_list(text)}
+    except gate_tier.TierError:
+        return True
+    for reader in before:
+        if reader.kind == "not" or not there(reader.path):
+            continue
+        now = after.get(reader.path)
+        if now is None or now.kind not in ("reads", reader.kind) or {t for t in reader.tables if there(t)} - set(now.tables):
+            return True
+    return False
+
+
 def checker_ids(repo: Path, rev: str) -> dict[str, str]:
     """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables; a listed
     file's own blob for its ``[judging]`` path, which ``changed`` reads by its parts)."""
@@ -630,6 +659,11 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     file's ``[judging]`` path where its change judges (``judging_change``)."""
     before, after = checker_ids(repo, base), checker_ids(repo, rev)
     paths = sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+    if READERS_LIST in paths and READERS_LIST in before and READERS_LIST in after:
+        files = listed(repo, rev)
+        old, new = (git_bytes(repo, "cat-file", "blob", ids[READERS_LIST]).decode("utf-8", "replace") for ids in (before, after))
+        if not readers_change(old, new, files.__contains__):
+            paths.remove(READERS_LIST)
     both = [p for p in paths if p in JUDGING_PATHS and p in before and p in after]
     if not both:
         return paths

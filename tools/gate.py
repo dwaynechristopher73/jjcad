@@ -6,7 +6,8 @@
                                              tools/gate_tree_readers.txt), the smoke set
                                              (tools/gate_smoke.txt) and every changed test file; while an item is in
                                              progress the reached UI test files are left to its full gate, save the
-                                             changed ones and those holding a test that failed earlier in the item
+                                             changed ones and those holding a test that failed in an earlier gate of
+                                             the item, or outside one as `gate_tier.py failed` recorded it
                                              (the bounded tier, item M-R24, tools/gate_tier.py); a changed UI
                                              test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check and
                                              the static checks (tools/static_checks.py check, B9); a docs-only
@@ -110,6 +111,7 @@ WAITS_EVERY_S = 30.0  # how often a level reads its waits while its tests run
 WAITS_MARK = "WAITS PAST 20 MINUTES"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
+TESTS_BEGAN = [False]  # a level's pytest run began and its line is not in the log yet (item M-R24, item-check round 1)
 JUDGED_LOADED: dict[str, str] = {}  # item M-R20: the base copy's modules this run's judged processes loaded, by path
 # Item M-R16 (a): a quick's reach notes (tools/gate_reach.py's cut line and any fallback line), kept in its runs.jsonl entry
 # with the cut line's figures as numbers: N, the import map's test files for the change, and M, those the cut keeps.
@@ -236,10 +238,13 @@ def write_record(repo: Path, tree: str, level: str, entry: dict) -> Path:
 def run_lock(repo: Path, level: str):
     """``.gate/run.lock`` (pid, level, start) while a level reads this worktree's files: the edit guard
     (``tools/hooks/edit_guard.py``) blocks an edit to them meanwhile (chunk 6 item B5). A lock left by a level that was
-    stopped before its end (its process gone) is logged first: what had failed in it nobody wrote down (item M-R24)."""
+    stopped before its end (its process gone) is noted first, and a level that ends in an error or an interruption after
+    its tests began logs its line here: what had failed in either nobody wrote down, so the item's tier leaves nothing to
+    the full gate from then on (item M-R24 fails closed)."""
     path = repo / RUN_LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
-    log_stopped(repo, path)
+    note_stopped(repo, path)
+    TESTS_BEGAN[0] = False
     try:
         item = tier_module().item_in_progress(repo)
     except tier_module().TierError:
@@ -247,6 +252,11 @@ def run_lock(repo: Path, level: str):
     path.write_text(json.dumps({"pid": os.getpid(), "level": level, "start": datetime.now().isoformat(timespec="seconds"), "item": item}), encoding="utf-8")
     try:
         yield
+    except BaseException as exc:
+        if TESTS_BEGAN[0]:
+            log_run(repo, level, False, 0, 0.0, f"stopped by {type(exc).__name__} after its tests began: {exc}".rstrip(": "), more={"failed_unknown": True})
+            exc.gate_logged = True  # type: ignore[attr-defined]  # main() adds no second line
+        raise
     finally:
         try:
             path.unlink()
@@ -254,9 +264,9 @@ def run_lock(repo: Path, level: str):
             pass
 
 
-def log_stopped(repo: Path, path: Path) -> None:
-    """A level stopped before its end leaves its lock and no line in the log: the line is written here, for its item, with
-    ``failed_unknown``, so the item's tier leaves nothing to the full gate from then on (item M-R24 fails closed)."""
+def note_stopped(repo: Path, path: Path) -> None:
+    """A level stopped before its end (its process killed) leaves its lock and no line in the log. It is noted for its item
+    beside the log (``gate_tier.note_failure``), never as a run: its count, minutes and reach are not known."""
     try:
         lock = json.loads(path.read_text(encoding="utf-8"))
         pid, level = int(lock["pid"]), str(lock["level"])
@@ -266,7 +276,9 @@ def log_stopped(repo: Path, path: Path) -> None:
     from desktop_lock import pid_alive
 
     if pid != os.getpid() and not pid_alive(pid):
-        log_run(repo, level, False, 0, 0.0, f"stopped before its end (started {lock.get('start', '?')})", more={"item": lock.get("item"), "failed_unknown": True, "minutes": 0.0})
+        why = f"the {level} gate started {lock.get('start', '?')} was stopped before its end"
+        tier_module().note_failure(repo, lock.get("item"), unknown=why)
+        print(f"gate: {why}: what failed in it is not known (item M-R24)")
 
 
 def desktop_lock(purpose: str):
@@ -628,6 +640,7 @@ def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: 
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(entry) + "\n")
+    TESTS_BEGAN[0] = False
 
 
 def count_check(repo: Path, base: str) -> tuple[bool, list[str], dict | None]:
@@ -765,6 +778,7 @@ def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, w
         with desktop("gate.py quick"), run_lock(repo, "quick"):
             wait(repo)  # decision 215: a run that shows windows starts only once the PC is left alone
             env, _log = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
+            TESTS_BEGAN[0] = True
             outcome = runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-p", IDLE_PLUGIN, REPORT], env)
         rerun.append(outcome)
         result = f"{len(ui_tests)} changed UI test file(s) at JJCAD_TEST_SCREEN={SMALL_SCREEN}: {outcome.summary}"
@@ -858,6 +872,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
             else:
                 notes.append("quick: no UI test reached: no idle-input wait")
             kept = keep_durations(repo, "quick", env, notes)
+            TESTS_BEGAN[0] = True
             outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *recorder, *kept, REPORT], env))
             ui_tests = [p for p in changed_tests if is_ui_target(p)]
             if ui_tests:
@@ -966,6 +981,7 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                 plugins += recorder
             kept_note: list[str] = []
             plugins += keep_durations(repo, level, env, kept_note)
+            TESTS_BEGAN[0] = True
             outcome = runner(repo, [*args, *plugins, REPORT], env)
             after = pointer()
         notes = [f"{level}: {outcome.summary}", *count_lines, *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
@@ -974,12 +990,11 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
         more: dict = {}
-        if outcome.failed:  # item M-R24's detector (H10): a failed UI test whose file the item's quick gates left to this gate
+        if not outcome.ok:  # item M-R24's detector (H10): a failed UI test whose file a quick gate's tier left to this gate
             tier = tier_module()
             with tier_errors():
-                item = tier.item_in_progress(repo)
-                late = tier.late(repo, item, outcome.failed)
-            notes += tier.late_lines(level, item, late)
+                late = tier.late(repo, outcome.failed)
+                notes += tier.late_lines(level, late) if outcome.failed else tier.untraced_lines(level, repo)
             more = {"late": late} if late else {}
         code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits,
                       more=more)
@@ -1057,8 +1072,9 @@ def main(argv: list[str] | None = None) -> int:
         return status(REPO)
     except GateError as exc:
         print(f"gate.py {args.level}: {exc}: no record written.")
-        if args.level != "status":
-            log_run(REPO, args.level, False, 0, 0.0, f"could not run: {exc}")
+        if args.level != "status" and not getattr(exc, "gate_logged", False):
+            level = args.level if args.level in LEVELS else ASKED[0] if ASKED[0] in LEVELS else "full"  # setup is no level of its own
+            log_run(REPO, level, False, 0, 0.0, f"could not run: {exc}")
         return 1
 
 
