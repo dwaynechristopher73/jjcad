@@ -2250,3 +2250,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 09:20 gate full: passed, 5425 passed in 2459.29 s, 41.3 min (run 20261210-092038644524-34340)
 - 2026-12-10 09:30 pass M-R24: 9a302bd, 12eb1ca, 995e32f; full 5425 passed in 2459.29 s at 995e32f; reviewer: item-check, three rounds held at the base: round 1 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 1) and its twin major (row 2) fixed in 12eb1ca with major 3 and the FLAGs (S327); round 2 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 2) and its twin major (row 3) fixed in 995e32f (S328); round 3 reviewer PASS, Mr. Hamilton FLAG, no FAIL, no blocker, no major; its FLAG and notes decided in S329
 - 2026-12-10 09:30 usage M-R24: session PP64 (2026-12-10 10:04Z to 14:30Z, the last request read) 265 requests (116 the session's, 149 its subagents'), tokens in 78010943 (57497257 the session's, 20513686 its subagents'), cached re-reads 75417643, new input 2593300, output 446754; not counted here: the part of session PP59; weekly allowance weekly, all models: 53 percent at the item's start, 56 at its pass; Fable 29 and 29
+- 2026-12-10 10:14 gate full: passed, 5425 passed in 2450.18 s, 41.2 min (run 20261210-101456138701-36224)
+- 2026-12-10 12:44 gate quick: passed, 13 passed in 15.71 s, 0.4 min (run 20261210-124444548774-13816)
+- 2026-12-10 12:47 gate quick: passed, 13 passed in 14.62 s, 0.4 min (run 20261210-124700463801-23520)
+- 2026-12-10 12:54 start M-R28: started in session PP65
+- 2026-12-10 14:16 gate full for quick: passed, 5425 passed in 2447.76 s, 41.3 min (run 20261210-141626033179-8604)
+- 2026-12-10 14:20 method M56 (session PP65, 95f67a0): Before: the hosted headless step of .github/workflows/tests.yml had a limit of 30 minutes, set at run 1072 (M28) when the headless suite held 3455 tests. After:

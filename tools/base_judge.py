@@ -16,7 +16,7 @@ a pass is refused (``refusal``):
                                                             item-check's record written by the base item_check.py
                                                             while the hold stands, stamped with the files the run read
     python tools/base_judge.py run ITEM TOOL [ARGS ...]     items, item_check, mutate_lines, nightly, commit_guard,
-                                                            verify_report or fault_hunt
+                                                            verify_report, fault_hunt, public_guard or workflow_rules
                                                             run from the base copy on this working tree, logged in
                                                             .gate/judge/runs.jsonl
 
@@ -47,11 +47,19 @@ file in the working tree is held: written back to its base version for the run a
   each is read: the note below);
 - the test-side files a gate reads from the working tree (``tests/ui/conftest.py``, ``tests/ui/sketch/conftest.py``,
   ``tests/ui/golden/conftest.py``, ``tests/unit/sketch/conftest.py``, ``tests/ui/golden.py``,
-  ``tests/ui/imagecompare.py``) and ``tools/kb_gen.py`` (item M-R21 (b), ``JUDGING_FILES``), each as one path,
+  ``tests/ui/imagecompare.py``), ``tools/kb_gen.py`` (item M-R21 (b), ``JUDGING_FILES``) and, since item M-R28, what
+  those take their judgement from (``tools/golden.py``, ``tests/ui/watchdog.py``, ``tests/replay_parity.py``,
+  ``tests/untyped_steps.py``, ``tests/judged_at_once.py``) with ``tools/timing_reading.py``, each as one path,
   ``<file> [judging]``: a change that only adds new top-level functions that can act on nothing else (the rule beside
   ``JUDGING_FILES``), and in kb_gen.py new ``BLOCKS`` entries, is ordinary content and runs the item's own version; any
   other change judges and is held, the whole file at the base, since pytest and the gate read the file by path
-  (``judging_change``; item-check rounds 1 to 3; ``status`` names the ordinary additions for item-check's lenses);
+  (``judging_change``; item-check rounds 1 to 3; ``status`` names the ordinary additions for item-check's lenses).
+  ``python tools/golden.py promote``, run between gates, is the item's own version;
+- a golden's profile, ``tests/golden/screen/<name>.json [compare_settings]`` (item M-R28): the T, P and A its test
+  compares by. A value ``tools/golden.py promote`` writes with its picture runs as it is; one changed by hand is held
+  at the base's (``golden_hold``);
+- beside a held file, the KB's generated blocks ``tools/kb_gen.py`` renders from it are held too, so the judged tree is
+  one ``test_kb_gen.py`` finds fresh (item M-R28, decision 561 (a), ``held_pages``);
 - ``items.py pass``, ``item_check.py resolve``, the mutation step (``mutate_lines.py`` with ``line_hits.py``,
   ``nightly.py``), the commit guard's ``--range`` report, ``verify_report.py`` and ``fault_hunt.py``: from the copy.
   ``items.py pass`` refuses, before it reads any record and by its own code (``items.pass_modules_refusal``, so a
@@ -60,7 +68,9 @@ file in the working tree is held: written back to its base version for the run a
   then one whose changed resolver did not write each resolution of its current record from the copy, whose changed
   mutation tool did not run from the copy over every changed core and solver file at HEAD (the step runs on those
   alone), or whose changed commit guard's ``--range`` report from the copy did not read every commit since the base at
-  HEAD. An item keeps its base when it is reopened after a pass or taken up again after a block. ``verify_report.py`` and ``fault_hunt.py`` judge no item's pass; ``push_gate.py``,
+  HEAD. An item keeps its base when it is reopened after a pass or taken up again after a block. ``verify_report.py`` and ``fault_hunt.py`` judge no item's pass,
+  nor do the public-repo guard's files (item M-R28, decisions 566 (e) and 577: ``public_guard.py``, ``public_baseline.json``, ``workflow_rules.py`` and git's
+  own hooks in ``tools/githooks/``): an item that changes one is named, and ``run ITEM public_guard scan`` reads its tree by the base's rules and baseline; ``push_gate.py``,
   ``edit_guard.py`` and the session's other guards act on its tool calls and cannot let an unjudged pass through (the
   pass reads the judged records, and a gate refuses a tree that changed under it).
 
@@ -118,7 +128,9 @@ PROJECTS = Path.home() / ".claude" / "projects"
 COPIED = ("tools", ".claude")  # what the base copy holds: every judge's own folder and its helpers
 
 # The list (the SPEC's, from Mr. Hamilton's H6 and B5), and this file, which holds it and runs the judges.
-CHECKER_DIRS = (".claude/agents/", ".claude/workflows/", ".claude/skills/item-done/", "tools/hooks/")
+CHECK_DIRS = (".claude/agents/", ".claude/workflows/", ".claude/skills/item-done/", "tools/hooks/")  # item-check reads them
+# Item M-R28 (decision 577): git's own hooks, which item-check runs none of (its agents make no commit and no push).
+CHECKER_DIRS = (*CHECK_DIRS, "tools/githooks/")
 CHECKER_FILES = frozenset(
     {
         ".claude/settings.json",
@@ -139,6 +151,10 @@ CHECKER_FILES = frozenset(
         "tools/idle_input.py",
         "tools/memory_ceiling.py",
         "tools/spikes/canvas_grab/trace_diag.py",
+        # item M-R28: the public-repo guard (decisions 566 (e), 576 and 577), judged as tools/verify_report.py is
+        "tools/public_guard.py",
+        "tools/public_baseline.json",
+        "tools/workflow_rules.py",
         # the files that take precedence over pyproject.toml's checker tables (item-check round 1, row 19): none is in the
         # repository; one added is a checker change
         "pytest.ini",
@@ -170,14 +186,20 @@ TABLES = {
 # an auto-answer, the NEW-VIEW skip, the golden fixture and its check, kb_gen's --check comparison and --refs reading.
 # Each file is one checker path, "<file> [judging]"; a change to it is ordinary content, which runs the item's version so
 # its own new tests can pass, only where it adds new top-level functions (a new fixture, a golden helper, a renderer)
-# that can act on nothing else: a name that appears nowhere under tests/ or in kb_gen.py at the base (a failed search
-# reads as taken), no builtin, no plugin fixture and no __dunder__ name (a module's __dir__ or __getattr__), no
+# that can act on nothing else: a name that appears nowhere under tests/ or tools/ at the base (a failed search
+# reads as taken; tools/ since item M-R28, as tools/golden.py's callers are tools too), no builtin, no plugin
+# fixture and no __dunder__ name (a module's __dir__ or __getattr__), no
 # decorator but a plain @pytest.fixture or @pytest.fixture(scope=<text>), literal defaults, simple annotations; and in
 # kb_gen.py new BLOCKS entries, a new text key to a name, every old entry kept (a new generated block). Every other
 # change judges (an edited part, an import, a class, a top-level statement or assignment, a removal, a coding
 # declaration, the file being read as its bytes as import reads them; item-check rounds 1 to 3), and the gate holds the
 # whole file at the base, since pytest and the gate read these files by path.
 # tests/conftest.py stays on the list whole (S284).
+# Item M-R28 (decisions 559, 560 (b) and 561 (b); S288 (5), Mr. Hamilton's H1): what the first seven take their judgement
+# from, under the same rule: the goldens' T, P and A, compare and runs_here (tools/golden.py, also the promotion tool:
+# one file, held whole for a gate alone, so `golden.py promote` between gates is the item's own), the modal watchdog's
+# TIMEOUT_S, the parity groups' counts, the untyped steps' list, the adds judged at once; and tools/timing_reading.py,
+# which says which tests judge a time.
 JUDGING = " [judging]"
 JUDGING_FILES = (
     "tests/ui/conftest.py",
@@ -187,12 +209,32 @@ JUDGING_FILES = (
     "tests/ui/golden.py",
     "tests/ui/imagecompare.py",
     "tools/kb_gen.py",
+    "tools/golden.py",
+    "tests/ui/watchdog.py",
+    "tests/replay_parity.py",
+    "tests/untyped_steps.py",
+    "tests/judged_at_once.py",
+    "tools/timing_reading.py",
 )
 JUDGING_PATHS = frozenset(path + JUDGING for path in JUDGING_FILES)
 # Item M-R24: the tests that read the test tree, each on a line; held as tools/gate_smoke.txt is, but for a change that
 # takes no test off quick (``readers_change``), which is ordinary content.
 READERS_LIST = "tools/gate_tree_readers.txt"
 ADD_ONLY = {"tools/kb_gen.py": ("BLOCKS",)}  # a dict that may gain entries, every entry it had kept as it was
+# Item M-R28 (decision 560 (b)): a golden's profile, whose compare_settings its test reads over tools/golden.py's T, P and A.
+SETTINGS_OF = " [compare_settings]"
+GOLDENS = re.compile(r"tests/golden/screen/.+\.json")  # a golden's name may hold a folder
+GOLDEN_TOOL = "tools/golden.py"
+TOLERANCES = ("T", "P", "A")
+RUNS_WHERE = ("renderer", "screen", "device_pixel_ratio")  # tools/golden.py's MATCH_KEYS: elsewhere the golden test is deselected
+# Item M-R28 (decision 561 (a), S292): what tools/kb_gen.py renders from a file a gate holds: pyproject.toml's pytest table
+# as one block, and a row for each tool (its line count and first words) and each conftest; tests/conftest.py's GL modules
+# are the test inventory's last line. A block these miss fails test_kb_gen.py in the judged gate: it fails closed.
+TABLE_BLOCKS = {"pyproject.toml [tool.pytest.ini_options]": "pytest-options"}
+ROW_BLOCKS = ("scripts", "test-inventory")
+GL_MODULES = ("tests/conftest.py", "Modules that need a real OpenGL view")
+_KB_BLOCK = re.compile(r"(?P<start><!-- kb:generated start:(?P<name>[\w./-]+) -->\n)(?P<body>.*?)(?=<!-- kb:generated end:(?P=name) -->)", re.S)
+_KB_ROW = re.compile(r"\| `([^`]+)` \|")
 # A new definition of one of these names overrides one: a fixture of pytest or a plugin the suite uses, by name.
 PLUGIN_FIXTURES = frozenset(
     {
@@ -251,16 +293,21 @@ RUN_TOOLS = {
     "nightly": ("", ("tools/nightly.py", "tools/mutate_lines.py", "tools/line_hits.py")),
     "verify_report": ("", ("tools/verify_report.py",)),
     "fault_hunt": ("", ("tools/fault_hunt.py",)),
+    "public_guard": ("", ("tools/public_guard.py", "tools/public_baseline.json")),
+    "workflow_rules": ("", ("tools/workflow_rules.py",)),
     "commit_guard": ("hooks", ("tools/hooks/commit_guard.py",)),
 }
 MUTATION = frozenset({"tools/mutate_lines.py", "tools/line_hits.py", "tools/nightly.py"})
 COMMIT_GUARD = "tools/hooks/commit_guard.py"  # its --range report is the reviewer's first input (item M-R10)
+PUBLIC_GUARD = {"tools/public_guard.py": "public_guard scan", "tools/public_baseline.json": "public_guard scan", "tools/workflow_rules.py": "workflow_rules"}
 SETTINGS = ".claude/settings.json"
 _HEADER = re.compile(r"^\s*\[\[?\s*([^\[\]]+?)\s*\]\]?\s*(?:#.*)?$")
 _ZERO = "0" * 40
+FILE_MODES = {"100644", "100755"}  # a plain file and an executable one, never a link or a submodule
 
 # Runs a tool's main() from the base copy with this working tree as its repository: the copy's folder first on the path,
-# the module's REPO and its main's ``repo`` (where it has one) set to the working tree.
+# the module's REPO and its main's ``repo`` (where it has one) set to the working tree; the public guard's baseline and
+# the workflows folder are paths of their own.
 BOOT = r"""
 import importlib, inspect, sys
 from pathlib import Path
@@ -270,6 +317,10 @@ sys.argv = [str(Path(tools) / (name + ".py")), *sys.argv[4:]]
 module = importlib.import_module(name)
 if hasattr(module, "REPO"):
     module.REPO = repo
+if name == "public_guard":
+    module.BASELINE = Path(tools) / "public_baseline.json"  # the copy's, beside it
+if name == "workflow_rules":
+    module.workflow_files.__defaults__ = (repo / ".github" / "workflows",)  # its main() names no folder
 params = inspect.signature(module.main).parameters
 if not params:
     sys.exit(module.main())  # a main that reads sys.argv itself (the commit guard's)
@@ -306,14 +357,20 @@ def is_checker(path: str) -> bool:
         or _tests_ini(path)
         or path in TABLES
         or path in JUDGING_PATHS
+        or golden_path(path)
         or path.startswith(CHECKER_DIRS)
         or bool(_GATE_FILE.match(path))
     )
 
 
+def golden_path(path: str) -> bool:
+    """A golden profile's ``[compare_settings]`` path (item M-R28)."""
+    return path.endswith(SETTINGS_OF) and bool(GOLDENS.fullmatch(file_of(path)))
+
+
 def gate_holds(path: str) -> bool:
     """A file the gate reads as a plain file, which a gate hold puts back to the base."""
-    return path in GATE_HELD or _tests_ini(path)
+    return path in GATE_HELD or _tests_ini(path) or golden_path(path)
 
 
 def gate_reads(path: str, level: str) -> bool:
@@ -323,6 +380,7 @@ def gate_reads(path: str, level: str) -> bool:
         or _tests_ini(path)
         or path in ("tests/conftest.py", "pyproject.toml [tool.pytest.ini_options]", "tools/base_judge.py", *EVERY_LEVEL, *OVERRIDES_FULL)
         or path in JUDGING_PATHS  # item M-R21 (b): the tests of every level load them by path (kb_gen.py: test_kb_gen, quick's check)
+        or golden_path(path)
     )
     return full or (level == "quick" and path in QUICK_ONLY)
 
@@ -334,7 +392,7 @@ def gate_loaded(path: str) -> bool:
 
 def check_holds(path: str) -> bool:
     """A file item-check reads from the working tree, which a hold puts back to the base."""
-    return path == SETTINGS or path.startswith(CHECKER_DIRS)
+    return path == SETTINGS or path.startswith(CHECK_DIRS)
 
 
 def check_reads(path: str) -> bool:
@@ -491,7 +549,7 @@ def _plain_fixture(decorator: ast.expr) -> bool:
 
 def _ordinary_addition(node: ast.stmt, base_names: set[str], taken) -> bool:
     """A new top-level function that can act on nothing else (item-check rounds 1 to 4; S290): no name the file binds at
-    the base or ``taken`` gives (a word under tests/ or in kb_gen.py at the base, a builtin, a plugin's fixture), no
+    the base or ``taken`` gives (a word under tests/ or tools/ at the base, a builtin, a plugin's fixture), no
     __dunder__ name, no pytest hook, no decorator but a plain fixture's, literal defaults, simple annotations. A class
     (its body runs at import), a decorator that calls anything else, or a default that runs code judges."""
     if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -586,6 +644,22 @@ def ordinary_additions(repo: Path, base: str, rev: str = "HEAD") -> dict[str, li
         lines = [git_bytes(repo, "cat-file", "blob", files[READERS_LIST][1]).decode("utf-8", "replace").splitlines() for files in (before, after)]
         if not readers_change("\n".join(lines[0]), "\n".join(lines[1]), after.__contains__):
             out[READERS_LIST] = [f"{sign} {line.strip()}" for sign, a, b in (("-", 0, 1), ("+", 1, 0)) for line in lines[a] if line not in lines[b]]
+    out.update(promoted_elsewhere(repo, base, before, after))
+    return out
+
+
+def promoted_elsewhere(repo: Path, base: str, before: dict, after: dict) -> dict[str, list[str]]:
+    """Each golden profile ``promote`` wrote, its picture new with it, whose test runs on other machines than the base's did,
+    or a new golden's: where the profile's renderer, screen or pixel ratio is not this machine's, the golden test is
+    deselected, which no rule here can read (item M-R28)."""
+    out = {}
+    for path in sorted(p for p in after if GOLDENS.fullmatch(p) and before.get(p, ("", ""))[1] != after[p][1]):
+        if golden_hold(repo, base, before, after, path)[0]:
+            continue
+        old, new = (_profile(repo, files, path) or {} for files in (before, after))
+        where = [f"{key} is {new.get(key)!r}" for key in RUNS_WHERE if key not in old or old[key] != new.get(key)]
+        if where:
+            out[path] = ["promoted; its test runs only where " + ", ".join(where)]
     return out
 
 
@@ -598,24 +672,19 @@ def _dict_keys(body: list[ast.stmt], name: str) -> list[str]:
 
 
 def taken_names(repo: Path, base: str):
-    """Whether a new definition's name is in use at the base: a top-level name of a listed file or of tests/conftest.py, a
-    plugin's fixture, a builtin, or a word anywhere under tests/ or in tools/kb_gen.py (a test or a helper that names it,
-    a string-keyed lookup)."""
+    """Whether a new definition's name is in use at the base: a plugin's fixture, a builtin, or a word anywhere under tests/ or
+    tools/ (a name any listed file or tests/conftest.py binds, a test, a helper or a tool that names it, a string-keyed
+    lookup)."""
     import builtins
 
-    files = listed(repo, base)
     names = set(PLUGIN_FIXTURES) | set(dir(builtins))
-    for path in (*JUDGING_FILES, "tests/conftest.py"):
-        if path in files:
-            body = _body(git_bytes(repo, "cat-file", "blob", files[path][1]).decode("utf-8", "replace")) or []
-            names |= {name for node in body for name in _bound(node)}
     seen: dict[str, bool] = {}
 
     def taken(name: str) -> bool:
         if name in names:
             return True
         if name not in seen:
-            proc = subprocess.run(["git", "grep", "-q", "-w", "-F", "-e", name, base, "--", "tests", "tools/kb_gen.py"], cwd=repo, capture_output=True)
+            proc = subprocess.run(["git", "grep", "-q", "-w", "-F", "-e", name, base, "--", "tests", "tools"], cwd=repo, capture_output=True)
             seen[name] = proc.returncode != 1  # 1 is "no match"; an error reads as taken (item-check round 3, row 4)
         return seen[name]
 
@@ -645,8 +714,8 @@ def readers_change(base_text: str, text: str, there) -> bool:
     its own line: a line added, a ``not`` line and a reason take no test off quick and are ordinary content. A test the
     base's list runs that lost its line, runs on less (``only`` or ``not`` in place of every change) or lost one of its
     files judges, and the gate holds the base's list. The line of a file gone from the tree (``there``) is ordinary too, as
-    the base's line would name nothing; so a listed test renamed can leave quick by its new line, or by having none, and
-    only ``status``, which names each line gone and come for item-check's lenses, shows it."""
+    the base's line would name nothing; so a listed test renamed, or a table of its line renamed, can leave quick by its
+    new line, or by having none, and only ``status``, which names each line gone and come for item-check's lenses, shows it."""
     before, after = reader_lines(base_text), reader_lines(text)
     if before is None or after is None:
         return True
@@ -659,20 +728,72 @@ def readers_change(base_text: str, text: str, there) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------- the goldens' profiles (item M-R28)
+def _blob(repo: Path, files: dict[str, tuple[str, str]], path: str) -> bytes | None:
+    return git_bytes(repo, "cat-file", "blob", files[path][1]) if path in files else None
+
+
+def _profile(repo: Path, files: dict[str, tuple[str, str]], path: str) -> dict | None:
+    """A golden's profile as its test reads it (``tests/ui/golden.py``: UTF-8 JSON); None where there is none or it does not
+    read as one."""
+    try:
+        profile = json.loads((_blob(repo, files, path) or b"").decode("utf-8"))
+    except ValueError:
+        return None
+    return profile if isinstance(profile, dict) else None
+
+
+def tolerances(text: bytes | None) -> dict:
+    """``tools/golden.py``'s T, P and A, each a literal assigned at the top level."""
+    out = {}
+    for node in _body(text or b"") or []:
+        if isinstance(node, ast.Assign) and _literal(node.value):
+            out.update({name: ast.literal_eval(node.value) for name in _names(node) if name in TOLERANCES})
+    return out
+
+
+def golden_hold(repo: Path, base: str, before: dict, after: dict, path: str) -> tuple[bool, bytes | None]:
+    """Whether a changed golden profile judges, and what a hold writes for it (``before`` and ``after``: ``listed`` of the base
+    and of the item; decision 560 (b), Mr. Hamilton's H1). ``promote`` writes a profile with a new picture and gives it the
+    settings its test compared by: the golden's own at the base, or the tool's T, P and A for a new one. So:
+
+    - the picture as at the base: every change of the profile was made by hand (its settings, or the renderer and the
+      screen its test runs on) and is held, the base's whole profile;
+    - a new picture: the item's profile, its ``compare_settings`` as ``promote`` gives them, which is the profile itself
+      where nobody touched it;
+    - no picture any more: the golden went with its test, and nothing reads the profile.
+
+    A profile that cannot be read, or that is gone from its picture (the test then compares by the tool's own), is the
+    base's. The formatting apart, as JSON reads it."""
+    picture = path[: -len(".json")] + ".png"
+    if picture not in after:
+        return False, _blob(repo, after, path)
+    old, new = (_profile(repo, files, path) for files in (before, after))
+    if new is None or before.get(picture, ("", ""))[1] == after[picture][1]:
+        return new is None or new != old, _blob(repo, before, path)
+    own = (old or {}).get("compare_settings") if picture in before else None
+    own = {key: value for key, value in own.items() if key in TOLERANCES} if isinstance(own, dict) else {}
+    written = {**new, "compare_settings": {**tolerances(_blob(repo, before, GOLDEN_TOOL)), **own}}
+    return new != written, (json.dumps(written, indent=1, sort_keys=True) + "\n").encode("utf-8")  # as promote writes one
+
+
 def checker_ids(repo: Path, rev: str) -> dict[str, str]:
     """Each checker path at ``rev`` with its blob id (a checker table's digest for pyproject.toml's tables; a listed
-    file's own blob for its ``[judging]`` path, which ``changed`` reads by its parts)."""
+    file's own blob for its ``[judging]`` path, which ``changed`` reads by its parts, and a golden profile's for its
+    ``[compare_settings]`` path, which it reads beside its picture)."""
     files = listed(repo, rev)
     ids = {path: sha for path, (_mode, sha) in files.items() if is_checker(path)}
     if PYPROJECT in files:
         ids.update(table_ids(git_bytes(repo, "cat-file", "blob", files[PYPROJECT][1]).decode("utf-8", "replace")))
     ids.update({path + JUDGING: files[path][1] for path in JUDGING_FILES if path in files})
+    ids.update({path + SETTINGS_OF: sha for path, (_mode, sha) in files.items() if GOLDENS.fullmatch(path)})
     return ids
 
 
 def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     """The checker paths whose content differs between ``base`` and ``rev`` (added and removed ones included); a listed
-    file's ``[judging]`` path where its change judges (``judging_change``)."""
+    file's ``[judging]`` path where its change judges (``judging_change``), a golden profile's where somebody changed it by
+    hand (``golden_hold``)."""
     before, after = checker_ids(repo, base), checker_ids(repo, rev)
     paths = sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
     if READERS_LIST in paths and READERS_LIST in before and READERS_LIST in after:
@@ -680,6 +801,10 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
         old, new = (git_bytes(repo, "cat-file", "blob", ids[READERS_LIST]).decode("utf-8", "replace") for ids in (before, after))
         if not readers_change(old, new, files.__contains__):
             paths.remove(READERS_LIST)
+    goldens = {p for p in paths if golden_path(p)}
+    if goldens:
+        trees = listed(repo, base), listed(repo, rev)
+        paths = [p for p in paths if p not in goldens or golden_hold(repo, base, *trees, file_of(p))[0]]
     both = [p for p in paths if p in JUDGING_PATHS and p in before and p in after]
     if not both:
         return paths
@@ -692,8 +817,8 @@ def changed(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
 
 
 def file_of(path: str) -> str:
-    """The file a checker path names: pyproject.toml for its tables, the file for its judging parts."""
-    return PYPROJECT if path in TABLES else path[: -len(JUDGING)] if path.endswith(JUDGING) else path
+    """The file a checker path names: pyproject.toml for its tables, the file for its judging parts or its settings."""
+    return PYPROJECT if path in TABLES else path.removesuffix(JUDGING).removesuffix(SETTINGS_OF)
 
 
 def real(paths) -> list[str]:
@@ -702,8 +827,11 @@ def real(paths) -> list[str]:
 
 
 def base_content(repo: Path, base: str, head: str, path: str) -> bytes | None:
-    """What a hold writes for ``path``: the base's blob, None where the base has no such file, pyproject.toml rebuilt."""
+    """What a hold writes for ``path``: the base's blob, None where the base has no such file, pyproject.toml rebuilt, a
+    golden's profile as ``golden_hold`` reads it."""
     files = listed(repo, base)
+    if GOLDENS.fullmatch(path):
+        return golden_hold(repo, base, files, listed(repo, head), path)[1]
     if path == PYPROJECT:
         head_files = listed(repo, head)
         text = lambda files_, rev: git_bytes(repo, "cat-file", "blob", files_[PYPROJECT][1]).decode("utf-8") if PYPROJECT in files_ else ""  # noqa: E731
@@ -711,13 +839,64 @@ def base_content(repo: Path, base: str, head: str, path: str) -> bytes | None:
     return git_bytes(repo, "cat-file", "blob", files[path][1]) if path in files else None
 
 
+def kb_pages(repo: Path, rev: str, names: set[str]) -> dict[str, str]:
+    """The KB's pages at ``rev`` that hold one of the generated blocks, by path."""
+    patterns = [word for name in sorted(names) for word in ("-e", f"kb:generated start:{name} -->")]
+    proc = subprocess.run(["git", "grep", "-l", "-F", *patterns, rev, "--", "docs/kb"], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+    if proc.returncode not in (0, 1):  # 1 is "no page"
+        raise JudgeError(f"git grep of the KB's pages at {rev[:7]} failed: {proc.stderr.strip()}")
+    paths = [line.removeprefix(f"{rev}:") for line in proc.stdout.splitlines()]
+    return {path: git_bytes(repo, "show", f"{rev}:{path}").decode("utf-8") for path in paths}
+
+
+def held_rows(body: str, base_body: str, files: set[str]) -> str:
+    """A generated table with the base's row for each held file (none where the base has none) and, for a held
+    ``tests/conftest.py``, the base's line of its GL modules; every other line is the item's."""
+    rows = {match[1]: line for line in base_body.splitlines(keepends=True) if (match := _KB_ROW.match(line))}
+    gl_file, gl_words = GL_MODULES
+    out = []
+    for line in body.splitlines(keepends=True):
+        row = _KB_ROW.match(line)
+        if row and row[1] in files:
+            line = rows.get(row[1], "")
+        elif gl_file in files and line.startswith(gl_words):
+            line = next((old for old in base_body.splitlines(keepends=True) if old.startswith(gl_words)), line)
+        out.append(line)
+    return "".join(out)
+
+
+def held_pages(repo: Path, base: str, head: str, held) -> dict[str, bytes]:
+    """The KB pages a gate hold writes beside the held files (item M-R28, decision 561 (a)): the item's own page, with what
+    ``tools/kb_gen.py`` rendered from a held file as it read at the base, so the judged tree is fresh to the base's reading
+    of it. A page none of them changes is left out."""
+    files = {path for path in real(held) if path.endswith(".py")}
+    tables = {block for path, block in TABLE_BLOCKS.items() if path in held}
+    names = tables | (set(ROW_BLOCKS) if files else set())
+    if not names:
+        return {}
+    at_base = {m["name"]: m["body"] for text in kb_pages(repo, base, names).values() for m in _KB_BLOCK.finditer(text)}
+
+    def body_of(match: re.Match) -> str:
+        name, body = match["name"], match["body"]
+        if name in names and name in at_base:
+            body = at_base[name] if name in tables else held_rows(body, at_base[name], files)
+        return match["start"] + body
+
+    pages = {path: (text, _KB_BLOCK.sub(body_of, text)) for path, text in kb_pages(repo, head, names).items()}
+    return {path: new.encode("utf-8") for path, (text, new) in pages.items() if new != text}
+
+
+def gate_writes(repo: Path, base: str, head: str, held) -> dict[str, bytes | None]:
+    """What a gate's hold writes: each held file at the base (None: removed) and the KB pages rendered from them."""
+    return {**{path: base_content(repo, base, head, path) for path in real(held)}, **held_pages(repo, base, head, held)}
+
+
 def judged_tree(repo: Path, head: str, base: str, held) -> str:
-    """HEAD's tree with the held paths at the base, written from a scratch index (the real index and the object store
-    untouched): the tree a gate run under the hold records."""
+    """HEAD's tree with the held paths at the base (``gate_writes``), written from a scratch index (the real index and the
+    object store untouched): the tree a gate run under the hold records."""
     head_files, base_files = listed(repo, head), listed(repo, base)
     lines = []
-    for path in real(held):
-        content = base_content(repo, base, head, path)
+    for path, content in gate_writes(repo, base, head, held).items():
         mode = (head_files.get(path) or base_files.get(path) or ("100644", ""))[0]
         lines.append(f"0 {_ZERO}\t{path}" if content is None else f"{mode} {blob_id(content)}\t{path}")
     with tempfile.TemporaryDirectory() as tmp:
@@ -841,7 +1020,11 @@ def gate_refusal(repo: Path, item_id: str, j: Judgement) -> str | None:
                     f"that is not the copy's, or a copy from before item M-R20, loads it from the working tree): run `{command}`"
                 )
             used = loaded[path] if gate_loaded(path) else copy[path] if path in copy and path in GATE_COPY else tree_ids.get(path)
-            if used != base_ids.get(path):
+            want = base_ids.get(path)
+            if golden_path(path):  # a new picture's profile is held with the item's other values (item M-R28)
+                content = base_content(repo, j.base, "HEAD", file_of(path))
+                want = None if content is None else blob_id(content)
+            if used != want:
                 return (
                     f"{item_id} changes {path}, and its {level} gate ran with {_say(path, used, base_ids, head_ids)} of it: an item whose "
                     f"diff touches a checker file passes only on gates run with it as it stood at the base {j.base[:7]} (item M-R15); run `{command}`"
@@ -1147,17 +1330,15 @@ def hold(repo: Path, item_id: str, base: str, judge: str, paths) -> dict:
     head = git(repo, "rev-parse", "HEAD")
     kept = KEPT / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     manifest = {"item": item_id, "base": base, "head": head, "judge": judge, "held_at": now(), "kept": kept.as_posix(), "paths": {}}
-    writes = {}
-    for path in real(paths):
+    writes = gate_writes(repo, base, head, paths) if judge == "gate" else {path: base_content(repo, base, head, path) for path in real(paths)}
+    for path, content in writes.items():
         target = repo / path
         entry = {"had": target.is_file()}
         if target.is_file():
             (repo / kept / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(target, repo / kept / path)  # its mode too (round 1, row 24)
-        content = base_content(repo, base, head, path)
         entry["base"] = None if content is None else blob_id(content)
         manifest["paths"][path] = entry
-        writes[path] = content
     (repo / HOLD).parent.mkdir(parents=True, exist_ok=True)
     (repo / HOLD).write_text(json.dumps(manifest, indent=1), encoding="utf-8")  # before any file changes: release can undo a cut hold
     log_hold(repo, "hold", manifest)
@@ -1244,16 +1425,44 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def tree_now(repo: Path) -> str:
-    """The working tree's id as ``tools/gate.py`` records it (every file git does not ignore, from a copy of the index)."""
-    index = Path(git(repo, "rev-parse", "--git-path", "index"))
-    index = index if index.is_absolute() else repo / index
+    """The working tree's id as ``tools/gate.py``'s ``tree_id`` records it: every file git does not ignore, added to an index
+    of its own read from HEAD with no file times, so every file is read again (a copy of the real index let git trust a
+    file's time and size, and a same-size edit read as HEAD's tree: S296, decision 562 (c)), each file's mode as the real
+    index holds it (a staged ``--chmod``: decision 578 (b)). This file's own reading, not ``gate.py``'s: an item may change
+    that one."""
     with tempfile.TemporaryDirectory() as tmp:
-        temp = Path(tmp) / "index"
-        if index.exists():
-            shutil.copyfile(index, temp)
-        env = dict(os.environ, GIT_INDEX_FILE=str(temp))
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=repo, capture_output=True).returncode == 0:
+            git(repo, "read-tree", "HEAD", env=env)  # with no commit yet, every file is new
         git(repo, "add", "-A", env=env)
+        modes = {path: mode for path, (mode, _sha) in index_files(repo, None).items()}
+        rows = [
+            f"{modes[path]} {sha}\t{path}\0"
+            for path, (mode, sha) in index_files(repo, env).items()
+            if modes.get(path, mode) != mode and {modes[path], mode} == FILE_MODES
+        ]
+        if rows:
+            git(repo, "update-index", "-z", "--index-info", data="".join(rows).encode("utf-8"), env=env)
         return git(repo, "write-tree", env=env)
+
+
+def index_files(repo: Path, env: dict | None) -> dict[str, tuple[str, str]]:
+    """Each file of an index (the real one, or the one ``env`` names) with its mode and blob."""
+    out = {}
+    for row in git(repo, "ls-files", "-s", "-z", env=env).split("\0"):
+        meta, _, path = row.partition("\t")
+        if path:
+            mode, sha, _stage = meta.split()
+            out[path] = (mode, sha)
+    return out
+
+
+def written_at(path: Path) -> int | None:
+    """When a record was last written, None where there is none."""
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
 
 
 def own_id() -> str:
@@ -1281,6 +1490,8 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
         tree = tree_now(repo)
         if tree != j.gate_tree:
             raise JudgeError(f"the working tree's id {tree[:12]} is not the judged tree {j.gate_tree[:12]}: nothing else may differ from HEAD")
+        path = repo / RECORDS / f"{tree}.json"
+        earlier = written_at(path)
         code = boot(repo, copy / "tools", "gate", [level, *(["--base", j.base] if level == "quick" else [])])
     finally:
         try:
@@ -1290,7 +1501,8 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
             shutil.rmtree(copy, ignore_errors=True)
     if code:
         return code
-    path = repo / RECORDS / f"{tree}.json"
+    if written_at(path) in (None, earlier):  # item M-R28 (decision 562 (c)): an earlier run's record is not this one's
+        raise JudgeError(f"the base's {level} gate wrote no record of the judged tree {tree[:12]} in this run: it read another tree, and nothing is stamped")
     record = json.loads(path.read_text(encoding="utf-8"))
     entry = record.get("levels", {}).get(level)
     if entry is None and level == "quick":
@@ -1304,6 +1516,8 @@ def run_gate(repo: Path, item_id: str, level: str) -> int:
             f"the base's gate wrote no `{level}` record of the judged tree {tree[:12]} (it wrote {', '.join(record.get('levels', {})) or 'none'}): "
             "quick at the base runs the full level when the change reaches the whole suite, so its record cannot judge a file only quick reads"
         )
+    if entry.get("tree") != tree:
+        raise JudgeError(f"the base's {level} gate recorded the tree {str(entry.get('tree'))[:12]}, not the judged tree {tree[:12]}: nothing is stamped")
     entry["judge"] = {
         "item": item_id,
         "base": j.base,
@@ -1485,11 +1699,16 @@ def status(repo: Path, item_id: str) -> list[str]:
             how.append("items.py pass: from the copy")
         if path in ("tools/verify_report.py", "tools/fault_hunt.py"):
             how.append("run from the copy when used")
+        if path in PUBLIC_GUARD:  # item M-R28: live in the hooks from the working tree, so the base's reading is a run of its own
+            how.append(f"run from the copy when used: `python tools/base_judge.py run {item_id} {PUBLIC_GUARD[path]}`")
+        if path.startswith("tools/githooks/"):
+            how.append("git runs the item's own; a change goes by decision 578 (c)")
         lines.append(f"- {path}: {'; '.join(how) or 'read by no judge of the pass'}")
     for path, names in ordinary_additions(repo, j.base).items():
         lines.append(f"- {path}: ordinary additions, run in the item's own version: {', '.join(names) or 'none (formatting or comments)'}")
     if any(gate_holds(p) for p in j.changed):
-        lines.append(f"the gate's judged tree: {j.gate_tree[:12]}")
+        pages = held_pages(repo, j.base, "HEAD", [p for p in j.changed if gate_holds(p)])
+        lines.append(f"the gate's judged tree: {j.gate_tree[:12]}" + (f" (held with them, for the blocks kb_gen.py renders from them: {', '.join(pages)})" if pages else ""))
     return lines
 
 

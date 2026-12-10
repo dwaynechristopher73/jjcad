@@ -341,12 +341,12 @@ def late_lines(level: str, found: list[dict]) -> list[str]:
 
 
 def untraced_lines(level: str, repo: Path) -> list[str]:
-    """For a full or screen level that failed with no test named: the commits whose quick left UI test files since the last
+    """For a full or screen level a failure of which names no test file: the commits whose quick left UI test files since the last
     passed full gate, as the detector cannot tell whether one of those files is what failed."""
     commits = left_by(repo, None, runs(repo))
     if not commits:
         return []
-    what = "no test is named; read by hand whether it is a UI test file the quick gate left at: "
+    what = "a failure names no test file; read by hand whether it is a UI test file the quick gate left at: "
     return [f"{level}: NOT TRACED (item M-R24's detector, H10): {what}" + "; ".join(commit[:120] for commit in commits)]
 
 

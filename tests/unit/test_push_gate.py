@@ -181,7 +181,11 @@ def test_a_session_s_hand_off_commit_needs_the_full_gate_on_its_tree(repo):
     record of its final tree: a quick one is refused for a closing commit's subject, and stays enough for any other."""
     subject = "P2.5: session PP64 hand-off: item pass M-R24 (the tier)"
     repo.pushed_message = f"{subject}\n\nthe body"
-    assert "hand-off and has no full gate record" in push_gate.decide(PUSH, gated(repo, "quick"))
+    refused = push_gate.decide(PUSH, gated(repo, "quick"))
+    assert "hand-off and has no full gate record" in refused
+    # item M-R28 (decision 584 (b), Mr. Hamilton's H1): where that gate is red past mending, the refusal names the way out
+    for words in ("commit the hand-off", "do not push it", "end the turn", "failed lines", "the commit's sha", "hand-off line"):
+        assert words in refused, words
     assert push_gate.decide(PUSH, gated(repo, "full")) is None
     repo.pushed_message = "P2.5: M-R24: the tier\n\nsession PP63 hand-off is named in the body alone"
     assert push_gate.decide(PUSH, gated(repo, "quick")) is None

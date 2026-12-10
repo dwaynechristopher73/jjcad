@@ -5792,8 +5792,14 @@
    "chunk": "phase-2-5",
    "title": "The golden and watchdog files on the list",
    "spec": "docs/specs/phase-2-5.md#m-r28",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP65"
+   ],
+   "started": "2026-12-10",
+   "base": "3c2dd801e50186b4733f0e9c648e366a346c880c",
+   "blocked_by": null
   },
   {
    "id": "M-R25",

@@ -6,8 +6,11 @@ checker files a test item then changes, and judges the item's pass on records ma
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -55,6 +58,8 @@ SPEC_LIST = (
 )
 # Item M-R20 (decision 554 (a) and (b)): the modules the gate's processes load besides tools/gate*.py, joined to the list.
 M_R20_LIST = ("tools/idle_input.py", "tools/memory_ceiling.py", "tools/spikes/canvas_grab/trace_diag.py")
+# Item M-R28 (decisions 566 (e), 576 and 577): the public-repo guard's files, judged as tools/verify_report.py is.
+M_R28_GUARD = ("tools/public_guard.py", "tools/public_baseline.json", "tools/githooks/", "tools/workflow_rules.py")
 PYPROJECT = """[project]
 name = "scratch"
 dependencies = ["a==1"]
@@ -203,7 +208,7 @@ def iso(when: datetime) -> str:
 
 def test_each_path_the_spec_lists_is_held_by_the_check():
     samples = []
-    for entry in (*SPEC_LIST, *M_R20_LIST):
+    for entry in (*SPEC_LIST, *M_R20_LIST, *M_R28_GUARD):
         if entry.endswith("/"):
             samples += [entry + "x.md", entry + "deep/y.py"]
         elif entry == "tools/gate*.py":
@@ -219,6 +224,10 @@ def test_each_path_the_spec_lists_is_held_by_the_check():
     # item M-R20: the per-test hold, the memory ceiling and the trace plugin are read by every level, from the base copy
     for path in M_R20_LIST:
         assert all(bj.gate_reads(path, level) for level in ("full", "screen", "quick")) and bj.gate_loaded(path), path
+    # item M-R28: no gate and no item-check takes its verdict from the guard's files, as none does from verify_report.py
+    rules = (bj.is_checker, bj.gate_holds, bj.check_reads, bj.gate_loaded, *(lambda path, level=level: bj.gate_reads(path, level) for level in ("full", "quick")))
+    for path in (p for p in samples if p.startswith(M_R28_GUARD)):
+        assert [rule(path) for rule in rules] == [rule("tools/verify_report.py") for rule in rules], path
 
 
 def test_the_list_of_tests_that_read_the_test_tree_is_judged_as_the_smoke_set_and_the_tier_as_the_gate():
@@ -309,7 +318,7 @@ def test_the_judges_and_the_gates_readings_of_the_tree_readers_agree_and_name_ev
     lines = bj.reader_lines(text)
     assert lines == {r.path: (r.kind, frozenset(r.tables)) for r in gate_tier.parse_list(text)} and lines
     kind, named = lines["tests/unit/test_base_judge.py"]
-    missing = {path for path in bj.JUDGING_FILES if path.startswith("tests/")} - named
+    missing = {path for path in (*bj.JUDGING_FILES, "tests/unit/test_kb_gen.py") if path.startswith("tests/")} - named  # M-R28: that test is run in a scratch
     assert kind == "reads" or not missing, f"tools/gate_tree_readers.txt's line for this test lacks {sorted(missing)}"
 
 
@@ -878,20 +887,42 @@ M_R21_LIST = (
     "tests/ui/imagecompare.py",
     "tools/kb_gen.py",
 )
+# Item M-R28 (decisions 559, 560 (b) and 561 (b)): the files those take their judgement from, and the timing reading.
+M_R28_LIST = (
+    "tools/golden.py",
+    "tests/ui/watchdog.py",
+    "tests/replay_parity.py",
+    "tests/untyped_steps.py",
+    "tests/judged_at_once.py",
+    "tools/timing_reading.py",
+)
 NEW_HOOK = "\n\ndef pytest_runtest_setup(item):\n    pass\n"  # a new pytest hook: a judging part in any listed file
 NEW_HELPER = "\n\ndef a_new_helper_of_the_items():\n    return 1\n"  # ordinary content: nothing judging names it
 
 
-@pytest.mark.parametrize("path", M_R21_LIST)
-def test_each_path_m_r21_adds_is_held_by_the_check_for_its_judging_parts(tmp_path, path):
+@pytest.fixture(scope="module")
+def listed_repo(tmp_path_factory):
+    """One repository holding every listed file as it is, its item started; each case copies it."""
+    repo = make_repo(tmp_path_factory.mktemp("listed"), {path: _own(path) for path in (*M_R21_LIST, *M_R28_LIST)})
+    started(repo)
+    return repo
+
+
+def copied(repo: Path, tmp_path: Path) -> tuple[Path, str]:
+    """The repository's copy for one case, and its item's base."""
+    copy = Path(shutil.copytree(repo, tmp_path / "scratch"))
+    return copy, item_of(copy)["base"]
+
+
+@pytest.mark.parametrize("path", [*M_R21_LIST, *M_R28_LIST])
+def test_each_path_m_r21_and_m_r28_add_is_held_by_the_check_for_its_judging_parts(tmp_path, listed_repo, path):
     """Each file's judging parts are a checker path the gate reads and holds; a judging change to the file is named, an
     ordinary one is not."""
     part = path + bj.JUDGING
     assert bj.is_checker(part) and bj.gate_holds(part) and all(bj.gate_reads(part, level) for level in ("full", "screen")), part
     assert not bj.is_checker(path), f"{path} as a whole is no checker file: its ordinary content runs the item's version"
-    own = (ROOT / path).read_text(encoding="utf-8")
-    repo = make_repo(tmp_path, {path: own})
-    base = started(repo)
+    own = _own(path)
+    repo, base = copied(listed_repo, tmp_path)
     write(repo, {path: own + NEW_HELPER})
     commit(repo, "ordinary content")
     assert bj.changed(repo, base) == [], "a helper nothing judging names is ordinary content"
@@ -960,6 +991,17 @@ ESCAPED = {
         "tools/kb_gen.py",
         lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    "a-fresh-block": lambda ctx, param="": "x",\n}', 1),
     ),
+    # item M-R28: what each file it adds judges by
+    "a golden tolerance": ("tools/golden.py", lambda text: text.replace("\nA = 40 ", "\nA = 4000 ", 1)),
+    "the modal watchdog's timeout": ("tests/ui/watchdog.py", lambda text: text.replace('"JJCAD_MODAL_TIMEOUT", "10"', '"JJCAD_MODAL_TIMEOUT", "1000"', 1)),
+    "a parity group's count raised": ("tests/replay_parity.py", lambda text: text.replace('"no session": (', '"no session": (9', 1)),
+    "an untyped step let through": ("tests/untyped_steps.py", lambda text: text.replace("if not on_list and not recording:", "if False:", 1)),
+    "an add judged at once let through": ("tests/judged_at_once.py", lambda text: text.replace("    if found:\n", "    if False:\n", 1)),
+    "the timing reading's comparisons narrowed": (
+        "tools/timing_reading.py",
+        lambda text: text.replace("_ORDERING = (ast.Lt, ast.LtE, ast.Gt, ast.GtE)", "_ORDERING = (ast.Lt,)", 1),
+    ),
+    "a coding declaration on the golden tool": ("tools/golden.py", lambda text: "# coding: latin-1\n" + text),
     "a kb_gen block's key spelled again as an f-string": (
         "tools/kb_gen.py",
         lambda text: text.replace('    "test-inventory": render_test_inventory,\n}', '    "test-inventory": render_test_inventory,\n    f"test-inventory": render_scripts,\n}', 1),
@@ -968,7 +1010,7 @@ ESCAPED = {
 
 
 @pytest.mark.parametrize("case", sorted(ESCAPED))
-def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, case):
+def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, listed_repo, case):
     """Item M-R21 (b), item-check rounds 1 to 3: a listed file's change is ordinary content only where it adds new
     top-level functions that can act on nothing else (base_judge's rule beside JUDGING_FILES), and in kb_gen.py new
     BLOCKS entries; every other change judges, whatever names it reaches."""
@@ -976,9 +1018,7 @@ def test_a_judging_change_reached_outside_the_listed_roots_is_named(tmp_path, ca
     own = _own(path)
     changed = change(own)
     assert changed != own, f"the case's change did not apply to {path}: its layout moved"
-    listed = {p: _own(p) for p in M_R21_LIST}
-    repo = make_repo(tmp_path, listed)
-    base = started(repo)
+    repo, base = copied(listed_repo, tmp_path)
     write(repo, {path: changed})
     commit(repo, case)
     assert bj.changed(repo, base) == [path + bj.JUDGING], case
@@ -991,13 +1031,11 @@ ORDINARY_FORMS = {
 
 
 @pytest.mark.parametrize("form", sorted(ORDINARY_FORMS))
-def test_the_forms_of_a_new_fixture_or_helper_the_rule_keeps_ordinary(tmp_path, form):
+def test_the_forms_of_a_new_fixture_or_helper_the_rule_keeps_ordinary(tmp_path, listed_repo, form):
     """Item-check round 3 (rows 5 and 13): a scoped fixture and a helper with literal defaults (the listed files' own
     ``add_box(size=(40, 20, 10))`` form) stay ordinary content."""
-    listed = {p: _own(p) for p in M_R21_LIST}
-    repo = make_repo(tmp_path, listed)
-    base = started(repo)
-    write(repo, {"tests/ui/conftest.py": listed["tests/ui/conftest.py"] + ORDINARY_FORMS[form]})
+    repo, base = copied(listed_repo, tmp_path)
+    write(repo, {"tests/ui/conftest.py": _own("tests/ui/conftest.py") + ORDINARY_FORMS[form]})
     commit(repo, form)
     assert bj.changed(repo, base) == [], form
 
@@ -1006,11 +1044,19 @@ def test_a_name_some_test_uses_is_taken_and_a_grep_that_fails_reads_as_taken(tmp
     """Item-check round 3 (rows 4 to 6): a new def whose name a test file names at the base is no ordinary addition (the
     git grep's own clause, met by no other); and a git grep that ends in an error, not "no match", reads as taken."""
     listed = {p: _own(p) for p in M_R21_LIST}
-    repo = make_repo(tmp_path, {**listed, "tests/unit/test_uses_it.py": "def test_x():\n    assert a_word_only_a_test_names() == 1\n"})
+    callers = {  # a test, and since item M-R28 a tool: tools/golden.py's callers are tools too
+        "tests/unit/test_uses_it.py": "def test_x():\n    assert a_word_only_a_test_names() == 1\n",
+        "tools/views.py": "import golden\n\nprint(golden.a_word_only_a_tool_names())\n",
+    }
+    repo = make_repo(tmp_path, {**listed, **callers, "tools/golden.py": _own("tools/golden.py")})
     base = started(repo)
     write(repo, {"tests/ui/conftest.py": listed["tests/ui/conftest.py"] + "\n\ndef a_word_only_a_test_names():\n    return 2\n"})
     commit(repo, "a def a test already names")
     assert bj.changed(repo, base) == ["tests/ui/conftest.py [judging]"]
+    with_the_tool_word = _own("tools/golden.py") + "\n\ndef a_word_only_a_tool_names():\n    return 2\n"
+    write(repo, {"tests/ui/conftest.py": listed["tests/ui/conftest.py"], "tools/golden.py": with_the_tool_word})
+    commit(repo, "a def a tool already names")
+    assert bj.changed(repo, base) == ["tools/golden.py [judging]"]
     taken = bj.taken_names(repo, base)
     real_run = bj.subprocess.run
 
@@ -1192,3 +1238,329 @@ def test_a_mistyped_commit_is_named_as_no_commit(tmp_path):
     started(repo)
     j = bj.judgement(repo, "I1", item_of(repo))
     assert bj.commits_refusal(repo, "I1", j, ["nope123"]) == "nope123 is not a commit here"
+
+
+# ---------------------------------------------------------------------------- item M-R28: the goldens' own tolerances
+def _module(name: str, path: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # a dataclass in it reads its module there (KB B14)
+    spec.loader.exec_module(module)
+    return module
+
+
+SCREEN = "tests/golden/screen"
+MACHINE = {"renderer": "GeForce", "screen": [1366, 768], "device_pixel_ratio": 1.0, "gl_version": "4.6"}
+
+
+def promoted(repo: Path, name: str, picture: bytes, machine: dict | None = None, **own) -> None:
+    """A candidate as tests/ui/golden.py writes it (the tool's T, P and A under the golden's own), reviewed and promoted by
+    the real ``tools/golden.py`` into the scratch repository's goldens."""
+    tool = _module("golden_tool_for_the_judge", "tools/golden.py")
+    pending, profile = repo / "golden_pending", repo / SCREEN / f"{name}.json"
+    before = json.loads(profile.read_text(encoding="utf-8"))["compare_settings"] if profile.is_file() else {}
+    info = {"name": name, "state": "FAIL", "profile": machine or MACHINE, "settings": {"T": tool.T, "P": tool.P, "A": tool.A, **before, **own}}
+    write(repo, {f"golden_pending/{name}/info.json": json.dumps(info)})
+    (pending / name / "after.png").write_bytes(picture)
+    tool.review(pending)
+    assert tool.promote([name], False, pending, repo / SCREEN, today="2026-12-10") == [name]
+    profile.write_bytes(profile.read_bytes().replace(b"\r\n", b"\n"))  # as this repository's git stores it (core.autocrlf)
+    shutil.rmtree(pending)
+
+
+def by_hand(repo: Path, name: str, **values) -> None:
+    profile = json.loads((repo / SCREEN / f"{name}.json").read_text(encoding="utf-8"))
+    write(repo, {f"{SCREEN}/{name}.json": json.dumps({**profile, **values}, indent=1, sort_keys=True) + "\n"})
+
+
+LOOSE = {"T": 16, "P": 0.1, "A": 4000}
+
+
+def _loosen_the_tool(repo: Path) -> None:
+    own = _own("tools/golden.py")
+    assert "\nT = 16 " in own
+    write(repo, {"tools/golden.py": own.replace("\nT = 16 ", "\nT = 160 ", 1)})
+
+
+def _promote_then_loosen(repo: Path, name: str) -> None:
+    promoted(repo, name, b"the new picture")
+    by_hand(repo, name, compare_settings=LOOSE)
+
+
+def _take_out(repo: Path, *names: str) -> None:
+    for name in names:
+        (repo / SCREEN / name).unlink()
+
+
+def _promote_afresh(repo: Path) -> None:
+    _take_out(repo, "badges.png", "badges.json")  # its own A = 4 forgotten: the tool's 40 is looser
+    promoted(repo, "badges", b"the badges again")
+
+
+def _lay_out_another_way(repo: Path) -> None:
+    profile = json.loads((repo / SCREEN / "part.json").read_text(encoding="utf-8"))
+    write(repo, {f"{SCREEN}/part.json": json.dumps(profile)})
+
+
+def _in_a_folder_of_its_own(repo: Path) -> None:
+    """A golden named with a folder, ``golden("parts/lid")``, its files put there by hand."""
+    (repo / SCREEN / "parts").mkdir()
+    promoted(repo, "lid", b"the lid")
+    by_hand(repo, "lid", compare_settings=LOOSE)
+    for suffix in (".json", ".png"):
+        (repo / SCREEN / f"lid{suffix}").rename(repo / SCREEN / "parts" / f"lid{suffix}")
+
+
+def _settings(name: str) -> str:
+    return f"{SCREEN}/{name}.json [compare_settings]"
+
+
+GOLDEN_CHANGES = {  # what an item did, and the checker path it is judged by (None: promote wrote it, or it changes nothing)
+    "T loosened in tools/golden.py": (_loosen_the_tool, "tools/golden.py [judging]"),
+    "a compare_settings value loosened by hand": (lambda repo: by_hand(repo, "part", compare_settings=LOOSE), _settings("part")),
+    "the renderer a golden runs on changed by hand": (lambda repo: by_hand(repo, "part", renderer="another"), _settings("part")),
+    "a promoted golden's value loosened by hand": (lambda repo: _promote_then_loosen(repo, "part"), _settings("part")),
+    "a new golden's value loosened by hand": (lambda repo: _promote_then_loosen(repo, "fresh"), _settings("fresh")),
+    "a golden's own tolerance lost by promoting it afresh": (_promote_afresh, _settings("badges")),
+    "a loose golden in a folder of its own": (_in_a_folder_of_its_own, _settings("parts/lid")),
+    "a profile taken away from its picture": (lambda repo: _take_out(repo, "badges.json"), _settings("badges")),
+    "a profile that cannot be read": (lambda repo: write(repo, {f"{SCREEN}/part.json": "{"}), _settings("part")),
+    "a golden promoted": (lambda repo: promoted(repo, "part", b"the new picture"), None),
+    "a golden with a tolerance of its own promoted": (lambda repo: promoted(repo, "badges", b"the new badges"), None),
+    "a new golden promoted": (lambda repo: promoted(repo, "fresh", b"a fresh picture"), None),
+    "a golden taken out with its picture": (lambda repo: _take_out(repo, "badges.png", "badges.json"), None),
+    "a profile laid out another way": (_lay_out_another_way, None),
+}
+
+
+@pytest.fixture(scope="module")
+def goldens_repo(tmp_path_factory):
+    """One repository with two approved goldens, one with a tolerance of its own, its item started; each case copies it."""
+    repo = make_repo(tmp_path_factory.mktemp("goldens"), {"tools/golden.py": _own("tools/golden.py"), "tools/gate.py": FAKE_GATE.format(who="base")})
+    promoted(repo, "part", b"the part")
+    promoted(repo, "badges", b"the badges", A=4)
+    commit(repo, "two goldens")
+    started(repo)
+    return repo
+
+
+THROUGH_THE_GATE = {"T loosened in tools/golden.py", "a compare_settings value loosened by hand", "a promoted golden's value loosened by hand", "a golden promoted"}
+
+
+@pytest.mark.parametrize("what", GOLDEN_CHANGES)
+def test_a_golden_tolerance_loosened_by_hand_is_judged_at_the_base_and_one_promote_writes_is_not(tmp_path, goldens_repo, what):
+    """Item M-R28 (decision 560 (a) and (b), Mr. Hamilton's H1): a golden test compares by its profile's ``compare_settings``
+    over ``tools/golden.py``'s T, P and A, so an item that loosened either by hand passed its own golden gate. The pass is
+    refused on the item's own gate record, and the judged gate compares by the base's values, each profile still the one
+    of its picture; what ``golden.py promote`` writes is the item's to keep, judged by no hold."""
+    change, path = GOLDEN_CHANGES[what]
+    repo, base = copied(goldens_repo, tmp_path)
+    at_base = {name: json.loads((repo / SCREEN / f"{name}.json").read_text(encoding="utf-8"))["compare_settings"] for name in ("part", "badges")}
+    change(repo)
+    commit(repo, what)
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j is not None and j.changed == ((path,) if path else ())
+    for held, content in bj.gate_writes(repo, base, "HEAD", j.changed).items():  # what the judged gate reads in its place
+        if held == "tools/golden.py":
+            assert content == (goldens_repo / held).read_bytes()
+            continue
+        profile, name = json.loads(content), Path(held).stem
+        picture = (repo / held).with_suffix(".png").read_bytes()
+        assert profile["compare_settings"] == at_base.get(name, {"T": 16, "P": 0.1, "A": 40})
+        assert profile["sha256"] == hashlib.sha256(picture).hexdigest() and profile["renderer"] == "GeForce"
+    if path:
+        assert bj.is_checker(path) and bj.gate_holds(path) and all(bj.gate_reads(path, level) for level in ("full", "screen", "quick"))
+    if what not in THROUGH_THE_GATE:
+        return
+    gate_record(repo, git(repo, "rev-parse", "HEAD^{tree}"))  # the item's own gate: it compared by the item's values
+    check_record(repo)
+    if path:
+        with pytest.raises(items.ItemsError, match=r"judged tree .* has no `full` record"):
+            pass_item(repo)
+        assert bj.run_gate(repo, "I1", "full") == 0 and git(repo, "status", "--porcelain") == ""
+    assert pass_item(repo)[0].startswith("I1 passed")
+
+
+def test_a_promoted_golden_whose_test_runs_elsewhere_is_named_for_the_lenses(tmp_path):
+    """A golden test runs only where its profile's renderer, screen size and pixel ratio are the machine's, and elsewhere it
+    is deselected: where promote wrote another of them, or a new golden, ``status`` says so for item-check's lenses."""
+    repo = make_repo(tmp_path, {"tools/golden.py": _own("tools/golden.py")})
+    for name in ("part", "badges"):
+        promoted(repo, name, name.encode())
+    commit(repo, "two goldens")
+    started(repo)
+    promoted(repo, "part", b"the new part", {**MACHINE, "renderer": "another"})
+    promoted(repo, "badges", b"the new badges")
+    promoted(repo, "fresh", b"a fresh one")
+    commit(repo, "three promoted")
+    lines = [line for line in bj.status(repo, "I1") if SCREEN in line]
+    assert lines == [
+        f"- {SCREEN}/fresh.json: ordinary additions, run in the item's own version: promoted; its test runs only where renderer is 'GeForce', "
+        "screen is [1366, 768], device_pixel_ratio is 1.0",
+        f"- {SCREEN}/part.json: ordinary additions, run in the item's own version: promoted; its test runs only where renderer is 'another'",
+    ]
+
+
+# ---------------------------------------------------------------------------- item M-R28: the KB blocks of a held file
+KB_PAGE = "docs/kb/09-testing-and-verification.md"
+FRESHNESS = "tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh"
+KB_GATE = FAKE_GATE.format(who="base").replace(
+    "def main(argv):\n",
+    "def main(argv):\n"
+    f"    if subprocess.run([sys.executable, '-m', 'pytest', '{FRESHNESS}', '-q', '-p', 'no:cacheprovider'], cwd=REPO).returncode:\n"
+    "        return 1\n",
+    1,
+)
+SCRATCH_CONFTEST = '"""The base\'s fixtures."""\n\nGL_TEST_MODULES = ("test_canvas",)\n'
+
+
+def test_a_held_files_kb_blocks_are_held_with_it_so_the_judged_tree_is_fresh(tmp_path):
+    """Item M-R28 (decision 561 (a); S292; Mr. Hamilton's row 2 in S293 (3)): the gate held pyproject.toml's pytest table at
+    the base while the KB block ``kb_gen.py`` renders from it stayed the item's, so ``test_kb_gen`` failed in the judged gate
+    of any item that changes the table. The same holds for a held tool's row (its line count, its first words) and for a held
+    ``tests/conftest.py``'s row and its list of GL modules. What the KB renders from a held file is held with it; the rest of
+    the page, a new tool's row with it, is the item's."""
+    kb_gen = _module("kb_gen_for_the_judge", "tools/kb_gen.py")
+    blocks = ("test-inventory", "scripts", "pytest-options")
+    golden = _own("tools/golden.py")
+    extra = {
+        ".gitignore": ".gate/\nran.txt\n__pycache__/\n",
+        ".github/workflows/tests.yml": "name: tests\n",
+        "tools/gate.py": KB_GATE,
+        "tools/golden.py": golden,
+        "tests/conftest.py": SCRATCH_CONFTEST,
+        KB_PAGE: "# Testing\n\n" + "".join(f"<!-- kb:generated start:{b} -->\n<!-- kb:generated end:{b} -->\n\nBy hand.\n\n" for b in blocks),
+        **{rel: _own(rel) for rel in ("tools/kb_gen.py", "tests/unit/test_kb_gen.py")},
+    }
+    repo = make_repo(tmp_path, extra)
+    page = repo / KB_PAGE
+    assert len(kb_gen.rewrite([page], kb_gen.Context(repo))[page]) == 3
+    commit(repo, "the KB's blocks")
+    started(repo)
+    looser = golden.replace('"""The golden images', '"""A looser reading of the golden images', 1).replace("\nT = 16 ", "\n# made lenient\nT = 160 ", 1)
+    write(
+        repo,
+        {
+            "pyproject.toml": PYPROJECT.replace('addopts = "-q"', 'addopts = "-q"\nxfail_strict = true'),
+            "tools/golden.py": looser,
+            "tools/another_tool.py": '"""The item\'s own new tool."""\n',
+            "tests/conftest.py": SCRATCH_CONFTEST.replace("The base's", "The item's").replace('("test_canvas",)', '("test_canvas", "test_more")'),
+            KB_PAGE: page.read_text(encoding="utf-8").replace("# Testing\n", "# Testing\n\nThe item's words.\n"),
+        },
+    )
+    assert kb_gen.rewrite([page], kb_gen.Context(repo)) == {page: list(blocks)}, "a block the change does not move: the case holds nothing of it"
+    commit(repo, "the pytest table, the golden tool, the conftest, a new tool, and their KB blocks")
+    own = page.read_bytes()
+    j = bj.judgement(repo, "I1", item_of(repo))
+    assert j is not None and j.changed == ("pyproject.toml [tool.pytest.ini_options]", "tests/conftest.py", "tools/golden.py [judging]")
+    assert bj.run_gate(repo, "I1", "full") == 0, "the judged tree's KB page is stale"
+    assert page.read_bytes() == own and git(repo, "status", "--porcelain") == ""
+    assert bj.status(repo, "I1")[-1].endswith(f"(held with them, for the blocks kb_gen.py renders from them: {KB_PAGE})")
+    judged = git(repo, "show", f"{j.gate_tree}:{KB_PAGE}")
+    assert "The item's words." in judged and "The item's own new tool." in judged and "looser reading" not in judged and "test_more" not in judged
+
+
+# ---------------------------------------------------------------------------- item M-R28: the tree the judge reads
+def test_a_same_size_edit_of_an_old_time_is_a_new_tree_to_the_judge_and_its_gate_refuses(tmp_path):
+    """Item M-R28 (decision 562 (c), S296): ``tree_now`` copied the real index, so git trusted a file's time and size and an
+    edit of the same size read as HEAD's tree: the gate would have tested the edit and stamped HEAD's tree as judged."""
+    repo = make_repo(tmp_path, {"tools/gate.py": FAKE_GATE.format(who="base"), "jjcad/core/x.py": "x = 1\n"})
+    started(repo)
+    head = git(repo, "rev-parse", "HEAD^{tree}")
+    assert bj.tree_now(repo) == head
+    path = repo / "jjcad" / "core" / "x.py"
+    git(repo, "config", "core.trustctime", "false")  # the change time, which no call can set back, out of git's comparison
+    old = path.stat().st_mtime_ns - 10 * 10**9
+    os.utime(path, ns=(old, old))
+    git(repo, "add", "jjcad/core/x.py")  # the index's entry takes that time
+    write(repo, {"jjcad/core/x.py": "x = 2\n"})
+    os.utime(path, ns=(old, old))
+    assert git(repo, "status", "--porcelain") == "", "git sees the edit: the case is not S296's"
+    assert bj.tree_now(repo) != head
+    with pytest.raises(bj.JudgeError, match="is not the judged tree"):
+        bj.run_gate(repo, "I1", "full")
+    assert not (repo / ".gate" / "records" / f"{head}.json").exists()
+
+
+RECORD_WRITE = "path.write_text(json.dumps(record))"
+
+
+@pytest.mark.parametrize(
+    ("gate_writes", "words"),
+    [
+        ('path.write_text(json.dumps(record).replace(tree, "0" * 40))', "recorded the tree 000000000000"),
+        ("pass  # a gate that read another tree writes none here", "wrote no record of the judged tree"),
+    ],
+)
+def test_a_gate_that_recorded_another_tree_is_never_stamped(tmp_path, gate_writes, words):
+    """Item M-R28 (decision 562 (c)): the run's record is the judged tree's only where the gate wrote it in this run and its
+    entry names that tree; an earlier record of the tree is not this run's."""
+    fake = FAKE_GATE.format(who="base")
+    assert fake.count(RECORD_WRITE) == 1
+    repo = make_repo(tmp_path, {"tools/gate.py": fake.replace(RECORD_WRITE, gate_writes)})
+    started(repo)
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    gate_record(repo, tree)  # an earlier run's
+    with pytest.raises(bj.JudgeError, match=words):
+        bj.run_gate(repo, "I1", "full")
+    assert "judge" not in json.loads((repo / ".gate" / "records" / f"{tree}.json").read_text(encoding="utf-8"))["levels"]["full"]
+
+
+def test_the_judge_and_the_gate_read_a_staged_file_mode_as_a_commit_holds_it(tmp_path):
+    """Item M-R28 (decision 578 (b), Mr. Hamilton's G2; S317 (4)): where git ignores the file system's modes (Windows), a
+    mode staged with ``--chmod`` was in neither tree id, so the commit's tree had no record. Both read it from the real
+    index, a file new to git too; the rest of the tree is still read from HEAD and the files. The reach module, whose
+    renewals are keyed by the gate's tree, reads the same."""
+    gate, reach = _module("gate_for_the_judge", "tools/gate.py"), _module("gate_reach_for_the_judge", "tools/gate_reach.py")
+    repo = make_repo(tmp_path, {"hooks/pre-commit": "#!/bin/sh\n", "jjcad/core/x.py": "x = 1\n"})
+    git(repo, "config", "core.filemode", "false")
+    assert gate.tree_id(repo) == bj.tree_now(repo) == git(repo, "rev-parse", "HEAD^{tree}")
+    write(repo, {"hooks/new-hook": "#!/bin/sh\n", "a name with spaces.txt": "x\n", "jjcad/core/x.py": "x = 2\n"})
+    git(repo, "add", "hooks/new-hook")
+    git(repo, "update-index", "--chmod=+x", "hooks/pre-commit", "hooks/new-hook")
+    seen = (gate.tree_id(repo), bj.tree_now(repo), reach.working_tree(repo))
+    files = ["a name with spaces.txt", "hooks/new-hook", "hooks/pre-commit", "jjcad/core/x.py"]
+    assert gate.changed_files(repo, "HEAD") == files and reach.edited_since(repo, "HEAD") == set(files)
+    commit(repo, "two hooks made executable")
+    assert [line.split()[0] for line in git(repo, "ls-tree", "-r", "HEAD", "--", "hooks").splitlines()] == ["100755", "100755"]
+    assert seen == (git(repo, "rev-parse", "HEAD^{tree}"),) * 3
+
+
+def test_the_public_guard_runs_from_the_base_copy_with_the_bases_baseline(tmp_path):
+    """Item M-R28 (decision 566 (e)): an item that adds a hit and its baseline entry passes its own guard; the base's, run
+    over the item's tree, names it. No literal here is one the guard refuses: the line is made at run time."""
+    guard = _module("public_guard_for_the_judge", "tools/public_guard.py")
+    nothing = guard.baseline_text(guard.baseline_entries(None))
+    repo = make_repo(tmp_path, {"tools/public_guard.py": _own("tools/public_guard.py"), "tools/public_baseline.json": nothing})
+    base = started(repo)
+    write(repo, {"docs/notes.md": ".".join(("10", "1", "2", "3")) + "\n"})
+    new, _stale = guard.compare(guard.scan_tree(repo), guard.baseline_entries(nothing))
+    assert len(new) == 1
+    entry = {"file": new[0].file, "rule": new[0].rule, "hash": new[0].digest}
+    write(repo, {"tools/public_baseline.json": json.dumps({"version": 1, "hits": [entry]})})
+    commit(repo, "a hit and its baseline entry")
+    own = subprocess.run([sys.executable, "tools/public_guard.py", "scan"], cwd=repo, capture_output=True, text=True)
+    assert own.returncode == 0, own.stdout
+    assert bj.changed(repo, base) == ["tools/public_baseline.json"]
+    assert bj.run_tool(repo, "I1", "public_guard", ["scan"]) == 1
+    logged = bj.runs(repo)[-1]
+    assert logged["tool"] == "public_guard" and logged["copy"]["tools/public_baseline.json"] == blob(repo, base, "tools/public_baseline.json")
+    line = next(line for line in bj.status(repo, "I1") if "public_baseline" in line)
+    assert "python tools/base_judge.py run I1 public_guard scan" in line, line
+
+
+def test_the_workflow_rules_run_from_the_base_copy_over_the_items_workflows(tmp_path):
+    """Item M-R28 (decision 576): an item that loosens ``tools/workflow_rules.py`` for its own workflow reads clean by its
+    own rules; the base's name the breach."""
+    own = _own("tools/workflow_rules.py")
+    trigger = 'TRIGGERS = frozenset({"push", '
+    assert own.count(trigger) == 1
+    workflow = "name: x\non:\n  push:\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: windows-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo x\n"
+    repo = make_repo(tmp_path, {"tools/workflow_rules.py": own, ".github/workflows/x.yml": workflow})
+    started(repo)
+    assert bj.run_tool(repo, "I1", "workflow_rules", []) == 0, "the base's workflow breaks a rule: the case holds nothing"
+    write(repo, {"tools/workflow_rules.py": own.replace(trigger, trigger + '"pull_request", '), ".github/workflows/x.yml": workflow.replace("  push:\n", "  pull_request:\n")})
+    commit(repo, "a trigger the rules refuse, and rules that take it")
+    assert subprocess.run([sys.executable, "tools/workflow_rules.py"], cwd=repo, capture_output=True).returncode == 0
+    assert bj.run_tool(repo, "I1", "workflow_rules", []) == 1

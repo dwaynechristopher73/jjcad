@@ -148,26 +148,52 @@ class Outcome(NamedTuple):
     failed: tuple = ()  # each test a run that did not pass names as failed, errored or skipped (item M-R24)
 
 
-def git(repo: Path, *args: str, env: dict | None = None) -> str:
-    proc = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+def git(repo: Path, *args: str, env: dict | None = None, data: str | None = None) -> str:
+    proc = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, input=data)
     if proc.returncode:
         raise GateError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout.strip()
 
 
+def index_files(repo: Path, env: dict | None = None) -> dict[str, tuple[str, str]]:
+    """Each file of an index (the real one, or the one ``env`` names) with its mode and blob."""
+    out = {}
+    for row in git(repo, "ls-files", "-s", "-z", env=env).split("\0"):
+        meta, _, path = row.partition("\t")
+        if path:
+            mode, sha, _stage = meta.split()
+            out[path] = (mode, sha)
+    return out
+
+
+def read_files(repo: Path, env: dict) -> None:
+    """The index ``env`` names, filled with every tracked and untracked file git does not ignore, as a commit of the working
+    tree would hold them (the real index is not touched). It is read from HEAD with no file times, so every file is read
+    again: a copy of the real one let git trust a file's time and size, and a same-size edit in the second the index was
+    written read as HEAD's tree (Git for Windows compares whole seconds; item M-R23, whose renewal is keyed by this tree).
+    Each file's mode is then the real index's: where git does not read it from the file system (Windows), a mode staged
+    with ``--chmod`` is in no file (item M-R28, decision 578 (b))."""
+    try:
+        git(repo, "read-tree", "HEAD", env=env)
+    except GateError:
+        pass  # no commit yet: every file is new
+    git(repo, "add", "-A", env=env)
+    modes = {path: mode for path, (mode, _sha) in index_files(repo).items()}
+    files = {"100644", "100755"}  # never a link's or a submodule's
+    rows = [
+        f"{modes[path]} {sha}\t{path}\0"
+        for path, (mode, sha) in index_files(repo, env).items()
+        if modes.get(path, mode) != mode and {modes[path], mode} == files
+    ]
+    if rows:
+        git(repo, "update-index", "-z", "--index-info", env=env, data="".join(rows))
+
+
 def tree_id(repo: Path) -> str:
-    """The id of the working tree as a commit of it would hold it: every tracked and untracked file git does not
-    ignore, added to an index of its own and written as a tree (the real index is not touched). The index is read from
-    HEAD with no file times, so every file is read again: a copy of the real one let git trust a file's time and size,
-    and a same-size edit in the second the index was written read as HEAD's tree (Git for Windows compares whole
-    seconds; item M-R23, whose renewal is keyed by this tree)."""
+    """The id of the working tree as a commit of it would hold it, written as a tree from an index of its own (``read_files``)."""
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
-        try:
-            git(repo, "read-tree", "HEAD", env=env)
-        except GateError:
-            pass  # no commit yet: every file is new
-        git(repo, "add", "-A", env=env)
+        read_files(repo, env)
         return git(repo, "write-tree", env=env)
 
 
@@ -193,14 +219,11 @@ def base_of(repo: Path) -> str:
 def changed_files(repo: Path, base: str) -> list[str]:
     """Every file that differs between ``base`` and the working tree, untracked files git does not ignore included, read
     from an index of its own made as ``tree_id`` makes it, so a same-size edit is never taken for the old file (item
-    M-R23, item-check round 1: git's diff against the real index trusts a file's time and size)."""
+    M-R23, item-check round 1: git's diff against the real index trusts a file's time and size) and a staged mode is a
+    change (item M-R28)."""
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
-        try:
-            git(repo, "read-tree", "HEAD", env=env)
-        except GateError:
-            pass  # no commit yet: every file is new
-        git(repo, "add", "-A", env=env)
+        read_files(repo, env)
         listed = git(repo, "diff", "--cached", "--name-only", "--no-renames", base, env=env).splitlines()  # a moved module: its old path too
     return sorted({p.strip() for p in listed if p.strip()})
 

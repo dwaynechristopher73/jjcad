@@ -732,7 +732,11 @@ def _check_push(push: Push, repo, warn) -> str | None:
     if not levels & ACCEPTED:
         raise Blocked(f"{sha[:7]} has no gate record for its tree: run `python tools/gate.py quick` (or full) on exactly that tree, then push.")
     if "full" not in levels and HANDOFF_SUBJECT.search(repo.message(sha).partition("\n")[0]):
-        raise Blocked(f"{sha[:7]} is a session's hand-off and has no full gate record: run `python tools/gate.py full` on that tree, then push (item M-R24, decision 549 (a)).")
+        raise Blocked(
+            f"{sha[:7]} is a session's hand-off and has no full gate record: run `python tools/gate.py full` on that tree, then push (item M-R24, decision 549 (a)). "
+            "Where that gate is red and the session cannot fix it, this refusal is right: commit the hand-off, do not push it, and end the turn with the failed lines "
+            "and the commit's sha for Dwayne and the planner chat (CLAUDE.md's hand-off line, decision 584 (b))."
+        )
     ahead = repo.ahead(sha, branch)
     count = repo.unpushed(sha) if ahead is None else ahead
     if count > 1:

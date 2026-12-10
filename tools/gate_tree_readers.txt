@@ -27,13 +27,16 @@ tests/unit/test_dxf_fuzz.py  # walks tests/data for every .dxf
 tests/unit/test_svg_fuzz.py  # walks tests/data for every .svg
 tests/unit/test_fuzzing.py  # walks tests/data and its kept fuzz inputs
 tests/unit/test_usage_report.py  # walks tests/data/usage_transcripts
-only tests/unit/test_base_judge.py tests/ui/conftest.py tests/ui/golden.py tests/ui/golden/conftest.py tests/ui/imagecompare.py tests/ui/sketch/conftest.py tests/unit/sketch/conftest.py  # edits their real text and judges the change; 136 s, so not at every change
+only tests/unit/test_base_judge.py tests/judged_at_once.py tests/replay_parity.py tests/ui/conftest.py tests/ui/golden.py tests/ui/golden/conftest.py tests/ui/imagecompare.py tests/ui/sketch/conftest.py tests/ui/watchdog.py tests/unit/sketch/conftest.py tests/unit/test_kb_gen.py tests/untyped_steps.py  # edits their real text and judges the change; 173 s, so not at every change
 only tests/unit/test_command_records.py tests/golden/registry.json  # compares the registry with its golden
 only tests/unit/test_addon_placeholder.py tests/data/addons/spacers/__init__.py tests/data/addons/spacers/addon.json  # loads the sample add-on
 not tests/unit/test_commit_guard.py  # public_guard.py on made repositories
 not tests/unit/test_githooks.py  # public_guard.py on made repositories
 not tests/unit/test_push_gate.py  # public_guard.py on made repositories
 not tests/unit/test_gate.py  # the import map of made repositories
+not tests/unit/test_gate_tier.py  # gate.py on made repositories
+not tests/unit/test_item_check.py  # base_judge.py on made repositories
+not tests/unit/test_memory_ceiling.py  # gate.py's runs of made test files
 not tests/unit/test_gate_reach.py  # the import map and the sources of made repositories
 not tests/unit/test_mutate_lines.py  # the mutation step on made repositories
 not tests/unit/test_session_mark.py  # imports nightly.py for its call of the mark

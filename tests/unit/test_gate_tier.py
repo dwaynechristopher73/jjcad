@@ -416,7 +416,7 @@ def test_a_gate_that_dies_with_no_test_named_is_never_counted_as_nothing_late(re
     sha = commit(repo, "M-X1: one")
     assert full(repo, Runner(crash=True)) == 1
     said = capsys.readouterr().out
-    assert "full: NOT TRACED" in said and f"{sha[:8]} M-X1: one" in said
+    assert "full: NOT TRACED" in said and f"{sha[:8]} M-X1: one" in said and "a failure names no test file" in said  # S329 row 3
     helper = Runner()
     helper.fails = ["tests/ui/conftest.py::window"]  # only a helper is named: round 2, row 11
     assert full(repo, helper) == 1 and "full: NOT TRACED" in capsys.readouterr().out

@@ -78,7 +78,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -1233,14 +1232,19 @@ def merged(record: dict, renewal: dict, head: str) -> dict:
     }
 
 
+def gate_module():
+    """``tools/gate.py`` from this module's own folder (the base copy's in a gate run from one), whose reading of the
+    working tree keys every renewal: one reading, its staged modes with it (item M-R28)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gate
+
+    return gate
+
+
 def working_tree(repo: Path) -> str:
     """The working tree's id as a commit of it would hold it (``tools/gate.py``'s ``tree_id``: an index of its own, read
     from HEAD with no file times, so every file is read again and a same-size edit is never taken for HEAD's file)."""
-    with tempfile.TemporaryDirectory() as folder:
-        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
-        subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, env=env, capture_output=True)
-        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, capture_output=True)
-        return subprocess.run(["git", "write-tree"], cwd=repo, env=env, capture_output=True, text=True).stdout.strip()
+    return gate_module().tree_id(repo)
 
 
 def commits_since(repo: Path, head: str | None) -> list[tuple[str, str]]:
@@ -1342,11 +1346,7 @@ def edited_since(repo: Path, head: str) -> set[str]:
     """Every file that differs from the record's commit, untracked ones included, read from an index of its own made
     from HEAD with no file times (``working_tree``'s), so a same-size edit is never taken for the old file (item-check
     round 1, the reviewer's note 17: git's diff against the real index trusts a file's time and size)."""
-    with tempfile.TemporaryDirectory() as folder:
-        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
-        subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, env=env, capture_output=True)
-        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, capture_output=True)
-        return set(subprocess.run(["git", "diff", "--cached", "--name-only", "--no-renames", head], cwd=repo, env=env, capture_output=True, text=True).stdout.split())
+    return set(gate_module().changed_files(repo, head))
 
 
 def is_behind_head(repo: Path, head: str) -> bool:
