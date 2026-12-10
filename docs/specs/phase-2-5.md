@@ -1132,6 +1132,8 @@ Amended 2026-11-30 (decisions 533, 534 and 541): E14b passes with three routes m
 
 **Depends on.** M-R24.
 
+Decision 584 (b): the push gate's refusal of a hand-off without a full record names the route of `CLAUDE.md`'s hand-off line (commit the hand-off, do not push it, end the turn with the failed lines and the commit's sha), with a message test.
+
 ### M-R25. Headless tests side by side (route B)
 
 **ITEM M-R25:** pytest-xdist 3.8.0 and execnet 2.1.2 (MIT, test-only) run the headless tests across workers, timing-marked tests serially after the rest, behind a proof run; UI tests stay one at a time until C1.
