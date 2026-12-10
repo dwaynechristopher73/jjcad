@@ -2244,3 +2244,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 06:07 gate quick: passed, 1556 passed in 538.07 s, 9.5 min (run 20261210-060703349464-44328)
 - 2026-12-10 06:48 gate full: passed, 5404 passed in 2423.18 s, 40.7 min (run 20261210-064821044763-33408)
 - 2026-12-10 07:19 method M55 (session PP64, 9a302bd): Item M-R24 (decisions 549 (a), 559 (c), 562 (b); Mr. Hamilton's H1, H10 and S298's text): the item gated, each commit a bounded tier. Before: a commit's quick g
+- 2026-12-10 07:29 gate quick: passed, 1556 passed in 546.56 s, 9.6 min (run 20261210-072943955406-26680)
+- 2026-12-10 08:11 gate full: passed, 5422 passed in 2459.65 s, 41.3 min (run 20261210-081128060063-39864)
+- 2026-12-10 08:38 gate quick: passed, 1559 passed in 550.94 s, 9.7 min (run 20261210-083856540664-42756)
+- 2026-12-10 09:20 gate full: passed, 5425 passed in 2459.29 s, 41.3 min (run 20261210-092038644524-34340)
+- 2026-12-10 09:30 pass M-R24: 9a302bd, 12eb1ca, 995e32f; full 5425 passed in 2459.29 s at 995e32f; reviewer: item-check, three rounds held at the base: round 1 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 1) and its twin major (row 2) fixed in 12eb1ca with major 3 and the FLAGs (S327); round 2 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 2) and its twin major (row 3) fixed in 995e32f (S328); round 3 reviewer PASS, Mr. Hamilton FLAG, no FAIL, no blocker, no major; its FLAG and notes decided in S329
+- 2026-12-10 09:30 usage M-R24: session PP64 (2026-12-10 10:04Z to 14:30Z, the last request read) 265 requests (116 the session's, 149 its subagents'), tokens in 78010943 (57497257 the session's, 20513686 its subagents'), cached re-reads 75417643, new input 2593300, output 446754; not counted here: the part of session PP59; weekly allowance weekly, all models: 53 percent at the item's start, 56 at its pass; Fable 29 and 29

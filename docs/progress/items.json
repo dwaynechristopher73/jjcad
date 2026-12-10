@@ -5748,14 +5748,44 @@
    "chunk": "phase-2-5",
    "title": "The item gated, each commit a bounded tier",
    "spec": "docs/specs/phase-2-5.md#m-r24",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "blocked_by": null,
    "sessions": [
     "PP64"
    ],
    "started": "2026-12-10",
-   "base": "6fa32daeff31dd3841c5b5081325df8189cfc921"
+   "base": "6fa32daeff31dd3841c5b5081325df8189cfc921",
+   "commits": [
+    "9a302bd",
+    "12eb1ca",
+    "995e32f"
+   ],
+   "gate": {
+    "tree": "d2a00f43c70e200d248ca40741314cafc92058d5",
+    "full": {
+     "count": 5425,
+     "seconds": 2459.29,
+     "head": "995e32f",
+     "date": "2026-12-10T09:20:38"
+    }
+   },
+   "reviewer": "item-check, three rounds held at the base: round 1 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 1) and its twin major (row 2) fixed in 12eb1ca with major 3 and the FLAGs (S327); round 2 reviewer FLAG and Mr. Hamilton FAIL, the FAIL (row 2) and its twin major (row 3) fixed in 995e32f (S328); round 3 reviewer PASS, Mr. Hamilton FLAG, no FAIL, no blocker, no major; its FLAG and notes decided in S329",
+   "check": "item-check wf_c87a0858-f0e",
+   "judged": {
+    "base": "6fa32da",
+    "changed": [
+     ".claude/skills/item-done/SKILL.md",
+     "tools/base_judge.py",
+     "tools/gate.py",
+     "tools/gate_reach.py",
+     "tools/gate_tier.py",
+     "tools/hooks/push_gate.py"
+    ],
+    "tree": "d2a00f43c70e",
+    "pass_by": "f7063fdaffc341633645a1cb26a94f010f21ab8d"
+   },
+   "passed": "2026-12-10"
   },
   {
    "id": "M-R28",
