@@ -275,6 +275,44 @@ def test_a_line_added_to_the_tree_readers_runs_with_the_item_and_a_reader_taken_
     assert (path in bj.ordinary_additions(repo, base)) is not judges
 
 
+def test_the_items_own_parser_never_decides_whether_its_change_of_the_tree_readers_judges(tmp_path, monkeypatch):
+    """Item-check round 2, rows 2 and 3 (Mr. Hamilton's FAIL): the judge read both lists with ``tools/gate_tier.py``, which no
+    pass requires at the base, so an item that changed that parser could take a reader off as ordinary content. A parser
+    that knows no line of either list changes nothing: the list is held, in what ``status`` names and in the judged tree."""
+    import types
+
+    path = "tools/gate_tree_readers.txt"
+    blind = types.ModuleType("gate_tier")
+    blind.parse_list, blind.TierError = (lambda text: []), ValueError
+    monkeypatch.setitem(sys.modules, "gate_tier", blind)
+    files = {f"tests/unit/test_{name}.py": "" for name in "acd"}
+    repo = make_repo(tmp_path, {path: READERS_AT_BASE, "docs/clocks.md": "", "tests/ui/conftest.py": "", "tools/gate_tier.py": "# the base's\n", **files})
+    base = started(repo)
+    taken_off = READERS_AT_BASE.replace("tests/unit/test_a.py docs/clocks.md  # reads every test file\n", "")
+    write(repo, {path: taken_off, "tools/gate_tier.py": "def parse_list(text):\n    return []\n"})
+    commit(repo, "a parser that reads nothing, and a reader off the list")
+    judged = bj.judgement(repo, "I1", item_of(repo))
+    assert judged is not None and path in judged.changed and path not in bj.ordinary_additions(repo, base)
+    assert git(repo, "show", f"{judged.gate_tree}:{path}") == READERS_AT_BASE.strip()
+    for odd in ("onlyx tests/unit/test_a.py x  # y", "only  # y", "tests/unit/test_a.py  # y\ntests/unit/test_a.py  # z", "docs/x.py  # y"):
+        assert bj.reader_lines(odd) is None, odd
+
+
+def test_the_judges_and_the_gates_readings_of_the_tree_readers_agree_and_name_every_file_this_test_edits():
+    """The two readings of the list stay one format; and this file edits the real text of each ``JUDGING_FILES`` entry under
+    ``tests/``, so each is on its ``only`` line (round 2, row 5): an item that adds one there widens the line."""
+    spec = importlib.util.spec_from_file_location("gate_tier_read", ROOT / "tools" / "gate_tier.py")
+    assert spec is not None and spec.loader is not None
+    gate_tier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate_tier)
+    text = (ROOT / "tools" / "gate_tree_readers.txt").read_text(encoding="utf-8")
+    lines = bj.reader_lines(text)
+    assert lines == {r.path: (r.kind, frozenset(r.tables)) for r in gate_tier.parse_list(text)} and lines
+    kind, named = lines["tests/unit/test_base_judge.py"]
+    missing = {path for path in bj.JUDGING_FILES if path.startswith("tests/")} - named
+    assert kind == "reads" or not missing, f"tools/gate_tree_readers.txt's line for this test lacks {sorted(missing)}"
+
+
 def test_items_start_records_the_base_and_the_checker_paths_an_item_changed_are_named(tmp_path):
     repo = make_repo(tmp_path)
     head = git(repo, "rev-parse", "HEAD")

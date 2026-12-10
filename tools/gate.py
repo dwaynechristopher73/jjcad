@@ -277,7 +277,12 @@ def note_stopped(repo: Path, path: Path) -> None:
 
     if pid != os.getpid() and not pid_alive(pid):
         why = f"the {level} gate started {lock.get('start', '?')} was stopped before its end"
-        tier_module().note_failure(repo, lock.get("item"), unknown=why)
+        tier = tier_module()
+        try:  # a base copy's gate from before item M-R24 writes no item: the one in progress, as for its failed lines
+            item = lock["item"] if "item" in lock else tier.item_in_progress(repo)
+        except tier.TierError:
+            item = None
+        tier.note_failure(repo, item, unknown=why)
         print(f"gate: {why}: what failed in it is not known (item M-R24)")
 
 
@@ -743,7 +748,7 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         return code or stand_for_quick(repo, base, changed, runner, wait, desktop)
     if readers:
         reached = sorted(set(reached) | set(readers))
-        cut_notes = [*cut_notes, f"quick: a change under tests/ or of a table the tests read: the {len(readers)} test file(s) of {tier_module().TREE_READERS.as_posix()} run"]
+        cut_notes = [*cut_notes, f"quick: {len(readers)} test file(s) of {tier_module().TREE_READERS.as_posix()} run (a change under tests/, of a file they read, or of a tool)"]
     with run_lock(repo, "quick"):
         return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait, desktop=desktop)
 
@@ -994,7 +999,9 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
             tier = tier_module()
             with tier_errors():
                 late = tier.late(repo, outcome.failed)
-                notes += tier.late_lines(level, late) if outcome.failed else tier.untraced_lines(level, repo)
+                notes += tier.late_lines(level, late)
+                if tier.failure_fields([outcome]).get("failed_unknown"):  # none named, or only a helper's line (round 2, row 11)
+                    notes += tier.untraced_lines(level, repo)
             more = {"late": late} if late else {}
         code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits,
                       more=more)
@@ -1074,7 +1081,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"gate.py {args.level}: {exc}: no record written.")
         if args.level != "status" and not getattr(exc, "gate_logged", False):
             level = args.level if args.level in LEVELS else ASKED[0] if ASKED[0] in LEVELS else "full"  # setup is no level of its own
-            log_run(REPO, level, False, 0, 0.0, f"could not run: {exc}")
+            log_run(REPO, level, False, 0, 0.0, f"could not run: {exc}", more={"failed_unknown": True} if TESTS_BEGAN[0] else None)
         return 1
 
 

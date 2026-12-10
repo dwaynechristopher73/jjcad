@@ -412,9 +412,17 @@ def setup_needs_full(repo: Path, tree: str, git_runner=None, gh_runner=None) -> 
 
 
 def record_failed(repo: Path, tests: list[str]) -> int:
-    """``failed TEST ...``: kept for the item in progress; a name that is no test file here is refused."""
-    tests = [test.replace("\\", "/") for test in tests]
-    wrong = [test for test in tests if not names_a_test(test) or not (repo / file_of(test)).is_file()]
+    """``failed TEST ...``: kept for the item in progress, each by its path from the repository as the tier reads it (one
+    typed as ``./tests/...`` or whole too); a name that is no test file under ``tests/`` is refused."""
+
+    def from_here(test: str) -> str:
+        file, _, rest = test.replace("\\", "/").partition("::")
+        whole = (repo / file).resolve()
+        rel = whole.relative_to(repo.resolve()).as_posix() if whole.is_relative_to(repo.resolve()) else file
+        return f"{rel}::{rest}" if rest else rel
+
+    tests = [from_here(test) for test in tests]
+    wrong = [t for t in tests if not names_a_test(t) or not t.startswith("tests/") or not (repo / file_of(t)).is_file()]
     try:
         item = item_in_progress(repo)
     except TierError as exc:

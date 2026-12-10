@@ -13,19 +13,19 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/assert_count.py` | 120 | Count what ``jjcad/core``, ``jjcad/kernel`` and ``jjcad/solver`` check about themselves (Phase 2.5 item E20 (d)). |
-| `tools/base_judge.py` | 1552 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
+| `tools/base_judge.py` | 1568 | A change never judges itself (item M-R15; decisions 548, 549 and 553 (a); Mr. Hamilton's H6, B4 and B5). |
 | `tools/checker_eval.py` | 557 | The checkers' eval set (item M-R18): past faults, each a base commit and a change with the finding it must draw, run against today's ``reviewer`` and ``hamilton`` lenses; a later change to what a checker agent reads, is told or runs at is run before and after, twice each, and is not taken if it stably catches fewer. |
 | `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
 | `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
 | `tools/fault_hunt.py` | 160 | ``fault-hunt``'s merge and its record (decisions 336, 427 (c), 535 and 540; item M-R14), made by this script. |
-| `tools/gate.py` | 1082 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 1089 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_counts.py` | 414 | The counts that only rise (item M-R11, decision 355). |
 | `tools/gate_durations.py` | 135 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_judged.py` | 183 | The gate's own modules judged at the base (item M-R20, decision 554 (a); item M-R15's "a change never judges itself"). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/gate_reach.py` | 1543 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4). |
-| `tools/gate_tier.py` | 455 | The bounded tier of a commit's quick gate, and what watches it (item M-R24; decision 549 (a), Mr. Hamilton's H1 and H10). |
+| `tools/gate_tier.py` | 463 | The bounded tier of a commit's quick gate, and what watches it (item M-R24; decision 549 (a), Mr. Hamilton's H1 and H10). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
 | `tools/handson/__init__.py` | 12 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 672 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |

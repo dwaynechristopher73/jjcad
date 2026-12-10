@@ -207,6 +207,12 @@ def test_a_gate_stopped_before_its_end_leaves_nothing_to_the_full_gate_for_its_i
     assert f"quick: {why}, so nothing is left to M-X1's full gate" in capsys.readouterr().out
     assert [(n["item"], n["unknown"]) for n in gate_tier.lines_of(repo / gate_tier.FAILURES)] == [("M-X1", why)]
     assert [line["level"] for line in gate_tier.runs(repo)] == ["quick", "quick"]
+    # round 2, rows 4 and 6: an older base's gate writes no item into its lock: it is the one in progress's
+    (repo / gate_tier.FAILURES).unlink()
+    (repo / ".gate" / "run.lock").write_text(json.dumps({k: v for k, v in lock.items() if k != "item"}), encoding="utf-8")
+    runner = Runner()
+    assert quick(repo, runner) == 0
+    assert {UI, OTHER_UI} <= set(runner.calls[0]), "a killed gate of an older base was noted for no item"
     assert not (repo / ".gate" / "run.lock").exists()
 
 
@@ -226,6 +232,34 @@ def test_a_level_that_ends_in_an_error_after_its_tests_began_leaves_nothing_to_t
     runner = Runner()
     assert quick(repo, runner) == 0
     assert {UI, OTHER_UI} <= set(runner.calls[0])
+
+
+def test_the_gates_own_command_logs_an_error_once_and_a_setup_that_cannot_run_under_a_level(repo, monkeypatch, capsys):
+    """Round 2, rows 12 and 15, through ``main``: an error after the tests began has its one line, with ``failed_unknown``,
+    and an error in a setup is logged under a level there is, never ``setup``."""
+    monkeypatch.setattr(gate, "REPO", repo)
+    monkeypatch.setattr(gate, "judge_tools", lambda: None)
+
+    def ends(repo_, *args, **kwargs):
+        with gate.run_lock(repo_, "full"):
+            gate.TESTS_BEGAN[0] = True
+            raise gate.GateError("git went away")
+
+    def ends_outside(repo_, *args, **kwargs):  # after the lock is given back, as stand_for_quick reads the tree
+        gate.TESTS_BEGAN[0] = True
+        raise gate.GateError("git went away")
+
+    def cannot(repo_, *args, **kwargs):
+        raise gate.GateError("no HEAD here")
+
+    for name, how, asked in (("full", ends, "full"), ("full", ends_outside, "full"), ("setup", cannot, "setup")):
+        monkeypatch.setattr(gate, name, how)
+        (repo / gate.RUNS_LOG).unlink(missing_ok=True)
+        assert gate.main([asked]) == 1
+        lines = gate_tier.runs(repo)
+        assert [line["level"] for line in lines] == ["full"], how.__name__
+        assert lines[0].get("failed_unknown", False) is (how is not cannot), how.__name__
+    assert "gate.py setup: no HEAD here: no record written." in capsys.readouterr().out
 
 
 def test_an_error_before_any_test_ran_keeps_the_tier(repo):
@@ -280,6 +314,13 @@ def test_a_test_recorded_as_failed_outside_the_gate_runs_in_the_items_later_quic
     runner = Runner()
     assert quick(repo, runner) == 0
     assert UI in runner.calls[0] and OTHER_UI not in runner.calls[0]
+    # round 2, row 7: a path typed another way is the same file, and one outside tests/ is none
+    for typed in (f"./{OTHER_UI}::test_panel", str(repo / OTHER_UI)):
+        (repo / gate_tier.FAILURES).unlink()
+        assert gate_tier.main(["failed", typed], repo) == 0
+        assert gate_tier.failed_earlier(repo, "M-X1")[0] == {OTHER_UI}, typed
+    edit(repo, "tools/test_tool.py", "")
+    assert gate_tier.main(["failed", "tests/../tools/test_tool.py"], repo) == 2
 
 
 def test_a_quicks_renewal_of_the_reach_record_names_the_files_its_tier_left(repo):
@@ -376,10 +417,13 @@ def test_a_gate_that_dies_with_no_test_named_is_never_counted_as_nothing_late(re
     assert full(repo, Runner(crash=True)) == 1
     said = capsys.readouterr().out
     assert "full: NOT TRACED" in said and f"{sha[:8]} M-X1: one" in said
+    helper = Runner()
+    helper.fails = ["tests/ui/conftest.py::window"]  # only a helper is named: round 2, row 11
+    assert full(repo, helper) == 1 and "full: NOT TRACED" in capsys.readouterr().out
     gate_tier.note_failure(repo, "M-X1", unknown="the screen gate started X was stopped before its end")
     assert gate_tier.main(["M-X1"], repo) == 0
     said = capsys.readouterr().out
-    assert said.count("not traced, read by hand: ") == 2 and "0 traced, and 2 failure(s) that name no test" in said
+    assert said.count("not traced, read by hand: ") == 3 and "0 traced, and 3 failure(s) that name no test" in said
 
 
 def test_the_detector_reads_every_items_commits_a_judged_gates_and_a_failed_gate_the_file_passed_in(repo):

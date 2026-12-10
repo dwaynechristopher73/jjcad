@@ -325,7 +325,8 @@ def test_every_test_that_walks_the_test_tree_is_on_the_list():
     found = unlisted(tree_tests())
     assert not found, (
         f"these test files walk tests/ and {gate_tier.TREE_READERS.as_posix()} does not name them: add each with what it reads, or a "
-        f"`not` line saying why it reads no file of the test tree (item M-R24): {found}"
+        f"`not` line saying why it reads no file of the test tree (item M-R24); an item that also takes a reader off the list has the base's "
+        f"list in its judged gate, without this line, so it does one of the two: {found}"
     )
 
 
@@ -339,6 +340,8 @@ def test_each_line_of_the_list_names_a_headless_test_file_once_with_tables_that_
     assert not [t for reader in lines for t in reader.tables if not (REPO / t).is_file()]
     idle = [r.path for r in lines if r.kind == "not" and not readers(tree_tests()[r.path], r.path)]
     assert not idle, f"a `not` line for a test file the reading does not find: {idle}"
+    walks = [r.path for r in lines if r.kind == "only" and walks_tests(tree_tests()[r.path], r.path)]
+    assert not walks, f"an `only` line for a test file that walks tests/ itself, so every change there must run it: {walks}"
 
 
 def test_a_new_test_file_reaches_the_tests_run_1264_failed_on():

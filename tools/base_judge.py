@@ -622,23 +622,39 @@ def taken_names(repo: Path, base: str):
     return taken
 
 
+def reader_lines(text: str) -> dict[str, tuple[str, frozenset[str]]] | None:
+    """The lines of ``READERS_LIST``, each test file with its kind (``reads``, ``only``, ``not``) and its files; None where a
+    line does not read as one. This file's own reading, never ``gate_tier.py``'s: the pass runs this file at the item's
+    base, and an item may change that one (item M-R24's item-check round 2, rows 2 and 3)."""
+    out: dict[str, tuple[str, frozenset[str]]] = {}
+    for line in text.splitlines():
+        body, _, reason = line.partition("#")
+        words = body.split()
+        if not words:
+            continue
+        kind = words.pop(0) if words[0] in ("only", "not") else "reads"
+        if not words or not re.fullmatch(r"tests/\S+\.py", words[0]) or words[0] in out or not reason.strip() or (kind == "only" and len(words) < 2):
+            return None
+        out[words[0]] = (kind, frozenset(words[1:]))
+    return out
+
+
 def readers_change(base_text: str, text: str, there) -> bool:
     """Whether a change of ``READERS_LIST`` judges (item M-R24, its item-check round 1, rows 1 and 2). The list says which
     tests quick runs, and an item's own test holds it whole, so an item that adds a test walking ``tests/`` must run with
-    its own line: a line added, a ``not`` line, a reason, and the line of a file gone from the tree (``there``) take no
-    test off quick and are ordinary content. A test the base's list runs that lost its line, runs on less (``only`` or
-    ``not`` in place of every change) or lost one of its files judges, and the gate holds the base's list."""
-    import gate_tier
-
-    try:
-        before, after = gate_tier.parse_list(base_text), {r.path: r for r in gate_tier.parse_list(text)}
-    except gate_tier.TierError:
+    its own line: a line added, a ``not`` line and a reason take no test off quick and are ordinary content. A test the
+    base's list runs that lost its line, runs on less (``only`` or ``not`` in place of every change) or lost one of its
+    files judges, and the gate holds the base's list. The line of a file gone from the tree (``there``) is ordinary too, as
+    the base's line would name nothing; so a listed test renamed can leave quick by its new line, or by having none, and
+    only ``status``, which names each line gone and come for item-check's lenses, shows it."""
+    before, after = reader_lines(base_text), reader_lines(text)
+    if before is None or after is None:
         return True
-    for reader in before:
-        if reader.kind == "not" or not there(reader.path):
+    for path, (kind, tables) in before.items():
+        if kind == "not" or not there(path):
             continue
-        now = after.get(reader.path)
-        if now is None or now.kind not in ("reads", reader.kind) or {t for t in reader.tables if there(t)} - set(now.tables):
+        now_kind, now_tables = after.get(path, ("", frozenset()))
+        if now_kind not in ("reads", kind) or {t for t in tables if there(t)} - now_tables:
             return True
     return False
 
