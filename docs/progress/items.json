@@ -5708,14 +5708,40 @@
    "chunk": "phase-2-5",
    "title": "The records: tokens, usage, holds, effort",
    "spec": "docs/specs/phase-2-5.md#m-r27",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP63"
    ],
    "started": "2026-12-09",
    "base": "0e6b0ea112c9b5afd597d7f4a0d659482ea764c6",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "26b2036",
+    "ff700b4"
+   ],
+   "gate": {
+    "tree": "31a1ed3f2f9343ec6730e074e6568e1d89071476",
+    "full": {
+     "count": 5360,
+     "seconds": 2371.88,
+     "head": "ff700b4",
+     "date": "2026-12-09T19:21:13"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_4c6d90ad-bf8, held at the base, record stamped): the reviewer PASS, 0 blocker, 0 major, its minor (row 7, an open window read \"to the session end\") fixed in ff700b4, notes 9, 11 and 14 fixed there, 10 and 12 answered in S325; Mr. Hamilton FLAG, no FAIL: rows 2 to 6 fixed in ff700b4 (each test seen failing first), row 1 (the checkers' eval set not run) put to the planner chat and S324 corrected, notes 15 to 20 taken or corrected (S325)",
+   "check": "item-check wf_4c6d90ad-bf8",
+   "judged": {
+    "base": "0e6b0ea",
+    "changed": [
+     ".claude/skills/item-done/SKILL.md",
+     "tools/item_check.py",
+     "tools/items.py"
+    ],
+    "tree": "31a1ed3f2f93",
+    "pass_by": "798632cd6f969e67510b62151eaedbd2dd5b6109"
+   },
+   "passed": "2026-12-09"
   },
   {
    "id": "M-R24",
