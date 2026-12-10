@@ -2259,3 +2259,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 14:35 gate quick: passed, 1629 passed in 601.59 s, 10.6 min (run 20261210-143538993206-44644)
 - 2026-12-10 15:18 gate full: passed, 5460 passed in 2485.69 s, 41.8 min (run 20261210-151850581351-12496)
 - 2026-12-10 15:41 method M57 (session PP65, 539ff08): Item M-R28 (decisions 559, 560 (a) and (b), 561, 562 (c), 566 (e), 576, 577, 578 (b), 584 (b); Mr. Hamilton's H1, S292, S296 and G2). Before: an item that loose
+- 2026-12-10 15:51 gate quick: passed, 1594 passed in 588.3 s, 10.3 min (run 20261210-155157443345-24768)
+- 2026-12-10 16:34 gate full: passed, 5460 passed in 2495.85 s, 41.9 min (run 20261210-163413814481-27304)
+- 2026-12-10 16:34 pass M-R28: 539ff08, b834544; full 5460 passed in 2495.85 s at b834544; reviewer: item-check, one round held at the base (wf_de7382bb-408): the reviewer PASS, Mr. Hamilton FLAG, no FAIL, no blocker, no major; its two FLAGs (rows 1 and 2) and rows 3, 5, 9, 11 and 12 fixed in b834544, the others answered in S331
+- 2026-12-10 16:34 usage M-R28: session PP65 (2026-12-10 17:54Z to 21:34Z, the last request read) 151 requests (89 the session's, 62 its subagents'), tokens in 60577655 (49349209 the session's, 11228446 its subagents'), cached re-reads 59422180, new input 1155475, output 262517; weekly allowance weekly, all models: 58 percent at the item's start, 61 at its pass; Fable 32 and 34
