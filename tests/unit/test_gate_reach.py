@@ -509,6 +509,40 @@ def test_a_renewal_adds_to_a_file_it_ran_in_part_and_replaces_one_it_ran_whole(p
     assert renewed["seconds"] == {"w.py": 1.0, "p.py": 9.0, "u.py": 9.0} and renewed["spawned"] == ["p.py"] and renewed["head"] == "b", renewed
 
 
+def test_a_test_file_a_tier_left_unrun_is_kept_by_every_cut_until_a_level_runs_it_whole(project):
+    """Item M-R24: a quick gate's tier leaves a reached UI test file to the item's full gate, and its renewal moves the
+    record's commit past the change, so the file's entries are older than the code it was left for. one() calls two() since
+    the commit test_one was left at; a later change of two() that only test_one catches still keeps test_one, until a
+    level runs it whole."""
+    commit(project, {"tests/test_two.py": "from jjcad.x import two\n\n\ndef test_two():\n    assert two() > 0\n"})
+    record_of(project)
+    commit(project, {"jjcad/x.py": "def one():\n    return two() - 1\n\n\ndef two():\n    return 2\n" + SHARED})
+    tree = git(project, "rev-parse", "HEAD^{tree}")
+    wide = ["tests/test_one.py", "tests/test_two.py"]
+
+    def renewed(left: list[str], *ran: str) -> dict:
+        renewal = gate_reach.pending_path(project, "quick")
+        proc = run_pytest(project, *ran, record=renewal)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        gate_reach.keep(renewal, tree, "quick", list(ran), left)
+        assert any("adopted" in note for note in gate_reach.adopt(project))
+        return json.loads((project / ".gate" / "reach.json").read_text(encoding="utf-8"))
+
+    record = renewed(["tests/test_one.py"], "tests/test_two.py")
+    assert record["left"] == ["tests/test_one.py"] and record["functions"]["jjcad/x.py::two"] == ["tests/test_two.py"], record
+    write(project, {"jjcad/x.py": "def one():\n    return two() - 1\n\n\ndef two():\n    return 3\n" + SHARED})
+    kept, notes = cut(project, ["jjcad/x.py"], record, wide)
+    assert kept == wide, (kept, notes)
+    caught(project, kept, "assert 2 == 1")
+    kept, _notes = cut(project, ["jjcad/x.py"], record, ["tests/test_two.py"])
+    assert kept == ["tests/test_two.py"], "a file the import map does not reach was kept"
+
+    git(project, "checkout", "-q", "--", "jjcad/x.py")
+    record = renewed([], "tests/test_one.py")
+    assert record["left"] == [] and record["functions"]["jjcad/x.py::two"] == wide, "a level that ran the file whole left it marked"
+    assert gate_reach.merged({**record, "left": ["tests/test_one.py"]}, {"files": wide, "whole": None, "functions": {}}, "c")["left"] == []
+
+
 def test_a_renewal_is_adopted_only_at_a_commit_of_the_tree_it_tested(project):
     """Path 4: a renewal of an edit later thrown away is discarded, so the record still holds that test_one runs two();
     one whose tree a commit holds is adopted, with that commit as the record's head."""

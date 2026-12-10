@@ -29,8 +29,9 @@ file in the working tree is held: written back to its base version for the run a
 - the gate (full, screen, quick; where the base's own quick reads the whole suite, its full level and the checks only
   quick runs after it, the static checks, ``kb_gen --check`` and ``--refs`` and the changed UI test files again at
   1024 x 728, each named in that full record's ``stands_for_quick``, stand for quick: item M-R21 (a), S266 (9)):
-  ``gate.py``, ``gate_map.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
-  imports them from its own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/static_baseline.json``,
+  ``gate.py``, ``gate_map.py``, ``gate_tier.py`` and ``gate_judged.py`` from the copy, since ``gate.py``
+  imports them from its own folder; ``tests/conftest.py``, ``tools/gate_smoke.txt``, ``tools/gate_tree_readers.txt`` (the
+  tests that read the test tree, item M-R24), ``tools/static_baseline.json``,
   ``pyproject.toml``'s four checker tables and the files that override them held, so the gate's record is of the judged
   tree, HEAD's with those files at the base (``judged_tree``); the modules the gate's processes load by name
   (``gate_reach.py``, ``gate_durations.py``, ``gate_counts.py``, any other ``tools/gate_*.py``, ``idle_input.py``,
@@ -123,6 +124,7 @@ CHECKER_FILES = frozenset(
         "tools/item_check.py",
         "tools/items.py",
         "tools/gate_smoke.txt",
+        "tools/gate_tree_readers.txt",  # item M-R24 (decision 562 (b)): judged as the smoke set is
         "tools/mutate_lines.py",
         "tools/nightly.py",
         "tools/verify_report.py",
@@ -200,7 +202,7 @@ PLUGIN_FIXTURES = frozenset(
 
 # How each judge reads them (the module's docstring).
 # The files the copy's gate runs in its own process (the stamp's `copy`, the copy's own blobs).
-GATE_COPY = frozenset({"tools/gate.py", "tools/gate_map.py", "tools/gate_judged.py", "tools/base_judge.py"})
+GATE_COPY = frozenset({"tools/gate.py", "tools/gate_map.py", "tools/gate_tier.py", "tools/gate_judged.py", "tools/base_judge.py"})
 # Item M-R20: the modules the gate's processes load from the copy by the start-up hook (the stamp's `loaded`, read from
 # the markers those processes wrote), with every other tools/gate*.py.
 GATE_LOADED = frozenset(
@@ -216,10 +218,11 @@ GATE_LOADED = frozenset(
 )
 # Read by every level: the start wait and the per-test hold, the memory ceiling of every pytest run, the trace plugin.
 EVERY_LEVEL = frozenset({"tools/idle_input.py", "tools/memory_ceiling.py", "tools/spikes/canvas_grab/trace_diag.py"})
-GATE_HELD = frozenset({"tests/conftest.py", "tools/gate_smoke.txt", "tools/static_baseline.json", *TABLES, *OVERRIDES_FULL, *OVERRIDES_QUICK, *JUDGING_PATHS})
+GATE_HELD = frozenset({"tests/conftest.py", "tools/gate_smoke.txt", "tools/gate_tree_readers.txt", "tools/static_baseline.json", *TABLES, *OVERRIDES_FULL, *OVERRIDES_QUICK, *JUDGING_PATHS})
 QUICK_ONLY = frozenset(
     {
         "tools/gate_smoke.txt",
+        "tools/gate_tree_readers.txt",
         "tools/static_checks.py",
         "tools/static_baseline.json",
         "pyproject.toml [tool.ruff*]",

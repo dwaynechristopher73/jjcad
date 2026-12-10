@@ -221,6 +221,19 @@ def test_each_path_the_spec_lists_is_held_by_the_check():
         assert all(bj.gate_reads(path, level) for level in ("full", "screen", "quick")) and bj.gate_loaded(path), path
 
 
+def test_the_list_of_tests_that_read_the_test_tree_is_judged_as_the_smoke_set_and_the_tier_as_the_gate():
+    """Item M-R24 (decision 562 (b)): ``tools/gate_tree_readers.txt`` is a checker file the gate holds and quick alone reads,
+    as ``tools/gate_smoke.txt`` is; ``tools/gate_tier.py``, which ``gate.py`` runs in its own process, is judged by the
+    copy's version, as ``tools/gate_map.py`` is, never by a marker no process writes."""
+    readers, smoke = "tools/gate_tree_readers.txt", "tools/gate_smoke.txt"
+    assert (ROOT / readers).is_file() and (ROOT / "tools" / "gate_tier.py").is_file()
+    for rule in (bj.is_checker, bj.gate_holds, *(lambda path, level=level: bj.gate_reads(path, level) for level in ("full", "screen", "quick"))):
+        assert rule(readers) == rule(smoke)
+    assert bj.is_checker(readers) and bj.gate_holds(readers) and bj.gate_reads(readers, "quick")
+    for path in ("tools/gate_tier.py", "tools/gate_map.py"):
+        assert bj.is_checker(path) and path in bj.GATE_COPY and not bj.gate_loaded(path), path
+
+
 def test_items_start_records_the_base_and_the_checker_paths_an_item_changed_are_named(tmp_path):
     repo = make_repo(tmp_path)
     head = git(repo, "rev-parse", "HEAD")

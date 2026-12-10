@@ -51,6 +51,7 @@ FILES = {
     "tests/golden/screen/part_home.png": "not an image: a golden is counted by its name\n",
     "tools/handson/goldens.json": json.dumps({"p.step_01": {}, "p.step_02": {}}),
     "tools/gate_smoke.txt": "# the smoke set\n",
+    "tools/gate_tree_readers.txt": "",
     "tools/kb_gen.py": "import sys\nprint('1 file(s) checked, every generated block is fresh.')\nsys.exit(0)\n",
     "tools/static_checks.py": "import sys\nprint('static checks: passed')\nsys.exit(0)\n",
     ".gitignore": ".gate/\n__pycache__/\n",

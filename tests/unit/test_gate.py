@@ -53,6 +53,7 @@ FILES = {
     "tests/unit/test_shapes.py": "from jjcad.core.shapes import area\n\n\ndef test_area():\n    assert area() == 1\n",
     "tests/unit/test_names.py": "from jjcad.core import names\n\n\ndef test_name():\n    assert names.name() == 'x'\n",
     "tools/gate_smoke.txt": "# the smoke set\ntests/unit/test_names.py::test_name\n",
+    "tools/gate_tree_readers.txt": "# no test of this repository reads its test tree (item M-R24)\n",
     "tools/kb_gen.py": "import sys\nprint('1 file(s) checked, every generated block is fresh.')\nsys.exit(0)\n",
     "tools/static_checks.py": "import sys\nprint('static checks: passed')\nsys.exit(0)\n",
     "docs/notes.md": "# Notes\n",

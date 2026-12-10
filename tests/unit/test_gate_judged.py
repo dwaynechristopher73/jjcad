@@ -109,6 +109,7 @@ SAME = {
     ".gitignore": ".gate/\n__pycache__/\n",
     "pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
     "tools/gate_smoke.txt": "",
+    "tools/gate_tree_readers.txt": "",
     "tools/gate_map.py": "class ImportMap:\n    def __init__(self, repo):\n        pass\ndef reachable(repo, changed, imports=None):\n    return []\n",
     "tools/desktop_lock.py": (
         "class DesktopLock:\n    def __init__(self, purpose):\n        pass\n    def __enter__(self):\n        return self\n"
@@ -141,7 +142,7 @@ def test_a_process_a_test_starts_loads_the_items_own():
     assert out.stdout.strip() == "item", out.stdout + out.stderr
 """,
 }
-OWN = ("tools/gate.py", "tools/gate_judged.py", "tools/base_judge.py")  # this working tree's, the same at the base and the item
+OWN = ("tools/gate.py", "tools/gate_tier.py", "tools/gate_judged.py", "tools/base_judge.py")  # this working tree's, the same at the base and the item
 
 
 def git(repo: Path, *args: str) -> str:

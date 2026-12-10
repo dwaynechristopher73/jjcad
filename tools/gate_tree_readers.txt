@@ -1,0 +1,38 @@
+# The tests that read the test tree (Phase 2.5 item M-R24, decision 562 (b); S298, run 1264): a change that adds, changes or
+# removes a file under tests/, or one of the files a line names as its table, reaches every test file below in
+# `python tools/gate.py quick`, since what they read has no reach the import map or the reach record sees. One a line:
+#     <test file> [its tables]  # what it reads
+# A line that starts with `not` names a test file the reading in tests/unit/test_gate_tree_readers.py finds (it, or a
+# module it imports, can walk tests/) and that reads no file of the test tree, with the reason. Each was measured on
+# 2026-12-10 (PP64) by the files under tests/ that the headless suite opened, beside the reading.
+tests/unit/test_timing_marker.py docs/testing/timing-tests.md  # tools/timing_reading.py reads every test file for a clock and a judged time
+tests/unit/test_kb_gen.py  # tools/kb_gen.py's test inventory and line counts read every test file
+tests/unit/test_no_real_pointer_moves.py  # reads every .py file under tests/ for QTest.mouseMove
+tests/unit/test_gate_judged.py  # reads every .py file under tests/ for an import of a judged module
+tests/unit/test_nightly.py  # the import map of the real tree names the mutation step's tests
+tests/unit/test_public_guard.py  # tools/public_guard.py scans every tracked file of the repository
+tests/unit/test_tiers.py  # reads every headless module for a tie to the display
+tests/unit/test_gate_tree_readers.py  # reads every test file for a walk of tests/
+tests/unit/test_replay_parity.py tests/ui/replay_parity.txt  # reads the UI test files its table names
+tests/unit/test_gate_counts.py tests/rising_counts.txt  # parses the figures the counts are held against
+tests/unit/test_golden_budget.py  # walks the approved goldens, tests/golden/screen
+tests/unit/test_golden_profiles.py  # walks the approved goldens, tests/golden/screen
+# a folder of samples walked whole: a sample added there is named by no test
+tests/unit/sketch/test_solver_cases.py  # walks tests/unit/sketch/cases
+tests/unit/test_model_check.py  # walks tests/data for every saved design
+tests/unit/test_commands_fuzz.py  # walks tests/data/fuzz/commands
+tests/unit/test_dxf_fuzz.py  # walks tests/data for every .dxf
+tests/unit/test_svg_fuzz.py  # walks tests/data for every .svg
+tests/unit/test_fuzzing.py  # walks tests/data and its kept fuzz inputs
+not tests/unit/test_base_judge.py  # made repositories; reads kb_gen.py and five helpers under tests/ui by name, no test file
+not tests/unit/test_command_records.py  # asks kb_gen.py for the commands' records, never its inventory
+not tests/unit/test_commit_guard.py  # public_guard.py on made repositories
+not tests/unit/test_githooks.py  # public_guard.py on made repositories
+not tests/unit/test_push_gate.py  # public_guard.py on made repositories
+not tests/unit/test_gate.py  # the import map of made repositories
+not tests/unit/test_gate_reach.py  # the import map and the sources of made repositories
+not tests/unit/test_mutate_lines.py  # the mutation step on made repositories
+not tests/unit/test_session_mark.py  # imports nightly.py for its call of the mark
+not tests/unit/test_static_checks.py  # the added files of made repositories
+not tests/unit/test_hostile.py  # the hostile values of tests/hostile.py, never its kept fuzz inputs
+not tests/unit/test_save_holds_everything.py  # the hostile values of tests/hostile.py, never its kept fuzz inputs

@@ -1,8 +1,13 @@
 """The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1).
 
     python tools/gate.py quick [--base REV]  the tests the change reaches (tools/gate_map.py, cut by what each test
-                                             file really ran at the last full run, tools/gate_reach.py), the smoke set
-                                             (tools/gate_smoke.txt) and every changed test file, a changed UI
+                                             file really ran at the last full run, tools/gate_reach.py; a change
+                                             under tests/ reaches the tests that read the test tree too,
+                                             tools/gate_tree_readers.txt), the smoke set
+                                             (tools/gate_smoke.txt) and every changed test file; while an item is in
+                                             progress the reached UI test files are left to its full gate, save the
+                                             changed ones and those holding a test that failed earlier in the item
+                                             (the bounded tier, item M-R24, tools/gate_tier.py); a changed UI
                                              test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check and
                                              the static checks (tools/static_checks.py check, B9); a docs-only
                                              change runs kb_gen --check, kb_gen --refs and the KB test; a change
@@ -19,6 +24,8 @@
                                              (decision 215's idle-input check, tools/idle_input.py), the real
                                              pointer read before and after
     python tools/gate.py screen              tests/ui at JJCAD_TEST_SCREEN=1024x728, traced, after the same wait
+    python tools/gate.py setup               a session's setup gate: full, unless HEAD is a session's hand-off commit
+                                             with a full record and a green run, where quick is enough (item M-R24)
     python tools/gate.py status              each level's record for the working tree and for HEAD
 
 A passing level writes ``.gate/records/<tree>.json``, keyed by the id of the working tree as tested (every
@@ -29,7 +36,10 @@ level, save a golden test skipped as NEW-VIEW (no approved golden yet, ``tests/u
 by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
 
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
-minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
+minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8); since
+item M-R24 also the item in progress, each test that failed, the tree, and for a quick the UI test files its tier left to
+the item's full gate, so the item's next quick runs what failed before and a failed full or screen level names the commits
+that left the failing file (``FOUND LATE``, Mr. Hamilton's H10; ``python tools/gate_tier.py <item>`` prints them all).
 
 A level that waits for idle input logs its start wait (``waited``) and every per-test hold the idle-input plugin made
 while ``.gate/dwayne-here`` was there (``held``, and each hold by its test), and prints one line, marked "WAITS PAST
@@ -63,7 +73,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
@@ -133,6 +143,7 @@ class Outcome(NamedTuple):
     exit_code: int
     new_view: tuple = ()
     goldens: str = ""  # the golden summary, when the run collected golden tests
+    failed: tuple = ()  # each test a run that did not pass names as failed, errored or skipped (item M-R24)
 
 
 def git(repo: Path, *args: str, env: dict | None = None) -> str:
@@ -224,10 +235,16 @@ def write_record(repo: Path, tree: str, level: str, entry: dict) -> Path:
 @contextmanager
 def run_lock(repo: Path, level: str):
     """``.gate/run.lock`` (pid, level, start) while a level reads this worktree's files: the edit guard
-    (``tools/hooks/edit_guard.py``) blocks an edit to them meanwhile (chunk 6 item B5)."""
+    (``tools/hooks/edit_guard.py``) blocks an edit to them meanwhile (chunk 6 item B5). A lock left by a level that was
+    stopped before its end (its process gone) is logged first: what had failed in it nobody wrote down (item M-R24)."""
     path = repo / RUN_LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"pid": os.getpid(), "level": level, "start": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
+    log_stopped(repo, path)
+    try:
+        item = tier_module().item_in_progress(repo)
+    except tier_module().TierError:
+        item = None  # the level's own reading says so in its words
+    path.write_text(json.dumps({"pid": os.getpid(), "level": level, "start": datetime.now().isoformat(timespec="seconds"), "item": item}), encoding="utf-8")
     try:
         yield
     finally:
@@ -237,12 +254,35 @@ def run_lock(repo: Path, level: str):
             pass
 
 
+def log_stopped(repo: Path, path: Path) -> None:
+    """A level stopped before its end leaves its lock and no line in the log: the line is written here, for its item, with
+    ``failed_unknown``, so the item's tier leaves nothing to the full gate from then on (item M-R24 fails closed)."""
+    try:
+        lock = json.loads(path.read_text(encoding="utf-8"))
+        pid, level = int(lock["pid"]), str(lock["level"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from desktop_lock import pid_alive
+
+    if pid != os.getpid() and not pid_alive(pid):
+        log_run(repo, level, False, 0, 0.0, f"stopped before its end (started {lock.get('start', '?')})", more={"item": lock.get("item"), "failed_unknown": True, "minutes": 0.0})
+
+
 def desktop_lock(purpose: str):
     """The desktop lock (``tools/desktop_lock.py``): the pytest run a level starts runs inside it (chunk 6 item B5)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from desktop_lock import DesktopLock
 
     return DesktopLock(purpose)
+
+
+def tier_module():
+    """``tools/gate_tier.py`` (item M-R24), from this gate's own folder: the base copy's in a gate run from one."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gate_tier
+
+    return gate_tier
 
 
 # ---------------------------------------------------------------------------- the base copy (item M-R20)
@@ -379,7 +419,8 @@ def outcome_of(text: str, code: int, elapsed: float) -> Outcome:
     counts, seconds, summary = parse_summary(text)
     names = new_views(text)
     ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error")) and counts.get("skipped", 0) == len(names)
-    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names), golden_summary(text, names))
+    failed = () if ok else tier_module().failures_in(text)
+    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names), golden_summary(text, names), failed)
 
 
 def new_view_note(level: str, outcomes: list[Outcome]) -> list[str]:
@@ -565,15 +606,22 @@ def smoke_tests(repo: Path) -> list[str]:
 Runner = Callable[[Path, list[str], "dict | None"], Outcome]
 
 
-def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "", waited: float = 0.0, waits: Waits | None = None) -> None:
+def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "", waited: float = 0.0, waits: Waits | None = None,
+            outcomes: Sequence[Outcome] = (), more: dict | None = None) -> None:
     """One line in ``.gate/runs.jsonl`` for this run: level, result, count and minutes (decision 113), and the minutes of
     them spent on the idle-input wait (``waited``, given in seconds), which ``tools/items.py metrics`` leaves out of
     decision 113's mean (M-J's review, major 3); since item M-R17 also the minutes its tests were held (``held``), each
-    hold, and ``told`` when the level printed its waits line."""
+    hold, and ``told`` when the level printed its waits line; since item M-R24 the item in progress and what failed in
+    its pytest runs (``outcomes``), and ``more`` (the tree, a quick's tier, what was found late)."""
+    tier = tier_module()
+    try:
+        own = {"item": tier.item_in_progress(repo)}
+    except tier.TierError as exc:
+        own = {"item": None, "item_unread": str(exc)}
     end = datetime.now()
     entry = {"run": f"{end:%Y%m%d-%H%M%S%f}-{os.getpid()}", "level": level, "asked": ASKED[0] or level, "ok": ok, "count": count, "seconds": seconds,
              "minutes": round((time.time() - RUN_START[0]) / 60, 1), "waited": round(waited / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note,
-             **(waits.entry() if waits is not None else {"held": 0.0})}
+             **(waits.entry() if waits is not None else {"held": 0.0}), **own, **tier.failure_fields(outcomes), **(more or {})}
     if REACH:
         entry["reach"] = dict(REACH)
     path = repo / RUNS_LOG
@@ -613,29 +661,32 @@ def counts_failed(repo: Path, level: str, notes: list[str], waited: float = 0.0)
 
 
 def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str], waited: float = 0.0,
-           extra: dict | None = None, waits: Waits | None = None) -> int:
+           extra: dict | None = None, waits: Waits | None = None, more: dict | None = None) -> int:
     """Print the level's result and write its record when it passed on an unchanged tree; log the run either way, with
     the seconds it spent on the idle-input wait and the holds of its tests (``waits``, item M-R17). ``extra`` goes into
-    the record's entry (the full level's counts)."""
+    the record's entry (the full level's counts), ``more`` into the log's (item M-R24), beside the tree, HEAD and whether
+    the gate ran from a base copy."""
     count, seconds = counted(outcomes)
+    head = git(repo, "rev-parse", "HEAD")
+    more = {"tree": tree, "head": head, **({"judged": True} if judge_tools() is not None else {}), **(more or {})}
     for note in notes:
         print(note)
     after = tree_id(repo)
     if ok and after != tree:
         print(f"{level}: {count} passed in {seconds} s, but the working tree changed during the run (tree {tree[:12]} before, {after[:12]} after): no record written.")
-        log_run(repo, level, False, count, seconds, "the working tree changed during the run", waited, waits)
+        log_run(repo, level, False, count, seconds, "the working tree changed during the run", waited, waits, outcomes, more)
         return 1
     if not ok:
         failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
         print(f"{level}: FAILED ({failed}): no record written.")
-        log_run(repo, level, False, count, seconds, failed, waited, waits)
+        log_run(repo, level, False, count, seconds, failed, waited, waits, outcomes, more)
         return 1
-    entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(),
+    entry = {"level": level, "head": head, "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(),
              "date": datetime.now().isoformat(timespec="seconds"), **(extra or {})}
     if judge_tools() is not None:  # item M-R20: what this run's judged processes loaded from the base copy
         entry["judged"] = {"tools": str(judge_tools()), "loaded": dict(sorted(JUDGED_LOADED.items()))}
     path = write_record(repo, tree, level, entry)
-    log_run(repo, level, True, count, seconds, waited=waited, waits=waits)
+    log_run(repo, level, True, count, seconds, waited=waited, waits=waits, outcomes=outcomes, more=more)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
     return 0
 
@@ -647,9 +698,11 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
     base = base or base_of(repo)
     changed = changed_files(repo, base)
     REACH.clear()  # this run's notes alone, never an earlier level's of the same process
+    with tier_errors():
+        readers = tier_module().reached_readers(repo, changed)  # item M-R24 (S298): the tests that read the test tree
     if is_docs_only(changed):
         with run_lock(repo, "quick"):
-            return docs_quick(repo, base, changed, runner)
+            return docs_quick(repo, base, changed, runner, readers)
     cut_notes: list[str] = []
     if select is None:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -675,8 +728,20 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         )
         code = full(repo, runner=runner, wait=wait, desktop=desktop, reach=dict(REACH))
         return code or stand_for_quick(repo, base, changed, runner, wait, desktop)
+    if readers:
+        reached = sorted(set(reached) | set(readers))
+        cut_notes = [*cut_notes, f"quick: a change under tests/ or of a table the tests read: the {len(readers)} test file(s) of {tier_module().TREE_READERS.as_posix()} run"]
     with run_lock(repo, "quick"):
         return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait, desktop=desktop)
+
+
+@contextmanager
+def tier_errors():
+    """A list or a record the tier cannot read fails the level in its words (``GateError``)."""
+    try:
+        yield
+    except tier_module().TierError as exc:
+        raise GateError(str(exc)) from None
 
 
 # Item M-R21 (a), S266 (9): the checks only quick runs, which a full level run in quick's place runs after it, each named
@@ -694,12 +759,14 @@ def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, w
     checks = {QUICK_CHECKS[0]: "passed (before the full level)"}
     checks[QUICK_CHECKS[1]] = "passed" if kb_check(repo) else "FAILED"
     checks[QUICK_CHECKS[2]] = "passed" if kb_refs(repo, base) else "FAILED"
+    rerun: list[Outcome] = []
     ui_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file() and is_ui_target(p)]
     if ui_tests:
         with desktop("gate.py quick"), run_lock(repo, "quick"):
             wait(repo)  # decision 215: a run that shows windows starts only once the PC is left alone
             env, _log = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
             outcome = runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-p", IDLE_PLUGIN, REPORT], env)
+        rerun.append(outcome)
         result = f"{len(ui_tests)} changed UI test file(s) at JJCAD_TEST_SCREEN={SMALL_SCREEN}: {outcome.summary}"
         checks[QUICK_CHECKS[3]] = ("passed: " if outcome.ok else "FAILED: ") + result
     else:
@@ -709,7 +776,7 @@ def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, w
         failed = ["the working tree changed during the checks"]
     if failed:
         print(f"quick: FAILED ({'; '.join(failed)}): the full level's record stands for no quick.")
-        log_run(repo, "quick", False, 0, 0.0, f"after the full level: {'; '.join(failed)}")
+        log_run(repo, "quick", False, 0, 0.0, f"after the full level: {'; '.join(failed)}", outcomes=rerun)
         return 1
     record = read_record(repo, tree)
     entry = (record.get("levels") or {}).get("full")
@@ -730,11 +797,16 @@ def reach_entry(notes: list[str], whole: bool = False) -> dict:
     return {"notes": list(notes), "cut": cut, **({"whole_suite": True} if whole else {})}
 
 
-def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
+def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner, readers: list[str] | None = None) -> int:
+    """A docs-only change: the KB's checks and its test; and where it changes a table the tests that read the test tree
+    read, or a Markdown file under ``tests/``, those tests (``readers``, item M-R24)."""
     tree = tree_id(repo)
     notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}, docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py"]
+    targets = ["tests/unit/test_kb_gen.py", *(r for r in readers or [] if r != "tests/unit/test_kb_gen.py")]
+    if readers:
+        notes.append(f"quick: a table the tests read changed: the {len(readers)} test file(s) of {tier_module().TREE_READERS.as_posix()} run")
     ok = kb_check(repo) and kb_refs(repo, base)
-    outcome = runner(repo, ["tests/unit/test_kb_gen.py", "-q", "-p", "no:cacheprovider"], None)
+    outcome = runner(repo, [*targets, "-q", "-p", "no:cacheprovider", *([REPORT] if readers else [])], None)
     return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes)
 
 
@@ -756,9 +828,12 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         return counts_failed(repo, "quick", notes)
     changed_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file()]
     smoke = smoke_tests(repo)
-    files = sorted(set(reached) | set(changed_tests))
+    with tier_errors():
+        cut = tier_module().tier(repo, reached, changed_tests)  # item M-R24: the other reached UI tests wait for the item's full gate
+    files = sorted(set(cut.run) | set(changed_tests))
     targets = files + [node for node in smoke if node.split("::")[0] not in files]
-    notes.append(f"quick: {len(reached)} reachable test file(s), {len(changed_tests)} changed, {len(smoke)} smoke test(s)")
+    notes += [f"quick: {len(reached)} reachable test file(s), {len(changed_tests)} changed, {len(smoke)} smoke test(s)", cut.note]
+    tier = {"left": cut.left, "earlier": cut.earlier, "ran": [p for p in files if is_ui_target(p)], "left_minutes": left_minutes(repo, cut.left)}
     one_seed = RANDOM_ORDER not in files
     if one_seed:
         notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
@@ -794,9 +869,18 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
-    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits)
-    renew(repo, recording, tree, "quick", files, code)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
+    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier})
+    renew(repo, recording, tree, "quick", files, code, cut.left)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
     return code
+
+
+def left_minutes(repo: Path, left: list[str]) -> float | None:
+    """The minutes the UI test files a tier left took when the reach record last ran them, or None without a record."""
+    try:
+        seconds = json.loads((repo / REACH_RECORD).read_text(encoding="utf-8"))["seconds"]
+        return round(sum(float(seconds.get(path, 0.0)) for path in left) / 60, 1)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 def reach_recording(repo: Path, level: str, env: dict) -> tuple[Path, list[str]]:
@@ -808,10 +892,11 @@ def reach_recording(repo: Path, level: str, env: dict) -> tuple[Path, list[str]]
     return path, ["-p", "tools.gate_reach"]
 
 
-def renew(repo: Path, recording: Path, tree: str, level: str, whole: list[str] | None, code: int) -> None:
+def renew(repo: Path, recording: Path, tree: str, level: str, whole: list[str] | None, code: int, left: list[str] | None = None) -> None:
     """Item M-R23 (Mr. Hamilton's H4): a passed level's recording kept as a renewal of the reach record for the tree it
-    tested, with the files it ran whole (None: every file), and adopted once a commit holds that tree, now or at a later
-    quick (``tools/gate_reach.py``'s ``keep`` and ``adopt``); a failed level's recording removed."""
+    tested, with the files it ran whole (None: every file) and those the tier left unrun though the change reached them
+    (``left``, item M-R24), and adopted once a commit holds that tree, now or at a later quick
+    (``tools/gate_reach.py``'s ``keep`` and ``adopt``); a failed level's recording removed."""
     if code != 0:
         recording.unlink(missing_ok=True)
         shutil.rmtree(recording.parent / f"{recording.stem}.workers", ignore_errors=True)
@@ -820,7 +905,7 @@ def renew(repo: Path, recording: Path, tree: str, level: str, whole: list[str] |
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import gate_reach
 
-        notes = gate_reach.keep(recording, tree, level, whole) + gate_reach.adopt(repo)
+        notes = gate_reach.keep(recording, tree, level, whole, left) + gate_reach.adopt(repo)
     except Exception as exc:  # noqa: BLE001 - the level passed; its recording is only not kept, which the line says
         notes = [f"{level}: the recording of what each test file ran was not kept ({type(exc).__name__}: {exc}): the reach record stands as it was"]
     for note in notes:
@@ -888,7 +973,16 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits)
+        more: dict = {}
+        if outcome.failed:  # item M-R24's detector (H10): a failed UI test whose file the item's quick gates left to this gate
+            tier = tier_module()
+            with tier_errors():
+                item = tier.item_in_progress(repo)
+                late = tier.late(repo, item, outcome.failed)
+            notes += tier.late_lines(level, item, late)
+            more = {"late": late} if late else {}
+        code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits,
+                      more=more)
         if recording is not None:
             renew(repo, recording, tree, level, None, code)  # the full level runs every file whole
         return code
@@ -905,6 +999,20 @@ def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, po
 def screen(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
     REACH.clear()
     return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, wait, pointer, desktop)
+
+
+def setup(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock,
+          git_runner: Callable | None = None, gh_runner: Callable | None = None) -> int:
+    """A session's setup gate (item M-R24, decision 549 (a)): while a commit's gate is the bounded tier, the full level
+    unless HEAD is a session's hand-off commit with a full record and a green run, where the quick one is enough."""
+    why = tier_module().setup_needs_full(repo, tree_id(repo), git_runner, gh_runner)
+    if why:
+        print(f"setup: the full gate runs (item M-R24): {why}", flush=True)
+        ASKED[0] = "full"
+        return full(repo, runner=runner, wait=wait, pointer=pointer, desktop=desktop)
+    print("setup: the quick gate is enough (item M-R24): HEAD is a session's hand-off with a full record and a green run", flush=True)
+    ASKED[0] = "quick"
+    return quick(repo, runner=runner, wait=wait, desktop=desktop)
 
 
 def status(repo: Path) -> int:
@@ -932,6 +1040,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--base", help="the revision the change starts from (default: the branch's last pushed commit)")
     sub.add_parser("full", help="the whole suite, once 5 minutes pass with no mouse or keyboard input (decision 215)")
     sub.add_parser("screen", help="tests/ui at 1024x728, once 5 minutes pass with no mouse or keyboard input")
+    sub.add_parser("setup", help="a session's setup gate: full, unless HEAD is a hand-off commit with a full record and a green run")
     sub.add_parser("status")
     args = parser.parse_args(argv)
     RUN_START[0], ASKED[0] = time.time(), args.level
@@ -943,6 +1052,8 @@ def main(argv: list[str] | None = None) -> int:
             return full(REPO)
         if args.level == "screen":
             return screen(REPO)
+        if args.level == "setup":
+            return setup(REPO)
         return status(REPO)
     except GateError as exc:
         print(f"gate.py {args.level}: {exc}: no record written.")

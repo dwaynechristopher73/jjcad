@@ -210,7 +210,7 @@ Each would check less if it ran faster: the tests of a timer (the caret's blink,
 | One window shared by the UI tests of a file | the UI tests' set-up and teardown are 163 s of a full gate (127 + 36) and of each code change's quick gate | it changes what the tests share (a test's window state would carry into the next); not taken: decision 328 (a test could pass or fail on what the test before it left in the window: isolation given up) |
 | One full gate for a group of items | 18.7 minutes a gate; 16 full gates on 2026-11-16 | a change to which gate runs when (decision 326's options); not taken: decision 328 (a break is found later and no longer names its item (decision 186 stands)) |
 | Gates only while Dwayne is away from the PC | the idle-input wait took 18.2 of 2026-11-16's full-gate minutes | a change to which gate runs when; not taken: decision 328 (no quality lost, but it ties the build to his absence for little gain; the idle-input check already keeps him safe) |
-| A code change's quick gate reaching only the UI tests whose code the change touches | about 12.5 of a quick gate's 13.5 to 15.9 minutes are the UI tier | a change to which gate runs when; not taken: decision 328 (decision 261 put the UI tests there because faults escaped without them) |
+| A code change's quick gate reaching only the UI tests whose code the change touches | about 12.5 of a quick gate's 13.5 to 15.9 minutes are the UI tier | a change to which gate runs when; not taken: decision 328 (decision 261 put the UI tests there because faults escaped without them); taken since in part by decision 549 (a) as item M-R24's bounded tier, the reached UI tests in the item's full gate |
 
 ## The minutes after
 

@@ -63,6 +63,9 @@ the record's measure of who did, out of the record's sight. With no record, or a
 Nothing here is the last word: the whole suite still runs at every item's end (``gate.py full``, whose green run renews the
 record) and the headless suite on every push.
 The record names the version of the recorder that made it (item M-R30, S304); a cut on a record of another version says so.
+A quick gate's tier leaves the reached UI test files to the item's full gate (item M-R24): what such a file runs may have
+changed with the code it was left for, so the record names it (``left``) and the cut keeps it whatever its entries say,
+where the import map reaches it, until a level runs it whole.
 """
 
 from __future__ import annotations
@@ -1177,14 +1180,15 @@ def pending_path(repo: Path, level: str) -> Path:
     return repo / PENDING / f"{level}-{time.strftime('%Y%m%d-%H%M%S')}-{time.perf_counter_ns()}.json"
 
 
-def keep(path: Path, tree: str, level: str, whole: list[str] | None) -> list[str]:
-    """A passed level's recording kept as a renewal of the record: the tree it tested, and the test files it ran whole at
-    the full seed count (None: every file, as the full level runs them). Nothing when the run wrote no recording."""
+def keep(path: Path, tree: str, level: str, whole: list[str] | None, left: list[str] | None = None) -> list[str]:
+    """A passed level's recording kept as a renewal of the record: the tree it tested, the test files it ran whole at the
+    full seed count (None: every file, as the full level runs them) and those the change reached that it left to the
+    item's full gate (item M-R24). Nothing when the run wrote no recording."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    data.update({"tree": tree, "level": level, "whole": sorted(whole) if whole is not None else None, "made": time.time()})
+    data.update({"tree": tree, "level": level, "whole": sorted(whole) if whole is not None else None, "left": sorted(left or ()), "made": time.time()})
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(data), encoding="utf-8")
     os.replace(temp, path)
@@ -1223,6 +1227,7 @@ def merged(record: dict, renewal: dict, head: str) -> dict:
         "seconds": seconds,
         "files": sorted(set(record.get("files", ())) | ran),
         "spawned": sorted(spawned),
+        "left": sorted((set(record.get("left", ())) - whole) | set(renewal.get("left", ()))),  # item M-R24: reached, and not run since
         "functions": functions,
         "renewed": [*record.get("renewed", ())[-19:], {"level": renewal.get("level"), "tree": renewal.get("tree"), "head": head}],
     }
@@ -1408,6 +1413,7 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         spawned = set(record.get("spawned", ()))
         kept.update(t for t in wide_set if t not in known)  # newer than the record
         kept.update(t for t in wide_set if t in spawned or starts_a_child_process(repo / t))  # a child process is out of its sight
+        kept.update(wide_set & set(record.get("left", ())))  # item M-R24: its entries are older than the record's commit
     out = sorted(t for t in kept if (repo / t).is_file())
     if dropped is not None:  # the import map's files the cut left out, for the run's log (Mr. Hamilton's row 5: a defect let past traced)
         dropped.extend(sorted(wide_set - set(out)))

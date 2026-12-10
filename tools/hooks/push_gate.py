@@ -6,7 +6,9 @@ quotes, and looks for ``git`` (after any ``-C path`` or ``-c key=value``) follow
 push exits 0 at once. A push is blocked (exit 2, one plain sentence on stderr saying what to do) unless every check
 passes:
 
-1. a pass record from ``tools/gate.py`` for the pushed commit's tree at ``quick`` or above (``full`` for ``main``);
+1. a pass record from ``tools/gate.py`` for the pushed commit's tree at ``quick`` or above (``full`` for ``main``, and
+   for a session's hand-off commit: a commit's ``quick`` record is the bounded tier's since item M-R24, so a session
+   hands off only on a full record of its final tree, decision 549 (a));
 2. a clean working tree (``git status --porcelain`` empty);
 3. one commit per push: the pushed commit exactly one ahead of the remote branch (decision 100); for ``main``, every
    pushed commit already on ``origin``, where it was pushed and run on its chunk branch; the remote's heads and tags
@@ -61,6 +63,8 @@ _FORCE_LONG = ("--force", "--force-with-lease", "--force-if-includes", "--mirror
 _DELETE_LONG = ("--delete", "--prune")
 _VALUE_OPTIONS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed")
 _REDIRECT = re.compile(r"^[0-9*]?>>?(?:&[0-9])?")  # 2>&1, >, >>, *>, 2>file (Bash and PowerShell)
+# A closing commit's subject, as tools/session_start.py and tools/verify_report.py read it (a test holds the three equal).
+HANDOFF_SUBJECT = re.compile(r"\bsession [A-Za-z0-9]+ hand-off\b", re.IGNORECASE)
 
 
 class GhUnavailable(Exception):
@@ -727,6 +731,8 @@ def _check_push(push: Push, repo, warn) -> str | None:
         return None
     if not levels & ACCEPTED:
         raise Blocked(f"{sha[:7]} has no gate record for its tree: run `python tools/gate.py quick` (or full) on exactly that tree, then push.")
+    if "full" not in levels and HANDOFF_SUBJECT.search(repo.message(sha).partition("\n")[0]):
+        raise Blocked(f"{sha[:7]} is a session's hand-off and has no full gate record: run `python tools/gate.py full` on that tree, then push (item M-R24, decision 549 (a)).")
     ahead = repo.ahead(sha, branch)
     count = repo.unpushed(sha) if ahead is None else ahead
     if count > 1:

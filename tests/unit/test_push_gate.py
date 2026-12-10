@@ -176,6 +176,19 @@ def test_a_push_to_main_needs_the_full_gate_and_a_green_run_on_its_commit(repo):
     assert push_gate.decide(command, repo) is None
 
 
+def test_a_session_s_hand_off_commit_needs_the_full_gate_on_its_tree(repo):
+    """Item M-R24 (decision 549 (a)): a commit's quick record is the bounded tier's, so a session hands off only on a full
+    record of its final tree: a quick one is refused for a closing commit's subject, and stays enough for any other."""
+    subject = "P2.5: session PP64 hand-off: item pass M-R24 (the tier)"
+    repo.pushed_message = f"{subject}\n\nthe body"
+    assert "hand-off and has no full gate record" in push_gate.decide(PUSH, gated(repo, "quick"))
+    assert push_gate.decide(PUSH, gated(repo, "full")) is None
+    repo.pushed_message = "P2.5: M-R24: the tier\n\nsession PP63 hand-off is named in the body alone"
+    assert push_gate.decide(PUSH, gated(repo, "quick")) is None
+    verify = (REPO / "tools" / "verify_report.py").read_text(encoding="utf-8")
+    assert f'HANDOFF_SUBJECT = re.compile(r"{push_gate.HANDOFF_SUBJECT.pattern}", re.IGNORECASE)' in verify, "the push gate and the report check read a hand-off subject alike"
+
+
 def test_a_push_chained_after_a_commit_or_behind_git_dash_c_is_found(repo):
     for command in (f"git commit -F msg.txt && {PUSH}", f"git add -A; git commit -q -F msg.txt; {PUSH} 2>&1 | Out-String", f"git -C C:/Users/dwayn/Documents/jjcad -c color.ui=never push origin {SHA}:refs/heads/x"):
         message = push_gate.decide(command, repo)
