@@ -146,7 +146,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tests/ui/_pick_at_scale.py` | 110 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_recovery_app.py` | 41 | Helper run by ``test_recovery.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with its data folder in ``JJCAD_DATA_DIR``, an edit made by typed keys, the recovery timer left to write its copy (its minute shortened), and then nothing more: the test kills the process. It prints one line once the copy is there. |
 | `tests/ui/_relaunch_app.py` | 112 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 268 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 271 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check

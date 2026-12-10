@@ -71,9 +71,12 @@ jobs:
       # slowest phases in the log, as each ui shard and the local gate do (item M-R8; tools/gate_durations.py --log).
       # The limit is 30 minutes since run 1072 (M28): set at 15 when the suite took under 10, it cut that run off at 96
       # per cent (3324 of 3455 passed, 893.93 s) with no test failed; the green runs before it took 706 to 883 s.
+      # 45 minutes since run 1304 (M56): the 30 cut that docs-only run off at 94 per cent (4309 of 4544 passed,
+      # 1793.48 s), no test failed or hung, on a runner 1.13 times slower than run 1302's; the green runs since
+      # 1284 take 954 to 1735 s by the runner they get.
       - name: Run the headless tests
         shell: pwsh
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
