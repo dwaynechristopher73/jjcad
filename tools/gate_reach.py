@@ -80,7 +80,7 @@ lazy import), it runs first here too, and its entry holds at least what one proc
                                                                             file by file; exit 1 when anything is missing
 
 The first is ``gate.py full --serial``'s, the same two runs with no worker. A test file whose tests themselves differ with
-what their process ran before (``VARIES``) is named apart.
+what their process ran before (``VARIES``), and a UI test file, which no worker runs, are named apart.
 """
 
 from __future__ import annotations
@@ -408,6 +408,9 @@ _RECORDER: list[Recorder] = []
 VARIES = {
     "tests/unit/sketch/test_sketch_properties.py": "Hypothesis draws its examples from the constants of every module of the project its process has loaded",
 }
+# A UI test file runs one at a time in both recordings, never across workers; what it lacks is what another UI test left running
+# (a timer, an event filter) firing in one run and not the other (item-check round 1, Mr. Hamilton's FLAG 4)
+UI_FILE = "a UI test file, run one at a time in both runs: what one lacks is another UI test's leftover firing in one run alone"
 
 
 # Item M-R25: a run across pytest-xdist's workers
@@ -611,9 +614,10 @@ def holds(serial: Path, across: Path) -> tuple[list[str], int]:
     if one is None or many is None:
         return [f"no recording can be read at {serial if one is None else across}"], 1
     missing = not_held(one, many)
-    short = {file: keys for file, keys in missing.items() if file not in VARIES}
+    apart = {**{file: why for file, why in VARIES.items() if file in missing}, **{file: UI_FILE for file in missing if file.startswith("tests/ui/")}}
+    short = {file: keys for file, keys in missing.items() if file not in apart}
     lines = [f"{file}: {len(keys)} function(s) missing: {', '.join(keys[:5])}{' ...' if len(keys) > 5 else ''}" for file, keys in short.items()]
-    lines += [f"{file}: {len(missing[file])} function(s) missing, not counted: {why}" for file, why in VARIES.items() if file in missing]
+    lines += [f"{file}: {len(missing[file])} function(s) missing, not counted: {why}" for file, why in sorted(apart.items())]
     more = sum(len(files) for files in many["functions"].values()) - sum(len(files) for files in one["functions"].values())
     lines.append(
         f"{len(one['files'])} test file(s), {len(one['functions'])} function(s) in one process; {len(many['files'])} and {len(many['functions'])} across workers; "

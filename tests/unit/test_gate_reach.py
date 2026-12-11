@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -568,6 +569,20 @@ def test_a_worker_that_left_no_part_leaves_the_older_record_and_says_so(project,
     assert record.read_text(encoding="utf-8") == "the older record" and not gate_reach.parts_folder(record).exists()
 
 
+def test_a_worker_s_part_without_a_file_it_ran_leaves_nothing_recorded(tmp_path):
+    """Item-check round 1, the reviewer's major: a part that reads complete but lacks a file its worker ran (a part written
+    before the file's tests, a worker that wrote another's) would credit that file with nothing; nothing is recorded."""
+    out = tmp_path / "full-workers-1.json"
+    gatherer = gate_reach.Gatherer(out)
+    for worker, file in (("gw0", "tests/a.py"), ("gw0", "tests/b.py"), ("gw1", "tests/c.py")):
+        gatherer.reported(SimpleNamespace(node=SimpleNamespace(gateway=SimpleNamespace(id=worker)), nodeid=f"{file}::test_x"))
+    part = {"head": "", "date": "d", "recorder": 2, "seconds": {}, "spawned": [], "functions": {"j.py::f": ["tests/a.py"]}}
+    gate_reach.write_recording(gate_reach.parts_folder(out) / "gw0.json", {**part, "files": ["tests/a.py"]})
+    gate_reach.write_recording(gate_reach.parts_folder(out) / "gw1.json", {**part, "files": ["tests/c.py"]})
+    assert gatherer.finish("h") == "reach: nothing recorded: worker gw0 left a part without tests/b.py (item M-R25)"
+    assert not out.exists() and not gate_reach.parts_folder(out).exists()
+
+
 def test_holds_names_what_a_recording_across_workers_lacks(project, capsys):
     """The item's proof and its detector, as a command: each test file that the second recording falls short on."""
     one = {"head": "a", "date": "d", "recorder": 2, "files": ["t/a.py", "t/b.py"], "seconds": {}, "spawned": [],
@@ -579,12 +594,14 @@ def test_holds_names_what_a_recording_across_workers_lacks(project, capsys):
     assert "t/b.py: 1 function(s) missing: j.py::f" in capsys.readouterr().out
     assert gate_reach.main(["holds", str(project / "two.json"), str(project / "one.json")]) == 0
     assert "0 test file(s) short" in capsys.readouterr().out
-    # a test file that runs other examples in another process is named with its reason and not counted
+    # a test file that runs other examples in another process, and a UI test file, which runs one at a time in both, are
+    # named with the reason and not counted (item-check round 1, Mr. Hamilton's FLAG 4: a UI file's leftover timer)
     varied = next(iter(gate_reach.VARIES))
-    assert (REPO / varied).is_file()
-    (project / "one.json").write_text(json.dumps({**one, "files": [varied], "functions": {"j.py::f": [varied]}}), encoding="utf-8")
+    ui = "tests/ui/test_w.py"
+    (project / "one.json").write_text(json.dumps({**one, "files": [varied, ui], "functions": {"j.py::f": [varied, ui]}}), encoding="utf-8")
     assert gate_reach.main(["holds", str(project / "one.json"), str(project / "two.json")]) == 0
-    assert f"{varied}: 1 function(s) missing, not counted: Hypothesis draws" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"{varied}: 1 function(s) missing, not counted: Hypothesis draws" in out and f"{ui}: 1 function(s) missing, not counted: a UI test file" in out, out
 
 
 def test_a_level_s_two_recordings_are_one_and_one_missing_leaves_none(project):

@@ -24,7 +24,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/gate_durations.py` | 136 | Where the gate's time goes: every test's set-up, call and teardown seconds (item M-R8, decision 326). |
 | `tools/gate_judged.py` | 224 | The gate's own modules judged at the base (item M-R20, decision 554 (a); item M-R15's "a change never judges itself"). |
 | `tools/gate_map.py` | 217 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
-| `tools/gate_reach.py` | 1723 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4). |
+| `tools/gate_reach.py` | 1727 | What each test file really runs, and which of them a change can touch (chunk 6b item N2, decisions 113 and 172; item M-R23, decisions 549 and 559 (c), Mr. Hamilton's H4). |
 | `tools/gate_tier.py` | 463 | The bounded tier of a commit's quick gate, and what watches it (item M-R24; decision 549 (a), Mr. Hamilton's H1 and H10). |
 | `tools/golden.py` | 449 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
 | `tools/handson/__init__.py` | 12 | Automated hands-on checks: the driver and one module of steps per chunk. |
