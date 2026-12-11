@@ -2267,3 +2267,21 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-11 03:51 gate quick: passed, 13 passed in 15.44 s, 0.4 min (run 20261211-035146501834-24780)
 - 2026-12-11 03:53 gate quick: passed, 13 passed in 14.66 s, 0.4 min (run 20261211-035349990230-27224)
 - 2026-12-11 03:54 start M-R25: started in session PP66
+- 2026-12-11 05:28 gate full for quick: passed, 5494 passed in 2550.87 s, 43.0 min (run 20261211-052806171165-22320)
+- 2026-12-11 05:55 gate full: passed, 5494 passed in 1622.38 s, 27.4 min (run 20261211-055542400021-23176)
+- 2026-12-11 06:42 gate full for quick: passed, 5494 passed in 2542.0 s, 42.9 min (run 20261211-064251890213-27060)
+- 2026-12-11 07:10 gate full: failed, 5490 passed in 1598.98 s, 4 failed, 1177 passed, 4313 deselected in 1269.93s (0:21:09), 27.0 min (run 20261211-071004286825-16660)
+- 2026-12-11 07:37 gate full: failed, 5490 passed in 1603.0 s, 4 failed, 1177 passed, 4313 deselected in 1276.52s (0:21:16), 27.1 min (run 20261211-073729790236-10036)
+- 2026-12-11 08:33 gate full: passed, 5494 passed in 1551.6 s, 26.2 min (run 20261211-083305420528-7544)
+- 2026-12-11 09:22 gate full for quick: failed, 5490 passed in 2550.84 s, 4 failed, 1177 passed, 4313 deselected in 1267.23s (0:21:07), 43.0 min (run 20261211-092249654103-5244)
+- 2026-12-11 09:49 gate full: failed, 5490 passed in 1602.79 s, 4 failed, 1177 passed, 4313 deselected in 1271.10s (0:21:11), 27.1 min (run 20261211-094953597380-2284)
+- 2026-12-11 11:08 gate full for quick: passed, 5494 passed in 2447.51 s, 41.3 min (run 20261211-110803597186-4576)
+- 2026-12-11 11:39 gate full: passed, 5494 passed in 1566.89 s, 26.4 min (run 20261211-113957050927-24764)
+- 2026-12-11 12:21 gate full: failed, 5491 passed in 2476.74 s, 2 failed, 4311 passed, 300 deselected in 1202.88s (0:20:02); 1 failed, 1180 passed, 4313 deselected in 1273.86s (0:21:13), 41.6 min (run 20261211-122156682290-2676)
+- 2026-12-11 12:53 gate full: failed, 5491 passed in 1563.91 s, 2 failed, 4311 passed in 288.00s (0:04:48); 1 failed, 1180 passed, 4313 deselected in 1275.91s (0:21:15), 26.5 min (run 20261211-125332962022-32480)
+- 2026-12-11 13:52 gate full: passed, 5494 passed in 2485.26 s, 41.7 min (run 20261211-135202997083-14300)
+- 2026-12-11 14:15 gate quick: passed, 1285 passed in 176.3 s, 3.5 min (run 20261211-141501282699-16448)
+- 2026-12-11 14:57 gate full: passed, 5495 passed in 2500.08 s, 42.0 min (run 20261211-145726524540-17340)
+- 2026-12-11 14:57 pass M-R25: 4b27bc5, 1a9253f; full 5495 passed in 2500.08 s at 1a9253f; reviewer: item-check round 1 (wf_000bc22d-6ea): the reviewer FLAG, 1 major (row 1, a worker's part short of a file untested), fixed in 1a9253f; Mr. Hamilton FLAG, 4 FLAGs: row 4 fixed in 1a9253f, rows 2, 3 and 5 answered in S334; no FAIL, no blocker; the three verifiers each stands
+- 2026-12-11 14:57 usage M-R25: session PP66 (2026-12-11 08:54Z to 19:57Z, the last request read) 359 requests (163 the session's, 196 its subagents'), tokens in 124174634 (93237481 the session's, 30937153 its subagents'), cached re-reads 122166861, new input 2007773, output 467333; weekly allowance weekly, all models 1 percent at the item's start and 25 at its pass; Fable 0 and 45
+- 2026-12-11 14:57 method M58 (session PP66, 4b27bc5): Item M-R25 (decisions 549 (b), 555 (b), 559 (c), 560 (f)). Before: every local gate ran its tests in one pytest process, the headless tier (4313 tests, about 12

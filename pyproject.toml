@@ -36,7 +36,7 @@ dev = [
     "pytest-split==0.11.0",
     # The headless tests across workers in the local gates (Phase 2.5 item M-R25, decision 549 (b)): pytest-xdist
     # (MIT) and execnet (MIT), the one package it needs beside pytest; test-only tools, never imported by JJ CAD.
-    # The hosted runs stay serial (no -n). Rollback: remove both pins; tools/gate.py then runs every test in one process.
+    # The hosted runs stay serial (no -n). Rollback: remove both pins; tools/gate.py then makes its two runs with no worker.
     "pytest-xdist==3.8.0",
     "execnet==2.1.2",
     # The static checks (chunk 6 item B9, tools/static_checks.py), each pinned exactly (decision 109);
