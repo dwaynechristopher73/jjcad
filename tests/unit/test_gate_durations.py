@@ -57,6 +57,19 @@ def test_with_no_path_given_the_plugin_writes_nothing(tmp_path, monkeypatch):
     assert list(tmp_path.rglob("*")) == []
 
 
+def test_a_worker_of_a_run_across_workers_leaves_the_file_to_the_main_process(tmp_path, monkeypatch):
+    """Item M-R25: the main process hears every worker's reports; a worker writing its own share to the same file would
+    leave the last one's."""
+    plugin = load()
+    path = tmp_path / "full-workers-1.json"
+    monkeypatch.setenv(plugin.ENV_VAR, str(path))
+    plugin.pytest_runtest_logreport(SimpleNamespace(nodeid="t.py::t", when="call", duration=1.0))
+    plugin.pytest_sessionfinish(SimpleNamespace(config=SimpleNamespace(workerinput={"workerid": "gw0"})), 0)
+    assert not path.exists()
+    plugin.pytest_sessionfinish(SimpleNamespace(config=SimpleNamespace()), 0)
+    assert json.loads(path.read_text(encoding="utf-8"))["count"] == 1
+
+
 def test_the_report_lists_the_slowest_tests_by_their_three_phases_and_the_files_by_their_sum():
     plugin = load()
     record = {"tests": {}}

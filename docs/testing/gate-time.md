@@ -206,7 +206,7 @@ Each would check less if it ran faster: the tests of a timer (the caret's blink,
 
 | Proposal | Figure | Why it is not built |
 |---|---|---|
-| Run the headless tests in parallel (pytest-xdist, four workers) | the headless tiers are 348 of the full gate's 1108 test-seconds and 563.61 s of hosted run 900's headless job; about 4 minutes off each full gate, more on the runner | a new dependency (decision 326); KB B31 dropped xdist once for the solver figures' timing tests; not taken: decision 328 (a new dependency and a second way for a test to fail (order and shared files) for 4 of about 18 minutes) |
+| Run the headless tests in parallel (pytest-xdist, four workers) | the headless tiers are 348 of the full gate's 1108 test-seconds and 563.61 s of hosted run 900's headless job; about 4 minutes off each full gate, more on the runner | a new dependency (decision 326); KB B31 dropped xdist once for the solver figures' timing tests; not taken: decision 328 (a new dependency and a second way for a test to fail (order and shared files) for 4 of about 18 minutes); taken since by decision 549 (b) as item M-R25, once the headless tests were over half of a full gate: eight workers, the tests marked `timing` one at a time after them ("The headless tests across workers" below) |
 | One window shared by the UI tests of a file | the UI tests' set-up and teardown are 163 s of a full gate (127 + 36) and of each code change's quick gate | it changes what the tests share (a test's window state would carry into the next); not taken: decision 328 (a test could pass or fail on what the test before it left in the window: isolation given up) |
 | One full gate for a group of items | 18.7 minutes a gate; 16 full gates on 2026-11-16 | a change to which gate runs when (decision 326's options); not taken: decision 328 (a break is found later and no longer names its item (decision 186 stands)) |
 | Gates only while Dwayne is away from the PC | the idle-input wait took 18.2 of 2026-11-16's full-gate minutes | a change to which gate runs when; not taken: decision 328 (no quality lost, but it ties the build to his absence for little gain; the idle-input check already keeps him safe) |
@@ -222,3 +222,18 @@ Each would check less if it ran faster: the tests of a timer (the caret's blink,
 | Hosted, the UI shards (run 900 on `aca419a`; run 902 on `b548864`, the timings re-recorded) | 445.43, 672.19 and 547.4 s; the run waits for the slowest | 692.79, 644.64 and 529.49 s (250, 248 and 252 tests; the run 13 min 38 s): the tests are now dealt out evenly by run 900's times, but the three machines' speeds differed by more than the old split's imbalance, so no hosted saving is shown | `python tools/run_count.py 43995804328` and `44003684894` |
 
 No code change's quick gate ran in this item after the fixes; its figure is the UI tier's above and the next such run's line in `.gate/runs.jsonl`.
+
+## The headless tests across workers
+
+Item M-R25 (decision 549 (b), session PP66, 2026-12-11). At the base (`d0af5e2`'s full gate, `.gate/durations/full-20261210-163635-625306.json`) the headless tests took 1327.3 of the 2493.5 test-seconds, over half where 2026-11-16's record gave a third: the checkers' own tests had grown. The headless tests not marked `timing`, 4279 of them, by the number of workers on this PC (12 cores, 24 threads, 31.1 GB), each figure the largest commit of the whole run by its job object:
+
+| Workers | Time | Memory of all the run's processes | Largest process |
+|---|---|---|---|
+| 8 | 314.11 s, then 256.68 s | 10,651 MB | 1,464 MB |
+| 12 | 231.97 s | 15,416 MB, half the machine | 1,471 MB |
+
+Eight are used: twelve save under a minute and a half and leave no room under the run's memory ceiling (half the machine, 15,946 MB). How a level runs: [09-testing-and-verification.md](../kb/09-testing-and-verification.md) section 3.1. The proof the item passed on, and its detector at the two build items after it:
+
+1. `python tools/gate.py full --serial` (the same two runs with no worker) and `python tools/gate.py full` on one tree give one count. Copy the first one's recording before the second (`.gate/reach-pending/full-*.json`, or `.gate/reach.json` once a commit holds the tree); `python tools/gate_reach.py holds <serial> <across>` then names every function a test file ran in one process that no worker saw it run, and says "0 test file(s) short".
+2. With three planted faults, one of them in a file whose tests several workers share, both name the same failed tests (`failed` in `.gate/runs.jsonl`).
+3. `tools/spikes/timing_margins.py` reads each timing test's figure against its limit with the timing tests run one at a time, the faster of two runs.

@@ -24,6 +24,14 @@ The item's own tests of these modules load them from their files under names of 
 tool does), so in the same pytest run they run the item's code; a test that imported one by the package name would get
 the base's, which ``tests/unit/test_gate_judged.py`` refuses. The repository's own gate (``python tools/gate.py``) runs
 none of this.
+
+A pytest run across pytest-xdist's workers (item M-R25, S271 row 3) has judged workers too: each is a process of its own, which
+runs the tests and so their plugins and the memory ceiling, and the hook took its settings out of the environment a worker
+inherits. The gate names this module as a plugin of such a run (``HOOK_NAME``, the name the hook loads it under); as the run's
+main process starts each worker, it puts the settings back for that one process, with a marker of the worker's own
+(``worker_marker``), and takes them out again once the last has started. The gate reads every worker's marker beside the
+run's (``tools/gate.py``'s ``judged_failure``) and fails the level where one is missing, holds an error or names other
+versions than the run's own. (PYTEST_DONT_REWRITE: the hook imports this module before pytest could.)
 """
 
 from __future__ import annotations
@@ -36,6 +44,7 @@ import sys
 from pathlib import Path
 
 ENV_VAR = "JJCAD_GATE_JUDGED"
+HOOK_NAME = "jjcad_gate_judged"  # the name SITE loads this module under, and the gate's -p name for a run across workers
 BOOT_FOLDER = "judged-boot"  # in the base copy's own folder, removed with it
 MARKERS = "judged-markers"
 # The modules a judged process loads from the base copy besides every tools/gate_*.py, by the name each is imported by.
@@ -155,9 +164,41 @@ def load(name: str, path: Path, root: Path, repo: Path):
     return module
 
 
+_SETTINGS: dict = {}  # this judged process's own, kept for the workers it starts (item M-R25)
+_TO_START: list[str] = []  # the workers not started yet, in the order pytest-xdist starts them
+
+
+def worker_marker(marker: Path, worker: str) -> Path:
+    """The marker of one pytest-xdist worker (``gw0``) of the run whose marker is ``marker``."""
+    return marker.with_name(f"{marker.stem}-{worker}{marker.suffix}")
+
+
+def _settings_for_next() -> None:
+    """``ENV_VAR`` set for the next worker to start, with its own marker; taken out when none is left."""
+    if _SETTINGS and _TO_START:
+        os.environ[ENV_VAR] = json.dumps({**_SETTINGS, "marker": str(worker_marker(Path(_SETTINGS["marker"]), _TO_START[0]))})
+    else:
+        os.environ.pop(ENV_VAR, None)
+
+
+def pytest_xdist_setupnodes(config, specs) -> None:
+    """pytest-xdist is about to start its workers, one after the other, each inheriting this process's environment."""
+    _TO_START[:] = [spec.id for spec in specs]
+    _settings_for_next()
+
+
+def pytest_xdist_newgateway(gateway) -> None:
+    """A worker has started (its start-up hook took its settings); one started later, in a crashed one's place, gets none:
+    that run has failed already."""
+    if gateway.id in _TO_START:
+        _TO_START.remove(gateway.id)
+    _settings_for_next()
+
+
 def boot(settings: dict) -> dict[str, str]:
     """The hook's work in a judged process (``SITE`` calls it): every module ``modules`` names loaded from the base copy,
     the marker written. Returns what it loaded, by path, with each file's blob id."""
+    _SETTINGS.update(settings)
     root, repo, marker = Path(settings["root"]).resolve(), Path(settings["repo"]).resolve(), Path(settings["marker"])
     loaded: dict[str, str] = {}
     for name, rel in modules(root).items():

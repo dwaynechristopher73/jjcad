@@ -13,6 +13,12 @@ The figure is set here, in one place, from a measurement (decision 442 (a)): the
 reached in one gate run of the unchanged tree, times four, never above half the machine's physical memory. A pytest
 process started inside a ceiling (a test's own pytest run) adds none unless it asks for a lower one
 (``JJCAD_MEMORY_CEILING_MB``, which can only lower the figure).
+
+The run's processes together have a ceiling too (item M-R25, Mr. Hamilton's H2: "the memory ceiling bounds the run's
+total"), the job's own memory limit: with the headless tests across pytest-xdist's workers, each worker alone would have
+the whole per-process figure to itself. It is set as the first one is: twice the largest total measured, never above half
+the machine's physical memory. Each worker writes the test it is running to a file of its own, so the sentence names the
+test of the worker that asked, or every test running when the asker was none of them (a process a test started).
 """
 
 from __future__ import annotations
@@ -31,9 +37,19 @@ from pathlib import Path
 MEASURED_PEAK_MB = 2708
 FACTOR = 4
 CEILING_MB = FACTOR * MEASURED_PEAK_MB
+# The run's total (item M-R25), session PP66, 2026-12-11: the headless tests of `1fc1a60`'s tree across eight workers (4279
+# passed), run inside a job object with no limit that kept the job's accounting (PeakJobMemoryUsed, what a job's memory
+# limit counts): 10,651 MB, its largest process 1,464 MB; across twelve workers 15,416 MB. A headless run in one process
+# starts small processes alone (the mutation step's eight, 231 MB in all).
+MEASURED_TOTAL_MB = 10651
+TOTAL_FACTOR = 2
+TOTAL_MB = TOTAL_FACTOR * MEASURED_TOTAL_MB
 
 LOWER_VAR = "JJCAD_MEMORY_CEILING_MB"  # a lower figure for one run (the ceiling's own test)
+LOWER_TOTAL_VAR = "JJCAD_MEMORY_TOTAL_MB"  # a lower total for one run (its own test)
 ACTIVE_VAR = "JJCAD_MEMORY_CEILING_ACTIVE"  # the figure, in bytes, a process's run is already under
+ACTIVE_TOTAL_VAR = "JJCAD_MEMORY_TOTAL_ACTIVE"  # the total, in bytes, it is already under
+CURRENT_VAR = "JJCAD_MEMORY_CURRENT"  # the run's file naming the test running: a worker's own is beside it
 REPORT_VAR = "JJCAD_MEMORY_REPORT"  # where the watcher writes its report (the gate sets it)
 EXIT_CODE = 86  # every process of a run stopped by the ceiling ends with this code
 REPO = Path(__file__).resolve().parents[1]
@@ -85,8 +101,26 @@ def ceiling(environ=os.environ, physical: int | None = None) -> tuple[int, str]:
     return figure, how
 
 
-def start_line(figure: int, how: str, physical: int) -> str:
-    return f"memory ceiling (decision 442): {figure // _MB:,} MB of committed memory per test process ({how}); this machine has {physical / 2**30:.1f} GB"
+def total_ceiling(environ=os.environ, physical: int | None = None) -> tuple[int, str]:
+    """The ceiling of the run's processes together, in bytes, and how it was set (item M-R25)."""
+    physical = physical_bytes() if physical is None else physical
+    total = TOTAL_MB * _MB
+    how = f"{TOTAL_FACTOR} x the measured {MEASURED_TOTAL_MB:,} MB"
+    if physical and total > physical // 2:
+        total = physical // 2
+        how = "half this machine's memory"
+    lower = environ.get(LOWER_TOTAL_VAR, "").strip()
+    if lower.isdigit() and int(lower) * _MB < total:
+        total = int(lower) * _MB
+        how = f"{LOWER_TOTAL_VAR}={lower}"
+    return total, how
+
+
+def start_line(figure: int, how: str, total: int, total_how: str, physical: int) -> str:
+    return (
+        f"memory ceiling (decision 442): {figure // _MB:,} MB of committed memory per test process ({how}), {total // _MB:,} MB for the run's "
+        f"processes together ({total_how}); this machine has {physical / 2**30:.1f} GB"
+    )
 
 
 # ---------------------------------------------------------------------------- Windows: the job and the watcher
@@ -127,6 +161,7 @@ def _kernel32():
 
 
 _JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
+_JOB_OBJECT_LIMIT_JOB_MEMORY = 0x00000200
 _JOB_OBJECT_ALL_ACCESS = 0x1F001F
 _EXTENDED_LIMIT_INFORMATION = 9
 _ASSOCIATE_COMPLETION_PORT_INFORMATION = 7
@@ -137,7 +172,7 @@ _SYNCHRONIZE = 0x00100000
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
-def _extended_limits(figure: int):
+def _extended_limits(figure: int, total: int):
     import ctypes
     from ctypes import wintypes
 
@@ -168,8 +203,9 @@ def _extended_limits(figure: int):
         ]
 
     limits = EXTENDED()
-    limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_PROCESS_MEMORY | _JOB_OBJECT_LIMIT_JOB_MEMORY
     limits.ProcessMemoryLimit = figure
+    limits.JobMemoryLimit = total
     return limits
 
 
@@ -177,9 +213,9 @@ class CeilingError(RuntimeError):
     """The ceiling could not be put on this run (the run does not start without it)."""
 
 
-def install(figure: int, report: Path) -> dict:
-    """Put this process, and every process it starts from now on, under ``figure`` bytes of committed memory each, with
-    a watcher outside the job; returns what ``record_test`` and ``uninstall`` need."""
+def install(figure: int, total: int, report: Path) -> dict:
+    """Put this process, and every process it starts from now on, under ``figure`` bytes of committed memory each and
+    ``total`` together, with a watcher outside the job; returns what the hooks below need."""
     import ctypes
     import subprocess
 
@@ -188,14 +224,14 @@ def install(figure: int, report: Path) -> dict:
     job = k32.CreateJobObjectW(None, name)
     if not job:
         raise CeilingError(f"the job object could not be made (Windows error {ctypes.get_last_error()})")
-    limits = _extended_limits(figure)
+    limits = _extended_limits(figure, total)
     if not k32.SetInformationJobObject(job, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)):
         raise CeilingError(f"the job's memory limit could not be set (Windows error {ctypes.get_last_error()})")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     current = STATE_DIR / f"{os.getpid()}-current.txt"
     current.write_text("", encoding="utf-8")
     watcher = subprocess.Popen(
-        [sys.executable, str(Path(__file__).resolve()), "watch", name, str(figure), str(current), str(report), str(os.getpid())],
+        [sys.executable, str(Path(__file__).resolve()), "watch", name, str(figure), str(total), str(current), str(report), str(os.getpid())],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         text=True,
@@ -209,11 +245,11 @@ def install(figure: int, report: Path) -> dict:
     if not k32.AssignProcessToJobObject(job, k32.GetCurrentProcess()):
         watcher.kill()
         raise CeilingError(f"this process could not join the ceiling's job (Windows error {ctypes.get_last_error()})")
-    os.environ[ACTIVE_VAR] = str(figure)
+    os.environ.update({ACTIVE_VAR: str(figure), ACTIVE_TOTAL_VAR: str(total), CURRENT_VAR: str(current)})
     return {"job": job, "current": current, "report": report, "figure": figure, "watcher": watcher}
 
 
-def watch(name: str, figure: int, current: Path, report: Path, parent: int) -> int:
+def watch(name: str, figure: int, total: int, current: Path, report: Path, parent: int) -> int:
     """The watcher's loop (``python tools/memory_ceiling.py watch ...``): outside the job, it waits on the job's port; at
     a memory-limit notice it says which test was running, writes the report and ends every process in the job. It
     ends when the job has no process left or the pytest process that started it has ended."""
@@ -247,8 +283,8 @@ def watch(name: str, figure: int, current: Path, report: Path, parent: int) -> i
         if message.value == _MSG_ACTIVE_PROCESS_ZERO:
             return 0
         if message.value in (_MSG_PROCESS_MEMORY_LIMIT, _MSG_JOB_MEMORY_LIMIT):
-            pid = int(overlapped.value)
-            stop(k32, job, pid, figure, current, report)
+            whole = message.value == _MSG_JOB_MEMORY_LIMIT
+            stop(k32, job, int(overlapped.value), total if whole else figure, current, report, whole)
             return 0
 
 
@@ -266,28 +302,56 @@ def _image(k32, pid: int) -> str:
     return Path(buffer.value).name if ok else "a process"
 
 
-def sentence(test: str, pid: int, image: str, figure: int) -> str:
-    """The one plain sentence a run stopped by the ceiling ends with."""
-    where = f"while {test} was running" if test else "before any test had started"
+def sentence(tests: list[str], pid: int, image: str, figure: int, whole: bool = False) -> str:
+    """The one plain sentence a run stopped by the ceiling ends with; ``whole``, the ceiling of the run's total."""
+    named = " and ".join([", ".join(tests[:-1]), tests[-1]] if len(tests) > 1 else tests)
+    where = f"while {named} {'were' if len(tests) > 1 else 'was'} running" if tests else "before any test had started"
+    if whole:
+        return (
+            f"Memory ceiling passed: the run's processes together asked for more than the ceiling of {figure // _MB:,} MB of committed "
+            f"memory ({image}, pid {pid}, asked last) {where}; every process of this run was stopped (decision 442, item M-R25)."
+        )
     return (
         f"Memory ceiling passed: a test process ({image}, pid {pid}) asked for more than the ceiling of {figure // _MB:,} MB "
         f"of committed memory {where}; every process of this run was stopped (decision 442)."
     )
 
 
-def stop(k32, job, pid: int, figure: int, current: Path, report: Path) -> None:
-    try:
-        test = current.read_text(encoding="utf-8").strip()
-    except OSError:
-        test = ""
-    try:
-        current.unlink()  # the run's pytest_unconfigure, which would remove it, does not run
-    except OSError:
-        pass
-    text = sentence(test, pid, _image(k32, pid), figure)
+def worker_current(current: Path, pid: int | str) -> Path:
+    """A pytest-xdist worker's own file naming the test it is running, beside its run's (item M-R25)."""
+    return current.with_name(f"{current.stem}-{pid}{current.suffix}")
+
+
+def running(current: Path, pid: int) -> list[str]:
+    """The test ``pid`` was running where it is a worker of the run; else every worker's, or the run's own (one process)."""
+    named: dict[str, str] = {}
+    for path in [current, *sorted(current.parent.glob(worker_current(current, "*").name))]:
+        try:
+            named[path.name] = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+    own = named.pop(current.name, "")
+    workers = [test for test in named.values() if test]
+    mine = named.get(worker_current(current, pid).name)
+    return [mine] if mine else sorted(dict.fromkeys(workers)) or ([own] if own else [])
+
+
+def clear(current: Path) -> None:
+    """The run's files naming its tests removed, its workers' with them (one a stopped worker left)."""
+    for path in [current, *current.parent.glob(worker_current(current, "*").name)]:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def stop(k32, job, pid: int, figure: int, current: Path, report: Path, whole: bool = False) -> None:
+    tests = running(current, pid)
+    clear(current)  # the run's pytest_unconfigure, which would remove them, does not run
+    text = sentence(tests, pid, _image(k32, pid), figure, whole)
     try:
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text(json.dumps({"test": test, "pid": pid, "ceiling_mb": figure // _MB, "sentence": text}), encoding="utf-8")
+        report.write_text(json.dumps({"test": ", ".join(tests), "pid": pid, "ceiling_mb": figure // _MB, "total": whole, "sentence": text}), encoding="utf-8")
     finally:
         sys.stderr.write("\n" + text + "\n")
         sys.stderr.flush()
@@ -306,18 +370,22 @@ def read_report(path: Path) -> str:
 def pytest_configure(config) -> None:
     if _owned or sys.platform != "win32":
         return
-    figure, how = ceiling()
-    active = os.environ.get(ACTIVE_VAR, "")
-    if active.isdigit() and int(active) <= figure:
+    if hasattr(config, "workerinput") and os.environ.get(CURRENT_VAR):
+        # item M-R25: a worker runs inside its run's ceiling (its processes joined the job as they started) and names its test
+        _owned["current"] = worker_current(Path(os.environ[CURRENT_VAR]), os.getpid())
+        return
+    (figure, how), (total, total_how) = ceiling(), total_ceiling()
+    active, active_total = os.environ.get(ACTIVE_VAR, ""), os.environ.get(ACTIVE_TOTAL_VAR, "")
+    if active.isdigit() and int(active) <= figure and active_total.isdigit() and int(active_total) <= total:
         return  # a pytest run inside a test: the run's own ceiling holds it, and names the test that started it
     report = Path(os.environ.get(REPORT_VAR) or STATE_DIR / f"{os.getpid()}-report.json")
     try:
-        _owned.update(install(figure, report))
+        _owned.update(install(figure, total, report))
     except CeilingError as exc:
         import pytest
 
         raise pytest.UsageError(f"The memory ceiling (decision 442) could not be put on this run: {exc}.") from exc
-    _owned["line"] = start_line(figure, how, physical_bytes())
+    _owned["line"] = start_line(figure, how, total, total_how, physical_bytes())
 
 
 def pytest_sessionstart(session) -> None:
@@ -345,13 +413,10 @@ def pytest_runtest_logstart(nodeid, location) -> None:
 def pytest_unconfigure(config) -> None:
     current = _owned.get("current")
     if current is not None:
-        try:
-            current.unlink()
-        except OSError:
-            pass
+        clear(current)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 7 and sys.argv[1] == "watch":
-        sys.exit(watch(sys.argv[2], int(sys.argv[3]), Path(sys.argv[4]), Path(sys.argv[5]), int(sys.argv[6])))
-    print(start_line(*ceiling(), physical_bytes()))
+    if len(sys.argv) == 8 and sys.argv[1] == "watch":
+        sys.exit(watch(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), Path(sys.argv[5]), Path(sys.argv[6]), int(sys.argv[7])))
+    print(start_line(*ceiling(), *total_ceiling(), physical_bytes()))

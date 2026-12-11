@@ -3,7 +3,8 @@ the canvas: resizes, painted frames, the projection (where the origin and
 a 100 mm X point land) at every ``at()`` call, mouse event and grab, and the
 view-size staleness; and, at a failure, who held the keyboard (an open pop-up,
 the focus, the active window, Windows' foreground window: ``_keyboard_state``).
-The trace is written only for a test that fails."""
+The trace is written only for a test that fails; one that fails in a pytest-xdist worker (item M-R25) is
+written to the worker's own log beside the run's (``trace-gw0.log``), so two workers never write one file."""
 
 from __future__ import annotations
 
@@ -175,11 +176,19 @@ def _keyboard_state(item) -> str:
     return "at the failure: " + "; ".join(parts)
 
 
+def log_of(config) -> str:
+    """The log a failed test's trace goes to: the run's, or the worker's own beside it."""
+    worker = getattr(config, "workerinput", {}).get("workerid", "")
+    stem, suffix = os.path.splitext(LOG)
+    return f"{stem}-{worker}{suffix}" if worker else LOG
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
     if report.when == "call" and report.failed:
+        log = log_of(item.config)
         try:  # first, before the half-second regrab below lets anything change
             _trace.append(_keyboard_state(item))
         except Exception as exc:  # noqa: BLE001
@@ -197,9 +206,9 @@ def pytest_runtest_makereport(item, call):
                 same = before.size() == after.size()
                 diff = sum(1 for y in range(0, after.height(), 2) for x in range(0, after.width(), 2) if same and before.pixel(x, y) != after.pixel(x, y)) if same else -1
                 _note(canvas, f"a grab 500 ms after the failure: {diff} of {(after.width() // 2) * (after.height() // 2)} sampled pixels differ from the test's last grab (blue {_blue(before)} then {_blue(after)})")
-                before.save(LOG + f".{item.name}.last.png")
-                after.save(LOG + f".{item.name}.later.png")
+                before.save(log + f".{item.name}.last.png")
+                after.save(log + f".{item.name}.later.png")
             except Exception as exc:  # noqa: BLE001
                 _trace.append(f"regrab failed: {exc}")
-        with open(LOG, "a", encoding="utf-8") as fh:
+        with open(log, "a", encoding="utf-8") as fh:
             fh.write(f"===== {item.nodeid}\n" + "\n".join(_trace) + f"\n--- {str(call.excinfo.value)[:300]}\n")

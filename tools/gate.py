@@ -36,6 +36,16 @@ level whose tree changed while it ran (no edits during a local run, KB B25). Any
 level, save a golden test skipped as NEW-VIEW (no approved golden yet, ``tests/ui/golden.py``), which the level lists
 by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
 
+Full and a code change's quick run their tests in two pytest runs (item M-R25, decision 549 (b)): the headless tests that
+judge no time across pytest-xdist's workers (``workers``: eight on this PC), then, one at a time with no worker left, the
+headless tests marked ``timing`` and the UI tests (until stage C1), so no clock is judged beside other work, nor beside
+what a UI test leaves running in its process (a timer, an event filter). Both runs select by
+one expression (``ALONE``) and its opposite, and the level fails where the second did not leave out exactly the tests
+the first ran. ``--serial`` (or ``JJCAD_GATE_WORKERS=1``) makes the same two runs with no worker, one process each: the run
+the item's proof and its detector compare the workers' with (``python tools/gate_reach.py holds``), and what every level
+does where pytest-xdist is not installed. ``JJCAD_GATE_WORKERS=0`` is one run of every test in one process, as before
+the item, where what a UI test leaves running (a timer, an event filter) runs on beside the headless tests after it.
+
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8); since
 item M-R24 also the item in progress, each test that failed, the tree, and for a quick the UI test files its tier left to
@@ -65,6 +75,7 @@ did not load them fails the level.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -109,6 +120,12 @@ HOLDS_DIR = Path(".gate") / "holds"
 WAITS_TELL_S = 20 * 60
 WAITS_EVERY_S = 30.0  # how often a level reads its waits while its tests run
 WAITS_MARK = "WAITS PAST 20 MINUTES"
+# Item M-R25 (decision 549 (b)): the headless tests across pytest-xdist's workers.
+WORKERS_VAR = "JJCAD_GATE_WORKERS"  # how many; 1: the same two runs with no worker; 0: one run of every test
+MOST_WORKERS = 8  # 257 to 314 s for 4279 tests on this PC's 12 cores (24 threads); twelve took 232 s and half its memory (2026-12-11)
+THREADS_A_WORKER = 3  # a worker's tests start processes of their own (git, the tools): fewer on a machine with fewer threads
+ALONE = "ui or timing"  # the tests that run one at a time, after the rest; the others run across workers
+HEADLESS = ("tests", "--ignore=tests/ui")  # the full level's targets that can hold a headless test
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 TESTS_BEGAN = [False]  # a level's pytest run began and its line is not in the log yet (item M-R24, item-check round 1)
@@ -146,6 +163,7 @@ class Outcome(NamedTuple):
     new_view: tuple = ()
     goldens: str = ""  # the golden summary, when the run collected golden tests
     failed: tuple = ()  # each test a run that did not pass names as failed, errored or skipped (item M-R24)
+    empty: bool = False  # pytest found no test to run (its exit code 5): one of a level's two runs may (item M-R25)
 
 
 def git(repo: Path, *args: str, env: dict | None = None, data: str | None = None) -> str:
@@ -347,9 +365,9 @@ def judged_env(repo: Path, env: dict) -> tuple[dict, Path | None]:
     return gate_judged.env_for(tools.parent, repo, env, marker), marker
 
 
-def judged_failure(marker: Path | None, what: str) -> str:
-    """"" when no process was judged, or the judged one loaded the base copy's modules (kept in ``JUDGED_LOADED`` for the
-    level's record); else the sentence that fails the level."""
+def judged_failure(marker: Path | None, what: str, workers: int = 0) -> str:
+    """"" when no process was judged, or the judged one and each of its ``workers`` loaded the base copy's modules (kept in
+    ``JUDGED_LOADED`` for the level's record); else the sentence that fails the level."""
     if marker is None:
         return ""
     import gate_judged
@@ -357,6 +375,10 @@ def judged_failure(marker: Path | None, what: str) -> str:
     loaded, why = gate_judged.read_marker(marker)
     if why:
         return f"{what} did not load the base copy's gate modules: {why} (item M-R20)"
+    for worker in (f"gw{n}" for n in range(workers)):  # item M-R25: pytest-xdist's names, each a process that runs tests
+        own, why = gate_judged.read_marker(gate_judged.worker_marker(marker, worker))
+        if why or own != loaded:
+            return f"worker {worker} of {what} did not load the base copy's gate modules: {why or 'it loaded other versions than the run itself'} (item M-R25)"
     JUDGED_LOADED.update(loaded)
     return ""
 
@@ -416,10 +438,13 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     report = repo / MEMORY_DIR / f"gate-{os.getpid()}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
     env[MEMORY_REPORT_VAR] = str(report)  # this run's own, never one a run around the gate set
     env, marker = judged_env(repo, env)
+    across = int(args[args.index("-n") + 1]) if "-n" in args else 0
     if marker is not None:
-        # item M-R20: the start-up hook reaches the process this run starts and no other, so the run stays one process;
-        # pytest-xdist's workers would load the working tree's plugins unseen (an `-n` fails the level loudly instead)
-        args = ["-p", "no:xdist", *args]
+        # item M-R20: the start-up hook reaches the process this run starts; item M-R25: and, named as a plugin, each worker
+        # of a run across workers. A run the gate means for one process stays one, whatever PYTEST_ADDOPTS asks.
+        import gate_judged
+
+        args = [*(("-p", gate_judged.HOOK_NAME) if across else ("-p", "no:xdist")), *args]
     command = [sys.executable, "-m", "pytest", *args]
     print("$ python -m pytest " + " ".join(args), flush=True)
     start = time.perf_counter()
@@ -430,8 +455,8 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
         lines.append(line)
         sys.stdout.write(line)
     outcome = outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
-    stopped = memory_sentence(report) or judged_failure(marker, "the pytest run")
-    return outcome._replace(ok=False, summary=stopped) if stopped else outcome
+    stopped = memory_sentence(report) or judged_failure(marker, "the pytest run", across)
+    return outcome._replace(ok=False, summary=stopped, empty=False) if stopped else outcome
 
 
 def memory_sentence(report: Path) -> str:
@@ -460,7 +485,13 @@ def outcome_of(text: str, code: int, elapsed: float) -> Outcome:
     names = new_views(text)
     ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error")) and counts.get("skipped", 0) == len(names)
     failed = () if ok else tier_module().failures_in(text)
-    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names), golden_summary(text, names), failed)
+    empty = code == 5 and not tests_run(counts)
+    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names), golden_summary(text, names), failed, empty)
+
+
+def tests_run(counts: dict) -> int:
+    """How many tests a run's counts say it ran, whatever their result."""
+    return sum(n for what, n in counts.items() if what not in ("deselected", "warning"))
 
 
 def new_view_note(level: str, outcomes: list[Outcome]) -> list[str]:
@@ -543,8 +574,26 @@ def holds_file(repo: Path, level: str, env: dict) -> Path:
 
 def read_holds(path: Path | None, now: float) -> list[tuple[str, float]]:
     """Each per-test hold the idle-input plugin wrote, in the order they began: (the test, its seconds); a hold not yet
-    ended counts from its start to ``now`` (``time.time``'s clock, as the plugin stamps it)."""
-    if path is None or not path.is_file():
+    ended counts from its start to ``now`` (``time.time``'s clock, as the plugin stamps it). Across workers (item M-R25)
+    every worker holds its own next test at once: holds that overlap are one, as long as the time any of them waited."""
+    if path is None:
+        return []
+    shared: list[tuple[str, float, float, int]] = []  # (the first test, from, to, how many)
+    for test, start, seconds in sorted(
+        (hold for own in sorted(path.parent.glob(f"{path.stem}.gw*{path.suffix}")) for hold in holds_in(own, now)), key=lambda hold: hold[1]
+    ):
+        if shared and start <= shared[-1][2]:
+            first, begun, end, many = shared[-1]
+            shared[-1] = (first, begun, max(end, start + seconds), many + 1)
+        else:
+            shared.append((test, start, start + seconds, 1))
+    across = [(test + (f" (and {many - 1} more beside it)" if many > 1 else ""), end - start) for test, start, end, many in shared]
+    return across + [(test, seconds) for test, _start, seconds in holds_in(path, now)]
+
+
+def holds_in(path: Path, now: float) -> list[tuple[str, float, float]]:
+    """One holds file's holds: (the test, its start, its seconds)."""
+    if not path.is_file():
         return []
     try:
         text = path.read_text(encoding="utf-8")
@@ -558,7 +607,7 @@ def read_holds(path: Path | None, now: float) -> list[tuple[str, float]]:
             holds[key] = float(entry["seconds"]) if "seconds" in entry else max(holds.get(key, 0.0), now - key[1], 0.0)
         except (ValueError, KeyError, TypeError):
             continue  # a line the plugin is still writing
-    return [(test, seconds) for (test, _start), seconds in holds.items()]
+    return [(test, start, seconds) for (test, start), seconds in holds.items()]
 
 
 def waits_line(level: str, start_s: float, holds: list[tuple[str, float]], ongoing: bool) -> str:
@@ -578,6 +627,7 @@ class Waits:
         self.begun = clock()
         self.start_s: float | None = None
         self.told = False
+        self.said = 0  # the worker holds a line was printed for (item M-R25)
         self._lock = threading.Lock()
 
     def started(self, seconds: float) -> None:
@@ -600,6 +650,18 @@ class Waits:
                     self.told = True
             return self.told
 
+    def say_holds(self) -> None:
+        """Item M-R25: a hold inside pytest-xdist's workers said in the level's output as it begins, once (a worker's own
+        lines go nowhere; the run of one process prints its own)."""
+        if self.holds is None:
+            return
+        _start, holds = self.sums()
+        across = holds[: len(holds) - len(holds_in(self.holds, self.clock()))]
+        for test, _seconds in across[self.said :]:
+            sys.stdout.write(f"\n{self.level}: {test} held while .gate/dwayne-here is there (decision 215: `python tools/idle_input.py away` lets the tests go on)\n")
+            sys.stdout.flush()
+        self.said = max(self.said, len(across))
+
     @contextmanager
     def watched(self, every: float | None = None):
         """Read the waits every ``every`` seconds (``WAITS_EVERY_S`` as it reads at the call) while the block runs (its
@@ -609,6 +671,7 @@ class Waits:
 
         def watch() -> None:
             while not stop.wait(every):
+                self.say_holds()
                 self.check()
 
         thread = threading.Thread(target=watch, name="gate-waits", daemon=True)
@@ -629,6 +692,85 @@ class Waits:
         if self.told:
             fields["told"] = True
         return fields
+
+
+# ---------------------------------------------------------------------------- the headless tests across workers (item M-R25)
+def workers() -> int:
+    """How many pytest-xdist workers run a level's headless tests; 1: the run's own process does, with no worker; 0: no run
+    of their own, every test in one. ``JJCAD_GATE_WORKERS`` where it is set, 1 where pytest-xdist is not installed, else
+    a third of the machine's threads, at most ``MOST_WORKERS``."""
+    asked = os.environ.get(WORKERS_VAR, "").strip()
+    if asked and not asked.isdigit():
+        raise GateError(f"{WORKERS_VAR}={asked} is not a number of workers")
+    if asked:
+        return int(asked)
+    return 1 if importlib.util.find_spec("xdist") is None else max(1, min(MOST_WORKERS, (os.cpu_count() or 1) // THREADS_A_WORKER))
+
+
+class Runs(NamedTuple):
+    """A level's pytest runs: their outcomes, the recordings their tests left (item M-R23) and a log entry for each."""
+
+    outcomes: list[Outcome]
+    recordings: list[Path]
+    entry: list[dict]
+
+
+def run_tests(repo: Path, level: str, targets: list[str], headless: list[str], options: list[str], env: dict, runner: Runner, notes: list[str]) -> Runs:
+    """A level's tests (``targets``, pytest's own when empty), with ``options`` for every run: in one process, or (item
+    M-R25) in two runs where ``headless`` names the targets that can hold a headless test: those tests but the timing
+    ones across workers (or, asked for one, in a process of their own), then the rest one at a time. Each run keeps its tests' durations and, at the full and quick
+    levels, records what each test file ran, in files of its own."""
+    many = workers() if headless else 0
+    parts = [("", targets, [], 1)]
+    if many:
+        across_workers = ["-n", str(many), "--dist", "load"] if many > 1 else []
+        first = ("workers" if many > 1 else "headless", headless, ["-m", f"not ({ALONE})", *across_workers], many)
+        parts = [first, ("alone", ui_last(repo, targets), ["-m", ALONE], 1)]
+    outcomes, recordings = [], []
+    for part, own, select, _across in parts:
+        own_env, plugins = dict(env), []
+        if level in ("full", "quick"):
+            recording, plugins = reach_recording(repo, level, own_env, part)
+            recordings.append(recording)
+        kept = keep_durations(repo, level, own_env, notes, part)
+        outcomes.append(runner(repo, [*own, *select, *options, *plugins, *kept, REPORT], own_env))
+    recordings = [recording for recording, outcome in zip(recordings, outcomes) if not outcome.empty]
+    if many:
+        outcomes = joined_outcomes(outcomes)
+        (across, alone) = outcomes
+        notes.append(
+            f"{level}: {tests_run(across.counts)} headless test(s) {f'across {many} workers' if many > 1 else 'in one process'} in {across.seconds} s, then {tests_run(alone.counts)} one at a "
+            f"time in {alone.seconds} s: those marked timing and the UI tests (item M-R25)"
+        )
+    entry = [{"workers": by, "count": outcome.counts.get("passed", 0), "seconds": outcome.seconds} for (_part, _own, _select, by), outcome in zip(parts, outcomes)]
+    return Runs(outcomes, recordings, entry)
+
+
+def ui_last(repo: Path, targets: list[str]) -> list[str]:
+    """The targets of a level's run one at a time, or every folder and test file of ``tests`` where it names none: the UI
+    ones last, so the headless timing tests run in a process no window has been opened in."""
+    own = targets or [
+        path.relative_to(repo).as_posix()
+        for path in sorted((repo / "tests").iterdir())
+        if (any(path.rglob("test_*.py")) if path.is_dir() else path.match("test_*.py"))
+    ]
+    return [target for target in own if not is_ui_target(target)] + [target for target in own if is_ui_target(target)]
+
+
+def joined_outcomes(outcomes: list[Outcome]) -> list[Outcome]:
+    """The two runs of a level as the gate judges them: one that found no test of its own passes beside one that did, and
+    two that passed must have left no test out: the second deselects each test the first ran, and, beyond those, only
+    the goldens this machine's profile does not match."""
+    across, alone = outcomes
+    if across.empty != alone.empty:
+        across, alone = (o._replace(ok=True) if o.empty else o for o in (across, alone))
+    if across.ok and alone.ok:
+        match = re.search(r"\b(\d+) deselected\b", alone.goldens)
+        left = alone.counts.get("deselected", 0) - (int(match.group(1)) if match else 0)
+        ran = tests_run(across.counts)
+        if left != ran:
+            alone = alone._replace(ok=False, summary=f"the run one at a time left out {left} test(s) and the one across workers ran {ran}: a test was run twice or not at all (item M-R25)")
+    return [across, alone]
 
 
 def counted(outcomes: list[Outcome]) -> tuple[int, float]:
@@ -888,7 +1030,6 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     with desktop("gate.py quick") if shows_windows else nullcontext():
         env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
         plugins = ["-p", "trace_diag"]
-        recording, recorder = reach_recording(repo, "quick", env)  # item M-R23: what each test file ran, a renewal of the record
         if shows_windows:
             waits = Waits("quick", holds_file(repo, "quick", env))  # item M-R17: the start wait and the holds, told past 20 minutes
         with waits.watched() if waits is not None else nullcontext():
@@ -899,9 +1040,10 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
                 notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
             else:
                 notes.append("quick: no UI test reached: no idle-input wait")
-            kept = keep_durations(repo, "quick", env, notes)
             TESTS_BEGAN[0] = True
-            outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, *recorder, *kept, REPORT], env))
+            own = list(dict.fromkeys(targets))
+            runs = run_tests(repo, "quick", own, [t for t in own if not is_ui_target(t)], ["-q", "-p", "no:cacheprovider", *plugins], env, runner, notes)
+            outcomes += runs.outcomes
             ui_tests = [p for p in changed_tests if is_ui_target(p)]
             if ui_tests:
                 small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN, **({HOLDS_VAR: env[HOLDS_VAR]} if waits is not None else {})})
@@ -911,9 +1053,9 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
-    notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
-    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier})
-    renew(repo, recording, tree, "quick", files, code, cut.left)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
+    notes.append(trace_note("quick", log))
+    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier, "runs": runs.entry})
+    renew(repo, runs.recordings, tree, "quick", files, code, cut.left)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
     return code
 
 
@@ -926,29 +1068,39 @@ def left_minutes(repo: Path, left: list[str]) -> float | None:
         return None
 
 
-def reach_recording(repo: Path, level: str, env: dict) -> tuple[Path, list[str]]:
+def trace_note(level: str, log: Path) -> str:
+    """The trace a failed test left: the run's log, and each worker's own beside it (item M-R25)."""
+    written = [path for path in [log, *sorted(log.parent.glob(f"{log.stem}-gw*{log.suffix}"))] if path.exists()]
+    return f"{level}: " + (f"trace written: {', '.join(str(path) for path in written)}" if written else "no trace written")
+
+
+def reach_recording(repo: Path, level: str, env: dict, part: str = "") -> tuple[Path, list[str]]:
     """Item M-R23: the level's pytest run records what each test file ran (the ``tools.gate_reach`` plugin) into a file
     of its own under ``.gate/reach-pending``, never into the record itself: the file, and the plugin's arguments. The
-    gate's own process loads no reach module for it, so one that cannot load fails the judged run in its words."""
-    path = repo / REACH_PENDING / f"{level}-{datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}.json"
+    gate's own process loads no reach module for it, so one that cannot load fails the judged run in its words.
+    ``part`` keeps a level's two runs apart, as ``keep_durations``'s does."""
+    path = repo / REACH_PENDING / f"{level}{'-' + part if part else ''}-{datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}.json"
     env[REACH_VAR] = str(path)
     return path, ["-p", "tools.gate_reach"]
 
 
-def renew(repo: Path, recording: Path, tree: str, level: str, whole: list[str] | None, code: int, left: list[str] | None = None) -> None:
+def renew(repo: Path, recordings: list[Path], tree: str, level: str, whole: list[str] | None, code: int, left: list[str] | None = None) -> None:
     """Item M-R23 (Mr. Hamilton's H4): a passed level's recording kept as a renewal of the reach record for the tree it
     tested, with the files it ran whole (None: every file) and those the tier left unrun though the change reached them
     (``left``, item M-R24), and adopted once a commit holds that tree, now or at a later quick
-    (``tools/gate_reach.py``'s ``keep`` and ``adopt``); a failed level's recording removed."""
+    (``tools/gate_reach.py``'s ``keep`` and ``adopt``); a failed level's recording removed. A level of two runs left two
+    recordings, joined first (``join``, item M-R25)."""
     if code != 0:
-        recording.unlink(missing_ok=True)
-        shutil.rmtree(recording.parent / f"{recording.stem}.workers", ignore_errors=True)
+        for recording in recordings:
+            recording.unlink(missing_ok=True)
+            for folder in ("workers", "parts"):
+                shutil.rmtree(recording.parent / f"{recording.stem}.{folder}", ignore_errors=True)
         return
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import gate_reach
 
-        notes = gate_reach.keep(recording, tree, level, whole, left) + gate_reach.adopt(repo)
+        notes = (gate_reach.join(recordings) if len(recordings) > 1 else []) + gate_reach.keep(recordings[0], tree, level, whole, left) + gate_reach.adopt(repo)
     except Exception as exc:  # noqa: BLE001 - the level passed; its recording is only not kept, which the line says
         notes = [f"{level}: the recording of what each test file ran was not kept ({type(exc).__name__}: {exc}): the reach record stands as it was"]
     for note in notes:
@@ -987,9 +1139,11 @@ def kb_refs(repo: Path, base: str) -> bool:
     return proc.returncode == 0 and not broken
 
 
-def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, wait: Callable, pointer: Callable, desktop: Callable) -> int:
+def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, wait: Callable, pointer: Callable, desktop: Callable,
+                 headless: Sequence[str] = ()) -> int:
     """A level that shows windows: inside the desktop lock and the run lock, after the idle-input wait (decision 215),
-    each test held while ``.gate/dwayne-here`` is there."""
+    each test held while ``.gate/dwayne-here`` is there. ``headless``: the targets that hold its headless tests, which
+    run across workers first (``run_tests``, item M-R25)."""
     base = base_of(repo)
     tree = tree_id(repo)
     with desktop(f"gate.py {level}"), run_lock(repo, level):
@@ -1002,34 +1156,29 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
             waited = wait(repo)
             waits.started(waited)
             before = pointer()
-            plugins = ["-p", "trace_diag", "-p", IDLE_PLUGIN]
-            recording: Path | None = None
-            if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
-                recording, recorder = reach_recording(repo, level, env)
-                plugins += recorder
             kept_note: list[str] = []
-            plugins += keep_durations(repo, level, env, kept_note)
             TESTS_BEGAN[0] = True
-            outcome = runner(repo, [*args, *plugins, REPORT], env)
+            runs = run_tests(repo, level, args, list(headless), ["-p", "trace_diag", "-p", IDLE_PLUGIN], env, runner, kept_note)
+            outcomes = runs.outcomes
             after = pointer()
-        notes = [f"{level}: {outcome.summary}", *count_lines, *golden_note(level, [outcome]), *new_view_note(level, [outcome]), *kept_note,
-                 f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}"),
+        notes = [*(f"{level}: {outcome.summary}" for outcome in outcomes), *count_lines, *golden_note(level, outcomes), *new_view_note(level, outcomes),
+                 *kept_note, trace_note(level, log),
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        more: dict = {}
-        if not outcome.ok:  # item M-R24's detector (H10): a failed UI test whose file a quick gate's tier left to this gate
+        more: dict = {"runs": runs.entry}
+        if not all(outcome.ok for outcome in outcomes):  # item M-R24's detector (H10): a failed UI test whose file a quick gate's tier left to this gate
             tier = tier_module()
             with tier_errors():
-                late = tier.late(repo, outcome.failed)
+                late = tier.late(repo, tuple(test for outcome in outcomes for test in outcome.failed))
                 notes += tier.late_lines(level, late)
-                if tier.failure_fields([outcome]).get("failed_unknown"):  # none named, or only a helper's line (round 2, row 11)
+                if tier.failure_fields(outcomes).get("failed_unknown"):  # none named, or only a helper's line (round 2, row 11)
                     notes += tier.untraced_lines(level, repo)
-            more = {"late": late} if late else {}
-        code = finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited, extra={"counts": measured} if measured else None, waits=waits,
-                      more=more)
-        if recording is not None:
-            renew(repo, recording, tree, level, None, code)  # the full level runs every file whole
+            more.update({"late": late} if late else {})
+        code = finish(repo, level, tree, base, outcomes, all(outcome.ok for outcome in outcomes), notes, waited=waited,
+                      extra={"counts": measured} if measured else None, waits=waits, more=more)
+        if runs.recordings:
+            renew(repo, runs.recordings, tree, level, None, code)  # the full level runs every file whole
         return code
 
 
@@ -1038,7 +1187,7 @@ def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, po
     """The full level; ``reach``, the notes of the quick that runs it instead (item M-R16 (a)), goes into its log line."""
     REACH.clear()
     REACH.update(reach or {})
-    return traced_level(repo, "full", [], None, runner, wait, pointer, desktop)
+    return traced_level(repo, "full", [], None, runner, wait, pointer, desktop, HEADLESS)
 
 
 def screen(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
@@ -1083,12 +1232,16 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="level", required=True)
     q = sub.add_parser("quick", help="the tests the change reaches, the smoke set, kb_gen --check")
     q.add_argument("--base", help="the revision the change starts from (default: the branch's last pushed commit)")
-    sub.add_parser("full", help="the whole suite, once 5 minutes pass with no mouse or keyboard input (decision 215)")
+    f = sub.add_parser("full", help="the whole suite, once 5 minutes pass with no mouse or keyboard input (decision 215)")
+    for level in (q, f):
+        level.add_argument("--serial", action="store_true", help="the level's two runs with no worker, one process each (item M-R25)")
     sub.add_parser("screen", help="tests/ui at 1024x728, once 5 minutes pass with no mouse or keyboard input")
     sub.add_parser("setup", help="a session's setup gate: full, unless HEAD is a hand-off commit with a full record and a green run")
     sub.add_parser("status")
     args = parser.parse_args(argv)
     RUN_START[0], ASKED[0] = time.time(), args.level
+    if getattr(args, "serial", False):
+        os.environ[WORKERS_VAR] = "1"
     keep_printing()
     try:
         if args.level == "quick":

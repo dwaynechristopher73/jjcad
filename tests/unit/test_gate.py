@@ -34,6 +34,13 @@ gate = load("gate")
 gate_map = load("gate_map")
 
 
+@pytest.fixture(autouse=True)
+def _one_process(monkeypatch):
+    """These levels' pytest runs are faked, one answer a run: their tests run in one process (item M-R25; the two runs of a
+    level across workers are in ``test_gate_workers.py``)."""
+    monkeypatch.setenv(gate.WORKERS_VAR, "0")
+
+
 def NO_DESKTOP(purpose):
     """A stand-in for the desktop lock, so these tests never touch the real one."""
     return nullcontext()

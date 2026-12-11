@@ -37,9 +37,12 @@ INCH = 25.4
 
 
 def write_step(path: Path, shape, unit: str = "MM") -> Path:
-    Interface_Static.SetCVal_s("write.step.unit", unit)
+    """``shape`` written as a STEP file in ``unit``. The writer is made first: OCCT defines the unit's parameter when the
+    process makes its first STEP writer or reader, and a value set before that is dropped, so the inch test passed only
+    after another STEP test had run in its process (item M-R25: found with the tests across workers)."""
+    writer = STEPControl_Writer()
+    assert Interface_Static.SetCVal_s("write.step.unit", unit), f"OCCT did not take the unit {unit}"
     try:
-        writer = STEPControl_Writer()
         writer.Transfer(shape, STEPControl_AsIs)
         writer.Write(str(path))
     finally:

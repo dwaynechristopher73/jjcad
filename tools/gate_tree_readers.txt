@@ -35,6 +35,7 @@ not tests/unit/test_githooks.py  # public_guard.py on made repositories
 not tests/unit/test_push_gate.py  # public_guard.py on made repositories
 not tests/unit/test_gate.py  # the import map of made repositories
 not tests/unit/test_gate_tier.py  # gate.py on made repositories
+not tests/unit/test_gate_workers.py  # gate.py on a made repository
 not tests/unit/test_item_check.py  # base_judge.py on made repositories
 not tests/unit/test_memory_ceiling.py  # gate.py's runs of made test files
 not tests/unit/test_gate_reach.py  # the import map and the sources of made repositories

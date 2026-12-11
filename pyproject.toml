@@ -34,6 +34,11 @@ dev = [
     # tests/ui out by the durations recorded in tests/ui/.test_durations; a test-only tool, used on the runner
     # (the local gates run the whole suite). It requires pytest alone.
     "pytest-split==0.11.0",
+    # The headless tests across workers in the local gates (Phase 2.5 item M-R25, decision 549 (b)): pytest-xdist
+    # (MIT) and execnet (MIT), the one package it needs beside pytest; test-only tools, never imported by JJ CAD.
+    # The hosted runs stay serial (no -n). Rollback: remove both pins; tools/gate.py then runs every test in one process.
+    "pytest-xdist==3.8.0",
+    "execnet==2.1.2",
     # The static checks (chunk 6 item B9, tools/static_checks.py), each pinned exactly (decision 109);
     # pyright's nodejs extra brings Node.js as a wheel (nodejs-wheel-binaries), not through nodeenv.
     "ruff==0.17.3",

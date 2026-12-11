@@ -17,7 +17,9 @@ Loaded as a pytest plugin (``-p tools.idle_input``, by the gate's ``full`` and `
 reaches a UI test, decision 261), it holds each test while ``.gate/dwayne-here`` is there: a test already running
 finishes, the next starts after the wait. Each hold is written, as it starts and as it ends, to the file the gate names
 in ``JJCAD_GATE_HOLDS`` (item M-R17), so the gate can add every per-test hold to its start wait and say so once their
-sum passes 20 minutes; the hold itself is unchanged.
+sum passes 20 minutes; the hold itself is unchanged. In a run across pytest-xdist's workers (item M-R25) every worker holds
+its own next test, so no test starts while the file is there; each writes its holds to a file of its own beside the gate's
+(``worker_holds``: two processes adding to one file can lose a line), and the gate counts the time any of them waited once.
 """
 
 from __future__ import annotations
@@ -160,7 +162,12 @@ def wait_for_quiet(
         sleep(poll_s)
 
 
-def note_hold(test: str, start: float, seconds: float | None = None, parts: dict | None = None) -> None:
+def worker_holds(path: Path, worker: str) -> Path:
+    """The holds file of one pytest-xdist worker, beside the gate's own (``tools/gate.py``'s ``read_holds`` reads both)."""
+    return path.with_name(f"{path.stem}.{worker}{path.suffix}")
+
+
+def note_hold(test: str, start: float, seconds: float | None = None, parts: dict | None = None, worker: str = "") -> None:
     """Item M-R17: one line in the gate's holds file (``JJCAD_GATE_HOLDS``), none when the run has no such file: a hold
     as it starts (``start``, on ``time.time``'s clock), then again with the ``seconds`` it lasted and, from item M-R33,
     its two waits (``parts``: ``paused`` while ``.gate/dwayne-here`` was there, ``quiet`` after it went)."""
@@ -169,6 +176,8 @@ def note_hold(test: str, start: float, seconds: float | None = None, parts: dict
         return
     entry = {"test": test, "start": start, **({} if seconds is None else {"seconds": round(seconds, 3)})}
     entry.update({key: round(value, 3) for key, value in (parts or {}).items()})
+    if worker:
+        path = str(worker_holds(Path(path), worker))
     try:
         with open(path, "a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry) + "\n")
@@ -183,9 +192,11 @@ def pytest_runtest_setup(item) -> None:
     holds file as it starts and as it ends (item M-R17), its end with both waits."""
     if here():
         test, start, parts = getattr(item, "nodeid", ""), time.time(), {}
-        note_hold(test, start)
+        worker = getattr(getattr(item, "config", None), "workerinput", {}).get("workerid", "")
+        note_hold(test, start, worker=worker)
+        # a worker's own output goes nowhere (execnet's channel has its place): the gate says its holds (Waits.say_holds)
         held = wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True), parts=parts, seen=True)
-        note_hold(test, start, held, parts)
+        note_hold(test, start, held, parts, worker)
 
 
 def main(argv: list[str] | None = None) -> int:

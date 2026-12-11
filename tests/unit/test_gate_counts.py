@@ -30,6 +30,14 @@ def load(name: str):
 gate = load("gate")
 gate_counts = load("gate_counts")
 
+
+@pytest.fixture(autouse=True)
+def _one_process(monkeypatch):
+    """These levels' pytest runs are faked, one answer a run: their tests run in one process (item M-R25; the two runs of a
+    level across workers are in ``test_gate_workers.py``)."""
+    monkeypatch.setenv(gate.WORKERS_VAR, "0")
+
+
 COUNTS = "tests/rising_counts.txt"
 COUNTS_TEXT = "# the counts\nunit 3\ngolden 0\nregen 0\nui 2\ntest_goldens 1\nhandson_goldens 2\n\n# Lowerings\n"
 THREE = "def test_one():\n    assert True\n\n\ndef test_two():\n    assert True\n\n\ndef test_three():\n    assert True\n"

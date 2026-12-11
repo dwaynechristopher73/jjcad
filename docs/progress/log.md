@@ -2263,3 +2263,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-10 16:34 gate full: passed, 5460 passed in 2495.85 s, 41.9 min (run 20261210-163413814481-27304)
 - 2026-12-10 16:34 pass M-R28: 539ff08, b834544; full 5460 passed in 2495.85 s at b834544; reviewer: item-check, one round held at the base (wf_de7382bb-408): the reviewer PASS, Mr. Hamilton FLAG, no FAIL, no blocker, no major; its two FLAGs (rows 1 and 2) and rows 3, 5, 9, 11 and 12 fixed in b834544, the others answered in S331
 - 2026-12-10 16:34 usage M-R28: session PP65 (2026-12-10 17:54Z to 21:34Z, the last request read) 151 requests (89 the session's, 62 its subagents'), tokens in 60577655 (49349209 the session's, 11228446 its subagents'), cached re-reads 59422180, new input 1155475, output 262517; weekly allowance weekly, all models: 58 percent at the item's start, 61 at its pass; Fable 32 and 34
+- 2026-12-10 17:18 gate full: passed, 5460 passed in 2512.9 s, 42.2 min (run 20261210-171832626098-7880)
+- 2026-12-11 03:51 gate quick: passed, 13 passed in 15.44 s, 0.4 min (run 20261211-035146501834-24780)
+- 2026-12-11 03:53 gate quick: passed, 13 passed in 14.66 s, 0.4 min (run 20261211-035349990230-27224)
+- 2026-12-11 03:54 start M-R25: started in session PP66

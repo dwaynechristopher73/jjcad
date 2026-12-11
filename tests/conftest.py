@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import desktop_run
+
 # JJ CAD's own data folder (its record of commands, logs, crash reports, preferences and layout) is never the user's
 # while tests run: set here, before any test module is imported, for the whole run and every process it starts. Each
 # test still gets a folder of its own (``_isolated_app_data``); this one is what is left when that is taken away (a
@@ -95,9 +97,6 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.ui)
 
 
-_desktop = None
-
-
 def pytest_configure(config):
     """The memory ceiling on every test process (decision 442, ``tools/memory_ceiling.py``): registered here so every run
     of the suite has it; a run that already named it with ``-p tools.memory_ceiling`` keeps that one. The ``timing``
@@ -115,29 +114,18 @@ def pytest_configure(config):
 
 def pytest_collection_finish(session):
     """A run that will show windows (it collected a ``tests/ui`` test) holds the desktop lock until it ends
-    (``tools/desktop_lock.py``, chunk 6 item B5), so a hands-on check or a second run cannot share the screen with
-    it; a run started inside a holder's lock (the one ``tools/gate.py full`` starts) uses that lock instead."""
-    global _desktop
-    ui = sum(1 for item in session.items if is_ui_test(item.path))
-    if not ui or session.config.option.collectonly:
-        return
-    import importlib.util
+    (``tests/desktop_run.py``; ``tools/desktop_lock.py``, chunk 6 item B5)."""
+    desktop_run.collected(session, is_ui_test)
 
-    spec = importlib.util.spec_from_file_location("desktop_lock", Path(__file__).resolve().parents[1] / "tools" / "desktop_lock.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault("desktop_lock", module)
-    spec.loader.exec_module(module)
-    lock = module.DesktopLock(f"pytest, {ui} UI test(s)")
-    try:
-        lock.acquire()
-    except module.DesktopLockTimeout as exc:
-        pytest.exit(str(exc), returncode=3)
-    _desktop = lock
+
+@pytest.hookimpl(optionalhook=True)  # pytest-xdist's, unknown where it is not loaded
+def pytest_xdist_node_collection_finished(node, ids):
+    """A run across workers that collected a UI test ends before its first test (item M-R25)."""
+    desktop_run.collected_by_worker(ids)
 
 
 def pytest_unconfigure(config):
-    if _desktop is not None:
-        _desktop.release()
+    desktop_run.release()
 
 
 def is_gl_test(item) -> bool:

@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -106,8 +107,9 @@ def pytest_runtest_call(item):
 """,
 }
 SAME = {
-    ".gitignore": ".gate/\n__pycache__/\n",
-    "pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+    ".gitignore": ".gate/\n.pytest_tmp/\n__pycache__/\n",
+    # as the real one: a run across workers asks for its temporary folder at once, and %TEMP%'s can be another user's
+    "pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\naddopts = "--basetemp=.pytest_tmp"\n',
     "tools/gate_smoke.txt": "",
     "tools/gate_tree_readers.txt": "",
     "tools/gate_map.py": "class ImportMap:\n    def __init__(self, repo):\n        pass\ndef reachable(repo, changed, imports=None):\n    return []\n",
@@ -186,13 +188,20 @@ def marks(repo: Path) -> set[str]:
     return set(path.read_text(encoding="utf-8").splitlines()) if path.is_file() else set()
 
 
-def test_the_gate_at_the_base_loads_the_bases_modules_while_the_items_tests_run_its_own(tmp_path, capfd):
+@pytest.mark.parametrize("workers", ["0", "2"])
+def test_the_gate_at_the_base_loads_the_bases_modules_while_the_items_tests_run_its_own(tmp_path, capfd, monkeypatch, workers):
+    """In one process, and (item M-R25) across two of pytest-xdist's workers: each is a process of its own that runs the tests,
+    so each takes the base's modules from the hook too, with a marker of its own."""
+    monkeypatch.setenv("JJCAD_GATE_WORKERS", workers)
     repo, base = scratch(tmp_path)
     j = bj.judgement(repo, "I1", bj.load_item(repo, "I1"))
     assert set(FAKE_MODULES) <= set(j.changed)
     assert bj.run_gate(repo, "I1", "full") == 0
-    # item-check row 3: a judged pytest run is one process, which the hook reaches; pytest-xdist's workers would not be
-    assert "$ python -m pytest -p no:xdist " in capfd.readouterr().out
+    # item-check row 3 of M-R20: a judged run the gate means for one process stays one, whatever PYTEST_ADDOPTS asks
+    out = capfd.readouterr().out
+    assert "$ python -m pytest -p no:xdist " in out
+    if workers == "2":
+        assert "$ python -m pytest -p jjcad_gate_judged tests --ignore=tests/ui " in out and "2 headless test(s) across 2 workers" in out, out[-3000:]
     seen = marks(repo)
     plugins = {"gate_reach", "gate_durations", "idle_input", "memory_ceiling", "trace_diag", "gate_counts"}
     # each base version's hook ran (the count check's collection, the conftest's ceiling, each -p plugin), no item's hook
@@ -232,6 +241,37 @@ def test_a_level_whose_judged_process_did_not_load_the_bases_modules_fails_with_
     assert f"{where} did not load the base copy's gate modules: its start-up hook failed: ImportError" in out, out[-3000:]
     record = repo / ".gate" / "records" / f"{j.gate_tree}.json"
     assert not record.exists() or "full" not in json.loads(record.read_text(encoding="utf-8")).get("levels", {})
+
+
+def test_a_judged_run_whose_worker_did_not_load_the_bases_modules_fails_the_level_in_words(tmp_path, capfd, monkeypatch):
+    """Item M-R25 (S271 row 3): the base's reach plugin loads in the run's main process and not in a worker, whose hook then
+    stops and leaves it the working tree's versions: every test passes, so only the worker's own marker shows it."""
+    monkeypatch.setenv("JJCAD_GATE_WORKERS", "2")
+    in_a_worker = "import sys\nif 'exec(eval(' in ' '.join(sys.orig_argv):\n    raise ImportError('the base reach plugin cannot load in a worker')\n"
+    repo, _base = scratch(tmp_path, {"tools/gate_reach.py": MARK.format(who="base", up=1) + in_a_worker + FAKE_MODULES["tools/gate_reach.py"]})
+    j = bj.judgement(repo, "I1", bj.load_item(repo, "I1"))
+    assert bj.run_gate(repo, "I1", "full") == 1
+    out = capfd.readouterr().out
+    assert "2 passed" in out, out[-3000:]
+    assert "worker gw0 of the pytest run did not load the base copy's gate modules: its start-up hook failed: ImportError" in out, out[-3000:]
+    record = repo / ".gate" / "records" / f"{j.gate_tree}.json"
+    assert not record.exists() or "full" not in json.loads(record.read_text(encoding="utf-8")).get("levels", {})
+
+
+def test_each_worker_gets_the_hooks_settings_as_it_starts_and_nothing_else_does(tmp_path, monkeypatch):
+    """The main process hands its settings to one worker after another, each with a marker of its own, and takes them out
+    again after the last: a process a test starts later loads the item's code (item M-R20's rule)."""
+    marker = tmp_path / "run.json"
+    monkeypatch.setattr(gate_judged, "_SETTINGS", {"boot": "b", "root": "r", "repo": "p", "marker": str(marker)})
+    monkeypatch.delenv(gate_judged.ENV_VAR, raising=False)
+    gate_judged.pytest_xdist_setupnodes(None, [SimpleNamespace(id="gw0"), SimpleNamespace(id="gw1")])
+    for worker in ("gw0", "gw1"):
+        settings = json.loads(os.environ[gate_judged.ENV_VAR])
+        assert settings == {"boot": "b", "root": "r", "repo": "p", "marker": str(tmp_path / f"run-{worker}.json")}
+        gate_judged.pytest_xdist_newgateway(SimpleNamespace(id=worker))
+    assert gate_judged.ENV_VAR not in os.environ
+    gate_judged.pytest_xdist_newgateway(SimpleNamespace(id="gw2"))  # in a crashed worker's place
+    assert gate_judged.ENV_VAR not in os.environ
 
 
 def test_every_plugin_name_the_gate_uses_is_one_the_hook_loads():

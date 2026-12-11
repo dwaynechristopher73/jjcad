@@ -14,6 +14,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -149,6 +150,74 @@ def test_a_pytest_run_that_collects_a_ui_test_waits_for_the_desktop_unless_its_p
     assert f"The desktop is held by pid {os.getpid()} (a hands-on check" in waited.stdout + waited.stderr
     assert inside.returncode == 0, inside.stdout + inside.stderr
     assert headless.returncode == 0 and "passed" in headless.stdout, headless.stdout + headless.stderr
+
+
+# A made repository whose conftest gives its hooks to this working tree's tests/desktop_run.py, as tests/conftest.py does
+# (a gate at an item's base runs the base's conftest, so the item's module is tested through this one: decision 560 (f)).
+DESKTOP_CONFTEST = """import pytest
+from tests import desktop_run
+
+
+def pytest_collection_finish(session):
+    desktop_run.collected(session, lambda path: path.parent.name == "ui")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_node_collection_finished(node, ids):
+    desktop_run.collected_by_worker(ids)
+
+
+def pytest_unconfigure(config):
+    desktop_run.release()
+"""
+
+
+def test_a_ui_test_across_workers_ends_the_run_in_words_and_headless_ones_run_beside_a_held_desktop(lock_args, tmp_path):
+    """Item M-R25: UI tests run one at a time until stage C1. With the desktop held elsewhere, two workers that collected a UI
+    test neither wait for it nor run anything; headless tests across workers take no lock; a UI test in one process
+    still waits."""
+    root = tmp_path / "made"
+    for rel, text in {
+        "pytest.ini": "[pytest]\n",
+        "tests/__init__.py": "",
+        "tests/conftest.py": DESKTOP_CONFTEST,
+        "tests/desktop_run.py": (REPO / "tests" / "desktop_run.py").read_text(encoding="utf-8"),
+        "tools/desktop_lock.py": (TOOLS / "desktop_lock.py").read_text(encoding="utf-8"),
+        "tests/ui/test_shown.py": "def test_shown():\n    assert True\n",
+        "tests/unit/test_plain.py": "def test_plain():\n    assert True\n\n\ndef test_other():\n    assert True\n",
+    }.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        command = [sys.executable, "-m", "pytest", *args, "-q", "-p", "no:cacheprovider", f"--basetemp={tmp_path / 'child'}"]
+        return subprocess.run(command, cwd=root, capture_output=True, text=True, env=held_env(lock_args), timeout=180)
+
+    with desktop_lock.DesktopLock("a hands-on check", **lock_args):
+        across = run("tests", "-n", "2")
+        headless = run("tests/unit", "-n", "2")
+        alone = run("tests/ui")
+    out = across.stdout + across.stderr
+    assert across.returncode == 3 and "1 UI test(s) in a run across workers" in out and "without -n" in out, out
+    assert "The desktop is held by" not in out and "passed" not in out, out
+    assert headless.returncode == 0 and "2 passed" in headless.stdout, headless.stdout + headless.stderr
+    assert alone.returncode == 3 and "The desktop is held by" in alone.stdout + alone.stderr, alone.stdout + alone.stderr
+    free = run("tests/ui")
+    assert free.returncode == 0 and "1 passed" in free.stdout, free.stdout + free.stderr
+
+
+def test_a_worker_that_collected_a_ui_test_never_asks_for_the_desktop(lock_args, monkeypatch):
+    """Item M-R25: with the desktop free a worker would take it, and the others wait on that one for half an hour; the run's
+    own process, which runs UI tests one at a time, takes it as before."""
+    monkeypatch.setenv(desktop_lock.NAME_ENV, lock_args["name"])
+    monkeypatch.setenv(desktop_lock.INFO_ENV, str(lock_args["info"]))
+    run = load("desktop_run_under_test", REPO / "tests" / "desktop_run.py")
+    option = SimpleNamespace(collectonly=False)
+    for config, held in ((SimpleNamespace(option=option, workerinput={"workerid": "gw0"}), 0), (SimpleNamespace(option=option), 1)):
+        run.collected(SimpleNamespace(items=[SimpleNamespace(path=Path("tests/ui/test_x.py"))], config=config), lambda path: True)
+        assert len(run._held) == held and lock_args["info"].exists() == bool(held), config
+        run.release()
+    assert not run._held and not lock_args["info"].exists()
 
 
 def test_the_hands_on_check_waits_for_the_desktop(lock_args):

@@ -31,6 +31,14 @@ def load(name: str):
 gate_tier = load("gate_tier")
 gate = load("gate")
 
+
+@pytest.fixture(autouse=True)
+def _one_process(monkeypatch):
+    """These levels' pytest runs are faked, one answer a run: their tests run in one process (item M-R25; the two runs of a
+    level across workers are in ``test_gate_workers.py``)."""
+    monkeypatch.setenv(gate.WORKERS_VAR, "0")
+
+
 UI = "tests/ui/test_window.py"
 OTHER_UI = "tests/ui/test_panel.py"
 HEADLESS = "tests/unit/test_shapes.py"

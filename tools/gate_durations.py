@@ -4,7 +4,8 @@ As a pytest plugin (``-p tools.gate_durations``, on for every ``gate.py`` level 
 phases as pytest times them (the same figures as pytest's own ``--durations`` report, which the gate also asks for, its 20
 slowest printed with the run) and writes them to the file ``JJCAD_GATE_DURATIONS`` names: ``gate.py`` gives each run its own
 ``.gate/durations/<level>-<time>.json``. With no path given it writes nothing, so a pytest run inside a test that inherits
-the variable without the plugin, or a plain ``pytest``, is untouched.
+the variable without the plugin, or a plain ``pytest``, is untouched. In a run across pytest-xdist's workers (item M-R25)
+the main process, which hears every worker's reports, writes the one file; a worker writes none.
 
 As a command it reads such a record, or pytest's ``--durations`` lines in a log (a hosted job's, behind the runner's time
 stamps), and prints the slowest tests with their phases and the slowest files with their sums:
@@ -38,7 +39,7 @@ def pytest_runtest_logreport(report) -> None:
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     path = os.environ.get(ENV_VAR)
-    if not path:
+    if not path or hasattr(getattr(session, "config", None), "workerinput"):  # a worker's share: the main process writes them all
         return
     record = {
         "date": datetime.now().isoformat(timespec="seconds"),

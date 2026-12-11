@@ -509,6 +509,99 @@ def test_a_renewal_adds_to_a_file_it_ran_in_part_and_replaces_one_it_ran_whole(p
     assert renewed["seconds"] == {"w.py": 1.0, "p.py": 9.0, "u.py": 9.0} and renewed["spawned"] == ["p.py"] and renewed["head"] == "b", renewed
 
 
+# Four tests of one file, each running a function of its own and noting the process it ran in.
+SPLIT = """import os
+from pathlib import Path
+
+import pytest
+from jjcad import y
+
+
+@pytest.mark.parametrize("n", range(4))
+def test_part(n):
+    (Path(__file__).resolve().parents[1] / ".gate" / f"part{n}.pid").write_text(str(os.getpid()), encoding="utf-8")
+    assert getattr(y, f"part{n}")() == n
+"""
+
+
+@pytest.fixture
+def split(project):
+    """The project with a test file whose tests two workers share, and how each worker's tests fell (process by test)."""
+    commit(project, {"jjcad/y.py": "\n\n".join(f"def part{n}():\n    return {n}\n" for n in range(4)), "tests/test_split.py": SPLIT})
+    (project / ".gate").mkdir(exist_ok=True)
+
+    def across(record: Path) -> subprocess.CompletedProcess:
+        return run_pytest(project, "tests", "-n", "2", "--dist", "load", record=record)
+
+    return across
+
+
+def test_a_recording_across_workers_holds_what_every_worker_saw_a_test_file_run(project, split):
+    """Item M-R25 (Mr. Hamilton's H2: "the xdist reach record holds every function the serial record holds, shown by a test
+    seen failing first with a merge that keeps one worker's set"): a file two workers shared has both workers' functions,
+    so a change to any of them still keeps it, and the recording has the shape and the head a run of one process writes."""
+    serial, across = project / ".gate" / "serial.json", project / ".gate" / "across.json"
+    assert run_pytest(project, "tests", "-p", "no:xdist", record=serial).returncode == 0
+    proc = split(across)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    pids = {(project / ".gate" / f"part{n}.pid").read_text(encoding="utf-8") for n in range(4)}
+    assert len(pids) == 2, f"one worker ran the whole file: {pids}"
+    one, two = (json.loads(path.read_text(encoding="utf-8")) for path in (serial, across))
+    assert {key for key, files in two["functions"].items() if "tests/test_split.py" in files} == {f"jjcad/y.py::part{n}" for n in range(4)}, two["functions"]
+    assert gate_reach.not_held(one, two) == {} and two["functions"]["jjcad/x.py::shared"] == [gate_reach.SESSION]
+    assert two["files"] == one["files"] and two["head"] == git(project, "rev-parse", "HEAD") and two["recorder"] == gate_reach.RECORDER
+    assert set(two["seconds"]) == set(one["seconds"]) and not gate_reach.parts_folder(across).exists()
+
+
+def test_a_worker_that_left_no_part_leaves_the_older_record_and_says_so(project, split):
+    """It fails closed: a recording short of one worker's tests would read as "no test file runs this function"."""
+    write(project, {"tests/conftest.py": "import os\nfrom pathlib import Path\n\n\ndef pytest_unconfigure(config):\n    worker = getattr(config, 'workerinput', {}).get('workerid')\n"
+                    "    if worker == 'gw1':\n        (Path(os.environ['JJCAD_GATE_REACH']).with_suffix('.parts') / 'gw1.json').unlink()\n"})
+    # the part is gone before the main process reads it: a worker's own end (its session's finish, where the part is written)
+    # is told after every plugin's, so the test takes it from a hook wrapped round that one
+    write(project, {"tests/conftest.py": "import os\nfrom pathlib import Path\nimport pytest\n\n\n@pytest.hookimpl(wrapper=True)\ndef pytest_sessionfinish(session):\n    out = yield\n"
+                    "    if getattr(session.config, 'workerinput', {}).get('workerid') == 'gw1':\n        (Path(os.environ['JJCAD_GATE_REACH']).with_suffix('.parts') / 'gw1.json').unlink()\n    return out\n"})
+    record = project / ".gate" / "reach.json"
+    record.write_text("the older record", encoding="utf-8")
+    proc = split(record)
+    assert proc.returncode == 0 and "reach: nothing recorded: worker gw1 left no part (item M-R25)" in proc.stdout, proc.stdout + proc.stderr
+    assert record.read_text(encoding="utf-8") == "the older record" and not gate_reach.parts_folder(record).exists()
+
+
+def test_holds_names_what_a_recording_across_workers_lacks(project, capsys):
+    """The item's proof and its detector, as a command: each test file that the second recording falls short on."""
+    one = {"head": "a", "date": "d", "recorder": 2, "files": ["t/a.py", "t/b.py"], "seconds": {}, "spawned": [],
+           "functions": {"j.py::f": ["t/a.py", "t/b.py"], "j.py::g": ["t/b.py", gate_reach.SESSION]}}
+    two = {**one, "functions": {"j.py::f": ["t/a.py"], "j.py::g": ["t/b.py"]}}
+    for name, data in (("one", one), ("two", two)):
+        (project / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+    assert gate_reach.main(["holds", str(project / "one.json"), str(project / "two.json")]) == 1
+    assert "t/b.py: 1 function(s) missing: j.py::f" in capsys.readouterr().out
+    assert gate_reach.main(["holds", str(project / "two.json"), str(project / "one.json")]) == 0
+    assert "0 test file(s) short" in capsys.readouterr().out
+    # a test file that runs other examples in another process is named with its reason and not counted
+    varied = next(iter(gate_reach.VARIES))
+    assert (REPO / varied).is_file()
+    (project / "one.json").write_text(json.dumps({**one, "files": [varied], "functions": {"j.py::f": [varied]}}), encoding="utf-8")
+    assert gate_reach.main(["holds", str(project / "one.json"), str(project / "two.json")]) == 0
+    assert f"{varied}: 1 function(s) missing, not counted: Hypothesis draws" in capsys.readouterr().out
+
+
+def test_a_level_s_two_recordings_are_one_and_one_missing_leaves_none(project):
+    """A level's two runs (across workers, then one at a time) leave a recording each: joined into the first, a file both
+    ran holding both's functions; where one run left none, neither is kept."""
+    part = {"head": "a", "date": "2026-01-01", "recorder": 2, "files": ["t.py"], "seconds": {"t.py": 1.5}, "spawned": [], "functions": {"j.py::f": ["t.py"]}}
+    other = {**part, "date": "2026-01-02", "seconds": {"t.py": 0.25}, "spawned": ["t.py"], "functions": {"j.py::g": ["t.py"]}}
+    first, second = project / ".gate" / "reach-pending" / "full-workers-1.json", project / ".gate" / "reach-pending" / "full-alone-1.json"
+    gate_reach.write_recording(first, part)
+    gate_reach.write_recording(second, other)
+    assert gate_reach.join([first, second]) == [] and not second.exists()
+    joined = json.loads(first.read_text(encoding="utf-8"))
+    assert joined["functions"] == {"j.py::f": ["t.py"], "j.py::g": ["t.py"]} and joined["seconds"] == {"t.py": 1.75} and joined["spawned"] == ["t.py"]
+    notes = gate_reach.join([first, second])
+    assert len(notes) == 1 and "a run of this level left no recording" in notes[0] and not first.exists(), notes
+
+
 def test_a_test_file_a_tier_left_unrun_is_kept_by_every_cut_until_a_level_runs_it_whole(project):
     """Item M-R24: a quick gate's tier leaves a reached UI test file to the item's full gate, and its renewal moves the
     record's commit past the change, so the file's entries are older than the code it was left for. one() calls two() since

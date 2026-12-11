@@ -66,6 +66,21 @@ The record names the version of the recorder that made it (item M-R30, S304); a 
 A quick gate's tier leaves the reached UI test files to the item's full gate (item M-R24): what such a file runs may have
 changed with the code it was left for, so the record names it (``left``) and the cut keeps it whatever its entries say,
 where the import map reaches it, until a level runs it whole.
+
+Across pytest-xdist's workers (item M-R25, decision 549 (b)) each worker records what its own tests ran, in a part of its
+own beside the run's recording, and the run's main process, which runs no test, joins the parts when the run ends green
+(``union``): a test file whose tests several workers ran holds every function any of them saw. Nothing is recorded, with a
+line saying why, when a worker that ran a test left no part or one without a file it ran, so the older record stands. The
+gate's two runs (the headless tests across workers, then the UI and the timing tests one at a time) are joined the same way
+(``join``). A worker runs its tests in the suite's order (``--dist load`` hands them out in order), so the files before a
+file on its worker are some of those before it in a run of one process: whatever a file ran there first (a cache filled, a
+lazy import), it runs first here too, and its entry holds at least what one process notes:
+
+    python tools/gate_reach.py holds ONE_PROCESS.json ACROSS_WORKERS.json   what the first holds that the second does not,
+                                                                            file by file; exit 1 when anything is missing
+
+The first is ``gate.py full --serial``'s, the same two runs with no worker. A test file whose tests themselves differ with
+what their process ran before (``VARIES``) is named apart.
 """
 
 from __future__ import annotations
@@ -119,6 +134,8 @@ _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|che
 SENT_EVENT = "jjcad.job.sent"  # raised with a job's start message in the thread that starts the job
 TAKEN_EVENT = "jjcad.job.taken"  # raised with it in the worker once read
 WORKERS_VAR = "JJCAD_GATE_REACH_WORKERS"  # the start-up module's settings, in the environment the tests' processes inherit
+XDIST_VAR = "PYTEST_XDIST_WORKER"  # item M-R25: a pytest-xdist worker's name, which the processes its tests start inherit
+XDIST_START = "exec(eval(sys.stdin.readline()))"  # execnet's start line: on the command line of a worker itself alone
 SITE = "sitecustomize.py"
 
 
@@ -386,14 +403,130 @@ class Recorder:
 
 
 _RECORDER: list[Recorder] = []
+# Item M-R25: the test files that run other examples in another process, with why (measured 2026-12-11: alone twice, the same
+# functions; with the window's modules loaded first, others)
+VARIES = {
+    "tests/unit/sketch/test_sketch_properties.py": "Hypothesis draws its examples from the constants of every module of the project its process has loaded",
+}
+
+
+# Item M-R25: a run across pytest-xdist's workers
+def xdist_worker() -> str:
+    """This process's name among pytest-xdist's workers (``gw0``), "" in any other process, one a worker's test started
+    included: it inherits the worker's name, never its command line."""
+    return os.environ.get(XDIST_VAR, "") if XDIST_START in " ".join(getattr(sys, "orig_argv", ())) else ""
+
+
+def across_workers(config) -> bool:
+    """Whether this process is the main one of a run across workers (``-n``, ``--tx``), read before the first conftest too."""
+    option = getattr(config, "known_args_namespace", None) or config.option
+    return bool(getattr(option, "numprocesses", None) or getattr(option, "tx", None))
+
+
+def parts_folder(out: Path) -> Path:
+    """Where a run's workers leave their parts of the recording ``out``."""
+    return out.parent / f"{out.stem}.parts"
+
+
+def union(parts: list[dict]) -> dict:
+    """One recording of several that ran a part of the tests each: every test file holds every function any part saw it
+    run, its seconds summed; a file any part saw start a process did."""
+    functions: dict[str, set[str]] = {}
+    seconds: dict[str, float] = {}
+    for part in parts:
+        for key, files in part["functions"].items():
+            functions.setdefault(key, set()).update(files)
+        for file, spent in part["seconds"].items():
+            seconds[file] = round(seconds.get(file, 0.0) + spent, 3)
+    versions = {part.get("recorder") for part in parts}
+    return {
+        "head": parts[-1]["head"],
+        "recorder": versions.pop() if len(versions) == 1 else None,  # parts of two recorders are of none (item M-R30)
+        "date": max(part["date"] for part in parts),
+        "seconds": seconds,
+        "files": sorted({file for part in parts for file in part["files"]}),
+        "spawned": sorted({file for part in parts for file in part["spawned"]}),
+        "functions": {key: sorted(files) for key, files in functions.items()},
+    }
+
+
+def read_recording(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data["functions"], dict) and isinstance(data["files"], list) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def write_recording(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(temp, path)
+
+
+def join(paths: list[Path]) -> list[str]:
+    """A level's recordings, one a pytest run, joined into the first of them (``union``), the others removed. A run that
+    left none leaves the level with none, and a line saying so; none from any run, the plugin recorded nothing: no line."""
+    found = [read_recording(path) for path in paths]
+    if len(paths) < 2 or not any(found):
+        return []
+    for path in paths[1:]:
+        drop(path)
+    if not all(found):
+        drop(paths[0])
+        return ["reach: a run of this level left no recording, so none is kept: the reach record stands as it was (item M-R25)"]
+    write_recording(paths[0], union([part for part in found if part is not None]))
+    return []
+
+
+class Gatherer:
+    """The main process of a run across workers: which worker ran which test file, and the workers' parts joined at the
+    end. It runs no test, so it records nothing itself."""
+
+    def __init__(self, out: Path) -> None:
+        self.out = out
+        self.ran: dict[str, set[str]] = {}
+        shutil.rmtree(parts_folder(out), ignore_errors=True)
+
+    def reported(self, report) -> None:
+        worker = getattr(getattr(report, "node", None), "gateway", None)
+        self.ran.setdefault(worker.id if worker is not None else "?", set()).add(report.nodeid.split("::", 1)[0])
+
+    def finish(self, head: str) -> str:
+        """The parts joined into the run's recording, "" ; or the line saying why there is none."""
+        parts, missing = [], []
+        for worker, files in sorted(self.ran.items()):
+            part = read_recording(parts_folder(self.out) / f"{worker}.json")
+            gone = files - set(part["files"]) if part is not None else files
+            if part is None or gone:
+                missing.append(f"worker {worker} left " + ("no part" if part is None else f"a part without {', '.join(sorted(gone))}"))
+            else:
+                parts.append(part)
+        self.clear()
+        if missing or not parts:
+            return f"reach: nothing recorded: {'; '.join(missing) or 'no worker ran a test'} (item M-R25)"
+        write_recording(self.out, {**union(parts), "head": head})
+        return ""
+
+    def clear(self) -> None:
+        shutil.rmtree(parts_folder(self.out), ignore_errors=True)
+
+
+_GATHERER: list[Gatherer] = []
 
 
 def _start(config) -> None:
     path = os.environ.get(ENV_VAR)
-    if path and not _RECORDER and not hasattr(config, "workerinput"):
-        recorder = Recorder(Path(config.rootpath), Path(path))
-        recorder.start()
-        _RECORDER.append(recorder)
+    if not path or _RECORDER or _GATHERER:
+        return
+    worker = xdist_worker()
+    if not worker and across_workers(config):
+        _GATHERER.append(Gatherer(Path(path)))
+        return
+    recorder = Recorder(Path(config.rootpath), parts_folder(Path(path)) / f"{worker}.json" if worker else Path(path))
+    recorder.start()
+    _RECORDER.append(recorder)
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -430,21 +563,63 @@ def pytest_fixture_setup(fixturedef, request):
 
 
 def pytest_runtest_logreport(report) -> None:
+    if _GATHERER:
+        _GATHERER[0].reported(report)
     if _RECORDER:
         file = report.nodeid.split("::", 1)[0]
         _RECORDER[0].seconds[file] = round(_RECORDER[0].seconds.get(file, 0.0) + report.duration, 3)
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:
+    if _GATHERER:  # item M-R25: every worker's own end, its part written, comes before the main process's
+        gatherer = _GATHERER.pop()
+        if exitstatus == 0:
+            why = gatherer.finish(head_of(session.config.rootpath))
+            if why:
+                print(f"\n{why}", flush=True)
+        else:
+            gatherer.clear()
     if _RECORDER:
         recorder = _RECORDER.pop()
         recorder.stop()
         if exitstatus == 0:  # a failed or stopped run shows too little: the older record stands
             recorder.gather()
-            proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=session.config.rootpath, capture_output=True, text=True)
-            recorder.write(proc.stdout.strip())
+            recorder.write(head_of(session.config.rootpath))
         else:
             shutil.rmtree(recorder.workers, ignore_errors=True)
+
+
+def head_of(root: Path) -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+
+
+def not_held(serial: dict, across: dict) -> dict[str, list[str]]:
+    """Item M-R25's proof (Mr. Hamilton's H2) and its detector: for each test file, what the recording of a run in one
+    process holds that the one across workers does not; a file the second never saw holds nothing."""
+    out: dict[str, list[str]] = {}
+    for key, files in serial["functions"].items():
+        for file in set(files) - MARKS - set(across["functions"].get(key, ())):
+            out.setdefault(file, []).append(key)
+    for file in set(serial["files"]) - set(across["files"]):
+        out.setdefault(file, [])
+    return {file: sorted(keys) for file, keys in sorted(out.items())}
+
+
+def holds(serial: Path, across: Path) -> tuple[list[str], int]:
+    """``holds``: the lines, and how many test files the second recording falls short on."""
+    one, many = read_recording(serial), read_recording(across)
+    if one is None or many is None:
+        return [f"no recording can be read at {serial if one is None else across}"], 1
+    missing = not_held(one, many)
+    short = {file: keys for file, keys in missing.items() if file not in VARIES}
+    lines = [f"{file}: {len(keys)} function(s) missing: {', '.join(keys[:5])}{' ...' if len(keys) > 5 else ''}" for file, keys in short.items()]
+    lines += [f"{file}: {len(missing[file])} function(s) missing, not counted: {why}" for file, why in VARIES.items() if file in missing]
+    more = sum(len(files) for files in many["functions"].values()) - sum(len(files) for files in one["functions"].values())
+    lines.append(
+        f"{len(one['files'])} test file(s), {len(one['functions'])} function(s) in one process; {len(many['files'])} and {len(many['functions'])} across workers; "
+        f"{len(short)} test file(s) short, {more:+d} (function, file) pair(s) in all"
+    )
+    return lines, len(short)
 
 
 # ---------------------------------------------------------------------------- what changed, function by function
@@ -1198,6 +1373,7 @@ def drop(path: Path) -> None:
     """A failed level's recording, and its worker folder, removed."""
     path.unlink(missing_ok=True)
     shutil.rmtree(path.parent / f"{path.stem}.workers", ignore_errors=True)
+    shutil.rmtree(parts_folder(path), ignore_errors=True)
 
 
 def merged(record: dict, renewal: dict, head: str) -> dict:
@@ -1535,6 +1711,10 @@ def main(argv: list[str]) -> int:
         lines, unproved = compare(repo, Path(argv[1]), int(argv[2]) if len(argv) > 2 else 30, record)
         print("\n".join(lines))
         return 1 if unproved else 0
+    if argv and argv[0] == "holds" and len(argv) == 3:
+        lines, short = holds(Path(argv[1]), Path(argv[2]))
+        print("\n".join(lines))
+        return 1 if short else 0
     print("\n".join(replay(repo, int(argv[0]) if argv else 30, record)))
     return 0
 
