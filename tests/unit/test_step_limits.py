@@ -81,3 +81,74 @@ def test_a_step_file_past_the_most_is_refused_whole_in_one_sentence_before_any_w
     )
     assert session_jobs.all() == [], "a worker was started for a file past the most"
     assert len(read_step_validated(INCH_BOX, jobs_list=session_jobs).bodies) == 1  # a file inside it is read
+
+
+# -- the edges, each held after the item's mutation step (a survivor each) ---------------------------------------------
+
+
+def total_memory() -> int:
+    import ctypes
+
+    kilobytes = ctypes.c_ulonglong()
+    assert ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kilobytes))
+    return kilobytes.value * 1024
+
+
+def test_the_cap_is_half_the_pc_s_memory():
+    assert jobs.MEMORY_SHARE == 0.5 and jobs.MEMORY_AT_THE_CAP == 0.8
+    installed = total_memory()  # what is fitted; Windows keeps a little of it from the figure the cap is made from
+    assert 0.45 * installed <= jobs.memory_most() <= 0.5 * installed, (jobs.memory_most(), installed)
+
+
+def test_a_job_given_no_cap_runs_with_none_and_reads_no_peak(monkeypatch):
+    released = []
+    real = jobs.release_cap
+    monkeypatch.setattr(jobs, "release_cap", lambda handle: (released.append(handle), real(handle))[1])
+    read = StepImport(INCH_BOX, memory=0).start()
+    job = ended(read)
+    assert len(read.finish().bodies) == 1 and job.memory == 0 and job.peak == 0
+    assert released == [0], "no job object was made for a job with no cap"
+    capped = ended(StepImport(INCH_BOX, memory=CAP).start())
+    assert capped.memory == CAP and capped.peak > 50 * 2**20
+    assert len(released) == 2 and released[1] > 0, "the cap's job object is let go when its job ends"
+
+
+def test_a_file_exactly_the_most_is_read(monkeypatch):
+    monkeypatch.setattr(importers, "MOST_BYTES", TWO_BOXES.stat().st_size)
+    assert len(read_step_validated(TWO_BOXES).bodies) == 2
+
+
+def test_the_worker_s_own_memory_error_is_answered_as_memory_far_below_the_cap():
+    """A worker whose work raises ``MemoryError`` answers it itself (the peak plays no part here) and leaves in order."""
+    script = (
+        "import sys, types\nfrom jjcad.core import jobs\n"
+        "def run(params, report):\n    raise MemoryError\n"
+        "m = types.ModuleType('m_e15'); m.run = run; sys.modules['m_e15'] = m\n"
+        "jobs.KINDS['test.memory'] = 'm_e15:run'\nsys.exit(jobs.worker_main(['test.memory']))\n"
+    )
+    job = jobs.Job("job1", "test.memory", command=[sys.executable, "-c", script], memory=4 * 2**30).start()
+    assert job.wait(WAIT_S)
+    assert job.error is not None and job.error.code == "job.memory" and job.exit_code == 0, (job.error, job.exit_code)
+    assert job.peak < 0.5 * job.memory and "needed more than 4.0 GB of memory" in job.error.message
+
+
+def test_a_crash_at_the_cap_keeps_what_the_crash_said_in_its_detail():
+    script = "import os\nheld = []\ntry:\n    while len(held) < 64:\n        held.append(bytearray(32 << 20))\nexcept MemoryError:\n    os._exit(3)\n"
+    job = jobs.Job("job1", "test.memory", command=[sys.executable, "-c", script], memory=256 * 2**20).start()
+    assert job.wait(WAIT_S) and job.error is not None
+    assert job.error.detail == "The test.memory job stopped: its worker exited with code 3. JJ CAD itself was not affected."
+
+
+def test_the_tie_to_the_app_is_made_once_with_no_warning(monkeypatch, caplog):
+    import subprocess
+
+    monkeypatch.setattr(jobs, "_tie", None)
+    with caplog.at_level("WARNING", logger="jjcad.core.jobs"):
+        handle = jobs._tie_handle()
+        proc = subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            assert jobs.tie_to_this_process(proc) is True
+        finally:
+            proc.communicate()
+    assert handle and jobs._tie_handle() == handle and not caplog.records, [r.getMessage() for r in caplog.records]
+    jobs.release_cap(handle)  # the test's own: the app's is put back by monkeypatch

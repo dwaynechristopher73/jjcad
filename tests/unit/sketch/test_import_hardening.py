@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 import time
 
 import ezdxf
@@ -29,6 +30,8 @@ from jjcad.core.sketch.svg_export import CENTRE_MM, svg_text
 
 HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
 WITHIN_S = 1.0  # the SPEC's second
+STARTS = (0.2, 0.7, 1.1, 1.9, 2.3, 3.3, 4.0, 5.1)  # where a short arc starts, radians: the chain tests' ways round
+DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 @pytest.fixture
@@ -263,15 +266,35 @@ def test_a_short_arc_of_a_large_radius_reads_back_with_its_centre_inside_the_bou
 def test_a_short_arc_in_a_chain_keeps_its_centre_and_its_neighbours_their_ends(tmp_path):
     """The joint between a line and a short arc is an end of both: written to the arc's decimals."""
     radius, sweep = 500.0, math.radians(0.01)
-    arc = Arc("A1", center=(0.0, 0.0), radius=radius, start_angle=0.2, end_angle=0.2 + sweep)
-    sketch = Sketch()
-    sketch._add(Line("L1", start=(480.0, 90.0), end=arc.start))
-    sketch._add(arc)
-    sketch._add(Line("L2", start=arc.end, end=(470.0, 110.0)))
-    text, _count = svg_text(sketch)
-    assert text.count("<path") == 1  # one chain
-    (back,) = reread_arcs(tmp_path, sketch)
-    assert math.dist(back.center, (0.0, 0.0)) <= CENTRE_MM
+    for start in STARTS:  # an end's rounding moves the centre most where it falls across the chord: several ways round
+        arc = Arc("A1", center=(0.0, 0.0), radius=radius, start_angle=start, end_angle=start + sweep)
+        sketch = Sketch()
+        sketch._add(Line("L1", start=(0.0, 700.0), end=arc.start))
+        sketch._add(arc)
+        sketch._add(Line("L2", start=arc.end, end=(700.0, 0.0)))
+        text, _count = svg_text(sketch)
+        assert text.count("<path") == 1  # one chain
+        (back,) = reread_arcs(tmp_path, sketch)
+        assert math.dist(back.center, (0.0, 0.0)) <= CENTRE_MM, start
+
+
+def test_two_short_arcs_joined_keep_their_centres_the_joint_at_the_finer_one_s_decimals(tmp_path):
+    """An R50 arc of half a degree (8 decimals) runs into an R500 arc of 0.01 degrees (10): the joint is an end of
+    both and takes the finer one's."""
+    for start in STARTS:
+        second = Arc("A2", center=(0.0, 0.0), radius=500.0, start_angle=start, end_angle=start + math.radians(0.01))
+        joint, way = second.start, (math.cos(start), math.sin(start))
+        centre = (joint[0] - 50.0 * way[0], joint[1] - 50.0 * way[1])  # tangent at the joint, inside the large arc
+        first = Arc("A1", center=centre, radius=50.0, start_angle=start - math.radians(0.5), end_angle=start)
+        sketch = Sketch()
+        sketch._add(first)
+        sketch._add(second)
+        assert svg_text(sketch)[0].count("<path") == 1
+        back = reread_arcs(tmp_path, sketch)
+        assert len(back) == 2
+        for arc in back:
+            own = centre if abs(arc.radius - 50.0) < 1.0 else (0.0, 0.0)
+            assert math.dist(arc.center, own) <= CENTRE_MM, (start, arc.radius)
 
 
 def test_an_arc_of_twelve_degrees_or_more_is_written_to_six_decimals_as_before():
@@ -280,3 +303,146 @@ def test_an_arc_of_twelve_degrees_or_more_is_written_to_six_decimals_as_before()
     text, _count = svg_text(sketch)
     data = text.split(' d="')[1].split('"')[0]
     assert all(len(n.partition(".")[2]) <= 6 for n in data.replace(",", " ").split() if n[-1].isdigit()), data
+
+
+# -- the edges, each held after the item's mutation step (a survivor each) ---------------------------------------------
+
+
+def test_exactly_the_most_through_use_is_read_and_one_copy_more_is_refused(tmp_path):
+    """A copy through ``use`` is two of the count: the element walked and the piece drawn."""
+
+    def copies(n: int):
+        path = tmp_path / f"copies{n}.svg"
+        path.write_text(
+            f'{HEAD}<defs><path id="a" d="M0 0 L1 1"/></defs>{"".join(f"<use xlink:href='#a' x='{i}'/>" for i in range(n))}</svg>', encoding="utf-8"
+        )
+        return path
+
+    assert len(read_svg(copies(EXPANDED_MOST // 2)).entities) == EXPANDED_MOST // 2
+    with pytest.raises(ImportFileError, match="its use elements would draw more than"):
+        read_svg(copies(EXPANDED_MOST // 2 + 1))
+
+
+def test_every_piece_read_from_an_svg_has_a_placeholder_id(tmp_path):
+    path = tmp_path / "kinds.svg"
+    path.write_text(
+        f'{HEAD}<line x1="0" y1="0" x2="5" y2="5"/><path d="M0 0 C1 2 3 2 4 0"/><circle cx="5" cy="5" r="2"/><path d="M10 10 A5 5 0 0 1 15 15"/>'
+        '<ellipse cx="20" cy="20" rx="4" ry="2"/><path d="M30 30 A6 3 20 0 1 36 33"/></svg>',
+        encoding="utf-8",
+    )
+    drawing = read_svg(path)
+    assert sorted(e.type for e in drawing.entities) == ["arc", "bspline", "circle", "ellipse", "ellipse_arc", "line"]
+    assert {e.id for e in drawing.entities} == {""}, "the sketch gives each its id when it is placed"
+
+
+def test_the_builder_refuses_past_what_it_is_allowed_and_not_at_it():
+    refusal = ImportFileError("grown")
+    builder = svg._Counted(10, refusal)
+    builder.start("a", {})  # 4
+    builder.data("123456")  # 10: what is allowed, to the byte
+    with pytest.raises(ImportFileError):
+        builder.data("x")
+    builder = svg._Counted(8, refusal)
+    builder.start("a", {"k": "1234"})  # 4 and the value's 4
+    with pytest.raises(ImportFileError):
+        builder.start("b", {})
+    assert svg.GROWN_SPARE == 4096
+
+
+class _Part:
+    def __init__(self, kind: str, name: str = "", rows: object = 1, columns: object = 1, vertices: object = ()):
+        self.kind, self.vertices = kind, vertices
+        self.dxf = {"name": name, "row_count": rows, "column_count": columns}
+
+    def dxftype(self) -> str:
+        return self.kind
+
+    def __len__(self) -> int:
+        if self.vertices is None:
+            raise ValueError("damaged")
+        return len(self.vertices)
+
+
+class _Blocks:
+    def __init__(self, blocks: dict):
+        self.blocks, self.asked = blocks, []
+
+    def get(self, name: str):
+        self.asked.append(name)
+        return self.blocks.get(name)
+
+
+class _Doc:
+    def __init__(self, blocks: dict, space: list):
+        self.blocks, self.space = _Blocks(blocks), space
+
+    def modelspace(self) -> list:
+        return self.space
+
+
+def test_a_block_s_count_is_its_pieces_each_polyline_its_vertices_and_is_made_once():
+    from jjcad.core.sketch.dxf import _repeats, drawn_by, refuse_past_the_most
+
+    block = [_Part("LINE"), _Part("LWPOLYLINE", vertices=range(50)), _Part("LINE"), _Part("LWPOLYLINE", vertices=None), _Part("CIRCLE")]
+    doc = _Doc({"B": block}, [_Part("INSERT", "B") for _ in range(300)])
+    assert drawn_by(doc, _Part("INSERT", "B")) == 1 + 50 + 1 + 1 + 1  # a damaged polyline is one piece
+    assert drawn_by(doc, _Part("INSERT", "B", rows=3, columns=4)) == 12 * 54
+    assert _repeats(_Part("INSERT", "B", rows="x")) == 1 and drawn_by(doc, _Part("INSERT", "missing")) == 0
+    doc.blocks.asked.clear()
+    refuse_past_the_most(doc, "many.dxf")  # 300 references of 54 pieces: 16,200
+    assert doc.blocks.asked == ["B"], "the block named 300 times is counted once"
+    doc.space.append(_Part("INSERT", "B", rows=71))  # 3,834 more: 20,034, though neither part passes the most alone
+    with pytest.raises(ImportFileError, match="its block references would draw 20,034 pieces"):
+        refuse_past_the_most(doc, "many.dxf")
+
+
+def test_exactly_the_most_through_blocks_is_not_refused():
+    from jjcad.core.sketch.dxf import refuse_past_the_most
+
+    refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=100, columns=200)]), "at.dxf")
+    with pytest.raises(ImportFileError, match="20,001 pieces"):
+        refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=3, columns=6667)]), "past.dxf")
+
+
+def test_the_arc_writer_s_decimals_at_their_edges():
+    from jjcad.core.sketch import svg_export
+
+    assert svg_export.CENTRE_MM == 1e-5 and svg_export.MOST_DECIMALS == 15
+    assert svg_export.arc_decimals(10.0, math.radians(90.0)) == 6 and svg_export.arc_decimals(10.0, math.radians(11.0)) == 7
+    assert svg_export.arc_decimals(1e6, 1e-12) == 15, "no more decimals than a double holds"
+    sketch = Sketch()
+    sketch._add(Arc("A1", center=(0.0, 0.0), radius=10.0, start_angle=0.1, end_angle=0.1 + math.radians(358.0)))  # four pieces of 89.5 degrees
+    data = svg_text(sketch)[0].split(' d="')[1].split('"')[0]
+    assert all(len(n.partition(".")[2]) <= 6 for n in data.replace(",", " ").split() if n[-1].isdigit()), data
+
+
+@pytest.mark.parametrize("first", [0, 1, 2])
+def test_a_short_arc_in_a_closed_chain_keeps_its_centre_whichever_piece_the_chain_starts_at(tmp_path, first):
+    for start in STARTS:
+        arc = Arc("A1", center=(0.0, 0.0), radius=500.0, start_angle=start, end_angle=start + math.radians(0.01))
+        pieces = [arc, Line("L1", start=arc.end, end=(900.0, 900.0)), Line("L2", start=(900.0, 900.0), end=arc.start)]
+        sketch = Sketch()
+        for piece in pieces[first:] + pieces[:first]:
+            sketch._add(piece)
+        assert svg_text(sketch)[0].count("<path") == 1
+        (back,) = reread_arcs(tmp_path, sketch)
+        assert math.dist(back.center, (0.0, 0.0)) <= CENTRE_MM, start
+
+
+def test_a_damaged_design_is_refused_in_one_sentence_with_its_code_and_what_was_raised(tmp_path, session):
+    from jjcad.core import fileformat
+
+    import zipfile
+
+    path = tmp_path / "broken.jjcad"
+    with zipfile.ZipFile(DATA / "box_v1.jjcad") as whole, zipfile.ZipFile(path, "w") as broken:
+        for name in whole.namelist():  # the archive whole, its history cut off in the middle
+            broken.writestr(name, whole.read(name)[:60] if name == "history.json" else whole.read(name))
+    with pytest.raises(fileformat.FileFormatError) as caught:
+        fileformat.load(path)
+    assert str(caught.value) == "broken.jjcad was not opened: it is not a JJ CAD design file, or it is damaged."
+    assert caught.value.code == "file.damaged" and caught.value.detail.startswith("JSONDecodeError: ")
+    result = session.execute("file.open", {"path": str(path)})
+    assert not result.ok and result.error.code == "file.damaged" and result.error.message == str(caught.value)
+    with pytest.raises(FileNotFoundError):
+        fileformat.load(tmp_path / "nowhere.jjcad")
