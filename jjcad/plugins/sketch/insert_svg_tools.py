@@ -40,7 +40,7 @@ from jjcad.core.sketch.check import refuse_past_reach
 from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError, centred_map, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.svg import read_svg
-from jjcad.core.sketch.transform import Similarity, transformed
+from jjcad.core.sketch.transform import Similarity
 from jjcad.core.units import file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
@@ -132,8 +132,8 @@ class InsertSvgTool(SketchTool):
     def __init__(self, session: Any, editor, dialog: InsertSvgDialog) -> None:
         super().__init__(session, editor)
         self.dialog = dialog
-        self.preview: list = []
         self.display = Display()
+        self.sampled: ImportedDrawing | None = None  # the drawing the display holds, sampled when its file was chosen
         self.sim: Similarity | None = None
         self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
         self.grab_point: tuple[float, float] | None = None
@@ -147,12 +147,18 @@ class InsertSvgTool(SketchTool):
         return "Insert SVG: type the distances, the angle and the scale, or drag the arrows, the ring and the corner grip; OK"
 
     def refresh(self) -> None:
-        """The preview again from the dialog's values."""
+        """The preview again from the dialog's values. The drawing's curves are sampled once, when its file is chosen;
+        a value typed or a grip dragged only changes the map they are shown through (item E15), drawn as fine as the
+        screen's scale asks (F22)."""
         self.sim = self.dialog.placement()
         drawing = self.dialog.drawing
-        self.preview = [transformed(e, self.sim) for e in drawing.entities] if self.sim is not None and drawing is not None else []
-        self.display.set(self.preview)  # sampled once here, drawn as fine as the screen's scale asks (F22)
-        self.dialog.view_fit.shown(self.editor.plane, self.display.box())  # fitted when its file was just chosen or its size just changed (F22, F26)
+        if drawing is not self.sampled or self.sim is None:
+            self.display.set(drawing.entities if self.sim is not None and drawing is not None else [])
+            self.sampled = drawing if self.sim is not None else None
+        if self.sim is not None:
+            self.display.place(self.sim)
+        if self.dialog.view_fit.pending:  # fitted when its file was just chosen or its size just changed (F22, F26)
+            self.dialog.view_fit.shown(self.editor.plane, self.display.box())
         self.changed()
 
     # -- the manipulator (API 1.10 grips) -----------------------------------------------------------------------------

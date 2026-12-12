@@ -52,7 +52,7 @@ import time
 from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch import splines
@@ -439,6 +439,8 @@ class SketchPainter:
                 self._draw_polyline(painter, plane, item[1])
             elif kind == "smooth":  # a curve shown before it is inserted, through its points' own places (chunk 6b item F22)
                 self._draw_smooth(painter, plane, item[1])
+            elif kind == "curves":  # every curve of a placed drawing, drawn through its map (Phase 2.5 item E15)
+                self._draw_curves(painter, plane, item[1], item[2])
             elif kind == "highlight":  # a curve piece Trim would remove or Extend would add (chunk 5 item 3; departure 39)
                 painter.setPen(QPen(QColor(*theme.SKETCH_TRIM_HIGHLIGHT), theme.SKETCH_HOVER_WIDTH))
                 points = spec_of(item[1]).sample(item[1])
@@ -677,6 +679,30 @@ class SketchPainter:
         for p in points[1:]:
             path.lineTo(project(*plane.to_3d(*p)))
         painter.drawPath(path)
+
+    def _draw_curves(self, painter, plane, polylines, sim) -> None:
+        """A placed drawing's curves (``insert_display.Display``): ``polylines`` are theirs in the file's own
+        millimetres, each a ``QPolygonF``, and ``sim`` maps those into the sketch. They are drawn through that map and the plane's own
+        place on the canvas as one transform, so no point is projected here (item E15: a drag's move projected
+        108,000 points before); the view is a parallel one, so three projected points give the plane's map exactly,
+        through the points' own places as ``_draw_smooth`` draws (not the pixel grid's). The pen keeps its width
+        whatever the scale."""
+        project = self.canvas.project_to_screen
+        span = 1000.0  # millimetres between the projected points: their places differ by far more than a rounding
+        o, a, b = project(*plane.to_3d(0.0, 0.0)), project(*plane.to_3d(span, 0.0)), project(*plane.to_3d(0.0, span))
+        ux, uy, vx, vy = (a.x() - o.x()) / span, (a.y() - o.y()) / span, (b.x() - o.x()) / span, (b.y() - o.y()) / span
+        c, s = sim.scale * math.cos(sim.turn), sim.scale * math.sin(sim.turn)
+        f = -1.0 if sim.flip else 1.0  # the map: (x, y) to shift + scale * turn(x, f * y)
+        tx, ty = sim.shift
+        to_canvas = QTransform(ux * c + vx * s, uy * c + vy * s, f * (vx * c - ux * s), f * (vy * c - uy * s), o.x() + ux * tx + vx * ty, o.y() + uy * tx + vy * ty)
+        pen = QPen(painter.pen())
+        pen.setCosmetic(True)
+        painter.save()
+        painter.setPen(pen)
+        painter.setWorldTransform(to_canvas, True)
+        for polyline in polylines:
+            painter.drawPolyline(polyline)
+        painter.restore()
 
     # -- badges ------------------------------------------------------------------------------
     def _paint_badges(self, painter, editor) -> None:
