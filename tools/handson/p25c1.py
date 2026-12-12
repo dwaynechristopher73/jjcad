@@ -28,7 +28,7 @@ from handson import p2c5
 from handson.driver import REPO, App, OUT_ROOT, OutsideApp, Result, foreground_owner, fresh_out_dir, guarded, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import draw_line, press, typed
-from handson.p2c6 import GateRun, canvas_count, clear_steps, close_parameters, dimension_at, earlier_run, merged, new_document, sketch_on_xy
+from handson.p2c6 import GateRun, canvas_count, clear_steps, close_parameters, dimension_at, earlier_run, insert_file, merged, new_document, pick_xy, sketch_on_xy
 
 OUT_DIR = OUT_ROOT / "p25c1"
 TITLE = "Phase 2.5 (p25c1, the engine foundations' UI steps)"
@@ -82,6 +82,14 @@ STEPS = [
         "alone free (before E14 the pattern's ties took 2.3 s to solve and diagnose and the probe gave up, the copies drawn free). Double-click "
         "d1's text, type 12, Enter: within a second every rectangle is 12 wide, the time from Enter to the solved state printed, and every "
         "copy still fixed.",
+    ),
+    (
+        8,
+        "E15: in a new design, Solid tab, Insert SVG, and a crafted file of 1,297 bytes (sixteen groups, each drawing the one before it twice with "
+        "use: 65,536 copies of one line; written for the step into the run's folder): the dialog's message line refuses it in one sentence with the "
+        "count, at once, and nothing is in the design. The SVG File row again and a traced drawing of 2,000 small Bezier curves (40 rows of 50, "
+        "written for the step), then XY: the drawing previewed in the sketch blue with the manipulator on it. The X arrow dragged left along "
+        "itself: the whole drawing follows the pointer and X Distance falls below 0. Cancel: no sketch, the design as it was.",
     ),
     (
         9,
@@ -173,6 +181,7 @@ STEP_TITLES = {
     4: "E6b: a refused Fillet's fix offered beside its sentence; one click runs it as one undo step",
     5: "E11: a large STEP file read as a job: the readout and Cancel; a ViewCube click answered meanwhile; Cancel keeps the design",
     6: "E8: the MCP server over stdio; its screenshot against the window's view of the same design",
+    8: "E15: a crafted SVG refused in one sentence with its count; a drawing of 2,000 Beziers previewed and dragged by the X arrow",
     7: "E14: a 10 x 10 pattern of a rectangle on a constrained seed: the edit timed, no copy coloured free",
     9: "E13: the app killed during an edit; the next launch offers its recovery copy; Open gives the edit back; a save ends the copy",
     10: "E17: the tooltip card in two stages on Line; none with Show Tooltips off",
@@ -1532,6 +1541,126 @@ LONG_LINE = "L501"  # its free line from the chain's first point, 80 mm out and 
 CHECK_LIMIT_S = 180.0  # the worker's check of 1,001 curves: about 13 s in a process alone here, with the worker's start and the PC's load
 
 
+FAN_OUT_REFUSAL = "fan_out.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
+
+
+def write_fan_out(path: Path, levels: int = 16) -> None:
+    """Item E15's crafted SVG: a line, and ``levels`` groups each drawing the one before it twice with ``use``."""
+    head = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
+    groups = "".join(f'<g id="g{n}"><use xlink:href="#g{n - 1}"/><use xlink:href="#g{n - 1}" x="1"/></g>' for n in range(1, levels + 1))
+    path.write_text(f'{head}<defs><path id="g0" d="M0 0 L1 1"/>{groups}</defs><use xlink:href="#g{levels}"/></svg>', encoding="utf-8")
+
+
+def write_traced(path: Path, columns: int = 50, rows: int = 40) -> None:
+    """A drawing of 2,000 cubic Beziers, each a small S some 4 mm long, 5 mm apart (as ``tests/ui/sketch/test_insert_svg_drag.py``'s)."""
+    curves = []
+    for i in range(columns * rows):
+        x, y = 5.0 * (i % columns), 5.0 * (i // columns)
+        curves.append(f"M{x} {y} C{x + 1.5} {y + 3} {x + 2.5} {y - 3} {x + 4} {y}")
+    width, height = 5 * columns, 5 * rows
+    path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" viewBox="0 -5 {width} {height}"><path d="{" ".join(curves)}"/></svg>',
+        encoding="utf-8",
+    )
+
+
+def step_8(run: Run) -> None:
+    r = run.begin("8", "Insert SVG: a crafted file; then 2,000 Beziers; XY; drag the X arrow left; Cancel", STEP_TEXT[8])
+    if not new_document(run, r):
+        return
+    fan, traced = run.out_dir / "fan_out.svg", run.out_dir / "traced_2000.svg"
+    write_fan_out(fan)
+    write_traced(traced)
+    r.note(f"the crafted file is {fan.stat().st_size} bytes, the traced drawing {traced.stat().st_size} bytes")
+    if not run.click_toolbar_button("sketch.insert_svg"):
+        return
+    began = time.perf_counter()
+    if not insert_file(run, r, "Select SVG File", fan):
+        return
+    message = p2c5.dialog_control(run, "insert_svg_dialog", "message")
+    answered = time.perf_counter() - began
+    said = message.text if message is not None else ""
+    run.park()
+    run.view(
+        r,
+        "step_8_refused",
+        "The crafted file chosen: the Insert SVG dialog in the Command panel, its message line reading that fan_out.svg was not read: its use "
+        "elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file; nothing of the file drawn on the canvas, where only the "
+        "three origin planes offered for the dialog's plane pick stand, small, at the origin; no sketch in the Browser.",
+        settle=0.5,
+    )
+    r.check(said == FAN_OUT_REFUSAL, f"the dialog's message line refuses the file in one sentence with the count (UI Automation '{said}')")
+    r.check(answered < 6.0, f"the refusal stood {answered:.1f} s after the file selection opened (the typing of its path and a second's wait in that)")
+    features = [(f.get("name"), f.get("type")) for f in (run.app.state().get("document") or {}).get("features") or []]
+    r.check(features == [] and not run.app.read().get("sketch"), f"nothing is in the design and no sketch is open ({features})")
+    if not p2c5.click_widget(run, r, "insert_svg_dialog", "file"):
+        return
+    if not insert_file(run, r, "Select SVG File", traced) or not pick_xy(run, r):
+        return
+    if run.app.wait_for("sketch", True, timeout=6.0) is None:
+        run.fail(r, "no_preview", "picking XY made no preview sketch for the traced drawing")
+        return
+    time.sleep(1.2)
+    run.rest()
+    run.view(
+        r,
+        "step_8_preview",
+        "The traced drawing chosen and XY picked: 2,000 small S curves in 40 rows of 50, in the sketch blue, fitted to the canvas, the manipulator "
+        "(an X and a Y arrow, a ring, a scale grip) on their middle; the message line empty, the SVG File row reading traced_2000.svg.",
+        settle=0.6,
+    )
+    after = p2c5.dialog_control(run, "insert_svg_dialog", "message")
+    r.check(after is None or after.text == "", f"the message line is empty for a file that reads ('{after.text if after is not None else ''}')")
+    x_before = p2c5.dialog_control(run, "insert_svg_dialog", "x")
+    x0 = x_before.text if x_before is not None else ""
+    man = run.manipulator() or {}
+    hub, tips = man.get("hub"), man.get("tips") or []
+    if not hub or len(tips) != 2:
+        run.fail(r, "no_manipulator", f"no X arrow to drag (probe {man})")
+        return
+    tip = tips[0]
+    length = math.dist(hub, tip) or 1.0
+    ux, uy = (tip[0] - hub[0]) / length, (tip[1] - hub[1]) / length
+    grip = run.grips().get("x")
+    start = (grip[0] + grip[2] // 2, grip[1] + grip[3] // 2) if grip else (round(hub[0] + ux * length * 0.8), round(hub[1] + uy * length * 0.8))
+    began = time.perf_counter()
+    run.drag(start, (round(start[0] - ux * 60), round(start[1] - uy * 60)), steps=12)  # left: to the right the drawing would pass under the ViewCube
+    dragged = time.perf_counter() - began
+    time.sleep(0.6)
+    x_after = p2c5.dialog_control(run, "insert_svg_dialog", "x")
+    x1 = x_after.text if x_after is not None else ""
+    run.rest()
+    run.view(
+        r,
+        "step_8_dragged",
+        "The X arrow dragged 60 px left along itself: the whole drawing and its manipulator moved left with it, every curve still drawn, clear of "
+        "the ViewCube, and X Distance in the dialog reads a number below 0.",
+        settle=0.5,
+    )
+
+    def number(text: str) -> float:
+        digits = "".join(ch for ch in text if ch.isdigit() or ch in ".-")
+        return float(digits) if digits not in ("", "-", ".") else float("nan")
+
+    r.check(number(x1) < number(x0), f"X Distance fell with the drag to the left ('{x0}' then '{x1}')")
+    r.note(f"the drag of 12 moves took {dragged:.1f} s by real input, the pointer's own pauses in that; the frame rate is tests/ui/sketch/test_insert_svg_drag.py's")
+    if not p2c5.click_widget(run, r, "insert_svg_dialog", "cancel"):
+        return
+    time.sleep(0.8)
+    run.park()
+    run.view(
+        r, "step_8_cancelled", "Cancel: the dialog closed, the preview and its sketch gone: an empty design, no sketch in the Browser.", settle=0.5, mask_status_message=True
+    )
+    state = run.app.state()
+    features = [(f.get("name"), f.get("type")) for f in (state.get("document") or {}).get("features") or []]
+    r.check(features == [] and not run.app.read().get("sketch"), f"nothing is left in the design ({features})")
+    r.note(
+        "Item E15: what a file's use elements walk and draw is counted and refused past 20,000 (jjcad/core/sketch/imported.py, EXPANDED_MOST); the "
+        "preview's curves are sampled once and a drag only changes the map they are drawn through (jjcad/plugins/sketch/insert_display.py). "
+        "tests/unit/sketch/test_import_hardening.py and tests/ui/sketch/test_insert_svg_drag.py hold both."
+    )
+
+
 def step_16(run: Run) -> None:
     r = run.begin("16", "Ctrl+N; Ctrl+O free_outline.jjcad; Sketch1; Horizontal/Vertical on the long line; its check: the words, Cancel, the wheel, Ctrl+Z; the answer", STEP_TEXT[16])
     if not FREE_OUTLINE.is_file():
@@ -2114,7 +2243,7 @@ def step_12(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
 
 
 def main(argv: list[str] | None = None) -> int:
