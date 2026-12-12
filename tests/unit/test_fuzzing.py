@@ -179,7 +179,7 @@ def test_a_design_file_is_changed_inside_its_members_as_well_as_in_its_bytes():
 
 
 def test_the_two_new_readers_have_their_samples_their_counts_and_their_kept_files():
-    assert set(fuzzing.EXTENSION) == {"dxf", "svg", "jjcad", "step"}
+    assert {"dxf", "svg", "jjcad", "step"} <= set(fuzzing.EXTENSION)  # and any kind another test file adds (tests/hostile.py's: run 1325)
     assert len(fuzzing.seeds("jjcad")) >= 15 and len(fuzzing.seeds("step")) >= 2
     assert fuzzing.count_of("step") < fuzzing.count_of("jjcad") == fuzzing.count_of("svg") == fuzzing.COUNT, "a STEP file costs a worker process"
     files = fuzzing.kept("jjcad") + fuzzing.kept("step")
