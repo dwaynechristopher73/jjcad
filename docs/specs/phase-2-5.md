@@ -1229,6 +1229,10 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Behaviour.** A cap on the drawn elements a file expands to, with the count in the refusal's sentence, set from what the import handles within its time test; ROADMAP's "thousand-fold fan-out" is superseded, because a thousand copies of one path is a legitimate drawing and is read in 6 to 10 ms today (S6); the crafted case is a multiplying one (16 levels of two make 65,536 copies from 1,173 bytes, read in 0.57 s today). The same cap for a DXF's nested blocks. An own guard on expansion below expat's 8 MiB threshold (a 404-byte file gives 800,000 lines today), which leaves an Illustrator file's plain entities read; no `defusedxml` (decision 188). The preview's drag re-transforms cached polylines. The imported arc's centre is held to a stated bound where a later step leans on it (S141).
 
+**The file-bytes kit, two more readers (decision 586 (a)).** E20's kit (`tests/fuzzing.py`) is extended to the `.jjcad` reader and to STEP through its worker, with E20's short and deep profiles and its kept-file folders (`tests/data/fuzz/jjcad/`, `tests/data/fuzz/step/`). It gains the three mutations it lacks: appended garbage; every truncation length of a file up to 1,024 bytes; a per-file time budget below the hang limit, a file over it kept as slow. Each is seen failing first. The method's source is SolidCraft's `crates/testkit`; no code is copied, so no NOTICE.
+
+**STEP limits (decision 586 (a), the study's second row).** A STEP file past the import's cap is refused whole in one sentence, never read part-way. The import worker runs under a memory cap (`jjcad/core/jobs.py` declares `ProcessMemoryLimit` and never sets it), so a file that would exhaust memory ends in a refusal and a freed worker, never a stalled PC.
+
 **Source.** S134, S135, S138 and S141 of chunk 6. Not a Fusion behaviour.
 
 **Tests.**
@@ -1236,6 +1240,9 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - A crafted file growing a hundredfold under expat is refused below 8 MiB. Fails first today.
 - The Insert SVG preview of 2,000 Beziers drags at or above 14 frames a second (a timing test, the faster of two). Fails first: 71 ms a move in S138.
 - A tiny arc of a large radius re-reads with its centre inside the bound. Fails first on S141's figure.
+- The `.jjcad` and STEP readers each have a fuzz test whose faulting files are kept and replayed, as DXF's and SVG's are; each fails first with its reader left out of `EXTENSION`.
+- Appended garbage, the truncation sweep and the per-file budget each find a planted fault: seen failing first with that mutation stubbed out.
+- A STEP worker that passes its memory cap ends in a refusal sentence and the worker gone. Fails first today (no cap is set).
 
 **Hands-on.** `p25c1` step 8.
 
