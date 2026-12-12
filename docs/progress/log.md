@@ -2305,3 +2305,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-12 10:04 gate quick: passed, 13 passed in 14.49 s, 0.4 min (run 20261212-100441627486-7544)
 - 2026-12-12 10:06 gate quick: passed, 13 passed in 14.16 s, 0.3 min (run 20261212-100602125981-18236)
 - 2026-12-12 10:07 start M-R26: started in session PP68
+- 2026-12-12 10:33 gate quick: failed, 2059 passed in 330.11 s, 1 failed, 1734 passed in 202.22s (0:03:22), 6.0 min (run 20261212-103357973454-2796)
+- 2026-12-12 10:40 gate quick: passed, 2060 passed in 338.84 s, 6.2 min (run 20261212-104049289781-2448)
+- 2026-12-12 11:08 gate full: passed, 5512 passed in 1543.93 s, 26.1 min (run 20261212-110819522815-10108)
+- 2026-12-12 11:52 gate full: passed, 5512 passed in 2576.74 s, 43.4 min (run 20261212-115202049517-20676)
+- 2026-12-12 12:18 gate full: passed, 5512 passed in 1576.54 s, 26.7 min (run 20261212-121859882584-19672)
+- 2026-12-12 12:48 gate quick: passed, 1711 passed in 272.87 s, 5.1 min (run 20261212-124848626465-15144)
+- 2026-12-12 13:15 gate full: passed, 5519 passed in 1559.36 s, 26.3 min (run 20261212-131559863376-18692)
+- 2026-12-12 13:16 pass M-R26: 3162fc1, c154315; full 5519 passed in 1559.36 s at c154315; reviewer: item-check round 1 (wf_977fb475, not held: the item changes no file the lenses read): the reviewer FLAG, its two majors (rows 1 and 2, the item's base and the empty phases untested) fixed in c154315, its notes taken in c154315 or answered in S338; Mr. Hamilton FLAG, his two FLAGs (rows 3 and 4, the detector read as M-R16 (b) reads, a stopped level's run figures) fixed in c154315; no FAIL, no blocker; no verifier (decision 612 (d))
+- 2026-12-12 13:16 usage M-R26: session PP68 (2026-12-12 15:07Z to 18:16Z, the last request read) 247 requests (160 the session's, 87 its subagents'), tokens in 77358028 (67266007 the session's, 10092021 its subagents'), cached re-reads 76634073, new input 723955, output 321548; weekly allowance weekly all models 31 percent at the item's start (setup's reading), 35 at the pass; Fable 49 and 49
+- 2026-12-12 13:16 method M60 (session PP68, 3162fc1): Item M-R26 (decisions 549, 559 (c) and 612; Mr. Hamilton's H3). Before: a gate level (quick, full, screen) ran every selected test in its runs (item M-R25's two

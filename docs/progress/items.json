@@ -5922,14 +5922,42 @@
    "chunk": "phase-2-5",
    "title": "Red runs fail fast",
    "spec": "docs/specs/phase-2-5.md#m-r26",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP68"
    ],
    "started": "2026-12-12",
    "base": "00e3384fa3f56add67bdc0816bd18e7cf0a256ea",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3162fc1",
+    "c154315"
+   ],
+   "gate": {
+    "tree": "450cc516ad4c164ae4d2c6f87a2d096254b34af1",
+    "full": {
+     "count": 5519,
+     "seconds": 1559.36,
+     "head": "c154315",
+     "date": "2026-12-12T13:15:59"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_977fb475, not held: the item changes no file the lenses read): the reviewer FLAG, its two majors (rows 1 and 2, the item's base and the empty phases untested) fixed in c154315, its notes taken in c154315 or answered in S338; Mr. Hamilton FLAG, his two FLAGs (rows 3 and 4, the detector read as M-R16 (b) reads, a stopped level's run figures) fixed in c154315; no FAIL, no blocker; no verifier (decision 612 (d))",
+   "check": "item-check wf_977fb475",
+   "judged": {
+    "base": "00e3384",
+    "changed": [
+     "tools/gate.py",
+     "tools/gate_phase.py",
+     "tools/gate_tier.py",
+     "tools/items.py",
+     "tools/verify_report.py"
+    ],
+    "tree": "450cc516ad4c",
+    "pass_by": "f7063fdaffc341633645a1cb26a94f010f21ab8d"
+   },
+   "passed": "2026-12-12"
   },
   {
    "id": "E15",
