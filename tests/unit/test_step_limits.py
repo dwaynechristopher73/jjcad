@@ -1,0 +1,83 @@
+"""Phase 2.5 item E15 (decision 586 (a), the STEP limits): a STEP file past the import's size is refused whole in one
+sentence before any worker starts, and the import's worker runs under a cap on the memory it may commit, so a file
+that would exhaust memory ends in a refusal sentence and the worker gone, never a stalled PC.
+
+The worker is the real one; ``JJCAD_STEP_WORKER_FAULT=memory`` makes it ask for memory until it is refused, 2 GiB at
+most (with no cap it gives up there and reads the file, which is how the test fails without one).
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+from jjcad.core import importers, jobs
+from jjcad.core.importers import StepImport, StepImportError, read_step_validated
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+TWO_BOXES = DATA / "two_boxes.step"  # 33,428 bytes
+INCH_BOX = DATA / "inch_box.step"  # 6,317 bytes
+CAP = 512 * 2**20  # the test's cap: the worker with the kernel loaded takes some 120 MB of it
+WAIT_S = 120
+
+
+def ended(read: StepImport) -> jobs.Job:
+    assert read.wait(WAIT_S), "the read did not end"
+    assert read.job is not None
+    return read.job
+
+
+def test_a_step_worker_that_passes_its_memory_cap_ends_in_a_refusal_sentence_and_the_worker_gone(monkeypatch):
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "memory")
+    read = StepImport(TWO_BOXES, memory=CAP).start()
+    job = ended(read)
+    with pytest.raises(StepImportError) as caught:
+        read.finish()
+    assert str(caught.value) == "two_boxes.step was not imported: reading it needed more than 0.5 GB of memory, the most JJ CAD gives one import on this PC."
+    assert caught.value.code == "job.memory" and job.error is not None and job.error.code == "job.memory"
+    assert job.process is not None and job.process.poll() is not None, "the worker is still running"
+    assert 0.8 * CAP <= job.peak <= CAP, f"the worker's peak was {job.peak / 2**20:.0f} MB under a cap of {CAP / 2**20:.0f} MB"
+
+
+def test_a_worker_that_dies_at_its_cap_without_an_answer_is_read_as_memory_too():
+    """The kernel's own out-of-memory can end the worker with no Python error to answer with: the peak says why."""
+    script = "import os\nheld = []\ntry:\n    while len(held) < 64:\n        held.append(bytearray(32 << 20))\nexcept MemoryError:\n    os._exit(3)\n"
+    job = jobs.Job("job1", "test.memory", command=[sys.executable, "-c", script], memory=256 * 2**20).start()
+    assert job.wait(WAIT_S)
+    assert job.state == jobs.FAILED and job.error is not None and job.error.code == "job.memory", job.error
+    assert "needed more than 0.2 GB of memory" in job.error.message and job.exit_code == 3
+
+
+def test_a_worker_that_fails_far_below_its_cap_is_not_called_memory():
+    job = jobs.Job("job1", "test.crash", command=[sys.executable, "-c", "import os; os._exit(3)"], memory=CAP).start()
+    assert job.wait(WAIT_S)
+    assert job.error is not None and job.error.code == "job.worker_crashed" and job.peak < 0.5 * CAP
+
+
+def test_a_read_inside_its_cap_is_as_before_and_every_worker_has_a_cap_by_default():
+    result = read_step_validated(TWO_BOXES, memory=1024 * 2**20)
+    assert len(result.bodies) == 2
+    read = StepImport(INCH_BOX).start()
+    job = ended(read)
+    assert len(read.finish().bodies) == 1
+    assert job.memory == jobs.memory_most() and 2**30 <= job.memory, "half the PC's memory, a gigabyte at the least on any PC JJ CAD runs on"
+    assert 50 * 2**20 < job.peak < job.memory, f"the peak read from the worker's job object: {job.peak}"
+
+
+def test_a_step_file_past_the_most_is_refused_whole_in_one_sentence_before_any_worker_starts(monkeypatch):
+    assert importers.MOST_BYTES == 512 * 2**20
+    assert (
+        importers.too_large("plant.step", 700 * 2**20) == "plant.step was not imported: it is 700.0 MB, more than the 512.0 MB JJ CAD reads from one STEP file."
+    )
+    monkeypatch.setattr(importers, "MOST_BYTES", 20_000)  # between the two samples' sizes
+    session_jobs = jobs.Jobs()
+    with pytest.raises(StepImportError) as caught:
+        StepImport(TWO_BOXES, jobs_list=session_jobs).start()
+    assert (
+        str(caught.value).startswith("two_boxes.step was not imported: it is 0.0 MB, more than the 0.0 MB JJ CAD reads")
+        and caught.value.code == "import.file.too_much"
+    )
+    assert session_jobs.all() == [], "a worker was started for a file past the most"
+    assert len(read_step_validated(INCH_BOX, jobs_list=session_jobs).bodies) == 1  # a file inside it is read

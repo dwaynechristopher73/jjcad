@@ -13,7 +13,10 @@ it is running, with its stage and figure, until the bodies are ready. Once
 it has ended, ``finish()`` hands back the named ``Body`` objects or raises
 one ``StepImportError`` with a message for the user: a bad file, a worker
 that crashed (OCCT's reader and checker can), a cancel
-(``StepImportCancelled``), or a worker that ran past the time limit. The app
+(``StepImportCancelled``), a worker that ran past the time limit, a file
+larger than ``MOST_BYTES`` (refused before any worker starts) or a worker
+that needed more memory than a job may take (``jobs.memory_most``; Phase 2.5
+item E15). The app
 process never touches the untrusted file itself (rule 10).
 ``read_step_validated(path)`` is all of it in one blocking call, for a
 caller with no window. No Qt here; the shell plugin polls the read with a
@@ -52,6 +55,11 @@ from jjcad.kernel.step_worker import BODIES_DIR
 log = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_S = 30 * 60
+# The largest STEP file read (Phase 2.5 item E15): past it the file is refused whole before its worker starts. Set
+# from what the import handles inside its time limit and a worker's memory, measured at the item on a 38.5 MB file of
+# 4,000 solids (``tests/data/make_many_solids_step.py``): 49.9 s and a peak of 437 MB, so 1.3 s and 8.2 MB a megabyte
+# over the worker's own 121 MB; 512 MB is then some 11 minutes of the 30 and 4.3 GB, half the memory of an 8 GB PC.
+MOST_BYTES = 512 * 2**20
 KIND = "import.step"
 LOADING = "loading body {n} of {count}"  # the read's last stage, in this process: the worker's bodies named
 
@@ -77,13 +85,19 @@ class ImportResult:
     unit: Unit | None = None  # the file's own length unit, when it states one JJ CAD offers for a design (item E19)
 
 
+def too_large(name: str, size: int) -> str:
+    """The one sentence of a STEP file past ``MOST_BYTES``, its size and the most in megabytes."""
+    return f"{name} was not imported: it is {size / 2**20:,.1f} MB, more than the {MOST_BYTES / 2**20:,.1f} MB JJ CAD reads from one STEP file."
+
+
 class StepImport:
     """One STEP read as a job: see the module. ``jobs_list`` is the session's list, so ``jobs.list`` names the read
     and ``jobs.cancel`` stops it; without one the read keeps a list of its own."""
 
-    def __init__(self, path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S, jobs_list: jobs.Jobs | None = None) -> None:
+    def __init__(self, path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S, jobs_list: jobs.Jobs | None = None, memory: int | None = None) -> None:
         self.path = Path(path)
         self.timeout = timeout
+        self.memory = memory  # the most the worker may commit, bytes; None: the jobs' own (``jobs.memory_most``)
         self._jobs = jobs_list if jobs_list is not None else jobs.Jobs()
         self.job: jobs.Job | None = None
         self._started = 0.0
@@ -91,6 +105,9 @@ class StepImport:
     def start(self) -> StepImport:
         if not self.path.is_file():
             raise StepImportError(f"{self.path} does not exist")
+        size = self.path.stat().st_size
+        if size > MOST_BYTES:  # refused whole, never read part-way (item E15)
+            raise coded(StepImportError(too_large(self.path.name, size)), "import.file.too_much")
         self._started = time.perf_counter()
         out_dir = Path(tempfile.mkdtemp(prefix="jjcad-step-"))
 
@@ -101,7 +118,7 @@ class StepImport:
             return self._load(job, report, out_dir)
 
         try:
-            self.job = self._jobs.start(KIND, {"path": str(self.path), "out_dir": str(out_dir)}, timeout=self.timeout, cwd=out_dir, after=load, cleanup=tidy)
+            self.job = self._jobs.start(KIND, {"path": str(self.path), "out_dir": str(out_dir)}, timeout=self.timeout, cwd=out_dir, after=load, cleanup=tidy, memory=self.memory)
         except BaseException:
             tidy()
             raise
@@ -183,6 +200,9 @@ class StepImport:
                 "job.worker_crashed",
                 detail=error.detail,
             )
+        if error.code == "job.memory":
+            words = f"{name} was not imported: reading it needed more than {job.memory / 2**30:.1f} GB of memory, the most JJ CAD gives one import on this PC."
+            return coded(StepImportError(words), "job.memory", detail=error.detail)
         if error.code == "job.timed_out":
             return coded(StepImportError(f"Reading {name} did not finish within {self.timeout / 60:.0f} minutes; the import was stopped"), "job.timed_out")
         # The message is plain English; the reader's own words, or a fault's, go to the log and the detail.
@@ -192,8 +212,10 @@ class StepImport:
         return coded(StepImportError(f"{name} could not be read."), "import.step.failed", detail=error.detail)
 
 
-def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S, jobs_list: jobs.Jobs | None = None) -> ImportResult:
+def read_step_validated(
+    path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S, jobs_list: jobs.Jobs | None = None, memory: int | None = None
+) -> ImportResult:
     """Read and validate ``path`` in a worker process and wait for it; return the bodies."""
-    read = StepImport(path, timeout, jobs_list).start()
+    read = StepImport(path, timeout, jobs_list, memory).start()
     read.wait()
     return read.finish()

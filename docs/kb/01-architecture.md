@@ -42,13 +42,13 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 738 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 679 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 327 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/errors.py` | 328 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 245 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 503 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/handles.py` | 199 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
-| `jjcad/core/importers.py` | 199 | Importing geometry from outside files, in a worker process. |
-| `jjcad/core/jobs.py` | 591 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
+| `jjcad/core/importers.py` | 221 | Importing geometry from outside files, in a worker process. |
+| `jjcad/core/jobs.py` | 704 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
 | `jjcad/core/journal.py` | 684 | The record of commands (Phase 2.5 item E3b; API 1.23): every committed step of a design as one JSON line, kept in JJ CAD's own folder, read back by ``history.list`` and ``history.diff`` and run again by ``replay``. |
 | `jjcad/core/logging_setup.py` | 253 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 249 | Stable element naming. |
@@ -111,7 +111,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 95 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
 | `jjcad/kernel/step.py` | 148 | STEP reading (no UI, no subprocess logic here). |
-| `jjcad/kernel/step_worker.py` | 78 | The STEP import's work, run in a worker process: a STEP file is read and validated and the result written to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
+| `jjcad/kernel/step_worker.py` | 89 | The STEP import's work, run in a worker process: a STEP file is read and validated and the result written to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
 | `jjcad/kernel/text.py` | 218 | Text outlines from the system fonts through OCCT (Phase 2 chunk 4 item 4; no Qt, no ``core`` imports). |
 | `jjcad/kernel/topo.py` | 112 | Topology helpers over OCP: sub-shape enumeration, adjacency, identity. |
 | `jjcad/kernel/validate.py` | 55 | Shape validation and healing. |
@@ -221,7 +221,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-190 modules, 64365 lines.
+190 modules, 64512 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

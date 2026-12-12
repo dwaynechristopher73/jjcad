@@ -35,6 +35,12 @@ worker inside a long kernel call, which cannot notice its input closing, ends wi
 input closed: the parent has gone) leaves by itself with ``ORPHAN_EXIT``; a window's close cancels its session's
 running jobs (``Jobs.cancel_all``).
 
+No worker takes the PC's memory (Phase 2.5 item E15). Each worker also joins a job object of its own that caps the
+memory the process may commit (``memory``, by default ``memory_most()``: half the PC's memory): past it Windows
+refuses the worker's next allocation, so its work fails (Python's ``MemoryError``, the kernel's own, or a crash) where
+it would have filled the PC. A job that failed with its worker's peak at the cap gives the error ``job.memory``,
+whatever form the failure took.
+
 ``after`` is the part of a job's work done in this process once the worker has answered ``done`` (a STEP read's
 bodies loaded and named): it runs on the job's own thread as ``after(job, report)`` and what it returns is the job's
 ``outcome``. It is the same job to ``jobs.list`` and ``jobs.cancel``: the job stays ``running`` with ``after``'s own
@@ -144,11 +150,61 @@ def _error(data: object) -> CommandError:
     return CommandError(INTERNAL, INTERNAL_SENTENCE, detail=f"the worker's error did not read: {data!r}")
 
 
-# -- the workers' tie to this process (Windows) -------------------------------------------------------------------------
+# -- the workers' tie to this process and their memory (Windows) --------------------------------------------------------
 _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+_JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
 _EXTENDED_LIMIT_INFORMATION = 9
+MEMORY_SHARE = 0.5  # of the PC's memory: the most one worker may commit (item E15)
+MEMORY_AT_THE_CAP = 0.8  # a failed worker whose peak reached this share of its cap failed for memory
 _tie_lock = threading.Lock()
 _tie: int | None = None  # the job object's handle, held for this process's life; 0 when Windows gave none
+
+
+def _job_object(flags: int, process_memory: int = 0) -> int:
+    """A new Windows job object with these limit flags (and the most one of its processes may commit, in bytes); its
+    handle, or 0 where Windows gave none."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
+            ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", Basic),
+            ("IoInfo", ctypes.c_ulonglong * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.CreateJobObjectW(None, None)
+    limits = Extended()
+    limits.BasicLimitInformation.LimitFlags = flags
+    limits.ProcessMemoryLimit = process_memory
+    if not handle:
+        return 0
+    if not kernel32.SetInformationJobObject(handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)):
+        kernel32.CloseHandle(handle)
+        return 0
+    return int(handle)
 
 
 def _tie_handle() -> int:
@@ -157,47 +213,83 @@ def _tie_handle() -> int:
     with _tie_lock:
         if _tie is None:
             import ctypes
-            from ctypes import wintypes
 
-            class Basic(ctypes.Structure):
-                _fields_ = [
-                    ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
-                    ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
-                    ("LimitFlags", wintypes.DWORD),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t),
-                    ("ActiveProcessLimit", wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t),
-                    ("PriorityClass", wintypes.DWORD),
-                    ("SchedulingClass", wintypes.DWORD),
-                ]
-
-            class Extended(ctypes.Structure):
-                _fields_ = [
-                    ("BasicLimitInformation", Basic),
-                    ("IoInfo", ctypes.c_ulonglong * 6),
-                    ("ProcessMemoryLimit", ctypes.c_size_t),
-                    ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                    ("PeakJobMemoryUsed", ctypes.c_size_t),
-                ]
-
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
-            kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-            kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
-            kernel32.SetInformationJobObject.restype = wintypes.BOOL
-            handle = kernel32.CreateJobObjectW(None, None)
-            limits = Extended()
-            limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            if not handle or not kernel32.SetInformationJobObject(handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)):
+            _tie = _job_object(_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+            if not _tie:
                 log.warning(
                     "no job object for the workers (Windows error %s): a worker inside a long kernel call may outlive a crash of the app",
                     ctypes.get_last_error(),
                 )
-                handle = 0
-            _tie = int(handle or 0)
         return _tie
+
+
+def memory_most() -> int:
+    """The most one worker may commit, in bytes: ``MEMORY_SHARE`` of the PC's memory (0 where it cannot be read: no
+    cap)."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("dwLength", wintypes.DWORD), ("dwMemoryLoad", wintypes.DWORD), *((name, ctypes.c_ulonglong) for name in ("ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual", "ullAvailExtendedVirtual"))]
+
+    status = Status()
+    status.dwLength = ctypes.sizeof(status)
+    if not ctypes.WinDLL("kernel32", use_last_error=True).GlobalMemoryStatusEx(ctypes.byref(status)):
+        return 0
+    return int(status.ullTotalPhys * MEMORY_SHARE)
+
+
+def cap_memory(proc: subprocess.Popen[str], most: int) -> int:
+    """``proc`` held to ``most`` bytes of committed memory, by a job object of its own inside the app's; the object's
+    handle, for ``release_cap`` once the process has ended, or 0 where no cap was set (no limit asked, not Windows,
+    or Windows refused: logged)."""
+    if most <= 0 or sys.platform != "win32":
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    handle = _job_object(_JOB_OBJECT_LIMIT_PROCESS_MEMORY | _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, most)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    if not handle or not kernel32.AssignProcessToJobObject(handle, int(proc._handle)):  # type: ignore[attr-defined]  # Popen's own process handle
+        log.warning("the worker %s runs with no memory cap (Windows error %s)", proc.pid, ctypes.get_last_error())
+        release_cap(handle)
+        return 0
+    return handle
+
+
+def release_cap(handle: int) -> None:
+    if handle:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle(handle)
+
+
+def peak_memory(handle: int) -> int:
+    """The most any process of the memory job object ``handle`` (``cap_memory``'s) ever had committed, in bytes; 0
+    where there is none or it cannot be read. It is read from the job object, not the process: in a virtual
+    environment the worker is the child of Python's launcher, and the launcher's own figure is a megabyte."""
+    if not handle:
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    class Read(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION: its basic part (64 bytes), the I/O counters, then the four figures
+        _fields_ = [("Basic", ctypes.c_byte * 64), ("IoInfo", ctypes.c_ulonglong * 6), *((name, ctypes.c_size_t) for name in ("ProcessMemoryLimit", "JobMemoryLimit", "PeakProcessMemoryUsed", "PeakJobMemoryUsed"))]
+
+    read = Read()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
+    kernel32.QueryInformationJobObject.restype = wintypes.BOOL
+    if not kernel32.QueryInformationJobObject(handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(read), ctypes.sizeof(read), None):
+        return 0
+    return int(read.PeakProcessMemoryUsed)
 
 
 def tie_to_this_process(proc: subprocess.Popen[str]) -> bool:
@@ -236,6 +328,7 @@ class Job:
         cwd: str | os.PathLike[str] | None = None,
         after: Callable[[Job, Report], Any] | None = None,
         cleanup: Callable[[], None] | None = None,
+        memory: int | None = None,
     ) -> None:
         self.id = job_id
         self.kind = kind
@@ -251,6 +344,8 @@ class Job:
         self.error: CommandError | None = None
         self.exception: BaseException | None = None  # what ``after`` raised, for a caller with words of its own
         self.exit_code: int | None = None
+        self.memory = memory_most() if memory is None else int(memory)  # the most the worker may commit, bytes; 0: no cap
+        self.peak = 0  # the most the worker had committed, bytes, read at its end
         self.seconds = 0.0
         self.process: subprocess.Popen[str] | None = None
         self._after = after
@@ -357,12 +452,16 @@ class Job:
     def _run(self) -> None:
         timer: threading.Timer | None = None
         proc: subprocess.Popen[str] | None = None
+        cap = 0
         try:
             log.info("job %s (%s): %s", self.id, self.kind, " ".join(self.command))
             proc = subprocess.Popen(
                 self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=self.cwd
             )
             tie_to_this_process(proc)
+            cap = cap_memory(proc, self.memory)
+            if not cap:
+                self.memory = 0  # no cap was set: no failure is read as one for memory
             self.process = proc
             drain = threading.Thread(target=self._drain, args=(proc.stderr,), name=f"job-{self.id}-stderr", daemon=True)
             self._threads.append(drain)
@@ -385,6 +484,7 @@ class Job:
                 proc.wait()
             drain.join(2)
             self.exit_code = proc.returncode
+            self.peak = peak_memory(cap)
             if timer is not None:
                 timer.cancel()  # the limit is the worker's: what is done here afterwards is counted and can be cancelled
             self._finish()
@@ -395,6 +495,7 @@ class Job:
             self._end(FAILED, error=error_of(exc))
         finally:
             self._start_sent.set()
+            release_cap(cap)
             if timer is not None:
                 timer.cancel()
             for stream in (proc.stdin, proc.stdout, proc.stderr) if proc is not None else ():
@@ -469,6 +570,15 @@ class Job:
             error = CommandError(
                 "job.worker_crashed", f"The {self.kind} job stopped: its worker {words}. JJ CAD itself was not affected.", detail=self._stderr_tail
             )
+        if error is not None and self.exception is None and self.memory and (error.code == "job.memory" or self.peak >= MEMORY_AT_THE_CAP * self.memory):
+            # the worker failed with its memory at the cap: whatever form the failure took (Python's MemoryError, the
+            # kernel's own error, a crash), the cause is the cap (item E15)
+            log.warning("job %s (%s): its worker reached %d of %d bytes: %s", self.id, self.kind, self.peak, self.memory, error.message)
+            error = CommandError(
+                "job.memory",
+                f"The {self.kind} job was stopped: its worker needed more than {self.memory / 2**30:.1f} GB of memory, the most a job may take. JJ CAD itself was not affected.",
+                detail=error.detail or error.message,
+            )
         if state == CANCELLED:
             result, error = None, CommandError("job.cancelled", f"The {self.kind} job was cancelled.")
         elif state == FAILED:
@@ -495,7 +605,7 @@ class Jobs:
 
     def start(self, kind: str, params: dict[str, Any] | None = None, **options: Any) -> Job:
         """A new job of ``kind`` started with ``params``; ``options`` are ``Job``'s (``timeout``, ``command``, ``cwd``,
-        ``after``, ``cleanup``)."""
+        ``after``, ``cleanup``, ``memory``)."""
         if kind not in KINDS and "command" not in options:
             raise coded(JobError(f"There is no kind of job called {kind}: {', '.join(sorted(KINDS))}."), "job.unknown")
         with self._lock:
@@ -584,6 +694,9 @@ def worker_main(argv: list[str]) -> int:
     params = start.get("params")
     try:
         result = _runner(kind)(params if isinstance(params, dict) else {}, report)
+    except MemoryError:  # an allocation refused: the job's cap (the parent words it with the cap's size)
+        send({"type": "error", "error": CommandError("job.memory", "The job's worker needed more memory than a job may take.").to_dict()})
+        return 0
     except Exception as exc:  # noqa: BLE001 - whatever the work raised is the job's error, in the catalogue's terms
         send({"type": "error", "error": error_of(exc).to_dict()})
         return 0

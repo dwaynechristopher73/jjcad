@@ -72,6 +72,7 @@ CATALOGUE: dict[str, str] = {
     KERNEL: "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen.",
     "job.cancelled": "A job in a worker process was cancelled before it finished; nothing it was making was kept.",
     "job.failed": "A job in a worker process could not be started or did not finish; its sentence says why.",
+    "job.memory": "A job was stopped: its worker needed more memory than a job may take.",
     "job.timed_out": "A job in a worker process ran past its time limit and was stopped.",
     "job.unknown": "A job was asked for by an id no job has, or of a kind JJ CAD does not have.",
     "job.worker_crashed": "A job's worker process ended without an answer (a crash inside it, or a kill from outside); JJ CAD itself was not affected.",

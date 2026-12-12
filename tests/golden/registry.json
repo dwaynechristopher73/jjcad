@@ -12685,6 +12685,10 @@
    "meaning": "A job in a worker process could not be started or did not finish; its sentence says why."
   },
   {
+   "code": "job.memory",
+   "meaning": "A job was stopped: its worker needed more memory than a job may take."
+  },
+  {
    "code": "job.timed_out",
    "meaning": "A job in a worker process ran past its time limit and was stopped."
   },

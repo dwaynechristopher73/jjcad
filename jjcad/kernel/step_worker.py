@@ -16,7 +16,8 @@ a crash or a kill leaves no answer, which the parent reports as a crash.
 
 ``JJCAD_STEP_WORKER_FAULT`` (tests only) forces ``crash`` (the process
 aborts, as it would on an access violation inside OCCT: nothing is
-answered), ``hang`` (never finishes) or ``slow`` (finishes after a few
+answered), ``hang`` (never finishes), ``memory`` (asks for memory until refused,
+2 GiB at most) or ``slow`` (finishes after a few
 seconds) so the parent's handling is tested for real.
 """
 
@@ -55,6 +56,16 @@ def _fault(kind: str) -> None:
     elif kind == "hang":
         while True:
             time.sleep(1)
+    elif kind == "memory":
+        # asks for memory until it is refused (the job's cap, item E15) or it holds 2 GiB: with no cap it gives up
+        # there and the read goes on, so a PC is never filled by the test of the cap
+        held: list[bytearray] = []
+        try:
+            for _ in range(32):
+                held.append(bytearray(64 << 20))
+        except MemoryError:
+            held.clear()
+            raise
     elif kind == "slow":
         time.sleep(float(os.environ.get("JJCAD_STEP_WORKER_SLOW_S", "3")))
 
