@@ -5880,14 +5880,42 @@
    "chunk": "phase-2-5",
    "title": "The rules clean-up",
    "spec": "docs/specs/phase-2-5.md#m-r34",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP67"
    ],
    "started": "2026-12-12",
    "base": "8cf43d609a4e77233bb8cfa655973494b0abb21b",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f95a933",
+    "c1d1939"
+   ],
+   "gate": {
+    "tree": "30aacd2fd62b20b2d2b92dfc323d028fa6b0601e",
+    "full": {
+     "count": 5502,
+     "seconds": 1529.36,
+     "head": "c1d1939",
+     "date": "2026-12-12T08:20:15"
+    }
+   },
+   "reviewer": "item-check round 1 (wf_59416076-2f6, held at the base 8cf43d6): the reviewer PASS, 0 blocker, 0 major, 8 notes decided in S336; Mr. Hamilton FLAG, four FLAGs (rows 1 to 4) fixed in c1d1939, row 2's rest (check S1 at the full gate) to the planner chat; no FAIL; the three verifiers each stands; one round (decision 323)",
+   "check": "item-check wf_59416076-2f6",
+   "judged": {
+    "base": "8cf43d6",
+    "changed": [
+     ".claude/agents/hamilton.md",
+     ".claude/agents/reviewer.md",
+     ".claude/skills/item-done/SKILL.md",
+     ".claude/workflows/item-check.js",
+     "tools/static_checks.py"
+    ],
+    "tree": "30aacd2fd62b",
+    "pass_by": "f7063fdaffc341633645a1cb26a94f010f21ab8d"
+   },
+   "passed": "2026-12-12"
   },
   {
    "id": "M-R26",

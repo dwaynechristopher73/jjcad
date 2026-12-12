@@ -2296,3 +2296,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-12 07:08 gate full: passed, 5500 passed in 1524.47 s, 25.7 min (run 20261212-070809058371-8620)
 - 2026-12-12 07:35 gate full: passed, 5500 passed in 1586.04 s, 26.8 min (run 20261212-073512522535-30668)
 - 2026-12-12 07:50 method M59 (session PP67, f95a933): Item M-R34 (decisions 137, 535, 581, 596, 598 to 601 and 611; its SPEC's points 1 to 8). Before: the agent rules said many rules two or three times, with stale 
+- 2026-12-12 07:53 gate quick: passed, 1244 passed in 151.39 s, 3.0 min (run 20261212-075356514357-4704)
+- 2026-12-12 08:20 gate full: passed, 5502 passed in 1529.36 s, 25.8 min (run 20261212-082015272535-15816)
+- 2026-12-12 08:24 gate quick: passed, 1311 passed in 179.88 s, 3.5 min (run 20261212-082418136005-31280)
+- 2026-12-12 08:24 pass M-R34: f95a933, c1d1939; full 5502 passed in 1529.36 s at c1d1939; reviewer: item-check round 1 (wf_59416076-2f6, held at the base 8cf43d6): the reviewer PASS, 0 blocker, 0 major, 8 notes decided in S336; Mr. Hamilton FLAG, four FLAGs (rows 1 to 4) fixed in c1d1939, row 2's rest (check S1 at the full gate) to the planner chat; no FAIL; the three verifiers each stands; one round (decision 323)
+- 2026-12-12 08:24 usage M-R34: session PP67 (2026-12-12 09:16Z to 13:24Z, the last request read) 390 requests (199 the session's, 191 its subagents'), tokens in 104656024 (79452633 the session's, 25203391 its subagents'), cached re-reads 103678057, new input 977967, output 272398; weekly allowance weekly all models 27 percent at the item's start, 29 at its pass; Fable 48 and 48
