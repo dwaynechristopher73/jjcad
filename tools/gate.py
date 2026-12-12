@@ -819,7 +819,7 @@ def phased(repo: Path, level: str, selection: list[str], targets: list[str], hea
     first = ph.Plan([], [], []) if one_phase else ph.plan(repo, selection, changed, ph.recently_red(repo))
     if not first:
         runs = run_tests(repo, level, targets, headless, options, env, runner, notes)
-        return Phased(runs.outcomes, runs.recordings, runs.entry, {"phase": {"one": None}}, False)
+        return Phased(runs.outcomes, runs.recordings, runs.entry, {"phase": {"one": None, **({"off": True} if one_phase else {})}}, False)
     folder = repo / ph.PHASES / f"{level}-{datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}"
     notes.append(
         f"{level}: phase one (item M-R26): {len(first.files)} changed or recently red test file(s) whole and {len(first.tests)} recently red test(s) "
@@ -1155,8 +1155,11 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
                 kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
                 outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))  # no recording
                 notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
-    ok = all(o.ok for o in outcomes) and kb_check(repo)
-    ok = static_check(repo, base) and ok
+    if runs.stopped:  # item M-R26: a red phase one stops the level, the checks after its tests too (item-check round 1, note 7)
+        ok = False
+    else:
+        ok = all(o.ok for o in outcomes) and kb_check(repo)
+        ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append(trace_note("quick", log))
     code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier, "runs": runs.entry, **runs.more})

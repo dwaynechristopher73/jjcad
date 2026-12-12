@@ -2,9 +2,9 @@
 Mr. Hamilton's H3).
 
     python tools/gate_phase.py recent            the tests red in this PC's gate runs within the 3 days before now
-    python tools/gate_phase.py share [--days N]  the detector: of the gate levels that failed in the last N days (default
-                                                 30), how many stopped after phase one, how many failed only in phase
-                                                 two and how many ran no phase one, beside M-R16 (b)'s baseline
+    python tools/gate_phase.py share [--days N]  the detector: of the gate levels that failed on a test in the last N days
+                                                 (default 30), how many stopped after phase one and how many failed
+                                                 outside it, beside M-R16 (b)'s 8 of 12 red runs and 5 of 30 tests
 
 A level of ``tools/gate.py`` (quick, full, screen) whose selection holds a changed or a recently red test runs in two
 phases. Phase one runs those tests: every test of a test file that differs between the level's base, or the base of the
@@ -45,10 +45,12 @@ PHASES = Path(".gate") / "phases"  # each level's phase files and what its proce
 RECENT_DAYS = 3  # M-R16 (b): "red in this PC's earlier gate run within 3 days"
 STOPPED = "phase one failed; the rest not run"
 END_FORMAT = "%Y-%m-%d %H:%M"  # tools/gate.py's log_run writes a line's end so
-_TEST_FILE = re.compile(r"^tests/(?:[^/]+/)*test_[^/]*\.py$")
-# M-R16 (b), docs/testing/method-baselines.md: of PP37 to PP49's 12 red runs, 8 had no failure in a changed or recently
-# red test (by node id; 5 of 30 failing tests, 17 percent, were in one).
-BASELINE = "M-R16 (b): 8 of 12 red runs had no failure in a changed or recently red test (5 of 30 failing tests, 17 percent, were in one)"
+_TEST_FILE = re.compile(r"^tests/(?:[^/]+/)*(?:test_[^/]*|[^/]*_test)\.py$")  # pytest's default python_files (note 18)
+# M-R16 (b), docs/testing/method-baselines.md: of PP37 to PP49's 12 red runs, every one a test failure, 8 had no failure
+# in a changed or recently red test; of their 30 failing tests, 5 (by node id) were changed or recently red.
+BASE_RUNS = (8, 12)
+BASE_TESTS = (5, 30)
+PHASES_OFF = "JJCAD_GATE_PHASES=0"  # tools/gate.py's PHASES_VAR asked for one phase: such a level is no measurement
 
 
 def is_test_file(path: str) -> bool:
@@ -56,7 +58,13 @@ def is_test_file(path: str) -> bool:
 
 
 def file_of(test: str) -> str:
-    return test.replace("\\", "/").split("::", 1)[0]
+    return test.split("::", 1)[0].replace("\\", "/")
+
+
+def as_posix(test: str) -> str:
+    """A test's id with its file's path in forward slashes; its own name and parameters as they are (note 10)."""
+    file, sep, rest = test.partition("::")
+    return file.replace("\\", "/") + sep + rest
 
 
 # ---------------------------------------------------------------------------- what phase one holds
@@ -93,7 +101,7 @@ def recently_red(repo: Path, now: datetime | None = None, days: float = RECENT_D
         end = ended(entry)
         if end is None or not since <= end <= now:
             continue
-        out += [str(test).replace("\\", "/") for test in entry.get("failed", ()) if is_test_file(file_of(str(test)))]
+        out += [as_posix(str(test)) for test in entry.get("failed", ()) if is_test_file(file_of(str(test)))]
     return list(dict.fromkeys(out))
 
 
@@ -159,7 +167,8 @@ def selected_files(repo: Path, selection: list[str]) -> list[str]:
         if path.endswith(".py"):
             out.append(path)
         elif (repo / path).is_dir():
-            out += sorted(p.relative_to(repo).as_posix() for p in (repo / path).rglob("test_*.py") if "__pycache__" not in p.parts)
+            found = {p for pattern in ("test_*.py", "*_test.py") for p in (repo / path).rglob(pattern) if "__pycache__" not in p.parts}
+            out += sorted(p.relative_to(repo).as_posix() for p in found)
     return list(dict.fromkeys(p for p in out if is_test_file(p)))
 
 
@@ -197,7 +206,10 @@ def what_was_done(specs: list[Path], key: str) -> set[str] | None:
 def compare(one: list[Path], two: list[Path]) -> str:
     """ "" where phase two left out exactly the tests phase one kept; else the sentence that fails the level. Where neither
     phase's processes noted anything the runs were made by a stand-in for pytest and nothing is compared."""
-    kept, left = what_was_done(one, "kept"), what_was_done(two, "left")
+    try:
+        kept, left = what_was_done(one, "kept"), what_was_done(two, "left")
+    except (OSError, ValueError, AttributeError, TypeError) as exc:  # a note torn (a worker killed while it wrote): note 8
+        return f"a note of what a phase's process took cannot be read ({type(exc).__name__}: {exc}): a test may have run twice or not at all (item M-R26)"
     if kept is None and left is None:
         return ""
     if kept is None or left is None:
@@ -236,26 +248,41 @@ def pytest_collection_modifyitems(config, items) -> None:
 
 
 # ---------------------------------------------------------------------------- the detector
+def percent(part: int, whole: int) -> str:
+    return f"{part} of {whole} ({100 * part / whole:.0f} percent)"
+
+
 def share(repo: Path, now: datetime | None = None, days: float = 30) -> list[str]:
-    """The detector's lines: of the levels that failed within ``days`` before ``now``, how many stopped after phase one,
-    how many failed only in phase two, and how many ran no phase one; the failing tests' share by phase; the baseline."""
+    """The detector's lines, read as M-R16 (b)'s are (item-check round 1, Mr. Hamilton's FLAG): of the levels that failed
+    on a test within ``days`` before ``now`` (a test named, or a failure that named none), those a red phase one stopped
+    and those that failed outside phase one (after a green phase one, with no phase one, or with one that ran no test),
+    the share outside beside 8 of 12; the failing tests' share in phase one beside 5 of 30; the levels left out, by why."""
     now = now or datetime.now()
     since = now - timedelta(days=days)
-    red = [e for e in entries(repo) if not e.get("ok") and (ended(e) or datetime.min) >= since and "phase" in e]
-    stopped = [e for e in red if e.get("stopped")]
-    second = [e for e in red if e["phase"].get("failed_in") == "two"]
-    none = [e for e in red if not e["phase"].get("one")]
+    logged = [e for e in entries(repo) if not e.get("ok") and (ended(e) or datetime.min) >= since and isinstance(e.get("phase"), dict)]
+    off = [e for e in logged if e["phase"].get("off")]
+    red = [e for e in logged if not e["phase"].get("off")]
+    on_tests = [e for e in red if e.get("failed") or e.get("failed_unknown")]
+    stopped = [e for e in on_tests if e.get("stopped")]
+    outside = [e for e in on_tests if not e.get("stopped")]
+    after_green = [e for e in outside if (e["phase"].get("one") or {}).get("count")]
+    tests_all = sum(len(e.get("failed", ())) for e in on_tests)
     tests_one = sum(len(e.get("failed", ())) for e in stopped)
-    tests_two = sum(len(e.get("failed", ())) for e in second)
     lines = [
-        f"gate levels that failed since {since:%Y-%m-%d %H:%M} with the phases logged: {len(red)}",
-        f"  stopped after phase one (a changed or recently red test failed): {len(stopped)}, {tests_one} failing test(s)",
-        f"  failed only in phase two (phase one passed): {len(second)}, {tests_two} failing test(s)",
-        f"  no phase one (no changed or recently red test selected): {len(none)}",
+        f"gate levels that failed since {since:%Y-%m-%d %H:%M} with the phases logged: {len(logged)}",
+        f"  failed on a test: {len(on_tests)}",
+        f"  stopped after phase one (a changed or recently red test failed): {len(stopped)}",
+        f"  failed outside phase one: {len(outside)} (after a green phase one {len(after_green)}, with no phase one or one that ran no test "
+        f"{len(outside) - len(after_green)})",
     ]
-    if red:
-        lines.append(f"  the share that failed only in phase two: {len(second)} of {len(red)} ({100 * len(second) / len(red):.0f} percent)")
-    lines.append(f"  against {BASELINE}")
+    if on_tests:
+        lines.append(f"  the share that failed outside phase one: {percent(len(outside), len(on_tests))}, against M-R16 (b)'s {percent(*BASE_RUNS)}")
+    if tests_all:
+        lines.append(f"  failing tests in phase one: {percent(tests_one, tests_all)}, against M-R16 (b)'s {percent(*BASE_TESTS)}")
+    lines.append(
+        f"  left out: {len(red) - len(on_tests)} level(s) that failed on no test (a check, the tree changing), {len(off)} with one phase asked for "
+        f"({PHASES_OFF})"
+    )
     return lines
 
 

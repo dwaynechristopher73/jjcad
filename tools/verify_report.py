@@ -495,8 +495,14 @@ def stopped_rows(text: str, runs_log: Path | None) -> list[Row]:
             entry = json.loads(raw)
         except ValueError:
             continue
-        if isinstance(entry, dict) and entry.get("stopped") and entry.get("count"):
-            stopped[(int(entry["count"]), round(float(entry.get("seconds") or 0), 2))] = entry
+        if isinstance(entry, dict) and entry.get("stopped"):
+            # the level's count, and each of its phase-one runs' own (the figures it printed; item-check round 1, row 4)
+            figures = [(entry.get("count"), entry.get("seconds"))] + [
+                (run.get("count"), run.get("seconds")) for run in entry.get("runs") or () if isinstance(run, dict) and run.get("phase") == "one"
+            ]
+            for count, seconds in figures:
+                if count:
+                    stopped[(int(count), round(float(seconds or 0), 2))] = entry
     if not stopped:
         return []
     bad = []

@@ -353,19 +353,26 @@ def untraced_lines(level: str, repo: Path) -> list[str]:
     return [f"{level}: NOT TRACED (item M-R24's detector, H10): {what}" + "; ".join(commit[:120] for commit in commits)]
 
 
+def quick_line(entry: dict) -> str:
+    """One quick gate of the tier in the report: a level a red phase one stopped gives its count as phase one's (item
+    M-R26, item-check round 1, note 5)."""
+    cut = entry.get("tier") or {}
+    minutes = f", about {cut['left_minutes']} min of them" if cut.get("left_minutes") is not None else ""
+    count = f"{entry.get('count')} tests in {entry.get('seconds')} s"
+    count = f"phase one alone, {count} (the rest not run)" if entry.get("stopped") else count
+    return (
+        f"  {entry.get('end')} {'passed' if entry.get('ok') else 'failed'}: {count}; "
+        f"{len(cut.get('left', ()))} reached UI test file(s) left{minutes}, {len(cut.get('earlier', ()))} run as failed earlier"
+    )
+
+
 def report(repo: Path, item: str) -> list[str]:
     """The item's quick gates as the tier ran them, its item-end failures found late, and each failure that names no test,
     which the detector cannot trace: the report's lines."""
     own = [entry for entry in runs(repo) if entry.get("item") == item]
     quicks = [entry for entry in own if entry.get("level") == "quick" and "tier" in entry]
     lines = [f"{item}: {len(quicks)} quick gate(s) of the tier, {sum(1 for e in own if e.get('level') in ('full', 'screen'))} full or screen gate(s)"]
-    for entry in quicks:
-        cut = entry["tier"]
-        minutes = f", about {cut['left_minutes']} min of them" if cut.get("left_minutes") is not None else ""
-        lines.append(
-            f"  {entry.get('end')} {'passed' if entry.get('ok') else 'failed'}: {entry.get('count')} tests in {entry.get('seconds')} s; "
-            f"{len(cut.get('left', ()))} reached UI test file(s) left{minutes}, {len(cut.get('earlier', ()))} run as failed earlier"
-        )
+    lines += [quick_line(entry) for entry in quicks]
     found = [(entry, row) for entry in own for row in entry.get("late", ())]
     lines += [
         f"  found late at the {entry.get('level')} gate of {entry.get('end')}: {row['test']}; left at: {'; '.join(row['commits'])}" for entry, row in found
