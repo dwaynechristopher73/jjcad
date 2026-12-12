@@ -46,6 +46,12 @@ the item's proof and its detector compare the workers' with (``python tools/gate
 does where pytest-xdist is not installed. ``JJCAD_GATE_WORKERS=0`` is one run of every test in one process, as before
 the item, where what a UI test leaves running (a timer, an event filter) runs on beside the headless tests after it.
 
+Each of them runs its tests in two phases where its selection holds a changed or a recently red test (item M-R26,
+``tools/gate_phase.py``): phase one, every test of a test file changed since the level's base or the item's, and each test
+red in a gate run of this PC in the 3 days before; then, once phase one passed, every other selected test, each once, so
+the count is the selection's. A red phase one stops the level: its log line notes "phase one failed; the rest not run"
+and names the selected test files it did not run whole (``not_run``), and it writes no record.
+
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8); since
 item M-R24 also the item in progress, each test that failed, the tree, and for a quick the UI test files its tier left to
@@ -125,6 +131,7 @@ WORKERS_VAR = "JJCAD_GATE_WORKERS"  # how many; 1: the same two runs with no wor
 MOST_WORKERS = 8  # 257 to 314 s for 4279 tests on this PC's 12 cores (24 threads); twelve took 232 s and half its memory (2026-12-11)
 THREADS_A_WORKER = 3  # a worker's tests start processes of their own (git, the tools): fewer on a machine with fewer threads
 ALONE = "ui or timing"  # the tests that run one at a time, after the rest; the others run across workers
+PHASES_VAR = "JJCAD_GATE_PHASES"  # item M-R26: "0", every selected test in one phase, as before the item (a test of another subject)
 HEADLESS = ("tests", "--ignore=tests/ui")  # the full level's targets that can hold a headless test
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
@@ -708,42 +715,137 @@ def workers() -> int:
 
 
 class Runs(NamedTuple):
-    """A level's pytest runs: their outcomes, the recordings their tests left (item M-R23) and a log entry for each."""
+    """A level's pytest runs: their outcomes, the recordings their tests left (item M-R23), a log entry for each and, in a
+    phase of the level (item M-R26), each run's phase file."""
 
     outcomes: list[Outcome]
     recordings: list[Path]
     entry: list[dict]
+    specs: tuple = ()
 
 
-def run_tests(repo: Path, level: str, targets: list[str], headless: list[str], options: list[str], env: dict, runner: Runner, notes: list[str]) -> Runs:
+class Phase(NamedTuple):
+    """One phase of a level (item M-R26): its name (``one`` or ``two``), the folder of its files and phase one's plan."""
+
+    name: str
+    folder: Path
+    plan: object  # tools/gate_phase.py's Plan
+
+
+def run_tests(repo: Path, level: str, targets: list[str], headless: list[str], options: list[str], env: dict, runner: Runner, notes: list[str],
+              phase: Phase | None = None) -> Runs:
     """A level's tests (``targets``, pytest's own when empty), with ``options`` for every run: in one process, or (item
     M-R25) in two runs where ``headless`` names the targets that can hold a headless test: those tests but the timing
     ones across workers (or, asked for one, in a process of their own), then the rest one at a time. Each run keeps its tests' durations and, at the full and quick
-    levels, records what each test file ran, in files of its own."""
+    levels, records what each test file ran, in files of its own. In a ``phase`` (item M-R26) each run loads
+    ``tools/gate_phase.py``, which keeps phase one's tests or leaves them out, by the phase's file."""
     many = workers() if headless else 0
     parts = [("", targets, [], 1)]
     if many:
         across_workers = ["-n", str(many), "--dist", "load"] if many > 1 else []
         first = ("workers" if many > 1 else "headless", headless, ["-m", f"not ({ALONE})", *across_workers], many)
         parts = [first, ("alone", ui_last(repo, targets), ["-m", ALONE], 1)]
-    outcomes, recordings = [], []
+    outcomes, recordings, specs = [], [], []
     for part, own, select, _across in parts:
         own_env, plugins = dict(env), []
+        name = f"{phase.name}-{part or 'all'}" if phase else part
+        if phase:
+            spec = phase_module().write_spec(phase.folder, name, phase.name, phase.plan)
+            specs.append(spec)
+            own_env[phase_module().ENV_VAR] = str(spec)
+            plugins += ["-p", phase_module().PLUGIN]
         if level in ("full", "quick"):
-            recording, plugins = reach_recording(repo, level, own_env, part)
+            recording, reach = reach_recording(repo, level, own_env, name)
             recordings.append(recording)
-        kept = keep_durations(repo, level, own_env, notes, part)
+            plugins += reach
+        kept = keep_durations(repo, level, own_env, notes, name)
         outcomes.append(runner(repo, [*own, *select, *options, *plugins, *kept, REPORT], own_env))
     recordings = [recording for recording, outcome in zip(recordings, outcomes) if not outcome.empty]
     if many:
         outcomes = joined_outcomes(outcomes)
         (across, alone) = outcomes
         notes.append(
-            f"{level}: {tests_run(across.counts)} headless test(s) {f'across {many} workers' if many > 1 else 'in one process'} in {across.seconds} s, then {tests_run(alone.counts)} one at a "
-            f"time in {alone.seconds} s: those marked timing and the UI tests (item M-R25)"
+            f"{level}{f' phase {phase.name}' if phase else ''}: {tests_run(across.counts)} headless test(s) {f'across {many} workers' if many > 1 else 'in one process'} in {across.seconds} s, then "
+            f"{tests_run(alone.counts)} one at a time in {alone.seconds} s: those marked timing and the UI tests (item M-R25)"
         )
-    entry = [{"workers": by, "count": outcome.counts.get("passed", 0), "seconds": outcome.seconds} for (_part, _own, _select, by), outcome in zip(parts, outcomes)]
-    return Runs(outcomes, recordings, entry)
+    entry = [
+        {"workers": by, "count": outcome.counts.get("passed", 0), "seconds": outcome.seconds, **({"phase": phase.name} if phase else {})}
+        for (_part, _own, _select, by), outcome in zip(parts, outcomes)
+    ]
+    return Runs(outcomes, recordings, entry, tuple(specs))
+
+
+class Phased(NamedTuple):
+    """A level's tests in their phases (item M-R26): the outcomes, recordings and log entries of every run made, the log
+    line's own fields (``phase``; for a level stopped after phase one ``stopped`` and ``not_run``) and whether it stopped."""
+
+    outcomes: list[Outcome]
+    recordings: list[Path]
+    entry: list[dict]
+    more: dict
+    stopped: bool
+
+
+def phase_module():
+    """``tools/gate_phase.py`` (item M-R26), from this gate's own folder."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gate_phase
+
+    return gate_phase
+
+
+def changed_tests_since(repo: Path, base: str) -> list[str]:
+    """The test files that differ between the working tree and ``base``, or the base of the item in progress (item M-R26):
+    phase one's changed tests."""
+    ph = phase_module()
+    paths = set(changed_files(repo, base))
+    item = ph.item_base(repo)
+    if item and item != base:
+        try:
+            paths |= set(changed_files(repo, item))
+        except GateError:
+            pass  # a base this clone does not hold: the level's own base still counts
+    return sorted(path for path in paths if ph.is_test_file(path) and (repo / path).is_file())
+
+
+def phased(repo: Path, level: str, selection: list[str], targets: list[str], headless: list[str], options: list[str], env: dict, runner: Runner,
+           notes: list[str], changed: list[str]) -> Phased:
+    """A level's tests (``run_tests``'s arguments; ``selection`` names what ``targets`` select, ``tests`` where they are
+    pytest's own) in two phases where the selection holds a changed or a recently red test (item M-R26,
+    ``tools/gate_phase.py``): those first; a red phase one stops the level, logged "phase one failed; the rest not run"
+    with the selected test files not run whole; a green one is followed by every other selected test, each run once."""
+    ph = phase_module()
+    one_phase = os.environ.get(PHASES_VAR, "").strip() == "0"
+    first = ph.Plan([], [], []) if one_phase else ph.plan(repo, selection, changed, ph.recently_red(repo))
+    if not first:
+        runs = run_tests(repo, level, targets, headless, options, env, runner, notes)
+        return Phased(runs.outcomes, runs.recordings, runs.entry, {"phase": {"one": None}}, False)
+    folder = repo / ph.PHASES / f"{level}-{datetime.now():%Y%m%d-%H%M%S-%f}-{os.getpid()}"
+    notes.append(
+        f"{level}: phase one (item M-R26): {len(first.files)} changed or recently red test file(s) whole and {len(first.tests)} recently red test(s) "
+        f"of other files, before every other selected test"
+    )
+    try:
+        one = run_tests(repo, level, first.targets, [t for t in first.targets if not is_ui_target(t)], options, env, runner, notes, Phase("one", folder, first))
+        ran_none = all(outcome.empty for outcome in one.outcomes)
+        info: dict = {"one": {"files": first.files, "tests": first.tests, "count": counted(one.outcomes)[0], "ok": ran_none or all(o.ok for o in one.outcomes)}}
+        if not ran_none and not all(outcome.ok for outcome in one.outcomes):
+            left = ph.not_run(repo, selection, first)
+            notes.append(f"{level}: {ph.STOPPED} (item M-R26): {len(left)} selected test file(s) not run whole")
+            more = {"phase": {**info, "failed_in": "one"}, "stopped": "phase one", "not_run": left}
+            return Phased(one.outcomes, one.recordings, one.entry, more, True)
+        two = run_tests(repo, level, targets, headless, options, env, runner, notes, Phase("two", folder, first))
+        outcomes = list(two.outcomes)
+        if not ran_none and all(outcome.empty for outcome in outcomes):  # phase one took every selected test
+            outcomes = [outcome._replace(ok=True) for outcome in outcomes]
+        wrong = ph.compare(list(one.specs), list(two.specs))
+        if wrong:
+            outcomes.append(Outcome(False, {}, 0.0, wrong, 1))
+        outcomes = ([] if ran_none else list(one.outcomes)) + outcomes
+        info["failed_in"] = None if all(outcome.ok for outcome in outcomes) else "two"
+        return Phased(outcomes, one.recordings + two.recordings, one.entry + two.entry, {"phase": info}, False)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def ui_last(repo: Path, targets: list[str]) -> list[str]:
@@ -861,6 +963,8 @@ def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome]
         return 1
     if not ok:
         failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
+        if more.get("stopped"):  # item M-R26: the log's words for a level a red phase one stopped
+            failed = f"{phase_module().STOPPED}: {failed}"
         print(f"{level}: FAILED ({failed}): no record written.")
         log_run(repo, level, False, count, seconds, failed, waited, waits, outcomes, more)
         return 1
@@ -1042,10 +1146,11 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
                 notes.append("quick: no UI test reached: no idle-input wait")
             TESTS_BEGAN[0] = True
             own = list(dict.fromkeys(targets))
-            runs = run_tests(repo, "quick", own, [t for t in own if not is_ui_target(t)], ["-q", "-p", "no:cacheprovider", *plugins], env, runner, notes)
+            runs = phased(repo, "quick", own, own, [t for t in own if not is_ui_target(t)], ["-q", "-p", "no:cacheprovider", *plugins], env, runner, notes,
+                          changed_tests_since(repo, base))
             outcomes += runs.outcomes
             ui_tests = [p for p in changed_tests if is_ui_target(p)]
-            if ui_tests:
+            if ui_tests and not runs.stopped:  # item M-R26: a red phase one stops the level here
                 small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN, **({HOLDS_VAR: env[HOLDS_VAR]} if waits is not None else {})})
                 kept = keep_durations(repo, "quick", small_env, notes, part="small-screen")
                 outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, *kept, REPORT], small_env))  # no recording
@@ -1054,7 +1159,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append(trace_note("quick", log))
-    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier, "runs": runs.entry})
+    code = finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited, waits=waits, more={"tier": tier, "runs": runs.entry, **runs.more})
     renew(repo, runs.recordings, tree, "quick", files, code, cut.left)  # every file of `files` ran whole, at the full seed count (one_seed spares them)
     return code
 
@@ -1158,7 +1263,8 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
             before = pointer()
             kept_note: list[str] = []
             TESTS_BEGAN[0] = True
-            runs = run_tests(repo, level, args, list(headless), ["-p", "trace_diag", "-p", IDLE_PLUGIN], env, runner, kept_note)
+            runs = phased(repo, level, args or ["tests"], args, list(headless), ["-p", "trace_diag", "-p", IDLE_PLUGIN], env, runner, kept_note,
+                          changed_tests_since(repo, base))
             outcomes = runs.outcomes
             after = pointer()
         notes = [*(f"{level}: {outcome.summary}" for outcome in outcomes), *count_lines, *golden_note(level, outcomes), *new_view_note(level, outcomes),
@@ -1166,7 +1272,7 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        more: dict = {"runs": runs.entry}
+        more: dict = {"runs": runs.entry, **runs.more}
         if not all(outcome.ok for outcome in outcomes):  # item M-R24's detector (H10): a failed UI test whose file a quick gate's tier left to this gate
             tier = tier_module()
             with tier_errors():

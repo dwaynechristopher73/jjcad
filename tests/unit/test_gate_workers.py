@@ -251,8 +251,11 @@ def test_every_worker_holds_its_next_test_while_dwayne_is_there_and_the_time_cou
 
 
 def test_a_test_that_fails_in_a_worker_fails_the_level_by_its_name_and_leaves_its_trace(repo, capsys):
-    """A failed headless test is named in the log as in a run of one process, and its trace is in its worker's own log."""
+    """A failed headless test is named in the log as in a run of one process, and its trace is in its worker's own log. The
+    file is committed, so it is no changed test that a phase one would run first and stop on (item M-R26)."""
     (repo / "tests" / "unit" / "test_broken.py").write_text("def test_broken():\n    assert 1 == 2\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a broken test")
     assert full(repo) == 1
     out = capsys.readouterr().out
     assert last_run(repo)["failed"] == ["tests/unit/test_broken.py::test_broken"], last_run(repo)

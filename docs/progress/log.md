@@ -2301,3 +2301,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-12 08:24 gate quick: passed, 1311 passed in 179.88 s, 3.5 min (run 20261212-082418136005-31280)
 - 2026-12-12 08:24 pass M-R34: f95a933, c1d1939; full 5502 passed in 1529.36 s at c1d1939; reviewer: item-check round 1 (wf_59416076-2f6, held at the base 8cf43d6): the reviewer PASS, 0 blocker, 0 major, 8 notes decided in S336; Mr. Hamilton FLAG, four FLAGs (rows 1 to 4) fixed in c1d1939, row 2's rest (check S1 at the full gate) to the planner chat; no FAIL; the three verifiers each stands; one round (decision 323)
 - 2026-12-12 08:24 usage M-R34: session PP67 (2026-12-12 09:16Z to 13:24Z, the last request read) 390 requests (199 the session's, 191 its subagents'), tokens in 104656024 (79452633 the session's, 25203391 its subagents'), cached re-reads 103678057, new input 977967, output 272398; weekly allowance weekly all models 27 percent at the item's start, 29 at its pass; Fable 48 and 48
+- 2026-12-12 08:53 gate full: passed, 5502 passed in 1531.64 s, 25.9 min (run 20261212-085314360425-13980)
+- 2026-12-12 10:04 gate quick: passed, 13 passed in 14.49 s, 0.4 min (run 20261212-100441627486-7544)
+- 2026-12-12 10:06 gate quick: passed, 13 passed in 14.16 s, 0.3 min (run 20261212-100602125981-18236)
+- 2026-12-12 10:07 start M-R26: started in session PP68

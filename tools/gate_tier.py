@@ -296,7 +296,10 @@ def git(repo: Path, *args: str) -> str:
 
 def _passed(entry: dict, path: str) -> bool:
     """Whether the UI test file passed in a level of the log: a full or screen level runs every one, so it passed where the
-    level did, or where its failed tests are all named and none is the file's; a quick ran those its tier names."""
+    level did, or where its failed tests are all named and none is the file's, save a file a level stopped after phase one
+    did not run whole (``not_run``, item M-R26); a quick ran those its tier names."""
+    if entry.get("stopped") and (path in entry.get("not_run", ()) or "not_run" not in entry):
+        return False  # item M-R26: a red phase one stopped the level before it ran this file whole
     if entry.get("level") in ("full", "screen"):
         named = {file_of(str(test)) for test in entry.get("failed", ())}
         return bool(entry.get("ok")) or (bool(named) and not entry.get("failed_unknown") and path not in named)

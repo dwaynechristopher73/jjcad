@@ -46,6 +46,10 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
   blob of the ``items.py`` that ran the pass) is its base's ``tools/items.py``; an item with no trace whose diff from its
   base to its last commit or fix (``commits``, ``rework``) changes ``tools/items.py`` fails as well where its base's
   ``items.py`` writes the trace;
+- a gate level stopped after phase one (Phase 2.5 item M-R26, ``tools/gate_phase.py``): where this PC's
+  ``.gate/runs.jsonl`` is there (the session's own run; a clone has none), a report line that gives such a level's count
+  (``N passed in X s``, before any run pair on the line) and does not say it is phase one's is a FAIL: that count is
+  phase one's, never the whole count, so never a pass's;
 - the usage line (Phase 2.5 item M-R5): among the report's first twelve lines that are not empty there is the
   line ``python tools/usage_report.py --session <name>`` prints, the session's requests, peak context, cached
   re-reads and output by model and effort with its source. The line's being there is checked, not its figures:
@@ -475,6 +479,40 @@ def pass_trace_rows(text: str, ask: Callable[[list[str]], str | None]) -> list[R
     return rows
 
 
+RUNS_LOG = Path(".gate") / "runs.jsonl"  # tools/gate.py's log of its levels, on the PC that ran them
+_PHASE_ONE = re.compile(r"\bphase one\b", re.IGNORECASE)
+
+
+def stopped_rows(text: str, runs_log: Path | None) -> list[Row]:
+    """Item M-R26: a report line that gives the count of a gate level a red phase one stopped (its ``N passed in X s``
+    before any run pair on the line) without saying it is phase one's reads a part as the whole: a FAIL. No row where the
+    log is not there (a clone) or holds no such level."""
+    if runs_log is None or not runs_log.is_file():
+        return []
+    stopped: dict[tuple[int, float], dict] = {}
+    for raw in runs_log.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and entry.get("stopped") and entry.get("count"):
+            stopped[(int(entry["count"]), round(float(entry.get("seconds") or 0), 2))] = entry
+    if not stopped:
+        return []
+    bad = []
+    for line in text.splitlines():
+        pair = _RUN.search(line)
+        own = line[: pair.start()] if pair else line
+        if _PHASE_ONE.search(own):
+            continue
+        for match in _COUNT.finditer(own):
+            entry = stopped.get((int(match.group(1)), round(float(match.group(2)), 2)))
+            if entry:
+                bad.append(f"'{match.group(0)}' is the {entry.get('level')} gate of {entry.get('end')}, which stopped after phase one")
+    claim = "no count of a gate level stopped after phase one given as a whole count (item M-R26)"
+    return [Row(claim, not bad, "; ".join(bad) or f"{len(stopped)} such level(s) in {runs_log.as_posix()}, none given as a whole count")]
+
+
 USAGE_WITHIN = 12  # the usage line is among this many of a report's first lines that are not empty
 # The line tools/usage_report.py prints for one session (item M-R5). The pattern is kept here, so that this module,
 # which the commit guard imports, does not run another tool's code to have it.
@@ -492,11 +530,13 @@ def usage_row(text: str) -> Row:
     return Row(claim, False, f"none among the first {USAGE_WITHIN} lines: run `python tools/usage_report.py --session` with the session's name and put the line it prints there")
 
 
-def verify(text: str, runner: Runner = run_command, branch: str | None = None, base: str | None = None, usage: bool = False) -> list[Row]:
+def verify(text: str, runner: Runner = run_command, branch: str | None = None, base: str | None = None, usage: bool = False,
+           runs_log: Path | None = None) -> list[Row]:
     """The report's rows. ``usage`` adds the usage line's row, as the command line does (the tests of the other rows
-    feed reports with no such line)."""
+    feed reports with no such line); ``runs_log``, the gate's log the stopped levels are read from (item M-R26)."""
     rows: list[Row] = []
     text = without_own_table(text)
+    rows += stopped_rows(text, runs_log)
 
     def ask(args: list[str]) -> str | None:
         try:
@@ -652,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     branch = argv[argv.index("--branch") + 1] if "--branch" in argv else None
     base = argv[argv.index("--base") + 1] if "--base" in argv else None
-    rows = verify(Path(argv[0]).read_text(encoding="utf-8"), branch=branch, base=base, usage=True)
+    rows = verify(Path(argv[0]).read_text(encoding="utf-8"), branch=branch, base=base, usage=True, runs_log=RUNS_LOG)
     print(table(rows))
     return 1 if any(not r.ok for r in rows) else 0
 

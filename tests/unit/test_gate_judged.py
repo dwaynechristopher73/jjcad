@@ -144,7 +144,7 @@ def test_a_process_a_test_starts_loads_the_items_own():
     assert out.stdout.strip() == "item", out.stdout + out.stderr
 """,
 }
-OWN = ("tools/gate.py", "tools/gate_tier.py", "tools/gate_judged.py", "tools/base_judge.py")  # this working tree's, the same at the base and the item
+OWN = ("tools/gate.py", "tools/gate_tier.py", "tools/gate_phase.py", "tools/gate_judged.py", "tools/base_judge.py")  # this working tree's, the same at the base and the item
 
 
 def git(repo: Path, *args: str) -> str:

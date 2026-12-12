@@ -37,8 +37,10 @@ gate_map = load("gate_map")
 @pytest.fixture(autouse=True)
 def _one_process(monkeypatch):
     """These levels' pytest runs are faked, one answer a run: their tests run in one process (item M-R25; the two runs of a
-    level across workers are in ``test_gate_workers.py``)."""
+    level across workers are in ``test_gate_workers.py``) and in one phase (item M-R26; the phases are in
+    ``test_gate_phase.py``)."""
     monkeypatch.setenv(gate.WORKERS_VAR, "0")
+    monkeypatch.setenv(gate.PHASES_VAR, "0")
 
 
 def NO_DESKTOP(purpose):

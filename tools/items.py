@@ -221,6 +221,8 @@ def gate_line(entry: dict) -> str:
     asked = f" for {entry['asked']}" if entry.get("asked") and entry["asked"] != entry["level"] else ""
     result = "passed" if entry.get("ok") else "failed"
     detail = f", {entry['count']} passed in {entry['seconds']} s" if entry.get("count") else ""
+    if entry.get("stopped"):  # item M-R26: a level a red phase one stopped; its count is phase one's, never the whole count
+        detail = f", phase one alone: {entry.get('count') or 0} passed in {entry.get('seconds')} s"
     note = f", {cell(entry['note'])}" if entry.get("note") else ""
     apart = [f"{entry['waited']} min of it the idle-input wait"] if entry.get("waited") else []  # decision 261; M-J's review, major 3
     apart += [f"{entry['held']} min of it its tests' holds"] if entry.get("held") else []  # item M-R27 (c)
@@ -381,6 +383,12 @@ def gate_entry(repo: Path, runner: Runner, judged: str | None = None) -> dict:
         if judged:
             raise ItemsError(f"the judged tree {tree[:12]} has no `gate.py full` record: run `python tools/base_judge.py gate full <item>` (item M-R15)")
         raise ItemsError(f"HEAD's tree {tree[:12]} has no `gate.py full` record: an item passes only on a green full gate of its final tree")
+    stopped = [level for level in ("full", "screen") if isinstance(levels.get(level), dict) and levels[level].get("stopped")]
+    if stopped:  # item M-R26: gate.py writes no record for such a level; one that says it stopped is never a pass record
+        raise ItemsError(
+            f"the {stopped[0]} record of the tree {tree[:12]} is of a level that stopped after phase one: its count is phase one's, never the whole "
+            "count, so it is no pass record (item M-R26)"
+        )
     out = {"tree": tree}
     for level in ("full", "screen"):
         if level in levels:
