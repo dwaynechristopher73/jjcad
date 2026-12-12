@@ -12597,6 +12597,10 @@
    "meaning": "A design file reads but holds a design that is wrong inside (a reference that names nothing, an id past its counter, a number that is not finite, a place past a sketch's reach...): it was not opened and the file is as it was; its sentences say what is wrong."
   },
   {
+   "code": "file.damaged",
+   "meaning": "A file opened as a design is not a JJ CAD design, or its bytes are damaged; nothing of it was opened."
+  },
+  {
    "code": "file.format",
    "meaning": "A design file could not be read or written."
   },

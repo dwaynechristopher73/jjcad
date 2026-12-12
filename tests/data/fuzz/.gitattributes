@@ -1,3 +1,5 @@
 # The files the importer fuzz kept are test data byte for byte: git changes no line end in them (item E20).
 *.dxf -text
 *.svg -text
+*.jjcad -text
+*.step -text

@@ -52,7 +52,7 @@ from OCP.BRepTools import BRepTools
 from OCP.TopoDS import TopoDS_Shape
 
 from jjcad import __version__
-from jjcad.core.document import Body, Document
+from jjcad.core.document import Body, Document, RegenError
 from jjcad.core.errors import coded
 from jjcad.core.naming import name_imported_body
 from jjcad.core.thumbnail import placeholder_png
@@ -442,7 +442,25 @@ def _refuse_wrong(path: Path, wrong: list[str]) -> None:
 
 
 def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
+    """The design in the ``.jjcad`` file at ``path``, migrated, checked and (``regenerate``) rebuilt. It gives a
+    design or refuses in words: ``FileFormatError`` for a file that is no design, is damaged or holds a design wrong
+    inside, ``RegenError`` for a feature that cannot be rebuilt, and the system's own error for a file that is not
+    there or may not be read (the caller words those). Whatever else a damaged file makes of the reading (an
+    archive member that does not unpack, text that is not JSON, a value of the wrong kind) is the file's fault and
+    is told as damage, coded ``file.damaged``, with what was raised in the detail and the log (Phase 2.5 item E15:
+    the fuzz of this reader, ``tests/unit/test_jjcad_fuzz.py``, met eight such kinds in its first 154 files)."""
     path = Path(path)
+    try:
+        return _load(path, regenerate)
+    except (FileFormatError, RegenError, FileNotFoundError, PermissionError, IsADirectoryError):
+        raise
+    except Exception as exc:  # noqa: BLE001 - see the note above
+        log.warning("%s: the design file does not read: %s: %s", path.name, type(exc).__name__, exc, exc_info=True)
+        words = f"{path.name} was not opened: it is not a JJ CAD design file, or it is damaged."
+        raise coded(FileFormatError(words), "file.damaged", detail=f"{type(exc).__name__}: {exc}"[:500]) from None
+
+
+def _load(path: Path, regenerate: bool) -> Document:
     try:
         zf = zipfile.ZipFile(path)
     except zipfile.BadZipFile as exc:
