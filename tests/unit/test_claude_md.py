@@ -58,6 +58,18 @@ def test_the_invariants_block_is_the_charters_section_8_word_for_word():
     assert len(charter) == 11 and ours == charter  # invariant 11 (decision 424)
 
 
+def test_the_ui_job_words_are_kept_out_of_any_other_commits_subject_where_no_hook_refuses_them():
+    """Item M-R34, item-check round 1 row 4: the hosted ui job reads the whole message for its words ("hand-off", "fix
+    run N", "item pass <ID>"), and the commit guard refuses them only in a body whose subject lacks them; so CLAUDE.md's
+    Runs line and the routine's step 6 keep them out of any other commit's subject, the half no hook holds."""
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert "contains(github.event.head_commit.message, 'hand-off')" in workflow
+    runs = next(line for line in (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines() if line.startswith("- **Runs"))
+    assert "keep those words out of any other commit's subject" in runs, runs
+    routine = (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    assert "no other commit's subject holds those words" in routine
+
+
 def test_each_rules_file_is_scoped_to_its_paths():
     rules = ROOT / ".claude" / "rules"
     assert paths_of(rules / "ui-and-tests.md") == ["tests/ui/**", "jjcad/ui/**", "jjcad/plugins/**"]

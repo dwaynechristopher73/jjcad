@@ -2289,3 +2289,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-12 04:14 gate quick: passed, 13 passed in 14.36 s, 0.4 min (run 20261212-041442554564-27708)
 - 2026-12-12 04:16 gate quick: passed, 13 passed in 14.17 s, 0.4 min (run 20261212-041616970293-27136)
 - 2026-12-12 04:16 start M-R34: started in session PP67
+- 2026-12-12 04:34 gate quick: passed, 1305 passed in 180.14 s, 3.6 min (run 20261212-043410894976-27676)
+- 2026-12-12 05:16 gate full: failed, 5496 passed in 2470.62 s, 4 failed, 1177 passed, 4319 deselected in 1261.25s (0:21:01), 41.5 min (run 20261212-051648651882-31048)
+- 2026-12-12 05:59 gate full: failed, 5499 passed in 2510.49 s, 1 failed, 1180 passed, 4319 deselected in 1270.90s (0:21:10), 42.2 min (run 20261212-055935088015-26008)
+- 2026-12-12 06:42 gate full: passed, 5500 passed in 2484.99 s, 41.8 min (run 20261212-064205033807-572)
+- 2026-12-12 07:08 gate full: passed, 5500 passed in 1524.47 s, 25.7 min (run 20261212-070809058371-8620)
+- 2026-12-12 07:35 gate full: passed, 5500 passed in 1586.04 s, 26.8 min (run 20261212-073512522535-30668)
+- 2026-12-12 07:50 method M59 (session PP67, f95a933): Item M-R34 (decisions 137, 535, 581, 596, 598 to 601 and 611; its SPEC's points 1 to 8). Before: the agent rules said many rules two or three times, with stale 

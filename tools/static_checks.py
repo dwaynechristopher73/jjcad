@@ -4,10 +4,12 @@ Phase 2.5 item E18 import-linter holds a second contract, the kernel boundary (O
 ``jjcad/kernel``, decision 234); "the contract" below is both, and ``tests/unit/test_kernel_boundary.py`` counts what
 import-linter cannot.
 
-    python tools/static_checks.py check [--base REV]   all three, for ``tools/gate.py quick``: ruff's lint on jjcad,
-                                                      tools and tests and its format check on the Python files
-                                                      added since REV (default HEAD~1), the contract, pyright;
-                                                      exit 1 on a new finding
+    python tools/static_checks.py check [--base REV]   every check, for a code change's ``tools/gate.py quick``: a
+                                                      fail-first stub's marker left under jjcad, tools or tests
+                                                      (check S1, item M-R34), ruff's lint on jjcad, tools and tests
+                                                      and its format check on the Python files added since REV
+                                                      (default HEAD~1), the contract, pyright; exit 1 on a new
+                                                      finding
     python tools/static_checks.py check --format-only  the format check alone, for the headless CI job, whose pytest
                                                       step runs the other three (tests/unit/test_static_checks.py)
     python tools/static_checks.py hook                the PostToolUse hook (exec form, ``.claude/settings.json``):

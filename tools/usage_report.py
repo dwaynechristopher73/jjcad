@@ -479,10 +479,21 @@ def stage_table(session: dict, rows: list[dict], window: int = CONTEXT_WINDOW) -
 
 
 # ---------------------------------------------------------------------------- the waits (item M-R34 (8))
-_GATE_RUN = re.compile(r"python\S*\s+\S*tools[/\\](?:gate\.py\s+(?:quick|full|screen|setup)|base_judge\.py\s+gate\s+(?:quick|full))\b")
+_GATE_RUN = re.compile(r"python\S*(?:\s+-\S+)*\s+\S*tools[/\\](?:gate\.py\s+(?:quick|full|screen|setup)|base_judge\.py\s+gate\s+(?:quick|full))\b")
 _RUN_WATCH = re.compile(r"\bgh\s+run\s+watch\b")
 _IN_BACKGROUND = re.compile(r"running in background with ID: \w+")
 _NOTICE = re.compile(r"<tool-use-id>([^<\s]+)</tool-use-id>")
+
+
+def notice_of(entry: dict) -> str:
+    """A task notification's own text where the line is one, else "": Claude Code queues it (``queue-operation``), hands
+    it on (an ``attachment``'s prompt) or gives it as a user message; a tool's result that quotes one (a search of the
+    transcripts) is none."""
+    attachment = entry.get("attachment")
+    for text in (entry.get("content") if entry.get("type") == "queue-operation" else None, attachment.get("prompt") if isinstance(attachment, dict) else None, text_of(entry)):
+        if isinstance(text, str) and text.lstrip().startswith("<task-notification>"):
+            return text
+    return ""
 
 
 class Wait(NamedTuple):
@@ -520,7 +531,7 @@ def waits_of(path: Path) -> list[Wait]:
                     background.add(use)
                 else:
                     ended[use] = min(at, ended.get(use, at))
-        for use in _NOTICE.findall(json.dumps(entry)):  # a background command's end, as its task notification names it
+        for use in _NOTICE.findall(notice_of(entry)):  # a background command's end, as its task notification names it
             if use in background:
                 ended[use] = min(at, ended.get(use, at))
     return sorted((Wait(kind, command, start, ended.get(use), use in background) for use, (kind, command, start) in began.items()), key=lambda w: w.start)

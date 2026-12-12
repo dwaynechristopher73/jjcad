@@ -215,8 +215,11 @@ def test_a_docs_only_items_pass_as_the_rules_name_it_takes_the_sequential_path_w
     Hamilton's check; CLAUDE.md's reviewer line and the routine's step 3 name its pass, which the sequential path takes
     as it stands (no new pass path), and which still refuses a Hamilton verdict that names nothing."""
     words = '--sequential "no round: docs only (decision 138)" "<his verdict>"'
-    assert words in (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    assert words in (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    # item-check round 1, row 1: an item whose diff touches a file the lenses read cannot pass by the sequential trial
+    # (tools/base_judge.py refuses it, a docs-only one too), so both name the path it has, item-check held at its base
+    held = "passes by `item-check` held at its base"
+    for text in ((ROOT / "CLAUDE.md").read_text(encoding="utf-8"), (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")):
+        assert words in text and held in text
     repo = a_repo_with_t1_in_progress(tmp_path)
     passed = items.checked(repo, "T1", ("no round: docs only (decision 138)", "FLAG, no FAIL"))
     assert passed == "sequential: the reviewer no round: docs only (decision 138); hamilton FLAG, no FAIL", passed

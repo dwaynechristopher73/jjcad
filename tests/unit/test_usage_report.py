@@ -474,3 +474,26 @@ def test_each_gate_wait_and_run_wait_gives_the_requests_and_tokens_spent_while_i
         "cached re-reads 50, new input 15, output 2: gh run watch 48869054829 --exit-status"
     ), lines[2]
     assert lines[3] == "1 gate wait(s) and 1 run wait(s): 4 requests (2 the session's, 2 its subagents'), tokens in 1610, cached re-reads 1550, new input 60, output 31"
+
+
+def test_a_gate_run_with_an_interpreter_option_is_a_wait_and_a_notice_quoted_in_a_tool_result_ends_none(capsys, tmp_path):
+    """Item M-R34, item-check round 1 (the reviewer's and Mr. Hamilton's notes): ``python -u tools/gate.py`` is a gate wait
+    as the bare form is, and a tool result that quotes a task notification (a search of the transcripts, say) does not
+    end the wait it names: only the notice itself does."""
+    folder = tmp_path / "root" / "C--x-Documents-jjcad"
+    sid = "0f0f0f0f-0000-4000-8000-00000000000a"
+    notice = "<task-notification>\n<task-id>b2</task-id>\n<tool-use-id>toolu_g2</tool-use-id>\n<status>completed</status>\n</task-notification>"
+    _lines(
+        folder / f"{sid}.jsonl",
+        _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ6."),
+        _ran("2026-12-04T13:00:00Z", "a1", 100, 5, "toolu_g2", r".venv\Scripts\python.exe -u tools/gate.py quick *> .gate\q.log", background=True),
+        _result("2026-12-04T13:00:05Z", "toolu_g2", "Command running in background with ID: b2. Output is being written to: x.output"),
+        _ran("2026-12-04T13:05:00Z", "a2", 200, 7, "toolu_s1", "Select-String -Path x.jsonl -Pattern task-notification"),
+        _result("2026-12-04T13:05:02Z", "toolu_s1", "x.jsonl:9: " + notice),
+        _asked("2026-12-04T13:10:00Z", "a3", 300, 9),
+        json.dumps({"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-12-04T13:20:00Z", "content": notice}),
+    )
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--session", "QQ6", "--waits"], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert out.splitlines()[1].startswith("gate wait 1 (background), 2026-12-04 13:00Z to 13:20Z (20.0 min): 2 requests (2 the session's, 0 its subagents')"), out

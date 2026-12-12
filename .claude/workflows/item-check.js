@@ -1,10 +1,10 @@
 export const meta = {
   name: 'item-check',
-  description: "JJ CAD item-check (decision 535, M-R13): the reviewer and hamilton lenses in parallel, at most 3 typed read-only verifiers; the table merged by tools/item_check.py",
+  description: "JJ CAD item-check (decision 535, M-R13): the reviewer and hamilton lenses in parallel, at most 3 typed read-only verifiers when args.verifyAll is true (M-R34); the table merged by tools/item_check.py",
   whenToUse: "The item routine's check of one build item after its full gate, in place of the reviewer then the hamilton subagent, on Dwayne's opt-in line (decision 537)",
   phases: [
     { title: 'Lenses', detail: 'the reviewer and hamilton, typed, in parallel' },
-    { title: 'Verify', detail: 'one typed verifier per FAIL, blocker, major or FLAG, at most 3' },
+    { title: 'Verify', detail: 'with args.verifyAll alone: one typed verifier per FAIL, blocker, major or FLAG, at most 3' },
   ],
 }
 
