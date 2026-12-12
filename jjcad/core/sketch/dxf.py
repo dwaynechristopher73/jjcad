@@ -32,6 +32,12 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   piece by piece (a polyline with one such vertex keeps its other sides); anything else a damaged file
   makes of the reader is the same one-sentence refusal. ``read_dxf`` gives a drawing or raises ``ImportFileError``,
   nothing else.
+- A crafted file (Phase 2.5 item E15). A block reference draws its block again wherever it stands, a block can hold
+  references, and MINSERT repeats one in rows and columns, so a file of 28,000 bytes can ask for 65,536 lines (read
+  in 3.2 s) and one MINSERT for a million (20 s). What the model space's references would draw is counted from the
+  blocks before any is exploded (``drawn_by``), and a file that asks for more than ``imported.EXPANDED_MOST`` is
+  refused whole in one sentence with its count; so is one whose block holds itself. What the model space holds
+  outright is not counted.
 
 Parsing is pure Python in this process: architecture rule 10's worker is for OCCT's reader and checker, which a DXF
 never reaches (the SPEC's X3).
@@ -47,7 +53,7 @@ from pathlib import Path
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import DAMAGED, UNIT_MM, ImportedDrawing, ImportFileError
+from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 
 log = logging.getLogger(__name__)
@@ -123,6 +129,55 @@ def _flat_normal(entity) -> float | None:
     if abs(ex) > FLAT or abs(ey) > FLAT or abs(ez) < FLAT:
         return None
     return 1.0 if ez > 0 else -1.0
+
+
+def _repeats(entity) -> int:
+    """How many references an INSERT stands for: one, or a MINSERT's rows times its columns."""
+    try:
+        return max(1, int(entity.dxf.get("row_count", 1))) * max(1, int(entity.dxf.get("column_count", 1)))
+    except (TypeError, ValueError, OverflowError):
+        return 1
+
+
+def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple[str, ...] = ()) -> float:
+    """How many pieces the block reference ``entity`` would draw once exploded, its nested references and a
+    MINSERT's rows and columns counted through, without exploding any (item E15): a polyline counts its vertices
+    (each a side), any other entity one. Infinity for a block that holds itself. ``counted`` keeps each block's
+    count, so a block named a thousand times is counted once."""
+    counted = {} if counted is None else counted
+    name = str(entity.dxf.get("name", ""))
+    if name in inside:
+        return math.inf
+    if name not in counted:
+        block = doc.blocks.get(name)
+        total = 0.0
+        for part in block if block is not None else ():
+            kind = part.dxftype()
+            if kind == "INSERT":
+                total += drawn_by(doc, part, counted, (*inside, name))
+            elif kind in ("LWPOLYLINE", "POLYLINE"):
+                try:
+                    total += max(1, len(part) if kind == "LWPOLYLINE" else len(part.vertices))
+                except Exception:  # noqa: BLE001 - a damaged polyline is one piece here; the read skips it as damaged
+                    total += 1
+            else:
+                total += 1
+        counted[name] = total
+    return _repeats(entity) * counted[name]
+
+
+def refuse_past_the_most(doc, name: str) -> None:
+    """Refuse a file whose model space's block references would draw more than ``EXPANDED_MOST`` pieces, or name a
+    block that holds itself, before anything of it is read."""
+    counted: dict[str, float] = {}
+    total = 0.0
+    for entity in doc.modelspace():
+        if entity.dxftype() == "INSERT":
+            total += drawn_by(doc, entity, counted)
+    if math.isinf(total):
+        raise coded(ImportFileError(f"{name} was not read: a block in it holds itself, so its drawing has no end."), "import.file.too_much", detail="a block reference cycle")
+    if total > EXPANDED_MOST:
+        raise too_many_drawn(name, "block references", int(total))
 
 
 class _Reader:
@@ -357,6 +412,7 @@ def read_dxf(path) -> ImportedDrawing:
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
         reader.drawing.unit = reader.drawing.stated_unit = INSUNITS.get(code)
+        refuse_past_the_most(doc, path.name)
         for entity in doc.modelspace():
             reader.whole(entity)
     except ImportFileError:

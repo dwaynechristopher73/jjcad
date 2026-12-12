@@ -87,6 +87,22 @@ class ImportFileError(SketchError):
     code = "import.file.invalid"
 
 
+# The most a file's references may draw (Phase 2.5 item E15): an SVG's ``use`` elements and a DXF's block references
+# name a piece once and draw it many times, so a file of a thousand bytes can ask for any number of copies (16 levels
+# of two are 65,536 copies from 1,297 bytes). Set from what the slower of the two readers draws through its references
+# within a second, measured on Dwayne's PC at the item: the DXF reader 16,384 in 0.79 s (the SVG reader 65,536 in
+# 0.67 s). What a file holds outright is not counted: its own size bounds it.
+EXPANDED_MOST = 20_000
+
+
+def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportFileError:
+    """The refusal of a file whose references (``through``: "use elements", "block references") would draw past
+    ``EXPANDED_MOST``, in one sentence with the count: the file's own where the reader has counted it."""
+    asked = f"{count:,}" if count is not None else f"more than {EXPANDED_MOST:,}"
+    most = f", more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file" if count is not None else ", the most JJ CAD reads that way from one file"
+    return coded(ImportFileError(f"{name} was not read: its {through} would draw {asked} pieces{most}."), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
+
+
 DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"
 LARGEST = 1e15  # in the file's units: past this a double no longer tells one unit from the next, so no drawing is that far out
 

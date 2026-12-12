@@ -1,0 +1,282 @@
+"""Phase 2.5 item E15: a crafted SVG or DXF cannot stall or exhaust the app (S134 note 5, S135 note 5, S141 note 2).
+
+- ``use`` and a block reference draw a piece again wherever they stand: a file whose references would draw past
+  ``imported.EXPANDED_MOST`` is refused in one sentence with the count, within a second, nothing of it read; a
+  thousand copies of one piece are an ordinary drawing and are read.
+- An internal entity named many times grows a file under expat, whose own guard starts past 8 MiB: a file grown a
+  hundredfold is refused well below that; Illustrator's entities, which each hold a namespace's address, are read.
+- A short arc of a large radius written by Export SVG reads back with its centre within ``svg_export.CENTRE_MM``.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+
+import ezdxf
+import pytest
+
+from jjcad.api import state_dump
+from jjcad.core.plugins import PluginManager
+from jjcad.core.registry import registry as global_registry
+from jjcad.core.session import Session
+from jjcad.core.sketch import imported, svg
+from jjcad.core.sketch.dxf import read_dxf
+from jjcad.core.sketch.imported import EXPANDED_MOST, ImportFileError
+from jjcad.core.sketch.model import Arc, Line, Sketch
+from jjcad.core.sketch.svg import read_svg
+from jjcad.core.sketch.svg_export import CENTRE_MM, svg_text
+
+HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
+WITHIN_S = 1.0  # the SPEC's second
+
+
+@pytest.fixture
+def session():
+    global_registry.clear()
+    manager = PluginManager(global_registry)
+    manager.discover_builtin()
+    yield Session(global_registry)
+    manager.unload_all()
+    global_registry.clear()
+
+
+def doubling_svg(levels: int, piece: str = '<path id="g0" d="M0 0 L1 1"/>') -> str:
+    """A piece drawn twice by a group, that group twice by the next: ``2 ** levels`` copies from a few bytes a level."""
+    groups = "".join(f'<g id="g{n}"><use xlink:href="#g{n - 1}"/><use xlink:href="#g{n - 1}" x="1"/></g>' for n in range(1, levels + 1))
+    return f'{HEAD}<defs>{piece}{groups}</defs><use xlink:href="#g{levels}"/></svg>'
+
+
+def doubling_dxf(path, levels: int) -> None:
+    """A block of one line, a block of two references to it, and so on: ``2 ** levels`` lines from one reference."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B0").add_line((0, 0), (1, 1))
+    for n in range(1, levels + 1):
+        block = doc.blocks.new(f"B{n}")
+        block.add_blockref(f"B{n - 1}", (0, 0))
+        block.add_blockref(f"B{n - 1}", (1, 0))
+    doc.modelspace().add_blockref(f"B{levels}", (0, 0))
+    doc.saveas(path)
+
+
+def refusal(read, path) -> tuple[str, float, float]:
+    """The refusal's words for ``path`` and the time it took: the faster of two reads (decision 168), and the slower."""
+    took, words = [], ""
+    for _ in range(2):
+        began = time.perf_counter()
+        with pytest.raises(ImportFileError) as caught:
+            read(path)
+        took.append(time.perf_counter() - began)
+        words = str(caught.value)
+    return words, min(took), max(took)
+
+
+def one_sentence(words: str) -> bool:
+    return words.endswith(".") and ". " not in words.split(": ", 1)[-1]
+
+
+@pytest.mark.timing
+def test_an_svg_whose_nested_use_passes_the_most_is_refused_in_one_sentence_within_a_second(tmp_path):
+    path = tmp_path / "doubling.svg"
+    path.write_text(doubling_svg(16), encoding="utf-8")  # 65,536 copies from 1,297 bytes: read whole in 0.67 s before the item
+    assert path.stat().st_size < 1500
+    words, fastest, slowest = refusal(read_svg, path)
+    print(f"\nSVG, 16 levels of two refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms); limit {WITHIN_S * 1000:.0f} ms")
+    assert words == f"doubling.svg was not read: its use elements would draw more than {EXPANDED_MOST:,} pieces, the most JJ CAD reads that way from one file."
+    assert one_sentence(words) and f"{EXPANDED_MOST:,}" in words
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+
+
+def test_a_use_fan_out_of_what_draws_nothing_is_refused_too(tmp_path):
+    """Twenty-one levels of two of a text: nothing is drawn, and two million walks of it took 6 s (thirty levels,
+    a thousand million, would never end)."""
+    path = tmp_path / "nothing.svg"
+    path.write_text(doubling_svg(21, '<text id="g0">a</text>'), encoding="utf-8")
+    with pytest.raises(ImportFileError, match="its use elements would draw more than"):
+        read_svg(path)
+
+
+def test_a_thousand_copies_of_one_path_are_still_read(tmp_path):
+    path = tmp_path / "thousand.svg"
+    copies = "".join(f'<use xlink:href="#a" x="{i}"/>' for i in range(1000))
+    path.write_text(f'{HEAD}<defs><path id="a" d="M0 0 C1 1 2 1 3 0"/></defs>{copies}</svg>', encoding="utf-8")
+    drawing = read_svg(path)
+    assert len(drawing.entities) == 1000 and not drawing.skipped
+
+
+def test_a_drawing_that_holds_more_than_the_most_outright_is_read(tmp_path):
+    """The most is of what references draw: a file's own lines are bounded by its size."""
+    path = tmp_path / "plain.svg"
+    path.write_text(HEAD + '<path d="M0 0' + "".join(f" L{i % 100 + 1} {i // 100 + 1}" for i in range(EXPANDED_MOST + 500)) + '"/></svg>', encoding="utf-8")
+    assert len(read_svg(path).entities) == EXPANDED_MOST + 500
+
+
+@pytest.mark.timing
+def test_a_dxf_whose_nested_blocks_pass_the_most_is_refused_with_its_count_within_a_second(tmp_path):
+    path = tmp_path / "doubling.dxf"
+    doubling_dxf(path, 16)  # 65,536 lines from one reference: read whole in 3.2 s before the item
+    words, fastest, slowest = refusal(read_dxf, path)
+    print(f"\nDXF, 16 levels of two refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms); limit {WITHIN_S * 1000:.0f} ms")
+    assert (
+        words
+        == f"doubling.dxf was not read: its block references would draw 65,536 pieces, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+    )
+    assert one_sentence(words)
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+
+
+@pytest.mark.timing
+def test_one_minsert_of_a_million_is_refused_within_a_second(tmp_path):
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("M").add_line((0, 0), (1, 1))
+    ref = doc.modelspace().add_blockref("M", (0, 0))
+    ref.dxf.row_count, ref.dxf.column_count, ref.dxf.row_spacing, ref.dxf.column_spacing = 1000, 1000, 2, 2  # read whole in 20 s before the item
+    path = tmp_path / "minsert.dxf"
+    doc.saveas(path)
+    words, fastest, _slowest = refusal(read_dxf, path)
+    assert "its block references would draw 1,000,000 pieces" in words and one_sentence(words)
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+
+
+def test_a_block_that_holds_itself_is_refused(tmp_path):
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("LOOP")
+    block.add_line((0, 0), (1, 1))
+    block.add_blockref("LOOP", (1, 0))
+    block.add_blockref("LOOP", (0, 1))
+    doc.modelspace().add_blockref("LOOP", (0, 0))
+    path = tmp_path / "loop.dxf"
+    doc.saveas(path)
+    with pytest.raises(ImportFileError) as caught:
+        read_dxf(path)
+    assert str(caught.value) == "loop.dxf was not read: a block in it holds itself, so its drawing has no end."
+
+
+def test_a_thousand_block_references_and_a_small_array_are_still_read(tmp_path):
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_line((0, 0), (1, 1))
+    block.add_lwpolyline([(0, 0), (1, 0), (1, 1)])
+    space = doc.modelspace()
+    for i in range(1000):
+        space.add_blockref("B", (i, 0))
+    ref = space.add_blockref("B", (0, 50))
+    ref.dxf.row_count, ref.dxf.column_count, ref.dxf.row_spacing, ref.dxf.column_spacing = 10, 10, 2, 2
+    path = tmp_path / "thousand.dxf"
+    doc.saveas(path)
+    assert len(read_dxf(path).entities) == 1100 * 3  # a line and the polyline's two sides, each time
+
+
+def grown_svg(lines_in_one: int, times: int) -> str:
+    """An entity of ``lines_in_one`` lines named ``times`` times: the file grows under expat by about their product
+    over its own size."""
+    line = "<line x1='0' y1='0' x2='1' y2='1'/>"
+    return f'<!DOCTYPE svg [<!ENTITY a "{line * lines_in_one}">]>{HEAD}{"&a;" * times}</svg>'
+
+
+def test_a_file_growing_a_hundredfold_under_expat_is_refused_far_below_eight_mebibytes(tmp_path):
+    text = grown_svg(100, 400)  # 40,000 lines from some 5 KiB: 1.4 MiB built, far below where expat's own guard starts
+    path = tmp_path / "grown.svg"
+    path.write_text(text, encoding="utf-8")
+    grown = 400 * 100 * len("<line x1='0' y1='0' x2='1' y2='1'/>")
+    assert grown >= 100 * len(text) and grown < 8 * 1024 * 1024
+    with pytest.raises(ImportFileError) as caught:
+        read_svg(path)
+    assert str(caught.value) == "grown.svg was not read: its entities grow it past 10 times its own size, which no drawing needs."
+
+
+def test_entities_ten_deep_that_would_give_two_hundred_thousand_lines_are_refused(tmp_path):
+    """S135 note 5's file: tens of tens of a line from 406 bytes, read whole in 1.3 s before the item."""
+    line, names = "<line x1='0' y1='0' x2='1' y2='1'/>", "abcdef"
+    decls = [f'<!ENTITY a "{line}">'] + [f'<!ENTITY {names[i]} "{("&" + names[i - 1] + ";") * 10}">' for i in range(1, 6)]
+    path = tmp_path / "tens.svg"
+    path.write_text(f"<!DOCTYPE svg [{''.join(decls)}]>{HEAD}&f;&f;</svg>", encoding="utf-8")
+    assert path.stat().st_size < 450
+    with pytest.raises(ImportFileError, match="its entities grow it past 10 times its own size"):
+        read_svg(path)
+
+
+def test_illustrator_s_namespace_entities_and_a_short_entity_of_text_are_read(tmp_path):
+    path = tmp_path / "illustrator.svg"
+    path.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE svg [\n<!ENTITY ns_svg "http://www.w3.org/2000/svg">\n<!ENTITY ns_xlink "http://www.w3.org/1999/xlink">\n'
+        "<!ENTITY ns_extend \"http://ns.adobe.com/Extensibility/1.0/\">\n<!ENTITY two \"<line x1='0' y1='0' x2='5' y2='5'/><line x1='5' y1='5' x2='9' y2='5'/>\">\n]>\n"
+        '<svg xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" xmlns:x="&ns_extend;" width="10mm" height="10mm" viewBox="0 0 10 10"><path d="M0 0 L5 5"/>&two;&two;&two;</svg>',
+        encoding="utf-8",
+    )
+    assert len(read_svg(path).entities) == 7
+
+
+def test_the_constants_say_what_the_sentences_say():
+    assert imported.EXPANDED_MOST == 20_000 and svg.GROWN_TIMES == 10
+
+
+def test_each_refusal_carries_the_code_of_a_file_that_asks_too_much_through_the_typed_commands_too(tmp_path, session):
+    """A damaged file is ``import.file.invalid``; these are whole files JJ CAD will not take, told apart by their code."""
+    fan, grown, blocks = tmp_path / "fan.svg", tmp_path / "grown.svg", tmp_path / "blocks.dxf"
+    fan.write_text(doubling_svg(16), encoding="utf-8")
+    grown.write_text(grown_svg(100, 400), encoding="utf-8")
+    doubling_dxf(blocks, 16)
+    for read, path in ((read_svg, fan), (read_svg, grown), (read_dxf, blocks)):
+        with pytest.raises(ImportFileError) as caught:
+            read(path)
+        assert caught.value.code == "import.file.too_much", path.name
+    before = state_dump(session)
+    for command, path in (("sketch.insert_svg", fan), ("sketch.insert_svg", grown), ("sketch.insert_dxf", blocks)):
+        result = session.execute(command, {"file": str(path), "plane": "XY"})
+        assert not result.ok and result.error.code == "import.file.too_much" and result.error.message.startswith(f"{path.name} was not read: "), result.error
+    assert state_dump(session) == before  # nothing of a refused file is in the design
+
+
+def reread_arcs(tmp_path, sketch: Sketch) -> list[Arc]:
+    """The arcs Export SVG's file of ``sketch`` reads back as (an arc past a quarter turn comes back in pieces, S140),
+    their centres in the sketch's own frame: the reader's origin is the page's top left corner."""
+    text, _count = svg_text(sketch)
+    path = tmp_path / "arc.svg"
+    path.write_text(text, encoding="utf-8")
+    box = text.split('viewBox="')[1].split('"')[0].split()
+    arcs = [e for e in read_svg(path).entities if isinstance(e, Arc)]
+    assert arcs, [e.type for e in read_svg(path).entities]
+    return [
+        Arc("", center=(a.center[0] + float(box[0]), a.center[1] - float(box[1])), radius=a.radius, start_angle=a.start_angle, end_angle=a.end_angle)
+        for a in arcs
+    ]
+
+
+@pytest.mark.parametrize(
+    ("radius", "degrees"),
+    [(500.0, 0.01), (500.0, 0.1), (500.0, 1.0), (500.0, 5.0), (2000.0, 0.01), (50.0, 0.5), (10.0, 11.0), (10.0, 45.0), (3.0, 200.0)],
+)
+def test_a_short_arc_of_a_large_radius_reads_back_with_its_centre_inside_the_bound(tmp_path, radius, degrees):
+    """S141 note 2: at 6 decimals an R500 arc of 0.01 degrees came back as the same curve with its centre 0.0022 mm
+    off (the rounding times the radius over the half chord)."""
+    centre, start = (12.345678, -7.654321), 0.3
+    sketch = Sketch()
+    sketch._add(Arc("A1", center=centre, radius=radius, start_angle=start, end_angle=start + math.radians(degrees)))
+    back = reread_arcs(tmp_path, sketch)
+    off = max(math.dist(arc.center, centre) for arc in back)
+    print(f"\nR{radius:g}, {degrees:g} degrees: the centre read back {off:.2e} mm off; bound {CENTRE_MM:g} mm")
+    assert off <= CENTRE_MM, f"the centre read back {off:.6f} mm from the arc's own"
+    assert all(abs(arc.radius - radius) <= 1e-6 for arc in back)
+
+
+def test_a_short_arc_in_a_chain_keeps_its_centre_and_its_neighbours_their_ends(tmp_path):
+    """The joint between a line and a short arc is an end of both: written to the arc's decimals."""
+    radius, sweep = 500.0, math.radians(0.01)
+    arc = Arc("A1", center=(0.0, 0.0), radius=radius, start_angle=0.2, end_angle=0.2 + sweep)
+    sketch = Sketch()
+    sketch._add(Line("L1", start=(480.0, 90.0), end=arc.start))
+    sketch._add(arc)
+    sketch._add(Line("L2", start=arc.end, end=(470.0, 110.0)))
+    text, _count = svg_text(sketch)
+    assert text.count("<path") == 1  # one chain
+    (back,) = reread_arcs(tmp_path, sketch)
+    assert math.dist(back.center, (0.0, 0.0)) <= CENTRE_MM
+
+
+def test_an_arc_of_twelve_degrees_or_more_is_written_to_six_decimals_as_before():
+    sketch = Sketch()
+    sketch._add(Arc("A1", center=(1.0, 2.0), radius=10.0, start_angle=0.0, end_angle=math.radians(12.0)))
+    text, _count = svg_text(sketch)
+    data = text.split(' d="')[1].split('"')[0]
+    assert all(len(n.partition(".")[2]) <= 6 for n in data.replace(",", " ").split() if n[-1].isdigit()), data

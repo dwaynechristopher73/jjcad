@@ -63,6 +63,7 @@ CATALOGUE: dict[str, str] = {
     "history.replay.untyped": "A record of commands holds a step made outside execute, which a replay cannot run.",
     "history.unavailable": "The record of commands could not be written or read; its sentence says why.",
     "import.file.invalid": "A file could not be read as the drawing it was opened or inserted as.",
+    "import.file.too_much": "A file was not read: it asks for more than JJ CAD takes from one file (copies drawn through its references, growth through its entities, its size); the sentence says which.",
     "import.step.cancelled": "A STEP file's read was cancelled.",
     "import.step.failed": "A STEP file could not be imported.",
     "import.step.read": "A STEP file could not be read, or held nothing usable.",

@@ -12649,6 +12649,10 @@
    "meaning": "A file could not be read as the drawing it was opened or inserted as."
   },
   {
+   "code": "import.file.too_much",
+   "meaning": "A file was not read: it asks for more than JJ CAD takes from one file (copies drawn through its references, growth through its entities, its size); the sentence says which."
+  },
+  {
    "code": "import.step.cancelled",
    "meaning": "A STEP file's read was cancelled."
   },

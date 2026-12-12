@@ -17,7 +17,7 @@ sketch is finished first, as the window does for One Sketch per Layer (S123).
 the one being edited) to the file ``path`` names (items X5 and X8; DX10): class ``external``, and the permission class
 asks before a file is written over (``overwrites``, decision 307).
 
-A refusal carries a code: a file that does not read ``import.file.invalid``, a name the design does not hold
+A refusal carries a code: a file that does not read ``import.file.invalid`` (one that asks for too much ``import.file.too_much``), a name the design does not hold
 ``handle.gone``, a value that does not fit ``command.params.invalid``, a sketch that refuses the geometry
 ``sketch.refused``, nothing to write ``export.nothing``, a file that cannot be written ``file.write``.
 """
@@ -228,8 +228,8 @@ def sketch_to_write(session: Any, name: str) -> Any:
 def _read(reader: Any, path: str) -> ImportedDrawing:
     try:
         return reader(path)
-    except ImportFileError as exc:
-        raise coded(exc, "import.file.invalid", params=("file",)) from None
+    except ImportFileError as exc:  # the reader's own code: a damaged file's, or the finer one of a file that asks too much (item E15)
+        raise coded(exc, exc.code, params=("file",)) from None
     except OSError as exc:
         raise coded(exc, "import.file.invalid", params=("file",)) from None
 

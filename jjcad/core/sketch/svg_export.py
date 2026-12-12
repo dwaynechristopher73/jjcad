@@ -8,7 +8,11 @@ Inkscape writes a file in millimetres; PHASE2-PLAN's answer 8; the SPEC's X8):
 - Y flipped back: the sketch's Y runs up, an SVG's down, so a sketch point (x, y) is written (x, -y).
 - The ``viewBox``: the geometry's exact bounding box with a 1 mm margin, so a stroke on the box's edge is drawn whole;
   its top left corner is the page's, where an SVG reader (X6's among them) puts the drawing's origin.
-- Numbers to 6 decimals, trailing zeros dropped: a round trip within 0.001 mm (PHASE2-PLAN's answer 8).
+- Numbers to 6 decimals, trailing zeros dropped: a round trip within 0.001 mm (PHASE2-PLAN's answer 8). The ends of
+  a short arc of a circle take more (Phase 2.5 item E15, S141): a reader finds an arc's centre from its ends, and
+  the rounding of an end moves that centre by the rounding times the radius over the half chord (0.0022 mm for an
+  R500 arc of 0.01 degrees at 6 decimals), so an arc piece of under some 11 degrees has its ends written to as many
+  decimals as keep the centre it reads back with within ``CENTRE_MM`` (``arc_decimals``), 15 at most.
 - Lines and arcs joined end to end (the DXF writer's ``chains``) are one ``path`` each, with ``L`` and arc (``A``)
   commands, a closed chain ending on ``Z`` when its last piece is a line; a circle is a ``circle``, an ellipse an
   ``ellipse`` turned by ``rotate``; an arc or an elliptical arc is ``A`` commands of a quarter turn at most, so its
@@ -44,6 +48,9 @@ QUARTER = math.pi / 2  # the largest arc one ``A`` command holds (X8's review, t
 STROKE_MM = 0.25
 BEZIER_MM = 1e-4  # a curve no Bezier holds exactly (rational, or of degree 4 or more) is approximated within this
 CONSTRUCTION_LAYER = "Construction"
+DECIMALS = 6
+MOST_DECIMALS = 15  # a double holds no more
+CENTRE_MM = 1e-5  # an arc of a circle read back from the file has its centre within this of the sketch's (item E15)
 SVG_NS = "http://www.w3.org/2000/svg"
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 
@@ -53,10 +60,21 @@ class SvgExportOptions:
     construction: bool = False  # the SPEC's X8: construction geometry left out unless asked
 
 
-def number(value: float) -> str:
-    """``value`` to 6 decimals, trailing zeros and a minus on zero dropped."""
-    text = f"{value:.6f}".rstrip("0").rstrip(".")
+def number(value: float, decimals: int = DECIMALS) -> str:
+    """``value`` to 6 decimals (or ``decimals``), trailing zeros and a minus on zero dropped."""
+    text = f"{value:.{decimals}f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
+
+
+def arc_decimals(radius: float, sweep: float) -> int:
+    """The decimals the ends of one ``A`` command of a circle's arc are written to, so that the centre a reader
+    finds from them is within ``CENTRE_MM`` of the arc's own: an end rounded at the last decimal turns the chord, and
+    the centre with it, by that rounding times the radius over the half chord. 6 for any arc of 12 degrees or more."""
+    half = radius * abs(math.sin(sweep / 2))
+    decimals = DECIMALS
+    while decimals < MOST_DECIMALS and (half <= 0 or radius * 10.0**-decimals > CENTRE_MM * half):
+        decimals += 1
+    return decimals
 
 
 def comment_safe(text: str) -> str:
@@ -75,8 +93,17 @@ class _Writer:
         self.points: list[tuple[float, float]] = []  # the box's points, in sketch millimetres
 
     @staticmethod
-    def xy(point: tuple[float, float]) -> str:
-        return f"{number(point[0])},{number(-point[1])}"
+    def xy(point: tuple[float, float], decimals: int = DECIMALS) -> str:
+        return f"{number(point[0], decimals)},{number(-point[1], decimals)}"
+
+    @staticmethod
+    def decimals_of(e: Entity) -> int:
+        """The decimals ``e``'s ends are written to: a short arc of a circle's own (``arc_decimals``, by the pieces
+        ``arc_commands`` writes it in), 6 for anything else."""
+        if not isinstance(e, Arc):
+            return DECIMALS
+        sweep = abs(e.end_angle - e.start_angle)
+        return arc_decimals(e.radius, sweep / max(1, math.ceil(sweep / QUARTER - 1e-9)))
 
     def out(self, entity: Entity) -> list[str]:
         return self.construction if entity.linetype == "construction" else self.normal
@@ -99,23 +126,25 @@ class _Writer:
         entities = [self.sketch.entities[entity_id] for entity_id, _forward in chain]
         first, forward = entities[0], chain[0][1]
         start = first.start if forward else first.end  # type: ignore[attr-defined]
-        commands = [f"M {self.xy(start)}"]
+        needs = [self.decimals_of(e) for e in entities]  # a joint is an end of both its pieces: written to the finer one's decimals
+        commands = [f"M {self.xy(start, max(needs[0], needs[-1]) if closed else needs[0])}"]
         for k, ((_entity_id, forward), e) in enumerate(zip(chain, entities)):
             self.points += entity_points(e)
             end = e.end if forward else e.start  # type: ignore[attr-defined]
+            joint = max(needs[k], needs[(k + 1) % len(needs)] if closed or k + 1 < len(needs) else DECIMALS)
             if isinstance(e, Line):
-                commands.append("Z" if closed and k == len(chain) - 1 else f"L {self.xy(end)}")
+                commands.append("Z" if closed and k == len(chain) - 1 else f"L {self.xy(end, joint)}")
             elif isinstance(e, Arc):
                 t0, t1 = (e.start_angle, e.end_angle) if forward else (e.end_angle, e.start_angle)
-                commands += self.arc_commands(e.center, e.radius, e.radius, 0.0, t0, t1, end)
+                commands += self.arc_commands(e.center, e.radius, e.radius, 0.0, t0, t1, end, needs[k], joint)
         self.out(first).append(f'<path d="{" ".join(commands)}" />')
 
-    def arc_commands(self, centre, rx: float, ry: float, phi: float, t0: float, t1: float, end: tuple[float, float]) -> list[str]:
+    def arc_commands(self, centre, rx: float, ry: float, phi: float, t0: float, t1: float, end: tuple[float, float], decimals: int = DECIMALS, last: int = DECIMALS) -> list[str]:
         """An arc of a circle or an ellipse from parameter ``t0`` to ``t1`` as ``A`` commands of a quarter turn at most,
         split at equal angles, the last ending on ``end`` exactly (X8's review, the blocker): a reader finds an ``A``
         command's centre from its rounded ends and radii, and near a half turn that centre moves by the square root
         of the rounding (0.00215 mm on an R5 slot end turned 5 degrees), where a quarter turn keeps it to the
-        rounding's size."""
+        rounding's size. The pieces' ends are written to ``decimals``, the last one to ``last`` (the joint's)."""
         c, s = math.cos(phi), math.sin(phi)
         n = max(1, math.ceil(abs(t1 - t0) / QUARTER - 1e-9))
         # the sketch's counter-clockwise is the file's negative angle once Y is flipped: sweep-flag 0 as t grows
@@ -125,7 +154,7 @@ class _Writer:
         for k in range(1, n + 1):
             t = t0 + (t1 - t0) * k / n
             point = end if k == n else (centre[0] + rx * c * math.cos(t) - ry * s * math.sin(t), centre[1] + rx * s * math.cos(t) + ry * c * math.sin(t))
-            out.append(f"A {number(rx)},{number(ry)} {turn} 0 {flag} {self.xy(point)}")
+            out.append(f"A {number(rx)},{number(ry)} {turn} 0 {flag} {self.xy(point, last if k == n else decimals)}")
         return out
 
     def entity(self, e: Entity) -> None:

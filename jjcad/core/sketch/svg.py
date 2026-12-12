@@ -32,6 +32,14 @@ leader's (the SPEC's X6):
   one that is not XML; a shape holding a number no drawing has (infinity, not-a-number, or further out than
   ``imported.LARGEST``) is skipped and counted as damaged; anything else a damaged file makes of the reader is the
   same one-sentence refusal. ``read_svg`` gives a drawing or raises ``ImportFileError``, nothing else.
+- A crafted file (Phase 2.5 item E15). ``use`` draws a piece again wherever it is named, so sixteen levels of two
+  ask for 65,536 copies from a thousand bytes: what the file's ``use`` elements walk and draw is counted, and past
+  ``imported.EXPANDED_MOST`` the file is refused in one sentence with the count, nothing of it kept (a thousand
+  copies of one path are an ordinary drawing and are read). An internal entity can hold a hundred lines and be named
+  a hundred times, and expat's own guard starts only past 8 MiB of growth (a 406-byte file gave 200,000 lines): what
+  the parser builds is counted as it is built (``_Counted``) and refused once it passes ``GROWN_TIMES`` the file's own
+  size and ``GROWN_SPARE`` more, which no file without such entities can reach; Illustrator's entities, which hold a
+  namespace's address each, grow a file by a few bytes and are read.
 """
 
 from __future__ import annotations
@@ -43,7 +51,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from jjcad.core.errors import coded
-from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError
+from jjcad.core.sketch.imported import EXPANDED_MOST, ImportedDrawing, ImportFileError, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line
 
 log = logging.getLogger(__name__)
@@ -95,6 +103,31 @@ def _conditions_hold(el) -> bool:
 
 
 MAX_USE_DEPTH = 32  # a ``use`` chain this deep is taken as a loop
+GROWN_TIMES = 10  # what the parser builds from a file may be this many times the file's own size, and
+GROWN_SPARE = 4096  # this many bytes more (a small file's few short entities)
+
+
+class _Counted(ET.TreeBuilder):
+    """The tree builder, counting what it builds: 4 bytes an element (the shortest one written, ``<a/>``), its
+    attributes' values and its text. With no entity of the file's own nothing here can pass the file's size (a tag's
+    and an attribute's names are not counted, a character reference is shorter built than written), so only an
+    expansion reaches ``allowed``; ``refusal`` is raised then, the file's own sentence."""
+
+    def __init__(self, allowed: int, refusal: ImportFileError) -> None:
+        super().__init__()
+        self.grown, self.allowed, self.refusal = 0, allowed, refusal
+
+    def start(self, tag, attrs):
+        self.grown += 4 + sum(map(len, attrs.values()))
+        if self.grown > self.allowed:
+            raise self.refusal
+        return super().start(tag, attrs)
+
+    def data(self, data):
+        self.grown += len(data)
+        if self.grown > self.allowed:
+            raise self.refusal
+        return super().data(data)
 
 # ---------------------------------------------------------------------------- transforms
 # an affine transform as (a, b, c, d, e, f): x' = a x + c y + e, y' = b x + d y + f (SVG's matrix order)
@@ -425,6 +458,18 @@ class _Reader:
         self.using: list = []  # the elements a use is drawing now, outermost first
         self.sizes = [viewport_size]  # the nearest viewport's width and height in its user units, innermost last
         self.broken = 0
+        self.expanded = 0  # what the file's ``use`` elements have walked and drawn (item E15)
+
+    def add(self, entity, layer: str) -> None:
+        """One piece into the drawing; one drawn through a ``use`` is counted against ``EXPANDED_MOST``."""
+        if self.using:
+            self.count()
+        self.drawing.add(entity, layer)
+
+    def count(self) -> None:
+        self.expanded += 1
+        if self.expanded > EXPANDED_MOST:
+            raise too_many_drawn(self.drawing.name, "use elements")
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
@@ -432,6 +477,8 @@ class _Reader:
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
         ns, name = _local(el.tag)
+        if self.using:  # an element reached through a ``use``, drawn or not: a walk of nothing costs its time too
+            self.count()
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
             return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
@@ -459,6 +506,8 @@ class _Reader:
                 SHAPES[name](self, el, m, layer)
             else:
                 self.skip(name)
+        except ImportFileError:  # the whole file's refusal (``count``), not this element's
+            raise
         except ValueError as exc:  # a length, a transform or a reference it cannot read: that element only
             log.info("%s %s skipped: %s", name, el.get("id", ""), exc)
             self.skip("unreadable")
@@ -520,7 +569,7 @@ class _Reader:
         if math.dist(a, b) < SMALL:
             self.skip("small")
             return
-        self.drawing.add(Line("", start=a, end=b), layer)
+        self.add(Line("", start=a, end=b), layer)
 
     def bezier(self, m, points, layer: str) -> None:
         poles = [apply(m, *p) for p in points]
@@ -531,7 +580,7 @@ class _Reader:
             self.line(m, points[0], points[-1], layer)  # a straight Bezier, as Inkscape writes some lines: its chord
             return
         degree = len(poles) - 1
-        self.drawing.add(BSpline("", poles=poles, knots=[0.0, 1.0], mults=[degree + 1, degree + 1], degree=degree), layer)
+        self.add(BSpline("", poles=poles, knots=[0.0, 1.0], mults=[degree + 1, degree + 1], degree=degree), layer)
 
     def conic(self, m, centre, axes, t0: float, t1: float, layer: str) -> None:
         c, major, minor, angle, s0, s1 = conic_image(m, centre, axes, t0, t1)
@@ -541,13 +590,13 @@ class _Reader:
         whole = s1 - s0 >= TAU - 1e-12
         if major - minor <= ROUND * major:
             if whole:
-                self.drawing.add(Circle("", center=c, radius=major), layer)
+                self.add(Circle("", center=c, radius=major), layer)
             else:
-                self.drawing.add(Arc("", center=c, radius=major, start_angle=angle + s0, end_angle=angle + s1), layer)
+                self.add(Arc("", center=c, radius=major, start_angle=angle + s0, end_angle=angle + s1), layer)
         elif whole:
-            self.drawing.add(Ellipse("", center=c, major=major, minor=minor, angle=angle), layer)
+            self.add(Ellipse("", center=c, major=major, minor=minor, angle=angle), layer)
         else:
-            self.drawing.add(EllipseArc("", center=c, major=major, minor=minor, angle=angle, start_param=s0, end_param=s1), layer)
+            self.add(EllipseArc("", center=c, major=major, minor=minor, angle=angle, start_param=s0, end_param=s1), layer)
 
     # -- the elements --------------------------------------------------------------------------------------------
     def path(self, el, m, layer: str) -> None:
@@ -641,8 +690,14 @@ def read_svg(path) -> ImportedDrawing:
         data = path.read_bytes()
     except OSError as exc:
         raise ImportFileError(f"{path.name} could not be read: {exc.strerror or exc}.") from None
-    try:  # expat (2.7.1 here) stops an entity bomb itself and never fetches an external entity: a ParseError either way
-        root = ET.fromstring(data)
+    try:  # expat (2.7.1 here) stops an entity bomb past 8 MiB itself and never fetches an external entity: a ParseError either way
+        words = f"{path.name} was not read: its entities grow it past {GROWN_TIMES} times its own size, which no drawing needs."
+        grown = coded(ImportFileError(words), "import.file.too_much", detail=f"entity expansion past {GROWN_TIMES} x {len(data)} + {GROWN_SPARE} bytes")
+        parser = ET.XMLParser(target=_Counted(GROWN_TIMES * len(data) + GROWN_SPARE, grown))
+        parser.feed(data)
+        root = parser.close()
+    except ImportFileError:
+        raise
     except (ET.ParseError, LookupError, ValueError) as exc:  # LookupError: an encoding Python does not know; ValueError: one it cannot use
         log.warning("%s: not XML: %s", path.name, exc)
         root = None
@@ -669,6 +724,8 @@ def read_svg(path) -> ImportedDrawing:
     try:
         for child in root:
             reader.walk(child, top, "0")
+    except ImportFileError:  # the file's ``use`` elements past the most: its own sentence
+        raise
     except Exception as exc:  # noqa: BLE001 - whatever a damaged file makes of the reader is the file's fault, said as a refusal (item E20)
         log.warning("%s: the SVG reader failed: %s: %s", path.name, type(exc).__name__, exc, exc_info=True)
         raise coded(ImportFileError(NOT_SVG.format(name=path.name)), "import.file.invalid", detail=f"{type(exc).__name__}: {exc}") from None

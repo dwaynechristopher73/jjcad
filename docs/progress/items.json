@@ -5964,8 +5964,14 @@
    "chunk": "phase-2-5",
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
-   "status": "todo",
-   "route": "F"
+   "status": "in-progress",
+   "route": "F",
+   "sessions": [
+    "PP69"
+   ],
+   "started": "2026-12-12",
+   "base": "6e3ed989953c5349ef33787a6f1827be3edb1fbc",
+   "blocked_by": null
   },
   {
    "id": "E16",

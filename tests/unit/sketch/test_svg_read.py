@@ -154,10 +154,10 @@ def test_what_cannot_be_read_is_refused_in_a_sentence_or_counted(tmp_path):
     html.write_text("<html><body/></html>", encoding="utf-8")
     with pytest.raises(ImportFileError, match="it is not an SVG file"):
         read_svg(html)
-    bomb = tmp_path / "laughs.svg"  # the billion laughs: expat stops the expansion, the file is refused in the sentence
+    bomb = tmp_path / "laughs.svg"  # the billion laughs: the reader's own count stops the expansion (item E15), before expat's does
     entities = '<!ENTITY a "aaaaaaaaaa">' + "".join(f'<!ENTITY {chr(98 + i)} "{("&" + chr(97 + i) + ";") * 10}">' for i in range(9))
     bomb.write_text(f'<!DOCTYPE svg [{entities}]><svg xmlns="http://www.w3.org/2000/svg"><text>&j;</text></svg>', encoding="utf-8")
-    with pytest.raises(ImportFileError, match=r"^laughs\.svg could not be read: it is not an SVG file, or it is damaged\.$"):
+    with pytest.raises(ImportFileError, match=r"^laughs\.svg was not read: its entities grow it past 10 times its own size, which no drawing needs\.$"):
         read_svg(bomb)
     with pytest.raises(ImportFileError, match="does not exist"):
         read_svg(tmp_path / "missing.svg")
