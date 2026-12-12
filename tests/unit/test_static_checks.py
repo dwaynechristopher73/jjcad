@@ -216,15 +216,19 @@ def test_the_ci_jobs_format_only_command_fails_an_unformatted_added_file_and_pas
     assert proc.returncode == 0 and "format 1 added file(s) checked" in proc.stdout, proc.stdout + proc.stderr
 
 
+CLEAN = {
+    "added_python_files": lambda base, repo: [],
+    "format_check": lambda files, repo: [],
+    "ruff_findings": lambda paths, repo: Counter(),
+    "contract": lambda repo: (True, ""),
+    "pyright_findings": lambda repo: Counter(),
+}
+
+
 def test_check_fails_on_each_kind_of_problem_and_passes_with_none(monkeypatch, tmp_path, capsys):
-    clean = {
-        "added_python_files": lambda base, repo: [],
-        "format_check": lambda files, repo: [],
-        "ruff_findings": lambda paths, repo: Counter(),
-        "contract": lambda repo: (True, ""),
-        "pyright_findings": lambda repo: Counter(),
-    }
+    clean = {**CLEAN, "stubs_left": lambda repo: []}
     problems = {
+        "left in `jjcad/core/x.py:3`: restore the file from the copy kept before the stub": ("stubs_left", lambda repo: ["jjcad/core/x.py:3"]),
         "ruff format": ("format_check", lambda files, repo: ["new.py"]),
         "ruff: a new finding": ("ruff_findings", lambda paths, repo: Counter({"x.py|F401": 1})),
         "import-linter": ("contract", lambda repo: (False, "Broken contracts")),
@@ -242,6 +246,39 @@ def test_check_fails_on_each_kind_of_problem_and_passes_with_none(monkeypatch, t
         monkeypatch.setattr(static, name, clean[name])
     monkeypatch.setattr(static, "ruff_findings", problems["ruff: a new finding"][1])
     assert static.check("HEAD~1", tmp_path, baseline, format_only=True) == 0, "--format-only ran the lint"
+
+
+def test_a_stub_left_under_jjcad_tools_or_tests_fails_the_check_with_its_file_and_line(monkeypatch, tmp_path, capsys):
+    """Item M-R34, check S1: a line holding the fail-first stub's marker under jjcad, tools or tests, tracked or not,
+    fails ``check`` with the sentence that names its file and line and how to restore it; a tree with none passes, and a
+    marker elsewhere (docs) or in a file git ignores is not the check's. The real ``git grep`` runs on a made tree; the
+    marker is built here as the tool builds it, so the rules' own ``git grep`` stays empty."""
+    mark = "ST" + "UB"
+    for name, fake in CLEAN.items():
+        monkeypatch.setattr(static, name, fake)
+    repo = tmp_path / "repo"
+    for folder in ("jjcad/core", "tools", "tests/scratch", "docs"):
+        (repo / folder).mkdir(parents=True)
+    _git(repo, "init", "-q")
+    (repo / ".gitignore").write_text("tests/scratch/\n", encoding="utf-8")
+    (repo / "jjcad" / "core" / "x.py").write_text("a = 1\nb = 2\n", encoding="utf-8")
+    (repo / "docs" / "notes.md").write_text(f"the {mark} rule\n", encoding="utf-8")
+    (repo / "tests" / "scratch" / "kept.py").write_text(f"# {mark}\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "one")
+    baseline = tmp_path / "baseline.json"
+    assert static.check("HEAD", repo, baseline) == 0
+    assert f"{mark.lower()} 0 left" in capsys.readouterr().out
+    (repo / "jjcad" / "core" / "x.py").write_text(f"a = 1\nb = 0  # {mark}: the feature taken out\n", encoding="utf-8")
+    (repo / "tests" / "test_new.py").write_text(f"x = 1\n\n# {mark}\n", encoding="utf-8")  # untracked: git cannot restore it
+    assert static.check("HEAD", repo, baseline) == 1
+    out = capsys.readouterr().out
+    assert (
+        f"{mark} left in `jjcad/core/x.py:2`: restore the file from the copy kept before the stub (git cannot restore an untracked one), then gate again."
+        in out
+    ), out
+    assert f"{mark} left in `tests/test_new.py:3`" in out and "docs/notes.md" not in out and "scratch" not in out, out
+    assert static.stubs_left(repo) == ["jjcad/core/x.py:2", "tests/test_new.py:3"]
 
 
 def test_the_hook_checks_the_contract_for_a_jjcad_file_only_and_reports_a_broken_one(monkeypatch):

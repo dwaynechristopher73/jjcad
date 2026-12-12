@@ -21,6 +21,8 @@ item M-R5, decision 312).
                                                         the session's usage line
     python tools/usage_report.py --workflow <run id>    each agent of a workflow run (item-check's lenses and verifiers) by
                                                         the label the run gave it: its tokens and its wall time (item M-R16 (e))
+    python tools/usage_report.py --session PP5 --waits  each gate wait and run wait of that session with the requests and
+                                                        tokens spent while it lasted (item M-R34 (8))
 
 It reads the ``.jsonl`` transcripts Claude Code keeps under ``~/.claude/projects`` and writes nothing but the CSV when
 asked, which it refuses outside this repository's ``.gate/``. Standard library only.
@@ -54,6 +56,13 @@ stretch after it, its fixes and whatever else came before the next round or the 
 request. The rounds are the session's own: of an item an earlier session began, they are named "of this session", since
 the item's record counts them all. The hand-off runs from the last item's pass or block; where that
 item is still open, from the session's first edit of ``docs/progress/handoff.md`` or run of ``tools/make_prompt.py``.
+
+The waits (``--waits``): a gate wait is a command of the session's own that runs a gate (``tools/gate.py`` quick, full,
+screen or setup, or ``tools/base_judge.py gate``), a run wait one that watches an Actions run (``gh run watch``). Each
+lasts from the request that started it to its end: its result, for a command run in the foreground; the notice of its
+end, for one run in the background (Claude Code's task notification, which names the command's tool use). A wait with
+no end in the transcript was still going when it was read and lasts to the last request read. Its figures are those of
+every request made while it lasted, after the one that started it, the session's and its subagents'.
 """
 
 from __future__ import annotations
@@ -469,6 +478,85 @@ def stage_table(session: dict, rows: list[dict], window: int = CONTEXT_WINDOW) -
     return lines, f"the stages do not add up to the session's usage line: {', '.join(wrong)}" if wrong else None
 
 
+# ---------------------------------------------------------------------------- the waits (item M-R34 (8))
+_GATE_RUN = re.compile(r"python\S*\s+\S*tools[/\\](?:gate\.py\s+(?:quick|full|screen|setup)|base_judge\.py\s+gate\s+(?:quick|full))\b")
+_RUN_WATCH = re.compile(r"\bgh\s+run\s+watch\b")
+_IN_BACKGROUND = re.compile(r"running in background with ID: \w+")
+_NOTICE = re.compile(r"<tool-use-id>([^<\s]+)</tool-use-id>")
+
+
+class Wait(NamedTuple):
+    """One gate or run wait: its kind, its command, its start and its end (None when the transcript holds none)."""
+
+    kind: str  # "gate" or "run"
+    command: str
+    start: datetime
+    end: datetime | None
+    background: bool
+
+
+def waits_of(path: Path) -> list[Wait]:
+    """Each gate wait and run wait of a session's own transcript, in the order they began."""
+    began: dict[str, tuple[str, str, datetime]] = {}  # a tool use's id: its kind, its command, its request's time
+    background: set[str] = set()
+    ended: dict[str, datetime] = {}
+    for entry in entries(path):
+        at = _utc(entry.get("timestamp") or "")
+        if at is None or entry.get("isSidechain"):
+            continue
+        content = message_of(entry).get("content")
+        parts = [part for part in content if isinstance(part, dict)] if isinstance(content, list) else []
+        if entry.get("type") == "assistant":
+            for part in parts:
+                command = str((part.get("input") or {}).get("command", "")) if isinstance(part.get("input"), dict) else ""
+                kind = "gate" if _GATE_RUN.search(command) else "run" if _RUN_WATCH.search(command) else ""
+                if part.get("type") == "tool_use" and kind and part.get("id"):
+                    began[str(part["id"])] = (kind, command, at)
+            continue
+        for part in parts:  # a command's result: its end, or word that it went to the background
+            use = str(part.get("tool_use_id", ""))
+            if part.get("type") == "tool_result" and use in began:
+                if _IN_BACKGROUND.search(json.dumps(part.get("content"))):
+                    background.add(use)
+                else:
+                    ended[use] = min(at, ended.get(use, at))
+        for use in _NOTICE.findall(json.dumps(entry)):  # a background command's end, as its task notification names it
+            if use in background:
+                ended[use] = min(at, ended.get(use, at))
+    return sorted((Wait(kind, command, start, ended.get(use), use in background) for use, (kind, command, start) in began.items()), key=lambda w: w.start)
+
+
+def _spent(requests: list[dict]) -> str:
+    """Requests' figures in words: how many (the session's, its subagents'), tokens in, cached re-reads, new input, output."""
+    own = sum(1 for r in requests if not r["sub"])
+    return (
+        f"{len(requests)} request{'' if len(requests) == 1 else 's'} ({own} the session's, {len(requests) - own} its subagents'), "
+        f"tokens in {sum(r['context'] for r in requests)}, cached re-reads {sum(r['reread'] for r in requests)}, "
+        f"new input {sum(r['fresh'] for r in requests)}, output {sum(r['output'] for r in requests)}"
+    )
+
+
+def wait_lines(session: dict) -> list[str]:
+    """One line for each wait of the session, with the requests made while it lasted and their tokens, then their sum
+    (a request inside two waits that overlap counted once)."""
+    read = last_request(session["requests"])
+    timed = [(at, n) for n, at in enumerate(_utc(r["at"]) if r["at"] else None for r in session["requests"]) if at is not None]
+    lines, inside, number = [], set(), {"gate": 0, "run": 0}
+    for wait in waits_of(session["path"]):
+        number[wait.kind] += 1
+        end = wait.end or max(read or wait.start, wait.start)
+        # the requests after the one that started it, up to its end; an open wait holds the last request read
+        mine = [n for at, n in timed if wait.start < at < end or (wait.end is None and wait.start < at == end)]
+        inside.update(mine)
+        until = f"{wait.end:%H:%M}Z" if wait.end else f"{end:%H:%M}Z, still going at the last request read"
+        lines.append(
+            f"{wait.kind} wait {number[wait.kind]} ({'background' if wait.background else 'foreground'}), {wait.start:%Y-%m-%d %H:%M}Z to {until} "
+            f"({(end - wait.start).total_seconds() / 60:.1f} min): {_spent([session['requests'][n] for n in mine])}: {' '.join(wait.command.split())[:120]}"
+        )
+    lines.append(f"{number['gate']} gate wait(s) and {number['run']} run wait(s): {_spent([session['requests'][n] for n in sorted(inside)])}")
+    return lines
+
+
 def workflow_agents(root: Path, run_id: str) -> list[dict]:
     """Each agent of a workflow run under ``root`` (``<project>/<session>/subagents/workflows/<run>``): its label from the
     run's journal, its model and effort, requests, tokens in (input, cached re-reads and cache writes of every request),
@@ -515,6 +603,7 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     parser.add_argument("--log", default="", help="the progress log the items' windows are read from (default: docs/progress/log.md)")
     parser.add_argument("--name", default="", help="with --by-item or --stages: the session's name in the log, where its title and first message do not say it")
     parser.add_argument("--workflow", default="", help="a workflow run's id: each agent's tokens and wall time")
+    parser.add_argument("--waits", action="store_true", help="with --session: each gate wait and run wait, with the requests and tokens spent during it")
     args = parser.parse_args(argv)
     repo = repo or REPO
     root = Path(args.root) if args.root else Path.home() / ".claude" / "projects"
@@ -553,6 +642,8 @@ def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
             print(f"{len(sessions)} transcripts are called {args.session}: {each}. Name the one you mean by its id.", file=sys.stderr)
             return 1
         print(usage_line(sessions[0], args.session))
+        if args.waits:
+            print("\n".join(wait_lines(sessions[0])))
         if args.by_item or args.stages:
             log = Path(args.log) if args.log else repo / "docs" / "progress" / "log.md"
             name = args.name or name_in(sessions[0]["title"]) or name_in(sessions[0]["said"]) or args.session

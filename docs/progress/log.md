@@ -2285,3 +2285,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-11 14:57 pass M-R25: 4b27bc5, 1a9253f; full 5495 passed in 2500.08 s at 1a9253f; reviewer: item-check round 1 (wf_000bc22d-6ea): the reviewer FLAG, 1 major (row 1, a worker's part short of a file untested), fixed in 1a9253f; Mr. Hamilton FLAG, 4 FLAGs: row 4 fixed in 1a9253f, rows 2, 3 and 5 answered in S334; no FAIL, no blocker; the three verifiers each stands
 - 2026-12-11 14:57 usage M-R25: session PP66 (2026-12-11 08:54Z to 19:57Z, the last request read) 359 requests (163 the session's, 196 its subagents'), tokens in 124174634 (93237481 the session's, 30937153 its subagents'), cached re-reads 122166861, new input 2007773, output 467333; weekly allowance weekly, all models 1 percent at the item's start and 25 at its pass; Fable 0 and 45
 - 2026-12-11 14:57 method M58 (session PP66, 4b27bc5): Item M-R25 (decisions 549 (b), 555 (b), 559 (c), 560 (f)). Before: every local gate ran its tests in one pytest process, the headless tier (4313 tests, about 12
+- 2026-12-11 15:27 gate full: passed, 5495 passed in 1583.17 s, 26.7 min (run 20261211-152732417389-12532)
+- 2026-12-12 04:14 gate quick: passed, 13 passed in 14.36 s, 0.4 min (run 20261212-041442554564-27708)
+- 2026-12-12 04:16 gate quick: passed, 13 passed in 14.17 s, 0.4 min (run 20261212-041616970293-27136)
+- 2026-12-12 04:16 start M-R34: started in session PP67

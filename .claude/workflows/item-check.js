@@ -9,7 +9,8 @@ export const meta = {
 }
 
 // args: {item, reviewer: <the reviewer's prompt>, hamilton: <Mr. Hamilton's prompt>, verify: <the verifiers' common prompt>,
-//        efforts: {reviewer, hamilton, verifier}}. The merge is tools/item_check.py's, from this run's record (decision 535):
+//        efforts: {reviewer, hamilton, verifier}, verifyAll: <true to start the verifiers; left out, none starts>}. The merge is
+// tools/item_check.py's, from this run's record (decision 535):
 // the labels below are what it reads ("verify <lens> <index>" ties a verifier to its finding).
 const MAX_VERIFIERS = 3 // decision 428's guardrail 2: the script caps its own agent count (2 lenses + 3 verifiers)
 // each lens its own words: the reviewer's blockers, majors and notes; Mr. Hamilton's FAIL, FLAG and PASS (decision 535:
@@ -64,7 +65,7 @@ for (const [name, out] of [['reviewer', reviewer], ['hamilton', hamilton]]) {
     continue
   }
   out.findings.forEach((f, index) => {
-    if (f.severity in RANK) asked.push({ lens: name, index, finding: f })
+    if (args.verifyAll && f.severity in RANK) asked.push({ lens: name, index, finding: f })
   })
 }
 asked.sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity])

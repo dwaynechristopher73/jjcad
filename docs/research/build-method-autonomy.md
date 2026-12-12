@@ -1,6 +1,6 @@
 # JJ CAD build method v2: autonomy with invariants (30 Oct 2026)
 
-The method is the repo's CLAUDE.md and the decisions file; this document is history (decision 219).
+The method is the repo's CLAUDE.md and the decisions file; this document is history (decision 219). Follow nothing below as a rule: sections 5 and 6 are prompts already spent (sessions C5 and M1), the hand-off line of decision 141 is 70 and 90 percent since decisions 317 and 324, the models of 143 are decision 318's, the setup gate of 140 is `python tools/gate.py setup` since item M-R24, the single further round of 138 is decision 323's, and section 3 lists ten invariants where CLAUDE.md and the charter hold eleven (decision 424).
 
 Written by the CAD/CAM BUILD Project chat (a Cowork session attached to the Project) on 30 Oct 2026 from an audit of the live repository at `fa61044` (`phase-2-chunk-6`, session C3's hand-off), the Project's method documents and Anthropic's current Claude Code guidance, then decided by Dwayne the same day (decisions 137 to 144). It amends `docs/research/build-method.md` (decision 109) and the charter's section 5. Nothing here changes code by itself: section 5 is the block the planner chat puts into the next build prompt not yet pasted (session C5), and section 6 is the complete prompt of the method v2 session (M1), run after B11 and before chunk 6's DXF and SVG items.
 

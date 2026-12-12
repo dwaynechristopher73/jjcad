@@ -454,6 +454,24 @@ def test_the_open_points_are_capped_at_five_lines_after_the_items(tmp_path):
     assert "OPEN POINTS: at most 5 lines, after BUILD ITEMS" in failed(unread, repo)
 
 
+def test_the_open_points_leave_out_the_hand_off_notes_lines_for_the_planner_chat(tmp_path):
+    """Item M-R34: a hand-off note's points for the planner chat ask nothing of the session (the planner chat's file
+    answers them), so the prompt carries the note's other open points and leaves those out; a note with no other
+    point gives "- none"."""
+    repo = a_repo(tmp_path)
+    planner = "- For the planner chat (S1): a point the planner chat places.\n"
+    note = repo / "docs" / "progress" / "handoff.md"
+    note.write_text(HANDOFF.replace("- Run 447's ui job", planner + "- Run 447's ui job").replace("on a body word.\n", "on a body word.\n" + planner), encoding="utf-8")
+    text, _notes = make_prompt.build(repo, recorded)
+    points = [p for p in lint_prompt.sections(text)["OPEN POINTS"].splitlines()[1:] if p.strip()]
+    assert points == ["- Invariant 6's wording awaits a numbered decision.", "- Run 447's ui job ran on a body word."], points
+    assert not failed(text, repo)
+    head, rest = HANDOFF.split("## Open points for Dwayne\n\n")
+    note.write_text(head + "## Open points for Dwayne\n\n" + planner + "\n" + rest.split("\n\n", 1)[1], encoding="utf-8")
+    text, _notes = make_prompt.build(repo, recorded)
+    assert [p for p in lint_prompt.sections(text)["OPEN POINTS"].splitlines()[1:] if p.strip()] == ["- none"]
+
+
 def test_new_decisions_come_from_the_planner_chats_file(tmp_path):
     """M-F: the planner chat writes its decisions to docs/research/planner-decisions.md; the prompt names those above the
     decisions file's last number and tells the first docs commit to record them, and says so for any added after the

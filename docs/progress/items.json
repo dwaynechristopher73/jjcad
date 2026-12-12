@@ -5880,8 +5880,14 @@
    "chunk": "phase-2-5",
    "title": "The rules clean-up",
    "spec": "docs/specs/phase-2-5.md#m-r34",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP67"
+   ],
+   "started": "2026-12-12",
+   "base": "8cf43d609a4e77233bb8cfa655973494b0abb21b",
+   "blocked_by": null
   },
   {
    "id": "M-R26",

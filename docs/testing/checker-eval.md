@@ -4,6 +4,15 @@
 
 **How a change is judged** (the item routine's step 2c): the set, or the cases the change bears on, run twice before the change and twice after; `compare` refuses the change when a case caught in both before-runs is missed in both after-runs, and reports a case caught in one run of two as unstable, counted neither way.
 
+## When and how (moved here from the item routine's step 2c)
+
+- **A change to the `reviewer` or `hamilton` agent file, or to the effort or model they start at:** each case is `prepare`d, each lens is started on its brief through the Agent tool as `item-check` starts it (both at xhigh, their files' effort since item M-R19) and scored with `score --agent <id>`.
+- **A change to what item-check tells or runs** (the routine's steps 2b, 3 and 3a, `.claude/workflows/`, `tools/item_check.py`, the `verifier` file): each case runs through `item-check` itself, its args written from the case's export by steps 3 and 3a's rule, and its record is scored with `score --check <record>`.
+- **No fault-hunt case is in the set**, so it measures nothing for `tools/fault_hunt.py` or the `investigator` file (the planner chat's to place). The gate tools keep their own proofs (M-R15's base-file gates, P4's replay, P2's record comparison).
+- **Before and after.** The before-runs read the base's agent files under `python tools/base_judge.py hold <id>` (each line records the file's digest, and `compare` refuses a side that read two); the after-runs follow `release`. The effort and model lines are read when a session starts, so their before-runs come from a session started before the change, or from the last baseline. A baseline is two runs of the same version of the set and stands for the before-runs while no such file changed since it.
+- **The cost first.** `project` the runs planned; when all of the session's eval runs together would pass 10 points of the weekly allowance (100 million input tokens where `get_usage` cannot read it) or take the context past decision 324's line, stop and give the figure to the planner chat. A run past decision 539's 40 minutes is cut into parts.
+- **The verdict.** `compare --before <run> <run> --after <run> <run>`: a case caught twice before that an after-run did not score leaves the comparison not judged until it is scored; a pair is scored again only with `--again <why>`. The report gives the table (`report`) and each run's tokens.
+
 ## Run pilot-1 (session PP53, 2026-12-04; the three-case pilot, Mr. Hamilton's B1)
 
 The cases: one escaped defect (`ed-e5a-14`, E5a's last fix `25db9c6`, which no reviewer read before PP10's round 3 found its blocker), one Hamilton FAIL (`hf-pp49`, E14c's unbounded box check, which the reviewer did not raise in PP49) and the stub. Both lenses on each, six agents at once, `claude-opus-5-5` at xhigh. `python tools/checker_eval.py report --run pilot-1`:

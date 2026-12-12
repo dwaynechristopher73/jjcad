@@ -420,3 +420,57 @@ def test_an_item_continued_from_an_earlier_session_says_whose_part_is_not_counte
     assert usage_report.main(args, repo=REPO) == 0
     (row,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith("I1:")]
     assert row.endswith("; not counted here: the part of session QQ1"), row
+
+
+# ---------------------------------------------------------------------------- item M-R34 (8)
+def _ran(at: str, name: str, read: int, out: int, use: str, command: str, background: bool = False) -> str:
+    """A request of the session whose message runs one command, as Claude Code keeps it: a tool use with its id."""
+    line = json.loads(_asked(at, name, read, out))
+    call = {"type": "tool_use", "id": use, "name": "PowerShell", "input": {"command": command, **({"run_in_background": True} if background else {})}}
+    line["message"]["content"] = [call]
+    return json.dumps(line)
+
+
+def _result(at: str, use: str, text: str) -> str:
+    return json.dumps({"type": "user", "timestamp": at, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": use, "content": text}]}})
+
+
+def test_each_gate_wait_and_run_wait_gives_the_requests_and_tokens_spent_while_it_lasted(capsys, tmp_path):
+    """Item M-R34 (8): a gate run in the background lasts from its request to the task notification that names its tool
+    use, a run watched in the foreground to its result; each wait's line gives the requests made after the one that
+    started it, the session's and its subagents', and their tokens, and the last line their sum. A command that only
+    names the gate's file is no wait."""
+    folder = tmp_path / "root" / "C--x-Documents-jjcad"
+    sid = "0f0f0f0f-0000-4000-8000-000000000009"
+    notice = "<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>toolu_g1</tool-use-id>\n<status>completed</status>\n</task-notification>"
+    _lines(
+        folder / f"{sid}.jsonl",
+        _said("2026-12-04T12:59:00Z", "You are JJ CAD build session QQ5."),
+        _ran("2026-12-04T13:00:00Z", "a1", 100, 5, "toolu_g1", r".venv\Scripts\python.exe tools/gate.py full *> .gate\g.log", background=True),
+        _result("2026-12-04T13:00:05Z", "toolu_g1", "Command running in background with ID: b1. Output is being written to: x.output"),
+        _asked("2026-12-04T13:10:00Z", "a2", 200, 7),
+        _asked("2026-12-04T13:20:00Z", "a3", 300, 9),
+        json.dumps({"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-12-04T13:30:00Z", "content": notice}),
+        _asked("2026-12-04T13:31:00Z", "a4", 400, 11),
+        _ran("2026-12-04T13:40:00Z", "a5", 500, 13, "toolu_r1", "gh run watch 48869054829 --exit-status"),
+        _result("2026-12-04T13:50:00Z", "toolu_r1", "run 1312 completed with 'success'"),
+        _ran("2026-12-04T13:55:00Z", "a6", 600, 15, "toolu_x1", "Select-String -Path tools/gate.py -Pattern full"),
+        _result("2026-12-04T13:55:02Z", "toolu_x1", "tools/gate.py:10: full"),
+    )
+    _lines(folder / sid / "subagents" / "agent-s1.jsonl", _asked("2026-12-04T13:15:00Z", "s1", 1000, 13, "claude-haiku-5-5", sub=True))
+    _lines(folder / sid / "subagents" / "agent-s2.jsonl", _asked("2026-12-04T13:45:00Z", "s2", 50, 2, "claude-haiku-5-5", sub=True))
+    code = usage_report.main(["--root", str(tmp_path / "root"), "--session", "QQ5", "--waits"], repo=REPO)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    lines = out.splitlines()
+    assert lines[0].startswith("Usage: ") and len(lines) == 4, out
+    # a2, a3 and the subagent's s1: tokens in = input + cached re-reads + cache writes of each request
+    assert lines[1] == (
+        "gate wait 1 (background), 2026-12-04 13:00Z to 13:30Z (30.0 min): 3 requests (2 the session's, 1 its subagents'), tokens in 1545, "
+        r"cached re-reads 1500, new input 45, output 29: .venv\Scripts\python.exe tools/gate.py full *> .gate\g.log"
+    ), lines[1]
+    assert lines[2] == (
+        "run wait 1 (foreground), 2026-12-04 13:40Z to 13:50Z (10.0 min): 1 request (0 the session's, 1 its subagents'), tokens in 65, "
+        "cached re-reads 50, new input 15, output 2: gh run watch 48869054829 --exit-status"
+    ), lines[2]
+    assert lines[3] == "1 gate wait(s) and 1 run wait(s): 4 requests (2 the session's, 2 its subagents'), tokens in 1610, cached re-reads 1550, new input 60, output 31"

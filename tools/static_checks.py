@@ -41,6 +41,9 @@ REPO = Path(__file__).resolve().parents[1]
 BASELINE = REPO / "tools" / "static_baseline.json"
 SCRIPTS = Path(sysconfig.get_path("scripts"))  # the running interpreter's console scripts: the .venv's here, the runner's Scripts in CI
 LINT_PATHS = ["jjcad", "tools", "tests"]
+# the fail-first stub's marker (CLAUDE.md's Tests rule, M1), built in two parts so the rules' own `git grep -n --untracked`
+# for it finds nothing in this file (item M-R34, check S1)
+MARKER = "ST" + "UB"
 
 
 def _tool(name: str) -> str:
@@ -109,6 +112,18 @@ def format_check(files: list[str], repo: Path = REPO) -> list[str]:
     return changed
 
 
+def stubs_left(repo: Path = REPO) -> list[str]:
+    """Each ``<file>:<line>`` under jjcad, tools or tests that holds the stub marker: git's own view, the files it tracks
+    and those it does not ignore, as the rules' ``git grep -n --untracked`` reads them (binary files left out). A grep
+    that cannot run is an error, never an empty list that passes."""
+    proc = _run(["git", "grep", "-n", "-I", "--untracked", "-e", MARKER, "--", *LINT_PATHS], repo)
+    if proc.returncode == 1:  # git grep: nothing found
+        return []
+    if proc.returncode != 0:
+        raise RuntimeError(f"the static checks could not look for a {MARKER} left behind: {proc.stderr.strip() or proc.stdout.strip()}")
+    return [":".join(line.split(":", 2)[:2]) for line in proc.stdout.splitlines() if line.strip()]
+
+
 def added_python_files(base: str, repo: Path = REPO) -> list[str]:
     """The Python files added since ``base``, committed or not (git's own view; untracked files count). A base git
     cannot read (a shallow checkout, a mistyped revision) is an error, never an empty list that passes."""
@@ -149,8 +164,14 @@ def check(base: str = "HEAD~1", repo: Path = REPO, baseline_path: Path = BASELIN
     problems += [f"ruff format: an added file is not formatted: {path} (run `ruff format {path}`)" for path in format_check(added, repo)]
     lint: list[str] = []
     types: list[str] = []
+    stubs: list[str] = []
     kept = True
     if not format_only:
+        stubs = stubs_left(repo)
+        problems += [
+            f"{MARKER} left in `{place}`: restore the file from the copy kept before the stub (git cannot restore an untracked one), then gate again."
+            for place in stubs
+        ]
         lint = new_findings(ruff_findings(LINT_PATHS, repo), baseline.get("ruff", {}))
         problems += [f"ruff: a new finding: {item}" for item in lint]
         kept, report = contract(repo)
@@ -163,7 +184,10 @@ def check(base: str = "HEAD~1", repo: Path = REPO, baseline_path: Path = BASELIN
     summary = (
         f"format {len(added)} added file(s) checked"
         if format_only
-        else (f"ruff {len(lint)} new, format {len(added)} added file(s) checked, contract {'kept' if kept else 'broken'}, pyright {len(types)} new")
+        else (
+            f"{MARKER.lower()} {len(stubs)} left, ruff {len(lint)} new, format {len(added)} added file(s) checked, "
+            f"contract {'kept' if kept else 'broken'}, pyright {len(types)} new"
+        )
     )
     print(f"static checks: {'FAILED' if problems else 'passed'}: {summary}")
     return 1 if problems else 0

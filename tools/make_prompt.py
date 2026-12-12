@@ -34,7 +34,8 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   (decisions 181, 182, 199), and, worded for the case, in a prompt that holds every open item of its chunk: the
   close-out run there once ``tools/items.py list`` shows every item of the chunk passed (the planner chat's edits may
   add some) and the context leaves room (decision 218); in any other prompt the line and the gap after it go (N3, S14);
-- ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
+- ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, its lines for the planner
+  chat left out (they ask nothing of the session; the planner chat's file answers them), the hand-off note a
   session writes with its five headings (State, Items left, Open points for Dwayne, Minors decided, Method changes;
   a note missing one is refused), five lines at most: past five, the first four and a line saying how many more the
   note holds, so the items keep their room (decision 218);
@@ -289,7 +290,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(
             f"{HANDOFF.as_posix()} lacks the section(s) {', '.join(missing)}: the note has five sections, one per heading, so the prompt carries the open points as written"
         )
-    open_points = capped(section(handoff, OPEN_POINTS_HEADING) or ["- none"])
+    points = [line for line in section(handoff, OPEN_POINTS_HEADING) if not line.startswith("- For the planner chat")]
+    open_points = capped(points or ["- none"])
     last = max(numbered(decisions), default=0)
     new = planner_decisions(repo, last)
 

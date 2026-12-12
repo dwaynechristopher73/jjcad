@@ -15,12 +15,27 @@ It writes one GitHub issue, titled "Upstream digest", keeping its body current: 
 
 ## What it never does
 
-- It never commits, pushes or opens a branch or a PR, and there is no Dependabot. A bot commit would start a tests run and move the chunk branch under a live session. A pin moves only through a build item under decision 236's eight steps (CLAUDE.md, "Upgrades").
-- Its permissions are `issues: write` and `contents: read`. The repository is private, so the job needs the read to check out its own files (S102).
+- It never commits, pushes or opens a branch or a PR, and there is no Dependabot. A bot commit would start a tests run and move the chunk branch under a live session. A pin moves only through a build item under decision 236's eight steps ("Moving a pin", below).
+- Its permissions are `issues: write` and `contents: read`. The read was set while the repository was private, so the job could check out its own files (S102); the repository is public since 2026-12-07.
 - Its runs are never a sha's run. `tools/run_count.py`, `tools/make_prompt.py`, `tools/verify_report.py`, `tools/lint_prompt.py`, `tools/items.py` and the push gate read the `tests` workflow's runs alone: run lists with `--workflow tests.yml`, and a run named by id must be a `tests` run.
 
 ## Running and reading it
 
 - GitHub runs a scheduled or dispatched workflow from the default branch only, so the digest's first run follows chunk 6b's merge into `main`. After that: `gh workflow run upstream-digest.yml`, then the issue.
 - On the PC, to see a digest without writing the issue: `python tools/upstream_digest.py`. Set `GITHUB_TOKEN` (for example from `gh auth token`) first, or GitHub's unauthenticated limit of 60 calls an hour may cut the lessons short.
-- The weekly read and the monthly reference read follow decision 236's cadence. The monthly read copies the lessons rows worth keeping into `docs/kb/kernel-lessons.md` in a build session's docs commit.
+- The weekly read and the monthly reference read follow decision 236's cadence (below). The monthly read copies the lessons rows worth keeping into `docs/kb/kernel-lessons.md` in a build session's docs commit.
+
+## Moving a pin (decisions 235, 236 and 245; moved here from CLAUDE.md)
+
+A pin moves only through a build item, in eight steps:
+
+1. The digest names it.
+2. The licence is re-checked against the project's LICENSE file and PyPI's field at the exact version and recorded in `docs/kb/licences.md` (an aggregator's label is an alert only).
+3. A `cp312 win_amd64` wheel installs clean in a fresh venv on the Windows runner.
+4. The move is its own build item on the chunk branch, the previous pin tagged for rollback.
+5. A compat module for a risky library (`ocp_compat` planned; `qt_compat`, `gcs_compat`, `clip_compat` only when a move needs one).
+6. Tests in tiers: unit, pytest-qt, decision 229's benchmark set for a kernel library, the hands-on smoke run.
+7. Rollback by the previous pin's tag (Velopack keeps the previous release from Phase 14).
+8. A changelog line and a KB note.
+
+Cadence: weekly, the digest read and patch updates of low-risk libraries (ezdxf, numpy patch, mcp patch) after a green run; monthly, minor UI and 2D updates through the full gate and a reference read (SolidCraft, solidcore, usd-brep, FreeCAD); per phase, kernel and Qt majors, decision 233's six re-run, the charter's SolidCraft re-survey at a named commit. What never moves without Dwayne's decision is in CLAUDE.md, "Upgrades".

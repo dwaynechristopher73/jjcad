@@ -210,6 +210,20 @@ def test_a_sequential_fail_anywhere_is_refused_unless_it_says_fixed_in_or_decide
         items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict))
 
 
+def test_a_docs_only_items_pass_as_the_rules_name_it_takes_the_sequential_path_with_mr_hamiltons_verdict(tmp_path):
+    """Item M-R34 (decisions 138, 471 and 598): a docs-only or test-only item has no reviewer round and keeps Mr.
+    Hamilton's check; CLAUDE.md's reviewer line and the routine's step 3 name its pass, which the sequential path takes
+    as it stands (no new pass path), and which still refuses a Hamilton verdict that names nothing."""
+    words = '--sequential "no round: docs only (decision 138)" "<his verdict>"'
+    assert words in (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert words in (ROOT / ".claude" / "skills" / "item-done" / "SKILL.md").read_text(encoding="utf-8")
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    passed = items.checked(repo, "T1", ("no round: docs only (decision 138)", "FLAG, no FAIL"))
+    assert passed == "sequential: the reviewer no round: docs only (decision 138); hamilton FLAG, no FAIL", passed
+    with pytest.raises(items.ItemsError, match="not checked"):
+        items.checked(repo, "T1", ("no round: docs only (decision 138)", "not checked: the lens returned nothing"))
+
+
 @pytest.mark.parametrize("verdict", ["FLAG, no FAIL", "PASS, 0 FAIL", "FAIL fixed in abcdef1", "FAIL decided by decision 541"])
 def test_a_sequential_verdict_with_no_open_fail_goes_through(tmp_path, verdict):
     assert items.checked(a_repo_with_t1_in_progress(tmp_path), "T1", ("PASS", verdict)).startswith("sequential:")
@@ -218,6 +232,21 @@ def test_a_sequential_verdict_with_no_open_fail_goes_through(tmp_path, verdict):
 def test_the_workflow_caps_its_verifiers_before_they_start():
     workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
     assert "const picked = asked.slice(0, MAX_VERIFIERS)" in workflow and "picked.map((q, n) =>" in workflow
+
+
+def test_the_workflow_starts_a_verifier_only_when_its_args_ask_and_a_record_with_none_merges(tmp_path):
+    """Item M-R34 (amends decision 535): a verifier starts only when the run's ``args`` carry ``verifyAll: true``; left
+    out, none starts. Read from the workflow as the tests above read it: every finding the verifiers are asked about is
+    queued behind ``args.verifyAll``, and the args line says so. A run record with no verifier merges with no refusal,
+    its rows unverified, and the pass reads it."""
+    workflow = (ROOT / ".claude" / "workflows" / "item-check.js").read_text(encoding="utf-8")
+    queued = [line for line in workflow.splitlines() if "asked.push(" in line]
+    assert queued and all("args.verifyAll &&" in line for line in queued), queued
+    assert "verifyAll: <true to start the verifiers; left out, none starts>" in workflow
+    record = recorded(tmp_path, [("reviewer", "reviewer T1", lens("FLAG", MAJOR)), ("hamilton", "hamilton T1", lens("FLAG", {**FAIL, "severity": "FLAG"}))])
+    assert [(r["lens"], r["severity"], r["verifier"], r["dropped"]) for r in record["rows"]] == [("reviewer", "major", None, False), ("hamilton", "FLAG", None, False)]
+    assert record["unverified"] == [1, 2] and record["agents"] == 2
+    assert item_check.check(tmp_path, "T1") is None
 
 
 def test_a_recorded_effort_below_the_lens_files_needs_a_session_at_xhigh(tmp_path):
