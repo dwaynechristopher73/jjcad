@@ -1152,6 +1152,42 @@ Decision 584 (b): the push gate's refusal of a hand-off without a full record na
 
 **Depends on.** M-R28.
 
+### M-R34. The rules clean-up (route B)
+
+**ITEM M-R34:** The project's agent rules say each rule once, the stale and contradicting lines are gone, and the verifiers run only when asked; nothing the invariants, the stop list, the gates and tests, the public-repo guard or Dwayne's approvals hold is touched.
+
+**Behaviour.** The source is the read-only audit `.gate/prompt-audit-2026-12-11.md` (made at `d0af5e2`): its "Proposed diffs", its "Contradictions and stale instructions" 1 to 11 and its check S1. Nothing in `CLAUDE.md`'s Invariants block, the charter, a hook's behaviour, the gate, a test's assertion or `tools/public_guard.py` changes.
+
+1. **The audit's diffs, as it wrote them,** to `CLAUDE.md`, `.claude/rules/ui-and-tests.md`, `.claude/rules/sketch.md`, `docs/prompt-template.md`, `tools/make_prompt.py`, `docs/research/build-method-autonomy.md`, `docs/testing/upstream-digest.md` and `docs/testing/checker-eval.md`. Each is tried with `git apply --check` at the item's base; a hunk that no longer applies is re-made to the same intent, an S-entry each. Four corrections to them: (a) `CLAUDE.md`'s line 3 clause "(stands until the Linux conversion's merge, which rewords it: decisions 386, 387 and 392)" reads "(decision 568: the Linux conversion is cancelled)", the charter's own bracket; (b) in the new Fusion-first line, after "the evidence beside it", "; of the two, the one known to be better is preferred (decision 290)"; (c) the new Models line's last sentence reads "A fault that survives its root-cause pass, a blocker whose fix fails its further round, or a cure you judge beyond your route (one line, with the reason) is stuck: stop at that item's last commit and hand off with it named, for route F (decision 540)."; (d) the new reviewer line as point 2 words it. The cuts reach a route C session too; they remove rules a hook already holds, and route C is docs and KB work only.
+2. **A docs-only or test-only item, in words, with no new pass path:** it has no reviewer round (decision 138) and Mr. Hamilton still checks it (decision 471); it passes with `--sequential "no round: docs only (decision 138)" "<his verdict>"`. `CLAUDE.md`'s reviewer line and the routine's step 3 say so.
+3. **Check S1** in `tools/static_checks.py check`, so every gate runs it: a stub marker left in `jjcad`, `tools` or `tests` fails with "STUB left in `<file>:<line>`: restore the file from the copy kept before the stub (git cannot restore an untracked one), then gate again." The check's own code and its test build the marker word without writing it whole, so the rules' `git grep -n --untracked STUB -- jjcad tests tools` stays empty.
+4. **In the checker files, only what is stale or contradicts a decision changes;** their other prose cuts in the audit wait for an item whose eval they can pay for.
+   - `.claude/agents/reviewer.md`: its rounds sentence is brought to decision 323 (again on each blocker's fix, on the fix alone, until a round finds no blocker). No other line changes, so its item 4 keeps its dependency-pin and exec-form clauses.
+   - `.claude/agents/hamilton.md`: its description reads "Mr. Hamilton, independent checker of every build item, beside the reviewer in item-check or after it, to check what the reviewer's lens skips. Read-only."; lens 7 (Linux portability) is removed (decision 568). No other line changes.
+   - `.claude/agents/verifier.md`: unchanged.
+   - `.claude/workflows/item-check.js`: the audit's diff as written: a verifier starts only when the run's `args` carry `verifyAll: true`; left out, none starts (amends decision 535).
+   - `.claude/skills/item-done/SKILL.md`: steps 1, 2, 2a, 2c and 6 and its closing paragraph read as the audit's diff has them. Steps 2b, 3 and 3a keep the base's words but for these: step 2b names `verifyAll` (its "at most three typed `verifier` agents" holds only where it is set), and its sentence on a session below xhigh adds that an item whose diff touches a file the lenses read cannot pass by the sequential trial (`tools/base_judge.py` refuses it), so such an item is built at xhigh (decision 601); step 3's "reviewed once more" and "(one, or two on a blocker)" read as decision 323 has it, and it carries point 2's sentence; step 3a's "a two-session trial from session PP38" reads "kept by decision 471".
+5. **The checkers' eval set (step 2c):** none of its 23 cases (17 escaped sketch and viewer faults, 5 Hamilton FAILs on E14, 1 stub) bears on the rounds sentence, the description or a Linux portability lens, so no case runs for them (decision 582's waiver of S324 the precedent). The `verifyAll` change is judged without the eval: a verifier removes findings and never adds one, and the set scores catches. Both are written in an M-entry naming decision 137.
+6. **The session's memory file:** it copies its `MEMORY.md` to `.gate/memory-before-M-R34.md`, cuts only lines a hook refuses, and the report gives each cut line word for word with the hook's file and line, and the file's sha256 before and after.
+7. `python tools/kb_gen.py`; `docs/kb/09-testing-and-verification.md` brought to the same rules; `docs/testing/upstream-digest.md`'s line that calls the repository private corrected (public since 2026-12-07).
+8. **`python tools/usage_report.py --session <id> --waits`** prints each gate wait and run wait of the session with its requests and tokens.
+9. **After it:** the item's diff, its base to its pass commit, goes to Mr. Hamilton's gate before the next prompt builds on it. The verifiers stay off unless, in either of the next two items, a lens finding is answered in writing as not a defect, or fixed and then found not to be one; then the planner chat sets `verifyAll` on by default again.
+
+Confirmed by the planner chat (decision 295), as the audit's diffs already have them: the 40-minute wait rule is ended, its own end condition met (decision 285 (c)); the Models and Fusion-first rules are one line each, the decisions they cite staying the source; the superseded licensing lines are deleted and decision 196's firewall stays; the planner chat's points stay out of the build prompt and ride in the planner file. Not in this item: the audit's checks S2 to S8 (S6 is dropped by decision 598).
+
+**Source.** Decisions 581, 596, 598 to 601 and 611; the audit named above; Mr. Hamilton's plan gate (private records); Anthropic's "Unhobbling agent harnesses". Not a Fusion behaviour.
+
+**Tests.**
+- A made tree with one marked line under `jjcad`, `tools` or `tests` fails `static_checks.py check` with its message naming the file and line, and a tree with none passes; seen failing with the check stubbed out. `git grep -n --untracked STUB -- jjcad tests tools` is empty at the pass commit.
+- The workflow starts no verifier where `verifyAll` is left out and starts them where it is true, read from `item-check.js` as `tests/unit/test_item_check.py`'s workflow tests read it; seen failing before the change. A run record with no verifier merges with no refusal.
+- `usage_report.py --waits` on a made transcript with two waits prints each wait's requests and tokens; seen failing with the option stubbed out.
+- The Invariants block of `CLAUDE.md` is byte for byte the base's (`verify_report.py`'s guard and the test that holds it equal to the charter's).
+- Every existing test that reads a phrase from `CLAUDE.md`, the rules files, the agent files, the routine or the prompt template passes; one whose phrase a diff moves is changed with a "Test changed:" line. `tools/lint_prompt.py` passes a prompt `tools/make_prompt.py` makes from the new template.
+
+**Hands-on.** None.
+
+**Depends on.** M-R25.
+
 ### M-R26. Red runs fail fast (route B)
 
 **ITEM M-R26:** A gate runs the changed and recently red tests first and stops on a red first phase, logging that the rest was not run; a green first phase runs everything else selected.

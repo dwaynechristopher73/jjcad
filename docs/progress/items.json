@@ -5876,6 +5876,14 @@
    "passed": "2026-12-11"
   },
   {
+   "id": "M-R34",
+   "chunk": "phase-2-5",
+   "title": "The rules clean-up",
+   "spec": "docs/specs/phase-2-5.md#m-r34",
+   "status": "todo",
+   "route": "B"
+  },
+  {
    "id": "M-R26",
    "chunk": "phase-2-5",
    "title": "Red runs fail fast",
