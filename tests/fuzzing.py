@@ -393,8 +393,39 @@ class Reader:
 
 
 def kept(kind: str) -> list[Path]:
-    """The files that ever showed a fault in this importer, in name order."""
+    """The files that ever showed a fault in this importer, in name order. STEP's also holds the short profile's files
+    that crash OCCT's reader in the import's worker: a refusal by design (architecture rule 10), not a fault, kept so
+    that every run reads them and shows the crash leaves no dump (decision 614 (b))."""
     return sorted(p for p in (KEPT / kind).glob("*" + EXTENSION[kind]) if p.is_file())
+
+
+def crash_dump_folder(program: str = "python.exe") -> Path | None:
+    """Where Windows Error Reporting writes a crashed ``program``'s dump, by its ``LocalDumps`` setting: the program's
+    own key's folder, else the key's, else ``%LOCALAPPDATA%\\CrashDumps``; None where there is no such setting and no
+    dump is written. The hosted run sets the key's folder (``CRASH_DUMP_DIR``); a dump is named ``<program>.<pid>.dmp``."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    def folder_of(key) -> str:
+        try:
+            value, _kind = winreg.QueryValueEx(key, "DumpFolder")
+        except OSError:
+            return ""
+        return winreg.ExpandEnvironmentStrings(str(value)) if value else ""
+
+    try:
+        settings = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps")
+    except OSError:
+        return None
+    with settings:
+        try:
+            with winreg.OpenKey(settings, program) as own:
+                folder = folder_of(own)
+        except OSError:
+            folder = ""
+        folder = folder or folder_of(settings)
+    return Path(folder or os.path.expandvars(r"%LOCALAPPDATA%\CrashDumps"))
 
 
 def keep(kind: str, data: bytes, folder: Path | None = None) -> Path:
