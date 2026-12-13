@@ -552,3 +552,52 @@ def test_a_fault_of_jj_cad_s_own_on_a_good_design_is_not_told_as_the_file_s_dama
         fileformat.load(good)
     monkeypatch.undo()
     assert len(fileformat.load(good).features) == 2
+
+
+# -- the fix's own edges (the mutation step on 574af1a..1e812fc) --------------------------------------------------------
+
+
+def test_an_empty_polyline_spline_or_hatch_is_one_piece_and_a_polyline_its_vertices():
+    import types
+
+    from jjcad.core.sketch.dxf import _size
+
+    spline = _Part("SPLINE")
+    spline.control_points, spline.fit_points = (), ()
+    hatch = _Part("HATCH")
+    hatch.paths = []
+    old = _Part("POLYLINE", vertices=types.SimpleNamespace())  # a 2D polyline's vertices: a list of its own
+    assert _size(_Part("LWPOLYLINE", vertices=())) == 1 and _size(spline) == 1 and _size(hatch) == 1 and _size(old) == 1
+    assert _size(_Part("POLYLINE", vertices=range(7))) == 7 and _size(_Part("POLYLINE", vertices=())) == 1
+
+
+def test_exactly_the_most_followed_is_read_and_one_element_more_is_refused(tmp_path):
+    """A group of texts drawn twice: the second drawing reaches the group and each text, and draws nothing."""
+
+    def twice(texts: int):
+        path = tmp_path / f"texts{texts}.svg"
+        path.write_text(f'{HEAD}<defs><g id="t">{"<text>a</text>" * texts}</g></defs><use xlink:href="#t"/><use xlink:href="#t"/></svg>', encoding="utf-8")
+        return path
+
+    most = imported.FOLLOWED_MOST
+    assert most == 100_000 and read_svg(twice(most - 1)).skipped["text"] == 2 * (most - 1)
+    with pytest.raises(ImportFileError, match="lead to each other more than 100,000 times over"):
+        read_svg(twice(most))
+
+
+def test_what_follows_a_use_inside_a_repeated_one_is_still_counted_and_what_follows_a_repeated_one_is_not(tmp_path):
+    many = EXPANDED_MOST + 5000
+    paths = "".join(f'<path d="M{i} 0 L{i} 1"/>' for i in range(many))
+    inside = tmp_path / "inside.svg"  # A holds a use of B and then the paths; A's second drawing repeats them all
+    inside.write_text(
+        f'{HEAD}<defs><path id="b" d="M0 5 L1 5"/><g id="a"><use xlink:href="#b"/>{paths}</g></defs><use xlink:href="#a"/><use xlink:href="#a" y="9"/></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ImportFileError, match="its use elements would draw more than 20,000 pieces"):
+        read_svg(inside)
+    after = tmp_path / "after.svg"  # a small piece drawn twice, then a large group drawn once: the group is the file's own
+    after.write_text(
+        f'{HEAD}<defs><path id="b" d="M0 5 L1 5"/><g id="a">{paths}</g></defs><use xlink:href="#b"/><use xlink:href="#b" y="1"/><use xlink:href="#a"/></svg>',
+        encoding="utf-8",
+    )
+    assert len(read_svg(after).entities) == many + 2
