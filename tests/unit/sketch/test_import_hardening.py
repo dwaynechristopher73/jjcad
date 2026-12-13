@@ -512,6 +512,36 @@ def test_a_damaged_design_is_refused_in_one_sentence_with_its_code_and_what_was_
         fileformat.load(tmp_path / "nowhere.jjcad")
 
 
+def test_a_seek_the_archive_s_damaged_figures_ask_for_is_damage_and_a_disk_s_own_error_is_not(tmp_path, monkeypatch):
+    """The mutation step's survivor (session PP70): an archive whose end record puts its central directory 1,000 bytes
+    further on than it is sends every member 1,000 bytes before the file's start, and the seek there fails with
+    "Invalid argument": the file's damage, in its sentence. Any other system error on the read (here one planted as
+    the disk's) is the system's, raised as it came."""
+    import errno
+    import struct
+    import zipfile
+
+    from jjcad.core import fileformat
+
+    data = bytearray((DATA / "box_v1.jjcad").read_bytes())
+    end = data.rfind(b"PK\x05\x06")
+    struct.pack_into("<I", data, end + 16, struct.unpack_from("<I", data, end + 16)[0] + 1000)
+    path = tmp_path / "seek.jjcad"
+    path.write_bytes(bytes(data))
+    with pytest.raises(fileformat.FileFormatError) as caught:
+        fileformat.load(path)
+    assert str(caught.value) == "seek.jjcad was not opened: it is not a JJ CAD design file, or it is damaged."
+    assert caught.value.code == "file.damaged" and caught.value.detail == "OSError: [Errno 22] Invalid argument"
+
+    def disk(self, name, pwd=None):
+        raise OSError(errno.EIO, "the disk could not be read")
+
+    monkeypatch.setattr(zipfile.ZipFile, "read", disk)
+    with pytest.raises(OSError) as raised:
+        fileformat.load(DATA / "box_v1.jjcad")
+    assert raised.type is OSError and raised.value.errno == errno.EIO
+
+
 def test_a_fault_of_jj_cad_s_own_on_a_good_design_is_not_told_as_the_file_s_damage(monkeypatch):
     """Mr. Hamilton's finding: only what damaged bytes raise where they are unpacked and parsed is damage."""
 
@@ -655,6 +685,26 @@ def test_blocks_nested_past_the_depth_the_count_follows_are_refused_in_one_sente
     words, fastest, _slowest = refusal(read_dxf, path)
     assert words == "deep.dxf was not read: its blocks are nested more than 200 deep, the most JJ CAD follows." and fastest < WITHIN_S
     assert imported.NESTED_MOST == 200
+
+
+def test_blocks_nested_exactly_the_depth_the_count_follows_are_read_and_one_deeper_refused(tmp_path):
+    """The mutation step's survivor at the depth's edge (session PP70): a chain of 200 blocks, each holding the next,
+    is read whole; a chain of 201 is refused in the depth's sentence."""
+
+    def chain(blocks: int):
+        doc = ezdxf.new("R2010")
+        doc.blocks.new("B0").add_line((0, 0), (1, 1))
+        for n in range(1, blocks):
+            doc.blocks.new(f"B{n}").add_blockref(f"B{n - 1}", (0, 0))
+        doc.modelspace().add_blockref(f"B{blocks - 1}", (0, 0))
+        path = tmp_path / f"chain{blocks}.dxf"
+        doc.saveas(path)
+        return path
+
+    assert [entity.type for entity in read_dxf(str(chain(imported.NESTED_MOST))).entities] == ["line"]
+    with pytest.raises(ImportFileError) as deeper:
+        read_dxf(str(chain(imported.NESTED_MOST + 1)))
+    assert str(deeper.value) == "chain201.dxf was not read: its blocks are nested more than 200 deep, the most JJ CAD follows."
 
 
 def test_an_error_of_the_rebuild_s_own_is_never_told_as_the_file_s_damage(monkeypatch):
