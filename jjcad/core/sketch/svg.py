@@ -36,8 +36,10 @@ leader's (the SPEC's X6):
   ask for 65,536 copies from a thousand bytes: what the file's ``use`` elements repeat is counted (the pieces drawn
   from an element's second ``use`` on; its first drawing is geometry the file holds), and past
   ``imported.EXPANDED_MOST`` the file is refused in one sentence with the count, nothing of it kept (a thousand
-  copies of one path are an ordinary drawing and are read); so is a file whose repeated uses reach past
-  ``imported.FOLLOWED_MOST`` elements, whatever they draw. An internal entity can hold a hundred lines and be named
+  copies of one path are an ordinary drawing and are read); so is a file whose repeated uses read past
+  ``imported.FOLLOWED_MOST`` characters of it again, whatever they draw (each element reached counted by its
+  attributes' values and its text, and one for itself: a path of moves, a polyline of points too close to draw and a
+  long transform cost their reading though they draw nothing). An internal entity can hold a hundred lines and be named
   a hundred times, and expat's own guard starts only past 8 MiB of growth (a 406-byte file gave 200,000 lines): what
   the parser builds is counted as it is built (``_Counted``) and refused once it passes ``GROWN_TIMES`` the file's own
   size and ``GROWN_SPARE`` more, which no file without such entities can reach; Illustrator's entities, which hold a
@@ -467,7 +469,8 @@ class _Reader:
         self.used: set[int] = set()  # the elements a ``use`` has drawn once
         self.repeating = 0  # how many of the uses being drawn now are of an element drawn before
         self.expanded = 0
-        self.followed = 0
+        self.followed = 0  # the characters of markup read again
+        self.markups: dict[int, int] = {}  # each element's own markup, in characters, once counted
 
     def add(self, entity, layer: str) -> None:
         """One piece into the drawing; one drawn by a repeated ``use`` is counted against ``EXPANDED_MOST``."""
@@ -480,17 +483,27 @@ class _Reader:
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
 
-    def reach(self, count: int = 1) -> None:
-        """``count`` more elements or path segments reached through a repeated ``use``, drawn or not."""
-        self.followed += count
+    def reach(self, el) -> None:
+        """The element ``el`` reached through a repeated ``use``, drawn or not: its markup is read again."""
+        self.followed += self.markup(el)
         if self.followed > FOLLOWED_MOST:
             raise too_many_followed(self.drawing.name)
+
+    def markup(self, el) -> int:
+        """What reading ``el`` again costs, its children apart: one for the element and one for each character of its
+        attributes' values and of its text. One rule for every element, whatever it draws: what a copy reads again is
+        what it costs (a path of moves draws nothing and parses every number)."""
+        size = self.markups.get(id(el))
+        if size is None:
+            size = 1 + sum(len(value) for value in el.attrib.values()) + len(el.text or "")
+            self.markups[id(el)] = size
+        return size
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
         ns, name = _local(el.tag)
-        if self.repeating:  # an element reached through a repeated ``use``, drawn or not: a walk of nothing costs its time too
-            self.reach()
+        if self.repeating:  # an element reached through a repeated ``use``, drawn or not: its reading costs its time too
+            self.reach(el)
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
             return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
@@ -564,6 +577,8 @@ class _Reader:
         self.repeating += again
         try:
             if _local(target.tag)[1] == "symbol":
+                if self.repeating:  # its viewBox is read again: a symbol is reached here, never by the walk
+                    self.reach(target)
                 self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height"))
             else:
                 self.walk(target, m, layer, depth + 1)
@@ -618,8 +633,6 @@ class _Reader:
     def path(self, el, m, layer: str) -> None:
         segments, broken = path_segments(el.get("d") or "")
         self.broken += broken
-        if self.repeating:  # each segment costs its time whether it is drawn, too small to draw or left out
-            self.reach(len(segments))
         for seg in segments:
             kind = seg[0]
             if kind == "line":

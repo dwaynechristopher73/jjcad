@@ -36,7 +36,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   references, and MINSERT repeats one in rows and columns, so a file of 28,000 bytes can ask for 65,536 lines (read
   in 3.2 s) and one MINSERT for a million (20 s). What the model space's references would draw is counted from the
   blocks before any is exploded (``drawn_by``: each entity by its size, a spline's points and a hatch's boundary
-  with a polyline's vertices), and a file whose references repeat more than ``imported.EXPANDED_MOST`` pieces past
+  with a polyline's vertices, and any entity at least by the DXF tags it writes, a mesh's faces or a hatch's spline
+  edge as much as a polyline's vertices; a reference's attributes at each of its copies), and a file whose references repeat more than ``imported.EXPANDED_MOST`` pieces past
   one copy of each block is refused whole in one sentence with its count; so is one whose block holds itself. What
   the model space holds outright is not counted, nor a block's first copy.
 
@@ -140,55 +141,101 @@ def _repeats(entity) -> int:
         return 1
 
 
+TAGS_PER_PIECE = 16  # the DXF tags one piece stands for: a line writes 12, a circle 10, a text 12 (ezdxf 1.4.5)
+
+
+def _written(part) -> int:
+    """What an entity holds, whatever its kind: the DXF tags it writes, one piece for every ``TAGS_PER_PIECE``
+    (item E15's check, session PP70). ezdxf copies and transforms all an entity holds at each copy of its block (a
+    mesh's vertices and faces, a hatch's edges and their control points, an image's boundary, proxy graphics), and
+    what it holds is what it writes, so this bounds a copy's cost for every kind, the kinds ``_size`` names and those
+    it does not. Nothing for an entity that cannot be written (damaged): ``_size`` counts it one."""
+    from ezdxf.lldxf.tagwriter import TagCollector
+
+    try:
+        tags = TagCollector()
+        part.export_dxf(tags)
+    except Exception:  # noqa: BLE001 - damaged past writing, or no entity of ezdxf's
+        return 0
+    return len(tags.tags) // TAGS_PER_PIECE
+
+
 def _size(part) -> int:
     """What one entity of a block costs each time the block is drawn, in pieces: a polyline its vertices (each a
     side), a spline its control and fit points (each copy is interpolated or clamped again), a hatch the vertices
-    and edges of its boundary (ezdxf copies them for each copy), any other entity one. One for an entity too
-    damaged to count: the read skips it."""
+    and edges of its boundary (ezdxf copies them for each copy), any other entity one; and any entity, these
+    included, at least what it writes (``_written``: a mesh of 5,000 faces 2,500). One for an entity too damaged to
+    count: the read skips it."""
     kind = part.dxftype()
+    named = 1
     try:
         if kind == "LWPOLYLINE":
-            return max(1, len(part))
-        if kind == "POLYLINE":
-            return max(1, len(part.vertices))
-        if kind == "SPLINE":
-            return max(1, len(part.control_points) + len(part.fit_points))
-        if kind in HATCH_TYPES:
-            return max(1, sum(max(1, len(getattr(path, "vertices", ()) or getattr(path, "edges", ()))) for path in part.paths))
+            named = max(1, len(part))
+        elif kind == "POLYLINE":
+            named = max(1, len(part.vertices))
+        elif kind == "SPLINE":
+            named = max(1, len(part.control_points) + len(part.fit_points))
+        elif kind in HATCH_TYPES:
+            named = max(1, sum(max(1, len(getattr(path, "vertices", ()) or getattr(path, "edges", ()))) for path in part.paths))
     except Exception:  # noqa: BLE001 - damaged past counting
-        return 1
-    return 1
+        named = 1
+    return max(named, _written(part))
+
+
+def _attributes(reference) -> int:
+    """What a block reference's own attributes cost each time it is made: each by its size. ezdxf copies them with
+    every copy of the reference, a MINSERT's every cell and a nested reference at every copy of its block."""
+    return sum(_size(attribute) for attribute in getattr(reference, "attribs", None) or ())
+
+
+def _too_deep(doc) -> ImportFileError:
+    return coded(ImportFileError(f"{doc_name(doc)} was not read: its blocks are nested more than {NESTED_MOST} deep, the most JJ CAD follows."), "import.file.too_much", detail="block nesting")
 
 
 def doc_name(doc) -> str:
     return str(getattr(doc, "jjcad_name", "The file"))
 
 
-def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple[str, ...] = (), held: dict[str, float] | None = None) -> float:
+def drawn_by(
+    doc,
+    entity,
+    counted: dict[str, float] | None = None,
+    inside: tuple[str, ...] = (),
+    held: dict[str, float] | None = None,
+    heights: dict[str, int] | None = None,
+) -> float:
     """How many pieces the block reference ``entity`` would draw once exploded, its nested references and a
     MINSERT's rows and columns counted through, without exploding any (item E15): each entity by its size
-    (``_size``). Infinity for a block that holds itself. ``counted`` keeps each block's count, so a block named a
-    thousand times is counted once; ``held`` gathers what each block reached holds itself, its references apart. A
-    reference counts one piece at the least (an empty block's, or a block the file does not define: the read still
-    makes each copy), and blocks nested past ``NESTED_MOST`` are refused."""
+    (``_size``), the reference's attributes at each copy. Infinity for a block that holds itself. ``counted`` keeps
+    each block's count, so a block named a thousand times is counted once, and ``heights`` how deep its blocks go
+    below it, so a block reached deeper than where it was counted still counts its depth; ``held`` gathers what each
+    block reached holds itself, its references apart. A reference counts one piece at the least (an empty block's,
+    or a block the file does not define: the read still makes each copy), and blocks nested past ``NESTED_MOST`` are
+    refused, wherever the nest is reached."""
     counted = {} if counted is None else counted
+    heights = {} if heights is None else heights
     name = str(entity.dxf.get("name", ""))
     if name in inside:
         return math.inf
-    if len(inside) >= NESTED_MOST:
-        raise coded(ImportFileError(f"{doc_name(doc)} was not read: its blocks are nested more than {NESTED_MOST} deep, the most JJ CAD follows."), "import.file.too_much", detail="block nesting")
     if name not in counted:
+        if len(inside) >= NESTED_MOST:
+            raise _too_deep(doc)
         block = doc.blocks.get(name)
-        total, own = 0.0, 0.0
+        total, own, kept, height = 0.0, 0.0, 0.0, 0
         for part in block if block is not None else ():
             if part.dxftype() == "INSERT":
-                total += drawn_by(doc, part, counted, (*inside, name), held)
+                total += drawn_by(doc, part, counted, (*inside, name), held, heights)
+                height = max(height, 1 + heights.get(str(part.dxf.get("name", "")), 0))
+                kept += _attributes(part)  # counted in the reference's own count, and held by this block once
             else:
                 own += _size(part)
-        counted[name] = total + own
+        counted[name], heights[name] = total + own, height
         if held is not None:
-            held[name] = own
-    return _repeats(entity) * max(1.0, counted[name])  # a reference to an empty block, or to none, is still made: one piece
+            held[name] = own + kept
+    elif len(inside) + heights.get(name, 0) >= NESTED_MOST:  # counted where it was reached shallower: its depth from here
+        raise _too_deep(doc)
+    # a reference to an empty block, or to none, is still made: one piece; its attributes are copied with each copy
+    return _repeats(entity) * (max(1.0, counted[name]) + _attributes(entity))
 
 
 def refuse_past_the_most(doc, name: str) -> None:
@@ -198,14 +245,16 @@ def refuse_past_the_most(doc, name: str) -> None:
     by its size, and is read (a traced outline kept in one block); the copies after it are what multiply."""
     counted: dict[str, float] = {}
     held: dict[str, float] = {}
-    total = 0.0
+    heights: dict[str, int] = {}
+    total = outright = 0.0
     doc.jjcad_name = name  # for the count's own refusal (``doc_name``)
     for entity in doc.modelspace():
         if entity.dxftype() == "INSERT":
-            total += drawn_by(doc, entity, counted, (), held)
+            total += drawn_by(doc, entity, counted, (), held, heights)
+            outright += _attributes(entity)  # a model-space reference's own attributes, one copy: what the file holds
     if math.isinf(total):
         raise coded(ImportFileError(f"{name} was not read: a block in it holds itself, so its drawing has no end."), "import.file.too_much", detail="a block reference cycle")
-    if total - sum(held.values()) > EXPANDED_MOST:
+    if total - sum(held.values()) - outright > EXPANDED_MOST:
         raise too_many_drawn(name, "block references", int(total))
 
 

@@ -481,10 +481,16 @@ def _damaged(path: Path, exc: Exception) -> FileFormatError:
 
 
 def _load(path: Path, regenerate: bool) -> Document:
-    try:
+    try:  # the archive's directory is read here: damage in it raises some of the kinds too (item E15's check, PP70)
         zf = zipfile.ZipFile(path)
     except zipfile.BadZipFile as exc:
         raise FileFormatError(f"{path} is not a .jjcad file") from exc
+    except DAMAGE as exc:  # an entry's version needed past what zipfile reads, a name flagged UTF-8 that is not
+        raise _damaged(path, exc) from None
+    except OSError as exc:
+        if exc.errno != errno.EINVAL:
+            raise  # the disk's or the system's
+        raise _damaged(path, exc) from None
     with zf:
         try:
             manifest = json.loads(zf.read("manifest.json"))

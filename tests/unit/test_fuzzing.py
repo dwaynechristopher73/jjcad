@@ -245,10 +245,12 @@ def test_the_kept_step_files_that_crash_occt_leave_no_crash_dump():
     folder = fuzzing.crash_dump_folder()
     print(f"\n{len(crashed)} of {len(files)} kept STEP files crash OCCT in the import's worker ({', '.join(statuses)}); dumps looked for in {folder}")
     assert crashed, "no kept STEP file crashes OCCT any more, so this test shows nothing: keep one that does"
+    if folder is None:  # Mr. Hamilton's FLAG (session PP70): with nowhere dumps are kept, there is nothing to look in
+        pytest.skip("this PC keeps no crash dumps (no Windows Error Reporting LocalDumps setting), so none can be left")
     left: list[str] = []
     for _look in range(10):  # a dump is written before its process ends; a second's grace all the same
-        left = [f"{name} (python.exe.{pid}.dmp)" for name, pid in crashed.items() if folder is not None and (folder / f"python.exe.{pid}.dmp").exists()]
-        if left or folder is None:
+        left = [f"{name} (python.exe.{pid}.dmp)" for name, pid in crashed.items() if (folder / f"python.exe.{pid}.dmp").exists()]
+        if left:
             break
         time.sleep(0.1)
     assert not left, f"the import's worker left a crash dump in {folder} for: {', '.join(left)}"
