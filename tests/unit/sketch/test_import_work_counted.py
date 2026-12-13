@@ -313,7 +313,10 @@ def test_the_read_copies_only_the_kinds_it_draws_and_nothing_but_their_geometry(
     doc = ezdxf.new("R2010")
     doc.appids.add("JJCAD")
     block = doc.blocks.new("KINDS")
-    block.add_line((0, 0), (1, 1)).set_xdata("JJCAD", [(1000, "x")] * 50)
+    line = block.add_line((0, 0), (1, 1))
+    line.set_xdata("JJCAD", [(1000, "x")] * 50)
+    line.set_app_data("JJCAD", [(1, "x")] * 5)
+    line.new_extension_dict().add_xrecord("DATA").reset([(1, "x")] * 5)
     block.add_circle((0, 0), 1)
     block.add_lwpolyline([(0, 0), (1, 0), (1, 1)])
     block.add_spline([(0, 0), (1, 2), (2, 0), (3, 2)])
@@ -334,14 +337,125 @@ def test_the_read_copies_only_the_kinds_it_draws_and_nothing_but_their_geometry(
 
     def seen(self, entity):
         made = plain(self, entity)
-        copied.append((entity.dxftype(), bool(made.xdata)))
+        copied.append((entity.dxftype(), bool(made.xdata) or bool(made.appdata) or made.has_extension_dict))
         return made
 
+    kept = next(part for part in ezdxf.readfile(path).blocks.get("KINDS") if part.dxftype() == "LINE")
+    assert kept.xdata and kept.appdata and kept.has_extension_dict, "the file's line holds all three"
     monkeypatch.setattr(CopyStrategy, "copy", seen)
     drawing = read_dxf(path)
     assert sorted(copied) == sorted([("LINE", False), ("CIRCLE", False), ("LWPOLYLINE", False), ("SPLINE", False)] * 3)
     assert len(drawing.entities) == 3 * (1 + 1 + 2 + 1)
     assert dict(drawing.skipped) == {"text": 3 + 3 + 3, "hatch": 3, "3d": 3, "dimension": 3}  # each reference's attribute, each block's, and the text
+
+
+def test_under_a_scale_that_differs_a_polyline_s_arcs_and_a_circle_are_carried_as_ezdxf_carries_them(tmp_path):
+    """The walk's own transform keeps ezdxf's rules: with X scaled by two, a polyline with a bulge becomes its pieces,
+    the arc an elliptical one; a circle of no radius cannot be an ellipse and is counted by its name; a polyface mesh
+    is told before any copy and counted as 3D."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_lwpolyline([(0, 0, 0.5), (2, 0, 0), (2, 2, 0)], format="xyb")
+    block.add_circle((0, 0), dxf.SMALL)
+    block.add_polyface().append_face([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
+    doc.modelspace().add_blockref("B", (0, 0)).dxf.xscale = 2
+    drawing = read_dxf(saved(doc, tmp_path / "uneven.dxf"))
+    assert [entity.type for entity in drawing.entities] == ["ellipse_arc", "line"]
+    assert dict(drawing.skipped) == {"CIRCLE": 1, "3d": 1}
+
+
+def test_what_cannot_be_placed_is_skipped_and_counted_and_said_once_for_its_reference(tmp_path, monkeypatch, caplog):
+    """A reference to a block the file does not define is skipped at each of its places and counted an INSERT each,
+    and said once however often it is reached; a place whose block cannot be copied is skipped alone and the places
+    after it drawn; a reference that cannot be placed at all is skipped at every place."""
+    from ezdxf.entities.insert import Insert
+
+    doc = ezdxf.new("R2010")
+    holder = doc.blocks.new("HOLDER")
+    ref = holder.add_blockref("MISSING", (0, 0))
+    ref.dxf.row_count, ref.dxf.column_count, ref.dxf.row_spacing, ref.dxf.column_spacing = 2, 5, 1, 1
+    for at in range(3):
+        doc.modelspace().add_blockref("HOLDER", (at, 0))
+    with caplog.at_level("WARNING", logger="jjcad.core.sketch.dxf"):
+        drawing = read_dxf(saved(doc, tmp_path / "missing.dxf"))
+    assert not drawing.entities and dict(drawing.skipped) == {"INSERT": 3 * 10}
+    assert [record.getMessage() for record in caplog.records] == ["block MISSING not exploded: the file defines no block of that name"]
+
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_line((0, 0), (1, 1))
+    block.add_line((1, 1), (2, 0))
+    array(doc, "B", 1, 3)
+    path = saved(doc, tmp_path / "places.dxf")
+    plain, calls = dxf._Reader._copied, []
+
+    def first_fails(self, part):
+        calls.append(part)
+        if len(calls) == 1:
+            raise ArithmeticError("damaged past copying")
+        return plain(self, part)
+
+    monkeypatch.setattr(dxf._Reader, "_copied", first_fails)
+    drawing = read_dxf(path)
+    assert len(drawing.entities) == 4 and dict(drawing.skipped) == {"INSERT": 1}, "the first place skipped whole, the two after it drawn"
+    monkeypatch.setattr(dxf._Reader, "_copied", plain)
+
+    def no_place(self):
+        raise ArithmeticError("damaged past placing")
+
+    monkeypatch.setattr(Insert, "matrix44", no_place)
+    drawing = read_dxf(path)
+    assert not drawing.entities and dict(drawing.skipped) == {"INSERT": 3}
+
+
+def test_the_walk_keeps_its_own_edges_were_the_count_before_it_ever_short(tmp_path, monkeypatch):
+    """Each refusal the count makes before the read, the walk makes itself: a block that holds itself, blocks nested
+    one deeper than the most, and the piece past the most; and the count makes each without the walk."""
+
+    def chain(blocks: int, first: str | None = None):
+        doc = ezdxf.new("R2010")
+        doc.blocks.new("B0").add_line((0, 0), (1, 1))
+        for n in range(1, blocks):
+            doc.blocks.new(f"B{n}").add_blockref(f"B{n - 1}", (0, 0))
+        if first:
+            doc.modelspace().add_blockref(first, (0, 0))
+        doc.modelspace().add_blockref(f"B{blocks - 1}", (0, 0))
+        return saved(doc, tmp_path / f"chain{blocks}{first or ''}.dxf")
+
+    loop = ezdxf.new("R2010")
+    loop.blocks.new("LOOP").add_blockref("LOOP", (1, 0))
+    loop.modelspace().add_blockref("LOOP", (0, 0))
+    looped = saved(loop, tmp_path / "loop.dxf")
+    with pytest.raises(ImportFileError, match="nested more than 200 deep"):  # the count alone, the block summed shallower first
+        dxf.repeated_by(ezdxf.readfile(chain(imported.NESTED_MOST + 101, "B150")))
+    assert dxf.repeated_by(ezdxf.readfile(chain(imported.NESTED_MOST, "B100"))) == 100 + 1, "B100's chain a second time: its 100 places below it and its line"
+    assert dxf.repeated_by(ezdxf.readfile(looped)) == float("inf")
+
+    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name, size=0: None)  # the walk alone from here
+    with pytest.raises(ImportFileError) as caught:
+        read_dxf(looped)
+    assert str(caught.value) == "loop.dxf was not read: a block in it holds itself, so its drawing has no end."
+    assert [entity.type for entity in read_dxf(chain(imported.NESTED_MOST)).entities] == ["line"]
+    with pytest.raises(ImportFileError, match="chain201.dxf was not read: its blocks are nested more than 200 deep"):
+        read_dxf(chain(imported.NESTED_MOST + 1))
+
+    reader = dxf._Reader("edge.dxf", None, 0)
+    one, other = object(), object()
+    reader.spend(one, 7)  # an entity's first reach: all its own
+    reader.spend(one, 7)
+    reader.spend(other, 5, 1)  # five places of a reference first reached: one its own
+    assert reader.again == 7 + 4
+    reader.spend(other, imported.EXPANDED_MOST - 11, 0)
+    assert reader.again == reader.most == imported.EXPANDED_MOST  # exactly the most: spent, not refused
+    with pytest.raises(ImportFileError, match="edge.dxf was not read: its block references would draw more than 20,000 pieces"):
+        reader.spend(other, 1, 0)
+
+    monkeypatch.setattr(dxf, "_grid", lambda entity: (0, 0))  # a grid of no places: reached, nothing of its block drawn
+    doc = ezdxf.readfile(chain(3))
+    reader = dxf._Reader("none.dxf", doc, 0)
+    for entity in doc.modelspace():
+        reader.whole(entity)
+    assert not reader.drawing.entities and not reader.drawing.skipped and reader.again == 0
 
 
 def plan(blocks: int, each: int):
@@ -449,7 +563,8 @@ def test_the_most_a_file_may_draw_again_is_judged_against_its_size_beside_a_ceil
         500_000,
     ]
     assert imported.EXPANDED_MOST == 20_000 and imported.EXPANDED_CEILING == 500_000
-    assert [imported.most_reached(size) for size in (0, 800_000, 800_008)] == [100_000, 100_000, 100_001]
+    assert [imported.most_reached(size) for size in (0, 800_000, 800_008, 800_015)] == [100_000, 100_000, 100_001, 100_001]
+    assert "more than 100,001 elements" in str(imported.too_many_reached("a.svg", imported.most_reached(800_015)))
     assert [imported.most_followed(size) for size in (0, 62_500, 62_501)] == [500_000, 500_000, 500_008]
 
 
@@ -538,6 +653,7 @@ def test_an_element_s_first_reach_is_the_file_s_own_wherever_it_stands_and_every
         path.write_text(f"{HEAD}{body}</svg>", encoding="utf-8")
         root = svg.ET.fromstring(path.read_bytes())
         made = svg._Reader("marks.svg", root, (100.0, 100.0), path.stat().st_size)
+        assert made.most == imported.EXPANDED_MOST
         for child in root:
             made.walk(child, svg.IDENTITY, "0")
         return made
@@ -549,6 +665,48 @@ def test_an_element_s_first_reach_is_the_file_s_own_wherever_it_stands_and_every
     assert (inner.expanded, inner.elements) == (2, 2)  # ``outer`` itself is reached once; ``inner`` and its path twice
     once = reader(f'<defs><g id="a">{lines}</g></defs><use xlink:href="#a"/>')
     assert (once.expanded, once.elements, once.followed) == (0, 0, 0)
+    itself = reader('<use id="u" xlink:href="#u"/>')  # a use of itself holds itself: refused where it stands, nothing walked again
+    assert (itself.elements, dict(itself.drawing.skipped)) == (0, {"unreadable": 1})
+    two = reader(f"{lines}{lines}")
+    first, second = list(two.names)[-2:]
+    assert two.names[first] is two.names[second] and two.names[first] == (svg.SVG_NS, "path"), "one pair of strings for every element of one tag"
+
+
+def test_an_element_s_markup_is_worked_out_once_however_often_it_is_reached(tmp_path, monkeypatch):
+    """What a reach reads again of an element is summed from its attributes the first time and kept: an element of
+    many attributes that hold nothing reads no character, and must not cost their count at every reach."""
+    summed = []
+    plain = svg._values
+    monkeypatch.setattr(svg, "_values", lambda el: summed.append(el.get("id")) or plain(el))
+    path = tmp_path / "markup.svg"
+    path.write_text(
+        f'{HEAD}<defs><g id="a" data-a="" data-b="12345"><path id="p" d="M0 0 L1 1"/></g></defs>{"<use xlink:href='#a'/>" * 40}</svg>', encoding="utf-8"
+    )
+    assert len(read_svg(path).entities) == 40
+    assert sorted(summed) == ["a", "p"], "each element reached again, once"
+    assert plain(svg.ET.fromstring('<g id="abc" d="M0 0" points="1,2" transform="scale(2)" x="12"/>')) == 3 + 2, "the three parsed once are not read again"
+
+
+def test_a_straight_bezier_a_polygon_s_closing_side_and_a_path_with_no_data_read_as_before(tmp_path):
+    """The mutation step's survivors on lines the rebuild moved: what they draw is unchanged."""
+    path = tmp_path / "shapes.svg"
+    path.write_text(
+        f'{HEAD}<path d="M0 0 C1 0 2 0 3 0"/><polygon points="10,0 14,0 14,3 10,3"/><polygon points="20,0 25,0"/><polyline points="30,0 31,0 31,1"/><path/></svg>',
+        encoding="utf-8",
+    )
+    drawing = read_svg(path)
+    ends = [(entity.start, entity.end) for entity in drawing.entities]
+    assert ends == [
+        ((0.0, 0.0), (3.0, 0.0)),  # the straight Bezier: its chord, from its first point
+        ((10.0, 0.0), (14.0, 0.0)),
+        ((14.0, 0.0), (14.0, -3.0)),
+        ((14.0, -3.0), (10.0, -3.0)),
+        ((10.0, -3.0), (10.0, 0.0)),  # the polygon's closing side, from its last point to its first
+        ((20.0, 0.0), (25.0, 0.0)),  # two points are one side, never closed onto itself
+        ((30.0, 0.0), (31.0, 0.0)),
+        ((31.0, 0.0), (31.0, -1.0)),
+    ]
+    assert not drawing.notes and not drawing.skipped, "a path with no data draws nothing and is no damage"
 
 
 @pytest.mark.timing
@@ -606,6 +764,7 @@ def test_a_message_never_quotes_more_than_a_few_characters_of_the_file(tmp_path,
     with pytest.raises(ValueError) as wrong:
         svg.parse_transform("matrix(" + "1 " * 5000 + ")")
     assert len(str(unknown.value)) < 120 and len(str(wrong.value)) < 120 and str(unknown.value).startswith("the transform 'nonsense(999")
+    assert svg.QUOTED_MOST == 60 and svg._clipped("x" * 60) == "x" * 60 and svg._clipped("x" * 61) == "x" * 60 + "..."
     assert svg.parse_transform("translate(3)") == (1.0, 0.0, 0.0, 1.0, 3.0, 0.0)
     path = tmp_path / "long.svg"
     path.write_text(f'{HEAD}<defs><g id="a" transform="{long}"/></defs>{"<use xlink:href='#a'/>" * 30}</svg>', encoding="utf-8")

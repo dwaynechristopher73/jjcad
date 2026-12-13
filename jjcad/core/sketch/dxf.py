@@ -182,29 +182,12 @@ def _cost(part) -> int:
     return 1 + (_points(part) if part.dxftype() in READ else 0)
 
 
-_BARE: list = []
-
-
 def _bare():
     """ezdxf's copy of an entity's geometry and nothing else: no extension dictionary, no XDATA, no application
-    data, no reactors, no proxy graphic (each of which ezdxf's own copy takes along, entry by entry and tag by tag)."""
-    if not _BARE:
-        from ezdxf.entities.copy import CopySettings, CopyStrategy
+    data (each of which ezdxf's own copy takes along, entry by entry and tag by tag). Made for each read."""
+    from ezdxf.entities.copy import CopySettings, CopyStrategy
 
-        _BARE.append(
-            CopyStrategy(
-                CopySettings(
-                    reset_handles=True,
-                    copy_extension_dict=False,
-                    copy_xdata=False,
-                    copy_appdata=False,
-                    copy_reactors=False,
-                    copy_proxy_graphic=False,
-                    set_source_of_copy=False,
-                )
-            )
-        )
-    return _BARE[0]
+    return CopyStrategy(CopySettings(copy_extension_dict=False, copy_xdata=False, copy_appdata=False))
 
 
 def _moved(entity, m, dropped):
@@ -234,8 +217,8 @@ def _moved(entity, m, dropped):
         yield entity
 
 
-def _too_deep(doc) -> ImportFileError:
-    return coded(ImportFileError(f"{doc_name(doc)} was not read: its blocks are nested more than {NESTED_MOST} deep, the most JJ CAD follows."), "import.file.too_much", detail="block nesting")
+def _too_deep(name: str) -> ImportFileError:
+    return coded(ImportFileError(f"{name} was not read: its blocks are nested more than {NESTED_MOST} deep, the most JJ CAD follows."), "import.file.too_much", detail="block nesting")
 
 
 def _holds_itself(name: str) -> ImportFileError:
@@ -291,7 +274,7 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
         return float(rows * columns)
     if key not in sums.counted:
         if len(inside) >= NESTED_MOST:
-            raise _too_deep(doc)
+            raise _too_deep(doc_name(doc))
         total, own, height = 0.0, 0.0, 0
         for part in block:
             if part.dxftype() == "INSERT":
@@ -304,7 +287,7 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
                 own += cost
         sums.counted[key], sums.heights[key], sums.held[key] = total, height, own
     elif len(inside) + sums.heights.get(key, 0) >= NESTED_MOST:  # summed where it was reached shallower: its depth from here
-        raise _too_deep(doc)
+        raise _too_deep(doc_name(doc))
     return rows * columns * (1.0 + sums.counted[key])
 
 
@@ -314,7 +297,8 @@ def repeated_by(doc) -> float:
     geometry the file holds outright, bounded by its size, and is read (a traced outline kept in one block); the
     reaches after it are what multiply."""
     sums = _Sums(doc)
-    total = references = 0.0
+    total = 0.0
+    references = 0
     for entity in doc.modelspace():
         if entity.dxftype() == "INSERT":
             total += drawn_by(doc, entity, sums)
@@ -347,8 +331,9 @@ class _Reader:
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
         self.open: list[int] = []  # the ids of the blocks being walked now, outermost first
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
+        self.bare = _bare()  # how the read copies: an entity's geometry and nothing else
 
-    def spend(self, thing, amount: int = 1, own: int | None = None) -> None:
+    def spend(self, thing, amount: int, own: int | None = None) -> None:
         """``amount`` pieces of work on ``thing`` (an entity of a block, or the places of a reference), counted as it
         is done. The first time ``thing`` is reached, ``own`` of it is the file's own (all of it when not given: an
         entity; one place of a reference), bounded by the file's size; the rest, and every reach after, is counted
@@ -420,7 +405,7 @@ class _Reader:
         if block is not None and id(block) in self.open:
             raise _holds_itself(drawing.name)
         if len(self.open) >= NESTED_MOST:
-            raise _too_deep(self.doc)
+            raise _too_deep(drawing.name)
         if rows * columns == 0:  # a grid of no places
             self.spend(entity, 1, 1)
             return
@@ -513,7 +498,7 @@ class _Reader:
 
     def _copied(self, part):
         """The one copy the read makes: of an entity of a block it draws, bare of all but its geometry."""
-        return part.copy(copy_strategy=_bare())
+        return part.copy(copy_strategy=self.bare)
 
     def _dropped(self, entity, reason: str) -> None:
         log.info("%s in a block not exploded: %s", entity.dxftype(), reason)

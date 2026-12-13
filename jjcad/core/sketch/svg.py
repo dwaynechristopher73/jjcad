@@ -476,7 +476,7 @@ def _collinear_between(a, p, b) -> bool:
 
 
 class _Reader:
-    def __init__(self, name: str, root, viewport_size: tuple[float, float], size: int = 0) -> None:
+    def __init__(self, name: str, root, viewport_size: tuple[float, float], size: int) -> None:
         self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))  # ``size``: the file's bytes
         self.ids: dict = {}
         # Each element's place in the file's order and its last descendant's, worked out once: whether one element
@@ -543,7 +543,7 @@ class _Reader:
         an element at a reach is within this (its tag is read once, ``names``; its text never)."""
         size = self.markups.get(el)
         if size is None:
-            size = self.markups[el] = sum(len(value) for key, value in el.attrib.items() if key not in ONCE)
+            size = self.markups[el] = _values(el)
         return size
 
     def once(self, el, key: str, parse):
@@ -767,6 +767,11 @@ class _Reader:
 
 
 ONCE = frozenset({"d", "points", "transform"})  # the attributes ``_Reader.once`` parses once for an element
+
+
+def _values(el) -> int:
+    """The characters of an element's attributes' values, but the three parsed once for it."""
+    return sum(len(value) for key, value in el.attrib.items() if key not in ONCE)
 
 
 def _path_data(d: str | None):
