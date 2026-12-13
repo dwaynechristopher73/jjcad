@@ -111,9 +111,10 @@ def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportF
 # The characters an SVG's repeated ``use`` elements may read again, drawn or not (item E15's check, session PP70): each
 # element reached is read again, its attributes' values and its text, whatever it draws (a path of moves, points too
 # close to draw, a long transform), and counts one more for itself. Set so that the doubling file of
-# ``EXPANDED_MOST``'s note meets the most it draws first and every crafted file of the item's tests is refused within
-# a second, both measured on Dwayne's PC at the fix (``test_import_hardening.py``).
-FOLLOWED_MOST = 50 * EXPANDED_MOST
+# ``EXPANDED_MOST``'s note meets the most it draws first (at 479,972 characters read again) and every crafted file of
+# the item's tests is refused within a second on the hosted runner too, which ran 2.5 times slower than Dwayne's PC:
+# at twice this, a path of 10,000 segments too small to draw took 405 ms here and 1,004 ms there (run 1338).
+FOLLOWED_MOST = 25 * EXPANDED_MOST
 NESTED_MOST = 200  # the depth of blocks within blocks a DXF's count follows; deeper is refused
 
 

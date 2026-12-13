@@ -99,7 +99,7 @@ def test_a_use_fan_out_of_what_draws_nothing_is_refused_too(tmp_path):
         read_svg(path)
     assert (
         str(caught.value)
-        == "nothing.svg was not read: its use elements would read more than 1,000,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
+        == "nothing.svg was not read: its use elements would read more than 500,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
     )
     assert caught.value.code == "import.file.too_much" and one_sentence(str(caught.value))
 
@@ -598,14 +598,14 @@ def test_exactly_the_most_read_again_is_read_and_one_character_more_is_refused(t
 
     def twice(group: str):
         path = tmp_path / f"{group}.svg"
-        texts = "<text>abcdefghi</text>" * 99_999
+        texts = "<text>abcdefghi</text>" * 49_999
         path.write_text(f'{HEAD}<defs><g id="{group}">{texts}</g></defs><use xlink:href="#{group}"/><use xlink:href="#{group}"/></svg>', encoding="utf-8")
         return path
 
     most = imported.FOLLOWED_MOST
-    assert most == 1_000_000 and 1 + len("abcdefghi") + 10 * 99_999 == most
-    assert read_svg(twice("abcdefghi")).skipped["text"] == 2 * 99_999
-    with pytest.raises(ImportFileError, match="would read more than 1,000,000 characters of it again"):
+    assert most == 500_000 and 1 + len("abcdefghi") + 10 * 49_999 == most
+    assert read_svg(twice("abcdefghi")).skipped["text"] == 2 * 49_999
+    with pytest.raises(ImportFileError, match="would read more than 500,000 characters of it again"):
         read_svg(twice("abcdefghij"))
 
 
@@ -669,7 +669,7 @@ def test_path_segments_too_small_to_draw_are_counted_under_a_repeated_use_and_re
     print(f"\nSVG, 14 levels of two of a path of 10,000 empty segments refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
     assert (
         words
-        == "nothing_long.svg was not read: its use elements would read more than 1,000,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
+        == "nothing_long.svg was not read: its use elements would read more than 500,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
     )
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
@@ -843,7 +843,7 @@ def test_what_a_repeated_use_reads_again_is_counted_by_its_text_whatever_it_draw
     path.write_text(doubling_svg(14, piece), encoding="utf-8")
     words, fastest, slowest = refusal(read_svg, path)
     print(f"\nSVG, 14 levels of two of {len(piece):,} characters refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
-    assert words == "read_again.svg was not read: its use elements would read more than 1,000,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
+    assert words == "read_again.svg was not read: its use elements would read more than 500,000 characters of it again, drawn or not, the most JJ CAD follows in one file."
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
 
