@@ -84,6 +84,20 @@ def saved(doc, path):
     return path
 
 
+def test_a_reference_is_found_placed_and_measured_once_however_often_its_block_is_drawn(tmp_path, monkeypatch):
+    """Run 1342: the hosted runner took 1.21 s over the 32,767 reference visits of a block doubled fourteen times, each
+    visit finding the reference's block and working out its transform again. A reference's block, transform and grid
+    are the reference's own, whatever draws it: worked out the first time it is reached (here twelve levels of a line:
+    4,096 lines from 25 references)."""
+    from ezdxf.entities.insert import Insert
+
+    placed, plain = [], Insert.matrix44
+    monkeypatch.setattr(Insert, "matrix44", lambda self: placed.append(self) or plain(self))
+    drawing = read_dxf(doubled(lambda block: block.add_line((0, 0), (1, 1)), 12)(tmp_path / "doubled.dxf"))
+    assert len(drawing.entities) == 2**12
+    assert len(placed) == len({id(ref) for ref in placed}) == 2 * 12 + 1
+
+
 # -- the DXF reader: no copy it throws away, no kind it skips copied (S343 rows 3, 6, 7, 8, 12 and 16) --------------------
 
 
@@ -199,17 +213,18 @@ def line_with_xdata(path):
     return saved(doc, path)
 
 
-def doubled(fill):
-    """A maker of a file whose block B0 is filled by ``fill(block)`` and drawn 16,384 times by fourteen levels of two."""
+def doubled(fill, levels: int = 14):
+    """A maker of a file whose block B0 is filled by ``fill(block)`` and drawn ``2 ** levels`` times by levels of two
+    (16,384 times by fourteen)."""
 
     def make(path):
         doc = ezdxf.new("R2010")
         fill(doc.blocks.new("B0"))
-        for n in range(1, 15):
+        for n in range(1, levels + 1):
             block = doc.blocks.new(f"B{n}")
             block.add_blockref(f"B{n - 1}", (0, 0))
             block.add_blockref(f"B{n - 1}", (1, 0))
-        doc.modelspace().add_blockref("B14", (0, 0))
+        doc.modelspace().add_blockref(f"B{levels}", (0, 0))
         return saved(doc, path)
 
     return make

@@ -344,7 +344,7 @@ class _Reader:
         self.most = most_drawn(size)
         self.again = 0
         self.reached: set[int] = set()
-        self.blocks: dict[int, Any] = {}  # a reference's id -> its block, found once (ezdxf's lookup reads the whole name)
+        self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
         self.open: list[int] = []  # the ids of the blocks being walked now, outermost first
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
 
@@ -413,28 +413,17 @@ class _Reader:
         drawing = self.drawing
         if entity.attribs:  # a block reference's attributes are text, stored once for a whole MINSERT array
             drawing.skipped["text"] += len(entity.attribs)
-        key = id(entity)
-        if key not in self.blocks:
-            self.blocks[key] = self.doc.blocks.get(str(entity.dxf.get("name", "")))
-        block = self.blocks[key]
+        known = self.blocks.get(id(entity))
+        if known is None:
+            known = self.blocks[id(entity)] = self._known(entity)
+        block, placed, (rows, columns) = known
         if block is not None and id(block) in self.open:
             raise _holds_itself(drawing.name)
         if len(self.open) >= NESTED_MOST:
             raise _too_deep(self.doc)
-        rows, columns = _grid(entity)
         if rows * columns == 0:  # a grid of no places
             self.spend(entity, 1, 1)
             return
-        placed = None  # the reference's transform and its grid's steps
-        if block is None:
-            self._not_exploded(entity, "the file defines no block of that name")
-        else:
-            try:
-                dxf = entity.dxf
-                row_step, column_step = (dxf.get("row_spacing", 0.0), dxf.get("column_spacing", 0.0)) if rows * columns > 1 else (0.0, 0.0)
-                placed = (entity.matrix44(), (row_step, column_step, dxf.get("rotation", 0.0), entity.ocs()))
-            except Exception as exc:  # noqa: BLE001 - a reference damaged past placing
-                self._not_exploded(entity, exc)
         if block is None or placed is None:  # no block of that name, or no place for it: each place is skipped and counted, none walked
             self.spend(entity, rows * columns, 1)
             drawing.skipped["INSERT"] += rows * columns
@@ -444,6 +433,24 @@ class _Reader:
             self._places(entity, block, layer, outer, placed[0], (rows, columns), placed[1])
         finally:
             self.open.pop()
+
+    def _known(self, entity) -> tuple:
+        """What a reference is, worked out the first time it is reached and kept, so that a block drawn sixteen
+        thousand times finds, places and measures each reference in it once: its block (ezdxf's lookup reads the
+        whole name), its transform with its grid's steps (None when it cannot be placed), and its grid."""
+        rows, columns = grid = _grid(entity)
+        block = self.doc.blocks.get(str(entity.dxf.get("name", "")))
+        placed = None
+        if block is None:
+            self._not_exploded(entity, "the file defines no block of that name")
+        elif rows * columns:
+            try:
+                dxf = entity.dxf
+                row_step, column_step = (dxf.get("row_spacing", 0.0), dxf.get("column_spacing", 0.0)) if rows * columns > 1 else (0.0, 0.0)
+                placed = (entity.matrix44(), (row_step, column_step, dxf.get("rotation", 0.0), entity.ocs()))
+            except Exception as exc:  # noqa: BLE001 - a reference damaged past placing
+                self._not_exploded(entity, exc)
+        return block, placed, grid
 
     def _not_exploded(self, entity, why: object) -> None:
         """Said once for a reference, however many places it has and however often a block that holds it is drawn."""
