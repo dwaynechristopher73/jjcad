@@ -103,6 +103,16 @@ def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportF
     return coded(ImportFileError(f"{name} was not read: its {through} would draw {asked} pieces{most}."), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
 
 
+FOLLOWED_MOST = 5 * EXPANDED_MOST  # the elements a file's repeated references may reach, drawn or not: a walk costs its time too
+
+
+def too_many_followed(name: str) -> ImportFileError:
+    """The refusal of an SVG whose ``use`` elements reach past ``FOLLOWED_MOST`` elements a second time or more,
+    whatever they draw (thirty levels of two of a text draw nothing and would never end)."""
+    words = f"{name} was not read: its use elements lead to each other more than {FOLLOWED_MOST:,} times over, the most JJ CAD follows in one file."
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {FOLLOWED_MOST} elements reached")
+
+
 DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"
 LARGEST = 1e15  # in the file's units: past this a double no longer tells one unit from the next, so no drawing is that far out
 

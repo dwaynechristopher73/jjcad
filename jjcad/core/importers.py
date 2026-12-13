@@ -87,7 +87,7 @@ class ImportResult:
 
 def too_large(name: str, size: int) -> str:
     """The one sentence of a STEP file past ``MOST_BYTES``, its size and the most in megabytes."""
-    return f"{name} was not imported: it is {size / 2**20:,.1f} MB, more than the {MOST_BYTES / 2**20:,.1f} MB JJ CAD reads from one STEP file."
+    return f"{name} was not imported: it is {size / 2**20:,.2f} MB, more than the {MOST_BYTES / 2**20:,.0f} MB JJ CAD reads from one STEP file."
 
 
 class StepImport:
@@ -201,7 +201,8 @@ class StepImport:
                 detail=error.detail,
             )
         if error.code == "job.memory":
-            words = f"{name} was not imported: reading it needed more than {job.memory / 2**30:.1f} GB of memory, the most JJ CAD gives one import on this PC."
+            most = f"more than {job.memory / 2**30:.1f} GB of memory, the most JJ CAD gives one import on this PC" if job.memory else "more memory than this PC could give it"
+            words = f"{name} was not imported: reading it needed {most}."
             return coded(StepImportError(words), "job.memory", detail=error.detail)
         if error.code == "job.timed_out":
             return coded(StepImportError(f"Reading {name} did not finish within {self.timeout / 60:.0f} minutes; the import was stopped"), "job.timed_out")

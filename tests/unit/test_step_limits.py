@@ -69,14 +69,14 @@ def test_a_read_inside_its_cap_is_as_before_and_every_worker_has_a_cap_by_defaul
 def test_a_step_file_past_the_most_is_refused_whole_in_one_sentence_before_any_worker_starts(monkeypatch):
     assert importers.MOST_BYTES == 512 * 2**20
     assert (
-        importers.too_large("plant.step", 700 * 2**20) == "plant.step was not imported: it is 700.0 MB, more than the 512.0 MB JJ CAD reads from one STEP file."
+        importers.too_large("plant.step", 700 * 2**20) == "plant.step was not imported: it is 700.00 MB, more than the 512 MB JJ CAD reads from one STEP file."
     )
     monkeypatch.setattr(importers, "MOST_BYTES", 20_000)  # between the two samples' sizes
     session_jobs = jobs.Jobs()
     with pytest.raises(StepImportError) as caught:
         StepImport(TWO_BOXES, jobs_list=session_jobs).start()
     assert (
-        str(caught.value).startswith("two_boxes.step was not imported: it is 0.0 MB, more than the 0.0 MB JJ CAD reads")
+        str(caught.value).startswith("two_boxes.step was not imported: it is 0.03 MB, more than the 0 MB JJ CAD reads")
         and caught.value.code == "import.file.too_much"
     )
     assert session_jobs.all() == [], "a worker was started for a file past the most"
@@ -87,17 +87,22 @@ def test_a_step_file_past_the_most_is_refused_whole_in_one_sentence_before_any_w
 
 
 def total_memory() -> int:
+    """The PC's memory as Windows counts it (``GlobalMemoryStatusEx``, the figure the cap is made from)."""
     import ctypes
+    from ctypes import wintypes
 
-    kilobytes = ctypes.c_ulonglong()
-    assert ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kilobytes))
-    return kilobytes.value * 1024
+    class Status(ctypes.Structure):
+        _fields_ = [("length", wintypes.DWORD), ("load", wintypes.DWORD), *((name, ctypes.c_ulonglong) for name in "abcdefg")]
+
+    status = Status()
+    status.length = ctypes.sizeof(status)
+    assert ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+    return int(status.a)
 
 
 def test_the_cap_is_half_the_pc_s_memory():
     assert jobs.MEMORY_SHARE == 0.5 and jobs.MEMORY_AT_THE_CAP == 0.8
-    installed = total_memory()  # what is fitted; Windows keeps a little of it from the figure the cap is made from
-    assert 0.45 * installed <= jobs.memory_most() <= 0.5 * installed, (jobs.memory_most(), installed)
+    assert jobs.memory_most() == int(total_memory() * 0.5) > 2**30
 
 
 def test_a_job_given_no_cap_runs_with_none_and_reads_no_peak(monkeypatch):
@@ -152,3 +157,83 @@ def test_the_tie_to_the_app_is_made_once_with_no_warning(monkeypatch, caplog):
             proc.communicate()
     assert handle and jobs._tie_handle() == handle and not caplog.records, [r.getMessage() for r in caplog.records]
     jobs.release_cap(handle)  # the test's own: the app's is put back by monkeypatch
+
+
+# -- item-check's findings (the reviewer's and Mr. Hamilton's) ----------------------------------------------------------
+
+
+def own_peak(proc) -> int:
+    """The most the process this one started ever had committed, read from its own handle."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), *((name, ctypes.c_size_t) for name in "abcdefgh")]
+
+    counters = Counters()
+    counters.cb = ctypes.sizeof(counters)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    assert psapi.GetProcessMemoryInfo(int(proc._handle), ctypes.byref(counters), counters.cb)
+    return int(counters.h)
+
+
+def test_the_worker_is_this_process_s_own_child_so_the_cap_holds_it_from_its_start():
+    """In a virtual environment ``sys.executable`` is Python's launcher, whose own peak is a megabyte and whose child
+    could start before the cap was on it: the process a job starts is the interpreter itself."""
+    read = StepImport(INCH_BOX, memory=CAP).start()
+    job = ended(read)
+    assert len(read.finish().bodies) == 1
+    assert own_peak(job.process) > 50 * 2**20, "the process the job started is not the worker (Python's launcher?)"
+    assert abs(own_peak(job.process) - job.peak) < 16 * 2**20, (own_peak(job.process), job.peak)
+    command, env = jobs.direct([sys.executable, "-m", "jjcad", "--job", "import.step"])
+    if sys.prefix != sys.base_prefix:  # a virtual environment: the base interpreter, told where its environment is
+        assert command[0] == sys._base_executable and command[1:] == ["-m", "jjcad", "--job", "import.step"]
+        assert env is not None and env["__PYVENV_LAUNCHER__"] == sys.executable
+    assert jobs.direct(["other.exe", "x"]) == (["other.exe", "x"], None)
+
+
+def test_what_windows_refuses_is_no_cap_said_so_and_nothing_leaked(monkeypatch, caplog):
+    import subprocess
+
+    assert jobs._job_object(0x80000000) == 0, "a limit flag Windows does not know"
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc.communicate()
+    assert jobs.peak_memory(int(proc._handle)) == 0, "a process's handle is no job object's"
+    released = []
+    real = jobs.release_cap
+    monkeypatch.setattr(jobs, "release_cap", lambda handle: (released.append(handle), real(handle))[1])
+    with caplog.at_level("WARNING", logger="jjcad.core.jobs"):
+        assert jobs.cap_memory(proc, CAP) == 0, "a process that has ended joins no job object"
+    assert len(released) == 1 and released[0] > 0, "the job object made for it was let go"
+    assert any("runs with no memory cap" in record.getMessage() for record in caplog.records)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert jobs.memory_most() == 0 and jobs.cap_memory(proc, CAP) == 0 and jobs.peak_memory(5) == 0
+
+
+def test_a_worker_with_no_cap_that_runs_out_of_memory_is_told_without_a_figure(monkeypatch):
+    monkeypatch.setattr(jobs, "cap_memory", lambda proc, most: 0)  # Windows refused the cap
+    script = (
+        "import sys, types\nfrom jjcad.core import jobs\n"
+        "def run(params, report):\n    raise MemoryError\n"
+        "m = types.ModuleType('m_e15'); m.run = run; sys.modules['m_e15'] = m\n"
+        "jobs.KINDS['test.memory'] = 'm_e15:run'\nsys.exit(jobs.worker_main(['test.memory']))\n"
+    )
+    job = jobs.Job("job1", "test.memory", command=[sys.executable, "-c", script], memory=CAP).start()
+    assert job.wait(WAIT_S)
+    assert job.memory == 0 and job.error is not None and job.error.code == "job.memory"
+    assert job.error.message == "The test.memory job was stopped: its worker needed more memory than this PC could give it. JJ CAD itself was not affected."
+    failure = StepImport(INCH_BOX)._failure(job)
+    assert str(failure) == "inch_box.step was not imported: reading it needed more memory than this PC could give it."
+
+
+def test_a_job_past_its_time_limit_with_its_memory_at_the_cap_is_told_as_the_time_limit():
+    script = "import time\nheld = [bytearray(32 << 20) for _ in range(7)]\ntime.sleep(60)\n"  # 224 MB of 256 held, then a hang
+    job = jobs.Job("job1", "test.slow", command=[sys.executable, "-c", script], memory=256 * 2**20, timeout=4.0).start()
+    assert job.wait(WAIT_S)
+    assert job.peak >= 0.8 * job.memory and job.error is not None and job.error.code == "job.timed_out", (job.peak, job.error)
+
+
+def test_the_size_sentence_tells_the_two_figures_apart_just_past_the_most():
+    words = importers.too_large("near.step", importers.MOST_BYTES + 40_000)
+    assert words == "near.step was not imported: it is 512.04 MB, more than the 512 MB JJ CAD reads from one STEP file."

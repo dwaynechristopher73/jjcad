@@ -95,8 +95,12 @@ def test_a_use_fan_out_of_what_draws_nothing_is_refused_too(tmp_path):
     a thousand million, would never end)."""
     path = tmp_path / "nothing.svg"
     path.write_text(doubling_svg(21, '<text id="g0">a</text>'), encoding="utf-8")
-    with pytest.raises(ImportFileError, match="its use elements would draw more than"):
+    with pytest.raises(ImportFileError) as caught:
         read_svg(path)
+    assert (
+        str(caught.value) == "nothing.svg was not read: its use elements lead to each other more than 100,000 times over, the most JJ CAD follows in one file."
+    )
+    assert caught.value.code == "import.file.too_much" and one_sentence(str(caught.value))
 
 
 def test_a_thousand_copies_of_one_path_are_still_read(tmp_path):
@@ -309,7 +313,9 @@ def test_an_arc_of_twelve_degrees_or_more_is_written_to_six_decimals_as_before()
 
 
 def test_exactly_the_most_through_use_is_read_and_one_copy_more_is_refused(tmp_path):
-    """A copy through ``use`` is two of the count: the element walked and the piece drawn."""
+    """The count is of the pieces a ``use`` repeats: a path's first drawing through a ``use`` is the file's own, so
+    the most is passed at 20,002 copies of one line, where 20,001 pieces are drawn a second time or more, and the
+    sentence's "more than 20,000 pieces" is true of what was drawn."""
 
     def copies(n: int):
         path = tmp_path / f"copies{n}.svg"
@@ -318,9 +324,55 @@ def test_exactly_the_most_through_use_is_read_and_one_copy_more_is_refused(tmp_p
         )
         return path
 
-    assert len(read_svg(copies(EXPANDED_MOST // 2)).entities) == EXPANDED_MOST // 2
-    with pytest.raises(ImportFileError, match="its use elements would draw more than"):
-        read_svg(copies(EXPANDED_MOST // 2 + 1))
+    assert len(read_svg(copies(EXPANDED_MOST + 1)).entities) == EXPANDED_MOST + 1
+    with pytest.raises(ImportFileError, match="its use elements would draw more than 20,000 pieces"):
+        read_svg(copies(EXPANDED_MOST + 2))
+
+
+def test_a_large_group_or_block_placed_once_is_read_and_placed_twice_is_not(tmp_path):
+    """Item-check's finding: geometry kept in one group or block and placed once multiplies nothing (an Inkscape
+    clone of a traced group, a traced outline kept as a block); it is the file's own, bounded by its size."""
+    many = EXPANDED_MOST + 5000
+    paths = "".join(f'<path d="M{i} 0 L{i} 1"/>' for i in range(many))
+    once = tmp_path / "clone.svg"
+    once.write_text(f'{HEAD}<defs><g id="traced">{paths}</g></defs><use xlink:href="#traced"/></svg>', encoding="utf-8")
+    assert len(read_svg(once).entities) == many
+    twice = tmp_path / "clones.svg"
+    twice.write_text(f'{HEAD}<defs><g id="traced">{paths}</g></defs><use xlink:href="#traced"/><use xlink:href="#traced" y="5"/></svg>', encoding="utf-8")
+    with pytest.raises(ImportFileError, match="its use elements would draw more than 20,000 pieces"):
+        read_svg(twice)
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("TRACED")
+    block.add_lwpolyline([(i, i % 7) for i in range(many)])
+    doc.modelspace().add_blockref("TRACED", (0, 0))
+    path = tmp_path / "traced.dxf"
+    doc.saveas(path)
+    assert len(read_dxf(path).entities) == many - 1  # the polyline's sides
+    doc.modelspace().add_blockref("TRACED", (0, 50))
+    doc.saveas(path)
+    with pytest.raises(ImportFileError, match="its block references would draw 50,000 pieces"):
+        read_dxf(path)
+
+
+@pytest.mark.timing
+def test_a_spline_s_copies_are_counted_by_its_points_and_refused_within_a_second(tmp_path):
+    """Mr. Hamilton's finding: a block of one fit spline of 2,000 points, fourteen levels of two: 16,384 copies, under
+    the most by the piece, each interpolated again; counted by its points it is 32 million."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B0").add_spline([(i * 0.5, (i % 9) * 0.3) for i in range(2000)])
+    for n in range(1, 15):
+        block = doc.blocks.new(f"B{n}")
+        block.add_blockref(f"B{n - 1}", (0, 0))
+        block.add_blockref(f"B{n - 1}", (0, 5))
+    doc.modelspace().add_blockref("B14", (0, 0))
+    path = tmp_path / "splines.dxf"
+    doc.saveas(path)
+    words, fastest, _slowest = refusal(read_dxf, path)
+    assert (
+        words
+        == f"splines.dxf was not read: its block references would draw 32,768,000 pieces, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+    )
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
 
 def test_every_piece_read_from_an_svg_has_a_placeholder_id(tmp_path):
@@ -343,7 +395,7 @@ def test_the_builder_refuses_past_what_it_is_allowed_and_not_at_it():
     with pytest.raises(ImportFileError):
         builder.data("x")
     builder = svg._Counted(8, refusal)
-    builder.start("a", {"k": "1234"})  # 4 and the value's 4
+    builder.start("a", {"k": "123"})  # 4, the name's 1 and the value's 3
     with pytest.raises(ImportFileError):
         builder.start("b", {})
     assert svg.GROWN_SPARE == 4096
@@ -381,27 +433,38 @@ class _Doc:
 
 
 def test_a_block_s_count_is_its_pieces_each_polyline_its_vertices_and_is_made_once():
-    from jjcad.core.sketch.dxf import _repeats, drawn_by, refuse_past_the_most
+    import types
 
+    from jjcad.core.sketch.dxf import _repeats, _size, drawn_by, refuse_past_the_most
+
+    spline = _Part("SPLINE")
+    spline.control_points, spline.fit_points = range(30), range(12)
+    hatch = _Part("HATCH")
+    hatch.paths = [types.SimpleNamespace(vertices=range(8)), types.SimpleNamespace(edges=range(5)), types.SimpleNamespace()]
+    assert _size(spline) == 42 and _size(hatch) == 8 + 5 + 1 and _size(_Part("CIRCLE")) == 1 and _size(_Part("SPLINE")) == 1
     block = [_Part("LINE"), _Part("LWPOLYLINE", vertices=range(50)), _Part("LINE"), _Part("LWPOLYLINE", vertices=None), _Part("CIRCLE")]
-    doc = _Doc({"B": block}, [_Part("INSERT", "B") for _ in range(300)])
+    doc = _Doc({"B": block, "OUTER": [_Part("INSERT", "B"), _Part("LINE"), _Part("INSERT", "B")]}, [_Part("INSERT", "B") for _ in range(300)])
     assert drawn_by(doc, _Part("INSERT", "B")) == 1 + 50 + 1 + 1 + 1  # a damaged polyline is one piece
     assert drawn_by(doc, _Part("INSERT", "B", rows=3, columns=4)) == 12 * 54
+    held: dict = {}
+    assert drawn_by(doc, _Part("INSERT", "OUTER"), None, (), held) == 109 and held == {"B": 54, "OUTER": 1}
     assert _repeats(_Part("INSERT", "B", rows="x")) == 1 and drawn_by(doc, _Part("INSERT", "missing")) == 0
     doc.blocks.asked.clear()
     refuse_past_the_most(doc, "many.dxf")  # 300 references of 54 pieces: 16,200
     assert doc.blocks.asked == ["B"], "the block named 300 times is counted once"
-    doc.space.append(_Part("INSERT", "B", rows=71))  # 3,834 more: 20,034, though neither part passes the most alone
-    with pytest.raises(ImportFileError, match="its block references would draw 20,034 pieces"):
+    doc.space.append(_Part("INSERT", "B", rows=72))  # 3,888 more: 20,088, the block's first 54 its own: 20,034 repeated
+    with pytest.raises(ImportFileError, match="its block references would draw 20,088 pieces"):
         refuse_past_the_most(doc, "many.dxf")
+    doc.space[-1] = _Part("INSERT", "B", rows=71)  # 20,034 drawn, 19,980 of them repeated: read
+    refuse_past_the_most(doc, "many.dxf")
 
 
 def test_exactly_the_most_through_blocks_is_not_refused():
     from jjcad.core.sketch.dxf import refuse_past_the_most
 
-    refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=100, columns=200)]), "at.dxf")
-    with pytest.raises(ImportFileError, match="20,001 pieces"):
-        refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=3, columns=6667)]), "past.dxf")
+    refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=3, columns=6667)]), "at.dxf")  # 20,001 lines, 20,000 repeated
+    with pytest.raises(ImportFileError, match="20,002 pieces"):
+        refuse_past_the_most(_Doc({"B": [_Part("LINE")]}, [_Part("INSERT", "B", rows=2, columns=10001)]), "past.dxf")
 
 
 def test_the_arc_writer_s_decimals_at_their_edges():
@@ -446,3 +509,46 @@ def test_a_damaged_design_is_refused_in_one_sentence_with_its_code_and_what_was_
     assert not result.ok and result.error.code == "file.damaged" and result.error.message == str(caught.value)
     with pytest.raises(FileNotFoundError):
         fileformat.load(tmp_path / "nowhere.jjcad")
+
+
+def test_a_fault_of_jj_cad_s_own_on_a_good_design_is_not_told_as_the_file_s_damage(monkeypatch):
+    """Mr. Hamilton's finding: only what damaged bytes raise where they are unpacked and parsed is damage."""
+    import errno
+
+    from jjcad.core import fileformat
+
+    good = DATA / "box_v1.jjcad"
+
+    def fault(manifest, history):
+        raise TypeError("a fault planted in the migration")
+
+    monkeypatch.setattr(fileformat, "migrate", fault)  # where a wrong value and a fault of JJ CAD's own look alike
+    with pytest.raises(fileformat.FileFormatError) as told:
+        fileformat.load(good)
+    assert str(told.value) == (
+        "box_v1.jjcad was not opened: what it holds does not read as a JJ CAD design, so it is damaged or JJ CAD has a fault in reading it, and the log says where."
+    )
+    assert told.value.code == "file.damaged" and told.value.detail == "TypeError: a fault planted in the migration"
+    monkeypatch.undo()
+    from jjcad.core.document import Document
+
+    def rebuild(self, *args, **kwargs):
+        raise TypeError("a fault planted in the rebuild")
+
+    monkeypatch.setattr(Document, "regenerate", rebuild)  # past the reading: JJ CAD's own, never the file's
+    with pytest.raises(TypeError, match="planted in the rebuild"):
+        fileformat.load(good)
+    monkeypatch.undo()
+
+    def gone(path, regenerate):
+        raise OSError(errno.EIO, "the drive went away")
+
+    monkeypatch.setattr(fileformat, "_load", gone)
+    with pytest.raises(OSError, match="the drive went away") as caught:
+        fileformat.load(good)
+    assert not isinstance(caught.value, fileformat.FileFormatError)
+    monkeypatch.setattr(fileformat, "_load", lambda path, regenerate: (_ for _ in ()).throw(OSError(errno.EINVAL, "Invalid argument")))
+    with pytest.raises(fileformat.FileFormatError, match="it is not a JJ CAD design file, or it is damaged"):
+        fileformat.load(good)
+    monkeypatch.undo()
+    assert len(fileformat.load(good).features) == 2

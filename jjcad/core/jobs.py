@@ -38,8 +38,9 @@ running jobs (``Jobs.cancel_all``).
 No worker takes the PC's memory (Phase 2.5 item E15). Each worker also joins a job object of its own that caps the
 memory the process may commit (``memory``, by default ``memory_most()``: half the PC's memory): past it Windows
 refuses the worker's next allocation, so its work fails (Python's ``MemoryError``, the kernel's own, or a crash) where
-it would have filled the PC. A job that failed with its worker's peak at the cap gives the error ``job.memory``,
-whatever form the failure took.
+it would have filled the PC. A worker that answers its own ``MemoryError``, or that crashed or failed in no words of
+its work's own with its peak at the cap, gives the error ``job.memory``. The worker is started as this process's own
+child (``direct``), so it is capped from its first instruction on.
 
 ``after`` is the part of a job's work done in this process once the worker has answered ``done`` (a STEP read's
 bodies loaded and named): it runs on the job's own thread as ``after(job, report)`` and what it returns is the job's
@@ -127,6 +128,20 @@ def worker_command(kind: str) -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, JOB_FLAG, kind]
     return [sys.executable, "-m", "jjcad", JOB_FLAG, kind]
+
+
+def direct(command: list[str]) -> tuple[list[str], dict[str, str] | None]:
+    """``command`` and its environment with the worker started as this process's own child. In a virtual
+    environment on Windows ``sys.executable`` is Python's launcher, which starts the real interpreter as a child of
+    its own: a worker started through it could begin before it was tied to the app and capped, and the process this
+    one holds would be the launcher (item E15, the check's finding). The base interpreter is started instead, told
+    its environment as the launcher tells it (``__PYVENV_LAUNCHER__``; ``multiprocessing`` starts its workers so)."""
+    base = getattr(sys, "_base_executable", None)
+    if sys.platform != "win32" or getattr(sys, "frozen", False) or not command or not base or command[0] != sys.executable:
+        return command, None
+    if os.path.normcase(os.path.abspath(base)) == os.path.normcase(os.path.abspath(sys.executable)):
+        return command, None
+    return [base, *command[1:]], {**os.environ, "__PYVENV_LAUNCHER__": sys.executable}
 
 
 def _message(line: str) -> dict[str, Any] | None:
@@ -455,8 +470,9 @@ class Job:
         cap = 0
         try:
             log.info("job %s (%s): %s", self.id, self.kind, " ".join(self.command))
+            command, env = direct(self.command)
             proc = subprocess.Popen(
-                self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=self.cwd
+                command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=self.cwd, env=env
             )
             tie_to_this_process(proc)
             cap = cap_memory(proc, self.memory)
@@ -570,15 +586,14 @@ class Job:
             error = CommandError(
                 "job.worker_crashed", f"The {self.kind} job stopped: its worker {words}. JJ CAD itself was not affected.", detail=self._stderr_tail
             )
-        if error is not None and self.exception is None and self.memory and (error.code == "job.memory" or self.peak >= MEMORY_AT_THE_CAP * self.memory):
-            # the worker failed with its memory at the cap: whatever form the failure took (Python's MemoryError, the
-            # kernel's own error, a crash), the cause is the cap (item E15)
+        at_the_cap = bool(self.memory) and self.peak >= MEMORY_AT_THE_CAP * self.memory and error is not None and error.code in (INTERNAL, "job.worker_crashed")
+        if error is not None and self.exception is None and (error.code == "job.memory" or at_the_cap):
+            # the worker answered its own MemoryError, or crashed or failed in a way of its own with its memory at the
+            # cap (the kernel's own out-of-memory): the cause is memory. A time limit or a refusal in the work's own
+            # words stays what it is, whatever the peak (item E15)
             log.warning("job %s (%s): its worker reached %d of %d bytes: %s", self.id, self.kind, self.peak, self.memory, error.message)
-            error = CommandError(
-                "job.memory",
-                f"The {self.kind} job was stopped: its worker needed more than {self.memory / 2**30:.1f} GB of memory, the most a job may take. JJ CAD itself was not affected.",
-                detail=error.detail or error.message,
-            )
+            most = f"more than {self.memory / 2**30:.1f} GB of memory, the most a job may take" if self.memory else "more memory than this PC could give it"
+            error = CommandError("job.memory", f"The {self.kind} job was stopped: its worker needed {most}. JJ CAD itself was not affected.", detail=error.detail or error.message)
         if state == CANCELLED:
             result, error = None, CommandError("job.cancelled", f"The {self.kind} job was cancelled.")
         elif state == FAILED:

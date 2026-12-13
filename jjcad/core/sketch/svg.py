@@ -33,9 +33,11 @@ leader's (the SPEC's X6):
   ``imported.LARGEST``) is skipped and counted as damaged; anything else a damaged file makes of the reader is the
   same one-sentence refusal. ``read_svg`` gives a drawing or raises ``ImportFileError``, nothing else.
 - A crafted file (Phase 2.5 item E15). ``use`` draws a piece again wherever it is named, so sixteen levels of two
-  ask for 65,536 copies from a thousand bytes: what the file's ``use`` elements walk and draw is counted, and past
+  ask for 65,536 copies from a thousand bytes: what the file's ``use`` elements repeat is counted (the pieces drawn
+  from an element's second ``use`` on; its first drawing is geometry the file holds), and past
   ``imported.EXPANDED_MOST`` the file is refused in one sentence with the count, nothing of it kept (a thousand
-  copies of one path are an ordinary drawing and are read). An internal entity can hold a hundred lines and be named
+  copies of one path are an ordinary drawing and are read); so is a file whose repeated uses reach past
+  ``imported.FOLLOWED_MOST`` elements, whatever they draw. An internal entity can hold a hundred lines and be named
   a hundred times, and expat's own guard starts only past 8 MiB of growth (a 406-byte file gave 200,000 lines): what
   the parser builds is counted as it is built (``_Counted``) and refused once it passes ``GROWN_TIMES`` the file's own
   size and ``GROWN_SPARE`` more, which no file without such entities can reach; Illustrator's entities, which hold a
@@ -51,7 +53,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from jjcad.core.errors import coded
-from jjcad.core.sketch.imported import EXPANDED_MOST, ImportedDrawing, ImportFileError, too_many_drawn
+from jjcad.core.sketch.imported import EXPANDED_MOST, FOLLOWED_MOST, ImportedDrawing, ImportFileError, too_many_drawn, too_many_followed
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line
 
 log = logging.getLogger(__name__)
@@ -109,16 +111,17 @@ GROWN_SPARE = 4096  # this many bytes more (a small file's few short entities)
 
 class _Counted(ET.TreeBuilder):
     """The tree builder, counting what it builds: 4 bytes an element (the shortest one written, ``<a/>``), its
-    attributes' values and its text. With no entity of the file's own nothing here can pass the file's size (a tag's
-    and an attribute's names are not counted, a character reference is shorter built than written), so only an
-    expansion reaches ``allowed``; ``refusal`` is raised then, the file's own sentence."""
+    attributes' names and values and its text. With no entity or attribute default of the file's own, what is built
+    stays within a few times the file's size (a namespaced attribute's name is built longer than written,
+    ``xlink:href`` 34 characters for 10; a tag's name is not counted), so only an expansion reaches ``allowed``, ten
+    times the size and more; ``refusal`` is raised then, the file's own sentence."""
 
     def __init__(self, allowed: int, refusal: ImportFileError) -> None:
         super().__init__()
         self.grown, self.allowed, self.refusal = 0, allowed, refusal
 
     def start(self, tag, attrs):
-        self.grown += 4 + sum(map(len, attrs.values()))
+        self.grown += 4 + sum(map(len, attrs.values())) + sum(map(len, attrs))  # the names too: a DTD's defaulted attributes cost nothing written
         if self.grown > self.allowed:
             raise self.refusal
         return super().start(tag, attrs)
@@ -458,18 +461,21 @@ class _Reader:
         self.using: list = []  # the elements a use is drawing now, outermost first
         self.sizes = [viewport_size]  # the nearest viewport's width and height in its user units, innermost last
         self.broken = 0
-        self.expanded = 0  # what the file's ``use`` elements have walked and drawn (item E15)
+        # What the file's ``use`` elements repeat (item E15). A piece's first drawing through a ``use`` is geometry
+        # the file holds, bounded by its size (a clone of one large group); from an element's second ``use`` on, the
+        # pieces drawn (``expanded``) and the elements reached, drawn or not (``followed``), are counted.
+        self.used: set[int] = set()  # the elements a ``use`` has drawn once
+        self.repeating = 0  # how many of the uses being drawn now are of an element drawn before
+        self.expanded = 0
+        self.followed = 0
 
     def add(self, entity, layer: str) -> None:
-        """One piece into the drawing; one drawn through a ``use`` is counted against ``EXPANDED_MOST``."""
-        if self.using:
-            self.count()
+        """One piece into the drawing; one drawn by a repeated ``use`` is counted against ``EXPANDED_MOST``."""
+        if self.repeating:
+            self.expanded += 1
+            if self.expanded > EXPANDED_MOST:
+                raise too_many_drawn(self.drawing.name, "use elements")
         self.drawing.add(entity, layer)
-
-    def count(self) -> None:
-        self.expanded += 1
-        if self.expanded > EXPANDED_MOST:
-            raise too_many_drawn(self.drawing.name, "use elements")
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
@@ -477,8 +483,10 @@ class _Reader:
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
         ns, name = _local(el.tag)
-        if self.using:  # an element reached through a ``use``, drawn or not: a walk of nothing costs its time too
-            self.count()
+        if self.repeating:  # an element reached through a repeated ``use``, drawn or not: a walk of nothing costs its time too
+            self.followed += 1
+            if self.followed > FOLLOWED_MOST:
+                raise too_many_followed(self.drawing.name)
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
             return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
@@ -546,13 +554,17 @@ class _Reader:
         if target in self.using or self.holds(target, el) or depth >= MAX_USE_DEPTH:  # the W3C's circular reference: an error
             raise ValueError("use refers to itself through its own content")
         m = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
+        again = id(target) in self.used
+        self.used.add(id(target))
         self.using.append(target)
+        self.repeating += again
         try:
             if _local(target.tag)[1] == "symbol":
                 self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height"))
             else:
                 self.walk(target, m, layer, depth + 1)
         finally:
+            self.repeating -= again
             self.using.pop()
 
     def holds(self, outer, el) -> bool:

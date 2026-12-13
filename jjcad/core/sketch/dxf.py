@@ -35,9 +35,10 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 - A crafted file (Phase 2.5 item E15). A block reference draws its block again wherever it stands, a block can hold
   references, and MINSERT repeats one in rows and columns, so a file of 28,000 bytes can ask for 65,536 lines (read
   in 3.2 s) and one MINSERT for a million (20 s). What the model space's references would draw is counted from the
-  blocks before any is exploded (``drawn_by``), and a file that asks for more than ``imported.EXPANDED_MOST`` is
-  refused whole in one sentence with its count; so is one whose block holds itself. What the model space holds
-  outright is not counted.
+  blocks before any is exploded (``drawn_by``: each entity by its size, a spline's points and a hatch's boundary
+  with a polyline's vertices), and a file whose references repeat more than ``imported.EXPANDED_MOST`` pieces past
+  one copy of each block is refused whole in one sentence with its count; so is one whose block holds itself. What
+  the model space holds outright is not counted, nor a block's first copy.
 
 Parsing is pure Python in this process: architecture rule 10's worker is for OCCT's reader and checker, which a DXF
 never reaches (the SPEC's X3).
@@ -139,44 +140,66 @@ def _repeats(entity) -> int:
         return 1
 
 
-def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple[str, ...] = ()) -> float:
+def _size(part) -> int:
+    """What one entity of a block costs each time the block is drawn, in pieces: a polyline its vertices (each a
+    side), a spline its control and fit points (each copy is interpolated or clamped again), a hatch the vertices
+    and edges of its boundary (ezdxf copies them for each copy), any other entity one. One for an entity too
+    damaged to count: the read skips it."""
+    kind = part.dxftype()
+    try:
+        if kind == "LWPOLYLINE":
+            return max(1, len(part))
+        if kind == "POLYLINE":
+            return max(1, len(part.vertices))
+        if kind == "SPLINE":
+            return max(1, len(part.control_points) + len(part.fit_points))
+        if kind in HATCH_TYPES:
+            return max(1, sum(max(1, len(getattr(path, "vertices", ()) or getattr(path, "edges", ()))) for path in part.paths))
+    except Exception:  # noqa: BLE001 - damaged past counting
+        return 1
+    return 1
+
+
+def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple[str, ...] = (), held: dict[str, float] | None = None) -> float:
     """How many pieces the block reference ``entity`` would draw once exploded, its nested references and a
-    MINSERT's rows and columns counted through, without exploding any (item E15): a polyline counts its vertices
-    (each a side), any other entity one. Infinity for a block that holds itself. ``counted`` keeps each block's
-    count, so a block named a thousand times is counted once."""
+    MINSERT's rows and columns counted through, without exploding any (item E15): each entity by its size
+    (``_size``). Infinity for a block that holds itself. ``counted`` keeps each block's count, so a block named a
+    thousand times is counted once; ``held`` gathers what each block reached holds itself, its references apart."""
     counted = {} if counted is None else counted
     name = str(entity.dxf.get("name", ""))
     if name in inside:
         return math.inf
     if name not in counted:
         block = doc.blocks.get(name)
-        total = 0.0
+        total, own = 0.0, 0.0
         for part in block if block is not None else ():
-            kind = part.dxftype()
-            if kind == "INSERT":
-                total += drawn_by(doc, part, counted, (*inside, name))
-            elif kind in ("LWPOLYLINE", "POLYLINE"):
-                try:
-                    total += max(1, len(part) if kind == "LWPOLYLINE" else len(part.vertices))
-                except Exception:  # noqa: BLE001 - a damaged polyline is one piece here; the read skips it as damaged
-                    total += 1
+            if part.dxftype() == "INSERT":
+                total += drawn_by(doc, part, counted, (*inside, name), held)
             else:
-                total += 1
-        counted[name] = total
+                own += _size(part)
+        counted[name] = total + own
+        if held is not None:
+            held[name] = own
     return _repeats(entity) * counted[name]
 
 
 def refuse_past_the_most(doc, name: str) -> None:
-    """Refuse a file whose model space's block references would draw more than ``EXPANDED_MOST`` pieces, or name a
-    block that holds itself, before anything of it is read."""
+    """Refuse a file whose model space's block references would repeat more than ``EXPANDED_MOST`` pieces, or name
+    a block that holds itself, before anything of it is read. What is counted is what the references draw past one
+    copy of each block they reach: a block drawn once, however large, is geometry the file holds outright, bounded
+    by its size, and is read (a traced outline kept in one block); the copies after it are what multiply."""
     counted: dict[str, float] = {}
+    held: dict[str, float] = {}
     total = 0.0
-    for entity in doc.modelspace():
-        if entity.dxftype() == "INSERT":
-            total += drawn_by(doc, entity, counted)
+    try:
+        for entity in doc.modelspace():
+            if entity.dxftype() == "INSERT":
+                total += drawn_by(doc, entity, counted, (), held)
+    except RecursionError:  # blocks nested a thousand deep: left to the read, which skips such a reference as damaged
+        return
     if math.isinf(total):
         raise coded(ImportFileError(f"{name} was not read: a block in it holds itself, so its drawing has no end."), "import.file.too_much", detail="a block reference cycle")
-    if total > EXPANDED_MOST:
+    if total - sum(held.values()) > EXPANDED_MOST:
         raise too_many_drawn(name, "block references", int(total))
 
 

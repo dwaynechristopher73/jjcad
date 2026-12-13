@@ -36,6 +36,7 @@ in ``MIGRATIONS`` (rule 6).
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 import os
@@ -52,12 +53,17 @@ from OCP.BRepTools import BRepTools
 from OCP.TopoDS import TopoDS_Shape
 
 from jjcad import __version__
-from jjcad.core.document import Body, Document, RegenError
+from jjcad.core.document import Body, Document
 from jjcad.core.errors import coded
 from jjcad.core.naming import name_imported_body
 from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
+
+# what damaged bytes raise where a design file is unpacked and parsed (``load``)
+DAMAGE = (zipfile.BadZipFile, zlib.error, EOFError, json.JSONDecodeError, UnicodeDecodeError, RecursionError, NotImplementedError)
+# what a value of the wrong kind or a missing key raises where the parsed history is migrated and made into a design
+SHAPE = (KeyError, TypeError, AttributeError, ValueError, OverflowError, IndexError)
 
 SCHEMA_VERSION = 13
 FILE_EXTENSION = ".jjcad"
@@ -445,19 +451,41 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
     """The design in the ``.jjcad`` file at ``path``, migrated, checked and (``regenerate``) rebuilt. It gives a
     design or refuses in words: ``FileFormatError`` for a file that is no design, is damaged or holds a design wrong
     inside, ``RegenError`` for a feature that cannot be rebuilt, and the system's own error for a file that is not
-    there or may not be read (the caller words those). Whatever else a damaged file makes of the reading (an
-    archive member that does not unpack, text that is not JSON, a value of the wrong kind) is the file's fault and
-    is told as damage, coded ``file.damaged``, with what was raised in the detail and the log (Phase 2.5 item E15:
-    the fuzz of this reader, ``tests/unit/test_jjcad_fuzz.py``, met eight such kinds in its first 154 files)."""
+    there or cannot be read off its disk (the caller words those). The kinds of error that damaged bytes raise where
+    they are unpacked and parsed (``DAMAGE``: an archive or a member that does not unpack, text that is not JSON or
+    not UTF-8) are the file's fault and are told as damage, coded ``file.damaged``, with what was raised in the
+    detail and the log (Phase 2.5 item E15: the fuzz of this reader, in ``tests/unit/test_fuzzing.py``, crashed it
+    81 times in 7 such kinds in its first 154 files). A history that parses and does not read as a design where it
+    is migrated and made into one (``SHAPE``: the deep profile met 14 kinds) is refused in a sentence that does not
+    blame the file alone (``_unreadable``). An error of the rebuild after that, or any other, is JJ CAD's own fault
+    and stays one."""
     path = Path(path)
     try:
         return _load(path, regenerate)
-    except (FileFormatError, RegenError, FileNotFoundError, PermissionError, IsADirectoryError):
-        raise
-    except Exception as exc:  # noqa: BLE001 - see the note above
-        log.warning("%s: the design file does not read: %s: %s", path.name, type(exc).__name__, exc, exc_info=True)
-        words = f"{path.name} was not opened: it is not a JJ CAD design file, or it is damaged."
-        raise coded(FileFormatError(words), "file.damaged", detail=f"{type(exc).__name__}: {exc}"[:500]) from None
+    except OSError as exc:
+        if exc.errno != errno.EINVAL or isinstance(exc, (FileNotFoundError, PermissionError)):
+            raise  # the disk's or the system's: not there, locked, a drive gone
+        raise _damaged(path, exc) from None  # "Invalid argument": a seek the archive's own damaged figures asked for
+    except DAMAGE as exc:
+        raise _damaged(path, exc) from None
+
+
+def _unreadable(path: Path, exc: Exception) -> FileFormatError:
+    """The refusal of a file that unpacks and parses but whose history does not read as a design where it is migrated
+    or made into one: a value of the wrong kind, a key not there. A design file has no check that tells a damaged
+    history from a fault of JJ CAD's own in reading a good one, so the sentence claims neither alone; the log has
+    the place (its traceback). The rebuild that follows is outside this: a fault there is JJ CAD's and stays one."""
+    if isinstance(exc, FileFormatError):
+        return exc
+    log.warning("%s: the design's history does not read: %s: %s", path.name, type(exc).__name__, exc, exc_info=exc)
+    words = f"{path.name} was not opened: what it holds does not read as a JJ CAD design, so it is damaged or JJ CAD has a fault in reading it, and the log says where."
+    return coded(FileFormatError(words), "file.damaged", detail=f"{type(exc).__name__}: {exc}"[:500])
+
+
+def _damaged(path: Path, exc: Exception) -> FileFormatError:
+    log.warning("%s: the design file does not read: %s: %s", path.name, type(exc).__name__, exc, exc_info=exc)
+    words = f"{path.name} was not opened: it is not a JJ CAD design file, or it is damaged."
+    return coded(FileFormatError(words), "file.damaged", detail=f"{type(exc).__name__}: {exc}"[:500])
 
 
 def _load(path: Path, regenerate: bool) -> Document:
@@ -471,7 +499,10 @@ def _load(path: Path, regenerate: bool) -> Document:
             history = json.loads(zf.read("history.json"))
         except KeyError as exc:
             raise FileFormatError(f"{path} is missing {exc}") from None
-        manifest, history = migrate(manifest, history)
+        try:
+            manifest, history = migrate(manifest, history)
+        except SHAPE as exc:
+            raise _unreadable(path, exc) from None
 
         def base_body(source: str, body_id: str, label: str, healed: bool) -> Body:
             """A base body from its member (item E19), its faces named from its label as the import named them."""
@@ -491,8 +522,10 @@ def _load(path: Path, regenerate: bool) -> Document:
             document = Document.deserialize(history, manifest.get("settings", {}), base_body)
         except ValueError as exc:
             if getattr(exc, "code", "") != "file.check" or isinstance(exc, FileFormatError):
-                raise
+                raise _unreadable(path, exc) from None
             raise coded(FileFormatError(f"{path.name} was not opened: its record of the opened model's bodies does not read. The file is damaged."), "file.check") from None
+        except SHAPE as exc:
+            raise _unreadable(path, exc) from None
         _refuse_wrong(path, document.check(built=False))  # what the file holds, before anything is built from it (item E25)
         document.path = str(path)
         resolved = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
