@@ -459,15 +459,7 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
     is migrated and made into one (``SHAPE``: the deep profile met 14 kinds) is refused in a sentence that does not
     blame the file alone (``_unreadable``). An error of the rebuild after that, or any other, is JJ CAD's own fault
     and stays one."""
-    path = Path(path)
-    try:
-        return _load(path, regenerate)
-    except OSError as exc:
-        if exc.errno != errno.EINVAL or isinstance(exc, (FileNotFoundError, PermissionError)):
-            raise  # the disk's or the system's: not there, locked, a drive gone
-        raise _damaged(path, exc) from None  # "Invalid argument": a seek the archive's own damaged figures asked for
-    except DAMAGE as exc:
-        raise _damaged(path, exc) from None
+    return _load(Path(path), regenerate)
 
 
 def _unreadable(path: Path, exc: Exception) -> FileFormatError:
@@ -499,6 +491,12 @@ def _load(path: Path, regenerate: bool) -> Document:
             history = json.loads(zf.read("history.json"))
         except KeyError as exc:
             raise FileFormatError(f"{path} is missing {exc}") from None
+        except DAMAGE as exc:  # the bytes, where they are unpacked and parsed: nowhere later (the rebuild's errors are JJ CAD's)
+            raise _damaged(path, exc) from None
+        except OSError as exc:
+            if exc.errno != errno.EINVAL:
+                raise  # the disk's or the system's
+            raise _damaged(path, exc) from None  # "Invalid argument": a seek the archive's own damaged figures asked for
         try:
             manifest, history = migrate(manifest, history)
         except SHAPE as exc:

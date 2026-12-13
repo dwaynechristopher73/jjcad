@@ -98,7 +98,8 @@ def test_a_use_fan_out_of_what_draws_nothing_is_refused_too(tmp_path):
     with pytest.raises(ImportFileError) as caught:
         read_svg(path)
     assert (
-        str(caught.value) == "nothing.svg was not read: its use elements lead to each other more than 100,000 times over, the most JJ CAD follows in one file."
+        str(caught.value)
+        == "nothing.svg was not read: its use elements repeat more than 100,000 elements and path segments, drawn or not, the most JJ CAD follows in one file."
     )
     assert caught.value.code == "import.file.too_much" and one_sentence(str(caught.value))
 
@@ -126,7 +127,7 @@ def test_a_dxf_whose_nested_blocks_pass_the_most_is_refused_with_its_count_withi
     print(f"\nDXF, 16 levels of two refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms); limit {WITHIN_S * 1000:.0f} ms")
     assert (
         words
-        == f"doubling.dxf was not read: its block references would draw 65,536 pieces, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+        == f"doubling.dxf was not read: its block references ask for 65,536 pieces, a curve counted by its points and a reference at least once, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
     )
     assert one_sentence(words)
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
@@ -141,7 +142,7 @@ def test_one_minsert_of_a_million_is_refused_within_a_second(tmp_path):
     path = tmp_path / "minsert.dxf"
     doc.saveas(path)
     words, fastest, _slowest = refusal(read_dxf, path)
-    assert "its block references would draw 1,000,000 pieces" in words and one_sentence(words)
+    assert "its block references ask for 1,000,000 pieces" in words and one_sentence(words)
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
 
@@ -350,7 +351,7 @@ def test_a_large_group_or_block_placed_once_is_read_and_placed_twice_is_not(tmp_
     assert len(read_dxf(path).entities) == many - 1  # the polyline's sides
     doc.modelspace().add_blockref("TRACED", (0, 50))
     doc.saveas(path)
-    with pytest.raises(ImportFileError, match="its block references would draw 50,000 pieces"):
+    with pytest.raises(ImportFileError, match="its block references ask for 50,000 pieces"):
         read_dxf(path)
 
 
@@ -370,7 +371,7 @@ def test_a_spline_s_copies_are_counted_by_its_points_and_refused_within_a_second
     words, fastest, _slowest = refusal(read_dxf, path)
     assert (
         words
-        == f"splines.dxf was not read: its block references would draw 32,768,000 pieces, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+        == f"splines.dxf was not read: its block references ask for 32,768,000 pieces, a curve counted by its points and a reference at least once, more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
     )
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
@@ -448,12 +449,12 @@ def test_a_block_s_count_is_its_pieces_each_polyline_its_vertices_and_is_made_on
     assert drawn_by(doc, _Part("INSERT", "B", rows=3, columns=4)) == 12 * 54
     held: dict = {}
     assert drawn_by(doc, _Part("INSERT", "OUTER"), None, (), held) == 109 and held == {"B": 54, "OUTER": 1}
-    assert _repeats(_Part("INSERT", "B", rows="x")) == 1 and drawn_by(doc, _Part("INSERT", "missing")) == 0
+    assert _repeats(_Part("INSERT", "B", rows="x")) == 1 and drawn_by(doc, _Part("INSERT", "missing")) == 1
     doc.blocks.asked.clear()
     refuse_past_the_most(doc, "many.dxf")  # 300 references of 54 pieces: 16,200
     assert doc.blocks.asked == ["B"], "the block named 300 times is counted once"
     doc.space.append(_Part("INSERT", "B", rows=72))  # 3,888 more: 20,088, the block's first 54 its own: 20,034 repeated
-    with pytest.raises(ImportFileError, match="its block references would draw 20,088 pieces"):
+    with pytest.raises(ImportFileError, match="its block references ask for 20,088 pieces"):
         refuse_past_the_most(doc, "many.dxf")
     doc.space[-1] = _Part("INSERT", "B", rows=71)  # 20,034 drawn, 19,980 of them repeated: read
     refuse_past_the_most(doc, "many.dxf")
@@ -513,7 +514,6 @@ def test_a_damaged_design_is_refused_in_one_sentence_with_its_code_and_what_was_
 
 def test_a_fault_of_jj_cad_s_own_on_a_good_design_is_not_told_as_the_file_s_damage(monkeypatch):
     """Mr. Hamilton's finding: only what damaged bytes raise where they are unpacked and parsed is damage."""
-    import errno
 
     from jjcad.core import fileformat
 
@@ -540,16 +540,6 @@ def test_a_fault_of_jj_cad_s_own_on_a_good_design_is_not_told_as_the_file_s_dama
         fileformat.load(good)
     monkeypatch.undo()
 
-    def gone(path, regenerate):
-        raise OSError(errno.EIO, "the drive went away")
-
-    monkeypatch.setattr(fileformat, "_load", gone)
-    with pytest.raises(OSError, match="the drive went away") as caught:
-        fileformat.load(good)
-    assert not isinstance(caught.value, fileformat.FileFormatError)
-    monkeypatch.setattr(fileformat, "_load", lambda path, regenerate: (_ for _ in ()).throw(OSError(errno.EINVAL, "Invalid argument")))
-    with pytest.raises(fileformat.FileFormatError, match="it is not a JJ CAD design file, or it is damaged"):
-        fileformat.load(good)
     monkeypatch.undo()
     assert len(fileformat.load(good).features) == 2
 
@@ -581,7 +571,7 @@ def test_exactly_the_most_followed_is_read_and_one_element_more_is_refused(tmp_p
 
     most = imported.FOLLOWED_MOST
     assert most == 100_000 and read_svg(twice(most - 1)).skipped["text"] == 2 * (most - 1)
-    with pytest.raises(ImportFileError, match="lead to each other more than 100,000 times over"):
+    with pytest.raises(ImportFileError, match="repeat more than 100,000 elements and path segments"):
         read_svg(twice(most))
 
 
@@ -601,3 +591,80 @@ def test_what_follows_a_use_inside_a_repeated_one_is_still_counted_and_what_foll
         encoding="utf-8",
     )
     assert len(read_svg(after).entities) == many + 2
+
+
+# -- the sequential trial's reviewer round (two blockers, three majors) --------------------------------------------------
+
+
+@pytest.mark.timing
+def test_references_to_an_empty_block_are_counted_one_each_and_refused_within_a_second(tmp_path):
+    """The reviewer's blocker: a reference to a block that holds nothing drew nothing by the count, and the read
+    still made every copy (a million-cell MINSERT took 20 s before the item)."""
+    from jjcad.core.sketch.dxf import drawn_by
+
+    # first by the count alone: without it the files below would be read, a hundred million copies
+    assert drawn_by(_Doc({"E": []}, []), _Part("INSERT", "E", rows=3)) == 3 and drawn_by(_Doc({}, []), _Part("INSERT", "missing")) == 1
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("EMPTY")
+    ref = doc.modelspace().add_blockref("EMPTY", (0, 0))
+    ref.dxf.row_count, ref.dxf.column_count, ref.dxf.row_spacing, ref.dxf.column_spacing = 10_000, 10_000, 1, 1
+    cells = tmp_path / "cells.dxf"
+    doc.saveas(cells)
+    words, fastest, _slowest = refusal(read_dxf, cells)
+    assert "its block references ask for 100,000,000 pieces" in words and one_sentence(words) and fastest < WITHIN_S
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B0")
+    for n in range(1, 31):
+        block = doc.blocks.new(f"B{n}")
+        block.add_blockref(f"B{n - 1}", (0, 0))
+        block.add_blockref(f"B{n - 1}", (1, 0))
+    doc.modelspace().add_blockref("B30", (0, 0))
+    deep = tmp_path / "empty30.dxf"
+    doc.saveas(deep)
+    words, fastest, _slowest = refusal(read_dxf, deep)
+    assert f"its block references ask for {2**30:,} pieces" in words and fastest < WITHIN_S
+
+
+@pytest.mark.timing
+def test_path_segments_too_small_to_draw_are_counted_under_a_repeated_use_and_refused_within_a_second(tmp_path):
+    """The reviewer's blocker: a path of 10,000 segments of no length under fourteen levels of two draws nothing and
+    is one element a copy, so neither count saw its 160 million segments parsed and skipped."""
+    path = tmp_path / "nothing_long.svg"
+    path.write_text(doubling_svg(14, f'<path id="g0" d="M0 0{" h0" * 10_000}"/>'), encoding="utf-8")
+    words, fastest, slowest = refusal(read_svg, path)
+    print(f"\nSVG, 14 levels of two of a path of 10,000 empty segments refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert (
+        words
+        == "nothing_long.svg was not read: its use elements repeat more than 100,000 elements and path segments, drawn or not, the most JJ CAD follows in one file."
+    )
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+
+
+@pytest.mark.timing
+def test_blocks_nested_past_the_depth_the_count_follows_are_refused_in_one_sentence_within_a_second(tmp_path):
+    """The reviewer's major: a deep nest was left to the read on a claim nothing tested."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B0").add_line((0, 0), (1, 1))
+    for n in range(1, 301):
+        block = doc.blocks.new(f"B{n}")
+        block.add_blockref(f"B{n - 1}", (0, 0))
+        block.add_blockref(f"B{n - 1}", (1, 0))
+    doc.modelspace().add_blockref("B300", (0, 0))
+    path = tmp_path / "deep.dxf"
+    doc.saveas(path)
+    words, fastest, _slowest = refusal(read_dxf, path)
+    assert words == "deep.dxf was not read: its blocks are nested more than 200 deep, the most JJ CAD follows." and fastest < WITHIN_S
+    assert imported.NESTED_MOST == 200
+
+
+def test_an_error_of_the_rebuild_s_own_is_never_told_as_the_file_s_damage(monkeypatch):
+    """The reviewer's note: the damage kinds were caught round the rebuild too."""
+    from jjcad.core import fileformat
+    from jjcad.core.document import Document
+
+    def rebuild(self, *args, **kwargs):
+        raise RecursionError("the rebuild's own")
+
+    monkeypatch.setattr(Document, "regenerate", rebuild)
+    with pytest.raises(RecursionError, match="the rebuild's own"):
+        fileformat.load(DATA / "box_v1.jjcad")

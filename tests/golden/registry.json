@@ -12598,7 +12598,7 @@
   },
   {
    "code": "file.damaged",
-   "meaning": "A file opened as a design is not a JJ CAD design, or its bytes are damaged; nothing of it was opened."
+   "meaning": "A file opened as a design does not read as one: its bytes are damaged, or what it holds does not read as a design (the sentence says which); nothing of it was opened."
   },
   {
    "code": "file.format",

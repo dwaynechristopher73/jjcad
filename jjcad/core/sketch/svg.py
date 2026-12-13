@@ -480,13 +480,17 @@ class _Reader:
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
 
+    def reach(self, count: int = 1) -> None:
+        """``count`` more elements or path segments reached through a repeated ``use``, drawn or not."""
+        self.followed += count
+        if self.followed > FOLLOWED_MOST:
+            raise too_many_followed(self.drawing.name)
+
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
         ns, name = _local(el.tag)
         if self.repeating:  # an element reached through a repeated ``use``, drawn or not: a walk of nothing costs its time too
-            self.followed += 1
-            if self.followed > FOLLOWED_MOST:
-                raise too_many_followed(self.drawing.name)
+            self.reach()
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
             return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
@@ -614,6 +618,8 @@ class _Reader:
     def path(self, el, m, layer: str) -> None:
         segments, broken = path_segments(el.get("d") or "")
         self.broken += broken
+        if self.repeating:  # each segment costs its time whether it is drawn, too small to draw or left out
+            self.reach(len(segments))
         for seg in segments:
             kind = seg[0]
             if kind == "line":

@@ -98,18 +98,24 @@ EXPANDED_MOST = 20_000
 def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportFileError:
     """The refusal of a file whose references (``through``: "use elements", "block references") would draw past
     ``EXPANDED_MOST``, in one sentence with the count: the file's own where the reader has counted it."""
-    asked = f"{count:,}" if count is not None else f"more than {EXPANDED_MOST:,}"
-    most = f", more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file" if count is not None else ", the most JJ CAD reads that way from one file"
-    return coded(ImportFileError(f"{name} was not read: its {through} would draw {asked} pieces{most}."), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
+    if count is None:  # the SVG reader's: pieces counted as they were drawn
+        words = f"{name} was not read: its {through} would draw more than {EXPANDED_MOST:,} pieces, the most JJ CAD reads that way from one file."
+    else:  # the DXF reader's: counted from the blocks before any is drawn, each entity by its size, a reference at least one
+        words = (
+            f"{name} was not read: its {through} ask for {count:,} pieces, a curve counted by its points and a reference at least once, "
+            f"more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+        )
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
 
 
-FOLLOWED_MOST = 5 * EXPANDED_MOST  # the elements a file's repeated references may reach, drawn or not: a walk costs its time too
+FOLLOWED_MOST = 5 * EXPANDED_MOST  # the elements and path segments a file's repeated references may reach, drawn or not: each costs its time
+NESTED_MOST = 200  # the depth of blocks within blocks a DXF's count follows; deeper is refused
 
 
 def too_many_followed(name: str) -> ImportFileError:
     """The refusal of an SVG whose ``use`` elements reach past ``FOLLOWED_MOST`` elements a second time or more,
     whatever they draw (thirty levels of two of a text draw nothing and would never end)."""
-    words = f"{name} was not read: its use elements lead to each other more than {FOLLOWED_MOST:,} times over, the most JJ CAD follows in one file."
+    words = f"{name} was not read: its use elements repeat more than {FOLLOWED_MOST:,} elements and path segments, drawn or not, the most JJ CAD follows in one file."
     return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {FOLLOWED_MOST} elements reached")
 
 

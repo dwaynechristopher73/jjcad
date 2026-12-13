@@ -48,7 +48,7 @@ CATALOGUE: dict[str, str] = {
     "feature.parameter.unknown": "A feature names a parameter the design does not hold.",
     "feature.refused": "A feature could not be built from its values.",
     "file.format": "A design file could not be read or written.",
-    "file.damaged": "A file opened as a design is not a JJ CAD design, or its bytes are damaged; nothing of it was opened.",
+    "file.damaged": "A file opened as a design does not read as one: its bytes are damaged, or what it holds does not read as a design (the sentence says which); nothing of it was opened.",
     "file.check": "A design file reads but holds a design that is wrong inside (a reference that names nothing, an id past its counter, a number that is not finite, a place past a sketch's reach...): it was not opened and the file is as it was; its sentences say what is wrong.",
     "design.check": "The design was found wrong inside after a change (the checks the JJCAD_CHECKS switch runs after each commit, undo and redo): a fault of JJ CAD's own; its sentences say what is wrong.",
     "file.no_path": "The design has no file yet, so Save needs Save As and a path.",

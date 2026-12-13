@@ -54,7 +54,7 @@ from pathlib import Path
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
+from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 
 log = logging.getLogger(__name__)
@@ -160,15 +160,23 @@ def _size(part) -> int:
     return 1
 
 
+def doc_name(doc) -> str:
+    return str(getattr(doc, "jjcad_name", "The file"))
+
+
 def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple[str, ...] = (), held: dict[str, float] | None = None) -> float:
     """How many pieces the block reference ``entity`` would draw once exploded, its nested references and a
     MINSERT's rows and columns counted through, without exploding any (item E15): each entity by its size
     (``_size``). Infinity for a block that holds itself. ``counted`` keeps each block's count, so a block named a
-    thousand times is counted once; ``held`` gathers what each block reached holds itself, its references apart."""
+    thousand times is counted once; ``held`` gathers what each block reached holds itself, its references apart. A
+    reference counts one piece at the least (an empty block's, or a block the file does not define: the read still
+    makes each copy), and blocks nested past ``NESTED_MOST`` are refused."""
     counted = {} if counted is None else counted
     name = str(entity.dxf.get("name", ""))
     if name in inside:
         return math.inf
+    if len(inside) >= NESTED_MOST:
+        raise coded(ImportFileError(f"{doc_name(doc)} was not read: its blocks are nested more than {NESTED_MOST} deep, the most JJ CAD follows."), "import.file.too_much", detail="block nesting")
     if name not in counted:
         block = doc.blocks.get(name)
         total, own = 0.0, 0.0
@@ -180,7 +188,7 @@ def drawn_by(doc, entity, counted: dict[str, float] | None = None, inside: tuple
         counted[name] = total + own
         if held is not None:
             held[name] = own
-    return _repeats(entity) * counted[name]
+    return _repeats(entity) * max(1.0, counted[name])  # a reference to an empty block, or to none, is still made: one piece
 
 
 def refuse_past_the_most(doc, name: str) -> None:
@@ -191,12 +199,10 @@ def refuse_past_the_most(doc, name: str) -> None:
     counted: dict[str, float] = {}
     held: dict[str, float] = {}
     total = 0.0
-    try:
-        for entity in doc.modelspace():
-            if entity.dxftype() == "INSERT":
-                total += drawn_by(doc, entity, counted, (), held)
-    except RecursionError:  # blocks nested a thousand deep: left to the read, which skips such a reference as damaged
-        return
+    doc.jjcad_name = name  # for the count's own refusal (``doc_name``)
+    for entity in doc.modelspace():
+        if entity.dxftype() == "INSERT":
+            total += drawn_by(doc, entity, counted, (), held)
     if math.isinf(total):
         raise coded(ImportFileError(f"{name} was not read: a block in it holds itself, so its drawing has no end."), "import.file.too_much", detail="a block reference cycle")
     if total - sum(held.values()) > EXPANDED_MOST:

@@ -40,7 +40,7 @@ memory the process may commit (``memory``, by default ``memory_most()``: half th
 refuses the worker's next allocation, so its work fails (Python's ``MemoryError``, the kernel's own, or a crash) where
 it would have filled the PC. A worker that answers its own ``MemoryError``, or that crashed or failed in no words of
 its work's own with its peak at the cap, gives the error ``job.memory``. The worker is started as this process's own
-child (``direct``), so it is capped from its first instruction on.
+child (``direct``), so the cap is on it before its work is sent to it.
 
 ``after`` is the part of a job's work done in this process once the worker has answered ``done`` (a STEP read's
 bodies loaded and named): it runs on the job's own thread as ``after(job, report)`` and what it returns is the job's
