@@ -1188,6 +1188,23 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** M-R25.
 
+### M-R35. The checker files E15 left (route B)
+
+**ITEM M-R35:** Check S1 runs at the full and screen gates too; the `.jjcad` and STEP readers' fuzz tests sit in files of their own that the deep fuzz step reaches; `verify_report.py` reads a report line holding a run after a sharded run's counts.
+
+**Behaviour.** Decision 612 (a): check S1 (no `STUB` line left in `jjcad`, `tests` or `tools`) runs only in a code change's quick gate, so a pass or hand-off commit can reach origin without it; every gate level runs it. S340 (8): `tests/unit/test_jjcad_fuzz.py` and `tests/unit/test_step_fuzz.py` take the two readers' fuzz tests from `tests/unit/test_fuzzing.py`, each with its lines on `tools/gate_tree_readers.txt`, so `python tools/nightly.py --only fuzz` reaches them. PP69's report: `verify_report.py` fails on a line naming a second run after a run's shard counts; it reads each run on the line. A checker-file item: it is built at xhigh and passes by `item-check` held at its base (decision 601).
+
+**Source.** Decisions 612 (a), 613 (e), 614 (d); S340 (8); `docs/progress/reports/session-pp69-report.md`. Not a Fusion behaviour.
+
+**Tests.**
+- A full gate on a tree with a `STUB` line fails check S1; fails first today (the full gate does not run it).
+- The deep fuzz step lists the `.jjcad` and STEP readers' tests; fails first today.
+- A report line with a sharded run's counts and a second run is read whole; fails first today.
+
+**Hands-on.** None.
+
+**Depends on.** E15.
+
 ### M-R26. Red runs fail fast (route B)
 
 **ITEM M-R26:** A gate runs the changed and recently red tests first and stops on a red first phase, logging that the rest was not run; a green first phase runs everything else selected.
@@ -1223,7 +1240,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** M-R33.
 
-### E15. Import hardening (route F)
+### E15. Import hardening (route B)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
 
@@ -1232,6 +1249,8 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 **The file-bytes kit, two more readers (decision 586 (a)).** E20's kit (`tests/fuzzing.py`) is extended to the `.jjcad` reader and to STEP through its worker, with E20's short and deep profiles and its kept-file folders (`tests/data/fuzz/jjcad/`, `tests/data/fuzz/step/`). It gains the three mutations it lacks: appended garbage; every truncation length of a file up to 1,024 bytes; a per-file time budget below the hang limit, a file over it kept as slow. Each is seen failing first. The method's source is SolidCraft's `crates/testkit`; no code is copied, so no NOTICE.
 
 **STEP limits (decision 586 (a), the study's second row).** A STEP file past the import's cap is refused whole in one sentence, never read part-way. The import worker runs under a memory cap (`jjcad/core/jobs.py` declares `ProcessMemoryLimit` and never sets it), so a file that would exhaust memory ends in a refusal and a freed worker, never a stalled PC.
+
+**Crash dumps (decision 614 (b)).** A crash the import contains (its worker dying in OCCT on a damaged file) leaves no dump in the run's crash-dump folder, so a dump there again means a crash nobody expected; the report names how many kept files crash OCCT. No checker file and no workflow change.
 
 **Source.** S134, S135, S138 and S141 of chunk 6. Not a Fusion behaviour.
 
@@ -1243,6 +1262,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - The `.jjcad` and STEP readers each have a fuzz test whose faulting files are kept and replayed, as DXF's and SVG's are; each fails first with its reader left out of `EXTENSION`.
 - Appended garbage, the truncation sweep and the per-file budget each find a planted fault: seen failing first with that mutation stubbed out.
 - A STEP worker that passes its memory cap ends in a refusal sentence and the worker gone. Fails first today (no cap is set).
+- The replay of the kept files leaves the crash-dump folder empty. Fails first today (two `python.exe` dumps a run since run 1325).
 
 **Hands-on.** `p25c1` step 8.
 
