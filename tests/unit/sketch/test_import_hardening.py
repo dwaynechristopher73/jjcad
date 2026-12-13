@@ -867,3 +867,69 @@ def test_an_archive_whose_directory_is_damaged_is_refused_as_the_file_s_damage(t
             fileformat.load(path)
         assert str(caught.value) == f"{name} was not opened: it is not a JJ CAD design file, or it is damaged."
         assert caught.value.code == "file.damaged" and caught.value.detail.startswith(f"{kind}: ")
+
+
+# -- the mutation step on the check's fix (session PP70, `E15-e`): its survivors' tests -----------------------------------
+
+
+class _Writes:
+    """An entity that writes ``count`` DXF tags, or cannot be written at all (``count`` None)."""
+
+    def __init__(self, count: int | None):
+        self.count = count
+
+    def dxftype(self) -> str:
+        return "MESH"
+
+    def export_dxf(self, tagwriter) -> None:
+        if self.count is None:
+            raise ValueError("damaged")
+        for _ in range(self.count):
+            tagwriter.write_tag2(70, 0)
+
+
+def test_an_entity_counts_one_piece_for_every_sixteen_tags_it_writes_and_nothing_for_one_it_cannot_write():
+    from jjcad.core.sketch.dxf import TAGS_PER_PIECE, _size, _written
+
+    assert TAGS_PER_PIECE == 16
+    assert [_written(_Writes(n)) for n in (15, 16, 31, 32, 47, 48)] == [0, 1, 1, 2, 2, 3]
+    assert _written(_Writes(None)) == 0 and _size(_Writes(None)) == 1 and _size(_Writes(48)) == 3
+
+
+def test_a_chain_named_halfway_first_counts_its_depth_to_the_edge_where_its_top_is_named(tmp_path):
+    """The kept height at its edge: a chain of 200 blocks whose model space names B100 and then the top is read, the
+    top reaching B100, counted first, 99 deep with 100 below it; a chain of 201 named the same way is refused."""
+
+    def chain(blocks: int):
+        doc = ezdxf.new("R2010")
+        doc.blocks.new("B0").add_line((0, 0), (1, 1))
+        for n in range(1, blocks):
+            doc.blocks.new(f"B{n}").add_blockref(f"B{n - 1}", (0, 0))
+        doc.modelspace().add_blockref("B100", (0, 0))
+        doc.modelspace().add_blockref(f"B{blocks - 1}", (0, 0))
+        path = tmp_path / f"halfway{blocks}.dxf"
+        doc.saveas(path)
+        return path
+
+    assert len(read_dxf(str(chain(imported.NESTED_MOST))).entities) == 2
+    with pytest.raises(ImportFileError, match="nested more than 200 deep"):
+        read_dxf(str(chain(imported.NESTED_MOST + 1)))
+
+
+def test_the_attributes_a_block_holds_and_the_model_space_holds_are_each_held_once():
+    """A block holding two references of three attributes each holds six; two model-space references of five each are
+    the file's own ten, so the edge falls where the count says: 19,999 repeated read, 20,005 refused."""
+    from jjcad.core.sketch.dxf import drawn_by, refuse_past_the_most
+
+    def carrying(name: str, attributes: int, rows: int = 1):
+        ref = _Part("INSERT", name, rows=rows)
+        ref.attribs = [_Part("ATTRIB") for _ in range(attributes)]
+        return ref
+
+    doc = _Doc({"EMPTY": [], "OUTER": [carrying("EMPTY", 3), carrying("EMPTY", 3)]}, [])
+    held: dict = {}
+    assert drawn_by(doc, _Part("INSERT", "OUTER"), None, (), held) == 8 and held == {"EMPTY": 0, "OUTER": 6}
+    line = {"B": [_Part("LINE")]}
+    refuse_past_the_most(_Doc(line, [carrying("B", 5, rows=3334), carrying("B", 5)]), "at.dxf")  # 20,010 asked, 1 + 10 held
+    with pytest.raises(ImportFileError, match="ask for 20,016 pieces"):
+        refuse_past_the_most(_Doc(line, [carrying("B", 5, rows=3335), carrying("B", 5)]), "past.dxf")  # 20,005 repeated
