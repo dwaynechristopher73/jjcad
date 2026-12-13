@@ -32,14 +32,17 @@ leader's (the SPEC's X6):
   one that is not XML; a shape holding a number no drawing has (infinity, not-a-number, or further out than
   ``imported.LARGEST``) is skipped and counted as damaged; anything else a damaged file makes of the reader is the
   same one-sentence refusal. ``read_svg`` gives a drawing or raises ``ImportFileError``, nothing else.
-- A crafted file (Phase 2.5 item E15). ``use`` draws a piece again wherever it is named, so sixteen levels of two
-  ask for 65,536 copies from a thousand bytes: what the file's ``use`` elements repeat is counted (the pieces drawn
-  from an element's second ``use`` on; its first drawing is geometry the file holds), and past
-  ``imported.EXPANDED_MOST`` the file is refused in one sentence with the count, nothing of it kept (a thousand
-  copies of one path are an ordinary drawing and are read); so is a file whose repeated uses read past
-  ``imported.FOLLOWED_MOST`` characters of it again, whatever they draw (each element reached counted by its
-  attributes' values and its text, and one for itself: a path of moves, a polyline of points too close to draw and a
-  long transform cost their reading though they draw nothing). An internal entity can hold a hundred lines and be named
+- A crafted file (Phase 2.5 item E15; decision 615 (c) and (e)). ``use`` draws a piece again wherever it is named, so
+  sixteen levels of two ask for 65,536 copies from a thousand bytes. The walk counts its work as it does it and marks
+  every element it reaches, once, at any depth (``_Reader.reach``): an element's first reach is the file's own,
+  bounded by the file's size, and every reach after it is counted, whichever ``use`` came there and whatever the
+  element holds: the pieces it works on, drawn or too small to draw (``step``), against ``imported.most_drawn`` of
+  the file's size; itself, against ``imported.most_reached``; and the characters of it read again, its
+  attributes' values, against ``imported.most_followed``. Past any of the three the file is refused in one sentence, nothing
+  of it kept (a thousand copies of one path, and a page of text drawn glyph by glyph, are ordinary drawings and are
+  read). A path's data, a polyline's points and a transform are parsed once for an element (``once``), so a copy costs
+  the pieces it draws, not the reading of them again; a ``switch`` counts each child it tests; whether a ``use`` refers
+  to what holds it is two comparisons at any depth (``holds``). An internal entity can hold a hundred lines and be named
   a hundred times, and expat's own guard starts only past 8 MiB of growth (a 406-byte file gave 200,000 lines): what
   the parser builds is counted as it is built (``_Counted``) and refused once it passes ``GROWN_TIMES`` the file's own
   size and ``GROWN_SPARE`` more, which no file without such entities can reach; Illustrator's entities, which hold a
@@ -55,7 +58,16 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from jjcad.core.errors import coded
-from jjcad.core.sketch.imported import EXPANDED_MOST, FOLLOWED_MOST, ImportedDrawing, ImportFileError, too_many_drawn, too_many_followed
+from jjcad.core.sketch.imported import (
+    ImportedDrawing,
+    ImportFileError,
+    most_drawn,
+    most_followed,
+    most_reached,
+    too_many_drawn,
+    too_many_followed,
+    too_many_reached,
+)
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line
 
 log = logging.getLogger(__name__)
@@ -152,7 +164,15 @@ def apply(m, x: float, y: float) -> tuple[float, float]:
 
 
 _NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-_TRANSFORM = re.compile(r"(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)")
+# No "(" inside the brackets, and nothing given back once taken (``*+``): a list of a hundred thousand "matrix(" with
+# no ")" is found wrong in one pass, where each "(" once had the rest of the text read again for its ")" (item E15)
+_TRANSFORM = re.compile(r"(matrix|translate|scale|rotate|skewX|skewY)\s*+\(([^()]*+)\)")
+QUOTED_MOST = 60  # the characters of a file's own text a message quotes
+
+
+def _clipped(text: str) -> str:
+    """``text`` as a message quotes it: its first ``QUOTED_MOST`` characters, so no message grows with the file."""
+    return text if len(text) <= QUOTED_MOST else text[:QUOTED_MOST] + "..."
 
 
 def parse_transform(text: str | None):
@@ -162,7 +182,7 @@ def parse_transform(text: str | None):
         return m
     rest = _TRANSFORM.sub("", text).replace(",", " ").strip()
     if rest:
-        raise ValueError(f"the transform {text!r} is not one SVG knows")
+        raise ValueError(f"the transform {_clipped(text)!r} is not one SVG knows")
     for name, args in _TRANSFORM.findall(text):
         v = [float(x) for x in _NUMBER.findall(args)]
         if name == "matrix" and len(v) == 6:
@@ -181,7 +201,7 @@ def parse_transform(text: str | None):
         elif name == "skewY" and len(v) == 1:
             t = (1.0, math.tan(math.radians(v[0])), 0.0, 1.0, 0.0, 0.0)
         else:
-            raise ValueError(f"the transform {name}({args}) has the wrong number of values")
+            raise ValueError(f"the transform {name}({_clipped(args)}) has the wrong number of values")
         m = compose(m, t)
     return m
 
@@ -206,7 +226,9 @@ def conic_image(m, center, axes, t0: float, t1: float):
 
 
 # ---------------------------------------------------------------------------- lengths
-_LENGTH = re.compile(r"^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*([a-zA-Z%]*)\s*$")
+# Each part takes all it can and gives nothing back (``++``, ``*+``, ``?+``): a length of a hundred thousand digits
+# and a stray character is found wrong in one pass, where every split of the digits was once tried in turn (item E15)
+_LENGTH = re.compile(r"^\s*+([-+]?(?:\d++\.?+\d*+|\.\d++)(?:[eE][-+]?\d++)?+)\s*+([a-zA-Z%]*+)\s*+$")
 
 
 def length_mm(text: str | None) -> float | None:
@@ -454,72 +476,120 @@ def _collinear_between(a, p, b) -> bool:
 
 
 class _Reader:
-    def __init__(self, name: str, root, viewport_size: tuple[float, float]) -> None:
-        self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))
+    def __init__(self, name: str, root, viewport_size: tuple[float, float], size: int = 0) -> None:
+        self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))  # ``size``: the file's bytes
         self.ids: dict = {}
-        for el in root.iter():  # the first of two elements with one id wins, as browsers take it
-            self.ids.setdefault(el.get("id"), el)
-        self.parents = {child: parent for parent in root.iter() for child in parent}
+        # Each element's place in the file's order and its last descendant's, worked out once: whether one element
+        # holds another is two comparisons, whatever the depth (``holds``; a climb to the root at every ``use`` cost
+        # the depth each time, item E15's check).
+        self.place: dict = {}
+        self.last: dict = {}
+        self.names: dict = {}  # each element's (namespace, local name), read from its tag once: a reach never reads it again
+        tags: dict = {}  # one pair of strings for every element of one tag
+        order = list(root.iter())
+        for at, el in enumerate(order):
+            self.place[el] = at
+            self.ids.setdefault(el.get("id"), el)  # the first of two elements with one id wins, as browsers take it
+            named = tags.get(el.tag)
+            if named is None:
+                named = tags[el.tag] = _local(el.tag)
+            self.names[el] = named
+        for el in reversed(order):  # a child comes after its parent, so its last descendant is known first
+            self.last[el] = self.last[el[-1]] if len(el) else self.place[el]
         self.using: list = []  # the elements a use is drawing now, outermost first
         self.sizes = [viewport_size]  # the nearest viewport's width and height in its user units, innermost last
         self.broken = 0
-        # What the file's ``use`` elements repeat (item E15). A piece's first drawing through a ``use`` is geometry
-        # the file holds, bounded by its size (a clone of one large group); from an element's second ``use`` on, the
-        # pieces drawn (``expanded``) and the elements reached, drawn or not (``followed``), are counted.
-        self.used: set[int] = set()  # the elements a ``use`` has drawn once
-        self.repeating = 0  # how many of the uses being drawn now are of an element drawn before
-        self.expanded = 0
-        self.followed = 0  # the characters of markup read again
-        self.markups: dict[int, int] = {}  # each element's own markup, in characters, once counted
+        # The work counted as it is done (item E15; decision 615 (c)). Every element the walk reaches is marked,
+        # once, at any depth: its first reach is the file's own, bounded by the file's size, and each reach after it
+        # is counted, itself (``elements``), the characters of it read again (``followed``) and the pieces it works
+        # on (``expanded``), each against what a file of this size may ask for.
+        self.reached: set = set()  # every element the walk has reached
+        self.again = False  # whether the shape being drawn now was reached before
+        self.expanded = 0  # pieces worked on again, drawn or too small to draw
+        self.elements = 0  # elements reached again
+        self.followed = 0  # characters read again
+        self.most = most_drawn(size)
+        self.most_elements = most_reached(size)
+        self.most_followed = most_followed(size)
+        self.markups: dict = {}  # each element's own markup, in characters, once counted
+        self.parsed: dict = {}  # (element, attribute) -> what ``once`` made of it
 
     def add(self, entity, layer: str) -> None:
-        """One piece into the drawing; one drawn by a repeated ``use`` is counted against ``EXPANDED_MOST``."""
-        if self.repeating:
-            self.expanded += 1
-            if self.expanded > EXPANDED_MOST:
-                raise too_many_drawn(self.drawing.name, "use elements")
         self.drawing.add(entity, layer)
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
 
-    def reach(self, el) -> None:
-        """The element ``el`` reached through a repeated ``use``, drawn or not: its markup is read again."""
+    def reach(self, el) -> bool:
+        """Mark ``el`` reached; True, and counted, when it was reached before (by a ``use``, at any depth)."""
+        if el not in self.reached:
+            self.reached.add(el)
+            return False
+        self.count(el)
+        return True
+
+    def count(self, el) -> None:
+        """One element reached again, drawn or not: itself, and its markup read again."""
+        self.elements += 1
+        if self.elements > self.most_elements:
+            raise too_many_reached(self.drawing.name, self.most_elements)
         self.followed += self.markup(el)
-        if self.followed > FOLLOWED_MOST:
-            raise too_many_followed(self.drawing.name)
+        if self.followed > self.most_followed:
+            raise too_many_followed(self.drawing.name, self.most_followed)
 
     def markup(self, el) -> int:
-        """What reading ``el`` again costs, its children apart: one for the element and one for each character of its
-        attributes' values and of its text. One rule for every element, whatever it draws: what a copy reads again is
-        what it costs (a path of moves draws nothing and parses every number)."""
-        size = self.markups.get(id(el))
+        """The characters of ``el`` a reach reads again, its children apart: its attributes' values, but those
+        parsed once for the element (``ONCE``). One rule for every element, whatever it draws: all the walk reads of
+        an element at a reach is within this (its tag is read once, ``names``; its text never)."""
+        size = self.markups.get(el)
         if size is None:
-            size = 1 + sum(len(value) for value in el.attrib.values()) + len(el.text or "")
-            self.markups[id(el)] = size
+            size = self.markups[el] = sum(len(value) for key, value in el.attrib.items() if key not in ONCE)
         return size
+
+    def once(self, el, key: str, parse):
+        """``parse`` of the attribute ``key`` of ``el``, worked out the first time and kept, so an element reached
+        again costs what it draws and not the reading of its text again; a ``ValueError`` is kept and raised at
+        every reach, as it would be raised were the text read again."""
+        slot = (el, key)
+        made = self.parsed.get(slot, self)
+        if made is self:
+            try:
+                made = parse(el.get(key))
+            except ValueError as exc:
+                made = exc
+            self.parsed[slot] = made
+        if isinstance(made, ValueError):
+            raise made.with_traceback(None)  # the kept refusal itself, its trace begun anew so that it never grows
+        return made
+
+    def step(self) -> None:
+        """One piece worked on, drawn or found too small to draw: counted when its element was reached before."""
+        if self.again:
+            self.expanded += 1
+            if self.expanded > self.most:
+                raise too_many_drawn(self.drawing.name, "use elements", most=self.most)
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
-        ns, name = _local(el.tag)
-        if self.repeating:  # an element reached through a repeated ``use``, drawn or not: its reading costs its time too
-            self.reach(el)
+        again = self.reach(el)  # marked, and counted when a ``use`` has brought the walk here before
+        ns, name = self.names[el]
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
             return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
-            m = compose(m, parse_transform(el.get("transform")))
+            m = compose(m, self.once(el, "transform", parse_transform))
             if name in CONTAINERS:
                 if el.get(f"{INKSCAPE}groupmode") == "layer":
                     layer = el.get(f"{INKSCAPE}label") or el.get("id") or layer
                 for child in el:
                     self.walk(child, m, layer, depth)
             elif name == "switch":  # SVG 1.1 5.8: the first direct child whose conditions hold, and no other
-                chosen = next(
-                    (child for child in el if _local(child.tag)[0] in ("", SVG_NS) and _local(child.tag)[1] not in QUIET | {""} and _conditions_hold(child)),
-                    None,
-                )
-                if chosen is not None:
-                    self.walk(chosen, m, layer, depth)
+                for child in el:
+                    child_ns, child_name = self.names[child]
+                    if child_ns in ("", SVG_NS) and child_name and child_name not in QUIET and _conditions_hold(child):
+                        self.walk(child, m, layer, depth)
+                        break
+                    if again:  # a child tested and passed over: read again as the switch is
+                        self.count(child)
             elif name == "svg":  # a nested viewport, placed in the parent's user units
                 inner = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
                 self.viewport_children(el, inner, layer, depth, el.get("width"), el.get("height"))
@@ -528,6 +598,7 @@ class _Reader:
             elif name in TEXT:
                 self.skip("text")
             elif name in SHAPES:
+                self.again = again
                 SHAPES[name](self, el, m, layer)
             else:
                 self.skip(name)
@@ -571,31 +642,26 @@ class _Reader:
         if target in self.using or self.holds(target, el) or depth >= MAX_USE_DEPTH:  # the W3C's circular reference: an error
             raise ValueError("use refers to itself through its own content")
         m = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
-        again = id(target) in self.used
-        self.used.add(id(target))
         self.using.append(target)
-        self.repeating += again
         try:
-            if _local(target.tag)[1] == "symbol":
-                if self.repeating:  # its viewBox is read again: a symbol is reached here, never by the walk
-                    self.reach(target)
+            if self.names[target][1] == "symbol":
+                self.reach(target)  # a symbol is reached here, never by the walk: its viewBox is read at each reach
                 self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height"))
             else:
                 self.walk(target, m, layer, depth + 1)
         finally:
-            self.repeating -= again
             self.using.pop()
 
     def holds(self, outer, el) -> bool:
-        """True when ``el`` is ``outer`` or inside it."""
-        while el is not None:
-            if el is outer:
-                return True
-            el = self.parents.get(el)
-        return False
+        """True when ``el`` is ``outer`` or inside it: its place in the file's order lies within ``outer``'s span."""
+        return self.place[outer] <= self.place[el] <= self.last[outer]
 
     # -- the pieces ----------------------------------------------------------------------------------------------
     def line(self, m, p, q, layer: str) -> None:
+        self.step()
+        self._line(m, p, q, layer)
+
+    def _line(self, m, p, q, layer: str) -> None:
         a, b = apply(m, *p), apply(m, *q)
         if math.dist(a, b) < SMALL:
             self.skip("small")
@@ -603,17 +669,19 @@ class _Reader:
         self.add(Line("", start=a, end=b), layer)
 
     def bezier(self, m, points, layer: str) -> None:
+        self.step()
         poles = [apply(m, *p) for p in points]
         if max(math.dist(poles[0], p) for p in poles[1:]) < SMALL:
             self.skip("small")
             return
         if all(_collinear_between(poles[0], p, poles[-1]) for p in poles[1:-1]):
-            self.line(m, points[0], points[-1], layer)  # a straight Bezier, as Inkscape writes some lines: its chord
+            self._line(m, points[0], points[-1], layer)  # a straight Bezier, as Inkscape writes some lines: its chord
             return
         degree = len(poles) - 1
         self.add(BSpline("", poles=poles, knots=[0.0, 1.0], mults=[degree + 1, degree + 1], degree=degree), layer)
 
     def conic(self, m, centre, axes, t0: float, t1: float, layer: str) -> None:
+        self.step()
         c, major, minor, angle, s0, s1 = conic_image(m, centre, axes, t0, t1)
         if minor < SMALL:
             self.skip("small")
@@ -631,7 +699,7 @@ class _Reader:
 
     # -- the elements --------------------------------------------------------------------------------------------
     def path(self, el, m, layer: str) -> None:
-        segments, broken = path_segments(el.get("d") or "")
+        segments, broken = self.once(el, "d", _path_data)
         self.broken += broken
         for seg in segments:
             kind = seg[0]
@@ -645,7 +713,7 @@ class _Reader:
                 if found == "line":
                     self.line(m, p, q, layer)
                 elif found is None:
-                    continue  # its ends are one point: the W3C omits the arc (F.6.2)
+                    self.step()  # its ends are one point: the W3C omits the arc (F.6.2); worked on all the same
                 else:
                     self.conic(m, *found, layer)
 
@@ -691,12 +759,23 @@ class _Reader:
         self.line(m, (_user(el.get("x1")), _user(el.get("y1"))), (_user(el.get("x2")), _user(el.get("y2"))), layer)
 
     def poly(self, el, m, layer: str, closed: bool) -> None:
-        values = numbers(el.get("points"))
-        points = list(zip(values[0::2], values[1::2]))  # an odd number left over is dropped, as the W3C's error rule says
-        if closed and len(points) > 2:
-            points.append(points[0])
+        points = self.once(el, "points", _point_pairs)
         for p, q in zip(points, points[1:]):
             self.line(m, p, q, layer)
+        if closed and len(points) > 2:
+            self.line(m, points[-1], points[0], layer)
+
+
+ONCE = frozenset({"d", "points", "transform"})  # the attributes ``_Reader.once`` parses once for an element
+
+
+def _path_data(d: str | None):
+    return path_segments(d or "")
+
+
+def _point_pairs(text: str | None) -> list[tuple[float, float]]:
+    values = numbers(text)
+    return list(zip(values[0::2], values[1::2]))  # an odd number left over is dropped, as the W3C's error rule says
 
 
 SHAPES = {
@@ -750,7 +829,7 @@ def read_svg(path) -> ImportedDrawing:
         whole = (box[2], box[3])
     else:  # no viewBox: user units are pixels, the viewport the root's size in them
         whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
-    reader = _Reader(path.name, root, whole)
+    reader = _Reader(path.name, root, whole, len(data))
     reader.drawing.stated_unit = stated_unit(root.get("width"), root.get("height"))
     try:
         for child in root:
