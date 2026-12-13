@@ -5965,10 +5965,13 @@
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
    "status": "in-progress",
-   "route": "B",
+   "route": "F",
+   "effort": "high",
+   "effort_reason": "decision 615: stuck under decision 540, one step up after its blockers (decision 318)",
    "sessions": [
     "PP69",
-    "PP70"
+    "PP70",
+    "PP71"
    ],
    "started": "2026-12-12",
    "base": "6e3ed989953c5349ef33787a6f1827be3edb1fbc",

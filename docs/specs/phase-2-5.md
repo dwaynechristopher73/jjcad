@@ -1192,7 +1192,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **ITEM M-R35:** Check S1 runs at the full and screen gates too; the `.jjcad` and STEP readers' fuzz tests sit in files of their own that the deep fuzz step reaches; `verify_report.py` reads a report line holding a run after a sharded run's counts.
 
-**Behaviour.** Decision 612 (a): check S1 (no `STUB` line left in `jjcad`, `tests` or `tools`) runs only in a code change's quick gate, so a pass or hand-off commit can reach origin without it; every gate level runs it. S340 (8): `tests/unit/test_jjcad_fuzz.py` and `tests/unit/test_step_fuzz.py` take the two readers' fuzz tests from `tests/unit/test_fuzzing.py`, each with its lines on `tools/gate_tree_readers.txt`, so `python tools/nightly.py --only fuzz` reaches them. PP69's report: `verify_report.py` fails on a line naming a second run after a run's shard counts; it reads each run on the line. A checker-file item: it is built at xhigh and passes by `item-check` held at its base (decision 601).
+**Behaviour.** Decision 612 (a): check S1 (no `STUB` line left in `jjcad`, `tests` or `tools`) runs only in a code change's quick gate, so a pass or hand-off commit can reach origin without it; every gate level runs it. S340 (8): `tests/unit/test_jjcad_fuzz.py` and `tests/unit/test_step_fuzz.py` take the two readers' fuzz tests from `tests/unit/test_fuzzing.py`, each with its lines on `tools/gate_tree_readers.txt`, so `python tools/nightly.py --only fuzz` reaches them. PP69's report: `verify_report.py` fails on a line naming a second run after a run's shard counts; it reads each run on the line. A checker-file item: it is built at xhigh and passes by `item-check` held at its base (decision 601). S342: `tools/mutate_lines.py` scores a mutant that does not compile as a survivor; it scores it as not run, named in its output.
 
 **Source.** Decisions 612 (a), 613 (e), 614 (d); S340 (8); `docs/progress/reports/session-pp69-report.md`. Not a Fusion behaviour.
 
@@ -1200,6 +1200,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - A full gate on a tree with a `STUB` line fails check S1; fails first today (the full gate does not run it).
 - The deep fuzz step lists the `.jjcad` and STEP readers' tests; fails first today.
 - A report line with a sharded run's counts and a second run is read whole; fails first today.
+- A mutant that does not compile is reported as not run, never as a survivor; fails first today.
 
 **Hands-on.** None.
 
@@ -1240,7 +1241,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** M-R33.
 
-### E15. Import hardening (route B)
+### E15. Import hardening (route F)
 
 **ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
 
@@ -1251,6 +1252,10 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 **STEP limits (decision 586 (a), the study's second row).** A STEP file past the import's cap is refused whole in one sentence, never read part-way. The import worker runs under a memory cap (`jjcad/core/jobs.py` declares `ProcessMemoryLimit` and never sets it), so a file that would exhaust memory ends in a refusal and a freed worker, never a stalled PC.
 
 **Crash dumps (decision 614 (b)).** A crash the import contains (its worker dying in OCCT on a damaged file) leaves no dump in the run's crash-dump folder, so a dump there again means a crash nobody expected; the report names how many kept files crash OCCT. No checker file and no workflow change.
+
+**The work counted as it is done (decision 615 (c)).** Each limit counts what its reader does while it does it: the DXF read makes no copy it throws away and copies no kind it skips; the SVG walk marks every element it reaches, once, at any depth, with an element cap beside the character cap. A cost a reader adds cannot sit outside the count; S343's rows are each a test.
+
+**Real drawings read (decision 615 (e)).** The refusal is for references that multiply what a file holds, judged against the file's own size, beside a ceiling a real drawing does not reach. A text drawn glyph by glyph through `use`, as PDF-to-SVG converters write it, inserts.
 
 **Source.** S134, S135, S138 and S141 of chunk 6. Not a Fusion behaviour.
 
@@ -1263,6 +1268,8 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - Appended garbage, the truncation sweep and the per-file budget each find a planted fault: seen failing first with that mutation stubbed out.
 - A STEP worker that passes its memory cap ends in a refusal sentence and the worker gone. Fails first today (no cap is set).
 - The replay of the kept files leaves the crash-dump folder empty. Fails first today (two `python.exe` dumps a run since run 1325).
+- Each of S343's rows (rows 3 to 11) is a crafted file refused in one sentence within a second. Fails first today on each row the count does not see.
+- A 10,000-character text drawn glyph by glyph through `use` inserts whole. Fails first today (refused at about 700 characters).
 
 **Hands-on.** `p25c1` step 8.
 
