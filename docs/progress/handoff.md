@@ -1,16 +1,16 @@
-# Hand-off note: build session PP69 (Phase 2.5: E15 built, in progress, not passed), 2026-12-12
+# Hand-off note: build session PP70 (Phase 2.5: E15 stuck under decision 540, in progress, not passed), 2026-12-13
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 613 and S1 to S341 of `docs/status/phase-2-5-decisions.md` in force; M1 to M60. `get_session` read `claude-fable-5-2` at medium at the start (route F). No summary of the context. Run 1325 red (the kit's own new test; fixed in `6ebca2b`), every other run green at attempt 1.
-- E15 is in progress at `b664954` (11 commits from `256717b`): built, `p25c1` step 8 PASS, item-check's rows fixed (`1e812fc`, S340), the sequential trial's reviewer round (2 blockers, 3 majors) fixed (`b664954`, S341), full gate 5610 passed in 1615.25 s on that tree.
-- Left for E15's pass, in order: the mutation step on `b664954`'s lines (`--base f06c4fa`), the reviewer on the two blockers' fix alone (`git diff f06c4fa..b664954`), Mr. Hamilton's round (his FAIL's fix, `1e812fc`, has not been before him), `items.py pass` with `--sequential`.
+- Branch `phase-2-5`; decisions 1 to 614 and S1 to S343 of `docs/status/phase-2-5-decisions.md` in force; M1 to M60. `get_session` read `claude-opus-5-5` at xhigh at the start of both conversations (route B); the first ended on an expired sign-in. No summary of the context. Runs 1333 red (the runner lost contact; recorded by `1b16c58`) and 1338 red (the SVG cap's time on the runner; fixed by `c6ab3b7`), every other run green at attempt 1.
+- E15 is in progress at `c6ab3b7`, stuck under decision 540 (a blocker whose fix fails its further round): the crash dumps done (`d699348`); item-check round 1 (`wf_073dfb24-0e5`) fixed test first in `5eccd45` (S342); round 2 (`wf_f5ad5e22-2b9`) found 3 Hamilton FAILs and 5 blockers, unfixed (S343, `.gate/review/E15-check.json`).
+- Left for E15's pass, in order: round 2's rows fixed test first (S343 quotes Mr. Hamilton's fix texts), the full gate, the deep steps, `item-check` on the fix with Mr. Hamilton's word on each FAIL, `item_check.py resolve`, the pass.
 ## Items left
-- E15's pass (F), then check S1 at the full gate (B, decision 613 (c)), E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, E16 and the close-out.
+- E15 (to route F, decision 540 (b): the planner chat sets it), then E16 (B), M-R35 (B), E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
 ## Open points for Dwayne
-- For the planner chat (S339 (8), decision 613 (e)): a route B item for the two new readers' own fuzz files and their two lines on `tools/gate_tree_readers.txt`; until then the deep fuzz step does not reach them.
-- For the planner chat (S340 (7), S339 (10) to (12)): Mr. Hamilton's shape-check fix text not taken; `p25c1` step 17's first-pass FAIL in whole runs; the overlay over the ViewCube; a relative path to `StepImport`.
+- For the planner chat (decision 540 (b)): E15's route and level for the next session; item-check records a round only at xhigh (decision 601).
+- For the planner chat (S342 (8), (13), (14)): `mutate_lines.py` scoring a mutant that does not compile as a survivor; SVG text drawn glyph by glyph meets the shared 20,000 cap at about 700 characters (a product question); the memory cap is each worker's, not the app's.
 - For Dwayne: the worktree record at `b1910ec` (S204); candidates pending (decision 536 (b)); the upstream digest's local run is due on or after 2026-12-14 (decision 573 (b)).
 ## Minors decided
-- E15: item-check's and the reviewer's notes taken or answered in S340 and S341.
+- E15: item-check's notes taken or answered in S342; round 2's notes are the next session's with its rows (S343).
 ## Method changes
 - None.
