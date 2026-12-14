@@ -39,8 +39,9 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   is of a kind it reads (``READ``), bare of all but its geometry (no extension dictionary, XDATA or application data),
   and never a reference, its attributes, a dimension, a hatch, a proxy or any other kind it skips, which it counts
   where it stands. So one entity of a block costs one piece for reaching it and, for a kind that is read, one more for
-  each point its copy holds (``_cost``), and each place of a reference one; nothing else is done, so nothing else
-  needs counting. What a reference reaches for the first time is the file's own, bounded by the file's size; what it
+  each point its copy holds (``_cost``), and each place of a reference one. What is then done with a copy grows with
+  those points and no faster: a fit spline is interpolated again in a time that grows with its fit points (a closed
+  one's seam solved so, ``splines.periodic_tangent``; S345 (1)). What a reference reaches for the first time is the file's own, bounded by the file's size; what it
   reaches again is counted, and past ``imported.EXPANDED_MOST``, whatever the file's size, the file is refused whole in one
   sentence: before anything is read, with the file's own count, by the same costs summed from the blocks
   (``drawn_by``, each block counted once), and by the walk itself should it ever spend more. A block that holds
@@ -175,9 +176,10 @@ def _points(part) -> int:
 
 def _cost(part) -> int:
     """What the read spends on one entity of a block each time a reference reaches it, in pieces: one for reaching
-    it, whatever it is, and for a kind the reader draws (``READ``) one more for each point its copy holds. This is all
-    the read does with it: an entity of any other kind is counted where it stands and never copied, and a copy is
-    bare of all but its geometry (``_bare``). A reference is not costed here: each of its places is spent as it is
+    it, whatever it is, and for a kind the reader draws (``READ``) one more for each point its copy holds. An entity
+    of any other kind is counted where it stands and never copied, and a copy is bare of all but its geometry
+    (``_bare``); what the read does with a copy must grow with its points and no faster, or it is a cost outside the
+    count (a closed fit spline's seam once took the square of them in memory, S345 (1)). A reference is not costed here: each of its places is spent as it is
     reached, and its block's entities with it."""
     return 1 + (_points(part) if part.dxftype() in READ else 0)
 

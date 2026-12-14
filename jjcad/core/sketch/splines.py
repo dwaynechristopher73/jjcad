@@ -39,25 +39,47 @@ def chord_parameters(points: list[tuple[float, float]], closed: bool) -> list[fl
 
 
 def periodic_tangent(points: list[tuple[float, float]]) -> tuple[float, float]:
-    """The first derivative at ``points[0]`` of the cubic through ``points`` that closes on itself smooth all the way round,
-    in chord-length parameters. OCCT's periodic interpolation estimates this one tangent from the neighbours and the rest
-    of the curve pays for it (N12: a radius of 0.04 mm at the last of four fit points); given this one it returns that curve."""
-    import numpy as np
+    """The first derivative at ``points[0]`` of the cubic through ``points`` (three or more) that closes on itself smooth
+    all the way round, in chord-length parameters. OCCT's periodic interpolation estimates this one tangent from the
+    neighbours and the rest of the curve pays for it (N12: a radius of 0.04 mm at the last of four fit points); given
+    this one it returns that curve.
 
+    The second derivatives are equal at every fit point, the seam among them: row ``i`` of their equations holds three
+    terms, the fit point's own and its two neighbours', the first row's and the last's going round the seam. That is a
+    tridiagonal system with two corner entries, solved here in a time and a memory that grow with the count of points
+    (item E15; S345 (1)): the corners are taken out as a rank-one correction (Sherman and Morrison's formula) and the
+    tridiagonal rest solved by Thomas's two sweeps, once forward for all three right-hand sides. The system written out
+    whole and solved directly took the square of the count in memory and its cube in time (20,000 fit points of a closed
+    spline in a DXF file: 3.2 GB)."""
     n = len(points)
-    pts = np.array(points, dtype=float)
     steps = [math.dist(points[i], points[(i + 1) % n]) for i in range(n)]
-    slopes = [(pts[(i + 1) % n] - pts[i]) / steps[i] for i in range(n)]
-    system = np.zeros((n, n))
-    rhs = np.zeros((n, 2))
-    for i in range(n):  # second derivatives equal at every fit point, the seam among them
-        system[i, i - 1] += steps[i - 1]
-        system[i, i] += 2.0 * (steps[i - 1] + steps[i])
-        system[i, (i + 1) % n] += steps[i]
-        rhs[i] = 6.0 * (slopes[i] - slopes[i - 1])
-    second = np.linalg.solve(system, rhs)
-    tangent = slopes[0] - steps[0] * (2.0 * second[0] + second[1]) / 6.0
-    return (float(tangent[0]), float(tangent[1]))
+    slopes = [((points[(i + 1) % n][0] - points[i][0]) / steps[i], (points[(i + 1) % n][1] - points[i][1]) / steps[i]) for i in range(n)]
+    diagonal = [2.0 * (steps[i - 1] + steps[i]) for i in range(n)]  # below it ``steps[i - 1]``, above it ``steps[i]``
+    seam = steps[n - 1]  # the two corners: row 0's term in the last column and the last row's in column 0
+    gamma = -diagonal[0]
+    diagonal[0] -= gamma
+    diagonal[n - 1] -= seam * seam / gamma
+    corner = [0.0] * n
+    corner[0], corner[n - 1] = gamma, seam
+    columns = [[6.0 * (slopes[i][0] - slopes[i - 1][0]) for i in range(n)], [6.0 * (slopes[i][1] - slopes[i - 1][1]) for i in range(n)], corner]
+    pivots = [diagonal[0]] + [0.0] * (n - 1)
+    for i in range(1, n):  # forward: each row less its share of the row above
+        ratio = steps[i - 1] / pivots[i - 1]
+        pivots[i] = diagonal[i] - ratio * steps[i - 1]
+        for column in columns:
+            column[i] -= ratio * column[i - 1]
+    for column in columns:  # and back
+        column[n - 1] /= pivots[n - 1]
+        for i in range(n - 2, -1, -1):
+            column[i] = (column[i] - steps[i] * column[i + 1]) / pivots[i]
+    x, y, z = columns
+    scale = 1.0 + z[0] + seam * z[n - 1] / gamma
+    tangent = []
+    for axis, column in enumerate((x, y)):
+        factor = (column[0] + seam * column[n - 1] / gamma) / scale
+        first, second = column[0] - factor * z[0], column[1] - factor * z[1]  # the second derivatives at the first two fit points
+        tangent.append(slopes[0][axis] - steps[0] * (2.0 * first + second) / 6.0)
+    return (tangent[0], tangent[1])
 
 
 def interpolate(points: list[tuple[float, float]], closed: bool = False, start_tangent: tuple[float, float] | None = None,

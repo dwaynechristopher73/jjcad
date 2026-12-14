@@ -14,6 +14,8 @@ its work as it does it and marks what it reaches, so there is no such cost:
 
 from __future__ import annotations
 
+import math
+import random
 import struct
 import threading
 import time
@@ -21,7 +23,7 @@ import time
 import ezdxf
 import pytest
 
-from jjcad.core.sketch import dxf, imported, svg
+from jjcad.core.sketch import dxf, imported, splines, svg
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import ImportFileError
 from jjcad.core.sketch.svg import read_svg
@@ -800,8 +802,6 @@ def test_lengths_and_transforms_read_as_before():
 
 def ring(cx: float, cy: float, rx: float, ry: float, sides: int, turn: int) -> str:
     """A closed outline of ``sides`` pieces round an ellipse, two cubics then a line, as a glyph's outline runs."""
-    import math
-
     at = [(cx + rx * math.cos(turn * math.tau * k / sides), cy + ry * math.sin(turn * math.tau * k / sides)) for k in range(sides)]
     d = [f"M {at[0][0]:.6f} {at[0][1]:.6f}"]
     for k in range(1, sides + 1):
@@ -854,3 +854,88 @@ def test_a_text_drawn_glyph_by_glyph_is_read_under_the_most_and_refused_past_it_
     assert drawing is None, f"read: {len(drawing.entities):,} pieces, on their way to the Insert"
     assert words == "page.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
     assert one_sentence(words) and fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+
+
+# -- costs with no reference at all, in code older than the item (S345 (1) to (3); session PP72) ----------------------------
+
+
+def wavy(points: int, radius: float = 100.0) -> list[tuple[float, float]]:
+    """The fit points of a closed curve, a circle with seven waves in it, no two of them together."""
+    turns = [math.tau * k / points for k in range(points)]
+    return [((radius + 5 * math.sin(7 * t)) * math.cos(t), (radius + 5 * math.sin(7 * t)) * math.sin(t)) for t in turns]
+
+
+def closed_spline(space, points: int):
+    spline = space.add_spline(wavy(points))
+    spline.closed = True
+    return spline
+
+
+def test_the_seam_s_tangent_is_the_closed_cubic_s_own_whatever_the_count_of_points():
+    """The closed cubic's equations written out whole and solved directly, as the code stood before the item: the
+    solve whose time grows with the count of points gives the same tangent at the seam, from three points up."""
+    import numpy as np
+
+    rng = random.Random(7)
+    for n in (3, 4, 5, 6, 9, 50, 400):
+        points = [(rng.uniform(-100, 100), rng.uniform(-100, 100)) for _ in range(n)]
+        steps = [math.dist(points[i], points[(i + 1) % n]) for i in range(n)]
+        slopes = np.array([[(points[(i + 1) % n][axis] - points[i][axis]) / steps[i] for axis in (0, 1)] for i in range(n)])
+        system, rhs = np.zeros((n, n)), np.zeros((n, 2))
+        for i in range(n):  # second derivatives equal at every fit point, the seam among them
+            system[i, i - 1] += steps[i - 1]
+            system[i, i] += 2.0 * (steps[i - 1] + steps[i])
+            system[i, (i + 1) % n] += steps[i]
+            rhs[i] = 6.0 * (slopes[i] - slopes[i - 1])
+        second = np.linalg.solve(system, rhs)
+        whole = slopes[0] - steps[0] * (2.0 * second[0] + second[1]) / 6.0
+        assert splines.periodic_tangent(points) == pytest.approx((whole[0], whole[1]), abs=1e-9), f"{n} points"
+    assert splines.periodic_tangent([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]) == pytest.approx((0.75, -0.75), abs=1e-12)  # N12's square
+
+
+@pytest.mark.timing
+def test_a_closed_fit_spline_of_twenty_thousand_points_is_read_within_a_second(tmp_path):
+    """Mr. Hamilton's FAIL (S345 (1)), no reference needed: the seam's tangent of a closed fit spline was solved from
+    a system written out whole, the square of the points in memory and their cube in time (20,000 points: 3.2 GB, and
+    minutes). Its three terms a row are solved in a time that grows with the points."""
+    doc = ezdxf.new("R2010")
+    closed_spline(doc.modelspace(), 20_000)
+    path = saved(doc, tmp_path / "closed.dxf")
+    drawing, words, fastest, slowest = twice(read_dxf, path)
+    print(f"\nDXF, a closed fit spline of 20,000 points ({path.stat().st_size:,} bytes) read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is not None, words
+    (spline,) = drawing.entities
+    assert spline.type == "spline" and spline.closed and len(spline.fit) == 20_000 and not drawing.skipped
+    assert fastest < WITHIN_S, f"the read took {fastest:.2f} s"
+
+
+@pytest.mark.timing
+def test_a_closed_fit_spline_s_copies_cost_what_the_count_says_and_are_read_or_refused_within_a_second(tmp_path):
+    """The same cost at every copy of a block, where the count charges a fit spline its points (``_cost``): three
+    places of a closed spline of 9,000 points repeat 18,002 pieces, under the most, and took the square of 9,000 three
+    times over; they are read within a second, and what the count sums before the read is what the read spends.
+    Fourteen levels of two of the 20,000-point spline are refused by that count, nothing read."""
+    doc = ezdxf.new("R2010")
+    closed_spline(doc.blocks.new("WAVE"), 9000)
+    for at in range(3):
+        doc.modelspace().add_blockref("WAVE", (at * 300, 0))
+    path = saved(doc, tmp_path / "copies.dxf")
+    drawing, words, fastest, slowest = twice(read_dxf, path)
+    print(f"\nDXF, three places of a closed fit spline of 9,000 points read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is not None, words
+    assert [(entity.type, len(entity.fit)) for entity in drawing.entities] == [("spline", 9000)] * 3
+    assert fastest < WITHIN_S, f"the read took {fastest:.2f} s"
+    doc = ezdxf.readfile(path)
+    reader = dxf._Reader("copies.dxf", doc)
+    for entity in doc.modelspace():
+        reader.whole(entity)
+    assert reader.again == dxf.repeated_by(doc) == 2 * (1 + 9000), "two more copies of the spline and its points; each reference's one place is the file's own"
+    words, fastest, _slowest = refusal_of(read_dxf, doubled(lambda block: closed_spline(block, 20_000))(tmp_path / "doubled.dxf"))
+    again = 2**14 * 20_001 + (2**15 - 1) - 20_001 - 2 * 14 - 1  # every copy and every place, less what the file holds itself
+    assert f"its block references repeat {again:,} pieces" in words and one_sentence(words) and fastest < WITHIN_S
+
+
+def refusal_of(read, path) -> tuple[str, float, float]:
+    drawing, words, fastest, slowest = twice(read, path)
+    assert drawing is None and words, f"{path.name} was read, not refused"
+    return words, fastest, slowest
