@@ -32,7 +32,7 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   piece by piece (a polyline with one such vertex keeps its other sides); anything else a damaged file
   makes of the reader is the same one-sentence refusal. ``read_dxf`` gives a drawing or raises ``ImportFileError``,
   nothing else.
-- A crafted file (Phase 2.5 item E15; decision 615 (c) and (e)). A block reference draws its block again wherever it
+- A crafted file (Phase 2.5 item E15; decisions 615 (c) and 616 (b)). A block reference draws its block again wherever it
   stands, a block can hold references, and MINSERT repeats one in rows and columns, so a file of 28,000 bytes can ask
   for 65,536 lines (read in 3.2 s) and one MINSERT for a million (20 s). The reader explodes a reference by its own
   walk (``_Reader.insert``) and counts its work as it does it (``spend``): it copies an entity of a block only when it
@@ -41,7 +41,7 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   where it stands. So one entity of a block costs one piece for reaching it and, for a kind that is read, one more for
   each point its copy holds (``_cost``), and each place of a reference one; nothing else is done, so nothing else
   needs counting. What a reference reaches for the first time is the file's own, bounded by the file's size; what it
-  reaches again is counted, and past ``imported.most_drawn`` of the file's size the file is refused whole in one
+  reaches again is counted, and past ``imported.EXPANDED_MOST``, whatever the file's size, the file is refused whole in one
   sentence: before anything is read, with the file's own count, by the same costs summed from the blocks
   (``drawn_by``, each block counted once), and by the walk itself should it ever spend more. A block that holds
   itself, and blocks nested past ``imported.NESTED_MOST``, are refused the same way.
@@ -61,7 +61,7 @@ from typing import Any
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import DAMAGED, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, most_drawn, too_many_drawn
+from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 
 log = logging.getLogger(__name__)
@@ -306,26 +306,24 @@ def repeated_by(doc) -> float:
     return total - sum(sums.held.values()) - references
 
 
-def refuse_past_the_most(doc, name: str, size: int = 0) -> None:
-    """Refuse a file of ``size`` bytes whose model space's block references would spend again more than
-    ``most_drawn(size)``, or name a block that holds itself, before anything of it is read."""
+def refuse_past_the_most(doc, name: str) -> None:
+    """Refuse a file whose model space's block references would spend again more than ``EXPANDED_MOST``, or name a
+    block that holds itself, before anything of it is read."""
     doc.jjcad_name = name  # for the count's own refusal (``doc_name``)
     again = repeated_by(doc)
     if math.isinf(again) or math.isnan(again):
         raise _holds_itself(name)
-    most = most_drawn(size)
-    if again > most:
-        raise too_many_drawn(name, "block references", int(again), most)
+    if again > EXPANDED_MOST:
+        raise too_many_drawn(name, "block references", int(again))
 
 
 class _Reader:
-    def __init__(self, name: str, doc: Any = None, size: int = 0) -> None:
+    def __init__(self, name: str, doc: Any = None) -> None:
         self.drawing = ImportedDrawing(name)
         self.approximated: list[float] = []  # each rational spline's approximation error in millimetres
         self.doc = doc  # ezdxf's document, for a reference's block
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
-        # against what a file of ``size`` bytes may ask for; ``reached`` marks each thing reached, once.
-        self.most = most_drawn(size)
+        # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
         self.reached: set[int] = set()
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
@@ -344,8 +342,8 @@ class _Reader:
         else:
             self.reached.add(key)
             self.again += amount - (amount if own is None else own)
-        if self.again > self.most:
-            raise too_many_drawn(self.drawing.name, "block references", most=self.most)
+        if self.again > EXPANDED_MOST:
+            raise too_many_drawn(self.drawing.name, "block references")
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
@@ -671,12 +669,11 @@ def read_dxf(path) -> ImportedDrawing:
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")
     doc, repaired = _open(path)
-    size = path.stat().st_size
-    reader = _Reader(path.name, doc, size)
+    reader = _Reader(path.name, doc)
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
         reader.drawing.unit = reader.drawing.stated_unit = INSUNITS.get(code)
-        refuse_past_the_most(doc, path.name, size)
+        refuse_past_the_most(doc, path.name)
         for entity in doc.modelspace():
             reader.whole(entity)
     except ImportFileError:

@@ -1,9 +1,9 @@
 """Phase 2.5 item E15: a crafted SVG or DXF cannot stall or exhaust the app (S134 note 5, S135 note 5, S141 note 2).
 
 - ``use`` and a block reference draw a piece again wherever they stand: a file whose references would draw again
-  past ``imported.most_drawn`` of its size (``EXPANDED_MOST`` for a small file) is refused in one sentence with the
+  past ``imported.EXPANDED_MOST``, whatever its size (decision 616 (b)), is refused in one sentence with the
   count, within a second, nothing of it read; a thousand copies of one piece are an ordinary drawing and are read.
-  The work counted as it is done, and the real drawings that are read: ``test_import_work_counted.py``.
+  The work counted as it is done: ``test_import_work_counted.py``.
 - An internal entity named many times grows a file under expat, whose own guard starts past 8 MiB: a file grown a
   hundredfold is refused well below that; Illustrator's entities, which each hold a namespace's address, are read.
 - A short arc of a large radius written by Export SVG reads back with its centre within ``svg_export.CENTRE_MM``.
@@ -23,7 +23,7 @@ from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.core.sketch import imported, svg
 from jjcad.core.sketch.dxf import read_dxf
-from jjcad.core.sketch.imported import EXPANDED_MOST, ImportFileError, most_drawn
+from jjcad.core.sketch.imported import EXPANDED_MOST, ImportFileError
 from jjcad.core.sketch.model import Arc, Line, Sketch
 from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.svg_export import CENTRE_MM, svg_text
@@ -122,11 +122,9 @@ def test_a_dxf_whose_nested_blocks_pass_the_most_is_refused_with_its_count_withi
     doubling_dxf(path, 16)  # 65,536 lines from one reference: read whole in 3.2 s before the item
     words, fastest, slowest = refusal(read_dxf, path)
     print(f"\nDXF, 16 levels of two refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms); limit {WITHIN_S * 1000:.0f} ms")
-    most = most_drawn(path.stat().st_size)  # a file ezdxf writes is 20,000 bytes and more before it holds anything
-    assert EXPANDED_MOST <= most < 30_000
     assert (  # 65,536 lines and each of the 131,071 places of a reference, less what the file holds itself
         words
-        == f"doubling.dxf was not read: its block references repeat 196,573 pieces, a curve counted by its points and each copy of a block once, more than the {most:,} JJ CAD reads that way from one file."
+        == "doubling.dxf was not read: its block references repeat 196,573 pieces, a curve counted by its points and each copy of a block once, more than the 20,000 JJ CAD reads that way from one file."
     )
     assert one_sentence(words)
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
@@ -329,30 +327,44 @@ def test_exactly_the_most_through_use_is_read_and_one_piece_more_is_refused(tmp_
         read_svg(copies(1))
 
 
-def test_a_larger_file_may_draw_again_a_piece_for_each_of_its_bytes_and_not_one_more(tmp_path):
-    """Decision 615 (e): past 20,000 bytes the most is the file's own size. A path of 100 lines used 301 times draws
-    30,000 again: read from a file of exactly 30,000 bytes, refused from the same drawing in 29,999."""
+PADDED = [
+    pytest.param(
+        f'<defs><path id="a" d="M0 0{"h1" * 100}"/></defs>{"<use xlink:href='#a'/>" * 202}',
+        "its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file.",
+        id="20,100 pieces drawn again",
+    ),
+    pytest.param(
+        f'<defs><g id="b">{"<g/>" * 999}</g></defs>{"<use xlink:href='#b'/>" * 102}',
+        "its use elements would reach more than 100,000 elements of it again, drawn or not, the most JJ CAD follows in one file.",
+        id="101,000 elements reached again",
+    ),
+    pytest.param(
+        f'<defs><g id="a"><text data-words="{"w" * 4999}"/></g></defs>{"<use xlink:href='#a'/>" * 102}',
+        "its use elements would read more than 500,000 characters of it again, drawn or not, the most JJ CAD follows in one file.",
+        id="505,000 characters read again",
+    ),
+]
 
-    def sized(size: int):
-        path = tmp_path / f"sized{size}.svg"
-        text = f'{HEAD}<defs><path id="a" d="M0 0{"h1" * 100}"/></defs>{"<use xlink:href='#a'/>" * 301}<!---->'
-        path.write_text(text + "</svg>", encoding="utf-8")
-        padding = size - path.stat().st_size
-        assert padding >= 0
-        path.write_text(text[:-3] + "x" * padding + "--></svg>", encoding="utf-8")
-        assert path.stat().st_size == size
-        return path
 
-    assert len(read_svg(sized(30_000)).entities) == 301 * 100
-    with pytest.raises(ImportFileError, match="its use elements would draw more than 29,999 pieces, the most JJ CAD reads that way from one file"):
-        read_svg(sized(29_999))
+@pytest.mark.parametrize(("body", "sentence"), PADDED)
+def test_a_file_s_size_raises_none_of_the_three_mosts(tmp_path, body, sentence):
+    """Decision 616 (b) and S345 (4) and (5): the three mosts are fixed. A file's size is padded at no cost (here by a
+    comment), so while each was judged against the file's size a padded file was read where the same drawing in a few
+    thousand bytes was refused, and its pieces went on to an Insert that takes far longer over them. Each drawing here
+    is refused as it stands and refused in the same sentence padded to 1,200,000 bytes."""
+    for padding in (0, 1_200_000):
+        path = tmp_path / f"padded{padding}.svg"
+        path.write_text(f"{HEAD}{body}<!--{'x' * padding}--></svg>", encoding="utf-8")
+        assert path.stat().st_size > padding
+        with pytest.raises(ImportFileError) as caught:
+            read_svg(path)
+        assert str(caught.value) == f"padded{padding}.svg was not read: {sentence}"
 
 
-def test_a_large_group_or_block_placed_once_is_read_and_placed_twice_is_not(tmp_path, monkeypatch):
+def test_a_large_group_or_block_placed_once_is_read_and_placed_twice_is_not(tmp_path):
     """Item-check's finding: geometry kept in one group or block and placed once multiplies nothing (an Inkscape
-    clone of a traced group, a traced outline kept as a block); it is the file's own, bounded by its size. The
-    ceiling is set to 20,000 here, so that these files' own sizes do not answer for their second copy."""
-    monkeypatch.setattr(imported, "EXPANDED_CEILING", EXPANDED_MOST)
+    clone of a traced group, a traced outline kept as a block); it is the file's own, bounded by its size. Its second
+    copy is past the most, whatever the size of the file that holds it (decision 616 (b))."""
     many = EXPANDED_MOST + 5000
     paths = "".join(f'<path d="M{i} 0 L{i} 1"/>' for i in range(many))
     once = tmp_path / "clone.svg"
@@ -389,13 +401,12 @@ def test_a_spline_s_copies_are_counted_by_its_points_and_refused_within_a_second
     path = tmp_path / "splines.dxf"
     doc.saveas(path)
     words, fastest, _slowest = refusal(read_dxf, path)
-    most = most_drawn(path.stat().st_size)
     each = 1 + 2000  # the spline and its fit points; ezdxf gives a fit spline no knots or weights
     again = 2**14 * each + (2**15 - 1) - each - 2 * 14 - 1  # every copy and every place, less what the file holds itself
-    assert again > 32_000_000 > most
+    assert again > 32_000_000 > EXPANDED_MOST
     assert (
         words
-        == f"splines.dxf was not read: its block references repeat {again:,} pieces, a curve counted by its points and each copy of a block once, more than the {most:,} JJ CAD reads that way from one file."
+        == f"splines.dxf was not read: its block references repeat {again:,} pieces, a curve counted by its points and each copy of a block once, more than the 20,000 JJ CAD reads that way from one file."
     )
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
@@ -486,11 +497,6 @@ def test_a_block_s_count_is_the_walk_s_cost_of_each_entity_and_each_place_and_is
         refuse_past_the_most(doc, "many.dxf")
     doc.space[-1] = _Part("INSERT", "B", rows=63)  # 19,972 repeated: read
     refuse_past_the_most(doc, "many.dxf")
-    refuse_past_the_most(doc, "many.dxf", 10)  # a file of ten bytes may ask for no less
-    doc.space[-1] = _Part("INSERT", "B", rows=64)
-    refuse_past_the_most(doc, "many.dxf", 20_028)  # and a file of as many bytes as it repeats is read
-    with pytest.raises(ImportFileError, match="more than the 20,027 JJ CAD reads"):
-        refuse_past_the_most(doc, "many.dxf", 20_027)
 
 
 def test_exactly_the_most_through_blocks_is_not_refused():
@@ -632,17 +638,15 @@ def test_exactly_the_most_read_again_is_read_and_one_character_more_is_refused(t
         path = tmp_path / f"again{more}.svg"
         groups = f'<g id="a"><text data-words="{"w" * 4999}"/></g><g id="z"/>'
         path.write_text(f'{HEAD}<defs>{groups}</defs>{"<use xlink:href='#a'/>" * 101}{"<use xlink:href='#z'/>" * (1 + more)}</svg>', encoding="utf-8")
-        assert path.stat().st_size < imported.FOLLOWED_MOST // imported.FOLLOWED_TIMES
         return path
 
-    assert imported.FOLLOWED_MOST == 500_000 == 100 * (1 + 4999) and imported.FOLLOWED_TIMES == 8
+    assert imported.FOLLOWED_MOST == 500_000 == 100 * (1 + 4999)
     assert read_svg(read_again(0)).skipped["text"] == 101
     with pytest.raises(ImportFileError, match="would read more than 500,000 characters of it again"):
         read_svg(read_again(1))
 
 
-def test_what_follows_a_use_inside_a_repeated_one_is_still_counted_and_what_follows_a_repeated_one_is_not(tmp_path, monkeypatch):
-    monkeypatch.setattr(imported, "EXPANDED_CEILING", EXPANDED_MOST)  # so that these files' own sizes do not answer for their copies
+def test_what_follows_a_use_inside_a_repeated_one_is_still_counted_and_what_follows_a_repeated_one_is_not(tmp_path):
     many = EXPANDED_MOST + 5000
     paths = "".join(f'<path d="M{i} 0 L{i} 1"/>' for i in range(many))
     inside = tmp_path / "inside.svg"  # A holds a use of B and then the paths; A's second drawing repeats them all
@@ -699,11 +703,9 @@ def test_path_segments_too_small_to_draw_are_counted_under_a_repeated_use_and_re
     is counted whether it is drawn or found too small to draw (``_Reader.step``)."""
     path = tmp_path / "nothing_long.svg"
     path.write_text(doubling_svg(14, f'<path id="g0" d="M0 0{" h0" * 10_000}"/>'), encoding="utf-8")
-    most = most_drawn(path.stat().st_size)
-    assert EXPANDED_MOST < most < 4 * 10_000
     words, fastest, slowest = refusal(read_svg, path)
     print(f"\nSVG, 14 levels of two of a path of 10,000 empty segments refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
-    assert words == f"nothing_long.svg was not read: its use elements would draw more than {most:,} pieces, the most JJ CAD reads that way from one file."
+    assert words == "nothing_long.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
     assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
 
 
@@ -797,7 +799,7 @@ def test_what_a_repeated_use_works_on_again_is_counted_whatever_it_draws_and_is_
     path = tmp_path / "read_again.svg"
     path.write_text(doubling_svg(14, piece), encoding="utf-8")
     sentences = {
-        "pieces": f"read_again.svg was not read: its use elements would draw more than {most_drawn(path.stat().st_size):,} pieces, the most JJ CAD reads that way from one file.",
+        "pieces": "read_again.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file.",
         "characters": "read_again.svg was not read: its use elements would read more than 500,000 characters of it again, drawn or not, the most JJ CAD follows in one file.",
     }
     drawing, words, fastest, slowest = twice(read_svg, path)

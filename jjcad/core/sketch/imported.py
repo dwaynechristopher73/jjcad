@@ -87,75 +87,56 @@ class ImportFileError(SketchError):
     code = "import.file.invalid"
 
 
-# The most a file's references may draw again (Phase 2.5 item E15; decision 615 (c) and (e)): an SVG's ``use`` elements
-# and a DXF's block references name a piece once and draw it many times, so a file of a thousand bytes can ask for any
-# number of copies (16 levels of two are 65,536 copies from 1,297 bytes). Each reader counts its work as it does it
-# and marks what it reaches: what a reference reaches for the first time is the file's own, bounded by the file's size,
-# and what it reaches again is counted. ``EXPANDED_MOST`` is what a small file may draw again, set from what the
-# slower of the two readers draws through its references within a second (measured on Dwayne's PC at the item).
+# The most a file's references may draw again (Phase 2.5 item E15; decisions 615 (c) and 616 (b)): an SVG's ``use``
+# elements and a DXF's block references name a piece once and draw it many times, so a file of a thousand bytes can ask
+# for any number of copies (16 levels of two are 65,536 copies from 1,297 bytes). Each reader counts its work as it
+# does it and marks what it reaches: what a reference reaches for the first time is the file's own, bounded by the
+# file's size, and what it reaches again is counted. ``EXPANDED_MOST`` is the most any file may draw again, set from
+# what the slower of the two readers draws through its references within a second (measured on Dwayne's PC at the
+# item). It is fixed: a file's size does not raise it (decision 616 (b)), because the Insert command then takes far
+# longer over the pieces than the reader did (18.91 s at 20,000 pieces, in the sketch's region split, S344 (7)), and a
+# file's size is padded at no cost. Item E28 makes Insert fast and then raises it for a real drawing that repeats more
+# (a page of text drawn glyph by glyph through ``use`` is 280,000 pieces again).
 EXPANDED_MOST = 20_000
-# A real drawing repeats more: a page of text drawn glyph by glyph through ``use``, as the PDF-to-SVG converters write
-# it, is 10,000 uses of some 80 glyphs, 289,038 pieces again from a file of 709,107 bytes (0.41 a byte); a plan with
-# 5,000 references to a block of 50 entities is 0.35 a byte. So the refusal is judged against the file's own size: a
-# piece again for each byte of the file where that is more than ``EXPANDED_MOST``, which keeps the read's time within a
-# small multiple of what a file of that size holding its pieces outright would take, and never past
-# ``EXPANDED_CEILING``, which no real drawing reaches (seventeen such pages of text).
-EXPANDED_CEILING = 500_000
 
 
-def most_drawn(size: int) -> int:
-    """The most pieces a file of ``size`` bytes may draw again through its references."""
-    return min(EXPANDED_CEILING, max(EXPANDED_MOST, int(size)))
-
-
-def too_many_drawn(name: str, through: str, count: int | None = None, most: int = EXPANDED_MOST) -> ImportFileError:
+def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportFileError:
     """The refusal of a file whose references (``through``: "use elements", "block references") would draw again
-    past ``most`` (``most_drawn`` of its size), in one sentence with the count: the file's own where the reader has
-    counted it before reading."""
+    past ``EXPANDED_MOST``, in one sentence with the count: the file's own where the reader has counted it before
+    reading."""
     if count is None:  # counted as the pieces were drawn
-        words = f"{name} was not read: its {through} would draw more than {most:,} pieces, the most JJ CAD reads that way from one file."
+        words = f"{name} was not read: its {through} would draw more than {EXPANDED_MOST:,} pieces, the most JJ CAD reads that way from one file."
     else:  # the DXF reader's: counted from the blocks before any is drawn
         words = (
             f"{name} was not read: its {through} repeat {count:,} pieces, a curve counted by its points and each copy of a block once, "
-            f"more than the {most:,} JJ CAD reads that way from one file."
+            f"more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
         )
-    return coded(ImportFileError(words), "import.file.too_much", detail=f"{through}: past {most}")
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
 
 
 # What an SVG's ``use`` elements may reach again, drawn or not (item E15; decision 615 (c)): every element the walk
 # reaches a second time counts one (``REACHED_MOST``: a hundred thousand walks take 0.2 s here), and one more for each
 # character of it read again (``FOLLOWED_MOST``: its attributes' values, but the three parsed once for an element
-# however often it is reached, a path's data, a polyline's points and a transform). Both are judged against the file's
-# size as the pieces are, an element for every ``REACHED_BYTES`` bytes and ``FOLLOWED_TIMES`` characters a byte where
-# that is more: a text of 10,000 glyphs reaches 20,000 elements again from its 709,107 bytes.
+# however often it is reached, a path's data, a polyline's points and a transform). Both are fixed as the pieces are,
+# whatever the file's size (S345 (5)): a text of 10,000 glyphs reaches 19,944 elements and reads 277,791 characters
+# again, under both.
 REACHED_MOST = 100_000
-REACHED_BYTES = 8
 FOLLOWED_MOST = 25 * EXPANDED_MOST
-FOLLOWED_TIMES = 8
 NESTED_MOST = 200  # the depth of blocks within blocks a DXF's count follows; deeper is refused
 
 
-def most_reached(size: int) -> int:
-    """The most elements a file of ``size`` bytes may reach again through its ``use`` elements."""
-    return max(REACHED_MOST, int(size) // REACHED_BYTES)
+def too_many_reached(name: str) -> ImportFileError:
+    """The refusal of an SVG whose ``use`` elements reach past ``REACHED_MOST`` elements of it again, whatever they
+    draw (thirty levels of two of a text draw nothing and would never end)."""
+    words = f"{name} was not read: its use elements would reach more than {REACHED_MOST:,} elements of it again, drawn or not, the most JJ CAD follows in one file."
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {REACHED_MOST} elements reached again")
 
 
-def most_followed(size: int) -> int:
-    """The most characters a file of ``size`` bytes may read again through its ``use`` elements."""
-    return max(FOLLOWED_MOST, FOLLOWED_TIMES * int(size))
-
-
-def too_many_reached(name: str, most: int = REACHED_MOST) -> ImportFileError:
-    """The refusal of an SVG whose ``use`` elements reach past ``most`` elements of it again, whatever they draw
-    (thirty levels of two of a text draw nothing and would never end)."""
-    words = f"{name} was not read: its use elements would reach more than {most:,} elements of it again, drawn or not, the most JJ CAD follows in one file."
-    return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {most} elements reached again")
-
-
-def too_many_followed(name: str, most: int = FOLLOWED_MOST) -> ImportFileError:
-    """The refusal of an SVG whose ``use`` elements read past ``most`` characters of it again, whatever they draw."""
-    words = f"{name} was not read: its use elements would read more than {most:,} characters of it again, drawn or not, the most JJ CAD follows in one file."
-    return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {most} characters read again")
+def too_many_followed(name: str) -> ImportFileError:
+    """The refusal of an SVG whose ``use`` elements read past ``FOLLOWED_MOST`` characters of it again, whatever they
+    draw."""
+    words = f"{name} was not read: its use elements would read more than {FOLLOWED_MOST:,} characters of it again, drawn or not, the most JJ CAD follows in one file."
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {FOLLOWED_MOST} characters read again")
 
 
 DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"

@@ -32,15 +32,15 @@ leader's (the SPEC's X6):
   one that is not XML; a shape holding a number no drawing has (infinity, not-a-number, or further out than
   ``imported.LARGEST``) is skipped and counted as damaged; anything else a damaged file makes of the reader is the
   same one-sentence refusal. ``read_svg`` gives a drawing or raises ``ImportFileError``, nothing else.
-- A crafted file (Phase 2.5 item E15; decision 615 (c) and (e)). ``use`` draws a piece again wherever it is named, so
+- A crafted file (Phase 2.5 item E15; decisions 615 (c) and 616 (b)). ``use`` draws a piece again wherever it is named, so
   sixteen levels of two ask for 65,536 copies from a thousand bytes. The walk counts its work as it does it and marks
   every element it reaches, once, at any depth (``_Reader.reach``): an element's first reach is the file's own,
   bounded by the file's size, and every reach after it is counted, whichever ``use`` came there and whatever the
-  element holds: the pieces it works on, drawn or too small to draw (``step``), against ``imported.most_drawn`` of
-  the file's size; itself, against ``imported.most_reached``; and the characters of it read again, its
-  attributes' values, against ``imported.most_followed``. Past any of the three the file is refused in one sentence, nothing
-  of it kept (a thousand copies of one path, and a page of text drawn glyph by glyph, are ordinary drawings and are
-  read). A path's data, a polyline's points and a transform are parsed once for an element (``once``), so a copy costs
+  element holds: the pieces it works on, drawn or too small to draw (``step``), against ``imported.EXPANDED_MOST``;
+  itself, against ``imported.REACHED_MOST``; and the characters of it read again, its attributes' values, against
+  ``imported.FOLLOWED_MOST``. The three are fixed, whatever the file's size (decision 616 (b)). Past any of them the
+  file is refused in one sentence, nothing of it kept (a thousand copies of one path are an ordinary drawing and are
+  read; a page of text drawn glyph by glyph waits for item E28). A path's data, a polyline's points and a transform are parsed once for an element (``once``), so a copy costs
   the pieces it draws, not the reading of them again; a ``switch`` counts each child it tests; whether a ``use`` refers
   to what holds it is two comparisons at any depth (``holds``). An internal entity can hold a hundred lines and be named
   a hundred times, and expat's own guard starts only past 8 MiB of growth (a 406-byte file gave 200,000 lines): what
@@ -59,11 +59,11 @@ from pathlib import Path
 
 from jjcad.core.errors import coded
 from jjcad.core.sketch.imported import (
+    EXPANDED_MOST,
+    FOLLOWED_MOST,
+    REACHED_MOST,
     ImportedDrawing,
     ImportFileError,
-    most_drawn,
-    most_followed,
-    most_reached,
     too_many_drawn,
     too_many_followed,
     too_many_reached,
@@ -476,8 +476,8 @@ def _collinear_between(a, p, b) -> bool:
 
 
 class _Reader:
-    def __init__(self, name: str, root, viewport_size: tuple[float, float], size: int) -> None:
-        self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))  # ``size``: the file's bytes
+    def __init__(self, name: str, root, viewport_size: tuple[float, float]) -> None:
+        self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))
         self.ids: dict = {}
         # Each element's place in the file's order and its last descendant's, worked out once: whether one element
         # holds another is two comparisons, whatever the depth (``holds``; a climb to the root at every ``use`` cost
@@ -502,15 +502,12 @@ class _Reader:
         # The work counted as it is done (item E15; decision 615 (c)). Every element the walk reaches is marked,
         # once, at any depth: its first reach is the file's own, bounded by the file's size, and each reach after it
         # is counted, itself (``elements``), the characters of it read again (``followed``) and the pieces it works
-        # on (``expanded``), each against what a file of this size may ask for.
+        # on (``expanded``), each against the most any file may ask for.
         self.reached: set = set()  # every element the walk has reached
         self.again = False  # whether the shape being drawn now was reached before
         self.expanded = 0  # pieces worked on again, drawn or too small to draw
         self.elements = 0  # elements reached again
         self.followed = 0  # characters read again
-        self.most = most_drawn(size)
-        self.most_elements = most_reached(size)
-        self.most_followed = most_followed(size)
         self.markups: dict = {}  # each element's own markup, in characters, once counted
         self.parsed: dict = {}  # (element, attribute) -> what ``once`` made of it
 
@@ -531,11 +528,11 @@ class _Reader:
     def count(self, el) -> None:
         """One element reached again, drawn or not: itself, and its markup read again."""
         self.elements += 1
-        if self.elements > self.most_elements:
-            raise too_many_reached(self.drawing.name, self.most_elements)
+        if self.elements > REACHED_MOST:
+            raise too_many_reached(self.drawing.name)
         self.followed += self.markup(el)
-        if self.followed > self.most_followed:
-            raise too_many_followed(self.drawing.name, self.most_followed)
+        if self.followed > FOLLOWED_MOST:
+            raise too_many_followed(self.drawing.name)
 
     def markup(self, el) -> int:
         """The characters of ``el`` a reach reads again, its children apart: its attributes' values, but those
@@ -566,8 +563,8 @@ class _Reader:
         """One piece worked on, drawn or found too small to draw: counted when its element was reached before."""
         if self.again:
             self.expanded += 1
-            if self.expanded > self.most:
-                raise too_many_drawn(self.drawing.name, "use elements", most=self.most)
+            if self.expanded > EXPANDED_MOST:
+                raise too_many_drawn(self.drawing.name, "use elements")
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
@@ -834,7 +831,7 @@ def read_svg(path) -> ImportedDrawing:
         whole = (box[2], box[3])
     else:  # no viewBox: user units are pixels, the viewport the root's size in them
         whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
-    reader = _Reader(path.name, root, whole, len(data))
+    reader = _Reader(path.name, root, whole)
     reader.drawing.stated_unit = stated_unit(root.get("width"), root.get("height"))
     try:
         for child in root:
