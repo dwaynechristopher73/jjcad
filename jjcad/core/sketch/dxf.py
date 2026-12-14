@@ -9,7 +9,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   draws it, straight through its fitted vertices, never its hidden frame; widths and linetypes are ignored.
 - A spline with control points becomes a control-point B-spline on exactly the file's curve: clamped at its domain's
   ends when the file's knots are not (OCCT's ``Segment``), and a rational one approximated within 0.000001 mm (taking
-  a file with no unit at an inch; the sketch's B-spline has no weights); a spline with fit points only becomes a
+  a file with no unit at an inch; the sketch's B-spline has no weights), or within what a double can tell at the
+  curve's own size where that is more, which the drawing's notes then say; a spline with fit points only becomes a
   fit-point spline through them, with the file's end tangents (backlog P7 waits for Control Point Frame editing, G7).
 - "Any 3D geometry contained in the DXF file is ignored" (the SPEC's [A4]): a 3D face, solid, mesh or surface, and a
   curve or polyline that does not lie flat in a plane parallel to XY (skipped whole), are skipped and counted; a flat
@@ -41,7 +42,9 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   where it stands. So one entity of a block costs one piece for reaching it and, for a kind that is read, one more for
   each point its copy holds (``_cost``), and each place of a reference one. What is then done with a copy grows with
   those points and no faster: a fit spline is interpolated again in a time that grows with its fit points (a closed
-  one's seam solved so, ``splines.periodic_tangent``; S345 (1)). What a reference reaches for the first time is the file's own, bounded by the file's size; what it
+  one's seam solved so, ``splines.periodic_tangent``; S345 (1)), and a rational spline of a block is approximated once
+  for the block, each place copying the curve without weights that came of it and costing that curve's points
+  (``_Sums.rational``; S345 (2)). What a reference reaches for the first time is the file's own, bounded by the file's size; what it
   reaches again is counted, and past ``imported.EXPANDED_MOST``, whatever the file's size, the file is refused whole in one
   sentence: before anything is read, with the file's own count, by the same costs summed from the blocks
   (``drawn_by``, each block counted once), and by the walk itself should it ever spend more. A block that holds
@@ -56,14 +59,16 @@ from __future__ import annotations
 import dataclasses
 import logging
 import math
+from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
 from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
+from jjcad.kernel.bspline2d import clamped, weighted
 
 log = logging.getLogger(__name__)
 
@@ -179,7 +184,8 @@ def _cost(part) -> int:
     it, whatever it is, and for a kind the reader draws (``READ``) one more for each point its copy holds. An entity
     of any other kind is counted where it stands and never copied, and a copy is bare of all but its geometry
     (``_bare``); what the read does with a copy must grow with its points and no faster, or it is a cost outside the
-    count (a closed fit spline's seam once took the square of them in memory, S345 (1)). A reference is not costed here: each of its places is spent as it is
+    count (a closed fit spline's seam once took the square of them in memory, S345 (1)). A rational spline's cost is
+    that of what a place copies in its stead (``_Sums.cost``). A reference is not costed here: each of its places is spent as it is
     reached, and its block's entities with it."""
     return 1 + (_points(part) if part.dxftype() in READ else 0)
 
@@ -231,13 +237,38 @@ def doc_name(doc) -> str:
     return str(getattr(doc, "jjcad_name", "The file"))
 
 
+class _Stood(NamedTuple):
+    """What every place copies in the stead of a block's rational spline (``_Sums.rational``)."""
+
+    spline: Any  # the curve without weights, in the block's own frame; None where it could not be approximated
+    error: float  # how far that curve is from the file's at most, in the file's units
+
+
+def _stretch(m) -> float:
+    """The most the transform ``m`` (ezdxf's ``Matrix44``) lengthens anything in the XY plane: the larger singular
+    value of its two by two part, in closed form."""
+    (a, b, _z), (c, d, _w) = m.ux, m.uy
+    squares, cross = a * a + b * b + c * c + d * d, a * d - b * c
+    return math.sqrt((squares + math.sqrt(max(0.0, squares * squares - 4.0 * cross * cross))) / 2.0)
+
+
+def _plain(value: float) -> str:
+    """``value`` to two figures, written out in full: 0.000025, never 2.5e-05."""
+    return f"{Decimal(f'{value:.2g}'):f}"
+
+
 class _Sums:
-    """What one file's blocks cost, summed once each (``drawn_by``). A block is known by itself, never by how a
+    """What one file's blocks cost, summed once each (``drawn_by``), and what stands in at every place for each
+    rational spline in them (``rational``): the count before the read and the walk share one, so both cost a block
+    alike and each rational spline is approximated once for the two. A block is known by itself, never by how a
     reference spells its name: ezdxf finds a block whatever the case of the name, so a thousand spellings of one name
     are one block, summed once."""
 
-    def __init__(self, doc) -> None:
+    def __init__(self, doc, tolerance: float = APPROX_MM / UNIT_MM["in"]) -> None:
         self.doc = doc
+        self.tolerance = tolerance  # a rational spline's approximation, in the file's units; a file with no unit's when not given
+        self.rationals: dict[int, _Stood | None] = {}  # an entity's id -> what a place copies in its stead (``rational``)
+        self.bare = _bare()
         self.found: dict[str, Any] = {}  # a spelling -> its block, or None
         self.names: dict[int, str] = {}  # a block's id -> the first spelling that found it
         self.counted: dict[int, float] = {}  # a block's id -> what one place of it costs
@@ -254,12 +285,56 @@ class _Sums:
     def held_by_name(self) -> dict[str, float]:
         return {self.names[key]: own for key, own in self.held.items()}
 
+    def rational(self, part) -> _Stood | None:
+        """What every place of a reference copies in the stead of ``part``, a rational spline that lies flat in its
+        block, worked out once however many places the block has (item E15; S345 (2)). The sketch's B-spline has no
+        weights, so a rational spline is drawn as a curve without them that stays within the tolerance of it
+        (``kernel.bspline2d.clamped``); that curve carried through a place's transform is the place's curve, as near
+        to it as the transform stretches the error. So one approximation serves every place, and a place copies and
+        costs the points of the curve that came of it, not the approximating again (16,384 places of one quarter
+        circle took 4 ms each, which no count saw). None for any other entity, and for a rational spline that does
+        not lie flat in its block: whether a place lays it flat is the place's to tell, so it is approximated there,
+        and that work spent there (``_Reader._control_spline``)."""
+        key = id(part)
+        if key not in self.rationals:
+            self.rationals[key] = self._approximated(part)
+        return self.rationals[key]
+
+    def _approximated(self, part) -> _Stood | None:
+        if part.dxftype() != "SPLINE":
+            return None
+        try:
+            points = [tuple(p) for p in part.control_points]
+            weights = [float(w) for w in part.weights]
+            if not weighted(weights, len(points)) or any(abs(p[2] - points[0][2]) > FLAT for p in points):
+                return None
+            made = clamped([(float(p[0]), float(p[1])) for p in points], [float(k) for k in part.knots], int(part.dxf.degree), weights, self.tolerance)
+            spline = part.copy(copy_strategy=self.bare)
+            spline.control_points = [(x, y, points[0][2]) for x, y in made.poles]
+            spline.knots = splines.flat_knots(made.knots, made.mults)
+            spline.weights, spline.fit_points, spline.dxf.degree = [], [], made.degree
+        except Exception as exc:  # noqa: BLE001 - a curve OCCT refuses to approximate, or a spline damaged past reading
+            log.warning("SPLINE %.60s of a block skipped at each place: %.200s", part.dxf.get("handle", "?"), exc)
+            return _Stood(None, 0.0)
+        return _Stood(spline, made.error)
+
+    def cost(self, part) -> int:
+        """What the read spends on ``part``, an entity of a block, each time a reference reaches it: ``_cost`` of what
+        a place copies (``rational``), and its reach alone for a rational spline no place can draw."""
+        stood = self.rational(part)
+        if stood is None:
+            return _cost(part)
+        return 1 if stood.spline is None else _cost(stood.spline)
+
 
 def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = ()) -> float:
     """What the read would spend on the block reference ``entity``, its nested references and a MINSERT's rows and
     columns counted through, without reading any (item E15): the walk's own costs summed, one piece for each place
-    of the reference and, at each place, each entity of its block by its cost (``_cost``) and each reference in it
-    by this count. Infinity for a block that holds itself. ``sums`` keeps each block's sum, so a block named a
+    of the reference and, at each place, each entity of its block by its cost (``_Sums.cost``) and each reference in
+    it by this count. The walk spends the same but in two cases: a place that cannot be built is skipped where the
+    count took it as built (the count is then the larger), and a rational spline tilted in its block that a place lays
+    flat is approximated there, which only the walk can know (``_Reader._control_spline``: the walk then refuses by
+    itself). Infinity for a block that holds itself. ``sums`` keeps each block's sum, so a block named a
     thousand times is summed once, how deep its blocks go below it, so a block reached deeper than where it was
     summed still counts its depth, and what each block reached holds itself, the file's own: its entities' costs and
     one place of each reference in it. A reference to an empty block, or to a block the file does not define, costs
@@ -284,7 +359,7 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
                 height = max(height, 1 + sums.heights.get(id(sums.block(str(part.dxf.get("name", "")))), 0))
                 own += 1  # the first place of a reference the block holds is the file's own
             else:
-                cost = _cost(part)
+                cost = sums.cost(part)
                 total += cost
                 own += cost
         sums.counted[key], sums.heights[key], sums.held[key] = total, height, own
@@ -293,12 +368,12 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
     return rows * columns * (1.0 + sums.counted[key])
 
 
-def repeated_by(doc) -> float:
+def repeated_by(doc, sums: _Sums | None = None) -> float:
     """What the model space's block references would make the read spend again, past the first reach of each thing
     they reach (``drawn_by``; infinity for a block that holds itself): a block reached once, however large, is
     geometry the file holds outright, bounded by its size, and is read (a traced outline kept in one block); the
     reaches after it are what multiply."""
-    sums = _Sums(doc)
+    sums = _Sums(doc) if sums is None else sums
     total = 0.0
     references = 0
     for entity in doc.modelspace():
@@ -308,11 +383,11 @@ def repeated_by(doc) -> float:
     return total - sum(sums.held.values()) - references
 
 
-def refuse_past_the_most(doc, name: str) -> None:
+def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     """Refuse a file whose model space's block references would spend again more than ``EXPANDED_MOST``, or name a
-    block that holds itself, before anything of it is read."""
+    block that holds itself, before anything of it is read; ``sums`` is the reader's own, kept for its walk."""
     doc.jjcad_name = name  # for the count's own refusal (``doc_name``)
-    again = repeated_by(doc)
+    again = repeated_by(doc, sums)
     if math.isinf(again) or math.isnan(again):
         raise _holds_itself(name)
     if again > EXPANDED_MOST:
@@ -320,10 +395,14 @@ def refuse_past_the_most(doc, name: str) -> None:
 
 
 class _Reader:
-    def __init__(self, name: str, doc: Any = None) -> None:
-        self.drawing = ImportedDrawing(name)
+    def __init__(self, name: str, doc: Any = None, unit: str | None = None) -> None:
+        self.drawing = ImportedDrawing(name, unit=unit, stated_unit=unit)
+        # millimetres per file unit; a file with no unit is taken at an inch, the larger of the design's two units, so
+        # the approximation holds whichever of them the insert uses (Insert DXF's other units are rare for such a file)
+        self.per_unit = UNIT_MM[unit] if unit else UNIT_MM["in"]
         self.approximated: list[float] = []  # each rational spline's approximation error in millimetres
         self.doc = doc  # ezdxf's document, for a reference's block
+        self.sums = _Sums(doc, APPROX_MM / self.per_unit)  # the blocks' costs and their rational splines, the count's and the walk's
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
         # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
@@ -331,7 +410,7 @@ class _Reader:
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
         self.open: list[int] = []  # the ids of the blocks being walked now, outermost first
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
-        self.bare = _bare()  # how the read copies: an entity's geometry and nothing else
+        self.bare = self.sums.bare  # how the read copies: an entity's geometry and nothing else
 
     def spend(self, thing, amount: int, own: int | None = None) -> None:
         """``amount`` pieces of work on ``thing`` (an entity of a block, or the places of a reference), counted as it
@@ -464,10 +543,15 @@ class _Reader:
                     self._not_exploded(entity, exc)
                     self.skip("INSERT")
                     continue
-                for part, pieces in made:
+                for part, pieces, stood in made:
                     if pieces is not None:  # a kind the reader draws: its copy, carried through
                         for piece in pieces:
+                            drawn = len(self.drawing.entities)
                             self.walk(piece, layer)
+                            if stood is not None and len(self.drawing.entities) > drawn:  # a rational spline's curve, drawn here: its error here
+                                self.approximated.append(stood.error * _stretch(m) * self.per_unit)
+                        if stood is not None and stood.spline is None:
+                            self.skip("spline")
                         continue
                     kind = part.dxftype()
                     if kind == "INSERT":
@@ -481,19 +565,23 @@ class _Reader:
     def _exploded(self, block, m) -> list:
         """The entities of ``block`` at one place of a reference, in the block's order: each with the pieces its bare
         copy becomes under ``m`` when it is of a kind the reader draws, else None (a reference, walked by the caller;
-        any other kind, counted by the caller where it stands, never copied). Each entity but a reference is spent
-        here by its cost, before its copy is made."""
+        any other kind, counted by the caller where it stands, never copied), and with what stands in for it when it
+        is a rational spline (``_Sums.rational``: the curve copied in its stead; no piece where it has none). Each
+        entity but a reference is spent here by its cost, before its copy is made."""
         made = []
         for part in block:
             kind = part.dxftype()
             if kind == "INSERT":
-                made.append((part, None))  # its places are spent as each is reached
+                made.append((part, None, None))  # its places are spent as each is reached
                 continue
-            self.spend(part, _cost(part))
-            if kind in READ and not (kind == "POLYLINE" and (part.is_poly_face_mesh or part.is_polygon_mesh)):
-                made.append((part, list(_moved(self._copied(part), m, self._dropped))))
+            self.spend(part, self.sums.cost(part))
+            stood = self.sums.rational(part)
+            if stood is not None:
+                made.append((part, [] if stood.spline is None else list(_moved(self._copied(stood.spline), m, self._dropped)), stood))
+            elif kind in READ and not (kind == "POLYLINE" and (part.is_poly_face_mesh or part.is_polygon_mesh)):
+                made.append((part, list(_moved(self._copied(part), m, self._dropped)), None))
             else:
-                made.append((part, None))
+                made.append((part, None, None))
         return made
 
     def _copied(self, part):
@@ -627,15 +715,12 @@ class _Reader:
         return Spline("", fit=fit, closed=closed, params=made.params, knots=made.knots, mults=made.mults, poles=made.poles, degree=made.degree)
 
     def _control_spline(self, entity) -> BSpline:
-        from jjcad.kernel.bspline2d import clamped
-
-        # millimetres per file unit; a file with no unit is taken at an inch, the larger of the design's two units, so
-        # the approximation holds whichever of them the insert uses (Insert DXF's other units are rare for such a file)
-        per_unit = UNIT_MM[self.drawing.unit] if self.drawing.unit else UNIT_MM["in"]
         poles = [(float(p[0]), float(p[1])) for p in entity.control_points]
-        made = clamped(poles, [float(k) for k in entity.knots], int(entity.dxf.degree), [float(w) for w in entity.weights], APPROX_MM / per_unit)
+        made = clamped(poles, [float(k) for k in entity.knots], int(entity.dxf.degree), [float(w) for w in entity.weights], self.sums.tolerance)
         if made.approximated:
-            self.approximated.append(made.error * per_unit)
+            if self.open:  # at a place of a reference: a rational spline its block does not hold flat and this place does, so
+                self.spend(self, len(made.poles) + len(made.knots), 0)  # approximated here: this place's work, past its copy's points
+            self.approximated.append(made.error * self.per_unit)
         return BSpline("", poles=made.poles, knots=made.knots, mults=made.mults, degree=made.degree)
 
 
@@ -671,11 +756,10 @@ def read_dxf(path) -> ImportedDrawing:
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")
     doc, repaired = _open(path)
-    reader = _Reader(path.name, doc)
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
-        reader.drawing.unit = reader.drawing.stated_unit = INSUNITS.get(code)
-        refuse_past_the_most(doc, path.name)
+        reader = _Reader(path.name, doc, INSUNITS.get(code))
+        refuse_past_the_most(doc, path.name, reader.sums)
         for entity in doc.modelspace():
             reader.whole(entity)
     except ImportFileError:
@@ -692,7 +776,7 @@ def read_dxf(path) -> ImportedDrawing:
         reader.drawing.notes.append(f"{path.name} is damaged; it was read in recover mode, which repairs what it can.")
     if reader.approximated:
         n, worst = len(reader.approximated), max(reader.approximated)
-        within = "0.000001 mm" if worst <= APPROX_MM else f"{worst:.2g} mm"  # what OCCT reached, when it is more than was asked
+        within = "0.000001 mm" if worst <= APPROX_MM else f"{_plain(worst)} mm"  # what was reached, when it is more than was asked
         reader.drawing.notes.append(f"{n} rational spline{'s' if n > 1 else ''} approximated within {within}.")
     log.info("%s: %d entities read, skipped %s, unit %s", path.name, len(reader.drawing.entities), dict(reader.drawing.skipped), reader.drawing.unit)
     return reader.drawing

@@ -73,7 +73,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 120 | Which display style each sketch entity gets (no Qt, no OCCT). |
 | `jjcad/core/sketch/drag.py` | 152 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
-| `jjcad/core/sketch/dxf.py` | 698 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
+| `jjcad/core/sketch/dxf.py` | 782 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
 | `jjcad/core/sketch/editor.py` | 2309 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
@@ -106,7 +106,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/units.py` | 120 | Length units. |
 | `jjcad/core/values.py` | 69 | A command's values (Phase 2.5 item E3a): a length or an angle given to a command is a number in database units (millimetres, degrees: architecture rule 9) or an expression string that may carry its unit and name the design's parameters, as Fusion's ``ValueInput`` takes a real or a string. A plain number inside a string is read in the design's unit, as it is everywhere an expression is typed. |
 | `jjcad/kernel/__init__.py` | 1 | jjcad.kernel |
-| `jjcad/kernel/bspline2d.py` | 228 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
+| `jjcad/kernel/bspline2d.py` | 244 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
 | `jjcad/kernel/measure.py` | 93 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 95 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
@@ -221,7 +221,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-190 modules, 65026 lines.
+190 modules, 65126 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

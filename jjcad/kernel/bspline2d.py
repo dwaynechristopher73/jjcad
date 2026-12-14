@@ -6,7 +6,8 @@ The sketch's B-spline (``core.sketch.model.BSpline``) is clamped, so its first a
 no weights. A DXF's spline may be neither: ``clamped`` builds OCCT's curve from the file's flat knot vector and poles
 (weights too) and gives back poles, knots and multiplicities of the same curve, clamped at its domain's ends by
 ``Segment`` (exact: the scratch spike's largest gap 5.0e-16) and, when the weights differ, approximated by a
-non-rational curve within ``tolerance`` (``Geom2dConvert_ApproxCurve``: a quarter circle came within 5.9e-7 at 1e-6).
+non-rational curve within ``tolerance`` (``Geom2dConvert_ApproxCurve``: a quarter circle came within 5.9e-7 at 1e-6),
+or within what a double can tell at the curve's own size where that is more (``REACH_ULPS``; Phase 2.5 item E15).
 
 The other way (X5's DXF writer): ``control_form`` gives any ``Geom2d`` curve (a fit-point spline, a periodic closed
 one, a letter's trimmed Bezier) as a clamped B-spline with its flat knot vector and weights; a periodic curve made
@@ -27,6 +28,19 @@ import math
 from typing import Any, NamedTuple
 
 from jjcad.core.errors import coded
+
+
+# An approximation is never asked for finer than this many units in the last place of the curve's largest coordinate
+# (item E15; S345 (2)): a tolerance below what a double holds at the curve's size cannot be met, and OCCT then runs to
+# its limit of 200 spans and gives back a curve far off (a quarter circle of radius 1e9 asked for 3.9e-8: 1,405 poles,
+# 2.65 off, in 3.6 ms; at 4 units in the last place it just converges, 508 poles; at 16, 99 poles in 0.3 ms, measured
+# 2026-12-14).
+REACH_ULPS = 16
+
+
+def weighted(weights: list[float] | None, poles: int) -> bool:
+    """Whether ``weights`` make a curve of ``poles`` control points rational: one for each pole, and not all the same."""
+    return bool(weights) and len(weights or ()) == poles and max(weights or [1.0]) - min(weights or [1.0]) > 1e-12
 
 
 class Clamped(NamedTuple):
@@ -54,7 +68,8 @@ def _distinct(flat: list[float]) -> tuple[list[float], list[int]]:
 
 def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: int, weights: list[float] | None, tolerance: float) -> Clamped:
     """The curve of ``poles`` on ``flat_knots`` (``len(poles) + degree + 1`` of them) as a clamped non-rational
-    B-spline; ``ValueError`` in words for a curve OCCT refuses or cannot approximate."""
+    B-spline; ``ValueError`` in words for a curve OCCT refuses or cannot approximate. A rational curve is approximated
+    within ``tolerance``, or within ``REACH_ULPS`` units in the last place of its largest coordinate where that is more."""
     from OCP.Geom2d import Geom2d_BSplineCurve
     from OCP.Geom2dConvert import Geom2dConvert_ApproxCurve
     from OCP.GeomAbs import GeomAbs_C2
@@ -65,7 +80,7 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
     if len(flat_knots) != len(poles) + degree + 1:
         raise ValueError(f"{len(flat_knots)} knots for {len(poles)} control points of degree {degree}")
     knots, mults = _distinct(flat_knots)
-    rational = bool(weights) and len(weights or ()) == len(poles) and max(weights or [1.0]) - min(weights or [1.0]) > 1e-12
+    rational = weighted(weights, len(poles))
     pole_array = TColgp_Array1OfPnt2d(1, len(poles))
     for i, (x, y) in enumerate(poles, 1):
         pole_array.SetValue(i, gp_Pnt2d(float(x), float(y)))
@@ -90,7 +105,8 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
         if curve.Value(first).Distance(curve.Pole(1)) > 1e-12 or curve.Value(last).Distance(curve.Pole(curve.NbPoles())) > 1e-12:
             curve.Segment(first, last)  # clamped at the domain's ends: the same curve
         if rational:
-            approx = Geom2dConvert_ApproxCurve(curve, tolerance, GeomAbs_C2, 200, 9)
+            reach = REACH_ULPS * math.ulp(max(abs(c) for pole in poles for c in pole))
+            approx = Geom2dConvert_ApproxCurve(curve, max(tolerance, reach), GeomAbs_C2, 200, 9)
             if not approx.HasResult():
                 raise ValueError("a rational spline could not be approximated")
             curve, error = approx.Curve(), approx.MaxError()

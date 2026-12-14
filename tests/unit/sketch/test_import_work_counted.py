@@ -433,7 +433,7 @@ def test_the_walk_keeps_its_own_edges_were_the_count_before_it_ever_short(tmp_pa
     assert dxf.repeated_by(ezdxf.readfile(chain(imported.NESTED_MOST, "B100"))) == 100 + 1, "B100's chain a second time: its 100 places below it and its line"
     assert dxf.repeated_by(ezdxf.readfile(looped)) == float("inf")
 
-    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name: None)  # the walk alone from here
+    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name, sums=None: None)  # the walk alone from here
     with pytest.raises(ImportFileError) as caught:
         read_dxf(looped)
     assert str(caught.value) == "loop.dxf was not read: a block in it holds itself, so its drawing has no end."
@@ -473,12 +473,18 @@ def plan(blocks: int, each: int):
 
 def test_what_the_count_sums_before_the_read_is_what_the_read_spends(tmp_path):
     """The refusal before anything is read is the walk's own costs summed from the blocks (``drawn_by``), not a second
-    rule: for files of every shape the walk meets, the sum equals what the read then spends, to the piece."""
+    rule: for files of every shape the walk meets, a spline of each kind among them (fit points, closed, control
+    points, and a rational one costed by the curve a place copies), the sum equals what the read then spends, to the
+    piece. (The two are apart only where a place cannot be built, which the count takes as built, and where a place
+    lays a tilted rational spline flat, which the walk spends as it meets it: each has its own test.)"""
     nested = ezdxf.new("R2010")
     b0 = nested.blocks.new("B0")
     b0.add_line((0, 0), (1, 1))
     b0.add_lwpolyline([(0, 0), (1, 0), (1, 1), (0, 1)])
     b0.add_spline([(0, 0), (1, 2), (2, 0), (3, 2)])
+    closed_spline(b0, 12)
+    b0.add_open_spline([(0, 0), (1, 3), (2, -1), (3, 2), (4, 0)])
+    quarter(b0, 10.0)
     b0.add_text("words")
     b0.add_mesh()
     for n in range(1, 6):
@@ -522,7 +528,7 @@ def test_the_read_itself_refuses_past_the_most_were_the_count_before_it_ever_sho
     path = saved(doc, tmp_path / "doubling.dxf")
     with pytest.raises(ImportFileError, match=r"its block references repeat 196,573 pieces, .* more than the 20,000 JJ CAD reads"):
         read_dxf(path)
-    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name: None)
+    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name, sums=None: None)
     with pytest.raises(ImportFileError) as caught:
         read_dxf(path)
     assert (
@@ -939,3 +945,188 @@ def refusal_of(read, path) -> tuple[str, float, float]:
     drawing, words, fastest, slowest = twice(read, path)
     assert drawing is None and words, f"{path.name} was read, not refused"
     return words, fastest, slowest
+
+
+ROOT_HALF = math.sqrt(0.5)
+ASKED = 1e-6 / 25.4  # 0.000001 mm in a file with no unit, taken at an inch
+
+
+def quarter(space, radius: float, lift=lambda x, y: (x, y, 0.0), weights=(1.0, ROOT_HALF, 1.0)):
+    """A quarter circle of ``radius`` about the origin as CAD programs write one: a rational spline of degree two on
+    three control points, the middle one's weight the root of a half; ``lift`` puts its plane where a test wants it."""
+    points = [lift(radius, 0.0), lift(radius, radius), lift(0.0, radius)]
+    return space.add_rational_spline(points, list(weights), degree=2, knots=[0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
+
+
+def flat_quarter(radius: float, tolerance: float):
+    """What the kernel makes of that quarter circle, lying flat, asked for ``tolerance``."""
+    from jjcad.kernel import bspline2d
+
+    return bspline2d.clamped([(radius, 0.0), (radius, radius), (0.0, radius)], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 2, [1.0, ROOT_HALF, 1.0], tolerance)
+
+
+def off_the_circle(entity, radius: float, centre=(0.0, 0.0)) -> float:
+    """How far a drawn B-spline strays from the circle of ``radius`` about ``centre``, at 480 points along it."""
+    curve = splines.curve2d(entity.poles, entity.knots, entity.mults, entity.degree)
+    return max(abs(math.dist(point, centre) - radius) for point in splines.sample(curve, 40))
+
+
+def approximations(monkeypatch) -> list:
+    """Every rational curve the kernel is asked to approximate from here on, whichever reader's code asks."""
+    from jjcad.kernel import bspline2d
+
+    asked, plain = [], bspline2d.clamped
+
+    def seen(poles, flat_knots, degree, weights, tolerance):
+        if bspline2d.weighted(weights, len(poles)) if hasattr(bspline2d, "weighted") else len(set(weights or ())) > 1:
+            asked.append(tolerance)
+        return plain(poles, flat_knots, degree, weights, tolerance)
+
+    monkeypatch.setattr(bspline2d, "clamped", seen)
+    monkeypatch.setattr(dxf, "clamped", seen, raising=False)
+    return asked
+
+
+def test_a_rational_curve_is_approximated_to_what_a_double_can_tell_at_its_size():
+    """Mr. Hamilton's FAIL (S345 (2)), the root: the tolerance was an absolute 0.000001 mm, below what a double holds
+    for a large curve (one unit in the last place of 1e9 is 1.2e-7, three times the 3.9e-8 asked of a file with no
+    unit), so OCCT ran to its limit of 200 spans and gave back a curve 2.65 off, 1,405 poles. The tolerance asked is
+    never finer than 16 units in the last place of the curve's largest coordinate, which it reaches."""
+    from jjcad.kernel import bspline2d
+
+    for radius in (10.0, 1e6, 1e9, 1e12):
+        made = flat_quarter(radius, ASKED)
+        reach = max(ASKED, 16 * math.ulp(radius))
+        assert made.approximated and 0.0 < made.error <= reach and len(made.poles) < 200, f"radius {radius:g}: {len(made.poles)} poles, {made.error:g} off"
+        spline = type("Drawn", (), {"poles": made.poles, "knots": made.knots, "mults": made.mults, "degree": made.degree})
+        assert off_the_circle(spline, radius) <= 2 * reach, f"radius {radius:g}"
+    assert bspline2d.REACH_ULPS == 16
+    assert max(ASKED, 16 * math.ulp(1e6)) == ASKED < 16 * math.ulp(1e9), "an ordinary curve is asked for what it always was"
+    assert bspline2d.weighted([1.0, 0.5, 1.0], 3) and not bspline2d.weighted([1.0, 0.5], 3) and not bspline2d.weighted([2.0, 2.0, 2.0], 3)
+    assert not bspline2d.weighted(None, 3) and not bspline2d.weighted([], 0)
+
+
+@pytest.mark.timing
+def test_four_hundred_rational_splines_larger_than_the_tolerance_can_reach_are_read_within_a_second(tmp_path):
+    """The same root with no reference at all (the reviewer's figure: about 4 ms a spline in model space): 400 quarter
+    circles of radius 1e9 in a file with no unit took a second and a half and came back 67 mm off. Each is drawn within
+    what a double tells at that size, which the note says in full."""
+    doc = ezdxf.new("R2010", units=0)
+    for _ in range(400):
+        quarter(doc.modelspace(), 1e9)
+    path = saved(doc, tmp_path / "large.dxf")
+    drawing, words, fastest, slowest = twice(read_dxf, path)
+    print(f"\nDXF, 400 rational quarter circles of radius 1e9 read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is not None, words
+    assert len(drawing.entities) == 400 and {entity.type for entity in drawing.entities} == {"bspline"} and not drawing.skipped
+    assert max(off_the_circle(entity, 1e9) for entity in drawing.entities[:3]) <= 32 * math.ulp(1e9)
+    assert drawing.notes == ["400 rational splines approximated within 0.000025 mm."]
+    assert fastest < WITHIN_S, f"the read took {fastest:.2f} s"
+
+
+@pytest.mark.timing
+def test_a_block_s_rational_spline_at_a_thousand_places_is_counted_by_the_curve_each_place_copies_and_finishes_within_a_second(tmp_path):
+    """Mr. Hamilton's FAIL and the reviewer's blocker (S345 (2)): a rational spline was approximated again at every
+    copy, about 4 ms each for one the tolerance could not reach, and counted by its own 13 numbers, so a thousand
+    places of one quarter circle were under the most and took 3.6 s. It is approximated once for its block, and a
+    place costs the points of the curve it copies: a thousand of them are refused by the count, nothing read."""
+    doc = ezdxf.new("R2010", units=0)
+    part = quarter(doc.blocks.new("Q"), 1e9)
+    array(doc, "Q", 1000, 1)
+    path = saved(doc, tmp_path / "places.dxf")
+    drawing, words, fastest, slowest = twice(read_dxf, path)
+    print(f"\nDXF, 1,000 places of a rational quarter circle of radius 1e9 {'refused' if words else 'read'} in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is None, f"read: {len(drawing.entities):,} copies, each approximated again"
+    made = flat_quarter(1e9, ASKED)
+    each = 1 + len(made.poles) + len(splines.flat_knots(made.knots, made.mults))  # the curve a place copies: its reach, its poles and its knots
+    assert each > 100 > 1 + 3 + 6 + 3 and dxf._Sums(doc, ASKED).cost(part) == each
+    assert words == (
+        f"places.dxf was not read: its block references repeat {999 * (1 + each):,} pieces, a curve counted by its points and each copy of a block once, "
+        "more than the 20,000 JJ CAD reads that way from one file."
+    )
+    assert fastest < WITHIN_S, f"it took {fastest:.2f} s"
+
+
+def test_a_block_s_rational_spline_is_approximated_once_and_every_place_draws_that_curve(tmp_path, monkeypatch):
+    """Sixty places of the quarter circle of radius 1e9, two of them scaled: one approximation, made for the block,
+    and each place's curve is the circle at that place, as near as the place's scale stretches the error; the note
+    gives the largest. What the count sums before the read is what the read spends."""
+    doc = ezdxf.new("R2010", units=0)
+    quarter(doc.blocks.new("Q"), 1e9)
+    array(doc, "Q", 58, 1).dxf.row_spacing = 5.0
+    doc.modelspace().add_blockref("Q", (0, 0), dxfattribs={"xscale": 3.0, "yscale": 3.0})
+    doc.modelspace().add_blockref("Q", (7.0, 0), dxfattribs={"xscale": -1.0, "rotation": 30.0})
+    path = saved(doc, tmp_path / "sixty.dxf")
+    asked = approximations(monkeypatch)
+    drawing = read_dxf(path)
+    assert len(asked) == 1, f"{len(asked)} approximations of one block's one spline"
+    made = flat_quarter(1e9, ASKED)
+    assert len(drawing.entities) == 60 and all(len(entity.poles) == len(made.poles) for entity in drawing.entities)
+    reach = 16 * math.ulp(1e9)
+    assert [off_the_circle(entity, 1e9, (0.0, 5.0 * row)) <= 2 * reach for row, entity in enumerate(drawing.entities[:58])] == [True] * 58
+    assert off_the_circle(drawing.entities[58], 3e9) <= 3 * 2 * reach, "the place scaled by three: the circle of three times the radius"
+    assert off_the_circle(drawing.entities[59], 1e9, (7.0, 0.0)) <= 2 * reach, "the place mirrored and turned"
+    assert drawing.notes == [f"60 rational splines approximated within {dxf._plain(made.error * 3 * 25.4)} mm."]
+    assert dxf._plain(2.47e-05) == "0.000025" and dxf._plain(67.3) == "67" and dxf._plain(2.5e-08) == "0.000000025"
+    doc = ezdxf.readfile(path)
+    reader = dxf._Reader("sixty.dxf", doc)
+    for entity in doc.modelspace():
+        reader.whole(entity)
+    each = 1 + len(made.poles) + len(splines.flat_knots(made.knots, made.mults))
+    assert reader.again == dxf.repeated_by(doc) == 57 * (1 + each) + 2 * each, "the array's places after its first, and the curve again at every place but one"
+
+
+def test_a_rational_spline_no_place_draws_is_not_noted_and_one_occt_refuses_is_skipped_at_each_place_and_said_once(tmp_path, caplog):
+    """A place that tilts the block out of the sketch's plane skips its copy as 3D, and the note counts only what was
+    drawn. A rational spline OCCT refuses (a weight of nothing) cannot be approximated: each place skips it, counted
+    as a spline that could not be read, costing its reach alone, and the log says so once, not at every place."""
+    doc = ezdxf.new("R2010", units=4)
+    quarter(doc.blocks.new("Q"), 10.0)
+    doc.modelspace().add_blockref("Q", (0, 0))
+    doc.modelspace().add_blockref("Q", (0, 0), dxfattribs={"extrusion": (0.0, 1.0, 1.0)})
+    drawing = read_dxf(saved(doc, tmp_path / "tilted.dxf"))
+    assert [entity.type for entity in drawing.entities] == ["bspline"] and dict(drawing.skipped) == {"3d": 1}
+    assert drawing.notes == ["1 rational spline approximated within 0.000001 mm."]
+    doc = ezdxf.new("R2010", units=4)
+    quarter(doc.blocks.new("Q"), 10.0, weights=(1.0, 0.0, 2.0))
+    array(doc, "Q", 10, 1)
+    path = saved(doc, tmp_path / "refused.dxf")
+    with caplog.at_level("WARNING", logger="jjcad.core.sketch.dxf"):
+        drawing = read_dxf(path)
+    assert not drawing.entities and dict(drawing.skipped) == {"spline": 10} and not drawing.notes
+    assert len(caplog.records) == 1 and "of a block skipped at each place" in caplog.records[0].getMessage()
+    assert dxf.repeated_by(ezdxf.readfile(path)) == 9 * (1 + 1), "each place after the first, and the spline's reach there"
+
+
+def test_a_rational_spline_a_place_lays_flat_is_approximated_there_and_that_work_is_spent_there(tmp_path, monkeypatch):
+    """A rational spline that does not lie flat in its block is flat or not place by place, so it is approximated
+    where a place lays it flat, and the points that come of it are spent there as they are made: the count before
+    the read cannot see them, and the walk refuses by itself once they pass the most (700 places: 9,786 by the
+    count, 14,000 more by the walk)."""
+    from ezdxf.math import OCS
+
+    tilt = (0.0, 1.0, 1.0)
+    ocs = OCS(tilt)
+
+    def tilted(places: int):
+        doc = ezdxf.new("R2010", units=4)
+        quarter(doc.blocks.new("Q"), 10.0, lift=lambda x, y: tuple(ocs.from_wcs((x, y, 0.0))))  # a reference of this extrusion lays it flat
+        ref = array(doc, "Q", places, 1)
+        ref.dxf.extrusion = tilt
+        return saved(doc, tmp_path / f"laid{places}.dxf")
+
+    asked = approximations(monkeypatch)
+    drawing = read_dxf(tilted(3))
+    assert len(asked) == 3 and [entity.type for entity in drawing.entities] == ["bspline"] * 3 and not drawing.skipped
+    for row, entity in enumerate(drawing.entities):  # the grid steps along the reference's own Y, which leans out of the sketch's plane
+        assert off_the_circle(entity, 10.0, (row * ocs.uy.x, row * ocs.uy.y)) <= 2e-6, f"place {row}"
+    with pytest.raises(ImportFileError) as caught:
+        read_dxf(tilted(700))
+    assert str(caught.value) == "laid700.dxf was not read: its block references would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
+    made = flat_quarter(10.0, 1e-6)
+    extra = len(made.poles) + len(made.knots)
+    doc = ezdxf.readfile(tilted(3))
+    reader = dxf._Reader("laid3.dxf", doc, "mm")
+    for entity in doc.modelspace():
+        reader.whole(entity)
+    assert dxf.repeated_by(doc) == 2 * (1 + 13) and reader.again == 2 * (1 + 13) + 3 * extra, "the count's, and each place's approximation past it"
