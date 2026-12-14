@@ -605,7 +605,7 @@ class _Reader:
         except ImportFileError:  # the whole file's refusal (``count``), not this element's
             raise
         except ValueError as exc:  # a length, a transform or a reference it cannot read: that element only
-            self.told(logging.INFO, "%.60s %.60s skipped: %s", name, el.get("id", ""), exc)
+            self.told(logging.INFO, "%.60s %.60s skipped: %.200s", name, el.get("id", ""), exc)
             self.skip("unreadable")
         return None
 
@@ -875,8 +875,11 @@ def _read_svg(path) -> ImportedDrawing:
     reader = _Reader(path.name, root, whole)
     reader.drawing.stated_unit = stated_unit(root.get("width"), root.get("height"))
     try:
-        for child in root:
-            reader.walk(child, top, "0")
+        try:
+            for child in root:
+                reader.walk(child, top, "0")
+        finally:
+            reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too
     except ImportFileError:  # the file's ``use`` elements past the most: its own sentence
         raise
     except Exception as exc:  # noqa: BLE001 - whatever a damaged file makes of the reader is the file's fault, said as a refusal (item E20)
@@ -885,7 +888,6 @@ def _read_svg(path) -> ImportedDrawing:
     if reader.broken:
         n = reader.broken
         reader.drawing.notes.append(f"{n} path{'s' if n > 1 else ''} in {path.name} had damaged data: the part before the damage was read.")
-    reader.told.close(path.name)
     skipped = reader.drawing.skipped
     log.info("%s: %d entities read, %d skipped of %d kind%s", path.name, len(reader.drawing.entities), sum(skipped.values()), len(skipped), "" if len(skipped) == 1 else "s")
     return reader.drawing

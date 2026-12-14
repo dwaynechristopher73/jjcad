@@ -36,11 +36,20 @@ from jjcad.core.errors import coded
 # 2.65 off, in 3.6 ms; at 4 units in the last place it just converges, 508 poles; at 16, 99 poles in 0.3 ms, measured
 # 2026-12-14).
 REACH_ULPS = 16
+# A rational curve one of whose weights is more than this many times another is refused, not drawn (item E15;
+# item-check's round on session PP72's fix): OCCT's approximation of such a curve is not the curve. Measured on a
+# quarter circle's middle weight, 2026-12-14: at a million times, 271 poles within the tolerance; at 1e12, 371 poles
+# 23,700,000 off; at 1e30 and beyond, a straight line and an error of nothing. No drawing holds such weights (a
+# conic's lie within a few times of each other).
+WEIGHTS_APART_MOST = 1e6
 
 
 def weighted(weights: list[float] | None, poles: int) -> bool:
     """Whether ``weights`` make a curve of ``poles`` control points rational: one for each pole, and not all the same."""
-    return bool(weights) and len(weights or ()) == poles and max(weights or [1.0]) - min(weights or [1.0]) > 1e-12
+    if not weights or len(weights) != poles:
+        return False
+    largest = max(abs(w) for w in weights)
+    return max(weights) - min(weights) > 1e-12 * largest  # by their size: weights all scaled small are as rational as any
 
 
 class Clamped(NamedTuple):
@@ -81,6 +90,8 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
         raise ValueError(f"{len(flat_knots)} knots for {len(poles)} control points of degree {degree}")
     knots, mults = _distinct(flat_knots)
     rational = weighted(weights, len(poles))
+    if rational and max(abs(w) for w in weights or ()) > WEIGHTS_APART_MOST * min(abs(w) for w in weights or ()):
+        raise ValueError("one of its weights is more than a million times another, past what JJ CAD draws")
     pole_array = TColgp_Array1OfPnt2d(1, len(poles))
     for i, (x, y) in enumerate(poles, 1):
         pole_array.SetValue(i, gp_Pnt2d(float(x), float(y)))

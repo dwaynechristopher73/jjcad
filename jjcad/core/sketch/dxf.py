@@ -89,6 +89,12 @@ TAU = 2 * math.pi
 FLAT = 1e-9  # a coordinate along Z or an extrusion's X and Y this small is flat
 SMALL = 1e-9  # a curve shorter or smaller than this in the file's units is too small to draw
 APPROX_MM = 1e-6  # a rational spline's approximation, in millimetres
+# The points an approximation may make for each of its curve's own (control points, knots and weights) as the file's
+# own work, bounded by the file's size; the points it makes past that are counted against the most, for they multiply
+# what the file holds as a reference does (item E15; item-check's round on session PP72's fix). A real arc's curve
+# has under twice its own points, a quarter circle of radius 1e9 nine times; one made hard by its weights (a million
+# times apart) twenty-six times.
+APPROXIMATED_TIMES = 8
 
 # $INSUNITS codes (the DXF reference's HEADER section) -> UNIT_MM keys; 0 and the astronomical ones are "no units"
 INSUNITS: dict[int, str] = {
@@ -341,6 +347,12 @@ class _Sums:
             return _cost(part)
         return 1 if stood.spline is None else _cost(stood.spline)
 
+    def own(self, part) -> int:
+        """What of ``cost(part)`` is the file's own the first time a reference reaches ``part``: all of it, but for
+        what a rational spline's approximation added past ``APPROXIMATED_TIMES`` points for each of the spline's own."""
+        cost = self.cost(part)
+        return cost if self.rational(part) is None else min(cost, APPROXIMATED_TIMES * _cost(part))
+
 
 def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = ()) -> float:
     """What the read would spend on the block reference ``entity``, its nested references and a MINSERT's rows and
@@ -374,9 +386,8 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
                 height = max(height, 1 + sums.heights.get(id(sums.block(str(part.dxf.get("name", "")))), 0))
                 own += 1  # the first place of a reference the block holds is the file's own
             else:
-                cost = sums.cost(part)
-                total += cost
-                own += cost
+                total += sums.cost(part)
+                own += sums.own(part)
         sums.counted[key], sums.heights[key], sums.held[key] = total, height, own
     elif len(inside) + sums.heights.get(key, 0) >= NESTED_MOST:  # summed where it was reached shallower: its depth from here
         raise _too_deep(doc_name(doc))
@@ -428,7 +439,7 @@ class _Reader:
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
         self.bare = self.sums.bare  # how the read copies: an entity's geometry and nothing else
 
-    def spend(self, thing, amount: int, own: int | None = None) -> None:
+    def spend(self, thing, amount: int, own: int | None = None, through: str = "block references") -> None:
         """``amount`` pieces of work on ``thing`` (an entity of a block, or the places of a reference), counted as it
         is done. The first time ``thing`` is reached, ``own`` of it is the file's own (all of it when not given: an
         entity; one place of a reference), bounded by the file's size; the rest, and every reach after, is counted
@@ -440,7 +451,7 @@ class _Reader:
             self.reached.add(key)
             self.again += amount - (amount if own is None else own)
         if self.again > EXPANDED_MOST:
-            raise too_many_drawn(self.drawing.name, "block references")
+            raise too_many_drawn(self.drawing.name, through)
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
@@ -483,6 +494,8 @@ class _Reader:
         else:
             try:
                 HANDLERS[kind](self, entity, layer)
+            except ImportFileError:  # the whole file's refusal (``spend``, for what a spline's approximation adds), not this entity's
+                raise
             except (ValueError, ArithmeticError) as exc:  # a degenerate entity (a zero axis, a bad knot vector)
                 self.told(logging.WARNING, "%s %.60s skipped: %.200s", kind, entity.dxf.get("handle", "?"), exc)
                 self.skip("spline" if kind == "SPLINE" else "small")
@@ -603,7 +616,7 @@ class _Reader:
             if kind == "INSERT":
                 made.append((part, None, None))  # its places are spent as each is reached
                 continue
-            self.spend(part, self.sums.cost(part))
+            self.spend(part, self.sums.cost(part), self.sums.own(part))
             stood = self.sums.rational(part)
             if stood is not None:
                 made.append((part, [] if stood.spline is None else list(_moved(self._copied(stood.spline), m, self._dropped)), stood))
@@ -747,8 +760,13 @@ class _Reader:
         poles = [(float(p[0]), float(p[1])) for p in entity.control_points]
         made = clamped(poles, [float(k) for k in entity.knots], int(entity.dxf.degree), [float(w) for w in entity.weights], self.sums.tolerance)
         if made.approximated:
+            points = len(made.poles) + len(made.knots)
             if self.open:  # at a place of a reference: a rational spline its block does not hold flat and this place does, so
-                self.spend(self, len(made.poles) + len(made.knots), 0)  # approximated here: this place's work, past its copy's points
+                self.spend(self, points, 0)  # approximated here: this place's work, past its copy's points
+            else:  # in model space: the file's own work, but for the points made past ``APPROXIMATED_TIMES`` for each of the spline's own
+                past = points - APPROXIMATED_TIMES * (len(poles) + len(entity.knots) + len(entity.weights))
+                if past > 0:
+                    self.spend(self, past, 0, "rational splines")
             self.approximated.append(made.error * self.per_unit)
         return BSpline("", poles=made.poles, knots=made.knots, mults=made.mults, degree=made.degree)
 
@@ -793,9 +811,12 @@ def _read_dxf(path) -> ImportedDrawing:
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
         reader = _Reader(path.name, doc, INSUNITS.get(code))
-        refuse_past_the_most(doc, path.name, reader.sums)
-        for entity in doc.modelspace():
-            reader.whole(entity)
+        try:
+            refuse_past_the_most(doc, path.name, reader.sums)
+            for entity in doc.modelspace():
+                reader.whole(entity)
+        finally:
+            reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too
     except ImportFileError:
         raise
     except Exception as exc:  # noqa: BLE001 - whatever a damaged file makes of ezdxf outside one entity is the file's fault (item E20)
@@ -812,7 +833,6 @@ def _read_dxf(path) -> ImportedDrawing:
         n, worst = len(reader.approximated), max(reader.approximated)
         within = "0.000001 mm" if worst <= APPROX_MM else f"{_plain(worst)} mm"  # what was reached, when it is more than was asked
         reader.drawing.notes.append(f"{n} rational spline{'s' if n > 1 else ''} approximated within {within}.")
-    reader.told.close(path.name)
     skipped = drawing.skipped
     log.info(
         "%s: %d entities read, %d skipped of %d kind%s, unit %s", path.name, len(drawing.entities), sum(skipped.values()), len(skipped), "" if len(skipped) == 1 else "s", drawing.unit

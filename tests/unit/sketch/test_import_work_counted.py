@@ -15,6 +15,7 @@ its work as it does it and marks what it reaches, so there is no such cost:
 from __future__ import annotations
 
 import math
+import os
 import random
 import struct
 import time
@@ -29,6 +30,9 @@ from jjcad.core.sketch.svg import read_svg
 
 HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
 WITHIN_S = 1.0  # the SPEC's second
+# The most is set from what the slower reader draws within a second on Dwayne's PC; the hosted runner has run these
+# files up to four times slower (run 1342), so a read at exactly the most has the headless tier's three seconds there.
+AT_THE_MOST_S = 3.0 if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI") else WITHIN_S
 
 
 def doubling_svg(levels: int, piece: str = '<path id="g0" d="M0 0 L1 1"/>', before: str = "", after: str = "") -> str:
@@ -1027,7 +1031,7 @@ def test_a_block_s_rational_spline_at_a_thousand_places_is_counted_by_the_curve_
     each = 1 + len(made.poles) + len(splines.flat_knots(made.knots, made.mults))  # the curve a place copies: its reach, its poles and its knots
     assert each > 100 > 1 + 3 + 6 + 3 and dxf._Sums(doc, ASKED).cost(part) == each
     assert words == (
-        f"places.dxf was not read: its block references repeat {999 * (1 + each):,} pieces, a curve counted by its points and each copy of a block once, "
+        f"places.dxf was not read: its block references repeat {999 * (1 + each) + each - 8 * 13:,} pieces, a curve counted by its points and each copy of a block once, "
         "more than the 20,000 JJ CAD reads that way from one file."
     )
     assert fastest < WITHIN_S, f"it took {fastest:.2f} s"
@@ -1059,7 +1063,9 @@ def test_a_block_s_rational_spline_is_approximated_once_and_every_place_draws_th
     for entity in doc.modelspace():
         reader.whole(entity)
     each = 1 + len(made.poles) + len(splines.flat_knots(made.knots, made.mults))
-    assert reader.again == dxf.repeated_by(doc) == 57 * (1 + each) + 2 * each, "the array's places after its first, and the curve again at every place but one"
+    assert reader.again == dxf.repeated_by(doc) == 57 * (1 + each) + 2 * each + (each - 8 * 13), (
+        "the array's places after its first, the curve again at every place but one, and at its first reach what it holds past eight times its spline's own"
+    )
 
 
 def test_a_rational_spline_no_place_draws_is_not_noted_and_one_occt_refuses_is_skipped_at_each_place_and_said_once(tmp_path, caplog):
@@ -1330,7 +1336,7 @@ def test_a_read_takes_the_same_time_however_deep_its_caller_stands_and_however_d
     for name, times in sweeps.items():
         print(f"{name}: {', '.join(f'{t * 1000:.0f}' for t in times)} ms; the slowest {max(times) / min(times):.2f} times the fastest")
     for name, times in sweeps.items():
-        assert max(times) < 2.5 * min(times), f"{name}: {min(times) * 1000:.0f} ms to {max(times) * 1000:.0f} ms"
+        assert max(times) < 1.6 * min(times), f"{name}: {min(times) * 1000:.0f} ms to {max(times) * 1000:.0f} ms"
 
 
 @pytest.mark.timing
@@ -1342,9 +1348,13 @@ def test_each_reader_at_exactly_its_most_is_read_within_a_second_whatever_kind_o
     doc = ezdxf.new("R2010")
     doc.blocks.new("ARC").add_arc((0, 0), 1, 10, 200)
     array(doc, "ARC", 73, 137).dxf.xscale = 2.0  # 10,001 places: 10,000 of them and 10,000 arcs again, exactly the most
+    bulged = ezdxf.new("R2010")  # the reviewer's note: each bulged side becomes an arc and, scaled unevenly, an elliptical one, for a piece a vertex
+    bulged.blocks.new("BULGED").add_lwpolyline([(i, i % 2, 0.4) for i in range(10)], format="xyb")
+    array(bulged, "BULGED", 1667, 1).dxf.xscale = 2.0  # 1,667 places: 1,666 of them and 1,666 polylines of 11 pieces again, 19,992
     uses = "<use xlink:href='#a'/>"
     files = {
         "10,001 places of an arc scaled unevenly": (read_dxf, saved(doc, tmp_path / "most.dxf"), 10_001),
+        "1,667 places of a polyline of nine bulged sides scaled unevenly": (read_dxf, saved(bulged, tmp_path / "bulged.dxf"), 1667 * 9),
         "20,000 cubics drawn again": (read_svg, tmp_path / "cubics.svg", 201 * 100),
         "100,000 elements reached again": (read_svg, tmp_path / "bare.svg", 0),
         "500,000 characters read again": (read_svg, tmp_path / "characters.svg", 0),
@@ -1358,7 +1368,7 @@ def test_each_reader_at_exactly_its_most_is_read_within_a_second_whatever_kind_o
         print(f"{name}: read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
         assert drawing is not None, f"{name}: {words}"
         assert len(drawing.entities) == entities, name
-        assert fastest < WITHIN_S, f"{name}: the read took {fastest:.2f} s"
+        assert fastest < AT_THE_MOST_S, f"{name}: the read took {fastest:.2f} s"
     assert {entity.type for entity in read_dxf(tmp_path / "most.dxf").entities} == {"ellipse_arc"}
 
 
@@ -1442,7 +1452,7 @@ def test_the_lines_a_read_writes_say_what_they_said_and_none_too_many(tmp_path, 
         drawing = read_dxf(path)
     assert dict(drawing.skipped) == {"spline": 2, "CIRCLE": 1}
     lines = [record.getMessage() for record in caplog.records]
-    assert lines[0].startswith("SPLINE ") and " of a block skipped at each place: OCCT refused the spline: " in lines[0], "said by the count before the read, which meets the block first"
+    assert lines[0].startswith("SPLINE ") and lines[0].endswith(" of a block skipped at each place: one of its weights is more than a million times another, past what JJ CAD draws"), lines[0]
     assert lines[1] == f"SPLINE {handle} skipped: 2 knots for 5 control points of degree 3"
     assert lines[2] == "CIRCLE in a block not exploded: a radius of nothing"
     assert lines[3] == "said.dxf: 0 entities read, 3 skipped of 2 kinds, unit m" and len(lines) == 4
@@ -1566,3 +1576,92 @@ def test_one_sketch_per_layer_holds_each_layer_s_entities_and_names_no_layer_wit
     assert [(name, [entity.start[0] for entity in part.entities]) for name, part in parts.items()] == [("A", [0.0, 10.0]), ("B", [5.0]), ("C", [15.0])]
     assert dict(drawing.layer_counts()) == {"A": 2, "B": 1, "C": 1}
     assert parts["A"].unit == drawing.unit and parts["A"].noun == drawing.noun
+
+
+def weighty(doc, weight: float, count: int, space=None):
+    for _ in range(count):
+        quarter(doc.modelspace() if space is None else space, 10.0, weights=(1.0, weight, 1.0))
+    return doc
+
+
+@pytest.mark.timing
+def test_rational_splines_made_hard_by_their_weights_are_refused_or_counted_and_finish_within_a_second(tmp_path):
+    """Mr. Hamilton's FLAG (item-check, run wf_77b21ab3-c44) and the reviewer's note: in model space an approximation
+    was the file's own work however much it made. Measured on a quarter circle's middle weight: a million times its
+    neighbours' gives 271 poles from three; 1e12 gives a curve 23,700,000 off, and 1e30 a straight line, neither the
+    file's curve. A weight more than a million times another is refused for its spline alone, at no cost; and the
+    points an approximation makes past eight for each of its curve's own are counted against the most, so 2,000 such
+    splines at a million times are refused in one sentence where they made 542,000 poles in a second and a half."""
+    for name, weight in (("far.dxf", 1e100), ("apart.dxf", 2e6), ("small.dxf", 1e-7)):
+        drawing, words, fastest, _slowest = twice(read_dxf, saved(weighty(ezdxf.new("R2010", units=4), weight, 2000), tmp_path / name))
+        assert drawing is not None and not drawing.entities and dict(drawing.skipped) == {"spline": 2000} and not drawing.notes, f"{name}: {words}"
+        assert fastest < WITHIN_S, f"{name}: {fastest:.2f} s"
+    drawing, words, fastest, slowest = twice(read_dxf, saved(weighty(ezdxf.new("R2010", units=4), 1e6, 2000), tmp_path / "hard.dxf"))
+    print(f"\nDXF, 2,000 rational splines a million times apart in their weights {'refused' if words else 'read'} in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is None, f"read: {len(drawing.entities):,} splines of {sum(len(entity.poles) for entity in drawing.entities):,} poles"
+    assert words == "hard.dxf was not read: its rational splines would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
+    assert fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+    drawing = read_dxf(saved(weighty(ezdxf.new("R2010", units=4), ROOT_HALF, 3000), tmp_path / "arcs.dxf"))
+    assert len(drawing.entities) == 3000 and drawing.notes == ["3000 rational splines approximated within 0.000001 mm."], "real arcs spend nothing"
+
+
+def test_what_an_approximation_makes_past_eight_points_for_each_of_its_curve_s_own_is_counted_where_it_is_made(tmp_path):
+    """The rule at its edges. In model space a spline's curve of eight times its own points and fewer spends nothing;
+    one of more spends what is past that. In a block the curve copied in a rational spline's stead is the file's own
+    up to the same eight times, the first time a reference reaches it, so a hundred blocks of one hard spline each,
+    each placed once, are refused by the count before the read."""
+    from jjcad.kernel import bspline2d
+
+    hard = bspline2d.clamped([(10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 2, [1.0, 1e6, 1.0], 1e-6)
+    past = len(hard.poles) + len(hard.knots) - 8 * (3 + 6 + 3)
+    assert past > 100
+    doc = ezdxf.readfile(saved(weighty(ezdxf.new("R2010", units=4), 1e6, 5), tmp_path / "five.dxf"))
+    reader = dxf._Reader("five.dxf", doc, "mm")
+    for entity in doc.modelspace():
+        reader.whole(entity)
+    assert reader.again == 5 * past and len(reader.drawing.entities) == 5
+    assert dxf.APPROXIMATED_TIMES == 8 and bspline2d.WEIGHTS_APART_MOST == 1e6
+    with pytest.raises(ValueError, match="^one of its weights is more than a million times another, past what JJ CAD draws$"):
+        bspline2d.clamped([(10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 2, [1.0, 1.0000001e6, 1.0], 1e-6)
+    assert bspline2d.weighted([1e-20, 2e-20, 1e-20], 3), "weights all scaled small are as rational as any"
+    assert not bspline2d.weighted([1e-20, 1e-20, 1e-20], 3) and not bspline2d.weighted([5.0, 5.0 + 1e-13, 5.0], 3)
+    blocks = ezdxf.new("R2010", units=4)
+    for n in range(100):
+        weighty(blocks, 1e6, 1, blocks.blocks.new(f"H{n}"))
+        blocks.modelspace().add_blockref(f"H{n}", (n, 0))
+    path = saved(blocks, tmp_path / "blocks.dxf")
+    each = 1 + len(hard.poles) + len(splines.flat_knots(hard.knots, hard.mults))
+    found = ezdxf.readfile(path)
+    assert dxf.repeated_by(found, dxf._Sums(found, 1e-6)) == 100 * (each - 8 * 13) > imported.EXPANDED_MOST
+    with pytest.raises(ImportFileError, match=f"blocks.dxf was not read: its block references repeat {100 * (each - 8 * 13):,} pieces"):
+        read_dxf(path)
+
+
+def test_a_refused_read_still_says_how_many_lines_it_kept_back(tmp_path, monkeypatch, caplog):
+    """The reviewer's note: the line saying how many lines were not written came only from a read that ended well."""
+
+    def damaged(self, entity, layer):
+        raise AttributeError("damaged past reading")
+
+    doc = ezdxf.new("R2010")
+    for i in range(30):
+        doc.modelspace().add_line((i, 0), (i, 1))
+    doc.blocks.new("LOOP").add_blockref("LOOP", (1, 0))
+    doc.modelspace().add_blockref("LOOP", (0, 0))
+    path = saved(doc, tmp_path / "refused.dxf")
+    monkeypatch.setitem(dxf.HANDLERS, "LINE", damaged)
+    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda doc, name, sums=None: None)  # the walk alone meets the block that holds itself
+    with caplog.at_level("WARNING", logger="jjcad.core.sketch"), pytest.raises(ImportFileError, match="holds itself"):
+        read_dxf(path)
+    assert [record.getMessage() for record in caplog.records][-1] == "refused.dxf: 10 more lines about single entities were not written"
+    caplog.clear()
+    path = tmp_path / "refused.svg"
+    path.write_text(HEAD + '<rect width="x" height="1"/>' * 25 + doubling_svg(16)[len(HEAD) :], encoding="utf-8")
+    with caplog.at_level("INFO", logger="jjcad.core.sketch"), pytest.raises(ImportFileError, match="would draw more than 20,000 pieces"):
+        read_svg(path)
+    assert [record.getMessage() for record in caplog.records][-1] == "refused.svg: 5 more lines about single elements were not written"
+    path.write_text(f'{HEAD}<svg width="{"x" * 5000}%"><path d="M0 0 L1 1"/></svg></svg>', encoding="utf-8")
+    caplog.clear()
+    with caplog.at_level("INFO", logger="jjcad.core.sketch"):
+        read_svg(path)
+    assert len(caplog.records[0].getMessage()) < 300, "a line quotes at most 200 characters of what was raised"
