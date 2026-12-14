@@ -48,6 +48,8 @@ def weighted(weights: list[float] | None, poles: int) -> bool:
     """Whether ``weights`` make a curve of ``poles`` control points rational: one for each pole, and not all the same."""
     if not weights or len(weights) != poles:
         return False
+    if not all(math.isfinite(w) for w in weights):
+        return True  # a weight that is no number: rational, for ``clamped`` to refuse, never drawn as if it had no weights
     largest = max(abs(w) for w in weights)
     return max(weights) - min(weights) > 1e-12 * largest  # by their size: weights all scaled small are as rational as any
 
@@ -90,7 +92,8 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
         raise ValueError(f"{len(flat_knots)} knots for {len(poles)} control points of degree {degree}")
     knots, mults = _distinct(flat_knots)
     rational = weighted(weights, len(poles))
-    if rational and max(abs(w) for w in weights or ()) > WEIGHTS_APART_MOST * min(abs(w) for w in weights or ()):
+    sizes = [abs(w) for w in weights or ()] if rational else []
+    if rational and (not all(math.isfinite(size) for size in sizes) or max(sizes) > WEIGHTS_APART_MOST * min(sizes)):  # a weight that is no number among them
         raise coded(ValueError("one of its weights is more than a million times another, past what JJ CAD draws"), "import.file.invalid", detail="weights past drawing")
     pole_array = TColgp_Array1OfPnt2d(1, len(poles))
     for i, (x, y) in enumerate(poles, 1):

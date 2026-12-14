@@ -1276,17 +1276,22 @@ def test_a_damaged_entity_leaves_none_of_its_skips_and_the_entities_before_and_a
 # -- a read's time is the file's, never its caller's (S344 (8), S345 (4) and (6); session PP72) ----------------------------
 
 
+SLOWEST: list[float] = []  # each ``fastest_of``'s slowest sample, in turn
+
+
 def from_a_depth(depth: int, call):
     """``call()`` made from ``depth`` frames further down the stack."""
     return call() if depth == 0 else from_a_depth(depth - 1, call)
 
 
 def fastest_of(reads: int, call) -> float:
+    """The fastest of ``reads`` timings of ``call()`` (decision 168), the slowest kept in ``SLOWEST`` for the print."""
     took = []
     for _ in range(reads):
         began = time.perf_counter()
         call()
         took.append(time.perf_counter() - began)
+    SLOWEST.append(max(took))
     return min(took)
 
 
@@ -1335,6 +1340,7 @@ def test_a_read_takes_the_same_time_however_deep_its_caller_stands_and_however_d
     print()
     for name, times in sweeps.items():
         print(f"{name}: {', '.join(f'{t * 1000:.0f}' for t in times)} ms; the slowest {max(times) / min(times):.2f} times the fastest")
+    print(f"the slowest single read of them all: {max(SLOWEST[-48:]) * 1000:.0f} ms")
     for name, times in sweeps.items():
         assert max(times) < 1.6 * min(times), f"{name}: {min(times) * 1000:.0f} ms to {max(times) * 1000:.0f} ms"
 
@@ -1546,7 +1552,7 @@ def test_a_drawing_of_twenty_thousand_layers_is_counted_filtered_and_checked_wit
     assert imported.place(Sketch(), drawing, Similarity(), others) == [] and imported.drawing_box(drawing, others) is None
     assert drawing.count(names) == 20_000 and drawing.count(others) == 0 and drawing.count() == 20_000 and drawing.count(names[:7]) == 7
     counts = drawing.layer_counts()
-    timed["each layer's count, as the dialog lists them"] = fastest_of(2, lambda: [f"{name} ({n})" for found in [drawing.layer_counts()] for name, n in ((name, found[name]) for name in names)])
+    timed["each layer's count, as the dialog lists them"] = fastest_of(2, lambda: [f"{name} ({n})" for name, n in drawing.layer_rows()])
     assert len(counts) == 20_000 and set(counts.values()) == {1}
     timed["the command's check of 20,000 layers asked for"] = fastest_of(2, lambda: file_ops.checked_layers(drawing, names))
     assert file_ops.checked_layers(drawing, names) == names and file_ops.checked_layers(drawing, None) == names
@@ -1559,14 +1565,14 @@ def test_a_drawing_of_twenty_thousand_layers_is_counted_filtered_and_checked_wit
     parts = drawing.by_layer()
     assert list(parts) == names and all(len(part.entities) == 1 and part.layers == [name] and part.name == "layers.dxf" for name, part in parts.items())
     print()
-    for name, took in timed.items():
-        print(f"{name}: {took * 1000:.1f} ms")
+    for (name, took), slowest in zip(timed.items(), SLOWEST[-len(timed) :]):
+        print(f"{name}: {took * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
         assert took < WITHIN_S, f"{name}: {took:.2f} s"
 
 
-def test_one_sketch_per_layer_holds_each_layer_s_entities_and_names_no_layer_without_any(tmp_path):
-    """The mode's sketches are made from the entities put by layer once: each ticked layer's own, in the order
-    ticked, a ticked layer the drawing does not hold making none."""
+def test_the_entities_put_by_layer_are_each_layer_s_own_in_the_file_s_order(tmp_path):
+    """``by_layer`` and ``layer_counts`` themselves (One Sketch per Layer's use of them is tested below, at
+    ``sketch_features``)."""
     from jjcad.core.sketch.model import Line
 
     drawing = imported.ImportedDrawing("three.dxf")
@@ -1665,3 +1671,67 @@ def test_a_refused_read_still_says_how_many_lines_it_kept_back(tmp_path, monkeyp
     with caplog.at_level("INFO", logger="jjcad.core.sketch"):
         read_svg(path)
     assert len(caplog.records[0].getMessage()) < 300, "a line quotes at most 200 characters of what was raised"
+
+
+# -- item-check's round on that fix (run wf_0ed051cc-923): Mr. Hamilton's three FLAGs ---------------------------------------
+
+
+def test_a_weight_that_is_no_number_is_refused_for_its_spline_in_model_space_and_in_a_block(tmp_path):
+    """Mr. Hamilton's FLAG: judged by their size, weights of 1, infinity, 1 looked all alike (infinity is not more
+    than a millionth of a millionth of itself), so a damaged file's 1e999 was drawn as the curve of its poles with
+    no weights, no note and no skip. A weight that is no number makes its spline rational, and is refused for it."""
+    from jjcad.kernel import bspline2d
+
+    for weight in (float("inf"), float("-inf"), float("nan")):
+        assert bspline2d.weighted([1.0, weight, 1.0], 3), weight
+        with pytest.raises(ValueError, match="one of its weights is more than a million times another"):
+            bspline2d.clamped([(10.0, 0.0), (10.0, 10.0), (0.0, 10.0)], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 2, [1.0, weight, 1.0], 1e-6)
+    for name, weight in (("high.dxf", "1e999"), ("low.dxf", "-1e999")):
+        doc = ezdxf.new("R2010", units=4)
+        quarter(doc.modelspace(), 10.0, weights=(1.0, 7.25, 1.0))
+        quarter(doc.blocks.new("Q"), 10.0, weights=(1.0, 7.25, 1.0))
+        array(doc, "Q", 3, 1)
+        path = saved(doc, tmp_path / name)
+        text = path.read_text(encoding="utf-8")
+        assert text.count(" 41\n7.25\n") == 2
+        path.write_text(text.replace(" 41\n7.25\n", f" 41\n{weight}\n"), encoding="utf-8")
+        drawing = read_dxf(path)
+        assert not drawing.entities and dict(drawing.skipped) == {"spline": 1 + 3} and not drawing.notes, name
+
+
+@pytest.mark.timing
+def test_insert_dxf_s_list_and_its_sketch_for_each_layer_each_take_one_pass_over_the_entities(sketch_registry, monkeypatch):
+    """Mr. Hamilton's FLAG and the reviewer's note: two of the sites his FAIL named had no test that fails when the
+    old way comes back. The dialog's list is what ``layer_rows`` gives, counted in one pass (timed here at 20,000
+    layers), and the dialog asks the drawing for no count of its own; One Sketch per Layer gives ``place`` each
+    layer's own entities and nothing more, in the order ticked, a ticked layer the drawing does not hold making no
+    sketch."""
+    import inspect
+
+    from jjcad.core.document import Document
+    from jjcad.core.sketch.model import Line
+    from jjcad.core.sketch.transform import Similarity
+    from jjcad.plugins.sketch import file_ops, insert_tools
+
+    drawing = layered(20_000)
+    took = fastest_of(2, drawing.layer_rows)
+    assert drawing.layer_rows()[:2] == [("L0", 1), ("L1", 1)] and len(drawing.layer_rows()) == 20_000
+    print(f"\nthe dialog's rows for 20,000 layers: {took * 1000:.1f} ms")
+    assert took < WITHIN_S, f"the rows took {took:.2f} s"
+    shown = inspect.getsource(insert_tools.InsertDxfDialog._show_layers)
+    assert "layer_rows()" in shown and ".count(" not in shown and "layer_counts" not in shown, "the list is filled from the drawing's rows alone"
+
+    three = imported.ImportedDrawing("three.dxf")
+    for layer, x in (("A", 0.0), ("B", 5.0), ("A", 10.0), ("C", 15.0)):
+        three.add(Line("", start=(x, 0.0), end=(x, 1.0)), layer)
+    assert three.layer_rows() == [("A", 2), ("B", 1), ("C", 1)]
+    given, plain = [], file_ops.place
+
+    def seen(sketch, source, sim, layers=None):
+        given.append((list(layers or ()), list(source.layers)))
+        return plain(sketch, source, sim, layers)
+
+    monkeypatch.setattr(file_ops, "place", seen)
+    features = file_ops.sketch_features(Document(), three, Similarity(), ["C", "NOT THERE", "A"], dict(insert_tools.XY), per_layer=True)
+    assert [(feature.name, len(feature.params["entities"])) for feature in features] == [("C", 1), ("A", 2)]
+    assert given == [(["C"], ["C"]), (["A"], ["A", "A"])], "each layer's own entities, never the whole drawing once a layer"

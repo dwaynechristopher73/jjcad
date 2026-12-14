@@ -278,6 +278,12 @@ class ImportedDrawing:
         which is the layers times the entities in a file whose every line has a layer of its own."""
         return Counter(self.layers)
 
+    def layer_rows(self) -> list[tuple[str, int]]:
+        """Insert DXF's list: each layer that holds geometry, in the order the layers first appear, with how many
+        entities it holds, the whole of it from one pass over the drawing (``layer_counts``)."""
+        counts = self.layer_counts()
+        return [(name, counts[name]) for name in self.layer_names()]
+
     def by_layer(self) -> dict[str, ImportedDrawing]:
         """The drawing's entities put by layer in one pass: a drawing for each layer, in the order the layers first
         appear, each holding its layer's entities in the file's order (One Sketch per Layer places each in turn)."""
