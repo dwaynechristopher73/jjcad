@@ -1,0 +1,6 @@
+1. long_layer.dxf: 431,879 bytes
+   read in 12.34 s: 19,800 entities, 19,800 on the long layer, its string 1 object(s)
+2. place's filter, the layer ticked as a fresh string: 0.06 s for 19,800 entities
+   drawing_box on the layer ticked as a fresh string: 0.07 s
+   the same filter with the drawing's own string: 0.060 s
+3. nested_40.dxf: refused: nested_40.dxf was not read: a block in it holds itself, so its drawing has no end.

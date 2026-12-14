@@ -1,0 +1,11 @@
+weight 0.7071: 2.54 ms, 15 poles, 3 knots, error 3.24e-07
+weight 1000: 0.43 ms, 147 poles, 25 knots, error 9.55e-07
+weight 1e+06: 0.72 ms, 271 poles, 45 knots, error 9.57e-07
+weight 1e+12: 0.95 ms, 371 poles, 53 knots, error 2.37e+07
+weight 1e+30: 0.04 ms, 2 poles, 2 knots, error 0
+weight 1e+100: 0.03 ms, 2 poles, 2 knots, error 0
+weight 1e-06: 0.09 ms, 27 poles, 5 knots, error 7.91e-07
+weight 1e-30: 0.09 ms, 27 poles, 5 knots, error 7.91e-07
+weight 1e-100: 0.09 ms, 27 poles, 5 knots, error 7.91e-07
+a polyline of 9 bulged sides at 1,667 places, scaled evenly: 334 ms; 15,003 entities
+a polyline of 9 bulged sides at 1,667 places, scaled unevenly: 517 ms; 15,003 entities

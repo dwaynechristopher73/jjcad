@@ -2384,3 +2384,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-14 09:18 nightly 2026-12-14 (night 20261214-091534): importer fuzz, 3 test file(s): 174 passed in 154.56s (0:02:34) (passed, 155.4 s); 0 defect(s)
 - 2026-12-14 10:15 pass E15: 5e0bc18, aea5629, 3bb68bc, 80030b2, 0740b76, 4fb7b65, ae6e00d, 571249e, e8b8759, 61bf30a; full 5691 passed in 1627.44 s at 61bf30a; reviewer: PASS by item-check, run wf_0ed051cc-923 (0 blockers, 0 majors; run wf_77b21ab3-c44 before it PASS too); Mr. Hamilton: no FAIL in wf_0ed051cc-923 (decision 616 (a)): his three FAILs of S345 fixed in aea5629, 3bb68bc and 80030b2, his FAIL of wf_77b21ab3-c44 in ae6e00d, his FLAGs in 571249e and 61bf30a; the notes answered in S346
 - 2026-12-14 10:15 usage E15: session PP72 (2026-12-14 08:59Z to 15:15Z, the last request read) 417 requests (250 the session's, 167 its subagents'), tokens in 169449358 (144334170 the session's, 25115188 its subagents'), cached re-reads 167947441, new input 1501917, output 620200; not counted here: the part of session PP69, PP70, PP71; weekly allowance 81 percent of all models and 72 of Fable at the item's start in this session, 86 and 80 at its pass
+- 2026-12-14 10:48 gate full: passed, 5691 passed in 1657.61 s, 28.0 min (run 20261214-104809073751-15484)
+- 2026-12-14 18:30 gate quick: passed, 13 passed in 15.19 s, 0.4 min (run 20261214-183029919087-30132)
+- 2026-12-14 18:31 gate quick: passed, 13 passed in 14.78 s, 0.4 min (run 20261214-183153216752-15164)
+- 2026-12-14 18:32 start E15b: started in session PP73

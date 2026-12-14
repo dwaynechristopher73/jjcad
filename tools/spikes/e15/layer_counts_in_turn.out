@@ -1,0 +1,3 @@
+each layer's count asked in turn (the dialog and count before ae6e00d): 5.90 s, the slower of two 5.91 s; 20,000 rows
+each layer's count asked in turn of today's count (a set): 3.88 s, the slower of two 3.89 s; 20,000 rows
+every layer counted in one pass (layer_rows, since ae6e00d): 0.00 s, the slower of two 0.02 s; 20,000 rows
