@@ -68,7 +68,18 @@ from typing import Any, NamedTuple
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, Told, too_many_drawn
+from jjcad.core.sketch.imported import (
+    DAMAGED,
+    EXPANDED_MOST,
+    NESTED_MOST,
+    UNIT_MM,
+    ImportedDrawing,
+    ImportFileError,
+    Told,
+    on_its_own_thread,
+    run_nested,
+    too_many_drawn,
+)
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 from jjcad.kernel.bspline2d import clamped, weighted
 
@@ -413,7 +424,7 @@ class _Reader:
         self.again = 0
         self.reached: set[int] = set()
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
-        self.open: list[int] = []  # the ids of the blocks being walked now, outermost first
+        self.open: set[int] = set()  # the ids of the blocks being walked now
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
         self.bare = self.sums.bare  # how the read copies: an entity's geometry and nothing else
 
@@ -476,14 +487,22 @@ class _Reader:
                 self.told(logging.WARNING, "%s %.60s skipped: %.200s", kind, entity.dxf.get("handle", "?"), exc)
                 self.skip("spline" if kind == "SPLINE" else "small")
 
-    def insert(self, entity, layer: str, outer=None) -> None:
-        """A block reference exploded by this reader's own walk (item E15; decision 615 (c)), as AutoCAD's Explode
-        places its block: at each place of the reference (one, or a MINSERT's rows and columns) every entity of the
-        block in turn, a kind the reader draws copied bare and carried through the reference's transform (``outer``
-        after it, for a reference inside a block), a reference in the block walked the same way, and anything else
-        counted where it stands, never copied. Neither the reference nor its attributes are copied. Each place and
-        each entity reached is spent as it is reached (``spend``). A place whose block cannot be carried through is
-        skipped whole and counted as an INSERT."""
+    def insert(self, entity, layer: str) -> None:
+        """A block reference of the model space exploded by this reader's own walk (item E15; decision 615 (c)), as
+        AutoCAD's Explode places its block, and every reference nested in that block with it. The nesting is followed
+        from a list of the references still open (``imported.run_nested``), never by a call within a call: a read's
+        calls stand no deeper for blocks nested two hundred deep than for one."""
+        run_nested(self._inserted(entity, layer, None))
+
+    def _inserted(self, entity, layer: str, outer):
+        """One reference's walk, a generator for ``run_nested`` that yields the walk of each reference its block
+        holds: at each place of the reference (one, or a MINSERT's rows and columns) every entity of the block in
+        turn, a kind the reader draws copied bare and carried through the reference's transform (``outer`` after it,
+        for a reference inside a block), and anything else counted where it stands, never copied. Neither the
+        reference nor its attributes are copied. Each place and each entity reached is spent as it is reached
+        (``spend``). A place whose block cannot be carried through is skipped whole and counted as an INSERT. A block
+        that holds itself and blocks nested past ``NESTED_MOST`` are refused here as the count before the read
+        refuses them, and in its order: a reference with no place or no block opens no block, however deep it stands."""
         drawing = self.drawing
         if entity.attribs:  # a block reference's attributes are text, stored once for a whole MINSERT array
             drawing.skipped["text"] += len(entity.attribs)
@@ -493,8 +512,6 @@ class _Reader:
         block, placed, (rows, columns) = known
         if block is not None and id(block) in self.open:
             raise _holds_itself(drawing.name)
-        if len(self.open) >= NESTED_MOST:
-            raise _too_deep(drawing.name)
         if rows * columns == 0:  # a grid of no places
             self.spend(entity, 1, 1)
             return
@@ -502,11 +519,13 @@ class _Reader:
             self.spend(entity, rows * columns, 1)
             drawing.skipped["INSERT"] += rows * columns
             return
-        self.open.append(id(block))
+        if len(self.open) >= NESTED_MOST:
+            raise _too_deep(drawing.name)
+        self.open.add(id(block))
         try:
-            self._places(entity, block, layer, outer, placed[0], (rows, columns), placed[1])
+            yield from self._places(entity, block, layer, outer, placed[0], (rows, columns), placed[1])
         finally:
-            self.open.pop()
+            self.open.discard(id(block))
 
     def _known(self, entity) -> tuple:
         """What a reference is, worked out the first time it is reached and kept, so that a block drawn sixteen
@@ -532,7 +551,7 @@ class _Reader:
             self.warned.add(id(entity))
             self.told(logging.WARNING, "block %.60s not exploded: %.200s", entity.dxf.get("name", "?"), why)
 
-    def _places(self, entity, block, layer: str, outer, base, grid: tuple[int, int], steps: tuple) -> None:
+    def _places(self, entity, block, layer: str, outer, base, grid: tuple[int, int], steps: tuple):
         from ezdxf.math import Matrix44, Vec3
 
         (rows, columns), (row_step, column_step, turn, ocs) = grid, steps
@@ -566,7 +585,7 @@ class _Reader:
                     kind = part.dxftype()
                     if kind == "INSERT":
                         inner = part.dxf.get("layer", "0")
-                        self.insert(part, layer if inner == "0" else inner, m)
+                        yield self._inserted(part, layer if inner == "0" else inner, m)  # walked next, before this place's next entity
                     elif kind == "POLYLINE":  # a polyface or polygon mesh, told before any copy
                         self.skip("3d")
                     elif kind != "ATTDEF":  # an attribute's definition is no geometry; AutoCAD's Explode drops it
@@ -761,7 +780,12 @@ def _open(path: Path):
 
 
 def read_dxf(path) -> ImportedDrawing:
-    """The model space of the DXF file at ``path`` as sketch geometry in the file's units (see the module)."""
+    """The model space of the DXF file at ``path`` as sketch geometry in the file's units (see the module), read on a
+    thread of its own (``imported.on_its_own_thread``): the caller waits for it, as before."""
+    return on_its_own_thread(_read_dxf, path)
+
+
+def _read_dxf(path) -> ImportedDrawing:
     path = Path(path)
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")

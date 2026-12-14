@@ -67,6 +67,8 @@ from jjcad.core.sketch.imported import (
     ImportFileError,
     Told,
     clipped as _clipped,
+    on_its_own_thread,
+    run_nested,
     too_many_drawn,
     too_many_followed,
     too_many_reached,
@@ -564,31 +566,36 @@ class _Reader:
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
+        """``el`` and all it holds, drawn through ``m``. What an element holds is walked from a list of the walks
+        still open (``imported.run_nested``), never by a call within a call: a read's calls stand no deeper for a
+        file nested deep than for a flat one."""
+        nested = self.element(el, m, layer, depth)
+        if nested is not None:
+            run_nested(nested)
+
+    def element(self, el, m, layer: str, depth: int):
+        """One element reached: marked, and counted when a ``use`` has brought the walk here before. A shape, a text
+        or a kind JJ CAD does not draw is dealt with here. Of an element that holds others (a group, a ``switch``, a
+        nested ``svg``, a ``use``) its own part is done here, and the walk of what it holds is given back for
+        ``run_nested`` to run: a generator, or None when there is nothing more to walk."""
         again = self.reach(el)  # marked, and counted when a ``use`` has brought the walk here before
         ns, name = self.names[el]
         if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
-            return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
+            return None  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
             m = compose(m, self.once(el, "transform", parse_transform))
             if name in CONTAINERS:
                 if el.get(f"{INKSCAPE}groupmode") == "layer":
                     layer = el.get(f"{INKSCAPE}label") or el.get("id") or layer
-                for child in el:
-                    self.walk(child, m, layer, depth)
-            elif name == "switch":  # SVG 1.1 5.8: the first direct child whose conditions hold, and no other
-                for child in el:
-                    child_ns, child_name = self.names[child]
-                    if child_ns in ("", SVG_NS) and child_name and child_name not in QUIET and _conditions_hold(child):
-                        self.walk(child, m, layer, depth)
-                        break
-                    if again:  # a child tested and passed over: read again as the switch is
-                        self.count(child)
-            elif name == "svg":  # a nested viewport, placed in the parent's user units
+                return self.children(el, m, layer, depth) if len(el) else None
+            if name == "switch":
+                return self.switch(el, m, layer, depth, again)
+            if name == "svg":  # a nested viewport, placed in the parent's user units
                 inner = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
-                self.viewport_children(el, inner, layer, depth, el.get("width"), el.get("height"))
-            elif name == "use":
-                self.use(el, m, layer, depth)
-            elif name in TEXT:
+                return self.viewport_children(el, inner, layer, depth, el.get("width"), el.get("height"))
+            if name == "use":
+                return self.use(el, m, layer, depth)
+            if name in TEXT:
                 self.skip("text")
             elif name in SHAPES:
                 self.again = again
@@ -600,6 +607,27 @@ class _Reader:
         except ValueError as exc:  # a length, a transform or a reference it cannot read: that element only
             self.told(logging.INFO, "%.60s %.60s skipped: %s", name, el.get("id", ""), exc)
             self.skip("unreadable")
+        return None
+
+    def children(self, el, m, layer: str, depth: int):
+        """The walk of what ``el`` holds, in the file's order: each child reached (``element``), and the walk of what it holds in
+        turn yielded for ``run_nested``."""
+        for child in el:
+            nested = self.element(child, m, layer, depth)
+            if nested is not None:
+                yield nested
+
+    def switch(self, el, m, layer: str, depth: int, again: bool):
+        """SVG 1.1 5.8: the first direct child whose conditions hold, and no other."""
+        for child in el:
+            child_ns, child_name = self.names[child]
+            if child_ns in ("", SVG_NS) and child_name and child_name not in QUIET and _conditions_hold(child):
+                nested = self.element(child, m, layer, depth)
+                if nested is not None:
+                    yield nested
+                break
+            if again:  # a child tested and passed over: read again as the switch is
+                self.count(child)
 
     def _extent(self, text: str | None, whole: float) -> float:
         """A viewport's width or height: missing, ``auto`` or a percentage are of the nearest viewport's (SVG 1.1 5.1.2,
@@ -610,7 +638,9 @@ class _Reader:
             return float(text.strip()[:-1]) / 100 * whole
         return _user(text)
 
-    def viewport_children(self, el, m, layer: str, depth: int, width: str | None, height: str | None) -> None:
+    def viewport_children(self, el, m, layer: str, depth: int, width: str | None, height: str | None):
+        """The walk of what a viewport holds (a nested ``svg``, a ``symbol`` a ``use`` draws), its size and its
+        viewBox read here and now: a generator for ``run_nested``."""
         outer_w, outer_h = self.sizes[-1]
         w, h = self._extent(width, outer_w), self._extent(height, outer_h)
         box = numbers(el.get("viewBox"))
@@ -620,14 +650,17 @@ class _Reader:
             fit = viewport(w * PX_MM, h * PX_MM, el.get("viewBox"), el.get("preserveAspectRatio"))
             m = compose(m, compose((1 / PX_MM, 0.0, 0.0, 1 / PX_MM, 0.0, 0.0), fit))  # viewport() works in mm
             w, h = box[2], box[3]
-        self.sizes.append((w, h))
+        return self._within(el, m, layer, depth, (w, h))
+
+    def _within(self, el, m, layer: str, depth: int, size: tuple[float, float]):
+        self.sizes.append(size)
         try:
-            for child in el:
-                self.walk(child, m, layer, depth)
+            yield from self.children(el, m, layer, depth)
         finally:
             self.sizes.pop()
 
-    def use(self, el, m, layer: str, depth: int) -> None:
+    def use(self, el, m, layer: str, depth: int):
+        """What a ``use`` draws, found and checked here and now; its walk is given back, a generator for ``run_nested``."""
         href = el.get(XLINK_HREF) or el.get("href") or ""
         target = self.ids.get(href[1:]) if href.startswith("#") else None
         if target is None:
@@ -635,13 +668,18 @@ class _Reader:
         if target in self.using or self.holds(target, el) or depth >= MAX_USE_DEPTH:  # the W3C's circular reference: an error
             raise ValueError("use refers to itself through its own content")
         m = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
+        if self.names[target][1] == "symbol":
+            self.reach(target)  # a symbol is reached here, never by the walk: its viewBox is read at each reach
+            return self._used(target, m, layer, depth + 1, self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height")))
+        return self._used(target, m, layer, depth + 1, None)
+
+    def _used(self, target, m, layer: str, depth: int, held):
+        """The walk of a ``use``'s target: ``held``, a symbol's children, or the element itself, reached here."""
         self.using.append(target)
         try:
-            if self.names[target][1] == "symbol":
-                self.reach(target)  # a symbol is reached here, never by the walk: its viewBox is read at each reach
-                self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height"))
-            else:
-                self.walk(target, m, layer, depth + 1)
+            nested = self.element(target, m, layer, depth) if held is None else held
+            if nested is not None:
+                yield nested
         finally:
             self.using.pop()
 
@@ -790,7 +828,12 @@ NOT_SVG = "{name} could not be read: it is not an SVG file, or it is damaged."
 
 
 def read_svg(path) -> ImportedDrawing:
-    """The SVG file at ``path`` as sketch geometry in millimetres (see the module)."""
+    """The SVG file at ``path`` as sketch geometry in millimetres (see the module), read on a thread of its own
+    (``imported.on_its_own_thread``): the caller waits for it, as before."""
+    return on_its_own_thread(_read_svg, path)
+
+
+def _read_svg(path) -> ImportedDrawing:
     path = Path(path)
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")

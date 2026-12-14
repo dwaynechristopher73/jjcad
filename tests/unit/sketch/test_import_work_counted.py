@@ -17,7 +17,6 @@ from __future__ import annotations
 import math
 import random
 import struct
-import threading
 import time
 
 import ezdxf
@@ -41,30 +40,17 @@ def doubling_svg(levels: int, piece: str = '<path id="g0" d="M0 0 L1 1"/>', befo
 
 def twice(read, path):
     """What ``read(path)`` gives or refuses with, and the faster of two reads' time (decision 168) and the slower:
-    (drawing or None, the refusal's words or "", fastest, slowest). The second read is made on a thread of its own:
-    a read's time turns on how deep its caller's stack stands, which is pytest's and no part of the read (CPython 3.12
-    keeps its frames in chunks of 16 KB, and a call that crosses a chunk's end pays for a new chunk every time: one
-    read of sixteen thousand block references took 0.19 s from 30 frames down, 1.03 s from 50 and 0.21 s from 74), and
-    a new thread's stack starts empty (0.19 s from any of them)."""
+    (drawing or None, the refusal's words or "", fastest, slowest). Both reads are made as the product makes one, by
+    a plain call: the reader runs each on a thread of its own and follows a file's nesting from a list, so a read's
+    time is the file's and does not turn on how deep this test's stack stands (S344 (8), S345 (6))."""
     took, outcome = [], []
-
-    def once() -> None:
+    for _ in range(2):
         began = time.perf_counter()
         try:
             outcome.append((read(path), ""))
         except ImportFileError as refused:
             outcome.append((None, str(refused)))
-        except BaseException as fault:  # noqa: BLE001 - raised again below, on the test's own thread
-            outcome.append(fault)
         took.append(time.perf_counter() - began)
-
-    once()
-    thread = threading.Thread(target=once)
-    thread.start()
-    thread.join()
-    for made in outcome:
-        if isinstance(made, BaseException):
-            raise made
     assert outcome[0][1] == outcome[1][1], "one read was refused and the other not, or in other words"
     drawing, words = outcome[1]
     return drawing, words, min(took), max(took)
@@ -1279,3 +1265,143 @@ def test_a_damaged_entity_leaves_none_of_its_skips_and_the_entities_before_and_a
     monkeypatch.setitem(dxf.HANDLERS, "LINE", damaged)  # the block's line, reached after its texts and its hatch
     drawing = read_dxf(path)
     assert dict(drawing.skipped) == {"text": 1, "damaged": 1, "hatch": 1} and not drawing.entities
+
+
+# -- a read's time is the file's, never its caller's (S344 (8), S345 (4) and (6); session PP72) ----------------------------
+
+
+def from_a_depth(depth: int, call):
+    """``call()`` made from ``depth`` frames further down the stack."""
+    return call() if depth == 0 else from_a_depth(depth - 1, call)
+
+
+def fastest_of(reads: int, call) -> float:
+    took = []
+    for _ in range(reads):
+        began = time.perf_counter()
+        call()
+        took.append(time.perf_counter() - began)
+    return min(took)
+
+
+def wrapped_dxf(path, wraps: int):
+    """Twelve levels of two of a line (4,096 lines), reached through ``wraps`` more blocks of one reference each."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B0").add_line((0, 0), (1, 1))
+    for n in range(1, 13):
+        block = doc.blocks.new(f"B{n}")
+        block.add_blockref(f"B{n - 1}", (0, 0))
+        block.add_blockref(f"B{n - 1}", (1, 0))
+    top = "B12"
+    for n in range(wraps):
+        doc.blocks.new(f"W{n}").add_blockref(top, (0, 0))
+        top = f"W{n}"
+    doc.modelspace().add_blockref(top, (0, 0))
+    return saved(doc, path)
+
+
+def wrapped_svg(path, wraps: int):
+    """Twelve levels of two of a line, the last ``use`` inside ``wraps`` plain groups."""
+    text = doubling_svg(12)
+    last = '<use xlink:href="#g12"/></svg>'
+    assert text.endswith(last)
+    path.write_text(text[: -len(last)] + "<g>" * wraps + '<use xlink:href="#g12"/>' + "</g>" * wraps + "</svg>", encoding="utf-8")
+    return path
+
+
+@pytest.mark.timing
+def test_a_read_takes_the_same_time_however_deep_its_caller_stands_and_however_deep_the_file_nests(tmp_path):
+    """The reviewer's major and Mr. Hamilton's FLAG (S345 (6)), and what the session measured under it. CPython keeps
+    a thread's frames in chunks, and a call across a chunk's end takes a chunk that its return gives back: a walk
+    that follows a file's nesting by calls within calls pays for one at every such call when its often-made calls
+    stand across an end. Where they stand turned on the caller's depth (the same 4,096 lines: 48 ms from most depths,
+    224 ms from one) and on the file's own nesting (the same lines in an SVG: 115 ms, or 392 ms with six more groups
+    round them), so a timing test measured whichever its stack gave it. Each reader now reads on a thread of its own
+    and follows nesting from a list: the time is the same from every depth and at every nesting."""
+    one_dxf, one_svg = wrapped_dxf(tmp_path / "wrapped0.dxf", 0), wrapped_svg(tmp_path / "wrapped0.svg", 0)
+    read_dxf(one_dxf), read_svg(one_svg)  # once before any is timed: what a first read alone pays for is no part of the sweep
+    sweeps = {
+        "a DXF read by its caller's depth": [fastest_of(3, lambda: from_a_depth(depth, lambda: read_dxf(one_dxf))) for depth in range(0, 96, 6)],
+        "a DXF read by its file's nesting": [fastest_of(3, lambda p=wrapped_dxf(tmp_path / f"wrapped{n}.dxf", n): read_dxf(p)) for n in range(4, 36, 4)],
+        "an SVG read by its caller's depth": [fastest_of(3, lambda: from_a_depth(depth, lambda: read_svg(one_svg))) for depth in range(0, 96, 12)],
+        "an SVG read by its file's nesting": [fastest_of(3, lambda p=wrapped_svg(tmp_path / f"wrapped{n}.svg", n): read_svg(p)) for n in range(2, 34, 2)],
+    }
+    print()
+    for name, times in sweeps.items():
+        print(f"{name}: {', '.join(f'{t * 1000:.0f}' for t in times)} ms; the slowest {max(times) / min(times):.2f} times the fastest")
+    for name, times in sweeps.items():
+        assert max(times) < 2.5 * min(times), f"{name}: {min(times) * 1000:.0f} ms to {max(times) * 1000:.0f} ms"
+
+
+@pytest.mark.timing
+def test_each_reader_at_exactly_its_most_is_read_within_a_second_whatever_kind_of_piece_it_draws(tmp_path):
+    """The reviewer's point (S345 (4)): neither reader was timed at its most. Each is, with the kind of piece it
+    takes longest over (measured across the kinds, session PP72: for the DXF reader an arc under a reference scaled
+    unevenly, which each place turns into an elliptical arc; for the SVG reader a cubic), and the SVG walk at its two
+    other mosts, elements reached again and characters read again."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("ARC").add_arc((0, 0), 1, 10, 200)
+    array(doc, "ARC", 73, 137).dxf.xscale = 2.0  # 10,001 places: 10,000 of them and 10,000 arcs again, exactly the most
+    uses = "<use xlink:href='#a'/>"
+    files = {
+        "10,001 places of an arc scaled unevenly": (read_dxf, saved(doc, tmp_path / "most.dxf"), 10_001),
+        "20,000 cubics drawn again": (read_svg, tmp_path / "cubics.svg", 201 * 100),
+        "100,000 elements reached again": (read_svg, tmp_path / "bare.svg", 0),
+        "500,000 characters read again": (read_svg, tmp_path / "characters.svg", 0),
+    }
+    (tmp_path / "cubics.svg").write_text(f'{HEAD}<defs><path id="a" d="M0 0{"c1 1 2 1 3 0" * 100}"/></defs>{uses * 201}</svg>', encoding="utf-8")
+    (tmp_path / "bare.svg").write_text(f'{HEAD}<defs><g id="a">{"<g/>" * 999}</g></defs>{uses * 101}</svg>', encoding="utf-8")
+    (tmp_path / "characters.svg").write_text(f'{HEAD}<defs><g id="a"><text data-words="{"w" * 4999}"/></g></defs>{uses * 101}</svg>', encoding="utf-8")
+    print()
+    for name, (read, path, entities) in files.items():
+        drawing, words, fastest, slowest = twice(read, path)
+        print(f"{name}: read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+        assert drawing is not None, f"{name}: {words}"
+        assert len(drawing.entities) == entities, name
+        assert fastest < WITHIN_S, f"{name}: the read took {fastest:.2f} s"
+    assert {entity.type for entity in read_dxf(tmp_path / "most.dxf").entities} == {"ellipse_arc"}
+
+
+def test_a_reference_that_opens_no_block_is_not_refused_for_how_deep_it_stands(tmp_path):
+    """S345's note: the walk refused the depth before it looked whether a reference has a block to open, the count
+    before the read after, so a reference to no block (or with a grid of no places) inside the two hundredth block
+    was refused by the one and not by the other. Both now look first: such a reference nests nothing deeper."""
+    doc = ezdxf.new("R2010")
+    innermost = doc.blocks.new("B0")
+    innermost.add_line((0, 0), (1, 1))
+    innermost.add_blockref("MISSING", (0, 0))
+    for n in range(1, imported.NESTED_MOST):
+        doc.blocks.new(f"B{n}").add_blockref(f"B{n - 1}", (0, 0))
+    doc.modelspace().add_blockref(f"B{imported.NESTED_MOST - 1}", (0, 0))
+    drawing = read_dxf(saved(doc, tmp_path / "deepest.dxf"))
+    assert [entity.type for entity in drawing.entities] == ["line"] and dict(drawing.skipped) == {"INSERT": 1}
+
+
+def test_a_path_under_five_thousand_groups_is_read_and_one_walk_s_failure_closes_those_that_wait_on_it(tmp_path):
+    """Nesting is followed from a list, so groups nested deeper than Python lets calls nest are read like any other
+    (5,000 of them once ended in a refusal of the whole file as damaged). When a walk raises, those waiting on it
+    are closed, innermost first, each tidying after itself."""
+    path = tmp_path / "deep.svg"
+    path.write_text(f'{HEAD}{"<g>" * 5000}<path d="M0 0 L3 4"/>{"</g>" * 5000}</svg>', encoding="utf-8")
+    drawing = read_svg(path)
+    assert [(entity.start, entity.end) for entity in drawing.entities] == [((0.0, 0.0), (3.0, -4.0))] and not drawing.skipped
+    closed = []
+
+    def waits(name: str, nested):
+        try:
+            yield nested
+        finally:
+            closed.append(name)
+
+    def raises():
+        raise ArithmeticError("the innermost walk's own")
+        yield  # pragma: no cover - a generator by this line alone
+
+    with pytest.raises(ArithmeticError, match="the innermost walk's own"):
+        imported.run_nested(waits("outer", waits("inner", raises())))
+    assert closed == ["inner", "outer"]
+    ran = []
+    imported.run_nested(step for step in (ran.append(1), ran.append(2)) if step is not None)  # one that yields nothing runs to its end
+    assert ran == [1, 2]
+    with pytest.raises(ImportFileError, match="nowhere.svg does not exist"):
+        read_svg(tmp_path / "nowhere.svg")  # what a read raises on its own thread is raised to its caller

@@ -19,6 +19,7 @@ import dataclasses
 import heapq
 import logging
 import math
+import threading
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -139,6 +140,52 @@ def too_many_followed(name: str) -> ImportFileError:
     draw."""
     words = f"{name} was not read: its use elements would read more than {FOLLOWED_MOST:,} characters of it again, drawn or not, the most JJ CAD follows in one file."
     return coded(ImportFileError(words), "import.file.too_much", detail=f"use elements: past {FOLLOWED_MOST} characters read again")
+
+
+def on_its_own_thread(read, *args):
+    """``read(*args)`` on a thread of its own, the caller waiting for it as before: its result given back, or what it
+    raised raised here (item E15; S344 (8), S345 (6)). CPython 3.12 keeps a thread's frames in chunks of 16 KB, and a
+    call that crosses a chunk's end takes a new chunk, which its return gives back: a walk whose often-made calls
+    stood across such an end paid for a chunk at every one (one read of 4,096 block references took 48 ms from most
+    callers and 224 ms from one 48 frames down). Where a reader's calls stand turned on how deep its caller's stack
+    stood, which is no part of the file. A new thread's stack starts empty, so a read takes the same time from a
+    test, a typed command and a dialog deep in the window's event handling; with ``run_nested`` its calls are few and
+    all stand in the thread's first chunk."""
+    outcome: list = []
+
+    def run() -> None:
+        try:
+            outcome.append((read(*args), None))
+        except BaseException as raised:  # noqa: BLE001 - raised again below, on the caller's thread
+            outcome.append((None, raised))
+
+    thread = threading.Thread(target=run, name="jjcad import read", daemon=True)
+    thread.start()
+    thread.join()
+    result, raised = outcome[0]
+    if raised is not None:
+        raise raised
+    return result
+
+
+def run_nested(first) -> None:
+    """Run ``first``, a generator, and each generator it or any under it yields, every one to its end before the one
+    that yielded it goes on. This is how a reader follows what its file nests (a block reference inside a block, a
+    group inside a group, a ``use``): from a list of the walks still open, never by a call within a call, so that a
+    read's calls stand no deeper for a file nested two hundred deep than for a flat one. By calls within calls the
+    same 16,384 lines took 115 ms, or 392 ms when six more groups stood around them (``on_its_own_thread`` says why).
+    Should one raise, those that wait on it are closed, innermost first, each tidying after itself."""
+    waiting = [first]
+    try:
+        while waiting:
+            nested = next(waiting[-1], None)
+            if nested is None:
+                waiting.pop()
+            else:
+                waiting.append(nested)
+    finally:
+        for left in reversed(waiting):
+            left.close()
 
 
 DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"
