@@ -25,7 +25,9 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 - ``$INSUNITS`` names the unit (``UNIT_MM``'s exact factors); 0, or a unit JJ CAD does not know, is "no units".
 - Geometry on the layer "Construction" (any case: a DXF layer name is the same whatever its case) comes back as
   construction geometry, where JJ CAD's own Export DXF writes it, so its round trip keeps it; every other layer is
-  normal geometry (decision 167, a JJ CAD addition: Fusion documents no layer mapping).
+  normal geometry (decision 167, a JJ CAD addition: Fusion documents no layer mapping). Each distinct layer is
+  folded once, and each entity's layer is the drawing's one string for its name (item E15b; decision 617): a
+  block's lines on layer 0 take the reference's layer, so a name the file holds once stands at every copy.
 - A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
   sentence; a file only recover mode reads is noted.
 - Damage past what recover mode mends (item E20's fuzz, ``tests/unit/test_dxf_fuzz.py``): an entity ezdxf cannot make
@@ -49,7 +51,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   reaches again is counted, and past ``imported.EXPANDED_MOST``, whatever the file's size, the file is refused whole in one
   sentence: before anything is read, with the file's own count, by the same costs summed from the blocks
   (``drawn_by``, each block counted once), and by the walk itself should it ever spend more. A block that holds
-  itself, and blocks nested past ``imported.NESTED_MOST``, are refused the same way.
+  itself, and blocks nested past ``imported.NESTED_MOST``, are refused the same way; a count past what a number
+  holds, from blocks nested with no cycle, is too many pieces, never a block that holds itself (item E15b).
 
 Parsing is pure Python in this process: architecture rule 10's worker is for OCCT's reader and checker, which a DXF
 never reaches (the SPEC's X3).
@@ -295,6 +298,7 @@ class _Sums:
         self.counted: dict[int, float] = {}  # a block's id -> what one place of it costs
         self.heights: dict[int, int] = {}  # a block's id -> how deep its blocks go below it
         self.held: dict[int, float] = {}  # a block's id -> what it holds itself, the file's own
+        self.cycle = False  # a block that holds itself was found, where it was found (item E15b; Mr. Hamilton's J2)
 
     def block(self, name: str):
         if name not in self.found:
@@ -361,7 +365,8 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
     it by this count. The walk spends the same but in two cases: a place that cannot be built is skipped where the
     count took it as built (the count is then the larger), and a rational spline tilted in its block that a place lays
     flat is approximated there, which only the walk can know (``_Reader._control_spline``: the walk then refuses by
-    itself). Infinity for a block that holds itself. ``sums`` keeps each block's sum, so a block named a
+    itself). Infinity for a block that holds itself, marked so in ``sums.cycle`` (a count past what a number holds
+    is infinity too, and is not one: item E15b). ``sums`` keeps each block's sum, so a block named a
     thousand times is summed once, how deep its blocks go below it, so a block reached deeper than where it was
     summed still counts its depth, and what each block reached holds itself, the file's own: its entities' costs and
     one place of each reference in it. A reference to an empty block, or to a block the file does not define, costs
@@ -370,6 +375,7 @@ def drawn_by(doc, entity, sums: _Sums | None = None, inside: tuple[int, ...] = (
     block = sums.block(str(entity.dxf.get("name", "")))
     key = id(block)
     if block is not None and key in inside:
+        sums.cycle = True
         return math.inf
     rows, columns = _grid(entity)
     if rows * columns == 0:  # a grid of no places: the reference is reached, and nothing of its block
@@ -411,11 +417,17 @@ def repeated_by(doc, sums: _Sums | None = None) -> float:
 
 def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     """Refuse a file whose model space's block references would spend again more than ``EXPANDED_MOST``, or name a
-    block that holds itself, before anything of it is read; ``sums`` is the reader's own, kept for its walk."""
+    block that holds itself, before anything of it is read; ``sums`` is the reader's own, kept for its walk. A block
+    that holds itself is told as one where the count found it (``_Sums.cycle``); any other count past what a number
+    holds (forty MINSERTs of 32,767 by 32,767, nested with no cycle) is too many pieces (item E15b; Mr. Hamilton's
+    J2, decision 617 (b))."""
     doc.jjcad_name = name  # for the count's own refusal (``doc_name``)
+    sums = _Sums(doc) if sums is None else sums
     again = repeated_by(doc, sums)
-    if math.isinf(again) or math.isnan(again):
+    if sums.cycle:
         raise _holds_itself(name)
+    if not math.isfinite(again):
+        raise too_many_drawn(name, "block references")
     if again > EXPANDED_MOST:
         raise too_many_drawn(name, "block references", int(again))
 
@@ -824,9 +836,14 @@ def _read_dxf(path) -> ImportedDrawing:
         words = f"{path.name} could not be read: it is not a DXF file, or it is damaged."
         raise coded(ImportFileError(words), "import.file.invalid", detail=f"{type(exc).__name__}: {exc}") from None
     drawing = reader.drawing
-    drawing.entities = [
-        dataclasses.replace(e, linetype="construction") if layer.casefold() == CONSTRUCTION_LAYER.casefold() else e for e, layer in zip(drawing.entities, drawing.layers)
-    ]
+    # Each distinct layer folded once (item E15b; decision 617, Mr. Hamilton's J1), never each drawn entity's: a
+    # block's lines on layer 0 take the reference's layer, so a long name on one MINSERT was folded at each of its
+    # copies, outside every count (19,800 lines on a layer of 200,000 characters: 12.4 s). Each entity's layer is the
+    # drawing's one string for its name (``ImportedDrawing.add``), so it is found in the set at once.
+    folded = CONSTRUCTION_LAYER.casefold()
+    construction = {name for name in drawing.layer_names() if name.casefold() == folded}
+    if construction:
+        drawing.entities = [dataclasses.replace(e, linetype="construction") if layer in construction else e for e, layer in zip(drawing.entities, drawing.layers)]
     if repaired:
         reader.drawing.notes.append(f"{path.name} is damaged; it was read in recover mode, which repairs what it can.")
     if reader.approximated:

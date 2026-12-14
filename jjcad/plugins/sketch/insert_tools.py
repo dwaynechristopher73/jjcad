@@ -205,11 +205,8 @@ class InsertDxfTool(SketchTool):
         every frame, drawn as fine as the screen's scale asks (``Display``, F22); the view fitted to them when their
         file was just chosen or Units just made them another size (F26)."""
         drawing, sim = self.dialog.drawing, self.dialog.placement()
-        layers = set(self.dialog.ticked_layers())
         images = []
-        for entity, layer in zip(drawing.entities, drawing.layers) if drawing is not None else ():
-            if layer not in layers:
-                continue
+        for entity, _layer in drawing.on_layers(self.dialog.ticked_layers()) if drawing is not None else ():  # each ticked name compared once (item E15b)
             try:
                 images.append(transformed(entity, sim))
             except (SketchError, KeyError, ValueError):  # a curve the sketch cannot hold or draw: OK's refusal names it

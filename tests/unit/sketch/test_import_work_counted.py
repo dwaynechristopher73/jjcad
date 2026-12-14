@@ -1735,3 +1735,149 @@ def test_insert_dxf_s_list_and_its_sketch_for_each_layer_each_take_one_pass_over
     features = file_ops.sketch_features(Document(), three, Similarity(), ["C", "NOT THERE", "A"], dict(insert_tools.XY), per_layer=True)
     assert [(feature.name, len(feature.params["entities"])) for feature in features] == [("C", 1), ("A", 2)]
     assert given == [(["C"], ["C"]), (["A"], ["A", "A"])], "each layer's own entities, never the whole drawing once a layer"
+
+
+# -- item E15b: the layer names (decision 617; Mr. Hamilton's J1 and J2 on E15's pass) -------------------------------------
+
+
+LONG_LAYER = "É" * 200_000  # decision 617's name: about 400 KB of the file, written once
+
+
+def placed_on(path, layer: str, places: int = 198, lines: int = 100, first: str | None = None):
+    """A MINSERT on ``layer`` of ``places`` places of a block of ``lines`` lines on layer 0, each line taking the
+    reference's layer (AutoCAD's display rule); with ``first``, a model-space line on that layer before it."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    for i in range(lines):
+        block.add_line((i, 0), (i, 1))
+    if first is not None:
+        doc.modelspace().add_line((-5, 0), (-5, 1), dxfattribs={"layer": first})
+    array(doc, "B", rows=places, columns=1).dxf.layer = layer
+    return saved(doc, path)
+
+
+@pytest.mark.timing
+def test_a_long_layer_name_on_a_minsert_costs_its_length_once_and_its_lines_are_read_within_a_second(tmp_path):
+    """Mr. Hamilton's J1 (decision 617 (a)): the read folded every drawn entity's layer name to find decision 167's
+    construction layer, and a block's lines on layer 0 take the reference's layer, so one long name on one MINSERT
+    was folded at each of its copies, outside every count: 19,800 lines in about 13 s on this PC. Each distinct layer
+    is folded once."""
+    path = placed_on(tmp_path / "long.dxf", LONG_LAYER)
+    assert 400_000 < path.stat().st_size < 450_000
+    drawing, words, took, slowest = twice(read_dxf, path)
+    print(f"\n19,800 lines on a layer of 200,000 characters: {took * 1000:.0f} ms (the slower of two {slowest * 1000:.0f} ms)")
+    assert words == "" and len(drawing.entities) == 19_800
+    assert all(layer == LONG_LAYER for layer in drawing.layers) and not any(e.linetype == "construction" for e in drawing.entities)
+    assert took < AT_THE_MOST_S, f"{took:.2f} s"
+
+
+def test_every_entity_on_a_layer_holds_the_drawing_s_one_string_for_its_name(tmp_path):
+    """The read gives each layer's name as one string, however many strings the file spells it with (a line in model
+    space and a reference each hold their own): a count, a set or a filter over the drawing's layers then meets the
+    same string at every entity and never compares a long name again at each copy (item E15b)."""
+    name = "Ā" * 50_000
+    path = placed_on(tmp_path / "two.dxf", name, places=3, lines=4, first=name)
+    drawing = read_dxf(path)
+    assert len(drawing.entities) == 13 and all(layer == name for layer in drawing.layers)
+    assert len({id(layer) for layer in drawing.layers}) == 1, "a layer's name is held as more than one string"
+    other = imported.ImportedDrawing("made.dxf")  # and so for any drawing a reader makes, whatever strings it is given
+    from jjcad.core.sketch.model import Line
+
+    for i in range(4):
+        other.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), "".join(["L", "1"]))  # four strings of one name
+    other.add(Line("", start=(9.0, 0.0), end=(9.0, 1.0)), "L2")
+    assert len({id(layer) for layer in other.layers}) == 2 and other.layers[0] is other.layers[3]
+
+
+@pytest.mark.parametrize("layer", ["CONSTRUCTION", "construction", "CONﬆRUCTION"])
+def test_a_reference_on_the_construction_layer_in_any_case_gives_construction_lines(tmp_path, layer):
+    """Decision 167 kept through E15b's fold: geometry on the layer "Construction", whatever its case, is construction
+    geometry, a block's lines on layer 0 placed by a reference on it too. The case is folded, never lowered: U+FB06 (the
+    "st" ligature) folds to "st", so a name one character shorter is still the construction layer."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_line((0, 0), (0, 1))
+    block.add_line((1, 0), (1, 1), dxfattribs={"layer": "CUT"})  # a block's line on a layer of its own keeps it
+    doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"layer": layer})
+    doc.modelspace().add_line((5, 0), (5, 1), dxfattribs={"layer": layer})
+    doc.modelspace().add_line((6, 0), (6, 1), dxfattribs={"layer": "CONSTRUCTIONS"})
+    drawing = read_dxf(saved(doc, tmp_path / "c.dxf"))
+    by = sorted((e.start[0], layer_of, e.linetype) for e, layer_of in zip(drawing.entities, drawing.layers))
+    assert by == [(0.0, layer, "construction"), (1.0, "CUT", "normal"), (5.0, layer, "construction"), (6.0, "CONSTRUCTIONS", "normal")]
+
+
+class Counted(str):
+    """A layer's name as Insert DXF is given one from outside the drawing (the dialog's list hands back a new string
+    from Qt, a feature's parameters one from its file), counting each time it is compared in full with another."""
+
+    compared = 0
+    __hash__ = str.__hash__
+
+    def __eq__(self, other):
+        Counted.compared += 1
+        return str.__eq__(self, other)
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
+
+def test_insert_dxf_s_filters_compare_a_name_given_from_outside_the_drawing_once_never_at_each_entity(monkeypatch):
+    """The same fault one step past the read (item E15b): each of Insert DXF's filters (the preview's, ``place``'s,
+    the box's and the count's) looked each entity's layer up in a set of the names it was given, which are strings of
+    their own, so a long name was compared in full at every copy of a block on it: 19,800 lines on a layer of a
+    million two-byte characters took 0.65 s a pass. The names given are found among the drawing's own once, and each
+    entity's layer is then the same string as the one found."""
+    from jjcad.core.sketch.model import Line, Sketch
+    from jjcad.core.sketch.transform import Similarity
+
+    name = "Ā" * 1000
+    drawing = imported.ImportedDrawing("long.dxf")
+    for i in range(200):
+        drawing.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), name)
+    drawing.add(Line("", start=(500.0, 0.0), end=(500.0, 1.0)), "OTHER")
+    checks = {
+        "the preview's filter": (lambda given: sum(1 for _entity, _layer in drawing.on_layers(given)), 200),
+        "the count": (lambda given: drawing.count(given), 200),
+        "the box": (lambda given: imported.drawing_box(drawing, given), (0.0, 0.0, 199.0, 1.0)),
+        "place": (lambda given: len(imported.place(Sketch(), drawing, Similarity(), given)), 200),
+    }
+    for what, (check, expected) in checks.items():
+        Counted.compared = 0
+        given = [Counted("".join(["Ā"] * 1000))]
+        assert check(given) == expected, what
+        assert Counted.compared <= 1, f"{what}: the name given was compared {Counted.compared} times, once for each entity on it"
+    assert drawing.count([Counted("NOT THERE")]) == 0 and drawing.count(None) == 201
+
+
+def nested(path, depth: int = 40, loop: bool = False):
+    """Blocks nested ``depth`` deep, each one MINSERT of 32,767 by 32,767 of the next, a line at the bottom, no cycle;
+    with ``loop``, a block that holds itself referenced in model space too."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("N0").add_line((0, 0), (1, 0))
+    for level in range(1, depth + 1):
+        inner = doc.blocks.new(f"N{level}").add_blockref(f"N{level - 1}", (0, 0))
+        inner.dxf.row_count, inner.dxf.column_count, inner.dxf.row_spacing, inner.dxf.column_spacing = 32767, 32767, 1, 1
+    doc.modelspace().add_blockref(f"N{depth}", (0, 0))
+    if loop:
+        doc.blocks.new("LOOP").add_blockref("LOOP", (0, 0))
+        doc.modelspace().add_blockref("LOOP", (0, 0))
+    return doc, saved(doc, path)
+
+
+def test_nested_references_with_no_cycle_are_refused_as_too_many_pieces_never_as_holding_themselves(tmp_path):
+    """Mr. Hamilton's J2 (decision 617 (b)): the count multiplied the places of forty nested MINSERTs past what a
+    number holds, to infinity, and took infinity for a block that holds itself. The cycle is marked where it is
+    found; any other total past the most, or past what a number holds, is too many pieces."""
+    doc, path = nested(tmp_path / "nested.dxf")
+    sums = dxf._Sums(doc)
+    assert math.isinf(dxf.repeated_by(doc, sums)) and not sums.cycle
+    with pytest.raises(ImportFileError) as refused:
+        read_dxf(path)
+    assert str(refused.value) == f"nested.dxf was not read: its block references would draw more than {imported.EXPANDED_MOST:,} pieces, the most JJ CAD reads that way from one file."
+    assert refused.value.code == "import.file.too_much"
+    doc, path = nested(tmp_path / "both.dxf", loop=True)  # a cycle is told as one, whatever else the file repeats
+    sums = dxf._Sums(doc)
+    dxf.repeated_by(doc, sums)
+    assert sums.cycle
+    with pytest.raises(ImportFileError, match="both.dxf was not read: a block in it holds itself, so its drawing has no end."):
+        read_dxf(path)

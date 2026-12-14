@@ -21,6 +21,7 @@ import logging
 import math
 import threading
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from jjcad.core.errors import coded
@@ -251,6 +252,12 @@ class ImportedDrawing:
     skipped: Counter = field(default_factory=Counter)  # kind -> count (SKIPPED_NOUNS, or an entity's own type name)
     notes: list[str] = field(default_factory=list)  # what was changed to read it (a repaired file, an approximated spline)
     noun: tuple[str, str] = ("entity", "entities")  # what the file's items are called: a DXF's entities, an SVG's elements
+    # Each layer's name held as one string (item E15b; decision 617, Mr. Hamilton's J1): ``add`` keeps, for each string
+    # it is given, the drawing's one string for that name, found by the given string's identity, never by its text, so
+    # a block's layer, the same string at every copy of the block, costs its length once however many copies stand on
+    # it; every count, set and filter over ``layers`` then meets one string for a name (``on_layers``).
+    _given: dict[int, tuple[str, str]] = field(default_factory=dict, init=False, repr=False, compare=False)  # id -> (the string given, kept so its id stays its own; the drawing's)
+    _names: dict[str, str] = field(default_factory=dict, init=False, repr=False, compare=False)  # a name -> the drawing's string for it
 
     def add(self, entity: Entity, layer: str) -> None:
         """Take one entity read from the file; one holding a number no drawing has (``drawable``) is skipped and
@@ -259,18 +266,46 @@ class ImportedDrawing:
             self.skipped[DAMAGED] += 1
             return
         self.entities.append(entity)
-        self.layers.append(layer)
+        self.layers.append(self._held(layer))
+
+    def _held(self, layer: str) -> str:
+        """The drawing's one string for the name ``layer``: looked up by the given string's identity, and by its text
+        only the first time that string is given (the file's own work: a string the file holds), so a name given again
+        and again as one string, as a block's layer is at each of its copies, is never hashed or compared again."""
+        known = self._given.get(id(layer))
+        if known is None:
+            known = self._given[id(layer)] = (layer, self._names.setdefault(layer, layer))
+        return known[1]
 
     def layer_names(self) -> list[str]:
         """The layers that hold geometry, in the order they first appear."""
         return list(dict.fromkeys(self.layers))
 
+    def held_layers(self, layers: Iterable[str]) -> set[str]:
+        """The drawing's own string for each name in ``layers`` that is one of its layers (item E15b): a name given from
+        outside the drawing (the dialog's list hands one back from Qt, a feature's parameters one from its file) is a
+        string of its own, which a filter compared in full with each entity's layer, a block's long name at each of its
+        copies (19,800 lines on a layer of a million two-byte characters: 0.65 s a pass). Each name given is compared
+        once here, with each distinct layer; an entity's layer is then the very string found."""
+        asked = set(layers)
+        return {name for name in self.layer_names() if name in asked}
+
+    def on_layers(self, layers: Iterable[str] | None) -> Iterator[tuple[Entity, str]]:
+        """Each entity on ``layers`` (all when None) with its layer, in the file's order: Insert DXF's one filter, the
+        preview's, ``place``'s, the box's and the count's, each name given compared once (``held_layers``)."""
+        if layers is None:
+            yield from zip(self.entities, self.layers)
+            return
+        wanted = self.held_layers(layers)
+        for entity, layer in zip(self.entities, self.layers):
+            if layer in wanted:
+                yield entity, layer
+
     def count(self, layers: list[str] | None = None) -> int:
         """How many entities lie on ``layers`` (all when None)."""
         if layers is None:
             return len(self.layers)
-        wanted = set(layers)
-        return sum(1 for layer in self.layers if layer in wanted)
+        return sum(1 for _entity in self.on_layers(layers))
 
     def layer_counts(self) -> Counter:
         """How many entities each layer holds, every layer counted in one pass (item E15; item-check's round on
@@ -401,8 +436,7 @@ def entity_points(entity: Entity) -> list[tuple[float, float]]:
 def drawing_box(drawing: ImportedDrawing, layers: list[str] | None = None) -> tuple[float, float, float, float] | None:
     """The bounding box ``(x0, y0, x1, y1)`` of the drawing's geometry on ``layers`` (all when None), or None when
     it has none: Insert SVG centres it on the sketch origin and flips about its centre ([A6] [A7])."""
-    wanted = None if layers is None else set(layers)  # a set: each entity's layer is looked up once, not sought down a list
-    points = [p for entity, layer in zip(drawing.entities, drawing.layers) if wanted is None or layer in wanted for p in entity_points(entity)]
+    points = [p for entity, _layer in drawing.on_layers(layers) for p in entity_points(entity)]  # each name given compared once
     if not points:
         return None
     xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -435,10 +469,7 @@ def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] |
     (``SketchError``) can leave the entities placed before it in ``sketch``: a command places into its working copy and
     reverts that copy on a refusal (``SketchEditor``'s edits)."""
     made: list[str] = []
-    wanted = None if layers is None else set(layers)  # a set: each entity's layer is looked up once, not sought down a list
-    for entity, layer in zip(drawing.entities, drawing.layers):
-        if wanted is not None and layer not in wanted:
-            continue
+    for entity, _layer in drawing.on_layers(layers):  # each name given compared once, never at each entity
         image = transformed(entity, sim, sketch.new_id(entity.type))
         spec_of(image)  # a type the sketch cannot hold is refused before this entity is added
         if not all(math.isfinite(c) for point in image.points().values() for c in point):  # item E23: a scale or a place far out
