@@ -2352,3 +2352,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-13 05:10 nightly 2026-12-13 (night 20261213-050808): importer fuzz, 3 test file(s): 174 passed in 147.34s (0:02:27) (passed, 148.2 s); 0 defect(s)
 - 2026-12-13 08:14 nightly 2026-12-13 (night 20261213-080949): property, the deep profile: 6 passed in 118.17s (0:01:58) (passed, 119.5 s); importer fuzz, 3 test file(s): 174 passed in 142.77s (0:02:22) (passed, 143.6 s); 0 defect(s)
 - 2026-12-13 13:13 start E15: continued in session PP71
+- 2026-12-13 13:13 gate quick: passed, 13 passed in 14.42 s, 0.4 min (run 20261213-131349108458-10104)
+- 2026-12-13 14:41 gate quick: passed, 2869 passed in 314.35 s, 5.9 min (run 20261213-144108937834-26812)
+- 2026-12-13 16:19 gate quick: passed, 2861 passed in 307.83 s, 5.8 min (run 20261213-161903392034-8976)
+- 2026-12-13 16:26 gate quick: passed, 2830 passed in 305.19 s, 5.7 min (run 20261213-162650037687-15964)
+- 2026-12-13 16:34 gate quick: passed, 2862 passed in 306.21 s, 5.7 min (run 20261213-163421681739-23804)
+- 2026-12-13 17:06 gate full: failed, phase one alone: 173 passed in 61.59 s, phase one failed; the rest not run: 4 failed, 38 passed, 135 deselected in 25.25s, 1.4 min (run 20261213-170609989531-19764)
+- 2026-12-13 17:38 gate full: passed, 5663 passed in 1607.24 s, 31.4 min (4.2 min of it the idle-input wait) (run 20261213-173817052895-20804)
+- 2026-12-13 18:38 gate full: passed, 5663 passed in 1607.23 s, 27.2 min (run 20261213-183806054934-2696)
+- 2026-12-14 03:57 gate quick: passed, 13 passed in 14.73 s, 0.4 min (run 20261214-035757317751-27264)
+- 2026-12-13 17:04 nightly 2026-12-13 (night 20261213-165905): property, the deep profile: 6 passed in 170.99s (0:02:50) (passed, 172.4 s); importer fuzz, 3 test file(s): 174 passed in 141.46s (0:02:21) (passed, 142.3 s); 0 defect(s)
+- 2026-12-14 03:59 start E15: continued in session PP72

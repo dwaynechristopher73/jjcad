@@ -1206,6 +1206,23 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** E15.
 
+### E28. Insert at speed (route B)
+
+**ITEM E28:** Insert SVG and Insert DXF place a large drawing without freezing the window: the work runs in a worker with progress and Cancel, a 10,000-character text drawn glyph by glyph inserts whole, and then the readers' ceiling rises to decision 615 (e)'s rule.
+
+**Behaviour.** S344 (7) measured the Insert command's region split: 1.29 s at about 2,900 pieces, 18.91 s at 20,000, about 20 minutes at 279,649 by the curve. The split and the sketch's build run off the window's thread (architecture rule 12) with a progress line and Cancel; Cancel leaves the sketch as it was (one undo step only when it finishes). The split's cost is brought down until the 10,000-character text places in a time the item measures and states. Then the readers' 20,000-piece ceiling becomes decision 615 (e)'s rule, judged against the file's size, a padded file gaining nothing from its padding (S345 (4)).
+
+**Source.** Decisions 290, 615 (e) and 616; S344 (7), S345 (4); architecture rule 12. Fusion's Insert SVG has no documented piece limit: a Confirm row if a limit is found in Autodesk's words.
+
+**Tests.**
+- The 10,000-character glyph-by-glyph text inserts whole, the window answering throughout (frame times while it runs). Fails first today.
+- Cancel during the insert leaves the sketch as it was. Fails first today.
+- A file padded with a comment gets no higher ceiling than the same file without it. Fails first with the ceiling judged on raw size.
+
+**Hands-on.** A step of the chunk's script: Insert SVG on the large text, the progress line read, Cancel, then a whole insert.
+
+**Depends on.** E15.
+
 ### M-R26. Red runs fail fast (route B)
 
 **ITEM M-R26:** A gate runs the changed and recently red tests first and stops on a red first phase, logging that the rest was not run; a green first phase runs everything else selected.
@@ -1255,7 +1272,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **The work counted as it is done (decision 615 (c)).** Each limit counts what its reader does while it does it: the DXF read makes no copy it throws away and copies no kind it skips; the SVG walk marks every element it reaches, once, at any depth, with an element cap beside the character cap. A cost a reader adds cannot sit outside the count; S343's rows are each a test.
 
-**Real drawings read (decision 615 (e)).** The refusal is for references that multiply what a file holds, judged against the file's own size, beside a ceiling a real drawing does not reach. A text drawn glyph by glyph through `use`, as PDF-to-SVG converters write it, inserts.
+**The ceiling (decisions 615 (e) and 616 (b)).** The readers' limit is a fixed 20,000 pieces, as before E15: a file's size does not raise it, so no drawing inserts slower than it did. E28 makes Insert fast and then raises it.
 
 **Source.** S134, S135, S138 and S141 of chunk 6. Not a Fusion behaviour.
 
@@ -1269,7 +1286,6 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - A STEP worker that passes its memory cap ends in a refusal sentence and the worker gone. Fails first today (no cap is set).
 - The replay of the kept files leaves the crash-dump folder empty. Fails first today (two `python.exe` dumps a run since run 1325).
 - Each of S343's rows (rows 3 to 11) is a crafted file refused in one sentence within a second. Fails first today on each row the count does not see.
-- A 10,000-character text drawn glyph by glyph through `use` inserts whole. Fails first today (refused at about 700 characters).
 
 **Hands-on.** `p25c1` step 8.
 
