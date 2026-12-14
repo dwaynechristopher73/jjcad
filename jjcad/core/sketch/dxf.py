@@ -20,7 +20,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   too, as AutoCAD's Explode does (Confirm row DX4); a non-uniform scale turns a circle into an ellipse. Geometry on
   layer 0 inside a block takes the block reference's layer (AutoCAD's display rule), the rest keeps its own.
 - TEXT, MTEXT, ATTRIB and ATTDEF, dimensions and hatches are skipped and counted (decision 160); every other entity
-  is counted by its DXF name, in a block too (what ezdxf cannot carry through the block's transform).
+  is counted by its DXF name, in a block too (what ezdxf cannot carry through the block's transform), one of a type
+  ezdxf does not know among them (it has no layer to ask for, and was once counted as damaged for it; item E15).
 - ``$INSUNITS`` names the unit (``UNIT_MM``'s exact factors); 0, or a unit JJ CAD does not know, is "no units".
 - Geometry on the layer "Construction" (any case: a DXF layer name is the same whatever its case) comes back as
   construction geometry, where JJ CAD's own Export DXF writes it, so its round trip keeps it; every other layer is
@@ -59,6 +60,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import math
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -66,7 +68,7 @@ from typing import Any, NamedTuple
 from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
-from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, too_many_drawn
+from jjcad.core.sketch.imported import DAMAGED, EXPANDED_MOST, NESTED_MOST, UNIT_MM, ImportedDrawing, ImportFileError, Told, too_many_drawn
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 from jjcad.kernel.bspline2d import clamped, weighted
 
@@ -146,6 +148,7 @@ def _flat_normal(entity) -> float | None:
 
 
 READ = frozenset({"LINE", "POINT", "CIRCLE", "ARC", "ELLIPSE", "SPLINE", "LWPOLYLINE", "POLYLINE"})  # the kinds the reader draws: the only ones it copies
+WALKED = READ | {"INSERT"}  # and the kinds it walks: those, and a reference to a block of them
 
 
 def _grid(entity) -> tuple[int, int]:
@@ -264,8 +267,9 @@ class _Sums:
     reference spells its name: ezdxf finds a block whatever the case of the name, so a thousand spellings of one name
     are one block, summed once."""
 
-    def __init__(self, doc, tolerance: float = APPROX_MM / UNIT_MM["in"]) -> None:
+    def __init__(self, doc, tolerance: float = APPROX_MM / UNIT_MM["in"], told: Told | None = None) -> None:
         self.doc = doc
+        self.told = Told(log, "entities") if told is None else told  # the read's lines to the log, the reader's own when it gives them
         self.tolerance = tolerance  # a rational spline's approximation, in the file's units; a file with no unit's when not given
         self.rationals: dict[int, _Stood | None] = {}  # an entity's id -> what a place copies in its stead (``rational``)
         self.bare = _bare()
@@ -314,7 +318,7 @@ class _Sums:
             spline.knots = splines.flat_knots(made.knots, made.mults)
             spline.weights, spline.fit_points, spline.dxf.degree = [], [], made.degree
         except Exception as exc:  # noqa: BLE001 - a curve OCCT refuses to approximate, or a spline damaged past reading
-            log.warning("SPLINE %.60s of a block skipped at each place: %.200s", part.dxf.get("handle", "?"), exc)
+            self.told(logging.WARNING, "SPLINE %.60s of a block skipped at each place: %.200s", part.dxf.get("handle", "?"), exc)  # once for the block
             return _Stood(None, 0.0)
         return _Stood(spline, made.error)
 
@@ -402,7 +406,8 @@ class _Reader:
         self.per_unit = UNIT_MM[unit] if unit else UNIT_MM["in"]
         self.approximated: list[float] = []  # each rational spline's approximation error in millimetres
         self.doc = doc  # ezdxf's document, for a reference's block
-        self.sums = _Sums(doc, APPROX_MM / self.per_unit)  # the blocks' costs and their rational splines, the count's and the walk's
+        self.told = Told(log, "entities")  # the log's lines about single entities, a few of them (``imported.Told``)
+        self.sums = _Sums(doc, APPROX_MM / self.per_unit, self.told)  # the blocks' costs and their rational splines, the count's and the walk's
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
         # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
@@ -435,36 +440,41 @@ class _Reader:
         a layer or a vertex damaged past what its recover mode mends) it is skipped and counted as damaged, with
         nothing of it kept (a polyline is never left as some of its sides; item E20's fuzz)."""
         drawing = self.drawing
-        mark, skipped, approximated = len(drawing.entities), drawing.skipped.copy(), len(self.approximated)
+        mark, kept, approximated = len(drawing.entities), drawing.skipped, len(self.approximated)
+        # This entity's skips are counted apart and added to the file's when it is read whole, so a damaged one takes
+        # its own back and nothing is copied: a copy of the file's whole count for each entity cost the square of
+        # the kinds in a file where each entity is of a kind of its own (S345 (3)).
+        own = drawing.skipped = Counter()
         try:
             self.walk(entity)
         except ImportFileError:  # the whole file's refusal (``spend``), not this entity's
             raise
         except Exception as exc:  # noqa: BLE001 - ezdxf raises its own errors, AttributeError and more on damaged data
-            log.warning("a damaged entity skipped: %s: %s", type(exc).__name__, exc, exc_info=True)  # the traceback: a fault of the reader's own shows here too
+            self.told(logging.WARNING, "a damaged entity skipped: %s: %.200s", type(exc).__name__, exc, exc_info=True)  # the traceback: a fault of the reader's own shows here too
             del drawing.entities[mark:], drawing.layers[mark:], self.approximated[approximated:]
-            drawing.skipped = skipped
-            drawing.skipped[DAMAGED] += 1
+            own = Counter({DAMAGED: 1})
+        finally:
+            drawing.skipped = kept
+        kept.update(own)
 
     def walk(self, entity, block_layer: str | None = None) -> None:
         kind = entity.dxftype()
+        if kind not in WALKED:  # counted where it stands, by its kind or its own name, with nothing of it asked for: a type ezdxf does not know has no layer
+            self.skip(_kind_of(kind))
+            return
         layer = entity.dxf.get("layer", "0")
         if block_layer is not None and layer == "0":
             layer = block_layer
-        if kind in TEXT_TYPES or kind in DIMENSION_TYPES or kind in HATCH_TYPES or kind in SOLID_3D_TYPES:
-            self.skip(_kind_of(kind))
-        elif kind == "INSERT":
+        if kind == "INSERT":
             self.insert(entity, layer)
         elif kind in ("LWPOLYLINE", "POLYLINE"):
             self.polyline(entity, layer)
-        elif kind in HANDLERS:
+        else:
             try:
                 HANDLERS[kind](self, entity, layer)
             except (ValueError, ArithmeticError) as exc:  # a degenerate entity (a zero axis, a bad knot vector)
-                log.warning("%s %s skipped: %s", kind, entity.dxf.get("handle", "?"), exc)
+                self.told(logging.WARNING, "%s %.60s skipped: %.200s", kind, entity.dxf.get("handle", "?"), exc)
                 self.skip("spline" if kind == "SPLINE" else "small")
-        else:
-            self.skip(kind)
 
     def insert(self, entity, layer: str, outer=None) -> None:
         """A block reference exploded by this reader's own walk (item E15; decision 615 (c)), as AutoCAD's Explode
@@ -517,10 +527,10 @@ class _Reader:
         return block, placed, grid
 
     def _not_exploded(self, entity, why: object) -> None:
-        """Said once for a reference, however many places it has and however often a block that holds it is drawn."""
+        """Told once for a reference, however many places it has and however often a block that holds it is drawn."""
         if id(entity) not in self.warned:
             self.warned.add(id(entity))
-            log.warning("block %.60s not exploded: %s", entity.dxf.get("name", "?"), why)
+            self.told(logging.WARNING, "block %.60s not exploded: %.200s", entity.dxf.get("name", "?"), why)
 
     def _places(self, entity, block, layer: str, outer, base, grid: tuple[int, int], steps: tuple) -> None:
         from ezdxf.math import Matrix44, Vec3
@@ -589,7 +599,7 @@ class _Reader:
         return part.copy(copy_strategy=self.bare)
 
     def _dropped(self, entity, reason: str) -> None:
-        log.info("%s in a block not exploded: %s", entity.dxftype(), reason)
+        self.told(logging.INFO, "%s in a block not exploded: %s", entity.dxftype(), reason)
         self.skip(_kind_of(entity.dxftype()))
 
     def polyline(self, entity, layer: str) -> None:
@@ -778,5 +788,9 @@ def read_dxf(path) -> ImportedDrawing:
         n, worst = len(reader.approximated), max(reader.approximated)
         within = "0.000001 mm" if worst <= APPROX_MM else f"{_plain(worst)} mm"  # what was reached, when it is more than was asked
         reader.drawing.notes.append(f"{n} rational spline{'s' if n > 1 else ''} approximated within {within}.")
-    log.info("%s: %d entities read, skipped %s, unit %s", path.name, len(reader.drawing.entities), dict(reader.drawing.skipped), reader.drawing.unit)
+    reader.told.close(path.name)
+    skipped = drawing.skipped
+    log.info(
+        "%s: %d entities read, %d skipped of %d kind%s, unit %s", path.name, len(drawing.entities), sum(skipped.values()), len(skipped), "" if len(skipped) == 1 else "s", drawing.unit
+    )
     return reader.drawing

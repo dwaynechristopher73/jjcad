@@ -1130,3 +1130,152 @@ def test_a_rational_spline_a_place_lays_flat_is_approximated_there_and_that_work
     for entity in doc.modelspace():
         reader.whole(entity)
     assert dxf.repeated_by(doc) == 2 * (1 + 13) and reader.again == 2 * (1 + 13) + 3 * extra, "the count's, and each place's approximation past it"
+
+
+# -- what is skipped, counted and said (S345 (3); session PP72) ------------------------------------------------------------
+
+
+def unknown_kinds(path, count: int):
+    """A file whose model space holds ``count`` entities, each of a type of its own that ezdxf does not know, as
+    small as a file can write one (its type and a handle): written by replacing a marked line in a file ezdxf saves."""
+    doc = ezdxf.new("R2010")
+    doc.modelspace().add_line((0, 0), (1, 1), dxfattribs={"layer": "MARKED"})
+    doc.saveas(path)
+    text = path.read_text(encoding="utf-8")
+    at = text.index("  8\nMARKED\n")
+    start, end = text.rindex("  0\nLINE\n", 0, at), text.index("  0\n", at)
+    made = "".join(f"  0\nJJ_KIND_{i}\n  5\n{0x100000 + i:X}\n" for i in range(count))
+    path.write_text(text[:start] + made + text[end:], encoding="utf-8")
+    return path
+
+
+@pytest.mark.timing
+def test_entities_of_many_unknown_kinds_are_each_counted_by_name_within_a_second_and_told_in_a_bounded_sentence(tmp_path):
+    """Mr. Hamilton's FAIL (S345 (3)), and what the session found beside it. An entity of a type ezdxf does not know
+    has no layer to ask for, so in model space it was counted as damaged, with a warning and its traceback in the log
+    for each (20,000 of them: 3.0 s and 12 MB of log), where the module says it is counted by its name. Counted by
+    name, each of n kinds then had the whole counter copied for the next entity, the square of n; an entity's skips
+    are now its own, added when it is read whole. ezdxf's own read takes 13 microseconds an entity whatever its kind
+    (0.7 s of 50,000), so the file read whole within the second holds 10,000, which leaves a slower machine room; the
+    reader's own walk is timed at 50,000."""
+    path = unknown_kinds(tmp_path / "kinds.dxf", 10_000)
+    drawing, words, fastest, slowest = twice(read_dxf, path)
+    print(f"\nDXF, 10,000 entities of unknown kinds ({path.stat().st_size:,} bytes) read in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
+    assert drawing is not None, words
+    assert not drawing.entities and len(drawing.skipped) == 10_000 and set(drawing.skipped.values()) == {1} and "damaged" not in drawing.skipped
+    assert fastest < WITHIN_S, f"the read took {fastest:.2f} s"
+    said = drawing.skipped_message()
+    kinds = ", ".join(f"1 JJ_KIND_{n} entity" for n in sorted(map(str, (0, 1, 10, 100, 1000, 1001, 1002, 1003))))
+    assert said == f"Skipped {kinds} and 9992 entities of 9992 other kinds in kinds.dxf: only sketch geometry is inserted."
+    doc = ezdxf.readfile(unknown_kinds(tmp_path / "more.dxf", 50_000))
+    took = []
+    for _ in range(2):
+        reader = dxf._Reader("more.dxf", doc)
+        began = time.perf_counter()
+        for entity in doc.modelspace():
+            reader.whole(entity)
+        took.append(time.perf_counter() - began)
+    print(f"DXF, the reader's own walk of 50,000 entities of unknown kinds: {min(took) * 1000:.1f} ms (the slower of two {max(took) * 1000:.1f} ms)")
+    assert len(reader.drawing.skipped) == 50_000 and min(took) < WITHIN_S, f"the walk took {min(took):.2f} s"
+
+
+def test_the_skipped_sentence_names_the_kinds_it_knows_and_eight_of_a_file_s_own_and_tells_the_rest_together():
+    """The sentence went into the window naming every kind a file made up, however many and however long (S345 (3)).
+    It names every kind JJ CAD has words for, the eight largest of the file's own, each clipped to 60 characters,
+    and tells the rest in one count."""
+    from collections import Counter
+
+    drawing = imported.ImportedDrawing("many.dxf")
+    drawing.skipped = Counter({"text": 3, "damaged": 2, "hatch": 1, "small": 0, "LEADER": 9, "X" * 200: 4, **{f"KIND{n}": 1 for n in range(7)}})
+    assert drawing.skipped_message() == (
+        f"Skipped 9 LEADER entities, 4 {'X' * 60}... entities, 3 texts, 2 damaged entities, 1 hatch, 1 KIND0 entity, 1 KIND1 entity, 1 KIND2 entity, "
+        "1 KIND3 entity, 1 KIND4 entity, 1 KIND5 entity and 1 entity of 1 other kind in many.dxf: only sketch geometry is inserted."
+    )
+    drawing.skipped = Counter({"LEADER": 9, **{f"KIND{n}": 1 for n in range(7)}})
+    assert drawing.skipped_message().count("KIND") == 7 and "other kind" not in drawing.skipped_message(), "eight of a file's own are all named"
+    drawing.skipped = Counter({"image": 2, **{f"kind{n:02d}": 20 - n for n in range(12)}})
+    drawing.noun = ("element", "elements")
+    assert drawing.skipped_message() == (
+        "Skipped 20 kind00 elements, 19 kind01 elements, 18 kind02 elements, 17 kind03 elements, 16 kind04 elements, 15 kind05 elements, "
+        "14 kind06 elements, 13 kind07 elements, 2 images and 42 elements of 4 other kinds in many.dxf: only sketch geometry is inserted."
+    )
+    assert imported.NAMED_MOST == 8 and imported.QUOTED_MOST == 60 and imported.clipped("x" * 61) == "x" * 60 + "..."
+    drawing.skipped = Counter({"small": 0})
+    assert drawing.skipped_message() == ""
+
+
+def test_an_svg_of_fifty_thousand_made_up_elements_is_told_in_a_bounded_sentence_and_a_root_size_that_does_not_read_is_quoted_short(tmp_path):
+    """The SVG reader's side of the same (S345 (3)): an element JJ CAD does not draw is counted by its name, and the
+    sentence named all of them; a root width that does not read was quoted whole in the refusal (S344 (6): a message
+    quotes at most 60 characters of the file)."""
+    path = tmp_path / "made_up.svg"
+    path.write_text(HEAD + "".join(f"<kind{n}/>" for n in range(50_000)) + '<path d="M0 0 L1 1"/></svg>', encoding="utf-8")
+    drawing = read_svg(path)
+    assert len(drawing.entities) == 1 and len(drawing.skipped) == 50_000
+    said = drawing.skipped_message()
+    assert len(said) < 400 and said.endswith(" and 49992 elements of 49992 other kinds in made_up.svg: only sketch geometry is inserted."), said[:400]
+    wide = tmp_path / "wide.svg"
+    wide.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{"9" * 100_000}!" height="5mm"><path d="M0 0 L1 1"/></svg>', encoding="utf-8")
+    with pytest.raises(ImportFileError) as caught:
+        read_svg(wide)
+    assert str(caught.value) == f"wide.svg could not be read: the size '{'9' * 60}...' is not a length."
+    for long in ("1" * 5000 + "!", "5" * 5000 + "em"):
+        with pytest.raises(ValueError) as short:
+            svg._user(long)
+        assert len(str(short.value)) < 150
+
+
+def test_a_read_writes_a_few_lines_to_the_log_about_single_entities_and_counts_the_rest(tmp_path, monkeypatch, caplog):
+    """Found in the session's own reading (S345 (3)'s ground): every damaged entity wrote a warning with its
+    traceback, every spline that could not be read a warning, every element that could not be read a line, so the
+    log and the time spent writing it grew with the file (100 microseconds an entity). A read writes twenty such
+    lines and one more saying how many it kept back."""
+
+    def damaged(self, entity, layer):
+        raise AttributeError("damaged past reading")
+
+    doc = ezdxf.new("R2010")
+    for i in range(500):
+        doc.modelspace().add_line((i, 0), (i, 1))
+    path = saved(doc, tmp_path / "damaged.dxf")
+    monkeypatch.setitem(dxf.HANDLERS, "LINE", damaged)
+    with caplog.at_level("INFO", logger="jjcad.core.sketch"):
+        drawing = read_dxf(path)
+    assert dict(drawing.skipped) == {"damaged": 500}
+    lines = [record.getMessage() for record in caplog.records if record.name == "jjcad.core.sketch.dxf"]
+    assert len(lines) == 22, f"{len(lines)} lines: {lines[-3:]}"
+    assert imported.TOLD_MOST == 20
+    assert lines[0] == "a damaged entity skipped: AttributeError: damaged past reading" and caplog.records[0].exc_info is not None
+    assert lines[-2] == "damaged.dxf: 480 more lines about single entities were not written" and lines[-1].startswith("damaged.dxf: 0 entities read, 500 skipped of 1 kind")
+    caplog.clear()
+    svg_path = tmp_path / "unreadable.svg"
+    svg_path.write_text(HEAD + '<rect width="x" height="1"/>' * 300 + "</svg>", encoding="utf-8")
+    with caplog.at_level("INFO", logger="jjcad.core.sketch"):
+        drawing = read_svg(svg_path)
+    assert dict(drawing.skipped) == {"unreadable": 300}
+    lines = [record.getMessage() for record in caplog.records if record.name == "jjcad.core.sketch.svg"]
+    assert len(lines) == 22 and lines[-2] == "unreadable.svg: 280 more lines about single elements were not written", lines[-3:]
+
+
+def test_a_damaged_entity_leaves_none_of_its_skips_and_the_entities_before_and_after_keep_theirs(tmp_path, monkeypatch):
+    """An entity's skips are its own until it is read whole: a block reference that skips two texts and a hatch and
+    then fails leaves one damaged entity and none of the three, and the text before it and the hatch after it stay."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_text("one")
+    block.add_text("two")
+    block.add_hatch()
+    block.add_line((0, 0), (1, 1))
+    space = doc.modelspace()
+    space.add_text("before")
+    space.add_blockref("B", (0, 0))
+    space.add_hatch()
+    path = saved(doc, tmp_path / "skips.dxf")
+    assert dict(read_dxf(path).skipped) == {"text": 3, "hatch": 2}
+
+    def damaged(self, entity, layer):
+        raise AttributeError("damaged past reading")
+
+    monkeypatch.setitem(dxf.HANDLERS, "LINE", damaged)  # the block's line, reached after its texts and its hatch
+    drawing = read_dxf(path)
+    assert dict(drawing.skipped) == {"text": 1, "damaged": 1, "hatch": 1} and not drawing.entities

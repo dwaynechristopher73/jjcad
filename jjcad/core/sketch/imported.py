@@ -16,6 +16,8 @@ round trip within 0.000001 mm would feel on a large part).
 from __future__ import annotations
 
 import dataclasses
+import heapq
+import logging
 import math
 from collections import Counter
 from dataclasses import dataclass, field
@@ -140,6 +142,37 @@ def too_many_followed(name: str) -> ImportFileError:
 
 
 DAMAGED = "damaged"  # the skipped kind of an entity whose numbers are not a drawing's: "2 damaged entities", "1 damaged element"
+# What a reader says of a file never grows with the file (item E15; S344 (6), S345 (3)): a message or a log line
+# quotes ``QUOTED_MOST`` characters of the file's own text, the skipped sentence names ``NAMED_MOST`` kinds in the
+# file's own words (a type's or an element's name; the kinds JJ CAD has words for are all named, and the rest told
+# together), and a read writes ``TOLD_MOST`` lines to the log about single entities and counts the rest (``Told``).
+QUOTED_MOST = 60
+NAMED_MOST = 8
+TOLD_MOST = 20
+
+
+def clipped(text: str) -> str:
+    """``text`` as a message quotes it: its first ``QUOTED_MOST`` characters, so no message grows with the file."""
+    return text if len(text) <= QUOTED_MOST else text[:QUOTED_MOST] + "..."
+
+
+class Told:
+    """A read's lines to the log about single entities or elements (``noun``), ``TOLD_MOST`` of them at most: a damaged
+    file can hold as many damaged entities as it has bytes for, and a line for each (a traceback with it, for a
+    damaged entity) made the log and the time spent writing it grow with the file, a hundred microseconds an entity.
+    ``close`` writes how many more there were."""
+
+    def __init__(self, log: logging.Logger, noun: str) -> None:
+        self.log, self.noun, self.lines = log, noun, 0
+
+    def __call__(self, level: int, message: str, *args: object, exc_info: bool = False) -> None:
+        self.lines += 1
+        if self.lines <= TOLD_MOST:
+            self.log.log(level, message, *args, exc_info=exc_info)
+
+    def close(self, name: str) -> None:
+        if self.lines > TOLD_MOST:
+            self.log.warning("%s: %d more lines about single %s were not written", name, self.lines - TOLD_MOST, self.noun)
 LARGEST = 1e15  # in the file's units: past this a double no longer tells one unit from the next, so no drawing is that far out
 
 
@@ -190,14 +223,25 @@ class ImportedDrawing:
 
     def skipped_message(self) -> str:
         """One plain-English sentence naming what was skipped and how many, or ``""`` (a JJ CAD addition: Fusion
-        documents no message)."""
-        counted = {kind: n for kind, n in self.skipped.items() if n > 0}  # a count of nothing is never named
-        if not counted:
-            return ""
+        documents no message). Its length does not grow with the file: every kind JJ CAD has words for is named, and
+        of the kinds in the file's own words (a DXF type's name, an SVG element's) the ``NAMED_MOST`` largest, each
+        clipped to ``QUOTED_MOST`` characters; the rest are told together, "and 12 entities of 5 other kinds"."""
+        counted = [(kind, n) for kind, n in self.skipped.items() if n > 0]  # a count of nothing is never named
+
+        def order(counted_kind: tuple[str, int]) -> tuple[int, bool, str]:
+            return (-counted_kind[1], counted_kind[0] not in SKIPPED_NOUNS, counted_kind[0])
+
+        own = [(kind, n) for kind, n in counted if kind not in SKIPPED_NOUNS and kind != DAMAGED]  # in the file's words
+        named = heapq.nsmallest(NAMED_MOST, own, key=order)
         parts = []
-        for kind, n in sorted(counted.items(), key=lambda kv: (-kv[1], kv[0] not in SKIPPED_NOUNS, kv[0])):
-            one, many = SKIPPED_NOUNS.get(kind, (f"{kind} {self.noun[0]}", f"{kind} {self.noun[1]}"))
+        for kind, n in sorted([*(pair for pair in counted if pair[0] in SKIPPED_NOUNS or pair[0] == DAMAGED), *named], key=order):
+            one, many = SKIPPED_NOUNS.get(kind, (f"{clipped(kind)} {self.noun[0]}", f"{clipped(kind)} {self.noun[1]}"))
             parts.append(f"{n} {one if n == 1 else many}")
+        if len(own) > len(named):
+            rest, kinds = sum(n for _kind, n in own) - sum(n for _kind, n in named), len(own) - len(named)
+            parts.append(f"{rest} {self.noun[0] if rest == 1 else self.noun[1]} of {kinds} other kind{'' if kinds == 1 else 's'}")
+        if not parts:
+            return ""
         listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
         return f"Skipped {listed} in {self.name}: only sketch geometry is inserted."
 

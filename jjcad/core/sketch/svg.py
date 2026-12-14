@@ -61,9 +61,12 @@ from jjcad.core.errors import coded
 from jjcad.core.sketch.imported import (
     EXPANDED_MOST,
     FOLLOWED_MOST,
+    QUOTED_MOST,  # noqa: F401 - the readers' one figure, named here as it was
     REACHED_MOST,
     ImportedDrawing,
     ImportFileError,
+    Told,
+    clipped as _clipped,
     too_many_drawn,
     too_many_followed,
     too_many_reached,
@@ -167,14 +170,6 @@ _NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 # No "(" inside the brackets, and nothing given back once taken (``*+``): a list of a hundred thousand "matrix(" with
 # no ")" is found wrong in one pass, where each "(" once had the rest of the text read again for its ")" (item E15)
 _TRANSFORM = re.compile(r"(matrix|translate|scale|rotate|skewX|skewY)\s*+\(([^()]*+)\)")
-QUOTED_MOST = 60  # the characters of a file's own text a message quotes
-
-
-def _clipped(text: str) -> str:
-    """``text`` as a message quotes it: its first ``QUOTED_MOST`` characters, so no message grows with the file."""
-    return text if len(text) <= QUOTED_MOST else text[:QUOTED_MOST] + "..."
-
-
 def parse_transform(text: str | None):
     """An SVG ``transform`` list as one transform; ``ValueError`` for one it cannot read."""
     m = IDENTITY
@@ -237,7 +232,7 @@ def length_mm(text: str | None) -> float | None:
         return None
     match = _LENGTH.match(text)
     if not match:
-        raise ValueError(f"the size {text!r} is not a length")
+        raise ValueError(f"the size {_clipped(text)!r} is not a length")
     unit = match.group(2).lower()
     if unit not in UNIT_MM:
         return None  # percent, em, ex: no absolute size
@@ -404,7 +399,7 @@ def path_segments(d: str):
                 segs.append(("arc", cur, rx, ry, rotation, large, sweep, p))
                 cur, last_cubic, last_quad = p, None, None
     except PathDataError as exc:
-        log.info("path data broke off: %s", exc)
+        log.debug("path data broke off: %s", exc)  # the drawing's notes count the paths; a line for each would grow the log with the file
         return segs, True
     return segs, False
 
@@ -458,10 +453,10 @@ def _user(text: str | None, default: float = 0.0) -> float:
         return default
     match = _LENGTH.match(text)
     if not match:
-        raise ValueError(f"{text!r} is not a length")
+        raise ValueError(f"{_clipped(text)!r} is not a length")
     unit = match.group(2).lower()
     if unit not in UNIT_MM:
-        raise ValueError(f"{text!r} is not a length JJ CAD reads (percent and font units are not)")
+        raise ValueError(f"{_clipped(text)!r} is not a length JJ CAD reads (percent and font units are not)")
     return float(match.group(1)) * UNIT_MM[unit] / PX_MM
 
 
@@ -509,6 +504,7 @@ class _Reader:
         self.elements = 0  # elements reached again
         self.followed = 0  # characters read again
         self.markups: dict = {}  # each element's own markup, in characters, once counted
+        self.told = Told(log, "elements")  # the log's lines about single elements, a few of them (``imported.Told``)
         self.parsed: dict = {}  # (element, attribute) -> what ``once`` made of it
 
     def add(self, entity, layer: str) -> None:
@@ -602,7 +598,7 @@ class _Reader:
         except ImportFileError:  # the whole file's refusal (``count``), not this element's
             raise
         except ValueError as exc:  # a length, a transform or a reference it cannot read: that element only
-            log.info("%s %s skipped: %s", name, el.get("id", ""), exc)
+            self.told(logging.INFO, "%.60s %.60s skipped: %s", name, el.get("id", ""), exc)
             self.skip("unreadable")
 
     def _extent(self, text: str | None, whole: float) -> float:
@@ -635,7 +631,7 @@ class _Reader:
         href = el.get(XLINK_HREF) or el.get("href") or ""
         target = self.ids.get(href[1:]) if href.startswith("#") else None
         if target is None:
-            raise ValueError(f"use refers to {href!r}, which is not in the file")
+            raise ValueError(f"use refers to {_clipped(href)!r}, which is not in the file")
         if target in self.using or self.holds(target, el) or depth >= MAX_USE_DEPTH:  # the W3C's circular reference: an error
             raise ValueError("use refers to itself through its own content")
         m = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
@@ -844,5 +840,7 @@ def read_svg(path) -> ImportedDrawing:
     if reader.broken:
         n = reader.broken
         reader.drawing.notes.append(f"{n} path{'s' if n > 1 else ''} in {path.name} had damaged data: the part before the damage was read.")
-    log.info("%s: %d entities read, skipped %s", path.name, len(reader.drawing.entities), dict(reader.drawing.skipped))
+    reader.told.close(path.name)
+    skipped = reader.drawing.skipped
+    log.info("%s: %d entities read, %d skipped of %d kind%s", path.name, len(reader.drawing.entities), sum(skipped.values()), len(skipped), "" if len(skipped) == 1 else "s")
     return reader.drawing
