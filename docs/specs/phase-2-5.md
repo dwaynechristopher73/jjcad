@@ -1204,13 +1204,13 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Hands-on.** None.
 
-**Depends on.** E15.
+**Depends on.** E15b.
 
 ### E28. Insert at speed (route B)
 
 **ITEM E28:** Insert SVG and Insert DXF place a large drawing without freezing the window: the work runs in a worker with progress and Cancel, a 10,000-character text drawn glyph by glyph inserts whole, and then the readers' ceiling rises to decision 615 (e)'s rule.
 
-**Behaviour.** S344 (7) measured the Insert command's region split: 1.29 s at about 2,900 pieces, 18.91 s at 20,000, about 20 minutes at 279,649 by the curve. The split and the sketch's build run off the window's thread (architecture rule 12) with a progress line and Cancel; Cancel leaves the sketch as it was (one undo step only when it finishes). The split's cost is brought down until the 10,000-character text places in a time the item measures and states. Then the readers' 20,000-piece ceiling becomes decision 615 (e)'s rule, judged against the file's size, a padded file gaining nothing from its padding (S345 (4)).
+**Behaviour.** S344 (7) measured the Insert command's region split: 1.29 s at about 2,900 pieces, 18.91 s at 20,000, about 20 minutes at 279,649 by the curve. The split and the sketch's build run off the window's thread (architecture rule 12) with a progress line and Cancel; Cancel leaves the sketch as it was (one undo step only when it finishes). The split's cost is brought down until the 10,000-character text places in a time the item measures and states. Then the readers' 20,000-piece ceiling becomes decision 615 (e)'s rule, judged against the file's size, a padded file gaining nothing from its padding (S345 (4)). Mr. Hamilton's J6 (decision 617): a model-space drawing of rational splines costs about 1 to 1.4 s a MB, with no file-size cap; weighed with the ceiling.
 
 **Source.** Decisions 290, 615 (e) and 616; S344 (7), S345 (4); architecture rule 12. Fusion's Insert SVG has no documented piece limit: a Confirm row if a limit is found in Autodesk's words.
 
@@ -1290,6 +1290,23 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 **Hands-on.** `p25c1` step 8.
 
 **Depends on.** E6a.
+
+### E15b. The DXF reader's layer names (route B)
+
+**ITEM E15b:** The DXF reader decides each distinct layer name once, so a long layer name on a block reference costs its length once, never at every drawn copy; a file of nested references with no cycle is refused as too large, never as holding itself.
+
+**Behaviour.** Mr. Hamilton's gate on E15's pass (decision 617; `hamilton-log-2026-12-14.md` section 1, J1 to J5, on the records branch). J1: `_read_dxf` folds every drawn entity's layer name (`jjcad/core/sketch/dxf.py:827-829`, decision 167's construction-layer test), and a block's lines on layer 0 take the reference's layer; 19,800 lines of one MINSERT read in 0.47 s with a short name, 5.33 s with a 1,000,000-character ASCII name and 64.92 s with a non-ASCII one (2 MB), and no count measures it. Each distinct layer is folded once (a set and a dict); the casefold stays, so a name that folds to "construction" at another length still gives construction lines. Then the DXF walk and `_read_dxf` are searched for any other per-piece work on a string the file holds once, and the S-entry says none is left. J2: nested MINSERTs with no cycle overflow `drawn_by`'s product to infinity and are refused as "a block in it holds itself"; the cycle is marked where it is found (`sums.cycle`), and any other total past the most or not finite is refused as drawing more than 20,000 pieces. J3 and J5, records, in the item's first commit: `spike7.py` and `spike7.out` under `tools/spikes/e15/` with the 9.48 s run's script and output, or that figure struck from S346 (6); E15's ledger names the product commits of `6e3ed98..f926bec`.
+
+**Source.** Decisions 167, 615 (c) and 617; Mr. Hamilton's J1 to J5. Not a Fusion behaviour.
+
+**Tests.**
+- A MINSERT of 198 places of a 100-line block on layer 0, its own layer a 200,000-character U+00C9 name (about 400 KB), is read within a second with its 19,800 lines on that layer. Fails first today (about 13 s).
+- A reference on layer "CONSTRUCTION" still gives construction lines (decision 167).
+- Blocks nested 40 deep, each one MINSERT of 32,767 by 32,767 of the next and no cycle, are refused as drawing more than 20,000 pieces. Fails first today (refused as holding itself); the self-holding tests unchanged.
+
+**Hands-on.** `python tools/handson_check.py --chunk p25c1 --steps 8` by real input at the item's end, every view read (J4).
+
+**Depends on.** E15.
 
 ### E16. The licensing rule's test (route B)
 
