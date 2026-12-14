@@ -670,14 +670,16 @@ class _Reader:
         m = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
         if self.names[target][1] == "symbol":
             self.reach(target)  # a symbol is reached here, never by the walk: its viewBox is read at each reach
-            return self._used(target, m, layer, depth + 1, self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height")))
-        return self._used(target, m, layer, depth + 1, None)
+            held = self.viewport_children(target, m, layer, depth + 1, el.get("width"), el.get("height"))
+            return self._used(target, lambda: held)
+        return self._used(target, lambda: self.element(target, m, layer, depth + 1))
 
-    def _used(self, target, m, layer: str, depth: int, held):
-        """The walk of a ``use``'s target: ``held``, a symbol's children, or the element itself, reached here."""
+    def _used(self, target, reached):
+        """The walk of a ``use``'s target while it is in use: ``reached()`` reaches it then (a symbol's children,
+        their viewport read already; any other element itself) and gives the walk of what it holds, or None."""
         self.using.append(target)
         try:
-            nested = self.element(target, m, layer, depth) if held is None else held
+            nested = reached()
             if nested is not None:
                 yield nested
         finally:

@@ -255,7 +255,7 @@ class _Stood(NamedTuple):
     """What every place copies in the stead of a block's rational spline (``_Sums.rational``)."""
 
     spline: Any  # the curve without weights, in the block's own frame; None where it could not be approximated
-    error: float  # how far that curve is from the file's at most, in the file's units
+    error: float = 0.0  # how far that curve is from the file's at most, in the file's units
 
 
 def _stretch(m) -> float:
@@ -330,7 +330,7 @@ class _Sums:
             spline.weights, spline.fit_points, spline.dxf.degree = [], [], made.degree
         except Exception as exc:  # noqa: BLE001 - a curve OCCT refuses to approximate, or a spline damaged past reading
             self.told(logging.WARNING, "SPLINE %.60s of a block skipped at each place: %.200s", part.dxf.get("handle", "?"), exc)  # once for the block
-            return _Stood(None, 0.0)
+            return _Stood(None)
         return _Stood(spline, made.error)
 
     def cost(self, part) -> int:

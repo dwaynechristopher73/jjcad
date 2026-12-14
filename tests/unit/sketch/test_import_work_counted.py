@@ -1080,7 +1080,7 @@ def test_a_rational_spline_no_place_draws_is_not_noted_and_one_occt_refuses_is_s
     with caplog.at_level("WARNING", logger="jjcad.core.sketch.dxf"):
         drawing = read_dxf(path)
     assert not drawing.entities and dict(drawing.skipped) == {"spline": 10} and not drawing.notes
-    assert len(caplog.records) == 1 and "of a block skipped at each place" in caplog.records[0].getMessage()
+    assert len(caplog.records) == 1 and caplog.records[0].getMessage().startswith("SPLINE ") and "of a block skipped at each place" in caplog.records[0].getMessage()
     assert dxf.repeated_by(ezdxf.readfile(path)) == 9 * (1 + 1), "each place after the first, and the spline's reach there"
 
 
@@ -1405,3 +1405,95 @@ def test_a_path_under_five_thousand_groups_is_read_and_one_walk_s_failure_closes
     assert ran == [1, 2]
     with pytest.raises(ImportFileError, match="nowhere.svg does not exist"):
         read_svg(tmp_path / "nowhere.svg")  # what a read raises on its own thread is raised to its caller
+
+
+# -- the mutation step on this session's lines (E15-h, E15-i and E15-j): its survivors' tests ------------------------------
+
+
+def test_the_lines_a_read_writes_say_what_they_said_and_none_too_many(tmp_path, monkeypatch, caplog):
+    """The survivors on the lines to the log: each line's own words, no traceback on a line that names no fault of
+    the reader's, and no closing line at exactly the most."""
+
+    def damaged(self, entity, layer):
+        raise AttributeError("damaged past reading")
+
+    doc = ezdxf.new("R2010")
+    for i in range(imported.TOLD_MOST):
+        doc.modelspace().add_line((i, 0), (i, 1))
+    path = saved(doc, tmp_path / "twenty.dxf")
+    with monkeypatch.context() as patched:
+        patched.setitem(dxf.HANDLERS, "LINE", damaged)
+        with caplog.at_level("INFO", logger="jjcad.core.sketch"):
+            read_dxf(path)
+    lines = [record.getMessage() for record in caplog.records]
+    assert len(lines) == imported.TOLD_MOST + 1 and lines[-1] == "twenty.dxf: 0 entities read, 20 skipped of 1 kind, unit m", lines[-2:]
+    caplog.clear()
+
+    doc = ezdxf.new("R2010")
+    spline = doc.modelspace().add_open_spline([(0, 0), (1, 3), (2, -1), (3, 2), (4, 0)])
+    spline.knots = [0.0, 1.0]
+    block = doc.blocks.new("B")
+    block.add_circle((0, 0), dxf.SMALL)
+    quarter(block, 10.0, weights=(1.0, 0.0, 2.0))
+    doc.modelspace().add_blockref("B", (0, 0)).dxf.xscale = 2
+    path = saved(doc, tmp_path / "said.dxf")
+    handle = next(entity.dxf.handle for entity in ezdxf.readfile(path).modelspace() if entity.dxftype() == "SPLINE")
+    with caplog.at_level("INFO", logger="jjcad.core.sketch"):
+        drawing = read_dxf(path)
+    assert dict(drawing.skipped) == {"spline": 2, "CIRCLE": 1}
+    lines = [record.getMessage() for record in caplog.records]
+    assert lines[0].startswith("SPLINE ") and " of a block skipped at each place: OCCT refused the spline: " in lines[0], "said by the count before the read, which meets the block first"
+    assert lines[1] == f"SPLINE {handle} skipped: 2 knots for 5 control points of degree 3"
+    assert lines[2] == "CIRCLE in a block not exploded: a radius of nothing"
+    assert lines[3] == "said.dxf: 0 entities read, 3 skipped of 2 kinds, unit m" and len(lines) == 4
+    assert not any(record.exc_info for record in caplog.records), "a traceback only where the reader may be at fault"
+    assert dxf._Sums(doc).told.noun == "entities"
+    caplog.clear()
+
+    path = tmp_path / "said.svg"
+    path.write_text(f'{HEAD}<rect id="r" width="x" height="1"/><use xlink:href="#gone"/><path d="M0 0 L1 1 L"/></svg>', encoding="utf-8")
+    with caplog.at_level("DEBUG", logger="jjcad.core.sketch"):
+        drawing = read_svg(path)
+    assert dict(drawing.skipped) == {"unreadable": 2} and len(drawing.entities) == 1
+    assert [record.getMessage() for record in caplog.records] == [
+        "rect r skipped: 'x' is not a length",
+        "use  skipped: use refers to '#gone', which is not in the file",
+        "path data broke off: a number is missing at character 12",
+        "said.svg: 1 entities read, 2 skipped of 1 kind",
+    ]
+    assert not any(record.exc_info for record in caplog.records)
+    with pytest.raises(ValueError, match=r"^'7em' is not a length JJ CAD reads \(percent and font units are not\)$"):
+        svg._user("7em")
+    with pytest.raises(ValueError, match="^'x' is not a length$"):
+        svg._user("x")
+
+
+def test_the_most_a_transform_lengthens_is_its_larger_stretch_whichever_way_it_turns():
+    from ezdxf.math import Matrix44
+
+    assert dxf._stretch(Matrix44.scale(2.0, 0.5, 1.0)) == pytest.approx(2.0)
+    assert dxf._stretch(Matrix44.scale(0.5, 3.0, 1.0) * Matrix44.z_rotate(0.7)) == pytest.approx(3.0)
+    assert dxf._stretch(Matrix44.z_rotate(1.1)) == pytest.approx(1.0)
+    assert dxf._stretch(Matrix44.scale(-4.0, 4.0, 1.0)) == pytest.approx(4.0)
+
+
+def test_a_chain_of_uses_is_followed_thirty_one_deep_and_taken_as_a_loop_one_deeper(tmp_path):
+    """``MAX_USE_DEPTH``: a ``use`` of a ``use`` of a ``use``... is followed while fewer than 32 stand open; the one
+    that would be the thirty-third is an error of its own (the W3C's circular reference) and draws nothing."""
+
+    def chain(uses: int):
+        links = "".join(f'<use id="u{n}" xlink:href="#u{n - 1}"/>' for n in range(1, uses))
+        path = tmp_path / f"chain{uses}.svg"
+        path.write_text(f'{HEAD}<defs><path id="u0" d="M0 0 L1 1"/>{links}</defs><use xlink:href="#u{uses - 1}"/></svg>', encoding="utf-8")
+        return path
+
+    assert svg.MAX_USE_DEPTH == 32
+    drawing = read_svg(chain(32))
+    assert len(drawing.entities) == 1 and not drawing.skipped
+    drawing = read_svg(chain(33))
+    assert not drawing.entities and dict(drawing.skipped) == {"unreadable": 1}
+    symbols = "".join(f'<symbol id="s{n}"><use xlink:href="#s{n - 1}"/></symbol>' for n in range(1, 33))
+    path = tmp_path / "symbols.svg"
+    path.write_text(f'{HEAD}<defs><symbol id="s0"><path d="M0 0 L1 1"/></symbol>{symbols}</defs><use xlink:href="#s31"/><use xlink:href="#s32"/></svg>', encoding="utf-8")
+    drawing = read_svg(path)
+    assert len(drawing.entities) == 1 and dict(drawing.skipped) == {"unreadable": 1}, "through symbols the same: 32 uses open draw, the thirty-third does not"
