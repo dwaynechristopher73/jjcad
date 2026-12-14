@@ -441,8 +441,9 @@ class InsertDxfDialog(QWidget):
         self.layers.blockSignals(True)  # the list filled, not a layer ticked by the user: one preview after it, not one per row
         self.layers.clear()
         names = self.drawing.layer_names() if self.drawing is not None else []
+        counts = self.drawing.layer_counts() if self.drawing is not None else {}  # every layer counted in one pass
         for name in names:
-            item = QListWidgetItem(f"{name} ({self.drawing.count([name])})", self.layers)
+            item = QListWidgetItem(f"{name} ({counts[name]})", self.layers)
             item.setData(Qt.ItemDataRole.UserRole, name)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked)

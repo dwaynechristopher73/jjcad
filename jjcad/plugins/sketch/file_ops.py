@@ -194,11 +194,15 @@ def sketch_features(
     whose name and settings Single Sketch's one sketch takes; ``options`` are each new sketch's palette options."""
     taken = {f.name for f in document.features if f is not replacing}
     groups = [[layer] for layer in layers] if per_layer else [layers]
+    parts = drawing.by_layer() if per_layer else {}  # each layer's entities, put by layer in one pass: never a walk of them all for each layer
     out: list[SketchFeature] = []
     for group in groups:
+        source = parts.get(group[0]) if per_layer else drawing
+        if source is None:
+            continue
         sketch = Sketch.from_params(replacing.params) if replacing is not None and not per_layer else Sketch(plane)
         sketch.options.update(options or {})
-        if not place(sketch, drawing, sim, group):
+        if not place(sketch, source, sim, group):
             continue
         if per_layer:
             name = unique_name(group[0], taken)
@@ -279,19 +283,29 @@ def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
         raise coded(SketchError(f"{label}: options are for a new sketch, so give its plane"), "command.params.invalid", params=("options",))
 
 
+def checked_layers(drawing: ImportedDrawing, asked: list | None) -> list[str]:
+    """The layers Insert DXF is to place: those ``asked`` for by name, each of which must hold geometry, or every
+    layer that does when none is named; refused in words for a layer the drawing has not, or for none. Each name is
+    looked up in a set of the drawing's layers, not sought down their list (the square of them, in a file whose every
+    line has a layer of its own)."""
+    names = drawing.layer_names()
+    layers = [str(layer) for layer in asked] if asked is not None else names
+    known = set(names)
+    for i, layer in enumerate(layers):
+        if layer not in known:
+            raise coded(SketchError(f"{drawing.name} has no layer {layer} with geometry on it"), "command.params.invalid", params=(f"layers[{i}]",))
+    if not layers:
+        raise coded(SketchError("Tick at least one layer"), "command.params.invalid", params=("layers",))
+    return layers
+
+
 def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     """Insert DXF (X4): the ticked layers on a new sketch, a sketch per layer, or into the sketch being edited."""
     session, document = ctx.session, ctx.document
     _options_need_a_plane(params, "Insert DXF")
     drawing = _read(read_dxf, str(params["file"]))
     unit = params.get("units") or drawing.unit or document.display_unit.value
-    names = drawing.layer_names()
-    layers = [str(layer) for layer in params["layers"]] if params.get("layers") is not None else names
-    for i, layer in enumerate(layers):
-        if layer not in names:
-            raise coded(SketchError(f"{drawing.name} has no layer {layer} with geometry on it"), "command.params.invalid", params=(f"layers[{i}]",))
-    if not layers:
-        raise coded(SketchError("Tick at least one layer"), "command.params.invalid", params=("layers",))
+    layers = checked_layers(drawing, params.get("layers"))
     sim = Similarity(UNIT_MM[unit], 0.0, False, (length_mm(document, params.get("x", 0.0), "x"), length_mm(document, params.get("y", 0.0), "y")))
     read_in = None if unit == document.display_unit.value else unit
     per_layer = params.get("mode", SINGLE) == PER_LAYER

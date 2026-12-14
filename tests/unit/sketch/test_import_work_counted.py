@@ -1497,3 +1497,72 @@ def test_a_chain_of_uses_is_followed_thirty_one_deep_and_taken_as_a_loop_one_dee
     path.write_text(f'{HEAD}<defs><symbol id="s0"><path d="M0 0 L1 1"/></symbol>{symbols}</defs><use xlink:href="#s31"/><use xlink:href="#s32"/></svg>', encoding="utf-8")
     drawing = read_svg(path)
     assert len(drawing.entities) == 1 and dict(drawing.skipped) == {"unreadable": 1}, "through symbols the same: 32 uses open draw, the thirty-third does not"
+
+
+# -- item-check's round on session PP72's fix (run wf_77b21ab3-c44): Mr. Hamilton's FAIL and FLAG -----------------------------
+
+
+def layered(count: int):
+    """A drawing as the DXF reader gives one, ``count`` lines each on a layer of its own."""
+    from jjcad.core.sketch.model import Line
+
+    drawing = imported.ImportedDrawing("layers.dxf")
+    for i in range(count):
+        drawing.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), f"L{i}")
+    return drawing
+
+
+@pytest.mark.timing
+def test_a_drawing_of_twenty_thousand_layers_is_counted_filtered_and_checked_within_a_second():
+    """Mr. Hamilton's FAIL (item-check, run wf_77b21ab3-c44), one step past the reader: Insert DXF asked the drawing
+    for each layer's count in turn, each a walk of every entity; ``place`` and the box looked each entity's layer up
+    in a list of the ticked ones; the command checked each layer asked for against a list; One Sketch per Layer
+    walked every entity once a layer. Each is the layers times the entities: 20,000 lines each on a layer of its own
+    took 10 s and more when the file was chosen. Each layer is now counted once, the ticked layers are a set, and
+    the entities are put by layer in one pass."""
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.transform import Similarity
+    from jjcad.plugins.sketch import file_ops
+
+    drawing = layered(20_000)
+    names, others = drawing.layer_names(), [f"X{i}" for i in range(20_000)]
+    timed = {
+        "place's filter, none of 20,000 ticked layers the drawing's": fastest_of(2, lambda: imported.place(Sketch(), drawing, Similarity(), others)),
+        "the box's filter": fastest_of(2, lambda: imported.drawing_box(drawing, others)),
+        "the count of 20,000 ticked layers": fastest_of(2, lambda: drawing.count(names)),
+    }
+    for name, took in timed.items():  # what stood before the fix, judged before anything the fix adds is asked for
+        assert took < WITHIN_S, f"{name}: {took:.2f} s"
+    assert imported.place(Sketch(), drawing, Similarity(), others) == [] and imported.drawing_box(drawing, others) is None
+    assert drawing.count(names) == 20_000 and drawing.count(others) == 0 and drawing.count() == 20_000 and drawing.count(names[:7]) == 7
+    counts = drawing.layer_counts()
+    timed["each layer's count, as the dialog lists them"] = fastest_of(2, lambda: [f"{name} ({n})" for found in [drawing.layer_counts()] for name, n in ((name, found[name]) for name in names)])
+    assert len(counts) == 20_000 and set(counts.values()) == {1}
+    timed["the command's check of 20,000 layers asked for"] = fastest_of(2, lambda: file_ops.checked_layers(drawing, names))
+    assert file_ops.checked_layers(drawing, names) == names and file_ops.checked_layers(drawing, None) == names
+    with pytest.raises(imported.SketchError, match="layers.dxf has no layer NOT THERE with geometry on it") as refused:
+        file_ops.checked_layers(drawing, [*names, "NOT THERE"])
+    assert refused.value.error_params == ("layers[20000]",) and refused.value.code == "command.params.invalid"
+    with pytest.raises(imported.SketchError, match="Tick at least one layer"):
+        file_ops.checked_layers(drawing, [])
+    timed["the entities put by layer"] = fastest_of(2, drawing.by_layer)
+    parts = drawing.by_layer()
+    assert list(parts) == names and all(len(part.entities) == 1 and part.layers == [name] and part.name == "layers.dxf" for name, part in parts.items())
+    print()
+    for name, took in timed.items():
+        print(f"{name}: {took * 1000:.1f} ms")
+        assert took < WITHIN_S, f"{name}: {took:.2f} s"
+
+
+def test_one_sketch_per_layer_holds_each_layer_s_entities_and_names_no_layer_without_any(tmp_path):
+    """The mode's sketches are made from the entities put by layer once: each ticked layer's own, in the order
+    ticked, a ticked layer the drawing does not hold making none."""
+    from jjcad.core.sketch.model import Line
+
+    drawing = imported.ImportedDrawing("three.dxf")
+    for layer, x in (("A", 0.0), ("B", 5.0), ("A", 10.0), ("C", 15.0)):
+        drawing.add(Line("", start=(x, 0.0), end=(x, 1.0)), layer)
+    parts = drawing.by_layer()
+    assert [(name, [entity.start[0] for entity in part.entities]) for name, part in parts.items()] == [("A", [0.0, 10.0]), ("B", [5.0]), ("C", [15.0])]
+    assert dict(drawing.layer_counts()) == {"A": 2, "B": 1, "C": 1}
+    assert parts["A"].unit == drawing.unit and parts["A"].noun == drawing.noun

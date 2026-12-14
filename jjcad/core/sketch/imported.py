@@ -266,7 +266,29 @@ class ImportedDrawing:
         return list(dict.fromkeys(self.layers))
 
     def count(self, layers: list[str] | None = None) -> int:
-        return sum(1 for layer in self.layers if layers is None or layer in layers)
+        """How many entities lie on ``layers`` (all when None)."""
+        if layers is None:
+            return len(self.layers)
+        wanted = set(layers)
+        return sum(1 for layer in self.layers if layer in wanted)
+
+    def layer_counts(self) -> Counter:
+        """How many entities each layer holds, every layer counted in one pass (item E15; item-check's round on
+        session PP72's fix): Insert DXF's list asked ``count`` for each layer in turn, a walk of every entity a layer,
+        which is the layers times the entities in a file whose every line has a layer of its own."""
+        return Counter(self.layers)
+
+    def by_layer(self) -> dict[str, ImportedDrawing]:
+        """The drawing's entities put by layer in one pass: a drawing for each layer, in the order the layers first
+        appear, each holding its layer's entities in the file's order (One Sketch per Layer places each in turn)."""
+        parts: dict[str, ImportedDrawing] = {}
+        for entity, layer in zip(self.entities, self.layers):
+            part = parts.get(layer)
+            if part is None:
+                part = parts[layer] = dataclasses.replace(self, entities=[], layers=[])
+            part.entities.append(entity)
+            part.layers.append(layer)
+        return parts
 
     def skipped_message(self) -> str:
         """One plain-English sentence naming what was skipped and how many, or ``""`` (a JJ CAD addition: Fusion
@@ -373,7 +395,8 @@ def entity_points(entity: Entity) -> list[tuple[float, float]]:
 def drawing_box(drawing: ImportedDrawing, layers: list[str] | None = None) -> tuple[float, float, float, float] | None:
     """The bounding box ``(x0, y0, x1, y1)`` of the drawing's geometry on ``layers`` (all when None), or None when
     it has none: Insert SVG centres it on the sketch origin and flips about its centre ([A6] [A7])."""
-    points = [p for entity, layer in zip(drawing.entities, drawing.layers) if layers is None or layer in layers for p in entity_points(entity)]
+    wanted = None if layers is None else set(layers)  # a set: each entity's layer is looked up once, not sought down a list
+    points = [p for entity, layer in zip(drawing.entities, drawing.layers) if wanted is None or layer in wanted for p in entity_points(entity)]
     if not points:
         return None
     xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -406,8 +429,9 @@ def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] |
     (``SketchError``) can leave the entities placed before it in ``sketch``: a command places into its working copy and
     reverts that copy on a refusal (``SketchEditor``'s edits)."""
     made: list[str] = []
+    wanted = None if layers is None else set(layers)  # a set: each entity's layer is looked up once, not sought down a list
     for entity, layer in zip(drawing.entities, drawing.layers):
-        if layers is not None and layer not in layers:
+        if wanted is not None and layer not in wanted:
             continue
         image = transformed(entity, sim, sketch.new_id(entity.type))
         spec_of(image)  # a type the sketch cannot hold is refused before this entity is added
