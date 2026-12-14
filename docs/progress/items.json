@@ -5964,7 +5964,7 @@
    "chunk": "phase-2-5",
    "title": "Import hardening",
    "spec": "docs/specs/phase-2-5.md#e15",
-   "status": "in-progress",
+   "status": "passed",
    "route": "F",
    "effort": "xhigh",
    "effort_reason": "decision 616: a third round failed (decision 615 (d)'s reserve)",
@@ -5976,7 +5976,31 @@
    ],
    "started": "2026-12-12",
    "base": "6e3ed989953c5349ef33787a6f1827be3edb1fbc",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5e0bc18",
+    "aea5629",
+    "3bb68bc",
+    "80030b2",
+    "0740b76",
+    "4fb7b65",
+    "ae6e00d",
+    "571249e",
+    "e8b8759",
+    "61bf30a"
+   ],
+   "gate": {
+    "tree": "7efc1e7011597dd1e6b965bc81fe021c39bc0d32",
+    "full": {
+     "count": 5691,
+     "seconds": 1627.44,
+     "head": "61bf30a",
+     "date": "2026-12-14T10:15:22"
+    }
+   },
+   "reviewer": "PASS by item-check, run wf_0ed051cc-923 (0 blockers, 0 majors; run wf_77b21ab3-c44 before it PASS too); Mr. Hamilton: no FAIL in wf_0ed051cc-923 (decision 616 (a)): his three FAILs of S345 fixed in aea5629, 3bb68bc and 80030b2, his FAIL of wf_77b21ab3-c44 in ae6e00d, his FLAGs in 571249e and 61bf30a; the notes answered in S346",
+   "check": "item-check wf_0ed051cc-923",
+   "passed": "2026-12-14"
   },
   {
    "id": "E16",
