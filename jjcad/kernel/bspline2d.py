@@ -91,7 +91,7 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
     knots, mults = _distinct(flat_knots)
     rational = weighted(weights, len(poles))
     if rational and max(abs(w) for w in weights or ()) > WEIGHTS_APART_MOST * min(abs(w) for w in weights or ()):
-        raise ValueError("one of its weights is more than a million times another, past what JJ CAD draws")
+        raise coded(ValueError("one of its weights is more than a million times another, past what JJ CAD draws"), "import.file.invalid", detail="weights past drawing")
     pole_array = TColgp_Array1OfPnt2d(1, len(poles))
     for i, (x, y) in enumerate(poles, 1):
         pole_array.SetValue(i, gp_Pnt2d(float(x), float(y)))
