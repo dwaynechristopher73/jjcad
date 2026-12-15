@@ -1881,3 +1881,56 @@ def test_nested_references_with_no_cycle_are_refused_as_too_many_pieces_never_as
     assert sums.cycle
     with pytest.raises(ImportFileError, match="both.dxf was not read: a block in it holds itself, so its drawing has no end."):
         read_dxf(path)
+
+
+def made_of_pieces(path, case: str):
+    """A file whose pieces ezdxf makes from one entity, each piece taking its attributes, all on ``LONG_LAYER``: a
+    model-space polyline of 20,000 bulged sides; 9,000 places, stretched, of a block's circle (each an ellipse); 2,000
+    places of a block's polyline of five bulged sides on that layer of its own, placed by a reference on "REF"."""
+    doc = ezdxf.new("R2010")
+    if case == "a polyline in model space":
+        doc.modelspace().add_lwpolyline([(i, i % 2, 0.4) for i in range(20_000)], format="xyb", dxfattribs={"layer": LONG_LAYER})
+    elif case == "a block's circle stretched":
+        doc.blocks.new("B").add_circle((0, 0), 1, dxfattribs={"layer": LONG_LAYER})
+        array(doc, "B", rows=9_000, columns=1).dxf.xscale = 2.0
+    else:
+        doc.blocks.new("B").add_lwpolyline([(i, i % 2, 0.4) for i in range(6)], format="xyb", dxfattribs={"layer": LONG_LAYER})
+        array(doc, "B", rows=2_000, columns=1).dxf.layer = "REF"
+    return saved(doc, path)
+
+
+@pytest.mark.timing
+@pytest.mark.parametrize("case, pieces", [("a polyline in model space", 19_999), ("a block's circle stretched", 9_000), ("a block's polyline", 10_000)])
+def test_a_long_layer_name_is_not_checked_again_at_each_piece_ezdxf_makes_of_an_entity(tmp_path, case, pieces):
+    """E15b's search of the walk for any other per-piece work on a string the file holds once: ezdxf copies every
+    attribute of an entity into each line, arc or ellipse it makes of it (a polyline's sides, a circle under a stretch)
+    and checks each string as it sets it, so a long layer name cost its length at every piece made, outside every
+    count: one model-space polyline of 20,000 sides on a layer of 200,000 characters took 12.1 s, with no reference
+    at all. The walk gives ezdxf a copy bare of its strings and carries each piece's layer itself."""
+    drawing, words, took, slowest = twice(read_dxf, made_of_pieces(tmp_path / "pieces.dxf", case))
+    print(f"\n{case}, {pieces:,} pieces on a layer of 200,000 characters: {took * 1000:.0f} ms (the slower of two {slowest * 1000:.0f} ms)")
+    assert words == "" and len(drawing.entities) == pieces
+    assert all(layer == LONG_LAYER for layer in drawing.layers), "a piece lost its layer"
+    if case == "a block's circle stretched":
+        assert {e.type for e in drawing.entities} == {"ellipse"}
+    assert took < AT_THE_MOST_S, f"{took:.2f} s"
+
+
+def test_each_piece_of_a_block_keeps_its_own_layer_or_takes_its_reference_s(tmp_path):
+    """The walk's copies carry no strings, so the walk gives each piece its layer: the block entity's own, or, on
+    layer 0, its reference's (AutoCAD's display rule), through nested references and polylines' sides alike."""
+    doc = ezdxf.new("R2010")
+    inner = doc.blocks.new("IN")
+    inner.add_lwpolyline([(0, 0, 0.5), (1, 0, 0), (1, 1, 0)], format="xyb")  # layer 0: takes the reference's
+    inner.add_circle((5, 5), 1, dxfattribs={"layer": "HOLES"})
+    outer = doc.blocks.new("OUT")
+    outer.add_blockref("IN", (0, 0), dxfattribs={"layer": "MIDDLE", "xscale": 2.0, "yscale": 2.0})
+    outer.add_line((9, 9), (9, 10))  # layer 0 at the top: the model-space reference's
+    doc.modelspace().add_blockref("OUT", (0, 0), dxfattribs={"layer": "TOP"})
+    drawing = read_dxf(saved(doc, tmp_path / "layers.dxf"))
+    assert sorted((e.type, layer) for e, layer in zip(drawing.entities, drawing.layers)) == [
+        ("arc", "MIDDLE"),
+        ("circle", "HOLES"),
+        ("line", "MIDDLE"),
+        ("line", "TOP"),
+    ]

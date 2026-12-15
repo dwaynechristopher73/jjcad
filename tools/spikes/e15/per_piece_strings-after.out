@@ -1,0 +1,6 @@
+1. lines on a layer of their own: short 176 ms (19,800 entities, 32,437 bytes); long 218 ms (19,800 entities, 40,431,932 bytes)
+2. bulged polylines on a long layer, exploded at each copy: short 225 ms (4,950 entities, 26,330 bytes); long 247 ms (4,950 entities, 20,026,080 bytes)
+3. circles on a long layer, made ellipses at each copy: short 483 ms (19,800 entities, 30,673 bytes); long 527 ms (19,800 entities, 40,030,171 bytes)
+4. lines with a long linetype: short 175 ms (19,800 entities, 33,360 bytes); long 220 ms (19,800 entities, 40,432,754 bytes)
+6. one model-space polyline of 20,000 bulged sides on a long layer, no reference: short 346 ms (19,999 entities, 687,302 bytes); long 343 ms (19,999 entities, 1,087,297 bytes)
+5. two entities of one unknown kind in a block, at 4,000 places: short 49 ms (4,000 entities, skipped 8,000, 6,322 bytes); long 72 ms (4,000 entities, skipped 8,000, 406,300 bytes)

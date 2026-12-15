@@ -40,7 +40,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
   stands, a block can hold references, and MINSERT repeats one in rows and columns, so a file of 28,000 bytes can ask
   for 65,536 lines (read in 3.2 s) and one MINSERT for a million (20 s). The reader explodes a reference by its own
   walk (``_Reader.insert``) and counts its work as it does it (``spend``): it copies an entity of a block only when it
-  is of a kind it reads (``READ``), bare of all but its geometry (no extension dictionary, XDATA or application data),
+  is of a kind it reads (``READ``), bare of all but its geometry (no extension dictionary, XDATA or application data,
+  and none of its strings: its layer, linetype, colour name and handles, ``_nameless``; item E15b),
   and never a reference, its attributes, a dimension, a hatch, a proxy or any other kind it skips, which it counts
   where it stands. So one entity of a block costs one piece for reaching it and, for a kind that is read, one more for
   each point its copy holds (``_cost``), and each place of a reference one. What is then done with a copy grows with
@@ -219,6 +220,19 @@ def _bare():
     from ezdxf.entities.copy import CopySettings, CopyStrategy
 
     return CopyStrategy(CopySettings(copy_extension_dict=False, copy_xdata=False, copy_appdata=False))
+
+
+def _nameless(entity):
+    """``entity``, the read's own copy, with none of its strings: its layer, linetype, colour name and handles (item
+    E15b). ezdxf copies every attribute of an entity into each line, arc or ellipse it makes of it (a polyline's sides,
+    ``virtual_entities``; a circle under a stretch, ``Ellipse.from_arc``) and checks each string as it sets it, so a
+    long layer name cost its length at every piece made, outside every count: one model-space polyline of 20,000
+    sides on a layer of 200,000 characters took 12.1 s. The walk gives each piece its layer itself (``_places``,
+    ``polyline``)."""
+    for key, value in entity.dxf.all_existing_dxf_attribs().items():
+        if isinstance(value, str):
+            entity.dxf.discard(key)
+    return entity
 
 
 def _moved(entity, m, dropped):
@@ -599,9 +613,11 @@ class _Reader:
                     continue
                 for part, pieces, stood in made:
                     if pieces is not None:  # a kind the reader draws: its copy, carried through
+                        own = part.dxf.get("layer", "0")  # the copy holds no layer (``_nameless``): its block entity's, or on layer 0 the reference's
+                        here = layer if own == "0" else own
                         for piece in pieces:
                             drawn = len(self.drawing.entities)
-                            self.walk(piece, layer)
+                            self.walk(piece, here)
                             if stood is not None and len(self.drawing.entities) > drawn:  # a rational spline's curve, drawn here: its error here
                                 self.approximated.append(stood.error * _stretch(m) * self.per_unit)
                         if stood is not None and stood.spline is None:
@@ -639,8 +655,9 @@ class _Reader:
         return made
 
     def _copied(self, part):
-        """The one copy the read makes: of an entity of a block it draws, bare of all but its geometry."""
-        return part.copy(copy_strategy=self.bare)
+        """The one copy the read makes: of an entity of a block it draws, or of a polyline it explodes, bare of all
+        but its geometry: no strings (``_nameless``), whose layer the walk carries."""
+        return _nameless(part.copy(copy_strategy=self.bare))
 
     def _dropped(self, entity, reason: str) -> None:
         self.told(logging.INFO, "%s in a block not exploded: %s", entity.dxftype(), reason)
@@ -663,8 +680,15 @@ class _Reader:
         if kind == "POLYLINE" and entity.dxf.flags & SPLINE_FIT:
             self._fitted(entity, layer)
             return
-        for part in entity.virtual_entities():  # LINE and ARC, the arcs from the bulges, in the polyline's OCS
+        for part in self._unnamed(entity).virtual_entities():  # LINE and ARC, the arcs from the bulges, in the polyline's OCS
             self.walk(part, layer)
+
+    def _unnamed(self, entity):
+        """``entity`` as ezdxf is to explode it, with no strings (``_nameless``): the walk's own copy of a block's
+        polyline as it is, a model-space polyline copied (the read makes no copy it does not need, decision 615 (c);
+        the document's own entity is never changed)."""
+        held = entity.dxf.all_existing_dxf_attribs().values()
+        return self._copied(entity) if any(isinstance(value, str) for value in held) else entity
 
     def _fitted(self, entity, layer: str) -> None:
         """A spline-fit polyline as AutoCAD draws it: straight segments through the fitted vertices, never the frame's
