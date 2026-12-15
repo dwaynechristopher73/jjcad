@@ -1934,3 +1934,21 @@ def test_each_piece_of_a_block_keeps_its_own_layer_or_takes_its_reference_s(tmp_
         ("line", "MIDDLE"),
         ("line", "TOP"),
     ]
+
+
+def test_a_second_spelling_of_a_layer_s_name_given_again_as_one_string_is_compared_once():
+    """The mutation step's survivor at ``ImportedDrawing._held`` (item E15b): the drawing's string for a name is found
+    by the given string's identity, so a second spelling of a name the drawing already holds (a reference's layer,
+    after a model-space line on the same layer held its own), given again at every copy of the block, is compared
+    with the first spelling once, never at each copy."""
+    from jjcad.core.sketch.model import Line
+
+    name = "Ā" * 1000
+    first, again = Counted("".join([name])), Counted("".join([name]))  # two strings of one name, as the file spells it twice
+    drawing = imported.ImportedDrawing("twice.dxf")
+    drawing.add(Line("", start=(-5.0, 0.0), end=(-5.0, 1.0)), first)
+    Counted.compared = 0
+    for i in range(200):
+        drawing.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), again)
+    assert Counted.compared <= 1, f"the second spelling was compared {Counted.compared} times, once at each copy"
+    assert len(drawing.layers) == 201 and all(layer is first for layer in drawing.layers)
