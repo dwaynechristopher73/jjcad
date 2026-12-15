@@ -1,17 +1,17 @@
-# Hand-off note: build session PP72 (Phase 2.5: E15 passed on route F at xhigh, decision 616), 2026-12-14
+# Hand-off note: build session PP73 (Phase 2.5: E15b and E16 passed, decision 617), 2026-12-15
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 ## State
-- Branch `phase-2-5`; decisions 1 to 616 and S1 to S346 of `docs/status/phase-2-5-decisions.md` in force; M1 to M60. `get_session` read `claude-fable-5-2` at high at the start and xhigh before the first item (raised on the prompt's word, Dwayne told). No summary of the context. Run 1354 red (a new raise site with no code; fixed by `e8b8759`), every other run green at attempt 1.
-- E15 is passed at `61bf30a` (S346): S345's rows fixed to their fix texts, two item-check rounds (the last, run wf_0ed051cc-923: the reviewer PASS, Mr. Hamilton no FAIL), the full gate 5691 passed on its final tree, mutation, fuzz and property done.
-- Not done: `p25c1` step 8 by real input since the walks were rewritten; the close-out runs the whole script.
+- Branch `phase-2-5`; decisions 1 to 617 and S1 to S348 of `docs/status/phase-2-5-decisions.md` in force; M1 to M60. `get_session` read `claude-opus-5-5` at xhigh (route B). No summary of the context. Runs 1365 and 1367 red (the hosted runner's own tools; fixed by `bdd81d1` and `6764f1f`), every other run green at attempt 1.
+- E15b is passed at `98a8c60` (S347): J1 to J5 fixed, the walk's other per-copy string work found and fixed, item-check's round (Mr. Hamilton's FAIL fixed), mutation (3 survivors ended), fuzz, `p25c1` step 8 by real input PASS.
+- E16 is passed at `279eec5` (S348): the licensing test (loaded and named imports, Qt by module, fail closed), 23 pins, 33 rows; item-check's round (his FAIL, the reviewer's blocker fixed).
 ## Items left
-- E16 (B), M-R35 (B), E28 (B), then E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
+- M-R35 (B), E28 (B), then E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
 ## Open points for Dwayne
-- For the planner chat (S346 (9)): the quick gate's tier did not reach `test_errors.py`'s count of raise sites for a change under `jjcad/kernel` (run 1354 red, found late; decision 549's guard).
-- For the planner chat (S346 (3), (6)): until E28 raises the ceiling, more than about 480 places of a block holding a rational arc, or 20,000 points added by model-space rational splines, are refused in one sentence.
-- For the planner chat: `bezier_spans` (Export SVG) asks the same approximation without the reach floor; the mutation tool covers `jjcad/core` and `jjcad/solver` only; the KB's A26 quotes the old solve.
-- For Dwayne: the worktree record at `b1910ec` (S204); candidates pending (decision 536 (b)); the upstream digest's local run of 2026-12-14 is in the report.
+- For the planner chat (S348 (1), (4)): E16 lists without a pin the 10 installed distributions no pin requires (mutmut 3.x's leftovers, pyflakes, pip), where the SPEC's outcome line says pinned; a pin would add them to every install.
+- For Dwayne (S348 (1), (4); licences.md): removing mutmut 3.x's leftovers from the venv is his call; PyMsgBox, PyScreeze and pytweening's licence files disagree with PyPI's field.
+- For the planner chat (S347 (7)): a refusal quoting a count past any real figure whole, and the ids `Spellings` keeps if a drawing is pickled across a worker, to E28.
+- For Dwayne: the worktree record at `b1910ec` (S204); candidates pending (decision 536 (b)).
 ## Minors decided
-- E15: the two rounds' notes are answered in S346 (9); none left for a later session.
+- E15b: S347 (7); E16: S348 (4); none left for a later session.
 ## Method changes
 - None.

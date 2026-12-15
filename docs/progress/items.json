@@ -6042,14 +6042,31 @@
    "chunk": "phase-2-5",
    "title": "The licensing rule's test",
    "spec": "docs/specs/phase-2-5.md#e16",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP73"
    ],
    "started": "2026-12-15",
    "base": "98a8c60b9151b856119aef1fc381eb09d1f96dca",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "b100759",
+    "bdd81d1",
+    "279eec5"
+   ],
+   "gate": {
+    "tree": "0f254d101e262a7c0d1b969f67279f75a533f5a1",
+    "full": {
+     "count": 5711,
+     "seconds": 1681.59,
+     "head": "bdd81d1",
+     "date": "2026-12-15T07:17:48"
+    }
+   },
+   "reviewer": "item-check wf_718f5e59-5dd: the reviewer FAIL, 1 blocker (the check's own test never seen failing: seen failing on its AGPL arm and its LGPL guard in 279eec5) and 3 majors (imports inside functions unseen; PySide6 allowed whole; the check passing what it cannot read), each fixed in 279eec5; Mr. Hamilton FAIL row 1 (imports inside functions) fixed in 279eec5 (resolved), his FLAGs fixed in 279eec5 or put to the planner chat (S348 (4): the list-not-pin call); the notes answered in S348 (4); run 1365's red (the runner's own tools) fixed in bdd81d1",
+   "check": "item-check wf_718f5e59-5dd",
+   "passed": "2026-12-15"
   },
   {
    "id": "M-R35",
