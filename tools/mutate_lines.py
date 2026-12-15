@@ -14,7 +14,9 @@ tests that reach its line run, stopping at the first failure. A mutant no test r
 unless ``--unreached-tests`` names test files for it: the mapping follows the test process alone, so a line that runs
 only in a worker process the tests start (``python -m jjcad --job ...``, item E11) is reached by no test it can see,
 and the named files, the tests that start that worker, judge its mutant instead (method change M24). A mutant whose
-text does not compile is not run, never a survivor, and named in the output and the report (item M-R35, S342).
+text does not compile is not run, never a survivor, and named in the output and the report (item M-R35, S342); the
+summary counts it apart from the mutants a budget left, "left to run again", so the item routine's run again on the
+mutants not run (decision 363) ends when that count is 0 (Mr. Hamilton's FLAG on M-R35).
 
 Several workers run the mutants at once (item M-R12, decision 371; ``--workers``, 1 for one at a time), and a kill, a
 timed-out mutant and an error are what they are one at a time:
@@ -488,7 +490,8 @@ def run(
     summary = (
         f"mutation on {counted} changed line(s) of {len(files)} file(s) under {under} since {base}: {len(mutants)} mutant(s), one a line "
         f"({counted - len(mutants)} line(s) give none): {tally['killed']} killed, {tally['survived']} survived, {tally['timed out']} timed out, "
-        f"{tally['error']} error(s), {tally['not run']} not run{f' ({unbuilt} that do not compile)' if unbuilt else ''}; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
+        f"{tally['error']} error(s), {tally['not run']} not run ({tally['not run'] - unbuilt} left to run again, {unbuilt} that do not compile, "
+        f"never run); {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
         f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}{longest_alone(mutants)}"
         f"{seconds} s ({seconds / 60:.1f} min); survivors: {(REVIEW / report.name).as_posix()}"
     )

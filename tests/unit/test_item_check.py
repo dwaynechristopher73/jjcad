@@ -497,3 +497,13 @@ def test_a_pass_is_refused_while_the_newest_round_holds_a_reviewer_blocker(tmp_p
     item_check.record_run(decided, item_check.merge("T1", item_check.read_run(a_run(tmp_path / "b" / "r1", [("reviewer", "reviewer T1", lens("FAIL", BLOCKER)), LENSES_PASS[1]], run_id="wf_1")), "wf_1", "xhigh"))
     item_check.resolve(decided, "T1", 1, decided="decision 999")
     assert item_check.check(decided, "T1") is None
+
+
+def test_a_reviewer_blocker_a_verifier_dropped_still_holds_the_pass(tmp_path):
+    """Mr. Hamilton's FLAG on M-R35: decision 629 (a) names two ways past the newest round's reviewer blocker, a further
+    round on the fix and the planner chat's decision; a verifier's drop is no third way."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    agents = [("reviewer", "reviewer T1", lens("FAIL", BLOCKER)), LENSES_PASS[1], ("verifier", "verify reviewer 0", {"verdict": "dropped", "reason": "test_licensing.py:40 fails on the stub"})]
+    record = item_check.record_run(repo, item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r1", agents, run_id="wf_1")), "wf_1", "xhigh"))
+    assert [(r["severity"], r["dropped"]) for r in record["rows"]] == [("blocker", True)], record["rows"]
+    assert "the reviewer's blocker" in (item_check.check(repo, "T1") or ""), "a dropped reviewer blocker let the pass through"

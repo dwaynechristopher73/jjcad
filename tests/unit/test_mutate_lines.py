@@ -142,7 +142,10 @@ def test_a_mutant_that_does_not_compile_is_not_run_and_named_never_a_survivor(tm
     report = (tmp_path / ".gate" / "review" / "X10-mutants.md").read_text(encoding="utf-8")
     assert f"| not run | `{MODULE}:8` | `**a,` | `*a,` |" in report and f"`{MODULE}:8` | `**a,` | `*a,` | 0 |" in report, report
     assert "not judged: the mutant does not compile" in report and f"survived | `{MODULE}:8`" not in report, report
-    assert f"  not run: {MODULE}:8: **a,  ->  *a, (not judged: the mutant does not compile" in out and "(1 that do not compile)" in out, out
+    assert f"  not run: {MODULE}:8: **a,  ->  *a, (not judged: the mutant does not compile" in out, out
+    # Mr. Hamilton's FLAG: the routine runs again on the mutants not run until none is left (decision 363), which a mutant
+    # that does not compile, made again at every run, would never let end: it is counted apart, none left to run again
+    assert "1 not run (0 left to run again, 1 that do not compile, never run)" in out, out
 
 
 def test_an_item_that_changes_no_core_line_runs_nothing(tmp_path):

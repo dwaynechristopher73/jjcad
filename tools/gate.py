@@ -945,22 +945,25 @@ def stub_check(repo: Path, level: str) -> list[str]:
     ``tools/static_checks.py``'s (``stubs_left``: git's own view, tracked files and those it does not ignore), made here
     by the gate itself, since a gate run from a base copy loads that judged module only in the processes it starts
     (item M-R20). A search that cannot run fails the level too."""
-    proc = subprocess.run(["git", "grep", "-n", "-I", "--untracked", "-e", S1_MARKER, "--", *S1_PATHS], cwd=repo, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+    proc = subprocess.run([*S1_GREP, S1_MARKER, "--", *S1_PATHS], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode == 1:  # git grep: nothing found
         return []
     if proc.returncode != 0:
-        return [f"{level}: check S1 could not run: git grep: {proc.stderr.strip() or proc.stdout.strip()}"]
+        return [f"{level}: {S1_UNREAD}: {proc.stderr.strip() or proc.stdout.strip()}"]
     places = [":".join(line.split(":", 2)[:2]) for line in proc.stdout.splitlines() if line.strip()]
     return [f"{S1_MARKER} left in `{place}`: restore the file from the copy kept before the stub (git cannot restore an untracked one), then gate again." for place in places]
 
 
 def stubs_failed(repo: Path, level: str, lines: list[str]) -> int:
-    """A level stopped by check S1, before its tests ran: no record, the run logged."""
+    """A level stopped by check S1, before its tests ran: no record, the run logged with why (a marker left, or a search
+    that could not run)."""
+    unread = any(S1_UNREAD in line for line in lines)
     for line in lines:
         print(line)
-    print(f"{level}: FAILED (check S1: a fail-first stub's marker left under jjcad, tools or tests): the tests were not run; no record written.")
-    log_run(repo, level, False, 0, 0.0, "check S1: a stub's marker left")
+    why = S1_UNREAD if unread else "check S1: a stub's marker left"
+    said = S1_UNREAD if unread else "check S1: a fail-first stub's marker left under jjcad, tools or tests"
+    print(f"{level}: FAILED ({said}): the tests were not run; no record written.")
+    log_run(repo, level, False, 0, 0.0, why)
     return 1
 
 
@@ -1066,6 +1069,9 @@ QUICK_CHECKS = ("static checks", "kb_gen --check", "kb_gen --refs", "1024x728 re
 # this file, and the folders it is looked for in, as tools/static_checks.py's MARKER and LINT_PATHS (a test holds them equal).
 S1_MARKER = "ST" + "UB"
 S1_PATHS = ("jjcad", "tools", "tests")
+S1_GREP = ("git", "grep", "-n", "-I", "--untracked", "-e")  # static_checks.stubs_left's flags (the same test holds them)
+S1_UNREAD = "check S1 could not run: git grep failed"
+S1_PASSED = "no fail-first stub's marker under jjcad, tools or tests"  # a passed level's line and log field (Mr. Hamilton's FLAG on M-R35)
 
 
 def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, wait: Callable, desktop: Callable) -> int:
@@ -1124,13 +1130,14 @@ def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner, reader
     stubs = stub_check(repo, "quick")  # a pass commit's gate (item M-R35)
     if stubs:
         return stubs_failed(repo, "quick", stubs)
-    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}, docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py"]
+    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}, docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py",
+             f"quick: check S1: {S1_PASSED}"]
     targets = ["tests/unit/test_kb_gen.py", *(r for r in readers or [] if r != "tests/unit/test_kb_gen.py")]
     if readers:
         notes.append(f"quick: a table the tests read changed: the {len(readers)} test file(s) of {tier_module().TREE_READERS.as_posix()} run")
     ok = kb_check(repo) and kb_refs(repo, base)
     outcome = runner(repo, [*targets, "-q", "-p", "no:cacheprovider", *([REPORT] if readers else [])], None)
-    return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes)
+    return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes, more={"check_s1": S1_PASSED})
 
 
 def is_ui_target(target: str) -> bool:
@@ -1308,12 +1315,12 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                           changed_tests_since(repo, base))
             outcomes = runs.outcomes
             after = pointer()
-        notes = [*(f"{level}: {outcome.summary}" for outcome in outcomes), *count_lines, *golden_note(level, outcomes), *new_view_note(level, outcomes),
-                 *kept_note, trace_note(level, log),
+        notes = [*(f"{level}: {outcome.summary}" for outcome in outcomes), *count_lines, f"{level}: check S1: {S1_PASSED}", *golden_note(level, outcomes),
+                 *new_view_note(level, outcomes), *kept_note, trace_note(level, log),
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        more: dict = {"runs": runs.entry, **runs.more}
+        more: dict = {"runs": runs.entry, "check_s1": S1_PASSED, **runs.more}
         if not all(outcome.ok for outcome in outcomes):  # item M-R24's detector (H10): a failed UI test whose file a quick gate's tier left to this gate
             tier = tier_module()
             with tier_errors():

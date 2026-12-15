@@ -318,11 +318,12 @@ def open_blockers(record: dict | None) -> list[dict]:
     """Decision 629 (a): the newest round's reviewer blockers a pass cannot go past. A further round on the fix replaces
     the record's rows (decision 323; a reviewer's row is never carried forward), so a blocker its round raised stands
     until a round finds none, or until the planner chat's numbered decision (``resolve --decided``); a fix commit alone
-    (``--fixed``) does not end it. A blocker a verifier dropped is decision 535's, listed for the session to answer."""
+    (``--fixed``) does not end it, and neither does a verifier's drop (decision 629 (a) names no third way; Mr. Hamilton's
+    FLAG on M-R35): the dropped blocker is answered in writing (decision 138) and decided by the planner chat."""
     return [
         r
         for r in (record or {}).get("rows", [])
-        if r.get("lens") == "reviewer" and r.get("severity") == "blocker" and not r.get("dropped") and not (r.get("resolution") or {}).get("decided")
+        if r.get("lens") == "reviewer" and r.get("severity") == "blocker" and not (r.get("resolution") or {}).get("decided")
     ]
 
 

@@ -6,6 +6,7 @@ The pytest runs are faked (``runner``): these tests check the gate's own decisio
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 import os
 import subprocess
@@ -176,6 +177,37 @@ def test_the_gates_check_s1_looks_for_the_static_checks_marker_in_their_folders(
     assert spec.loader is not None
     spec.loader.exec_module(checks)
     assert (gate.S1_MARKER, list(gate.S1_PATHS)) == (checks.MARKER, list(checks.LINT_PATHS))
+    # and its flags (the reviewer's and Mr. Hamilton's notes on M-R35): --untracked dropped from one would go unseen
+    assert "[" + ", ".join(f'"{arg}"' for arg in gate.S1_GREP) + ", MARKER, " in inspect.getsource(checks.stubs_left)
+
+
+def run_level(repo: Path, level: str, runner) -> int:
+    if level == "docs quick":
+        return gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner, desktop=NO_DESKTOP)
+    return getattr(gate, level)(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP)
+
+
+@pytest.mark.parametrize("level", ["full", "screen", "docs quick"])
+def test_a_level_that_passes_check_s1_says_so_in_its_output_and_its_log(repo, capsys, level):
+    """Mr. Hamilton's FLAG on M-R35: a level that passed check S1 left no trace of it, so no record or log could show the
+    check ran there (the item's own full gate, run by the base's gate.py, looked the same)."""
+    edit(repo, "docs/notes.md", "# Notes, as a pass commit's progress files\n")
+    assert run_level(repo, level, FakeRunner()) == 0
+    assert f"check S1: {gate.S1_PASSED}" in capsys.readouterr().out
+    last = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert (last["ok"], last.get("check_s1")) == (True, gate.S1_PASSED), last
+
+
+def test_a_check_s1_search_that_cannot_run_fails_the_level_in_its_own_words(repo, capsys, monkeypatch):
+    """The reviewer's and Mr. Hamilton's notes on M-R35: git grep ending in an error fails the level, never passes it, and
+    says the search could not run, not that a marker was left."""
+    monkeypatch.setattr(gate, "S1_GREP", ("git", "grep", "--no-such-option", "-e"))
+    runner = FakeRunner()
+    assert run_level(repo, "full", runner) == 1 and runner.calls == []
+    out = capsys.readouterr().out
+    assert f"full: FAILED ({gate.S1_UNREAD}): the tests were not run" in out, out
+    last = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert (last["ok"], last["note"]) == (False, gate.S1_UNREAD), last
 
 
 def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):

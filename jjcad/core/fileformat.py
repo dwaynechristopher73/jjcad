@@ -454,7 +454,7 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
     there or cannot be read off its disk (the caller words those). The kinds of error that damaged bytes raise where
     they are unpacked and parsed (``DAMAGE``: an archive or a member that does not unpack, text that is not JSON or
     not UTF-8) are the file's fault and are told as damage, coded ``file.damaged``, with what was raised in the
-    detail and the log (Phase 2.5 item E15: the fuzz of this reader, in ``tests/unit/test_fuzzing.py``, crashed it
+    detail and the log (Phase 2.5 item E15: the fuzz of this reader, in ``tests/unit/test_jjcad_fuzz.py``, crashed it
     81 times in 7 such kinds in its first 154 files). A history that parses and does not read as a design where it
     is migrated and made into one (``SHAPE``: the deep profile met 14 kinds) is refused in a sentence that does not
     blame the file alone (``_unreadable``). An error of the rebuild after that, or any other, is JJ CAD's own fault
