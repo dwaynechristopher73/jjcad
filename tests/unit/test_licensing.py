@@ -35,6 +35,9 @@ ALLOWED = {
 # The GPL or the AGPL named, never the LGPL ("LGPL-2.1", "GNU Lesser General Public License" pass).
 GPL = re.compile(r"\bA?GPL|(?<!Lesser )(?<!Library )General Public License|Affero", re.IGNORECASE)
 HANDS_ON_ONLY = {"pyautogui", "mouseinfo", "pymsgbox"}  # the hands-on driver's process alone (decision 304)
+# The hosted runner's Python holds its own tools beside pip, installed before the project and never part of JJ CAD's
+# install (run 1365): pipx and what it brings. Their versions move with the runner's image.
+RUNNER_TOOLS = {"pipx", "argcomplete", "filelock", "userpath"}
 
 CHILD = r"""
 import importlib, json, pkgutil, sys
@@ -140,7 +143,7 @@ def test_every_installed_distribution_is_pinned_exactly_or_listed_and_every_pin_
     """Every distribution installed beside JJ CAD is pinned exactly or listed with its licence in
     ``docs/kb/licences.md`` (those no pin requires are listed, not pinned: a pin would add them to every install), and
     every pin has its row there."""
-    installed = {norm(d.metadata["Name"]) for d in metadata.distributions()} - {"jjcad"}
+    installed = {norm(d.metadata["Name"]) for d in metadata.distributions()} - {"jjcad"} - RUNNER_TOOLS
     pinned, rows = pins(), listed()
     assert sorted(installed - set(pinned) - rows) == [], "installed, neither pinned nor listed"
     assert sorted(set(pinned) - rows) == [], "pinned, with no row in docs/kb/licences.md"
