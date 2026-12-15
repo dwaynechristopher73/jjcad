@@ -2434,3 +2434,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-15 15:40 pass E16b: 6e8bc05, 8769ebd; full 5725 passed in 1628.61 s at 8769ebd; reviewer: no round: test and docs only (decision 138)
 - 2026-12-15 15:40 usage E16b: session PP74 (2026-12-15 19:31Z to 20:40Z, the last request read) 88 requests (57 the session's, 31 its subagents'), tokens in 32613305 (30513239 the session's, 2100066 its subagents'), cached re-reads 32430299, new input 183006, output 73028; weekly allowance 56 percent of all models and 5 of Fable at the item's start; 56 and 5 at its pass
 - 2026-12-15 15:40 start E8c: started in session PP74
+- 2026-12-15 15:43 gate quick: passed, 1069 passed in 98.09 s, 2.2 min (run 20261215-154355037967-5736)
+- 2026-12-15 16:12 gate full: passed, 5728 passed in 1630.91 s, 27.6 min (run 20261215-161201707573-24628)
+- 2026-12-15 16:21 gate quick: passed, 1015 passed in 94.37 s, 2.2 min (run 20261215-162158383857-36756)
+- 2026-12-15 16:49 gate full: passed, 5728 passed in 1623.92 s, 27.5 min (run 20261215-164947603239-35400)
+- 2026-12-15 16:49 pass E8c: b87e51f, 24ac7d4; full 5728 passed in 1623.92 s at 24ac7d4; reviewer: no round: test and docs only (decision 138)
+- 2026-12-15 16:49 usage E8c: session PP74 (2026-12-15 20:40Z to 21:49Z, the last request read) 102 requests (44 the session's, 58 its subagents'), tokens in 31044086 (26281045 the session's, 4763041 its subagents'), cached re-reads 30861198, new input 182888, output 72412; weekly allowance 56 percent of all models and 5 of Fable at the item's start; 56 and 5 at its pass

@@ -6144,14 +6144,30 @@
    "chunk": "phase-2-5",
    "title": "The AI-parity list",
    "spec": "docs/specs/phase-2-5.md#e8c",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP74"
    ],
    "started": "2026-12-15",
    "base": "8769ebd316ca683228ba2d5a5135dc01e4996bf6",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "b87e51f",
+    "24ac7d4"
+   ],
+   "gate": {
+    "tree": "e15f51365e8528effae2a2ce458f962b27b3b704",
+    "full": {
+     "count": 5728,
+     "seconds": 1623.92,
+     "head": "24ac7d4",
+     "date": "2026-12-15T16:49:47"
+    }
+   },
+   "reviewer": "no round: test and docs only (decision 138)",
+   "check": "sequential: the reviewer no round: test and docs only (decision 138); hamilton Mr. Hamilton FLAG: two FLAGs (the Grid Settings row's way in; the recovery rows' why and owner) fixed in 24ac7d4; his notes taken in 24ac7d4 or answered in S351 (3); no FAIL",
+   "passed": "2026-12-15"
   },
   {
    "id": "E28",
