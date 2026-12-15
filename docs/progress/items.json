@@ -6114,22 +6114,44 @@
    "chunk": "phase-2-5",
    "title": "The licensing test on any machine",
    "spec": "docs/specs/phase-2-5.md#e16b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP74"
    ],
    "started": "2026-12-15",
    "base": "d74404e4886288b6951b4f02c77ef7976f66d2b1",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "6e8bc05",
+    "8769ebd"
+   ],
+   "gate": {
+    "tree": "a474b02619dc86ce794bf2525ebaa6defcec4dc7",
+    "full": {
+     "count": 5725,
+     "seconds": 1628.61,
+     "head": "8769ebd",
+     "date": "2026-12-15T15:39:59"
+    }
+   },
+   "reviewer": "no round: test and docs only (decision 138)",
+   "check": "sequential: the reviewer no round: test and docs only (decision 138); hamilton Mr. Hamilton FLAG: two FLAGs and five notes; FLAG 1 met by run 1374 (49629059920) green with the six licensing tests PASSED on the hosted runner; FLAG 2 and notes 4 and 5 fixed in 8769ebd test first; notes 3, 6 and 7 answered in S350 (3); no FAIL",
+   "passed": "2026-12-15"
   },
   {
    "id": "E8c",
    "chunk": "phase-2-5",
    "title": "The AI-parity list",
    "spec": "docs/specs/phase-2-5.md#e8c",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP74"
+   ],
+   "started": "2026-12-15",
+   "base": "8769ebd316ca683228ba2d5a5135dc01e4996bf6",
+   "blocked_by": null
   },
   {
    "id": "E28",

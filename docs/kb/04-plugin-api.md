@@ -382,3 +382,63 @@ From `CLAUDE.md` and the API docstrings:
 - Every new test is seen failing first, with the feature stubbed out, and the commit message says so (`CLAUDE.md`, working rules).
 
 > **PLANNED: Phase 14** (`ROADMAP.md`, "Phase 14: Add-on kit, installer, and updates"): public API documentation, a plugin template, an Add-on Manager to install, update and remove third-party add-ons, and running CadQuery and build123d scripts; its pass criterion is a sample third-party add-on that installs, updates and uninstalls cleanly. The parity backlog's Phase 14 rows are A1 (a Preferences dialog) and A2 (toolbar customization: Pin to Toolbar, reorder, reset) (`docs/research/fusion-parity-backlog.md`, "Phase 14: preferences and add-ons"). None of this exists today: a plugin is installed by copying its folder or with pip, and there is no screen that lists, loads or unloads plugins.
+
+## 7. The AI-parity list (item E8c)
+
+The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is not done until an AI can do it through the MCP command layer and check its result there. The MCP add-on (`jjcad/plugins/mcp`) offers every registered command but those `Host.listed` leaves out (`jjcad/plugins/mcp/tools.py`): a machine command (decision 321), one that runs only from the window (no headless `execute`), and one that needs what a design with no window has not (the 3D view, the window). Each command it does not offer is below, with that reason and its way in now or the item or phase that makes it reachable: 53 of the 151 registered commands at item E8c (2026-12-15). `tests/unit/test_ai_parity.py` holds the list to the registry: a registered command neither offered nor listed fails it, as do a listed command the add-on offers, a row with no reason or with another reason than the add-on's, and a row for a command that is not registered; through the MCP path, `list_commands` gives the registry's commands less these. A command added or changed adds its MCP-path test, or its row here (`CLAUDE.md`, the AI-parity rule).
+
+| Command | Label | Why the MCP path does not offer it | Its way in, now or later |
+|---|---|---|---|
+| `app.preferences` | Preferences | runs only from the window | `app.preferences.set` is offered (one preference by its name) |
+| `app.profile_menu` | Profile | runs only from the window | none planned: the window's own menu of profiles |
+| `edit.repeat` | Repeat Last | runs only from the window | none planned: the agent runs the command again through `execute` |
+| `file.recover` | Recover Documents | runs only from the window | `recovery.list` is offered; a copy is opened with `recovery.open`, which needs the window |
+| `help.search` | Command search | runs only from the window | `list_commands` and `describe_command` are offered: each command with its help record |
+| `help.shortcuts` | Keyboard shortcuts | runs only from the window | none planned: the window's own keys |
+| `parameters.change` | Change Parameters | runs only from the window | `parameters.set`, `parameters.rename` and `parameters.delete` are offered, and the `set_parameter` tool |
+| `recovery.delete` | Delete Recovery Copy | needs the window, which this path has not | none planned yet: it asks in the window before it deletes |
+| `recovery.open` | Open Recovery Copy | needs the window, which this path has not | none planned yet: `recovery.list` is offered, and `open` opens a saved design |
+| `select.select` | Select | runs only from the window | none planned: a command run through `execute` takes its entities by id; `select.clear` is offered |
+| `select.window` | Window Selection | runs only from the window | none planned: a command run through `execute` takes its entities by id |
+| `sketch.accept` | Accept | runs only from the window | none planned: an interactive tool's own button; a command run through `execute` is done when it returns |
+| `sketch.cancel_tool` | Cancel | runs only from the window | none planned: an interactive tool's own button; a command run through `execute` is done when it returns |
+| `sketch.dimension.center_tangent` | Pick Circle/Arc Center/Tangent | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.diametral` | Diameter to centreline | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.driven` | Driven/Driving | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.lock_aligned` | Aligned | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.lock_horizontal` | Horizontal | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.lock_vertical` | Vertical | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.radius_diameter` | Radius/Diameter | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.look_at` | Look At | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `sketch.mirror.dialog` | Mirror | runs only from the window | `sketch.mirror` is offered |
+| `sketch.move.dialog` | Move/Copy | runs only from the window | `sketch.move` is offered |
+| `sketch.offset.dialog` | Offset | runs only from the window | `sketch.offset` is offered |
+| `sketch.ok_tool` | OK | runs only from the window | none planned: an interactive tool's own button; a command run through `execute` is done when it returns |
+| `sketch.pattern.circular.dialog` | Circular Pattern | runs only from the window | `sketch.pattern.circular` is offered |
+| `sketch.pattern.rectangular.dialog` | Rectangular Pattern | runs only from the window | `sketch.pattern.rectangular` is offered |
+| `sketch.scale.dialog` | Scale | runs only from the window | `sketch.scale` is offered |
+| `sketch.spline.comb_setup` | Setup Curvature Display | runs only from the window | `sketch.spline.comb` is offered; the comb's display settings are the window's |
+| `sketch.text.dialog` | Text | runs only from the window | `sketch.text` is offered |
+| `view.back` | Back | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.benchmark` | Benchmark | needs the 3D view, which this path has not | none planned: a measure of the window's drawing speed |
+| `view.bottom` | Bottom | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.command_line` | Command line | runs only from the window | none planned: the window's own layout |
+| `view.fit` | Fit | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.fps` | Frame rate | runs only from the window | none planned: the window's own layout |
+| `view.front` | Front | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.grid_settings` | Grid Settings | runs only from the window | none planned: the window's own grid |
+| `view.home` | Home | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.iso` | Isometric | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.isolate` | Isolate | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.layout_menu` | View | runs only from the window | none planned: the window's own layout |
+| `view.left` | Left | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.look_at` | Look At | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.orbit` | Orbit | runs only from the window | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.pan` | Pan | runs only from the window | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.reset_layout` | Reset layout | runs only from the window | none planned: the window's own layout |
+| `view.right` | Right | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.show_browser` | Browser | runs only from the window | none planned: the window's own layout |
+| `view.show_command_panel` | Command panel | runs only from the window | none planned: the window's own layout |
+| `view.sketch_palette` | Sketch Palette | runs only from the window | none planned: the window's own layout |
+| `view.top` | Top | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.zoom` | Zoom | runs only from the window | Phase 3's planning: views at each milestone and on request (decision 618) |

@@ -2427,3 +2427,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-15 14:31 pass M-R35: 048f252, d74404e; full 5724 passed in 1618.82 s at d74404e; reviewer: item-check wf_76d70eb5-38d: the reviewer PASS, no blocker and no major, its notes decided in S349 (3) (the S1 search's error branch and flags tested and held, the stale docstring corrected, both in d74404e; the nightly test's reach answered); Mr. Hamilton FLAG, FLAGs 1 to 4 confirmed and fixed in d74404e test first (a not-compiling mutant counted apart, a dropped reviewer blocker held, CLAUDE.md's reviewer line by M61, a passed check S1 traced), his notes decided in S349 (3) and (5)
 - 2026-12-15 14:31 usage M-R35: session PP74 (2026-12-15 17:45Z to 19:31Z, the last request read) 282 requests (164 the session's, 118 its subagents'), tokens in 73990760 (61901034 the session's, 12089726 its subagents'), cached re-reads 73385383, new input 605377, output 205474; weekly allowance 56 percent of all models and 5 of Fable at the item's start; 56 and 5 at its pass
 - 2026-12-15 14:31 start E16b: started in session PP74
+- 2026-12-15 14:35 gate quick: passed, 1072 passed in 94.42 s, 2.1 min (run 20261215-143504639035-736)
+- 2026-12-15 15:02 gate full: passed, 5725 passed in 1613.51 s, 27.3 min (run 20261215-150249409104-34024)
+- 2026-12-15 15:12 gate quick: passed, 1018 passed in 90.31 s, 2.2 min (run 20261215-151200986389-15252)
+- 2026-12-15 15:39 gate full: passed, 5725 passed in 1628.61 s, 27.5 min (run 20261215-153959076402-22164)
+- 2026-12-15 15:40 pass E16b: 6e8bc05, 8769ebd; full 5725 passed in 1628.61 s at 8769ebd; reviewer: no round: test and docs only (decision 138)
+- 2026-12-15 15:40 usage E16b: session PP74 (2026-12-15 19:31Z to 20:40Z, the last request read) 88 requests (57 the session's, 31 its subagents'), tokens in 32613305 (30513239 the session's, 2100066 its subagents'), cached re-reads 32430299, new input 183006, output 73028; weekly allowance 56 percent of all models and 5 of Fable at the item's start; 56 and 5 at its pass
+- 2026-12-15 15:40 start E8c: started in session PP74
