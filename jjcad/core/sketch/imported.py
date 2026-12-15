@@ -240,6 +240,25 @@ def drawable(entity: Entity) -> bool:
     return all(_a_drawing_number(getattr(entity, f.name)) for f in dataclasses.fields(entity))
 
 
+class Spellings:
+    """One string for each name, found by a given string's identity, never by its text past the first time that
+    string is given (item E15b): a reader gives one entity of a block's strings again at each copy, and a file may
+    spell one name more than once (a line in model space and a reference each hold their own layer, two entities of
+    one unknown kind each their own kind's name), so a count, set or filter over the strings handed back meets one
+    string for a name and compares nothing in full at a copy. Each string given is kept, so its id stays its own;
+    the keeping is linear in the file, a string the file holds."""
+
+    def __init__(self) -> None:
+        self._given: dict[int, tuple[str, str]] = {}  # id -> (the string given, kept; the one string for its name)
+        self._names: dict[str, str] = {}  # a name -> the one string for it
+
+    def __call__(self, name: str) -> str:
+        known = self._given.get(id(name))
+        if known is None:
+            known = self._given[id(name)] = (name, self._names.setdefault(name, name))
+        return known[1]
+
+
 @dataclass
 class ImportedDrawing:
     name: str  # the file's name, for messages
@@ -252,12 +271,6 @@ class ImportedDrawing:
     skipped: Counter = field(default_factory=Counter)  # kind -> count (SKIPPED_NOUNS, or an entity's own type name)
     notes: list[str] = field(default_factory=list)  # what was changed to read it (a repaired file, an approximated spline)
     noun: tuple[str, str] = ("entity", "entities")  # what the file's items are called: a DXF's entities, an SVG's elements
-    # Each layer's name held as one string (item E15b; decision 617, Mr. Hamilton's J1): ``add`` keeps, for each string
-    # it is given, the drawing's one string for that name, found by the given string's identity, never by its text, so
-    # a block's layer, the same string at every copy of the block, costs its length once however many copies stand on
-    # it; every count, set and filter over ``layers`` then meets one string for a name (``on_layers``).
-    _given: dict[int, tuple[str, str]] = field(default_factory=dict, init=False, repr=False, compare=False)  # id -> (the string given, kept so its id stays its own; the drawing's)
-    _names: dict[str, str] = field(default_factory=dict, init=False, repr=False, compare=False)  # a name -> the drawing's string for it
 
     def add(self, entity: Entity, layer: str) -> None:
         """Take one entity read from the file; one holding a number no drawing has (``drawable``) is skipped and
@@ -266,16 +279,13 @@ class ImportedDrawing:
             self.skipped[DAMAGED] += 1
             return
         self.entities.append(entity)
-        self.layers.append(self._held(layer))
+        self.layers.append(self._spelled(layer))
 
-    def _held(self, layer: str) -> str:
-        """The drawing's one string for the name ``layer``: looked up by the given string's identity, and by its text
-        only the first time that string is given (the file's own work: a string the file holds), so a name given again
-        and again as one string, as a block's layer is at each of its copies, is never hashed or compared again."""
-        known = self._given.get(id(layer))
-        if known is None:
-            known = self._given[id(layer)] = (layer, self._names.setdefault(layer, layer))
-        return known[1]
+    def __post_init__(self) -> None:
+        # Each layer's name held as one string (item E15b; decision 617, Mr. Hamilton's J1): a block's layer, the same
+        # string at every copy of the block, costs its length once however many copies stand on it, and every count,
+        # set and filter over ``layers`` meets one string for a name (``on_layers``).
+        self._spelled = Spellings()
 
     def layer_names(self) -> list[str]:
         """The layers that hold geometry, in the order they first appear."""

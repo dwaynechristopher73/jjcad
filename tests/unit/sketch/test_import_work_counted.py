@@ -1937,7 +1937,7 @@ def test_each_piece_of_a_block_keeps_its_own_layer_or_takes_its_reference_s(tmp_
 
 
 def test_a_second_spelling_of_a_layer_s_name_given_again_as_one_string_is_compared_once():
-    """The mutation step's survivor at ``ImportedDrawing._held`` (item E15b): the drawing's string for a name is found
+    """The mutation step's survivor at ``ImportedDrawing._held``, now ``imported.Spellings`` (item E15b): the drawing's string for a name is found
     by the given string's identity, so a second spelling of a name the drawing already holds (a reference's layer,
     after a model-space line on the same layer held its own), given again at every copy of the block, is compared
     with the first spelling once, never at each copy."""
@@ -1952,3 +1952,94 @@ def test_a_second_spelling_of_a_layer_s_name_given_again_as_one_string_is_compar
         drawing.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), again)
     assert Counted.compared <= 1, f"the second spelling was compared {Counted.compared} times, once at each copy"
     assert len(drawing.layers) == 201 and all(layer is first for layer in drawing.layers)
+
+
+# -- item-check's round on E15b (run wf_995a1ee2-82a): Mr. Hamilton's FAIL, the reviewer's majors, his FLAG -------------------
+
+
+def unknown_kinds_in_a_block(path, kind: str, places: int):
+    """A MINSERT of ``places`` places of a block holding a line and two entities of the unknown kind ``kind``, each
+    entity spelling the kind's name for itself (R12, its text written by hand: ezdxf writes no kind it does not know)."""
+    doc = ezdxf.new("R12")
+    doc.blocks.new("B").add_line((0, 0), (0, 1))
+    array(doc, "B", rows=places, columns=1)
+    doc.saveas(path)
+    text = path.read_text(encoding="cp1252")
+    unknown = f"  0\n{kind}\n  8\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n"
+    at = text.index("  0\nENDBLK\n", text.index("\n  2\nB\n"))
+    path.write_text(text[:at] + unknown + unknown + text[at:], encoding="cp1252")
+    return path
+
+
+def test_two_spellings_of_one_unknown_kind_in_a_block_are_counted_under_one_string_compared_once(tmp_path, monkeypatch):
+    """Mr. Hamilton's FAIL and the reviewer's major (run wf_995a1ee2-82a): ezdxf gives each entity of a kind it does not
+    know its own string for the kind's name, so in a block holding two such entities the skipped count compared the
+    second spelling in full with the first at every place, twice (to read and to write), outside every count. The
+    reader counts a kind through one string for each name (``imported.Spellings``), as the drawing holds its layers."""
+    kind = "U" * 1000
+    path = unknown_kinds_in_a_block(tmp_path / "kinds.dxf", kind, places=300)
+    plain, made = dxf._kind_of, {}
+
+    def counted(dxftype):
+        named = plain(dxftype)
+        if named is dxftype and dxftype.startswith("UUU"):  # the file's own name for a kind: one counting string for each string ezdxf gives
+            return made.setdefault(id(dxftype), (dxftype, Counted(dxftype)))[1]
+        return named
+
+    monkeypatch.setattr(dxf, "_kind_of", counted)
+    Counted.compared = 0
+    drawing = read_dxf(path)
+    compared = Counted.compared
+    assert len(made) == 2, "ezdxf gives each entity of the kind its own string"
+    assert compared <= 2, f"the second spelling was compared {compared} times, twice at each place"
+    assert len(drawing.entities) == 300 and list(drawing.skipped.values()) == [600] and str(next(iter(drawing.skipped))) == kind
+
+
+def test_insert_dxf_s_preview_compares_a_ticked_name_once_never_at_each_entity():
+    """The reviewer's major and Mr. Hamilton's FLAG (run wf_995a1ee2-82a): the preview's own filter
+    (``InsertDxfTool.refresh``) had no test that fails when it goes back to comparing each entity's layer with the
+    ticked names; it is run here on a stand-in of the tool, with a ticked name the dialog hands back as a string of its
+    own."""
+    from types import SimpleNamespace
+
+    from jjcad.core.sketch.model import Line
+    from jjcad.core.sketch.transform import Similarity
+    from jjcad.plugins.sketch import insert_tools
+
+    name = "Ā" * 1000
+    drawing = imported.ImportedDrawing("long.dxf")
+    for i in range(200):
+        drawing.add(Line("", start=(float(i), 0.0), end=(float(i), 1.0)), name)
+    drawing.add(Line("", start=(500.0, 0.0), end=(500.0, 1.0)), "OTHER")
+    shown: list = []
+    dialog = SimpleNamespace(drawing=drawing, placement=Similarity, ticked_layers=lambda: [Counted("".join(["Ā"] * 1000))], view_fit=SimpleNamespace(shown=lambda plane, box: None))
+    tool = SimpleNamespace(dialog=dialog, display=SimpleNamespace(set=shown.append, box=lambda: None), editor=SimpleNamespace(plane=None), changed=lambda: None)
+    Counted.compared = 0
+    insert_tools.InsertDxfTool.refresh(tool)
+    assert len(shown) == 1 and len(shown[0]) == 200, "the preview shows the ticked layer's 200 lines"
+    assert Counted.compared <= 1, f"the ticked name was compared {Counted.compared} times, once for each entity on it"
+
+
+def test_pieces_ezdxf_makes_on_a_layer_name_autocad_would_not_allow_are_read_as_a_line_on_it_is(tmp_path):
+    """Mr. Hamilton's FLAG (run wf_995a1ee2-82a), decided in S347 (7): a layer name holding a character AutoCAD does not
+    allow in one ("CUT/OUTER") made ezdxf refuse each piece it made of a polyline or of a circle under a stretch, so
+    those were counted as damaged, or a whole reference rolled back, while a line on the same layer was always read.
+    The read's copies carry no strings now (``_nameless``), so every kind on such a layer is read on it, alike."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    block.add_lwpolyline([(0, 0, 0.5), (1, 0, 0), (1, 1, 0)], format="xyb", dxfattribs={"layer": "CUTXOUTER"})
+    block.add_circle((5, 5), 1, dxfattribs={"layer": "CUTXOUTER"})
+    doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"xscale": 2.0})
+    doc.modelspace().add_lwpolyline([(20, 0, 0.5), (21, 0, 0)], format="xyb", dxfattribs={"layer": "CUTXOUTER"})
+    doc.modelspace().add_line((30, 0), (30, 1), dxfattribs={"layer": "CUTXOUTER"})
+    path = saved(doc, tmp_path / "named.dxf")
+    path.write_text(path.read_text(encoding="utf-8").replace("CUTXOUTER", "CUT/OUTER"), encoding="utf-8")
+    drawing = read_dxf(path)
+    assert dict(drawing.skipped) == {}, "nothing on the layer counted as damaged"
+    assert sorted((e.type, layer) for e, layer in zip(drawing.entities, drawing.layers)) == [
+        ("arc", "CUT/OUTER"),  # the model-space polyline's bulged side
+        ("ellipse", "CUT/OUTER"),  # the block's circle under the stretch
+        ("ellipse_arc", "CUT/OUTER"),  # the block polyline's bulged side under the stretch
+        ("line", "CUT/OUTER"),
+        ("line", "CUT/OUTER"),
+    ]

@@ -31,7 +31,8 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 - A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
   sentence; a file only recover mode reads is noted.
 - Damage past what recover mode mends (item E20's fuzz, ``tests/unit/test_dxf_fuzz.py``): an entity ezdxf cannot make
-  sense of (a damaged name, layer or vertex) is skipped whole and counted as damaged; a piece holding a number no
+  sense of (a damaged name, layer or vertex) is skipped whole and counted as damaged (a layer name AutoCAD would
+  not allow, "CUT/OUTER", is no damage: every kind on it is read on it, as a line always was; item E15b, S347); a piece holding a number no
   drawing has (infinity, not-a-number, or further out than ``imported.LARGEST``) is skipped and counted the same way,
   piece by piece (a polyline with one such vertex keeps its other sides); anything else a damaged file
   makes of the reader is the same one-sentence refusal. ``read_dxf`` gives a drawing or raises ``ImportFileError``,
@@ -78,6 +79,7 @@ from jjcad.core.sketch.imported import (
     NESTED_MOST,
     UNIT_MM,
     ImportedDrawing,
+    Spellings,
     ImportFileError,
     Told,
     on_its_own_thread,
@@ -464,6 +466,7 @@ class _Reader:
         self.open: set[int] = set()  # the ids of the blocks being walked now
         self.warned: set[int] = set()  # the references whose block could not be exploded, said once each
         self.bare = self.sums.bare  # how the read copies: an entity's geometry and nothing else
+        self.kinds = Spellings()  # one string for each skipped kind's name, however often the file spells it (item E15b)
 
     def spend(self, thing, amount: int, own: int | None = None, through: str = "block references") -> None:
         """``amount`` pieces of work on ``thing`` (an entity of a block, or the places of a reference), counted as it
@@ -480,7 +483,7 @@ class _Reader:
             raise too_many_drawn(self.drawing.name, through)
 
     def skip(self, kind: str) -> None:
-        self.drawing.skipped[kind] += 1
+        self.drawing.skipped[self.kinds(kind)] += 1  # each entity of an unknown kind spells its name for itself (ezdxf)
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def whole(self, entity) -> None:
@@ -685,8 +688,9 @@ class _Reader:
 
     def _unnamed(self, entity):
         """``entity`` as ezdxf is to explode it, with no strings (``_nameless``): the walk's own copy of a block's
-        polyline as it is, a model-space polyline copied (the read makes no copy it does not need, decision 615 (c);
-        the document's own entity is never changed)."""
+        polyline as it is, never copied twice (decision 615 (c)); a model-space polyline copied, always, for it holds
+        its handle and layer, in a time that grows with its vertices as its explode does (an R12 POLYLINE's VERTEX
+        entities with it), the document's own entity never changed."""
         held = entity.dxf.all_existing_dxf_attribs().values()
         return self._copied(entity) if any(isinstance(value, str) for value in held) else entity
 

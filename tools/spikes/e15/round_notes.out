@@ -1,0 +1,6 @@
+1. E15's filter, the ticked name a string of its own: 0.630 s (19,800 entities)
+1. today's count: 0.001 s (19,800 entities)
+1. today's drawing_box: 0.004 s (19,800 entities)
+2. an R12 POLYLINE of 20,000 bulged vertices: read in 632 ms (19,999 entities, 1,750,659 bytes)
+2. of it, the copy the read makes before ezdxf explodes it (_Reader._copied): 33 ms
+2. and ezdxf's explode of the polyline itself: 129 ms (19,999 pieces)
