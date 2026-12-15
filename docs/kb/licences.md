@@ -23,7 +23,7 @@ The rows item E16 added (marked "Pinned by item E16") were read from the install
 | pyparsing | 3.3.3 | MIT | MIT (tag `3.3.3`) |  |
 | fonttools | 4.67.0 | MIT | MIT (tag `4.67.0`); `LICENSE.external` covers bundled OFL-1.1, BSD-3-Clause, Apache-2.0 and MIT parts |  |
 | PySide6_Essentials | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | PySide6's own wheel, taken by its LGPL-3.0 arm and kept dynamically linked (decision 196), as PySide6; `tests/unit/test_licensing.py`'s `ALLOWED`. Pinned by item E16. |
-| PySide6_Addons | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
+| PySide6_Addons | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials, for its modules Qt offers under the LGPL; it also ships modules Qt offers under GPL-3.0 or commercial terms only (Qt Charts, Data Visualization, Graphs, Quick 3D, HTTP Server, Network Authorization, Virtual Keyboard among them, Qt's pages read 2026-12-15), none of which JJ CAD imports: `tests/unit/test_licensing.py` holds every Qt module loaded or named to its `QT_LGPL` list (S348 (4)). |
 | PySide6_Pdf | 6.12.0.140 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
 | PySide6_WebEngine | 6.12.0.140 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
 | shiboken6 | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | PySide6's binding runtime; as PySide6_Essentials. |
@@ -54,11 +54,11 @@ The rows item E16 added (marked "Pinned by item E16") were read from the install
 | pywin32 | 312 | PSF | no root file at tag `b312`: win32, com and pythonwin BSD-3-Clause; adodbapi LGPL-2.1; MAPIStubLibrary MIT; IDLE the PSF stack; Scintilla its own | **Disagrees**: PyPI's PSF matches the IDLE part only: for the planner chat. |
 | six | 1.17.0 | MIT | not read (a dev or test tool, never shipped) |  |
 | MouseInfo | 0.1.3 | GPLv3+ | none in the wheel | pyautogui's. GPL: test tooling, run in the hands-on driver's process (`tools/handson`) alone, never in JJ CAD's (decision 304); `tests/unit/test_licensing.py` holds that JJ CAD's process loads neither it nor pyautogui. Pinned by item E16. |
-| PyMsgBox | 2.0.1 | `Copyright (c) 2014, Al Sweigart` (classifier: GPLv3+) | `LICENSE.txt`: a BSD-style notice, Al Sweigart (the classifier and the file disagree) | pyautogui's. Taken as GPLv3+, its classifier: test tooling as MouseInfo (decision 304). Pinned by item E16. |
+| PyMsgBox | 2.0.1 | `Copyright (c) 2014, Al Sweigart` (classifier: GPLv3+) | `LICENSE.txt`: BSD-3-Clause, Al Sweigart | **Disagrees**: the classifier says GPLv3+, the file BSD-3-Clause: for Dwayne. pyautogui's. Taken as GPLv3+, its classifier: test tooling as MouseInfo (decision 304). Pinned by item E16. |
 | PyGetWindow | 0.0.9 | BSD | none in the wheel | pyautogui's. Pinned by item E16. |
 | PyRect | 0.2.0 | BSD | `LICENSE.txt`: Al Sweigart's notice | PyGetWindow's. Pinned by item E16. |
-| PyScreeze | 1.0.1 | MIT | `LICENSE.txt`: Al Sweigart's notice | pyautogui's. Pinned by item E16. |
-| pytweening | 1.2.0 | MIT | `LICENSE.txt`: Al Sweigart's notice | pyautogui's. Pinned by item E16. |
+| PyScreeze | 1.0.1 | MIT | `LICENSE.txt`: BSD-3-Clause, Al Sweigart | **Disagrees**: PyPI's MIT, the file BSD-3-Clause (both permissive): for Dwayne. pyautogui's. Pinned by item E16. |
+| pytweening | 1.2.0 | MIT | `LICENSE.txt`: BSD-3-Clause, Al Sweigart | **Disagrees**: PyPI's MIT, the file BSD-3-Clause (both permissive): for Dwayne. pyautogui's. Pinned by item E16. |
 | pyperclip | 1.11.0 | BSD | `LICENSE.txt`: Al Sweigart's notice | MouseInfo's. Pinned by item E16. |
 
 
