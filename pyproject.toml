@@ -24,6 +24,24 @@ dependencies = [
     "typing-extensions==4.16.0",
     "pyparsing==3.3.3",
     "fonttools==4.67.0",
+    # What the runtime pins bring, pinned exactly at the versions installed (Phase 2.5 item E16; every licence in
+    # docs/kb/licences.md, tests/unit/test_licensing.py): PySide6's own wheels and its binding runtime (LGPL-3.0,
+    # decision 196); cadquery-ocp's VTK, VTK's Matplotlib and what Matplotlib brings beside numpy, pyparsing and
+    # fonttools (Pillow and six at the other groups' pins).
+    "PySide6_Essentials==6.12.0",
+    "PySide6_Addons==6.12.0",
+    "PySide6_Pdf==6.12.0.140",
+    "PySide6_WebEngine==6.12.0.140",
+    "shiboken6==6.12.0",
+    "vtk==9.3.1",
+    "matplotlib==3.11.2",
+    "contourpy==1.4.0",
+    "cycler==0.12.1",
+    "kiwisolver==1.5.1",
+    "python-dateutil==2.9.0.post0",
+    "packaging==26.3",
+    "Pillow==13.0.0",
+    "six==1.17.0",
 ]
 
 [project.optional-dependencies]
@@ -75,6 +93,14 @@ dev = [
     "pony==0.7.20",
     "toml==0.10.2",
     "six==1.17.0",
+    # What pytest and Hypothesis bring, pinned exactly at the versions installed (Phase 2.5 item E16): pytest's
+    # colorama (on Windows), iniconfig, pluggy (pytest-qt's too) and packaging (at the runtime pin); Hypothesis's
+    # sortedcontainers.
+    "colorama==0.4.6",
+    "iniconfig==2.3.1",
+    "pluggy==1.6.0",
+    "packaging==26.3",
+    "sortedcontainers==2.4.0",
 ]
 # tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
 # numpy and Pillow read the screenshots (tools/handson/*). Every package pinned exactly (decision 131, Q10).
@@ -96,6 +122,16 @@ handson = [
     "comtypes==1.4.17",
     "pywin32==312",
     "six==1.17.0",
+    # pyautogui's own, pinned exactly at the versions installed (Phase 2.5 item E16): MouseInfo and PyMsgBox are
+    # GPLv3+, test tooling run in the hands-on driver's process alone, never in JJ CAD's (decision 304; held by
+    # tests/unit/test_licensing.py); PyGetWindow and its PyRect, PyScreeze, pytweening, and MouseInfo's pyperclip.
+    "MouseInfo==0.1.3",
+    "PyMsgBox==2.0.1",
+    "PyGetWindow==0.0.9",
+    "PyRect==0.2.0",
+    "PyScreeze==1.0.1",
+    "pytweening==1.2.0",
+    "pyperclip==1.11.0",
 ]
 # The MCP add-on's own process (Phase 2.5 item E8, decision 303): the official MCP SDK, mcp 2.3.0 and mcp-types 2.3.0
 # (MIT), with its whole tree pinned exactly, each licence recorded at its version in docs/kb/licences.md (decision 236's

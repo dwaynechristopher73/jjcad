@@ -436,6 +436,20 @@ All Qt work and all solving run on the main thread. The exceptions:
 | typing-extensions | typing-extensions==4.16.0 | `dependencies` |
 | pyparsing | pyparsing==3.3.3 | `dependencies` |
 | fonttools | fonttools==4.67.0 | `dependencies` |
+| PySide6_Essentials | PySide6_Essentials==6.12.0 | `dependencies` |
+| PySide6_Addons | PySide6_Addons==6.12.0 | `dependencies` |
+| PySide6_Pdf | PySide6_Pdf==6.12.0.140 | `dependencies` |
+| PySide6_WebEngine | PySide6_WebEngine==6.12.0.140 | `dependencies` |
+| shiboken6 | shiboken6==6.12.0 | `dependencies` |
+| vtk | vtk==9.3.1 | `dependencies` |
+| matplotlib | matplotlib==3.11.2 | `dependencies` |
+| contourpy | contourpy==1.4.0 | `dependencies` |
+| cycler | cycler==0.12.1 | `dependencies` |
+| kiwisolver | kiwisolver==1.5.1 | `dependencies` |
+| python-dateutil | python-dateutil==2.9.0.post0 | `dependencies` |
+| packaging | packaging==26.3 | `dependencies` |
+| Pillow | Pillow==13.0.0 | `dependencies` |
+| six | six==1.17.0 | `dependencies` |
 | pytest | pytest==9.2.0 | extra `dev` |
 | pytest-qt | pytest-qt==4.5.0 | extra `dev` |
 | pytest-split | pytest-split==0.11.0 | extra `dev` |
@@ -463,6 +477,11 @@ All Qt work and all solving run on the main thread. The exceptions:
 | pony | pony==0.7.20 | extra `dev` |
 | toml | toml==0.10.2 | extra `dev` |
 | six | six==1.17.0 | extra `dev` |
+| colorama | colorama==0.4.6 | extra `dev` |
+| iniconfig | iniconfig==2.3.1 | extra `dev` |
+| pluggy | pluggy==1.6.0 | extra `dev` |
+| packaging | packaging==26.3 | extra `dev` |
+| sortedcontainers | sortedcontainers==2.4.0 | extra `dev` |
 | pyautogui | pyautogui==0.9.54 | extra `handson` |
 | numpy | numpy==2.5.4 | extra `handson` |
 | Pillow | Pillow==13.0.0 | extra `handson` |
@@ -477,6 +496,13 @@ All Qt work and all solving run on the main thread. The exceptions:
 | comtypes | comtypes==1.4.17 | extra `handson` |
 | pywin32 | pywin32==312 | extra `handson` |
 | six | six==1.17.0 | extra `handson` |
+| MouseInfo | MouseInfo==0.1.3 | extra `handson` |
+| PyMsgBox | PyMsgBox==2.0.1 | extra `handson` |
+| PyGetWindow | PyGetWindow==0.0.9 | extra `handson` |
+| PyRect | PyRect==0.2.0 | extra `handson` |
+| PyScreeze | PyScreeze==1.0.1 | extra `handson` |
+| pytweening | pytweening==1.2.0 | extra `handson` |
+| pyperclip | pyperclip==1.11.0 | extra `handson` |
 | mcp | mcp==2.3.0 | extra `mcp` |
 | mcp-types | mcp-types==2.3.0 | extra `mcp` |
 | annotated-types | annotated-types==0.8.0 | extra `mcp` |

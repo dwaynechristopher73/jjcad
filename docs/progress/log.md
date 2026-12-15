@@ -2388,3 +2388,20 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-14 18:30 gate quick: passed, 13 passed in 15.19 s, 0.4 min (run 20261214-183029919087-30132)
 - 2026-12-14 18:31 gate quick: passed, 13 passed in 14.78 s, 0.4 min (run 20261214-183153216752-15164)
 - 2026-12-14 18:32 start E15b: started in session PP73
+- 2026-12-14 18:42 gate quick: failed, 58 passed in 38.28 s, a check failed, 1.3 min (run 20261214-184200962358-22176)
+- 2026-12-14 18:43 gate quick: failed, 57 passed in 37.05 s, 1 failed, 47 passed in 24.28s, 1.1 min (run 20261214-184342382947-2320)
+- 2026-12-14 18:45 gate quick: passed, 58 passed in 41.54 s, 1.3 min (run 20261214-184514441830-28732)
+- 2026-12-14 18:46 gate quick: passed, 58 passed in 41.65 s, 1.3 min (run 20261214-184639647799-35228)
+- 2026-12-14 18:48 gate quick: passed, 58 passed in 40.96 s, 1.3 min (run 20261214-184803413448-27976)
+- 2026-12-14 18:57 gate quick: passed, 2910 passed in 313.47 s, 5.9 min (run 20261214-185707678763-22236)
+- 2026-12-14 19:14 gate quick: passed, 2874 passed in 315.73 s, 5.9 min (run 20261214-191458422596-8356)
+- 2026-12-14 19:16 gate quick: passed, 13 passed in 14.95 s, 0.4 min (run 20261214-191606931076-34068)
+- 2026-12-14 19:18 gate full: failed, phase one alone: 80 passed in 57.66 s, phase one failed; the rest not run: 4 failed, 36 passed, 44 deselected in 38.55s, 1.3 min (run 20261214-191813092718-5500)
+- 2026-12-15 03:38 gate full: passed, 5702 passed in 1622.2 s, 32.0 min (4.3 min of it the idle-input wait) (run 20261215-033806442945-7304)
+- 2026-12-15 04:00 gate quick: passed, 1079 passed in 146.11 s, 3.0 min (run 20261215-040003504189-35452)
+- 2026-12-15 04:49 gate quick: passed, 3792 passed in 1513.27 s, 25.9 min (run 20261215-044950242261-33676)
+- 2026-12-15 05:23 gate full: passed, 5706 passed in 1653.27 s, 31.6 min (3.6 min of it the idle-input wait) (run 20261215-052336390209-228)
+- 2026-12-15 04:02 nightly 2026-12-15 (night 20261215-040024): importer fuzz, 3 test file(s): 174 passed in 151.01s (0:02:31) (passed, 151.9 s); 0 defect(s)
+- 2026-12-15 05:24 pass E15b: 9f62979, 91b7008, 06f9feb, 639dadf, 276efff, 98a8c60; full 5706 passed in 1653.27 s at 98a8c60; reviewer: item-check wf_995a1ee2-82a: the reviewer FLAG, 0 blockers and 2 majors, both fixed in 98a8c60 (a skipped kind spelled twice counted through one string; the preview's filter tested); Mr. Hamilton FAIL row 1 fixed in 98a8c60 (resolved), his FLAGs fixed in 98a8c60 (the preview's test) and decided in S347 (7) (a layer name AutoCAD would not allow read alike, held by a test); the notes answered in S347 (7); the mutation step's 3 survivors ended in 276efff
+- 2026-12-15 05:24 usage E15b: session PP73 (2026-12-14 23:32Z to 10:24Z, the last request read) 336 requests (224 the session's, 112 its subagents'), tokens in 104912771 (87593163 the session's, 17319608 its subagents'), cached re-reads 103681054, new input 1231717, output 359265; weekly allowance start 88 percent all models, 82 Fable; pass 89 percent all models, 82 Fable
+- 2026-12-15 05:24 start E16: started in session PP73

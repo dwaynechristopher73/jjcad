@@ -6007,22 +6007,49 @@
    "chunk": "phase-2-5",
    "title": "The DXF reader's layer names",
    "spec": "docs/specs/phase-2-5.md#e15b",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP73"
    ],
    "started": "2026-12-14",
    "base": "ac38f4b47e597251eb40bad83d8562099d9b2d8c",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "9f62979",
+    "91b7008",
+    "06f9feb",
+    "639dadf",
+    "276efff",
+    "98a8c60"
+   ],
+   "gate": {
+    "tree": "f4b44c9a34acf97b8fec5527fb7af5f93eb3437c",
+    "full": {
+     "count": 5706,
+     "seconds": 1653.27,
+     "head": "98a8c60",
+     "date": "2026-12-15T05:23:36"
+    }
+   },
+   "reviewer": "item-check wf_995a1ee2-82a: the reviewer FLAG, 0 blockers and 2 majors, both fixed in 98a8c60 (a skipped kind spelled twice counted through one string; the preview's filter tested); Mr. Hamilton FAIL row 1 fixed in 98a8c60 (resolved), his FLAGs fixed in 98a8c60 (the preview's test) and decided in S347 (7) (a layer name AutoCAD would not allow read alike, held by a test); the notes answered in S347 (7); the mutation step's 3 survivors ended in 276efff",
+   "check": "item-check wf_995a1ee2-82a",
+   "explore": "p25c1 step 8 by real input, 2026-12-15 04:50 (--steps 8, decision 617 (c)): PASS, every script check ok, its four views read PASS (three by the view-reader, the one it called UNSURE read by the session at full size), each within 16 levels of the approved 12-12 views at every pixel",
+   "passed": "2026-12-15"
   },
   {
    "id": "E16",
    "chunk": "phase-2-5",
    "title": "The licensing rule's test",
    "spec": "docs/specs/phase-2-5.md#e16",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP73"
+   ],
+   "started": "2026-12-15",
+   "base": "98a8c60b9151b856119aef1fc381eb09d1f96dca",
+   "blocked_by": null
   },
   {
    "id": "M-R35",

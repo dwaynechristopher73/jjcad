@@ -7,6 +7,8 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 
 ## The pins
 
+The rows item E16 added (marked "Pinned by item E16") were read from the installed wheel's own metadata (PyPI's field at the version) and the licence file the wheel carries in its `.dist-info`, not from a source tag.
+
 ### Runtime (`dependencies`)
 
 | Package | Version | PyPI's field at the version | The LICENSE file at the version | Note |
@@ -20,6 +22,19 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | typing-extensions | 4.16.0 | PSF-2.0 | PSF-2.0, the full Python licence stack (tag `4.16.0`) |  |
 | pyparsing | 3.3.3 | MIT | MIT (tag `3.3.3`) |  |
 | fonttools | 4.67.0 | MIT | MIT (tag `4.67.0`); `LICENSE.external` covers bundled OFL-1.1, BSD-3-Clause, Apache-2.0 and MIT parts |  |
+| PySide6_Essentials | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | PySide6's own wheel, taken by its LGPL-3.0 arm and kept dynamically linked (decision 196), as PySide6; `tests/unit/test_licensing.py`'s `ALLOWED`. Pinned by item E16. |
+| PySide6_Addons | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
+| PySide6_Pdf | 6.12.0.140 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
+| PySide6_WebEngine | 6.12.0.140 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | As PySide6_Essentials. |
+| shiboken6 | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | `LicenseRef-Qt-Commercial.txt`, the commercial terms' file alone | PySide6's binding runtime; as PySide6_Essentials. |
+| vtk | 9.3.1 | BSD (classifier) | `LICENSE`: VTK's BSD-3-Clause notice | cadquery-ocp's requirement; found unpinned and pinned by item E16. |
+| matplotlib | 3.11.2 | the matplotlib licence for 1.3.0 and later (classifier: Python Software Foundation License) | `LICENSE`: the matplotlib licence (PSF-based); the DejaVu and STIX fonts' own licences beside it | VTK's. Pinned by item E16. |
+| contourpy | 1.4.0 | BSD-3-Clause | `LICENSE`: BSD-3-Clause | Matplotlib's. Pinned by item E16. |
+| cycler | 0.12.1 | BSD (classifier) | `LICENSE`: BSD-3-Clause, the matplotlib project | Matplotlib's. Pinned by item E16. |
+| kiwisolver | 1.5.1 | BSD (classifier) | `LICENSE`: the Kiwi licensing terms, BSD-3-Clause | Matplotlib's. Pinned by item E16. |
+| python-dateutil | 2.9.0.post0 | Dual License (classifiers: BSD, Apache) | `LICENSE`: Apache-2.0 and BSD-3-Clause | Matplotlib's. Pinned by item E16. |
+| packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | `LICENSE`, `LICENSE.APACHE`, `LICENSE.BSD`: either | Matplotlib's and pytest's (pinned in both groups). Pinned by item E16. |
+
 
 ### The hands-on extra (`handson`)
 
@@ -38,6 +53,14 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | comtypes | 1.4.17 | MIT | MIT (tag `1.4.17`) |  |
 | pywin32 | 312 | PSF | no root file at tag `b312`: win32, com and pythonwin BSD-3-Clause; adodbapi LGPL-2.1; MAPIStubLibrary MIT; IDLE the PSF stack; Scintilla its own | **Disagrees**: PyPI's PSF matches the IDLE part only: for the planner chat. |
 | six | 1.17.0 | MIT | not read (a dev or test tool, never shipped) |  |
+| MouseInfo | 0.1.3 | GPLv3+ | none in the wheel | pyautogui's. GPL: test tooling, run in the hands-on driver's process (`tools/handson`) alone, never in JJ CAD's (decision 304); `tests/unit/test_licensing.py` holds that JJ CAD's process loads neither it nor pyautogui. Pinned by item E16. |
+| PyMsgBox | 2.0.1 | `Copyright (c) 2014, Al Sweigart` (classifier: GPLv3+) | `LICENSE.txt`: a BSD-style notice, Al Sweigart (the classifier and the file disagree) | pyautogui's. Taken as GPLv3+, its classifier: test tooling as MouseInfo (decision 304). Pinned by item E16. |
+| PyGetWindow | 0.0.9 | BSD | none in the wheel | pyautogui's. Pinned by item E16. |
+| PyRect | 0.2.0 | BSD | `LICENSE.txt`: Al Sweigart's notice | PyGetWindow's. Pinned by item E16. |
+| PyScreeze | 1.0.1 | MIT | `LICENSE.txt`: Al Sweigart's notice | pyautogui's. Pinned by item E16. |
+| pytweening | 1.2.0 | MIT | `LICENSE.txt`: Al Sweigart's notice | pyautogui's. Pinned by item E16. |
+| pyperclip | 1.11.0 | BSD | `LICENSE.txt`: Al Sweigart's notice | MouseInfo's. Pinned by item E16. |
+
 
 ### The dev extra (`dev`)
 
@@ -66,6 +89,11 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | parso | 0.8.7 | MIT | not read (a dev or test tool, never shipped) |  |
 | pony | 0.7.20 | Apache-2.0 | not read (a dev or test tool, never shipped) |  |
 | toml | 0.10.2 | MIT | not read (a dev or test tool, never shipped) |  |
+| colorama | 0.4.6 | BSD (classifier) | `LICENSE.txt`: BSD-3-Clause, Jonathan Hartley | pytest's, on Windows. Pinned by item E16. |
+| iniconfig | 2.3.1 | MIT | `LICENSE`: MIT | pytest's. Pinned by item E16. |
+| pluggy | 1.6.0 | MIT | `LICENSE`: MIT | pytest's and pytest-qt's. Pinned by item E16. |
+| sortedcontainers | 2.4.0 | Apache 2.0 | `LICENSE`: Apache-2.0, Grant Jenks | Hypothesis's. Pinned by item E16. |
+
 
 ### The MCP add-on's group (`mcp`, Phase 2.5 item E8, decision 303)
 
@@ -99,6 +127,23 @@ Used only by the MCP add-on's own process (`python -m jjcad.plugins.mcp`). Read 
 | truststore | 0.10.5 | MIT | `LICENSE`: MIT |  |
 | typing-inspection | 0.4.5 | MIT | `LICENSE`: MIT |  |
 | uvicorn | 0.54.0 | BSD-3-Clause | `LICENSE.md`: BSD-3-Clause, Encode OSS |  |
+
+## Installed, required by no pin (listed, not pinned; item E16, S348)
+
+The local `.venv` holds these, and no pinned package requires them, so a pin would add them to every install, the hosted runs' too: a dependency change (invariant 3). Textual, libcst, coverage and setproctitle are what mutmut 3.x requires (mutmut is pinned at 2.5.1, decision 154), left from a trial of it, with Textual's linkify-it-py, mdit-py-plugins and platformdirs and libcst's PyYAML; pyflakes is required by nothing installed; pip is the installer. Each is listed with its licence, read from the installed wheel's own metadata and licence file, so `tests/unit/test_licensing.py` finds every installed distribution pinned or listed; none is GPL or AGPL.
+
+| Package | Version | PyPI's field at the version | The licence file in the wheel | Note |
+|---|---|---|---|---|
+| textual | 8.2.8 | MIT | `LICENSE`: MIT | mutmut 3.x's. |
+| linkify-it-py | 2.2.0 | MIT | `LICENSE`: MIT | Textual's (markdown-it-py's linkify extra). |
+| mdit-py-plugins | 0.6.1 | MIT | `LICENSE`: MIT | Textual's. |
+| platformdirs | 4.14.0 | MIT | `LICENSE`: MIT | Textual's. |
+| libcst | 1.9.0 | MIT | `LICENSE`: MIT, parts derived from the standard library under its licence | mutmut 3.x's. |
+| PyYAML | 6.0.3 | MIT | `LICENSE`: MIT | libcst's. |
+| coverage | 7.17.0 | Apache-2.0 | `LICENSE.txt`: Apache-2.0, with `NOTICE.txt` | mutmut 3.x's. |
+| setproctitle | 1.3.8 | BSD-3-Clause | `LICENSE`: BSD-3-Clause | mutmut 3.x's. |
+| pyflakes | 4.0.3 | MIT | `LICENSE`: MIT | Required by nothing installed. |
+| pip | 26.2.1 | MIT | `LICENSE.txt`: MIT | The installer; the hosted runs upgrade it at each run, so its version is the local one. |
 
 ## Not pinned yet
 
