@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "kb" / "04-plugin-api.md"
 HEADING = "## 7. The AI-parity list"
 _ROW = re.compile(r"\|\s*`([^`]+)`\s*\|[^|]*\|([^|]*)\|([^|]*)\|\s*$")
+_COMMAND = re.compile(r"`([a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)+)`")  # a command's id quoted in a row's way in
 
 
 def rows(text: str | None = None) -> dict[str, tuple[str, str]]:
@@ -34,8 +35,15 @@ def rows(text: str | None = None) -> dict[str, tuple[str, str]]:
     text = PAGE.read_text(encoding="utf-8") if text is None else text
     if HEADING not in text:
         return {}
+    return {cid: (why, way) for cid, why, way in row_list(text)}
+
+
+def row_list(text: str) -> list[tuple[str, str, str]]:
+    """The list's rows in the page's order, a command named twice kept twice (``rows`` keeps one of them)."""
+    if HEADING not in text:
+        return []
     part = text.split(HEADING, 1)[1].split("\n## ", 1)[0]
-    return {m.group(1): (m.group(2).strip(), m.group(3).strip()) for m in map(_ROW.match, part.splitlines()) if m}
+    return [(m.group(1), m.group(2).strip(), m.group(3).strip()) for m in map(_ROW.match, part.splitlines()) if m]
 
 
 def cause(spec) -> str:
@@ -57,13 +65,16 @@ def check(host: tools.Host, listed: dict[str, tuple[str, str]]) -> list[str]:
     problems = [f"{cid}: registered, neither offered by the MCP add-on nor on the AI-parity list" for cid in sorted(set(specs) - offered - set(listed))]
     problems += [f"{cid}: on the AI-parity list, and offered by the MCP add-on" for cid in sorted(set(listed) & offered)]
     problems += [f"{cid}: on the AI-parity list, and not a registered command" for cid in sorted(set(listed) - set(specs))]
-    for cid, (why, _way) in sorted(listed.items()):
+    for cid, (why, way) in sorted(listed.items()):
         if cid not in specs or cid in offered:
             continue
         if not why:
             problems.append(f"{cid}: its row gives no reason")
         elif not why.startswith(cause(specs[cid])):
             problems.append(f"{cid}: its row's reason ({why}) is not why the MCP add-on leaves it out ({cause(specs[cid])})")
+        if not way:  # Mr. Hamilton's note on E8c: the way in is read too
+            problems.append(f"{cid}: its row gives no way in")
+        problems += [f"{cid}: its way in names {name}, which is not a registered command" for name in _COMMAND.findall(way) if name not in specs]
     return problems
 
 
@@ -77,6 +88,8 @@ def host() -> tools.Host:
 def test_every_registered_command_is_offered_by_the_mcp_add_on_or_named_with_its_reason_on_the_ai_parity_list(host):
     listed = rows()
     assert check(host, listed) == []
+    named = [cid for cid, _why, _way in row_list(PAGE.read_text(encoding="utf-8"))]
+    assert sorted({cid for cid in named if named.count(cid) > 1}) == [], "a command has two rows on the AI-parity list"
     for spec in host.session.registry.commands():  # the reasons read as the add-on's own rule reads
         assert host.listed(spec) == (cause(spec) == ""), spec.id
     print(f"\n{len(listed)} of {len(list(host.session.registry.commands()))} registered commands on the AI-parity list")
@@ -95,11 +108,17 @@ def test_a_command_neither_offered_nor_listed_a_listed_command_offered_and_a_row
     assert check(host, {**listed, "planted.nothing": ("runs only from the window", "none")}) == [
         "planted.nothing: on the AI-parity list, and not a registered command"
     ]
+    assert check(host, {**listed, gone: (listed[gone][0], "")}) == [f"{gone}: its row gives no way in"]
+    assert check(host, {**listed, gone: (listed[gone][0], "`sketch.renamed` is offered")}) == [
+        f"{gone}: its way in names sketch.renamed, which is not a registered command"
+    ]
 
 
 def test_through_the_mcp_path_the_commands_offered_are_the_registrys_less_the_lists(tmp_path, host):
     """The SDK's own stdio client asks the server started as a subprocess (``python -m jjcad.plugins.mcp``), with a JJ CAD
-    data folder of its own holding no add-on, so its registry is the built-in plug-ins' as ``host``'s is."""
+    data folder of its own holding no add-on, so its registry is the built-in plug-ins' as ``host``'s is (the server also
+    loads the ``jjcad.plugins`` entry-point group, empty in pyproject.toml: an add-on installed there would fail this
+    test, never pass it wrongly; Mr. Hamilton's note on E8c)."""
     data, work = tmp_path / "data", tmp_path / "work"
     data.mkdir()
     work.mkdir()

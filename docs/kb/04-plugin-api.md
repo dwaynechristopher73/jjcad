@@ -396,13 +396,13 @@ The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is no
 | `help.search` | Command search | runs only from the window | `list_commands` and `describe_command` are offered: each command with its help record |
 | `help.shortcuts` | Keyboard shortcuts | runs only from the window | none planned: the window's own keys |
 | `parameters.change` | Change Parameters | runs only from the window | `parameters.set`, `parameters.rename` and `parameters.delete` are offered, and the `set_parameter` tool |
-| `recovery.delete` | Delete Recovery Copy | needs the window, which this path has not | none planned yet: it asks in the window before it deletes |
-| `recovery.open` | Open Recovery Copy | needs the window, which this path has not | none planned yet: `recovery.list` is offered, and `open` opens a saved design |
+| `recovery.delete` | Delete Recovery Copy | needs the window, which this path has not: its record declares the need, though its headless `execute` asks none | for the planner chat (S351): a risky step on an AI path confirmed in JJ CAD's own card (decision 618), to Phase 3's planning, or the record's need taken back |
+| `recovery.open` | Open Recovery Copy | needs the window, which this path has not: its record declares the need, though its headless `execute` asks none | `recovery.list` is offered; for the planner chat (S351): a risky step on an AI path confirmed in JJ CAD's own card (decision 618), to Phase 3's planning, or the record's need taken back |
 | `select.select` | Select | runs only from the window | none planned: a command run through `execute` takes its entities by id; `select.clear` is offered |
 | `select.window` | Window Selection | runs only from the window | none planned: a command run through `execute` takes its entities by id |
 | `sketch.accept` | Accept | runs only from the window | none planned: an interactive tool's own button; a command run through `execute` is done when it returns |
 | `sketch.cancel_tool` | Cancel | runs only from the window | none planned: an interactive tool's own button; a command run through `execute` is done when it returns |
-| `sketch.dimension.center_tangent` | Pick Circle/Arc Center/Tangent | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
+| `sketch.dimension.center_tangent` | Pick Circle/Arc Center/Tangent | runs only from the window | `sketch.dimension` is offered and takes the choice in its `refs`: a circle's or an arc's id for its tangent, the id with `.center` for its centre |
 | `sketch.dimension.diametral` | Diameter to centreline | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
 | `sketch.dimension.driven` | Driven/Driving | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
 | `sketch.dimension.lock_aligned` | Aligned | runs only from the window | `sketch.dimension` is offered and takes the choice as a value (its `type`, `driven`, `diametral` and `quadrant`) |
@@ -422,12 +422,12 @@ The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is no
 | `view.back` | Back | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.benchmark` | Benchmark | needs the 3D view, which this path has not | none planned: a measure of the window's drawing speed |
 | `view.bottom` | Bottom | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
-| `view.command_line` | Command line | runs only from the window | none planned: the window's own layout |
-| `view.fit` | Fit | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.command_line` | Command line | runs only from the window | `app.preferences.set` is offered and sets its saved choice, `show_command_line`; the line itself is the window's |
+| `view.fit` | Fit | needs the 3D view, which this path has not | the `screenshot` tool gives the design framed to fit today; a chosen view: Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.fps` | Frame rate | runs only from the window | none planned: the window's own layout |
 | `view.front` | Front | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
-| `view.grid_settings` | Grid Settings | runs only from the window | none planned: the window's own grid |
-| `view.home` | Home | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
+| `view.grid_settings` | Grid Settings | runs only from the window | `app.preferences.set` is offered and sets the three values its OK saves: `grid_mode`, `grid_major_mm` and `grid_subdivisions` |
+| `view.home` | Home | needs the 3D view, which this path has not | the `screenshot` tool gives the design framed to fit today; a chosen view: Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.iso` | Isometric | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.isolate` | Isolate | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.layout_menu` | View | runs only from the window | none planned: the window's own layout |
