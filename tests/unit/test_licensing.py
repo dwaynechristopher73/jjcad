@@ -288,7 +288,7 @@ def own_requirements(extras: tuple[str, ...] = INSTALLED_EXTRAS) -> dict[str, st
         try:
             dist = metadata.distribution(name)
         except metadata.PackageNotFoundError:
-            continue  # a requirement for another platform, not installed here
+            continue  # its marker holds here and it is not installed: a broken install, which pip check names; nothing to read
         found[norm(dist.metadata["Name"])] = dist.version
         for text in dist.requires or []:
             req = Requirement(text)
@@ -334,7 +334,8 @@ def test_a_distribution_no_jjcad_requirement_brings_is_read_on_the_pc_and_not_on
     """Item E16b (decision 629; Mr. Hamilton's P2, P3, N1 and N3 on E16's pass): runs 1365 and 1367 went red on what
     the hosted runner's image holds beside pip. A stand-in distribution on the path that no requirement of jjcad brings
     is named as neither pinned nor listed with ``GITHUB_ACTIONS`` and ``CI`` unset, and not with ``GITHUB_ACTIONS``
-    set, where what is read is jjcad's own requirements with its extras, followed through."""
+    set, nor with ``CI`` alone, where what is read is jjcad's own requirements with its extras, followed through, and
+    nothing of an extra a hosted run does not install (the hands-on one: Mr. Hamilton's FLAG on E16b)."""
     info = tmp_path / "runnertool-1.0.dist-info"
     info.mkdir()
     (info / "METADATA").write_text("Metadata-Version: 2.4\nName: runnertool\nVersion: 1.0\nLicense-Expression: MIT\n", encoding="utf-8")
@@ -348,6 +349,10 @@ def test_a_distribution_no_jjcad_requirement_brings_is_read_on_the_pc_and_not_on
     read = installed_judged()
     assert "runnertool" not in read, "a distribution no jjcad requirement brings was read on a hosted runner"
     assert {"pyside6", "cadquery-ocp", "pytest", "mcp"} <= set(read), "the requirements were not followed with the extras"
+    assert sorted({"pyautogui", "pywinauto", "comtypes", "winrt-runtime"} & set(read)) == [], "the hands-on extra was read on a hosted runner"
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    monkeypatch.setenv("CI", "true")
+    assert "runnertool" not in installed_judged(), "CI alone was not read as a hosted run"
 
 
 def test_jjcad_imports_no_pyautogui_nor_its_gpl_helpers():
