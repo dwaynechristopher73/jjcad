@@ -264,8 +264,9 @@ def rows() -> dict[str, str]:
 def test_every_installed_distribution_is_pinned_exactly_or_listed_and_every_pin_is_listed_with_its_licence():
     """Every distribution installed beside JJ CAD is pinned exactly or listed with its licence in
     ``docs/kb/licences.md`` (those no pin requires are listed, not pinned: a pin would add them to every install), every
-    pin has its row there, and the version installed is its pin's and its row's (pip's row is the local one's: the
-    hosted runs upgrade it)."""
+    pin has its row there, and a pinned distribution's version installed is its pin's and its row's. A distribution only
+    listed is no part of JJ CAD's install, so its version is whichever its environment holds (run 1367: the hosted
+    runner's pipx brings platformdirs 4.14.9 where the local venv's row reads 4.14.0); its row's is the local one's."""
     installed = {norm(d.metadata["Name"]): d.version for d in metadata.distributions()}
     installed.pop("jjcad", None)
     for tool in RUNNER_TOOLS:
@@ -276,7 +277,7 @@ def test_every_installed_distribution_is_pinned_exactly_or_listed_and_every_pin_
     moved = [
         f"{name}: installed {version}, pinned {pinned.get(name)}, row {listed.get(name)}"
         for name, version in sorted(installed.items())
-        if name != "pip" and (pinned.get(name, version) != version or listed.get(name, version) != version)
+        if name in pinned and (pinned[name] != version or listed.get(name, version) != version)
     ]
     assert moved == [], "an installed version is not its pin's and its row's"
 
