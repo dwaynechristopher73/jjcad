@@ -1,6 +1,6 @@
 # SolidCraft command list (reference copy)
 
-Copied unchanged from `tangency-labs/solidcraft` `docs/features.md` at commit `edf57ce` (2026-10-23), licensed MIT OR Apache-2.0, Copyright SolidCraft contributors. Kept in JJ CAD as a parity checklist for the Phase 2 close-out backlog audit and for Phases 4, 6 and 7 planning (see `solidcraft-analysis.md`, item B10). Commands marked planned in the original are not built there either.
+Copied unchanged from `tangency-labs/solidcraft` `docs/features.md` at commit `edf57ce` (2026-10-23), licensed MIT OR Apache-2.0, Copyright SolidCraft contributors. Its MIT text is in `solidcraft-LICENSE-MIT.txt` beside this file. Kept in JJ CAD as a parity checklist for the Phase 2 close-out backlog audit and for Phases 4, 6 and 7 planning (see `solidcraft-analysis.md`, item B10). Commands marked planned in the original are not built there either.
 
 ---
 

@@ -573,6 +573,23 @@ Amended 2026-11-20 (decision 362): each command's version is shown as the regist
 
 **Depends on.** E5f.
 
+### E8c. The AI-parity list (route B)
+
+**ITEM E8c:** Every registered command is either offered by the MCP add-on or named with its reason in the AI-parity list, and a test over the registry holds the two together, so a command an AI cannot reach is always a stated choice.
+
+**Behaviour.** The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is not done until an AI can do it through the MCP command layer and check its result there. Today the add-on offers 98 of the 151 registered commands (`Host.listed` in `jjcad/plugins/mcp/tools.py`, started to allow edits); the other 53 are not offered. The list is a table in `docs/kb/04-plugin-api.md`: each command the MCP path does not offer, its reason (a machine command, decision 321; a command that runs only from the window; a command that needs what this path lacks, the need named) and, where it should be reachable later, the item or phase that makes it so. No command's behaviour changes. `CLAUDE.md`'s AI-parity rule names this list.
+
+**Source.** Decisions 321, 618, 619 and 620; the charter's section 2. Not a Fusion behaviour.
+
+**Tests.**
+- A registered command that is neither offered by the MCP add-on nor on the list fails the test. Fails first today (no list).
+- A command on the list that the add-on offers fails the test; a row with no reason fails it.
+- Through the MCP path (`list_commands` from the SDK's client), the commands offered are the registry's less the list's.
+
+**Hands-on.** None.
+
+**Depends on.** E8.
+
 ### E9. Redundant and conflicting constraints (route B)
 
 **ITEM E9:** A redundant constraint, a conflicting one and an over-constraining dimension each leave the degrees of freedom as they were and name the constraints involved; the Perpendicular case that slips through today is refused in its own words.
@@ -1190,9 +1207,9 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 ### M-R35. The checker files E15 left (route B)
 
-**ITEM M-R35:** Check S1 runs at the full and screen gates too; the `.jjcad` and STEP readers' fuzz tests sit in files of their own that the deep fuzz step reaches; `verify_report.py` reads a report line holding a run after a sharded run's counts.
+**ITEM M-R35:** Check S1 runs at the full and screen gates too; the `.jjcad` and STEP readers' fuzz tests sit in files of their own that the deep fuzz step reaches; `verify_report.py` reads a report line holding a run after a sharded run's counts; a pass is refused while the newest round holds a reviewer blocker.
 
-**Behaviour.** Decision 612 (a): check S1 (no `STUB` line left in `jjcad`, `tests` or `tools`) runs only in a code change's quick gate, so a pass or hand-off commit can reach origin without it; every gate level runs it. S340 (8): `tests/unit/test_jjcad_fuzz.py` and `tests/unit/test_step_fuzz.py` take the two readers' fuzz tests from `tests/unit/test_fuzzing.py`, each with its lines on `tools/gate_tree_readers.txt`, so `python tools/nightly.py --only fuzz` reaches them. PP69's report: `verify_report.py` fails on a line naming a second run after a run's shard counts; it reads each run on the line. A checker-file item: it is built at xhigh and passes by `item-check` held at its base (decision 601). S342: `tools/mutate_lines.py` scores a mutant that does not compile as a survivor; it scores it as not run, named in its output.
+**Behaviour.** Decision 612 (a): check S1 (no `STUB` line left in `jjcad`, `tests` or `tools`) runs only in a code change's quick gate, so a pass or hand-off commit can reach origin without it; every gate level runs it. S340 (8): `tests/unit/test_jjcad_fuzz.py` and `tests/unit/test_step_fuzz.py` take the two readers' fuzz tests from `tests/unit/test_fuzzing.py`, each with its lines on `tools/gate_tree_readers.txt`, so `python tools/nightly.py --only fuzz` reaches them. PP69's report: `verify_report.py` fails on a line naming a second run after a run's shard counts; it reads each run on the line. A checker-file item: it is built at xhigh and passes by `item-check` held at its base (decision 601). S342: `tools/mutate_lines.py` scores a mutant that does not compile as a survivor; it scores it as not run, named in its output. Decision 629 (a): `item_check.check` refuses a pass while the newest round's rows hold a reviewer blocker; a further round on the fix replaces those rows (decision 323), and `resolve --decided` naming a decision's number is the only other way past.
 
 **Source.** Decisions 612 (a), 613 (e), 614 (d); S340 (8); `docs/progress/reports/session-pp69-report.md`. Not a Fusion behaviour.
 
@@ -1201,6 +1218,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - The deep fuzz step lists the `.jjcad` and STEP readers' tests; fails first today.
 - A report line with a sharded run's counts and a second run is read whole; fails first today.
 - A mutant that does not compile is reported as not run, never as a survivor; fails first today.
+- A pass asked on a scratch record whose newest round holds a reviewer blocker is refused. Fails first today (E16 passed so).
 
 **Hands-on.** None.
 
@@ -1210,7 +1228,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **ITEM E28:** Insert SVG and Insert DXF place a large drawing without freezing the window: the work runs in a worker with progress and Cancel, a 10,000-character text drawn glyph by glyph inserts whole, and then the readers' ceiling rises to decision 615 (e)'s rule.
 
-**Behaviour.** S344 (7) measured the Insert command's region split: 1.29 s at about 2,900 pieces, 18.91 s at 20,000, about 20 minutes at 279,649 by the curve. The split and the sketch's build run off the window's thread (architecture rule 12) with a progress line and Cancel; Cancel leaves the sketch as it was (one undo step only when it finishes). The split's cost is brought down until the 10,000-character text places in a time the item measures and states. Then the readers' 20,000-piece ceiling becomes decision 615 (e)'s rule, judged against the file's size, a padded file gaining nothing from its padding (S345 (4)). Mr. Hamilton's J6 (decision 617): a model-space drawing of rational splines costs about 1 to 1.4 s a MB, with no file-size cap; weighed with the ceiling.
+**Behaviour.** S344 (7) measured the Insert command's region split: 1.29 s at about 2,900 pieces, 18.91 s at 20,000, about 20 minutes at 279,649 by the curve. The split and the sketch's build run off the window's thread (architecture rule 12) with a progress line and Cancel; Cancel leaves the sketch as it was (one undo step only when it finishes). The split's cost is brought down until the 10,000-character text places in a time the item measures and states. Then the readers' 20,000-piece ceiling becomes decision 615 (e)'s rule, judged against the file's size, a padded file gaining nothing from its padding (S345 (4)). Mr. Hamilton's J6 (decision 617): a model-space drawing of rational splines costs about 1 to 1.4 s a MB, with no file-size cap; weighed with the ceiling. A drawing that crosses to or from a worker carries no `Spellings`: the read drops it when it ends (an `add` after that starts a new one), or `ImportedDrawing` rebuilds it on arrival (decision 629 (d)).
 
 **Source.** Decisions 290, 615 (e) and 616; S344 (7), S345 (4); architecture rule 12. Fusion's Insert SVG has no documented piece limit: a Confirm row if a limit is found in Autodesk's words.
 
@@ -1218,6 +1236,8 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - The 10,000-character glyph-by-glyph text inserts whole, the window answering throughout (frame times while it runs). Fails first today.
 - Cancel during the insert leaves the sketch as it was. Fails first today.
 - A file padded with a comment gets no higher ceiling than the same file without it. Fails first with the ceiling judged on raw size.
+- A drawing pickled and loaded, given a new string, returns that string's own name. Fails first today.
+- Through the MCP path, Insert DXF of a large drawing places it and the design read back through a read tool holds its pieces (the charter's AI parity, decisions 619 and 620).
 
 **Hands-on.** A step of the chunk's script: Insert SVG on the large text, the progress line read, Cancel, then a whole insert.
 
@@ -1322,6 +1342,21 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 - `jjcad` imports no `pyautogui`. Seen failing on a planted import.
 
 **Depends on.** E8, E12.
+
+### E16b. The licensing test on any machine (route B)
+
+**ITEM E16b:** The licensing test gives one verdict on the PC and on the hosted runner: on CI it reads only JJ CAD's own requirements followed through, so the runner image's own tools never enter it.
+
+**Behaviour.** Mr. Hamilton's gate on E16's pass (decision 629; P2, P3, N1 and N3). Runs 1365 and 1367 went red on what the hosted runner's image holds beside pip, not on JJ CAD. With `GITHUB_ACTIONS` or `CI` set, the pinned-or-listed test reads as installed only `jjcad`'s own requirements with its installed extras (`dev`, `mcp`), followed through (`metadata.distribution("jjcad").requires`, then each requirement's own); with neither set it reads the whole environment as today. `RUNNER_TOOLS` goes. The page's paragraph on the runner's tools says so, and says that a row only listed is checked for its version on the PC alone. The SPEC's sentence on distributions listed and not pinned reads as the ten that no pin requires (the subagent's row 8, option (b)). In `docs/kb/licences.md`, matplotlib's row adds: "the field also lists the code it bundles, FreeType under FTL OR GPL-2.0-or-later, taken under the FTL (`tests/unit/test_licensing.py`'s `ARMS`); the FTL asks for a credit in the documentation of anything that ships it".
+
+**Source.** Decisions 196 and 629; S348. Not a Fusion behaviour.
+
+**Tests.**
+- A stand-in distribution on the path that no `jjcad` requirement brings is named with `GITHUB_ACTIONS` and `CI` unset, and not named with `GITHUB_ACTIONS` set. Fails first today (it is named on both).
+
+**Hands-on.** None.
+
+**Depends on.** E16.
 
 ## Method items (decision 312)
 
