@@ -2418,3 +2418,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-15 12:43 gate quick: passed, 13 passed in 14.78 s, 0.4 min (run 20261215-124309067516-29164)
 - 2026-12-15 12:44 gate quick: passed, 13 passed in 14.92 s, 0.4 min (run 20261215-124446477223-37548)
 - 2026-12-15 12:45 start M-R35: started in session PP74
+- 2026-12-15 13:01 gate quick: failed, 1782 passed in 288.07 s, 5 failed, 1383 passed in 168.51s (0:02:48), 5.4 min (run 20261215-130136239255-21460)
+- 2026-12-15 13:11 gate quick: passed, 1788 passed in 283.7 s, 5.3 min (run 20261215-131124086314-3240)
+- 2026-12-15 13:39 gate full: passed, 5719 passed in 1647.58 s, 27.9 min (run 20261215-133955071106-29492)
+- 2026-12-15 14:03 gate quick: passed, 2110 passed in 287.1 s, 5.4 min (run 20261215-140302393355-23468)
+- 2026-12-15 14:31 gate full: passed, 5724 passed in 1618.82 s, 27.4 min (run 20261215-143110964403-3252)
+- 2026-12-15 14:31 method M61 (session PP74, d74404e): Item M-R35, Mr. Hamilton's FLAG 3 on its item-check round (run wf_76d70eb5-38d). Before: CLAUDE.md's reviewer line said a blocker or a major is fixed test first
+- 2026-12-15 14:31 pass M-R35: 048f252, d74404e; full 5724 passed in 1618.82 s at d74404e; reviewer: item-check wf_76d70eb5-38d: the reviewer PASS, no blocker and no major, its notes decided in S349 (3) (the S1 search's error branch and flags tested and held, the stale docstring corrected, both in d74404e; the nightly test's reach answered); Mr. Hamilton FLAG, FLAGs 1 to 4 confirmed and fixed in d74404e test first (a not-compiling mutant counted apart, a dropped reviewer blocker held, CLAUDE.md's reviewer line by M61, a passed check S1 traced), his notes decided in S349 (3) and (5)
+- 2026-12-15 14:31 usage M-R35: session PP74 (2026-12-15 17:45Z to 19:31Z, the last request read) 282 requests (164 the session's, 118 its subagents'), tokens in 73990760 (61901034 the session's, 12089726 its subagents'), cached re-reads 73385383, new input 605377, output 205474; weekly allowance 56 percent of all models and 5 of Fable at the item's start; 56 and 5 at its pass
+- 2026-12-15 14:31 start E16b: started in session PP74

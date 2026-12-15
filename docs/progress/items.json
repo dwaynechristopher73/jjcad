@@ -6073,22 +6073,55 @@
    "chunk": "phase-2-5",
    "title": "The checker files E15 left",
    "spec": "docs/specs/phase-2-5.md#m-r35",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP74"
    ],
    "started": "2026-12-15",
    "base": "b650234b50b09293ab68bf8080798dd919e132c7",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "048f252",
+    "d74404e"
+   ],
+   "gate": {
+    "tree": "9f1a07d326534e63d1e238f4435c06b30e755f77",
+    "full": {
+     "count": 5724,
+     "seconds": 1618.82,
+     "head": "d74404e",
+     "date": "2026-12-15T14:31:10"
+    }
+   },
+   "reviewer": "item-check wf_76d70eb5-38d: the reviewer PASS, no blocker and no major, its notes decided in S349 (3) (the S1 search's error branch and flags tested and held, the stale docstring corrected, both in d74404e; the nightly test's reach answered); Mr. Hamilton FLAG, FLAGs 1 to 4 confirmed and fixed in d74404e test first (a not-compiling mutant counted apart, a dropped reviewer blocker held, CLAUDE.md's reviewer line by M61, a passed check S1 traced), his notes decided in S349 (3) and (5)",
+   "check": "item-check wf_76d70eb5-38d",
+   "judged": {
+    "base": "b650234",
+    "changed": [
+     "tools/gate.py",
+     "tools/item_check.py",
+     "tools/mutate_lines.py",
+     "tools/verify_report.py"
+    ],
+    "tree": "9f1a07d32653",
+    "pass_by": "265877b292eaf65489b61a038305d374a636cd8c"
+   },
+   "passed": "2026-12-15"
   },
   {
    "id": "E16b",
    "chunk": "phase-2-5",
    "title": "The licensing test on any machine",
    "spec": "docs/specs/phase-2-5.md#e16b",
-   "status": "todo",
-   "route": "B"
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP74"
+   ],
+   "started": "2026-12-15",
+   "base": "d74404e4886288b6951b4f02c77ef7976f66d2b1",
+   "blocked_by": null
   },
   {
    "id": "E8c",

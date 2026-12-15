@@ -11,7 +11,10 @@
   the GPL beside the LGPL and are taken by their LGPL-3.0 arm (``ALLOWED``), and that holds only for the Qt modules
   Qt offers under the LGPL: every ``PySide6`` module loaded or named must be one of ``QT_LGPL``.
 - Every installed distribution is pinned exactly in ``pyproject.toml`` or listed in ``docs/kb/licences.md``, every
-  pin is listed there with its licence, and an installed distribution's version is its pin's and its row's.
+  pin is listed there with its licence, and an installed distribution's version is its pin's and its row's. On a
+  hosted runner (``GITHUB_ACTIONS`` or ``CI`` set) "installed" is JJ CAD's own requirements with its installed
+  extras, followed through, so the runner image's own tools never enter it; on the PC it is the whole environment,
+  and a row only listed is checked for its version there alone (item E16b, decision 629).
 - ``jjcad`` imports no ``pyautogui``: pyautogui's GPL helpers MouseInfo and PyMsgBox are test tooling, run in the
   hands-on driver's process and never in JJ CAD's (decision 304), neither loaded nor named in its source.
 
@@ -68,9 +71,11 @@ NOT_A_PACKAGE = {"__main__", "__mp_main__", "sitecustomize", "usercustomize"}
 # The GPL or the AGPL named, never the LGPL ("LGPL-2.1", "GNU Lesser General Public License" pass).
 GPL = re.compile(r"\bA?GPL|(?<!Lesser )(?<!Library )General Public Licen[cs]e|Affero", re.IGNORECASE)
 HANDS_ON_ONLY = {"pyautogui", "mouseinfo", "pymsgbox"}  # the hands-on driver's process alone (decision 304)
-# The hosted runner's Python holds its own tools beside pip, installed before the project and never part of JJ CAD's
-# install (run 1365): pipx and what it brings. Their versions move with the runner's image.
-RUNNER_TOOLS = {"pipx", "argcomplete", "filelock", "userpath"}
+# The extras every install of JJ CAD holds: pyproject.toml's dev and mcp, the hosted runs' `pip install -e .[dev,mcp]`
+# and the PC's. On a hosted runner the pinned-or-listed test reads JJ CAD's own requirements with these, followed
+# through, and nothing else of the runner's image, whose own tools beside pip change with it (runs 1365 and 1367;
+# item E16b, decision 629).
+INSTALLED_EXTRAS = ("dev", "mcp")
 
 CHILD = r"""
 import importlib, json, pkgutil, sys
@@ -261,16 +266,57 @@ def rows() -> dict[str, str]:
     return found
 
 
+def on_ci() -> bool:
+    """A hosted run: ``GITHUB_ACTIONS`` or ``CI`` set, as the timing tiers read it."""
+    return bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+
+
+def own_requirements(extras: tuple[str, ...] = INSTALLED_EXTRAS) -> dict[str, str]:
+    """``jjcad``'s own requirements with ``extras``, followed through (``metadata.distribution("jjcad").requires``,
+    then each requirement's own, with the extras it names), as installed here: each one's name and version. A
+    requirement whose marker does not hold here, or that is not installed, is no part of this install."""
+    from packaging.requirements import Requirement
+
+    found: dict[str, str] = {}
+    done: set[tuple[str, frozenset[str]]] = set()
+    todo: list[tuple[str, frozenset[str]]] = [("jjcad", frozenset(extras))]
+    while todo:
+        name, wanted = todo.pop()
+        if (norm(name), wanted) in done:
+            continue
+        done.add((norm(name), wanted))
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue  # a requirement for another platform, not installed here
+        found[norm(dist.metadata["Name"])] = dist.version
+        for text in dist.requires or []:
+            req = Requirement(text)
+            if req.marker is None or any(req.marker.evaluate({"extra": extra}) for extra in ("", *sorted(wanted))):
+                todo.append((req.name, frozenset(req.extras)))
+    found.pop("jjcad", None)
+    return found
+
+
+def installed_judged() -> dict[str, str]:
+    """What the pinned-or-listed test reads as installed, name and version: on a hosted runner JJ CAD's own
+    requirements followed through (``own_requirements``: the runner's image holds its own tools beside pip, runs 1365
+    and 1367); on the PC every distribution in the environment, the ``.venv`` being JJ CAD's alone."""
+    if on_ci():
+        return own_requirements()
+    installed = {norm(d.metadata["Name"]): d.version for d in metadata.distributions()}
+    installed.pop("jjcad", None)
+    return installed
+
+
 def test_every_installed_distribution_is_pinned_exactly_or_listed_and_every_pin_is_listed_with_its_licence():
     """Every distribution installed beside JJ CAD is pinned exactly or listed with its licence in
     ``docs/kb/licences.md`` (those no pin requires are listed, not pinned: a pin would add them to every install), every
-    pin has its row there, and a pinned distribution's version installed is its pin's and its row's. A distribution only
-    listed is no part of JJ CAD's install, so its version is whichever its environment holds (run 1367: the hosted
-    runner's pipx brings platformdirs 4.14.9 where the local venv's row reads 4.14.0); its row's is the local one's."""
-    installed = {norm(d.metadata["Name"]): d.version for d in metadata.distributions()}
-    installed.pop("jjcad", None)
-    for tool in RUNNER_TOOLS:
-        installed.pop(tool, None)
+    pin has its row there, and a pinned distribution's version installed is its pin's and its row's. A row only listed
+    records the PC's version and is checked on the PC alone: a hosted runner's own copy may differ (run 1367: its pipx
+    brings platformdirs 4.14.9 where the venv's row reads 4.14.0), and a hosted run reads only JJ CAD's own
+    requirements (``installed_judged``, item E16b)."""
+    installed = installed_judged()
     pinned, listed = pins(), rows()
     assert sorted(set(installed) - set(pinned) - set(listed)) == [], "installed, neither pinned nor listed"
     assert sorted(set(pinned) - set(listed)) == [], "pinned, with no row in docs/kb/licences.md"
@@ -279,7 +325,29 @@ def test_every_installed_distribution_is_pinned_exactly_or_listed_and_every_pin_
         for name, version in sorted(installed.items())
         if name in pinned and (pinned[name] != version or listed.get(name, version) != version)
     ]
+    if not on_ci():  # a row only listed is the PC's version (E16b)
+        moved += [f"{name}: installed {version}, listed {listed[name]}" for name, version in sorted(installed.items()) if name not in pinned and listed.get(name, version) != version]
     assert moved == [], "an installed version is not its pin's and its row's"
+
+
+def test_a_distribution_no_jjcad_requirement_brings_is_read_on_the_pc_and_not_on_a_hosted_runner(tmp_path, monkeypatch):
+    """Item E16b (decision 629; Mr. Hamilton's P2, P3, N1 and N3 on E16's pass): runs 1365 and 1367 went red on what
+    the hosted runner's image holds beside pip. A stand-in distribution on the path that no requirement of jjcad brings
+    is named as neither pinned nor listed with ``GITHUB_ACTIONS`` and ``CI`` unset, and not with ``GITHUB_ACTIONS``
+    set, where what is read is jjcad's own requirements with its extras, followed through."""
+    info = tmp_path / "runnertool-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.4\nName: runnertool\nVersion: 1.0\nLicense-Expression: MIT\n", encoding="utf-8")
+    (info / "RECORD").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    pinned, listed = pins(), rows()
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    assert "runnertool" in set(installed_judged()) - set(pinned) - set(listed), "the stand-in was not read on the PC"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    read = installed_judged()
+    assert "runnertool" not in read, "a distribution no jjcad requirement brings was read on a hosted runner"
+    assert {"pyside6", "cadquery-ocp", "pytest", "mcp"} <= set(read), "the requirements were not followed with the extras"
 
 
 def test_jjcad_imports_no_pyautogui_nor_its_gpl_helpers():
