@@ -2412,3 +2412,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-15 07:17 gate full: passed, 5711 passed in 1681.59 s, 28.4 min (run 20261215-071748755143-28404)
 - 2026-12-15 07:18 pass E16: b100759, bdd81d1, 279eec5; full 5711 passed in 1681.59 s at bdd81d1; reviewer: item-check wf_718f5e59-5dd: the reviewer FAIL, 1 blocker (the check's own test never seen failing: seen failing on its AGPL arm and its LGPL guard in 279eec5) and 3 majors (imports inside functions unseen; PySide6 allowed whole; the check passing what it cannot read), each fixed in 279eec5; Mr. Hamilton FAIL row 1 (imports inside functions) fixed in 279eec5 (resolved), his FLAGs fixed in 279eec5 or put to the planner chat (S348 (4): the list-not-pin call); the notes answered in S348 (4); run 1365's red (the runner's own tools) fixed in bdd81d1
 - 2026-12-15 07:18 usage E16: session PP73 (2026-12-15 10:24Z to 12:18Z, the last request read) 200 requests (79 the session's, 121 its subagents'), tokens in 64272462 (51436976 the session's, 12835486 its subagents'), cached re-reads 63746132, new input 526330, output 223796; weekly allowance start 89 percent all models, 82 Fable; pass 51 percent all models, 0 Fable (the weekly windows read anew during the item)
+- 2026-12-15 07:57 gate quick: passed, 1008 passed in 116.32 s, 2.5 min (run 20261215-075705911040-36468)
+- 2026-12-15 08:56 gate full: passed, 5711 passed in 1676.8 s, 28.3 min (run 20261215-085615927669-23932)
+- 2026-12-15 12:40 gate quick: passed, 13 passed in 14.81 s, 0.4 min (run 20261215-124042912663-29364)
+- 2026-12-15 12:43 gate quick: passed, 13 passed in 14.78 s, 0.4 min (run 20261215-124309067516-29164)
+- 2026-12-15 12:44 gate quick: passed, 13 passed in 14.92 s, 0.4 min (run 20261215-124446477223-37548)
+- 2026-12-15 12:45 start M-R35: started in session PP74

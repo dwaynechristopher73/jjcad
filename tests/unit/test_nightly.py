@@ -289,3 +289,11 @@ def test_a_night_waits_for_a_gate_runs_lock_and_records_its_steps_as_not_run(tmp
     (entry,) = [json.loads(x) for x in (tmp_path / items.NIGHTS).read_text(encoding="utf-8").splitlines()]
     assert entry["line"].count("not run: a gate run held .gate/run.lock") == 2 and entry["defects"] == []
     assert not (tmp_path / ".gate" / "nightly" / "tmp").exists()  # no pytest ran
+
+
+def test_the_deep_fuzz_step_reaches_every_readers_fuzz_test_the_design_and_step_readers_too():
+    """S340 (8), item M-R35: ``--only fuzz`` runs ``tests/**/test_*_fuzz.py`` on the deep profile; the design file's and
+    the STEP reader's fuzz tests sat in ``tests/unit/test_fuzzing.py``, which it never reached."""
+    found = nightly.fuzz_tests(ROOT)
+    for kind in ("dxf", "svg", "jjcad", "step"):
+        assert f"tests/unit/test_{kind}_fuzz.py" in found, found

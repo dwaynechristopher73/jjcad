@@ -131,6 +131,20 @@ def test_a_mutant_that_joins_a_statements_lines_is_made_and_shown(tmp_path):
     assert len(mutant.source.split("\n")) < 7 and mutant.after and mutant.after != mutant.before, (mutant.before, mutant.after, mutant.source)
 
 
+def test_a_mutant_that_does_not_compile_is_not_run_and_named_never_a_survivor(tmp_path, monkeypatch, capsys):
+    """S342, item M-R35: mutmut makes a dict's ``**a`` into ``*a``, text Python cannot compile; on a line the mapping gives
+    no test it was scored a survivor. It is scored not run, never run, and named in the output and the report."""
+    merged = BEFORE + "\n\ndef merged(a):\n    return {\n        'a': a,\n        **a,\n    }\n"  # line 8: **a,
+    base = repo_with_a_change(tmp_path, {MODULE: merged})
+    monkeypatch.setattr(nightly, "mutation_tests", lambda repo, files: [A_TEST])  # the fixture repo has no import map
+    assert mutate_lines.main(["--base", base, "--item", "X10", "--workers", "1"], repo=tmp_path) == 0
+    out = capsys.readouterr().out
+    report = (tmp_path / ".gate" / "review" / "X10-mutants.md").read_text(encoding="utf-8")
+    assert f"| not run | `{MODULE}:8` | `**a,` | `*a,` |" in report and f"`{MODULE}:8` | `**a,` | `*a,` | 0 |" in report, report
+    assert "not judged: the mutant does not compile" in report and f"survived | `{MODULE}:8`" not in report, report
+    assert f"  not run: {MODULE}:8: **a,  ->  *a, (not judged: the mutant does not compile" in out and "(1 that do not compile)" in out, out
+
+
 def test_an_item_that_changes_no_core_line_runs_nothing(tmp_path):
     base = repo_with_a_change(tmp_path, {"docs/notes.md": "a note\n", "jjcad/plugins/tool.py": "x = 1\n"})
     calls = []

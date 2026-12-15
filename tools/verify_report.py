@@ -632,12 +632,12 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
                 if not shard_jobs:
                     wrong.append("the run has no ui shards")
                 for n in sorted(set(shard_jobs) | set(named)):
-                    line = by_job.get(f"ui ({n})")
+                    shard_line = by_job.get(f"ui ({n})")  # never ``line``: the report's line, read again for the next run on it (item M-R35)
                     if n not in named:
                         wrong.append(f"shard {n} has no count in the report")
-                    elif line is None:
+                    elif shard_line is None:
                         wrong.append(f"shard {n} has no summary line in the run's log")
-                    elif (line.passed, line.seconds) != named[n]:
+                    elif (shard_line.passed, shard_line.seconds) != named[n]:
                         wrong.append(f"shard {n}'s count is not its log line's")
                     state = (shard_jobs.get(n) or {}).get("conclusion")
                     if n in shard_jobs and state != "success" and not called_red:

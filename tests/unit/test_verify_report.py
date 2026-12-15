@@ -446,6 +446,19 @@ def test_a_sharded_runs_count_fails_with_a_shard_missing_red_or_wrong(report, ru
     assert len(bad) == 1 and why in bad[0].detail, verify_report.table(rows)
 
 
+def test_a_report_line_holding_a_run_after_a_sharded_runs_counts_is_read_whole():
+    """PP69's report, item M-R35: the shard loop rebound the report's line to a log line, so a second run named on the
+    same line raised a TypeError; each run on the line is read, with its own counts."""
+    second = dict(RUN, number=364, databaseId=40862017566, displayTitle="P2.5: E15: a test")
+    runner = sharded()
+    runner.table.update({("gh", "run", "view", "40862017566", *RUN_KEY[4:]): json.dumps(second), ("gh", "run", "view", "40862017566", "--log"): LOG})
+    report = SHARD_REPORT.replace(" |\n", "; run 364 (40862017566), attempt 1, green, 1543 passed (headless 1142 in 131.25 s, ui 401 in 760.08 s) |\n")
+    rows = verify_report.verify(report, runner=runner)
+    assert not failed(rows), verify_report.table(rows)
+    claims = [r.claim for r in rows]
+    assert f"run 363: {SHARD_CLAIM}" in claims and "run 364: 1543 passed (headless 1142 in 131.25 s, ui 401 in 760.08 s)" in claims, claims
+
+
 def test_a_red_sharded_run_keeps_its_counts_in_the_report():
     """STATUS.md records a red run with its counts: a line that calls the run red may give the sharded count with a
     shard red, or the jobs' lines one by one when a shard was cut off before its summary."""

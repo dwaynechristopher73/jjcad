@@ -35,6 +35,8 @@ tracked and untracked file git does not ignore, written as a tree through an ind
 level whose tree changed while it ran (no edits during a local run, KB B25). Any failure, error or skip fails a
 level, save a golden test skipped as NEW-VIEW (no approved golden yet, ``tests/ui/golden.py``), which the level lists
 by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
+Every level runs check S1 (no fail-first stub's marker left under jjcad, tools or tests, item M-R34): full, screen and a
+docs-only quick before their tests (decision 612 (a), item M-R35), a code change's quick in its static checks.
 
 Full and a code change's quick run their tests in two pytest runs (item M-R25, decision 549 (b)): the headless tests that
 judge no time across pytest-xdist's workers (``workers``: eight on this PC), then, one at a time with no worker left, the
@@ -936,6 +938,32 @@ def count_check(repo: Path, base: str) -> tuple[bool, list[str], dict | None]:
     return ok, lines, measured
 
 
+def stub_check(repo: Path, level: str) -> list[str]:
+    """Check S1 (item M-R34) at every level (decision 612 (a), item M-R35): the lines that fail the level, one for each
+    place under jjcad, tools or tests that holds the fail-first stub's marker, or none; so a pass or hand-off commit's
+    gate, which runs no static checks, no longer reaches origin with a stub left in. The search is
+    ``tools/static_checks.py``'s (``stubs_left``: git's own view, tracked files and those it does not ignore), made here
+    by the gate itself, since a gate run from a base copy loads that judged module only in the processes it starts
+    (item M-R20). A search that cannot run fails the level too."""
+    proc = subprocess.run(["git", "grep", "-n", "-I", "--untracked", "-e", S1_MARKER, "--", *S1_PATHS], cwd=repo, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    if proc.returncode == 1:  # git grep: nothing found
+        return []
+    if proc.returncode != 0:
+        return [f"{level}: check S1 could not run: git grep: {proc.stderr.strip() or proc.stdout.strip()}"]
+    places = [":".join(line.split(":", 2)[:2]) for line in proc.stdout.splitlines() if line.strip()]
+    return [f"{S1_MARKER} left in `{place}`: restore the file from the copy kept before the stub (git cannot restore an untracked one), then gate again." for place in places]
+
+
+def stubs_failed(repo: Path, level: str, lines: list[str]) -> int:
+    """A level stopped by check S1, before its tests ran: no record, the run logged."""
+    for line in lines:
+        print(line)
+    print(f"{level}: FAILED (check S1: a fail-first stub's marker left under jjcad, tools or tests): the tests were not run; no record written.")
+    log_run(repo, level, False, 0, 0.0, "check S1: a stub's marker left")
+    return 1
+
+
 def counts_failed(repo: Path, level: str, notes: list[str], waited: float = 0.0) -> int:
     """A level stopped by its count check, before its tests ran: no record, the run logged."""
     for note in notes:
@@ -1034,6 +1062,10 @@ def tier_errors():
 # Item M-R21 (a), S266 (9): the checks only quick runs, which a full level run in quick's place runs after it, each named
 # in the full record's ``stands_for_quick`` (``tools/base_judge.py``'s ``QUICK_CHECKS`` reads the same names).
 QUICK_CHECKS = ("static checks", "kb_gen --check", "kb_gen --refs", "1024x728 rerun")
+# Check S1 at every level (item M-R35): the fail-first stub's marker, in two parts so the rules' own git grep finds none in
+# this file, and the folders it is looked for in, as tools/static_checks.py's MARKER and LINT_PATHS (a test holds them equal).
+S1_MARKER = "ST" + "UB"
+S1_PATHS = ("jjcad", "tools", "tests")
 
 
 def stand_for_quick(repo: Path, base: str, changed: list[str], runner: Runner, wait: Callable, desktop: Callable) -> int:
@@ -1089,6 +1121,9 @@ def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner, reader
     """A docs-only change: the KB's checks and its test; and where it changes a table the tests that read the test tree
     read, or a Markdown file under ``tests/``, those tests (``readers``, item M-R24)."""
     tree = tree_id(repo)
+    stubs = stub_check(repo, "quick")  # a pass commit's gate (item M-R35)
+    if stubs:
+        return stubs_failed(repo, "quick", stubs)
     notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}, docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py"]
     targets = ["tests/unit/test_kb_gen.py", *(r for r in readers or [] if r != "tests/unit/test_kb_gen.py")]
     if readers:
@@ -1255,6 +1290,9 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
     base = base_of(repo)
     tree = tree_id(repo)
     with desktop(f"gate.py {level}"), run_lock(repo, level):
+        stubs = stub_check(repo, level)  # check S1 at full and screen too (decision 612 (a), item M-R35)
+        if stubs:
+            return stubs_failed(repo, level, stubs)
         counts_ok, count_lines, measured = count_check(repo, base)
         if not counts_ok:
             return counts_failed(repo, level, count_lines)

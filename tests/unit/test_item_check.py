@@ -471,3 +471,29 @@ def test_a_figure_that_cannot_be_read_never_stops_the_record(tmp_path, capsys):
     assert _record(repo, tmp_path / "r2", "wf_2") == 0
     assert item_check.main(["show", "T1"], repo=repo) == 0
     assert "- round 1 (run wf_1): 2 agents, tokens not recorded" in capsys.readouterr().out
+
+
+BLOCKER = {"severity": "blocker", "finding": "the check's own test was never seen failing", "evidence": "test_licensing.py:40", "fix": "stub the check"}
+
+
+def test_a_pass_is_refused_while_the_newest_round_holds_a_reviewer_blocker(tmp_path):
+    """Decision 629 (a), item M-R35 (E16 passed with its blocker's fix never reviewed): the newest round's reviewer blocker
+    refuses the pass, on the sequential path too; a fix commit alone does not end it; a further round on the fix replaces
+    the round's rows, and the planner chat's numbered decision is the only other way past."""
+    repo = a_repo_with_t1_in_progress(tmp_path)
+    first = item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r1", [("reviewer", "reviewer T1", lens("FAIL", BLOCKER)), LENSES_PASS[1]], run_id="wf_1")), "wf_1", "xhigh")
+    kept = item_check.record_run(repo, first)
+    (row,) = [r for r in kept["rows"] if r["severity"] == "blocker"]
+    assert "the reviewer's blocker" in (item_check.check(repo, "T1") or ""), "a pass went through on a round that holds a reviewer blocker"
+    with pytest.raises(items.ItemsError, match="the reviewer's blocker"):
+        items.cmd_pass(repo, "T1", ["1111111"], "PASS", None)
+    with pytest.raises(items.ItemsError, match="the reviewer's blocker"):
+        items.checked(repo, "T1", ("PASS", "PASS"))  # a later sequential trial never passes it either
+    with pytest.raises(item_check.CheckError, match="a fix commit alone does not end it"):
+        item_check.resolve(repo, "T1", row["row"], fixed="2222222")
+    second = item_check.record_run(repo, item_check.merge("T1", item_check.read_run(a_run(tmp_path / "r2", LENSES_PASS, run_id="wf_2")), "wf_2", "xhigh"))
+    assert not [r for r in second["rows"] if r["severity"] == "blocker"] and item_check.check(repo, "T1") is None, "the further round did not replace the blocker"
+    decided = a_repo_with_t1_in_progress(tmp_path / "b")
+    item_check.record_run(decided, item_check.merge("T1", item_check.read_run(a_run(tmp_path / "b" / "r1", [("reviewer", "reviewer T1", lens("FAIL", BLOCKER)), LENSES_PASS[1]], run_id="wf_1")), "wf_1", "xhigh"))
+    item_check.resolve(decided, "T1", 1, decided="decision 999")
+    assert item_check.check(decided, "T1") is None

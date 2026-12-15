@@ -141,6 +141,43 @@ def test_quick_fails_when_the_static_checks_fail_on_either_path(repo):
     assert gate.read_record(repo, tree) == {}, "a level whose static checks failed wrote a record"
 
 
+MARKER = "ST" + "UB"  # the fail-first stub's marker, in two parts so the rules' own git grep finds none in this file
+
+
+@pytest.mark.parametrize("level", ["full", "screen", "docs quick"])
+def test_every_level_fails_check_s1_on_a_stub_left_before_its_tests_run(repo, capsys, level):
+    """Decision 612 (a), item M-R35: check S1 ran only in a code change's quick gate (its static checks), so a pass or
+    hand-off commit's gate, a docs-only quick or the full level, let a stub's marker reach origin. Every level fails on
+    one before its tests run: no record written, the run logged."""
+    edit(repo, "tests/unit/test_shapes.py", FILES["tests/unit/test_shapes.py"] + f"# {MARKER}: area() made 0 for a fail-first run\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a commit that kept the stub")
+    edit(repo, "docs/notes.md", "# Notes, as a pass commit's progress files\n")
+    tree = gate.tree_id(repo)
+    runner = FakeRunner()
+    if level == "docs quick":
+        code = gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner, desktop=NO_DESKTOP)
+    else:
+        code = getattr(gate, level)(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP)
+    out = capsys.readouterr().out
+    assert code == 1 and runner.calls == [], f"the level passed or ran its tests with a stub left: {out}"
+    assert f"{MARKER} left in `tests/unit/test_shapes.py:6`" in out and "FAILED (check S1" in out, out
+    assert gate.read_record(repo, tree) == {}, "a level stopped by check S1 wrote a record"
+    last = json.loads((repo / gate.RUNS_LOG).read_text(encoding="utf-8").splitlines()[-1])
+    assert (last["ok"], last["note"]) == (False, "check S1: a stub's marker left"), last
+
+
+def test_the_gates_check_s1_looks_for_the_static_checks_marker_in_their_folders():
+    """Item M-R35: the gate makes check S1's search itself (a gate run from a base copy loads the judged static checks
+    only in the processes it starts), so its marker and folders are held to ``tools/static_checks.py``'s."""
+    spec = importlib.util.spec_from_file_location("static_checks_for_gate_s1", REPO / "tools" / "static_checks.py")
+    checks = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = checks  # KB B14: a name of its own
+    assert spec.loader is not None
+    spec.loader.exec_module(checks)
+    assert (gate.S1_MARKER, list(gate.S1_PATHS)) == (checks.MARKER, list(checks.LINT_PATHS))
+
+
 def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # passes\n")
     tree = gate.tree_id(repo)

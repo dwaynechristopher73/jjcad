@@ -13,7 +13,8 @@ it (``tools/line_hits.py``, Python 3.12's ``sys.monitoring``), then each mutant 
 tests that reach its line run, stopping at the first failure. A mutant no test reaches survives without a run,
 unless ``--unreached-tests`` names test files for it: the mapping follows the test process alone, so a line that runs
 only in a worker process the tests start (``python -m jjcad --job ...``, item E11) is reached by no test it can see,
-and the named files, the tests that start that worker, judge its mutant instead (method change M24).
+and the named files, the tests that start that worker, judge its mutant instead (method change M24). A mutant whose
+text does not compile is not run, never a survivor, and named in the output and the report (item M-R35, S342).
 
 Several workers run the mutants at once (item M-R12, decision 371; ``--workers``, 1 for one at a time), and a kill, a
 timed-out mutant and an error are what they are one at a time:
@@ -72,6 +73,7 @@ REVIEW = Path(".gate") / "review"
 DEFAULT_BUDGET_S = 1200.0  # item M-R9's budget: over about 5 minutes an item is reported to the planner chat
 MAP_TIMEOUT_S = 1800.0  # the mapping pass runs every reaching headless test once, under sys.monitoring
 MUTANT_TIMEOUT_S = 600.0  # a mutant that loops forever is a timed-out mutant, not a hung step (decision 385: the honest runs reached 297 s)
+UNBUILT = "not judged: the mutant does not compile"  # a "not run" mutant's why, never a survivor's (item M-R35, S342)
 OUTPUT = ".pytest_output.txt"  # the last pytest run's output, in the copy
 HITS = ".line_hits.json"  # the mapping run's result, in the copy
 LISTING = ".mutant_tests.txt"  # the tests of the mutant being run, in the copy
@@ -177,6 +179,18 @@ def one_mutant_a_line(path: Path, rel: str, lines: list[int]) -> list[Mutant]:
         mutated, _count = mutate(Context(source=source, filename=str(path), mutation_id=mid))
         mutants.append(Mutant(rel, number, original[number - 1].strip(), mutated_text(original, mutated.split("\n"), number), mutated))
     return mutants
+
+
+def does_not_compile(mutant: Mutant) -> str:
+    """Why the mutant is not one to judge, or "" when it compiles: mutmut can write text Python cannot compile (a dict's
+    ``**a`` made ``*a``), which every test importing the module fails on, and which the mapping gives no test where the
+    line has no bytecode (a statement's closing line), so it was scored a survivor (S342). It is scored not run."""
+    try:
+        compile(mutant.source, mutant.file, "exec", dont_inherit=True)
+    except (SyntaxError, ValueError) as exc:  # ValueError: a null byte in the text
+        where = f", line {exc.lineno}" if isinstance(exc, SyntaxError) and exc.lineno else ""
+        return f"{UNBUILT} ({getattr(exc, 'msg', None) or exc}{where})"
+    return ""
 
 
 def mutated_text(original: list[str], mutated: list[str], number: int) -> str:
@@ -449,6 +463,10 @@ def run(
     put_back(copy, copied)
     tasks: list[Task] = []
     for mutant in mutants:
+        unbuilt = does_not_compile(mutant)
+        if unbuilt:  # never a survivor, never a kill: not run, and named (item M-R35, S342)
+            mutant.outcome, mutant.why = "not run", unbuilt
+            continue
         hitting = reach.get((mutant.file, mutant.line), [])
         named = not hitting and bool(unreached_tests)  # a line the mapping saw no test run: the files named for such lines
         if named:
@@ -465,11 +483,12 @@ def run(
             shutil.rmtree(other, ignore_errors=True)
     seconds = round(time.perf_counter() - start, 1)
     tally = {k: sum(1 for m in mutants if m.outcome == k) for k in ("killed", "survived", "timed out", "error", "not run")}
+    unbuilt = sum(1 for m in mutants if m.why.startswith(UNBUILT))
     report = repo / REVIEW / f"{item}-mutants.md"
     summary = (
         f"mutation on {counted} changed line(s) of {len(files)} file(s) under {under} since {base}: {len(mutants)} mutant(s), one a line "
         f"({counted - len(mutants)} line(s) give none): {tally['killed']} killed, {tally['survived']} survived, {tally['timed out']} timed out, "
-        f"{tally['error']} error(s), {tally['not run']} not run; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
+        f"{tally['error']} error(s), {tally['not run']} not run{f' ({unbuilt} that do not compile)' if unbuilt else ''}; {len(tests)} headless test file(s), {len(broken)} test(s) left out as failing "
         f"in the copy with no mutant; {len(copies)} worker(s), {sum(1 for m in mutants if m.loaded)} verdict(s) changed when judged again alone; {spent(mutants)}{longest_alone(mutants)}"
         f"{seconds} s ({seconds / 60:.1f} min); survivors: {(REVIEW / report.name).as_posix()}"
     )
@@ -538,6 +557,8 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     for m in result.mutants:
         if m.outcome == "survived":
             print(f"  survived: {m.file}:{m.line}: {m.before}  ->  {m.after} ({m.why})")
+        elif m.why.startswith(UNBUILT):
+            print(f"  not run: {m.file}:{m.line}: {m.before}  ->  {m.after} ({m.why})")
     return 0
 
 

@@ -30,8 +30,10 @@ whether that verdict dropped it, and writes it with each lens's state (returned,
 - an item's earlier rounds stay in its record (``rounds``), each with its run, its tokens and its rows as they stood, so
   a later round never replaces an earlier one's figure (item M-R27 (e)).
 
-``tools/items.py pass`` calls ``check``: it refuses an item whose file is missing, names a lens not checked, or holds a
-``hamilton`` FAIL neither fixed nor decided; ``--sequential`` names the sequential trial's two verdicts instead.
+``tools/items.py pass`` calls ``check``: it refuses an item whose file is missing, names a lens not checked, holds a
+``hamilton`` FAIL neither fixed nor decided, or whose newest round holds a reviewer blocker (decision 629 (a)), which a
+further round on the fix replaces or the planner chat decides; ``--sequential`` names the sequential trial's two
+verdicts instead.
 """
 
 from __future__ import annotations
@@ -312,6 +314,18 @@ def open_holds(record: dict | None) -> list[dict]:
     return [r for r in (record or {}).get("rows", []) if r.get("lens") == "hamilton" and r.get("severity") in HAMILTON_HOLDS and not r.get("resolution")]
 
 
+def open_blockers(record: dict | None) -> list[dict]:
+    """Decision 629 (a): the newest round's reviewer blockers a pass cannot go past. A further round on the fix replaces
+    the record's rows (decision 323; a reviewer's row is never carried forward), so a blocker its round raised stands
+    until a round finds none, or until the planner chat's numbered decision (``resolve --decided``); a fix commit alone
+    (``--fixed``) does not end it. A blocker a verifier dropped is decision 535's, listed for the session to answer."""
+    return [
+        r
+        for r in (record or {}).get("rows", [])
+        if r.get("lens") == "reviewer" and r.get("severity") == "blocker" and not r.get("dropped") and not (r.get("resolution") or {}).get("decided")
+    ]
+
+
 ROUND_KEYS = ("run", "head", "recorded", "agents", "tokens", "counted", "rows")  # what a record keeps of an earlier round
 
 
@@ -377,6 +391,11 @@ def resolve(repo: Path, item_id: str, row: int, fixed: str | None = None, decide
     match = [r for r in check["rows"] if r["row"] == row]
     if not match:
         raise CheckError(f"{item_id}'s item-check record has no row {row}")
+    if fixed and match[0] in open_blockers(check):
+        raise CheckError(
+            f"row {row} is the reviewer's blocker: its fix is reviewed by a further item-check round, whose record replaces the "
+            "row (decision 323), or the planner chat decides it (--decided); a fix commit alone does not end it (decision 629 (a))"
+        )
     match[0]["resolution"] = {"fixed": fixed} if fixed else {"decided": decided}
     write(repo, check)
     return check
@@ -403,12 +422,20 @@ def check(repo: Path, item_id: str) -> str | None:
 
 
 def hold_sentence(item_id: str, record: dict | None) -> str | None:
-    """The refusal for a record's open Hamilton FAIL, or None; read by the sequential trial too (decision 535)."""
+    """The refusal for a record's open Hamilton FAIL, or for its newest round's reviewer blocker (decision 629 (a)), or
+    None; read by the sequential trial too (decision 535), so a later sequential trial never passes either."""
     for row in open_holds(record):
         return (
             f"{item_id} holds Mr. Hamilton's FAIL (row {row.get('row')}: {' '.join(str(row.get('finding', '')).split())[:120]}) neither fixed "
             "nor decided: fix it root cause first and test first, then item_check.py resolve --fixed, or stop the item for the planner "
             "chat's decision (invariant 11)"
+        )
+    for row in open_blockers(record):
+        return (
+            f"{item_id}'s newest item-check round (run {(record or {}).get('run')}) holds the reviewer's blocker (row {row.get('row')}: "
+            f"{' '.join(str(row.get('finding', '')).split())[:120]}): fix it test first, then run a further round on the fix, whose "
+            "record replaces the round's rows (decision 323), or stop the item for the planner chat's decision, item_check.py resolve "
+            "--decided (decision 629 (a))"
         )
     return None
 

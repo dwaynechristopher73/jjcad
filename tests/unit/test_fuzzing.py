@@ -5,7 +5,6 @@ showed a fault is kept once under a name made from its bytes."""
 from __future__ import annotations
 
 import hashlib
-import sys
 import time
 
 import pytest
@@ -187,79 +186,3 @@ def test_the_two_new_readers_have_their_samples_their_counts_and_their_kept_file
     assert len(fuzzing.kept("jjcad")) >= 7, "the files the design reader's first fuzz kept"
     changed = [p.name for p in files if hashlib.sha256(p.read_bytes()).hexdigest()[:16] != p.stem]
     assert not changed, f"these kept files are not the bytes they were kept as: {changed}"
-
-
-# The two readers' own fuzz, as ``test_dxf_fuzz.py`` and ``test_svg_fuzz.py`` are the importers': every file that
-# ever showed a fault read again, then the suite's short profile. They are here, and not in a file each, until the
-# route B item that names two more files on ``tools/gate_tree_readers.txt`` (a checker's file: decision 613 (e)); the
-# deep profile (``tools/nightly.py --only fuzz`` reads ``test_*_fuzz.py``) reaches them with that item.
-NEW_READERS = ("jjcad", "step")
-
-
-@pytest.fixture(scope="module")
-def real_reader():
-    reader = fuzzing.Reader()
-    yield reader
-    reader.close()
-
-
-@pytest.mark.parametrize(
-    ("kind", "path"), [(kind, path) for kind in NEW_READERS for path in fuzzing.kept(kind)], ids=lambda value: getattr(value, "name", value)
-)
-def test_a_file_that_once_broke_the_design_or_the_step_reader_is_read_or_refused(real_reader, kind, path):
-    answer = real_reader.read(kind, path)
-    assert not fuzzing.a_fault(answer), (
-        f"{path.name} was neither read nor refused in the reader's own words: {answer['verdict']}: {answer.get('words')} ({answer.get('where') or 'the file read'})"
-    )
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows Error Reporting is a Windows service")
-def test_the_kept_step_files_that_crash_occt_leave_no_crash_dump():
-    """Decision 614 (b): the import's worker dying in OCCT on a damaged file is the import's refusal in words
-    (architecture rule 10), so it leaves no dump in the crash-dump folder, where a dump then means a crash nobody
-    expected. Each kept STEP file is read through the import's worker under the error mode the hosted run gives its
-    tests (Windows Error Reporting on): those that crash OCCT are refused as a crash, and no worker of theirs leaves a
-    dump."""
-    import ctypes
-
-    from jjcad.core.importers import StepImport, StepImportError
-
-    kernel32 = ctypes.windll.kernel32
-    before = kernel32.GetErrorMode()
-    files = fuzzing.kept("step")
-    crashed: dict[str, int] = {}
-    statuses: list[str] = []
-    try:
-        kernel32.SetErrorMode(before & ~0x0002)  # as the hosted run's pytest step: a crash is reported (chunk 5 decision 34)
-        for path in files:
-            read = StepImport(path, timeout=fuzzing.STEP_TIMEOUT).start()
-            assert read.wait(60) and read.job is not None, f"{path.name}: the read did not end"
-            try:
-                read.finish()
-            except StepImportError as exc:
-                if getattr(exc, "code", "") == "job.worker_crashed" and read.job.process is not None:
-                    crashed[path.name] = read.job.process.pid
-                    statuses.append(f"0x{read.job.exit_code or 0:08X}")
-    finally:
-        kernel32.SetErrorMode(before)
-    folder = fuzzing.crash_dump_folder()
-    print(f"\n{len(crashed)} of {len(files)} kept STEP files crash OCCT in the import's worker ({', '.join(statuses)}); dumps looked for in {folder}")
-    assert crashed, "no kept STEP file crashes OCCT any more, so this test shows nothing: keep one that does"
-    if folder is None:  # Mr. Hamilton's FLAG (session PP70): with nowhere dumps are kept, there is nothing to look in
-        pytest.skip("this PC keeps no crash dumps (no Windows Error Reporting LocalDumps setting), so none can be left")
-    left: list[str] = []
-    for _look in range(10):  # a dump is written before its process ends; a second's grace all the same
-        left = [f"{name} (python.exe.{pid}.dmp)" for name, pid in crashed.items() if (folder / f"python.exe.{pid}.dmp").exists()]
-        if left:
-            break
-        time.sleep(0.1)
-    assert not left, f"the import's worker left a crash dump in {folder} for: {', '.join(left)}"
-
-
-@pytest.mark.parametrize("kind", NEW_READERS)
-def test_changed_design_and_step_files_are_each_read_or_refused(real_reader, tmp_path, kind):
-    """``fileformat.load`` gives a design or refuses in words (``FileFormatError``, a feature's ``RegenError``);
-    ``importers.read_step_validated`` gives bodies or ``StepImportError``, which a crash of OCCT's reader in its
-    worker is told as. Neither raises anything else, hangs, or answers past its time budget."""
-    faults = fuzzing.fuzz(kind, tmp_path, reader=real_reader)
-    assert not faults, fuzzing.told(kind, faults)
