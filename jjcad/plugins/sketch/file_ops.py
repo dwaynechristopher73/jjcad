@@ -33,7 +33,8 @@ from jjcad.core.errors import plain_words
 from jjcad.core.sketch.check import REACH, past_reach, refusal_code
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
-from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
+from jjcad.core.sketch.imported import UNIT_MM, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
+from jjcad.core.sketch.insert_job import MISSING_UNITS, summary  # noqa: F401 - MISSING_UNITS kept importable here
 from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch, SketchError
 from jjcad.core.sketch.profiles import plane_from_params
 from jjcad.core.sketch.svg import read_svg
@@ -44,7 +45,6 @@ from jjcad.plugins.sketch.create_ops import _working_copy_way_back
 from jjcad.plugins.sketch.feature import SketchFeature
 
 SINGLE, PER_LAYER = "single", "per_layer"
-MISSING_UNITS = "The selected DXF file does not contain units information. The design's units will be used."
 NO_SKETCH = "There is no sketch to export: draw or insert one first"
 
 
@@ -160,15 +160,6 @@ EXPORT_RESULT = _object(
 
 
 # -- what the dialogs and the operations share -------------------------------------------------------------------------
-def summary(drawing: ImportedDrawing, count: int, read_in: str | None = None, units_note: bool = True) -> str:
-    """The words after an insert: the count, then what was skipped and what was changed to read it. A DXF with no
-    unit gets Fusion's sentence when it was read in the design's unit, else the unit the user chose (``read_in``); an SVG (``units_note`` false) has no such sentence."""
-    parts = [f"Inserted {count} {'entity' if count == 1 else 'entities'} from {drawing.name}.", drawing.skipped_message(), *drawing.notes]
-    if drawing.unit is None and units_note:
-        parts.append(MISSING_UNITS if read_in is None else f"{drawing.name} names no units; it was read in {UNIT_NAMES.get(read_in, read_in)}.")
-    return " ".join(p for p in parts if p)
-
-
 def unique_name(name: str, taken: set[str]) -> str:
     """``name``, or ``name (2)``, ``name (3)``... when a feature already has it."""
     if name not in taken:
@@ -299,10 +290,32 @@ def checked_layers(drawing: ImportedDrawing, asked: list | None) -> list[str]:
     return layers
 
 
+def _prepared(session: Any, command: str, params: dict[str, Any]) -> Any:
+    """The run the window prepared in a worker for these very params (item E28, ``insert_worker``): its new sketches,
+    each holding its build, which the command adds as its one step; None when there is none, and the command does the
+    work itself."""
+    from jjcad.plugins.sketch import insert_worker
+
+    if params.get("plane") is None:
+        return None
+    prepared = insert_worker.take(session, command, params)
+    if prepared is not None:
+        _new_sketch_plane(session, str(params["plane"]))  # refused as the command refuses it: a sketch being edited, a face gone
+    return prepared
+
+
+def _done(prepared: Any) -> dict[str, Any]:
+    return {"sketches": [f.name for f in prepared.features], "entities": prepared.entities, "message": prepared.message}
+
+
 def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     """Insert DXF (X4): the ticked layers on a new sketch, a sketch per layer, or into the sketch being edited."""
     session, document = ctx.session, ctx.document
     _options_need_a_plane(params, "Insert DXF")
+    prepared = _prepared(session, "sketch.insert_dxf", params)
+    if prepared is not None:
+        session.push(AddFeatures(document, prepared.features, "Insert DXF"))
+        return _done(prepared)
     drawing = _read(read_dxf, str(params["file"]))
     unit = params.get("units") or drawing.unit or document.display_unit.value
     layers = checked_layers(drawing, params.get("layers"))
@@ -333,6 +346,10 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     """Insert SVG (X7): the geometry centred, flipped, scaled, turned and moved, on a new sketch or into the open one."""
     session, document = ctx.session, ctx.document
     _options_need_a_plane(params, "Insert SVG")
+    prepared = _prepared(session, "sketch.insert_svg", params)
+    if prepared is not None:
+        session.push(AddFeatures(document, prepared.features, "Insert SVG"))
+        return _done(prepared)
     drawing = _read(read_svg, str(params["file"]))
     box = drawing_box(drawing)
     if box is None:

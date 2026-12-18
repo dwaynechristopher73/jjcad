@@ -104,6 +104,10 @@ class NameMap:
         except KeyError:
             raise KeyError(f"No element named {element_id!r}") from None
 
+    def aliases(self) -> list[tuple[str, str]]:
+        """Each second ID (``alias``) with the first ID of the sub-shape it resolves to, in the order given."""
+        return [(element_id, self._ids[idx - 1]) for element_id, idx in self._by_id.items() if self._ids[idx - 1] != element_id]
+
     def __contains__(self, element_id: str) -> bool:
         return element_id in self._by_id
 

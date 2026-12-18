@@ -771,3 +771,35 @@ def test_worker_command_for_install_and_frozen_app(monkeypatch):
     assert jobs.worker_command("import.step") == [sys.executable, "-m", "jjcad", "--job", "import.step"]
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert jobs.worker_command("import.step") == [sys.executable, "--job", "import.step"]
+
+
+LOADS_A_LIBRARY = """
+import sys
+from jjcad.core import jobs
+
+
+def run(params, report):
+    import numpy  # a library's DLLs loaded while the worker waits for its cancel: the DXF reader's ezdxf loads numpy
+
+    return {"loaded": numpy.__name__}
+
+
+jobs.KINDS["stand.in.loads"] = "__main__:run"
+sys.exit(jobs.worker_main(["stand.in.loads"]))
+"""
+
+
+def test_a_worker_that_loads_a_library_while_it_waits_for_its_cancel_finishes(tmp_path):
+    """On Windows a read left pending on the worker's input held the pipe, and a library loading meanwhile (numpy,
+    under the DXF reader's ezdxf) asked Windows of the standard handles and waited behind it for ever: an Insert DXF in
+    a worker hung at its read (item E28, session PP76). The worker looks for its cancel without a read pending, so the
+    job ends done, its library loaded."""
+    script = tmp_path / "loads.py"
+    script.write_text(LOADS_A_LIBRARY, encoding="utf-8")
+    job = jobs.Job("job9", "stand.in.loads", {}, command=[sys.executable, str(script)]).start()
+    try:
+        assert job.wait(60), f"the worker hung: {job.snapshot()}"
+        assert job.state == jobs.DONE and job.result == {"loaded": "numpy"}, job.snapshot()
+    finally:
+        job.cancel()
+        job.wait(5)

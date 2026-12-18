@@ -33,6 +33,11 @@ from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.profiles import SketchResult, build_result, plane_from_params
 from jjcad.core.sketch.solve import GivenPieces, ProvenPieces, SolveReport, solve_sketch
 
+# Item E28: a regeneration that finds the sketch's params the very ones its last build was made from, on the same plane,
+# keeps that build and solves nothing. False solves and builds every sketch at every regeneration, the form this one is
+# proved equal to (tests/unit/sketch/test_insert_job.py).
+REUSE_BUILD = True
+
 
 def structure_key(params: dict[str, Any]) -> str:
     """What a value-only change leaves alone: the entities, the constraints
@@ -66,9 +71,21 @@ class SketchFeature(Feature):
         """A working copy of the stored sketch."""
         return Sketch.from_params(self.params)
 
+    def hand_over(self, result: SketchResult, plane: Any) -> None:
+        """A build of these very params made elsewhere (a worker's, item E28) taken as this feature's last: the next
+        regeneration keeps it while the params and the plane stand (``REUSE_BUILD``)."""
+        self._built, self._built_from = result, (self.params, plane)
+
     def execute(self, ctx: RegenContext) -> None:
+        plane = plane_from_params(dict(self.params.get("plane") or Sketch().plane), ctx.bodies, self.name)
+        made_from = self._built_from
+        if REUSE_BUILD and self.given is None and self._built is not None and made_from is not None and made_from[0] is self.params and made_from[1] == plane:
+            # nothing this build reads has changed since the last: the very params (a change makes new ones, a
+            # parameter's included) on the same plane. A large insert's design was solved and built again at every
+            # command: 8.9 s a regeneration at 279,649 curves (item E28, session PP76)
+            ctx.sketches[self.name] = self._built
+            return
         sketch = self.sketch()
-        plane = plane_from_params(sketch.plane, ctx.bodies, self.name)
         key = structure_key(self.params)
         previous = self._solve_cache[1] if self._solve_cache is not None and self._solve_cache[0] == key else None
         # the stored geometry is the last edit's solution; a parameter's change of a dimension's value since is solved

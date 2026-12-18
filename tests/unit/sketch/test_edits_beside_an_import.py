@@ -17,6 +17,7 @@ from jjcad.core.sketch import drag as drag_module
 from jjcad.core.sketch import profiles as profiles_module
 from jjcad.core.sketch import solve as solve_module
 from jjcad.core.sketch.passes import recording
+from jjcad.plugins.sketch import feature as feature_module
 from tests.unit.sketch.test_pieces import outline
 
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
@@ -177,7 +178,13 @@ def test_an_edit_beside_the_import_walks_the_touched_pieces_in_each_named_pass(n
     assert not over, f"{name}: passes past the touched pieces (members walked, against {held}): {over}"
 
 
-WHOLE_FORMS = ((state_module, "MEMBER_KEYS"), (drag_module, "DRAG_PIECE"), (profiles_module, "KEEP_BUILD"), (profiles_module, "KEEP_SPLIT"))
+WHOLE_FORMS = (
+    (state_module, "MEMBER_KEYS"),
+    (drag_module, "DRAG_PIECE"),
+    (profiles_module, "KEEP_BUILD"),
+    (profiles_module, "KEEP_SPLIT"),
+    (feature_module, "REUSE_BUILD"),  # item E28: a sketch whose params stand keeps its build at a regeneration
+)
 
 
 def built(session) -> tuple:

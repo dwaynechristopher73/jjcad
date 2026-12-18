@@ -94,6 +94,7 @@ KINDS: dict[str, str] = {
     "import.step": "jjcad.kernel.step_worker:run_job",
     "sketch.count": "jjcad.core.sketch.solve:count_job",  # a large sketch's freedoms counted on the person's ask (item E14)
     "sketch.judge": "jjcad.core.sketch.judgement:judge",  # a new constraint, dimension or Toggle Driving past the bound judged (decision 481)
+    "sketch.insert": "jjcad.core.sketch.insert_job:run",  # Insert SVG and Insert DXF of a large drawing, read, placed, solved and built (item E28)
 }
 
 Report = Callable[[float | None, str], None]
@@ -662,6 +663,38 @@ class Jobs:
 
 
 # -- the worker's side ----------------------------------------------------------------------------------------------
+INPUT_POLL_S = 0.05  # how often a worker looks for its cancel on Windows (``_input_waits``)
+
+
+def _input_waits(stream: IO[str]) -> bool:
+    """Wait until ``stream`` has a line to read, without a read left pending on it; False once it has closed (the
+    parent has gone). On Windows a read pending on a pipe holds the pipe's handle, and a library that loads while it
+    is pending asks Windows of the process's standard handles and waits behind it: numpy's, which the DXF reader's
+    library loads, never came back, so an Insert DXF in a worker hung at its read (item E28, session PP76). The pipe is
+    asked how much it holds instead (``PeekNamedPipe``), which never waits. Elsewhere, and for a stream that is not a
+    pipe, the read itself waits."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    try:
+        handle = msvcrt.get_osfhandle(stream.fileno())
+    except (OSError, ValueError):
+        return True
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.PeekNamedPipe.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.LPVOID, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+    kernel32.PeekNamedPipe.restype = wintypes.BOOL
+    available = wintypes.DWORD(0)
+    while True:
+        if not kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(available), None):
+            return ctypes.get_last_error() not in (109, 232)  # ERROR_BROKEN_PIPE, ERROR_NO_DATA: the parent has gone; not a pipe: read
+        if available.value:
+            return True
+        time.sleep(INPUT_POLL_S)
+
+
 def _runner(kind: str) -> Callable[[dict[str, Any], Report], dict[str, Any]]:
     module, _, name = KINDS[kind].partition(":")
     return getattr(importlib.import_module(module), name)
@@ -695,7 +728,10 @@ def worker_main(argv: list[str]) -> int:
             channel.flush()
 
     def watch() -> None:
-        for line in stdin:
+        while _input_waits(stdin):
+            line = stdin.readline()
+            if not line:
+                break
             message = _message(line)
             if message is not None and message["type"] == "cancel":
                 os._exit(CANCEL_EXIT)  # nothing is left to answer

@@ -12685,6 +12685,18 @@
    "meaning": "A job in a worker process was cancelled before it finished; nothing it was making was kept."
   },
   {
+   "code": "job.carry",
+   "meaning": "A job's work could not be carried between its worker and JJ CAD; a fault of JJ CAD's own, and nothing of it was kept."
+  },
+  {
+   "code": "job.carry.read",
+   "meaning": "A job's work written by its worker could not be read back by JJ CAD; nothing of it was kept."
+  },
+  {
+   "code": "job.carry.write",
+   "meaning": "A job's worker could not write its work for JJ CAD to read; nothing of it was kept."
+  },
+  {
    "code": "job.failed",
    "meaning": "A job in a worker process could not be started or did not finish; its sentence says why."
   },
