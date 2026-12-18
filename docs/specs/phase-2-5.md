@@ -1224,7 +1224,7 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** E15b.
 
-### E28. Insert at speed (route F)
+### E28. Insert at speed (route B)
 
 **ITEM E28:** Insert SVG and Insert DXF place a large drawing without freezing the window: the work runs in a worker with progress and Cancel, a 10,000-character text drawn glyph by glyph inserts whole, and then the readers' ceiling rises to decision 615 (e)'s rule.
 
@@ -1247,12 +1247,11 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **ITEM M-R36:** Each open point the decisions file leaves for the planner chat before the close-out is fixed test first or answered with its reason, so the close-out starts with none open.
 
-**Behaviour.** Decisions 613 (f), 614 (e), 615 (g), 617 (f), 629 (c) and 630. The rows, each read at its source first: S338's run id; S338 notes 14 and 15; S332 (5) and (12); S337 (3); S336 row 15; S333's item; S334 row 3; `StepImport` given a relative path (S339); the per-worker memory cap as a KB note (S342); the quick gate's tier for a change under `jjcad/kernel` reaches `test_errors`' count of raise sites (run 1354; S346 (9)); `bezier_spans` (Export SVG) asks the approximation with the reach floor (S346 (9)); the item routine's step 3 no longer says a reviewer blocker can be answered in writing (M61; S349 to S351); `items.py pass`'s refusal for an unstamped record names `base_judge.py record-check`, the command that works; Recover Documents' two commands lose the window need their code does not have, so the MCP path offers them and the AI-parity list drops their rows (the charter's AI parity); the deep fuzz step's run time with the two readers added is measured and stated in `docs/testing/`; `make_prompt.py --no-merge` leaves the MERGE block out of a prompt that holds the last listed item while the planner chat still has items to place (decision 629 (g) asked for none and PP73's and PP74's prompts carried one). A row that is a code change is a test seen failing first; a row answered without a change is one line with its reason in the item's S-entry. A checker-file item: built at xhigh and passed by `item-check` held at its base (decision 601).
+**Behaviour.** Decisions 613 (f), 614 (e), 615 (g), 617 (f), 629 (c), 630 and 631 (d). The rows, each read at its source first: S338's run id; S338 notes 14 and 15; S332 (5) and (12); S337 (3); S336 row 15; S333's item; S334 row 3; `StepImport` given a relative path (S339); the per-worker memory cap as a KB note (S342); the quick gate's tier for a change under `jjcad/kernel` reaches `test_errors`' count of raise sites (run 1354; S346 (9)); `bezier_spans` (Export SVG) asks the approximation with the reach floor (S346 (9)); the item routine's step 3 no longer says a reviewer blocker can be answered in writing (M61; S349 to S351); `items.py pass`'s refusal for an unstamped record names `base_judge.py record-check`, the command that works; the deep fuzz step's run time with the two readers added is measured and stated in `docs/testing/`; `make_prompt.py --no-merge` leaves the MERGE block out of a prompt that holds the last listed item while the planner chat still has items to place (decision 629 (g) asked for none and PP73's and PP74's prompts carried one). A row that is a code change is a test seen failing first; a row answered without a change is one line with its reason in the item's S-entry. A checker-file item: built at xhigh and passed by `item-check` held at its base (decision 601).
 
 **Source.** The decisions and S-entries named; `docs/progress/reports/session-pp74-report.md`. Not a Fusion behaviour.
 
 **Tests.**
-- Recover Documents' two commands run through the MCP path and their result is read back; fails first today (not offered).
 - A change under `jjcad/kernel` brings `test_errors`' raise-site test into the quick gate's tier; fails first today.
 - `make_prompt.py --no-merge` on a list whose last open item is in the prompt writes no MERGE block; fails first today.
 - Each other code row's own test, named in the item's S-entry.

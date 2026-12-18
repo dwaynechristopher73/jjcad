@@ -2446,3 +2446,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-16 04:53 start E28: started in session PP75
 - 2026-12-16 05:37 gate quick: passed, 3449 passed in 340.99 s, 6.3 min (run 20261216-053729356091-12692)
 - 2026-12-18 03:27 nightly 2026-12-18 (night 20261218-024705): property, the deep profile: 6 passed in 203.76s (0:03:23) (passed, 206.5 s); random order, seeds 193613 to 193812: 6 passed in 348.67s (0:05:48) (passed, 350.0 s); mutation: no jjcad/core module changed in the 24 hours before the run (not run); importer fuzz, 5 test file(s): 3 failed, 198 passed in 1838.36s (0:30:38) (failed, 1839.2 s); 1 defect(s) (Q29 in the queue)
+- 2026-12-18 03:36 gate quick: passed, 1905 passed in 170.2 s, 3.5 min (run 20261218-033643534340-27640)
+- 2026-12-18 04:44 gate full: passed, 5785 passed in 1660.75 s, 28.2 min (run 20261218-044415948347-19476)
+- 2026-12-18 05:53 gate quick: passed, 13 passed in 14.85 s, 0.4 min (run 20261218-055308455937-2416)
+- 2026-12-18 05:54 answer Q29: decision 635 (a), answered 2026-12-18 05:43
