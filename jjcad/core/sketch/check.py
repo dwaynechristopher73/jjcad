@@ -121,13 +121,30 @@ def _numbers(value: Any):
             yield from _numbers(v)
 
 
+SHOWN_DIGITS = 40  # of a number quoted in a sentence: a damaged file's integer can run to any length
+
+
+def _unfit(number: Any) -> str:
+    """"" for a number a design can hold; else what it is, in words: a number that is not finite, or a whole number
+    past any a float holds (a damaged file's integer of hundreds of digits, on which ``math.isfinite`` raises: the
+    nightly fuzz of 2026-12-18, where it crashed the open's check)."""
+    try:
+        return "" if math.isfinite(number) else "a number that is not finite"
+    except OverflowError:
+        return "a whole number too large for any design"
+
+
 def not_finite(what: str, values: dict[str, Any]) -> list[str]:
-    """A sentence for each of ``values`` (by its key) that holds a number that is not finite."""
+    """A sentence for each of ``values`` (by its key) that holds a number no design can hold: one that is not finite,
+    or a whole number too large for a float. The number is quoted by its first ``SHOWN_DIGITS`` characters."""
     out = []
     for key, value in values.items():
-        bad = next((n for n in _numbers(value) if not math.isfinite(n)), None)
-        if bad is not None:
-            out.append(f"{what} holds a number that is not finite in its {key.replace('_', ' ')} ({bad!r}).")
+        bad, wrong = next(((n, wrong) for n in _numbers(value) if (wrong := _unfit(n))), (None, ""))
+        if wrong:
+            shown = repr(bad)
+            if len(shown) > SHOWN_DIGITS:
+                shown = f"{shown[:SHOWN_DIGITS]}..., {len(shown.lstrip('-'))} digits"
+            out.append(f"{what} holds {wrong} in its {key.replace('_', ' ')} ({shown}).")
     return out
 
 

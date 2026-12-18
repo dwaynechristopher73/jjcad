@@ -258,6 +258,19 @@ def test_a_number_that_is_not_finite_is_named_by_its_key_in_words():
     assert not_finite("T1", {"text_height": NAN, "size": 1.0}) == ["T1 holds a number that is not finite in its text height (nan)."]
 
 
+def test_a_whole_number_past_any_float_is_named_and_never_raised():
+    """The nightly fuzz of 2026-12-18 (the kept file cd8dae76126fb75a.jjcad): a damaged design whose Box height is an
+    integer of 400 digits. ``math.isfinite`` raises on such a number, which crashed the open's check where it is to
+    refuse the file; it is named in a sentence that quotes its first digits only."""
+    from jjcad.core.sketch.check import not_finite
+
+    assert not_finite("Box1", {"width": 20, "height": 10**400, "depth": [1, -(10**400)]}) == [
+        "Box1 holds a whole number too large for any design in its height (" + "1" + "0" * 39 + "..., 401 digits).",
+        "Box1 holds a whole number too large for any design in its depth (-1" + "0" * 38 + "..., 401 digits).",
+    ]
+    assert not_finite("Box1", {"height": 10**300, "count": 7}) == []  # large, and a number a float holds
+
+
 def test_a_sketch_point_far_out_is_named_by_its_place():
     sketch = base()
     sketch.add_point((0.0, 2e8))

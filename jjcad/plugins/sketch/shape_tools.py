@@ -617,6 +617,12 @@ class _PointsCircleTool(SketchTool):
         self.load_given_boxes(self.boxes)
         point, snap = places[-1]
         found = self.circle_for(point)
+        if found is not None and not all(math.isfinite(value) for value in (*found[0], found[1])):
+            # Places so far apart that no number holds the circle on them (a place 1e308 mm out: the nightly fuzz of
+            # 2026-12-18). Refused here, on purpose: the region split raised on such a circle until item E28, and the
+            # commit safety net refused the edit by that accident alone.
+            self.say(f"{self.label}: those places are too far apart for a circle a sketch can hold; give nearer places")
+            return False
         if found is None or found[1] <= 0 or self.too_small(found[0], (found[0][0] + found[1], found[0][1]), typed=self.typed_size("diameter")):
             self.say(self.IN_A_LINE if found is None else f"{self.label}: the circle is too small to make")
             return False

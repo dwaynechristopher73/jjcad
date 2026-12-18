@@ -240,7 +240,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:305`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle from the two ends of a diameter
-- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:651`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:657`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -250,7 +250,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:305`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
-- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:823`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:829`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Tangent Circle (§5.3); lines only, as Fusion's (decision 211; an arc or a circle refused, chunk 6b item N18)
 - Label: **FUSION-REFERENCE §5.3 (lines only: decision 211)**
@@ -260,7 +260,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:305`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Draw a circle through three points
-- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:686`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:692`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -270,7 +270,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:305`).
 - Reached from: Sketch > Create: the panel's drop-down, Circle submenu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
-- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:874`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:880`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Tangent Circle (§5.3); JJ CAD takes the circle nearest the picks (plan departure 14)
 - Label: **FUSION-REFERENCE §5.3**
@@ -745,7 +745,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:305`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
-- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:903`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:909`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Point (§5.10; Esc exits U16)
 - Label: **FUSION-REFERENCE §5.10**
 

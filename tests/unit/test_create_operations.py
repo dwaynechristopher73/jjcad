@@ -157,6 +157,24 @@ def test_two_point_and_three_point_circles(session):
     assert "in a line" in error.message
 
 
+def test_a_circle_through_places_no_number_holds_is_refused_in_its_own_words(session):
+    """The nightly fuzz of 2026-12-18 (the kept ask b848f1332c0c4fab): a place 1e308 mm out gives the circle through
+    three places a centre and a radius that are no numbers. Until commit 04a4742 the design was kept from it by an
+    accident: the region split's ``_prune`` raised on such a circle and the commit safety net refused the edit. The
+    split no longer raises (item E28), so the tool refuses the circle itself, before anything is added. Two places as
+    far apart as numbers go give the circle on them a radius past any number, refused the same way."""
+    for far in (1e308, -1e308):
+        for place in range(3):
+            for axis in range(2):
+                points = [[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]]
+                points[place][axis] = far
+                error = refused(session, "sketch.circle.3point", {"points": [{"at": p} for p in points]}, "command.params.invalid")
+                assert error.message == "3-Point Circle: those places are too far apart for a circle a sketch can hold; give nearer places", error.message
+    error = refused(session, "sketch.circle.2point", {"points": [at(1e308, 0), at(-1e308, 0)]}, "command.params.invalid")
+    assert error.message == "2-Point Circle: those places are too far apart for a circle a sketch can hold; give nearer places", error.message
+    assert not sketch_of(session).entities
+
+
 def test_tangent_circles_take_lines_only(session):
     (a,) = run(session, "sketch.line", {"points": [at(0, 0), at(50, 0)]})["added"]
     (b,) = run(session, "sketch.line", {"points": [{"joins": f"{a}.start"}, at(0, 50)]})["added"]
