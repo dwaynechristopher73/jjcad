@@ -54,7 +54,7 @@ from jjcad.core.naming import NameMap
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 from jjcad.core.sketch.passes import walked
-from jjcad.core.sketch.regions import Cycle, Region, SubEdge, assemble, cycles, cycles_keeping, profile_keys
+from jjcad.core.sketch.regions import Cycle, Region, SubEdge, assemble, cell, cycles, cycles_keeping, profile_keys
 from jjcad.core.sketch.solve import SolveReport
 
 log = logging.getLogger(__name__)
@@ -209,27 +209,31 @@ def make_edge(entity, plane: SketchPlane) -> TopoDS_Shape:
 
 def _node_groups(sketch: Sketch) -> dict[str, int]:
     """Point reference -> node of the profile graph: coincident constraints
-    first, then endpoints lying on top of each other."""
+    first, then endpoints lying on top of each other. The places read so far
+    stand in cells of ``JOIN_TOLERANCE``, so an end is compared with those
+    beside it and not with every end before it (item E28: 4,000 lines that
+    touch nothing took 1.3 s); of several, the earliest read is taken, as
+    before."""
     groups = dict(sketch.joined_points())
     next_group = max(groups.values(), default=-1) + 1
-    positions: list[tuple[int, tuple[float, float]]] = []
+    positions: dict[tuple[float, float], list[tuple[int, int, tuple[float, float]]]] = {}  # cell -> (when read, group, place)
+    read = 0
     for ref in sketch.point_refs():
         entity = sketch.entities[sketch.entity_of(ref)]
         spec = spec_of(entity)
         if not spec.is_curve or ref.partition(".")[2] not in spec.end_roles_of(entity):
             continue
         xy = sketch.point(ref)
-        if ref in groups:
-            positions.append((groups[ref], xy))
-            continue
-        for group, other in positions:
-            if math.dist(xy, other) <= JOIN_TOLERANCE:
-                groups[ref] = group
-                break
-        else:
+        cx, cy = cell(xy[0], JOIN_TOLERANCE), cell(xy[1], JOIN_TOLERANCE)
+        if ref not in groups:
+            near = [held for i in (-1, 0, 1) for j in (-1, 0, 1) for held in positions.get((cx + i, cy + j), ()) if math.dist(xy, held[2]) <= JOIN_TOLERANCE]
+            if near:
+                groups[ref] = min(near)[1]
+                continue
             groups[ref] = next_group
-            positions.append((next_group, xy))
             next_group += 1
+        positions.setdefault((cx, cy), []).append((read, groups[ref], xy))
+        read += 1
     return groups
 
 

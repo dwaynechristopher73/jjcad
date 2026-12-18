@@ -6174,10 +6174,16 @@
    "chunk": "phase-2-5",
    "title": "Insert at speed",
    "spec": "docs/specs/phase-2-5.md#e28",
-   "status": "todo",
+   "status": "in-progress",
    "route": "F",
    "effort": "xhigh",
-   "effort_reason": "decision 630: the largest item left, on Dwayne's word"
+   "effort_reason": "decision 630: the largest item left, on Dwayne's word",
+   "sessions": [
+    "PP75"
+   ],
+   "started": "2026-12-16",
+   "base": "c05c03fa30b1154d24343d4dc232b3653f8f27ca",
+   "blocked_by": null
   },
   {
    "id": "M-R36",

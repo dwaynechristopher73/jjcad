@@ -32,11 +32,20 @@ entity, with the entity ID, so Phase 4 can name faces after sketch edges),
 a sampled polygon for picking and its area. ``pick_region`` returns the
 smallest region containing a point. Measured in the tests on 50 and 400
 random entities (the limits come from that measurement).
+
+The split's time follows the drawing's size (Phase 2.5 item E28): what is near
+what (the curves whose boxes touch, the region round a hole, the side of an
+outline a point's level crosses) is asked of ``Spans``, never of every other
+curve, and a dangling chain is dropped from its ends inward once, not in a
+pass of the whole sketch for each of its pieces. A text of 10,000 characters
+drawn glyph by glyph (279,649 curves, 20,000 regions) is split in half a
+minute where it took some twenty.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -49,6 +58,7 @@ ARC_SAMPLES_PER_RADIAN = 6
 CURVE_SAMPLES = 24  # per general curve piece, for the picking polygon and the area
 INTERSECTION_TOLERANCE = 1e-7  # mm, OCCT's curve-curve intersection
 ANGLE_TIE = 1e-6  # rad: edges leaving a node this close in direction leave it together (a tangent contact)
+OUTLINE_SIDES = 64  # an outline of more sides than this is asked for a point by its sides' levels (``Outline``)
 
 
 @dataclass
@@ -155,6 +165,85 @@ class Region:
         return (sum(xs) / len(xs), sum(ys) / len(ys))
 
 
+# -- what is near what (item E28) ----------------------------------------------------------------
+
+
+class Spans:
+    """Stretches of a line by place, so that those meeting a stretch are found without asking each (item E28): a stretch
+    stands in the cells of the size that just holds it, in two of them at most, and a question looks in each size's
+    cells over its own reach. What it gives back holds every stretch that meets the one asked about and some beside it:
+    the caller's own test decides, as it did when it was made of every stretch."""
+
+    SMALLEST = -40  # 2 ** -40 mm, a stretch of no length among them: far under any node
+
+    def __init__(self) -> None:
+        self._sizes: dict[int, dict[float, list[int]]] = {}
+        self._everywhere: list[int] = []  # a stretch whose ends are no numbers a cell has (item E23): always given
+
+    def add(self, item: int, lo: float, hi: float) -> None:
+        length = hi - lo
+        if not (math.isfinite(lo) and math.isfinite(hi) and math.isfinite(length)):
+            self._everywhere.append(item)
+            return
+        size = max(self.SMALLEST, math.frexp(length)[1])  # 2 ** size is longer than the stretch
+        cells = self._sizes.setdefault(size, {})
+        first, last = cell(lo, 2.0**size), cell(hi, 2.0**size)
+        cells.setdefault(first, []).append(item)
+        if last != first:
+            cells.setdefault(last, []).append(item)
+
+    def near(self, lo: float, hi: float, stands: Callable[[int], bool] | None = None) -> set[int]:
+        """The stretches that may meet ``lo`` to ``hi``. With ``stands``, one it says no to is taken out for good (the
+        sweep has passed it), so it is looked at once and not at every question after."""
+        found = set(self._everywhere)
+        for size, cells in self._sizes.items():
+            first, last = cell(lo, 2.0**size), cell(hi, 2.0**size)
+            if first == last:
+                places: Any = (first,)
+            elif last - first < len(cells):  # (a reach past any number compares false: every cell is looked in)
+                places = range(int(first), int(last) + 1)
+            else:
+                places = [place for place in cells if first <= place <= last]
+            for place in places:
+                held = cells.get(place)
+                if held is None:
+                    continue
+                if stands is not None:
+                    left = [item for item in held if stands(item)]
+                    if not left:
+                        del cells[place]
+                        continue
+                    if len(left) != len(held):
+                        cells[place] = held = left
+                found.update(held)
+        return found
+
+
+class Outline:
+    """A closed polygon asked again and again whether it holds a point (item E28): the even-odd test of
+    ``_point_in_polygon``, made of the sides that cross the point's level alone, found by ``Spans``."""
+
+    def __init__(self, polygon: list[tuple[float, float]]) -> None:
+        self.polygon = polygon
+        self._sides: Spans | None = None
+
+    def holds(self, point: tuple[float, float]) -> bool:
+        polygon = self.polygon
+        if len(polygon) <= OUTLINE_SIDES:
+            return _point_in_polygon(point, polygon)
+        if self._sides is None:
+            self._sides = Spans()
+            for i, (_x, y) in enumerate(polygon):
+                other = polygon[(i + 1) % len(polygon)][1]
+                self._sides.add(i, min(y, other), max(y, other))
+        px, py = point
+        inside = False
+        for i in self._sides.near(py, py):
+            if _side_passed(px, py, polygon[i], polygon[(i + 1) % len(polygon)]):
+                inside = not inside
+        return inside
+
+
 # -- geometry helpers --------------------------------------------------------------------------
 
 
@@ -258,13 +347,15 @@ def _point_in_polygon(point: tuple[float, float], polygon: list[tuple[float, flo
     px, py = point
     n = len(polygon)
     for i in range(n):
-        x0, y0 = polygon[i]
-        x1, y1 = polygon[(i + 1) % n]
-        if (y0 > py) != (y1 > py):
-            x = x0 + (py - y0) * (x1 - x0) / (y1 - y0)
-            if x > px:
-                inside = not inside
+        if _side_passed(px, py, polygon[i], polygon[(i + 1) % n]):
+            inside = not inside
     return inside
+
+
+def _side_passed(px: float, py: float, a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Whether the side from ``a`` to ``b`` is passed by the ray from the point towards greater x."""
+    (x0, y0), (x1, y1) = a, b
+    return (y0 > py) != (y1 > py) and x0 + (py - y0) * (x1 - x0) / (y1 - y0) > px
 
 
 # -- the curves of the split ---------------------------------------------------------------------
@@ -483,18 +574,22 @@ def _boxes_touch(a: _Curve, b: _Curve) -> bool:
     return a.box[0] <= b.box[2] + t and b.box[0] <= a.box[2] + t and a.box[1] <= b.box[3] + t and b.box[1] <= a.box[3] + t
 
 
-def _touching_pairs(curves: list[_Curve]):
-    """Pairs whose bounding boxes touch, by a sweep over the boxes' x ranges."""
-    order = sorted(range(len(curves)), key=lambda i: curves[i].box[0])
-    active: list[int] = []
-    for i in order:
-        a = curves[i]
-        active = [j for j in active if curves[j].box[2] + NODE_TOLERANCE >= a.box[0]]
-        for j in active:
-            b = curves[j]
-            if _boxes_touch(a, b):
-                yield a, b
-        active.append(i)
+def _touching_pairs(curves: list[_Curve]) -> Iterator[tuple[_Curve, _Curve]]:
+    """Pairs whose bounding boxes touch, by a sweep over the boxes' x ranges: each curve with those the sweep has met and
+    not passed, in the order it met them. Which of them are level with the curve is asked of their heights (``Spans``,
+    item E28): the sweep compared each curve with every one it had not passed, the whole of a page's column."""
+    order = sorted(curves, key=lambda c: c.box[0])
+    heights = Spans()
+    for at, a in enumerate(order):
+        start = a.box[0]
+
+        def stands(j: int, start: float = start) -> bool:
+            return order[j].box[2] + NODE_TOLERANCE >= start
+
+        for j in sorted(heights.near(a.box[1] - NODE_TOLERANCE, a.box[3] + NODE_TOLERANCE, stands)):
+            if _boxes_touch(a, order[j]):
+                yield a, order[j]
+        heights.add(at, a.box[1], a.box[3])
 
 
 def _cut_all(curves: list[_Curve]) -> None:
@@ -679,18 +774,28 @@ def _prune(edges: list[SubEdge], nodes: _Nodes) -> list[SubEdge]:
     """Drop the sub-edges that end at a dead end, again and again, until every
     remaining sub-edge lies between nodes of degree two or more: a dangling
     piece bounds nothing, and left in it would appear twice (out and back)
-    in the region it hangs into."""
-    alive = list(edges)
-    while True:
-        degree: dict[int, int] = {}
-        for edge in alive:
-            a, b = nodes.get(edge.start), nodes.get(edge.end)
-            degree[a] = degree.get(a, 0) + 1
-            degree[b] = degree.get(b, 0) + 1
-        kept = [e for e in alive if degree[nodes.get(e.start)] >= 2 and degree[nodes.get(e.end)] >= 2]
-        if len(kept) == len(alive):
-            return kept
-        alive = kept
+    in the region it hangs into. Each dead end is followed inward as far as it
+    goes, so a chain of any length costs its own pieces once (item E28: a pass
+    of the whole sketch dropped one piece from each end, and an open contour
+    of 4,000 lines took 9.5 s)."""
+    ends = [(nodes.get(edge.start), nodes.get(edge.end)) for edge in edges]
+    meeting: dict[int, list[int]] = {}
+    for i, (a, b) in enumerate(ends):
+        meeting.setdefault(a, []).append(i)
+        meeting.setdefault(b, []).append(i)  # a loop stands twice at its node
+    degree = {node: len(held) for node, held in meeting.items()}
+    gone = [False] * len(edges)
+    dead = [node for node, count in degree.items() if count < 2]
+    while dead:
+        for i in meeting[dead.pop()]:
+            if gone[i]:
+                continue
+            gone[i] = True
+            for node in ends[i]:
+                degree[node] -= 1
+                if degree[node] == 1:
+                    dead.append(node)
+    return [edge for edge, dropped in zip(edges, gone) if not dropped]
 
 
 def _leaving_order(items: list[int], angle_of: list[float], curvature_of: list[float]) -> list[int]:
@@ -751,8 +856,11 @@ def cycles(sketch: Sketch) -> list[Cycle]:
         outgoing.setdefault(a, []).append(i)
     angle_of = [math.atan2(*reversed(h[0].direction_at_start())) for h in half]
     curvature_of = [h[0].curvature_at_start() for h in half]
+    position = [0] * len(half)  # each half-edge's place among those leaving its node
     for node, items in outgoing.items():
         outgoing[node] = _leaving_order(items, angle_of, curvature_of)
+        for place, i in enumerate(outgoing[node]):
+            position[i] = place
     twin = {i: (i + 1 if i % 2 == 0 else i - 1) for i in range(len(half))}
     used = [False] * len(half)
     cycles: list[list[int]] = []
@@ -770,8 +878,7 @@ def cycles(sketch: Sketch) -> list[Cycle]:
             if len(options) == 1:
                 nxt = options[0]  # a dead end: turn around
             else:
-                position = options.index(back)
-                nxt = options[(position - 1) % len(options)]  # the next edge clockwise from the one we came back along
+                nxt = options[(position[back] - 1) % len(options)]  # the next edge clockwise from the one we came back along
             if nxt == start:
                 break
             if used[nxt]:
@@ -805,15 +912,74 @@ def assemble(found: list[Cycle]) -> list[Region]:
             outer_cycles.append((cycle.polygon, cycle.edges, -cycle.area))
     bounded.sort(key=lambda r: r.area)
     # a clockwise cycle lying inside a bounded region is a hole in the smallest region containing it;
-    # the region it is the other side of has the same area (up to rounding), so "larger" has a margin
-    for polygon, sub_edges, hole_area in outer_cycles:
+    # the region it is the other side of has the same area (up to rounding), so "larger" has a margin.
+    # A region holds a point only inside its own box: the holes are taken from left to right, and each is tried in the
+    # regions the sweep stands in whose heights reach its point, the smallest first (item E28: each hole was tried in
+    # every region smaller than its own, 9.6 s for 1,400 of them).
+    boxes = [_polygon_box(region.polygon) for region in bounded]
+    outlines = [Outline(region.polygon) for region in bounded]
+    arriving = sorted(range(len(bounded)), key=lambda i: boxes[i][0])
+    round_hole: list[int | None] = [None] * len(outer_cycles)
+    heights, met = Spans(), 0
+    for h in sorted(range(len(outer_cycles)), key=lambda h: outer_cycles[h][0][0][0]):
+        polygon, _sub_edges, hole_area = outer_cycles[h]
         probe = polygon[0]
-        for region in bounded:
-            if region.area > hole_area * (1 + 1e-9) + 1e-9 and region.contains(probe) and not any(_point_in_polygon(p, polygon) for p in region.polygon[:1]):
-                region.hole_polygons.append(polygon)
-                region.holes.append(sub_edges)  # the clockwise walk round the hole, for the face's inner wire
+        while met < len(arriving) and boxes[arriving[met]][0] <= probe[0]:
+            heights.add(arriving[met], boxes[arriving[met]][1], boxes[arriving[met]][3])
+            met += 1
+
+        def stands(i: int, x: float = probe[0]) -> bool:
+            return boxes[i][2] >= x
+
+        larger = hole_area * (1 + 1e-9) + 1e-9
+        tried = [i for i in heights.near(probe[1], probe[1], stands) if bounded[i].area > larger]
+        while tried:
+            smallest = min(tried)  # ``bounded`` runs from the smallest
+            if outlines[smallest].holds(probe) and not _point_in_polygon(bounded[smallest].polygon[0], polygon):
+                round_hole[h] = smallest
                 break
+            tried.remove(smallest)
+    # The holes go in by the walk's order, as they always stood. One that starts inside a hole its region has already (two
+    # islands that meet at a point, where curves lie on each other) is that region's no more, and the next larger one
+    # that holds it is sought as it always was.
+    placed: dict[int, _Holes] = {}
+    for (polygon, sub_edges, hole_area), i in zip(outer_cycles, round_hole):
+        while i is not None and i in placed and placed[i].hold(polygon[0]):
+            i = next((j for j in range(i + 1, len(bounded)) if outlines[j].holds(polygon[0]) and not _point_in_polygon(bounded[j].polygon[0], polygon)), None)
+        if i is None:
+            continue
+        bounded[i].hole_polygons.append(polygon)
+        bounded[i].holes.append(sub_edges)  # the clockwise walk round the hole, for the face's inner wire
+        placed.setdefault(i, _Holes()).add(polygon)
     return bounded
+
+
+class _Holes:
+    """The holes one region has been given so far, asked whether a point lies in any of them."""
+
+    def __init__(self) -> None:
+        self._holes: list[tuple[float, float, Outline]] = []
+        self._heights = Spans()
+
+    def add(self, polygon: list[tuple[float, float]]) -> None:
+        x0, y0, x1, y1 = _polygon_box(polygon)
+        self._heights.add(len(self._holes), y0, y1)
+        self._holes.append((x0, x1, Outline(polygon)))
+
+    def hold(self, point: tuple[float, float]) -> bool:
+        for i in self._heights.near(point[1], point[1]):
+            x0, x1, outline = self._holes[i]
+            if x0 <= point[0] <= x1 and outline.holds(point):
+                return True
+        return False
+
+
+def _polygon_box(polygon: list[tuple[float, float]]) -> tuple[float, float, float, float]:
+    """A box a point must lie in for ``_point_in_polygon`` to find it inside: the polygon's own, let out by more than a
+    side's crossing is rounded by."""
+    xs, ys = [p[0] for p in polygon], [p[1] for p in polygon]
+    out = 1e-12 * max(map(abs, (min(xs), max(xs))))
+    return (min(xs) - out, min(ys), max(xs) + out, max(ys))
 
 
 BOX_MARGIN = 1e-3  # mm: boxes this close count as touching (a thousand node tolerances)
@@ -909,6 +1075,7 @@ def profile_keys(found: list[Region]) -> list[str]:
         for edge in round_it(region):
             bounding.setdefault(edge.entity_id, set()).add(edge.index)
     keys: list[str] = []
+    given: dict[str, int] = {}  # how many regions had a key already: counted, never sought among the keys (item E28)
     for region in found:
         held: dict[str, set[int]] = {}
         for edge in round_it(region):
@@ -916,8 +1083,8 @@ def profile_keys(found: list[Region]) -> list[str]:
         names = [entity for entity, own in held.items() if own == bounding[entity]]
         names += [f"{entity}/{index + 1}" for entity, own in held.items() if own != bounding[entity] for index in own]
         key = "+".join(sorted(names))
-        same = sum(1 for other in keys if other == key or other.startswith(f"{key}~"))
-        keys.append(key if not same else f"{key}~{same + 1}")  # never met; kept so that two ids cannot be one
+        given[key] = same = given.get(key, 0) + 1
+        keys.append(key if same == 1 else f"{key}~{same}")  # never met; kept so that two ids cannot be one
     return keys
 
 
