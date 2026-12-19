@@ -97,25 +97,59 @@ class ImportFileError(SketchError):
 # does it and marks what it reaches: what a reference reaches for the first time is the file's own, bounded by the
 # file's size, and what it reaches again is counted. ``EXPANDED_MOST`` is the most any file may draw again, set from
 # what the slower of the two readers draws through its references within a second (measured on Dwayne's PC at the
-# item). It is fixed: a file's size does not raise it (decision 616 (b)), because the Insert command then takes far
-# longer over the pieces than the reader did (18.91 s at 20,000 pieces, in the sketch's region split, S344 (7)), and a
-# file's size is padded at no cost. Item E28 makes Insert fast and then raises it for a real drawing that repeats more
-# (a page of text drawn glyph by glyph through ``use`` is 280,000 pieces again).
+# item), the least any file may draw again. Item E28 made Insert fast (a worker, the region split in linear time) and the
+# most now follows what the file draws once (decision 615 (e)): its pieces reached the first time and its references
+# that draw, ``own``, counted in pieces, never in bytes, so a comment or geometry no reference reaches raises nothing
+# (S345 (4): a file's size is padded at no cost). A file may draw again ``EXPANDED_TIMES`` what it draws once, at least
+# ``EXPANDED_MOST`` and never past ``EXPANDED_CEILING`` (``most_again``): a page of text drawn glyph by glyph through
+# ``use`` draws 12,224 pieces once (80 glyphs of 2,224 pieces and 10,000 references) and 279,649 again.
 EXPANDED_MOST = 20_000
+RULE_TIMES = 100  # the rule's factor (decision 615 (e))
+# The factor in force: nothing yet, so the most is the floor, as before E28. The rule is switched on as E28's last step
+# (the SPEC: "and then the readers' ceiling rises"): a drawing past the floor inserted on the window's thread (File >
+# Open of an SVG or a DXF, an insert into the sketch being edited) is still the old wait, and a 56,000-curve insert
+# there crashed the test process (S353).
+EXPANDED_TIMES = 0
+EXPANDED_CEILING = 500_000
+BILLION = 10**9  # a count past it is told in words (S347 (7)): no real drawing comes near
 
 
-def too_many_drawn(name: str, through: str, count: int | None = None) -> ImportFileError:
+def most_again(own: float) -> int:
+    """The most a file that draws ``own`` pieces once may draw again through its references (decision 615 (e))."""
+    return int(min(EXPANDED_CEILING, max(EXPANDED_MOST, EXPANDED_TIMES * own)))
+
+
+def most_while_read() -> int:
+    """What a reader may draw again before its walk has counted all a file draws once: the most any file may draw
+    (``EXPANDED_CEILING``; the floor where the rule's factor is nothing). The rule itself (``most_again``) is judged
+    once the walk is done, on all the file draws once, so the order of a file's elements does not change its verdict."""
+    return most_again(math.inf)
+
+
+def _counted(count: float) -> str:
+    return "more than a billion" if count > BILLION else f"{int(count):,}"
+
+
+def too_many_drawn(name: str, through: str, count: float | None = None, own: float = 0) -> ImportFileError:
     """The refusal of a file whose references (``through``: "use elements", "block references") would draw again
-    past ``EXPANDED_MOST``, in one sentence with the count: the file's own where the reader has counted it before
-    reading."""
+    past the most for what it draws once (``most_again(own)``), in one sentence with the count: the file's own where
+    the reader has counted it before reading."""
+    most = most_again(own)
+    # the floor is the most of any file; a most the file's own drawing raised says what the file draws once
+    if most == EXPANDED_MOST:
+        source = "one file"
+    elif most == EXPANDED_CEILING:
+        source = "any file"
+    else:
+        source = f"a file that draws {_counted(own)} pieces once"
     if count is None:  # counted as the pieces were drawn
-        words = f"{name} was not read: its {through} would draw more than {EXPANDED_MOST:,} pieces, the most JJ CAD reads that way from one file."
+        words = f"{name} was not read: its {through} would draw more than {most:,} pieces, the most JJ CAD reads that way from {source}."
     else:  # the DXF reader's: counted from the blocks before any is drawn
         words = (
-            f"{name} was not read: its {through} repeat {count:,} pieces, a curve counted by its points and each copy of a block once, "
-            f"more than the {EXPANDED_MOST:,} JJ CAD reads that way from one file."
+            f"{name} was not read: its {through} repeat {_counted(count)} pieces, a curve counted by its points and each copy of a block once, "
+            f"more than the {most:,} JJ CAD reads that way from {source}."
         )
-    return coded(ImportFileError(words), "import.file.too_much", detail=f"{through}: past {EXPANDED_MOST}")
+    return coded(ImportFileError(words), "import.file.too_much", detail=f"{through}: past {most}")
 
 
 # What an SVG's ``use`` elements may reach again, drawn or not (item E15; decision 615 (c)): every element the walk

@@ -76,6 +76,8 @@ from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
 from jjcad.core.sketch.imported import (
     DAMAGED,
     EXPANDED_MOST,
+    most_again,
+    most_while_read,
     NESTED_MOST,
     UNIT_MM,
     ImportedDrawing,
@@ -442,10 +444,12 @@ def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     again = repeated_by(doc, sums)
     if sums.cycle:
         raise _holds_itself(name)
+    # what the file draws once: each block reached, whole, and each reference's first place (``repeated_by``'s own part)
+    own = sum(sums.held.values()) + sum(1 for entity in doc.modelspace() if entity.dxftype() == "INSERT") if again > EXPANDED_MOST else 0
     if not math.isfinite(again):
-        raise too_many_drawn(name, "block references")
-    if again > EXPANDED_MOST:
-        raise too_many_drawn(name, "block references", int(again))
+        raise too_many_drawn(name, "block references", own=own if math.isfinite(own) else 0)
+    if again > most_again(own):
+        raise too_many_drawn(name, "block references", again, own)
 
 
 class _Reader:
@@ -461,6 +465,7 @@ class _Reader:
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
         # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
+        self.own = 0  # what the references reach the first time, in pieces: what the file draws once (decision 615 (e))
         self.reached: set[int] = set()
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
         self.open: set[int] = set()  # the ids of the blocks being walked now
@@ -478,9 +483,11 @@ class _Reader:
             self.again += amount
         else:
             self.reached.add(key)
-            self.again += amount - (amount if own is None else own)
-        if self.again > EXPANDED_MOST:
-            raise too_many_drawn(self.drawing.name, through)
+            first = amount if own is None else own
+            self.own += first
+            self.again += amount - first
+        if self.again > EXPANDED_MOST and self.again > most_while_read():
+            raise too_many_drawn(self.drawing.name, through, own=math.inf)
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[self.kinds(kind)] += 1  # each entity of an unknown kind spells its name for itself (ezdxf)
@@ -855,6 +862,8 @@ def _read_dxf(path) -> ImportedDrawing:
             refuse_past_the_most(doc, path.name, reader.sums)
             for entity in doc.modelspace():
                 reader.whole(entity)
+            if reader.again > EXPANDED_MOST and reader.again > most_again(reader.own):  # the rule, on all it drew once
+                raise too_many_drawn(path.name, "block references", own=reader.own)
         finally:
             reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too
     except ImportFileError:

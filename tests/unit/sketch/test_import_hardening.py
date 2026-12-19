@@ -35,6 +35,18 @@ STARTS = (0.2, 0.7, 1.1, 1.9, 2.3, 3.3, 4.0, 5.1)  # where a short arc starts, r
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
+# Decision 615 (e) (item E28): a file may draw again a hundred times what it draws once (``imported.most_again``), at least
+# ``EXPANDED_MOST``. The tests of this file were written for the fixed most, the floor, and hold it: the rule's factor is
+# set to nothing for them, so their files are judged against ``EXPANDED_MOST`` as they were. The rule itself has its own
+# tests (``test_import_ceiling.py``), and the glyph-by-glyph text below runs under it.
+UNDER_THE_RULE = {"test_a_text_drawn_glyph_by_glyph_is_read_whole_under_the_rule_and_refused_past_its_ceiling"}
+
+
+@pytest.fixture(autouse=True)
+def the_floor(monkeypatch, request):
+    monkeypatch.setattr(imported, "EXPANDED_TIMES", imported.RULE_TIMES if request.node.originalname in UNDER_THE_RULE else 0)
+
+
 @pytest.fixture
 def session():
     global_registry.clear()
@@ -693,7 +705,8 @@ def test_references_to_an_empty_block_are_counted_one_each_and_refused_within_a_
     deep = tmp_path / "empty30.dxf"
     doc.saveas(deep)
     words, fastest, _slowest = refusal(read_dxf, deep)
-    assert f"its block references repeat {2**31 - 2 - 2 * 30:,} pieces" in words and fastest < WITHIN_S  # every place of every reference, less the first of each
+    # every place of every reference, less the first of each: 2,147,483,586, past any real figure and so told in words (S347 (7))
+    assert "its block references repeat more than a billion pieces" in words and fastest < WITHIN_S
 
 
 @pytest.mark.timing

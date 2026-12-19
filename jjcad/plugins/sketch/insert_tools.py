@@ -92,6 +92,102 @@ def _status(session, text: str) -> None:
         bar().showMessage(text)
 
 
+# -- a large drawing inserted by a worker (Phase 2.5 item E28; architecture rule 12) --------------------------------
+POLL_MS = 100
+CANCEL_BUTTON = "insert_cancel"
+HELD = "{name} is being inserted: wait for it, or press Cancel in the status bar"
+_running: dict[int, tuple[Any, QTimer]] = {}
+
+
+def insert_readout(name: str, progress: float | None, message: str) -> str:
+    """The status bar's line while a large drawing is inserted: the file, the stage the worker is at and how far
+    through it, or plainly that the stage gives no figure (the STEP import's words, Confirm row U125)."""
+    if not message:
+        return f"Inserting {name}..."
+    if progress is None:
+        return f"Inserting {name}: {message} (no progress figure for this stage)"
+    return f"Inserting {name}: {message} ({progress * 100:.0f}%)"
+
+
+def _status_button(session, key: str, text: str | None, callback=None) -> None:
+    ui = session.ui
+    if text is None:
+        remover = getattr(ui, "remove_status_button", None)
+        if callable(remover):
+            remover(key)
+    else:
+        adder = getattr(ui, "add_status_button", None)
+        if callable(adder):
+            adder(key, text, callback)
+
+
+def insert_running(session) -> bool:
+    return id(session) in _running
+
+
+def insert_in_worker(session, command: str, params: dict, name: str) -> Any:
+    """OK on a large drawing (``insert_worker.WORKER_FROM`` entities or more) with a new sketch to make: the insert
+    runs as a job in a worker (``insert_worker.start``) and the window answers throughout. The status bar shows the
+    stage and how far it is, with a Cancel button; the design takes no other edit meanwhile (``Session.held``). Once
+    the job is done the typed ``command`` runs with the same ``params`` and takes what the job made: one undo step, the
+    view fitted to the design, its words in the status bar. Cancel leaves the design as it was. A refusal before the
+    job starts (``insert_worker.plan``) is raised to the dialog, which says it."""
+    from jjcad.plugins.sketch import insert_worker
+
+    job = insert_worker.start(session, command, params)
+    document = session.document
+    session.held = HELD.format(name=name)
+    shown = insert_readout(name, None, "")
+    _status(session, shown)
+    _status_button(session, CANCEL_BUTTON, "Cancel", job.cancel)
+    timer = QTimer()
+    timer.setInterval(POLL_MS)
+    _running[id(session)] = (job, timer)
+
+    def poll() -> None:
+        nonlocal shown
+        if not job.done:
+            now = job.snapshot()
+            text = insert_readout(name, now.get("progress"), now["message"])
+            if text != shown:  # the bar is written only when the worker has said something new
+                shown = text
+                _status(session, text)
+            return
+        timer.stop()
+        _running.pop(id(session), None)
+        _status_button(session, CANCEL_BUTTON, None)
+        session.held = ""
+        if job.state == "cancelled":
+            _status(session, f"Insert of {name} cancelled: the design is as it was.")
+            return
+        if job.error is not None:
+            _status(session, f"{name} was not inserted: {job.error.message}")
+            return
+        if session.document is not document:  # the design was closed meanwhile: what was made was for it alone
+            _status(session, f"{name} was not inserted: the design it was for was closed.")
+            return
+        insert_worker.keep(session, job.outcome)
+        try:
+            words = session.invoke(command, params)["message"]
+        except Exception as exc:  # noqa: BLE001 - a refusal is said in the status bar, its code in the log
+            _status(session, f"{name} was not inserted: {plain_words(exc)}")
+            return
+        canvas = session.view
+        if canvas is not None and getattr(canvas, "scene", None) is not None:
+            canvas.fit()
+        _status(session, words)
+
+    timer.timeout.connect(poll)
+    timer.start()
+    return job
+
+
+def large(drawing) -> bool:
+    from jjcad.plugins.sketch.insert_worker import WORKER_FROM
+
+    return drawing is not None and len(drawing.entities) >= WORKER_FROM
+
+
 def document_quantity(session, text: str) -> Quantity:
     """A typed value or expression with no sketch active: the document's user and model parameters may be named."""
     document = session.document
@@ -582,8 +678,9 @@ class InsertDxfDialog(QWidget):
                 return
             document = self.session.document
             counters = document.counters()  # the check names nothing: the command names the sketches it makes
-            try:  # refused in words before the preview goes: nothing on the layers ticked
-                sketch_features(document, self.drawing, self.placement(), layers, plane, per_layer)
+            try:  # refused in words before the preview goes: nothing on the layers ticked (a large drawing: by its worker)
+                if not large(self.drawing):
+                    sketch_features(document, self.drawing, self.placement(), layers, plane, per_layer)
             except SketchError as exc:
                 self.message.setText(str(exc))
                 return
@@ -595,7 +692,17 @@ class InsertDxfDialog(QWidget):
                 self._withdraw_sketch()  # the preview's sketch goes; the inserted sketches are the one step
             elif editor is not None:
                 self.session.invoke("sketch.finish", {})  # One Sketch per Layer: the open sketch is finished first (S123)
-            if not self._insert({**values, "plane": plane_text(plane), **({"options": options} if options else {})}):
+            params = {**values, "plane": plane_text(plane), **({"options": options} if options else {})}
+            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
+                try:
+                    insert_in_worker(self.session, COMMAND, params, Path(self.path).name)
+                except Exception as exc:  # noqa: BLE001 - a refusal before the job starts is said on the message line
+                    self.message.setText(plain_words(exc))
+                    return
+                self.view_fit.keep()
+                self.close_quietly()
+                return
+            if not self._insert(params):
                 return
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()

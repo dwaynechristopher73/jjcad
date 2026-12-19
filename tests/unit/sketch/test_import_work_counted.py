@@ -35,6 +35,18 @@ WITHIN_S = 1.0  # the SPEC's second
 AT_THE_MOST_S = 3.0 if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI") else WITHIN_S
 
 
+# Decision 615 (e) (item E28): a file may draw again a hundred times what it draws once (``imported.most_again``), at least
+# ``EXPANDED_MOST``. The tests of this file were written for the fixed most, the floor, and hold it: the rule's factor is
+# set to nothing for them, so their files are judged against ``EXPANDED_MOST`` as they were. The rule itself has its own
+# tests (``test_import_ceiling.py``), and the glyph-by-glyph text below runs under it.
+UNDER_THE_RULE = {"test_a_text_drawn_glyph_by_glyph_is_read_whole_under_the_rule_and_refused_past_its_ceiling"}
+
+
+@pytest.fixture(autouse=True)
+def the_floor(monkeypatch, request):
+    monkeypatch.setattr(imported, "EXPANDED_TIMES", imported.RULE_TIMES if request.node.originalname in UNDER_THE_RULE else 0)
+
+
 def doubling_svg(levels: int, piece: str = '<path id="g0" d="M0 0 L1 1"/>', before: str = "", after: str = "") -> str:
     """A piece drawn twice by a group, that group twice by the next: ``2 ** levels`` copies from a few bytes a level;
     ``before`` and ``after`` wrap the groups inside ``defs``."""
@@ -829,27 +841,24 @@ def glyph_text(characters: int) -> tuple[str, int]:
     )
 
 
-@pytest.mark.timing
-def test_a_text_drawn_glyph_by_glyph_is_read_under_the_most_and_refused_past_it_within_a_second(tmp_path):
-    """Decision 616 (b): the most is a fixed 20,000 pieces again, as before the item, so no drawing inserts slower
-    than it did. A text of 600 characters as a PDF converter writes one (some 17,000 pieces) is read whole; one of
-    10,000 (280,000 pieces from 716,002 bytes, which its size once let through to an Insert of some twenty minutes,
-    S344 (7)) is refused in one sentence within a second. Item E28 makes Insert fast and then reads it."""
-    text, pieces = glyph_text(600)
-    path = tmp_path / "lines.svg"
-    path.write_text(text, encoding="utf-8")
-    drawing = read_svg(path)
-    assert 15_000 < pieces == len(drawing.entities) and not drawing.skipped and not drawing.notes
-    assert {entity.type for entity in drawing.entities} == {"line", "bspline"}
+def test_a_text_drawn_glyph_by_glyph_is_read_whole_under_the_rule_and_refused_past_its_ceiling(tmp_path):
+    """Decision 615 (e) (item E28): a file may draw again a hundred times what it draws once, at least 20,000 pieces
+    and never past 500,000. A text of 10,000 characters as a PDF converter writes one draws 12,224 pieces once (80
+    glyphs of 2,224 pieces and 10,000 references) and 269,649 again, which decision 616 (b)'s fixed 20,000 refused (S344
+    (7)): it is read whole. One of 20,000 characters would draw some 540,000 again, past the ceiling any file has: refused
+    in one sentence naming it. Fails first with the fixed most: the text is refused."""
     text, pieces = glyph_text(10_000)
     path = tmp_path / "page.svg"
     path.write_text(text, encoding="utf-8")
-    assert imported.EXPANDED_MOST * 10 < pieces < path.stat().st_size / 2
-    drawing, words, fastest, slowest = twice(read_svg, path)
-    print(f"\nSVG, a text of 10,000 glyphs ({path.stat().st_size:,} bytes) refused in {fastest * 1000:.1f} ms (the slower of two {slowest * 1000:.1f} ms)")
-    assert drawing is None, f"read: {len(drawing.entities):,} pieces, on their way to the Insert"
-    assert words == "page.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
-    assert one_sentence(words) and fastest < WITHIN_S, f"the refusal took {fastest:.2f} s"
+    drawing = read_svg(path)
+    assert len(drawing.entities) == pieces == 279_649 and not drawing.skipped and not drawing.notes
+    text, _pieces = glyph_text(20_000)
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ImportFileError) as caught:
+        read_svg(path)
+    words = str(caught.value)
+    assert words == "page.svg was not read: its use elements would draw more than 500,000 pieces, the most JJ CAD reads that way from any file."
+    assert caught.value.code == "import.file.too_much" and one_sentence(words)
 
 
 # -- costs with no reference at all, in code older than the item (S345 (1) to (3); session PP72) ----------------------------

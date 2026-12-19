@@ -45,7 +45,7 @@ from jjcad.core.units import file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
-from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, leave_held_sketch, plane_text, preview_options
+from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, insert_in_worker, large, leave_held_sketch, plane_text, preview_options
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
@@ -619,7 +619,17 @@ class InsertSvgDialog(QWidget):
             options = preview_options(self.session)  # read before the preview's sketch goes
             self._end_tool()
             self._withdraw_sketch()  # the preview's sketch goes; the inserted sketch, under its name, is the one step
-            if not self._insert({**values, "plane": plane, **({"options": options} if options else {})}):
+            params = {**values, "plane": plane, **({"options": options} if options else {})}
+            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
+                try:
+                    insert_in_worker(self.session, COMMAND, params, Path(self.path).name)
+                except Exception as exc:  # noqa: BLE001 - a refusal before the job starts is said on the message line
+                    self.message.setText(plain_words(exc))
+                    return
+                self.view_fit.keep()
+                self.close_quietly()
+                return
+            if not self._insert(params):
                 return
         self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()

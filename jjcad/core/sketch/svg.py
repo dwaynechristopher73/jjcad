@@ -60,6 +60,8 @@ from pathlib import Path
 from jjcad.core.errors import coded
 from jjcad.core.sketch.imported import (
     EXPANDED_MOST,
+    most_again,
+    most_while_read,
     FOLLOWED_MOST,
     QUOTED_MOST,  # noqa: F401 - the readers' one figure, named here as it was
     REACHED_MOST,
@@ -503,6 +505,7 @@ class _Reader:
         self.reached: set = set()  # every element the walk has reached
         self.again = False  # whether the shape being drawn now was reached before
         self.expanded = 0  # pieces worked on again, drawn or too small to draw
+        self.own = 0  # pieces worked on the first time and use elements reached the first time: what the file draws once
         self.elements = 0  # elements reached again
         self.followed = 0  # characters read again
         self.markups: dict = {}  # each element's own markup, in characters, once counted
@@ -559,10 +562,12 @@ class _Reader:
 
     def step(self) -> None:
         """One piece worked on, drawn or found too small to draw: counted when its element was reached before."""
-        if self.again:
-            self.expanded += 1
-            if self.expanded > EXPANDED_MOST:
-                raise too_many_drawn(self.drawing.name, "use elements")
+        if not self.again:
+            self.own += 1
+            return
+        self.expanded += 1
+        if self.expanded > EXPANDED_MOST and self.expanded > most_while_read():
+            raise too_many_drawn(self.drawing.name, "use elements", own=math.inf)
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
@@ -594,6 +599,8 @@ class _Reader:
                 inner = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
                 return self.viewport_children(el, inner, layer, depth, el.get("width"), el.get("height"))
             if name == "use":
+                if not again:
+                    self.own += 1  # a reference of the file's own, which draws
                 return self.use(el, m, layer, depth)
             if name in TEXT:
                 self.skip("text")
@@ -878,6 +885,8 @@ def _read_svg(path) -> ImportedDrawing:
         try:
             for child in root:
                 reader.walk(child, top, "0")
+            if reader.expanded > EXPANDED_MOST and reader.expanded > most_again(reader.own):  # the rule, on all it draws once
+                raise too_many_drawn(path.name, "use elements", own=reader.own)
         finally:
             reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too
     except ImportFileError:  # the file's ``use`` elements past the most: its own sentence
