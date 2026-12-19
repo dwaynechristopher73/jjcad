@@ -1203,7 +1203,7 @@ Build session PP76 (`get_session` on `self` read `claude-opus-5-5` at effort `xh
 | E28, its third part: the window's job, the rule switched off | `72a4042` | quick: 2950 passed in 365.46 s | 1385 (50417508657), attempt 1, green, 4915 passed in 2036.9 s, ui skipped |
 | E28, its fourth part: a pickled drawing's spellings, the MCP-path test | `386fd18` | quick: 3824 passed in 1473.72 s, one window of ours held in front (the run before it had four UI tests fail with the Claude window in front) | 1386 (50475396277), attempt 1, **red**: 4916 passed, 1 failed, `test_gate_reach.py::test_jjcad_reads_a_module_s_names_by_a_computed_name_only_where_the_list_says` (the pickling code read the drawing's own `__dict__`, which the test flags; the quick gate leaves that test out); fixed by the next row |
 | Fix of run 1386: a drawing pickled by `vars(self)` | `fde1f08` | quick: 737 passed in 293.33 s | 1387 (50478189772), attempt 1, green, 5784 passed (headless 4917 in 1261.34 s, ui 867: shard 1 287 in 736.51 s, shard 2 289 in 628.09 s, shard 3 291 in 577.88 s) |
-| Hand-off, closing commit (E28 in progress at `fde1f08`; S353) | the closing commit | full on its tree before the commit (`.gate/records`), its figures copied here at the next session's setup | its run, read at the next session's setup |
+| Hand-off, closing commit (E28 in progress at `fde1f08`; S353) | `7890a22` | full on its tree before the commit (`.gate/records`, tree `a985752`): 5802 passed in 1750.86 s; quick on the closing tree: 13 passed in 15.15 s (session PP77's setup) | 1388 (50483119079), attempt 1, green, 5784 passed (headless 4917 in 1643.62 s, ui 867: shard 1 287 in 847.32 s, shard 2 289 in 566.82 s, shard 3 291 in 687.53 s), read by session PP77 |
 
 ## Next step
 

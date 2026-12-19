@@ -2452,3 +2452,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-18 05:54 answer Q29: decision 635 (a), answered 2026-12-18 05:43
 - 2026-12-18 05:54 gate quick: passed, 13 passed in 14.5 s, 0.4 min (run 20261218-055450224148-29556)
 - 2026-12-18 05:55 start E28: continued in session PP76
+- 2026-12-18 18:31 gate quick: failed, 3251 passed in 319.14 s, 4 failed, 2707 passed in 121.03s (0:02:01), 13.7 min (7.7 min of it the idle-input wait) (run 20261218-183109586567-27064)
+- 2026-12-18 18:39 gate quick: failed, 3700 passed in 349.52 s, 1 failed, 3038 passed in 132.70s (0:02:12); 1 failed, 341 passed, 3039 deselected in 129.49s (0:02:09), 6.4 min (run 20261218-183913912053-33568)
+- 2026-12-18 18:46 gate quick: passed, 3702 passed in 357.5 s, 6.6 min (run 20261218-184611103103-2856)
+- 2026-12-18 19:14 gate quick: failed, 2949 passed in 371.84 s, 1 failed, 2305 passed in 118.24s (0:01:58), 6.8 min (run 20261218-191408571783-2872)
+- 2026-12-18 19:21 gate quick: passed, 2950 passed in 365.46 s, 6.7 min (run 20261218-192152753737-22600)
+- 2026-12-19 04:51 gate quick: failed, 3820 passed in 1469.28 s, 4 failed, 1099 passed, 2294 deselected in 1216.74s (0:20:16), 29.7 min (4.4 min of it the idle-input wait) (run 20261219-045158307091-28392)
+- 2026-12-19 05:17 gate quick: passed, 3824 passed in 1473.72 s, 25.2 min (run 20261219-051756764666-8216)
+- 2026-12-19 05:48 gate quick: passed, 737 passed in 293.33 s, 5.5 min (run 20261219-054847227298-22548)
+- 2026-12-19 06:42 gate full: passed, 5802 passed in 1750.86 s, 29.6 min (run 20261219-064226272964-20216)
+- 2026-12-19 12:30 gate quick: passed, 13 passed in 15.15 s, 0.4 min (run 20261219-123014572636-33744)
+- 2026-12-19 12:30 start E28: continued in session PP77
