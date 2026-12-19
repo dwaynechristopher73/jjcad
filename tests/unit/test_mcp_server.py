@@ -391,3 +391,31 @@ def test_every_tool_s_hints_come_from_the_classes_of_what_it_can_run():
     assert host.hints(by_name["export"])[0]["openWorldHint"] is True and host.hints(by_name["export"])[1] is False
     assert host.hints(by_name["new_design"]) == ({"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}, True)
     assert all(host.hints(by_name[name])[0]["readOnlyHint"] for name in READ_TOOLS)
+
+
+def test_insert_dxf_of_a_large_drawing_through_the_mcp_path_places_it_and_the_design_read_back_holds_its_pieces(place):
+    """Item E28 and the charter's AI parity (decisions 619 and 620): an AI inserts a large DXF, 12,000 lines, through
+    the execute tool, opens the new sketch (``sketch.edit``) and reads it back through ``inspect_design``: it holds every
+    line where the file has it."""
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    for n in range(12_000):
+        doc.modelspace().add_line((n * 0.5, 0.0), (n * 0.5, 10.0))
+    path = place / "work" / "large.dxf"
+    doc.saveas(path)
+
+    async def script(session):
+        await session.call_tool("new_design", {})
+        made = await session.call_tool("execute", {"command": "sketch.insert_dxf", "params": {"file": str(path), "plane": "XY", "units": "mm"}})
+        opened = await session.call_tool("execute", {"command": "sketch.edit", "params": {"sketch": "Sketch1"}})
+        design = await session.call_tool("inspect_design", {"detail": "snapshot"})
+        return made, opened, design
+
+    made, opened, design = talk(server(place), script)
+    assert not made.is_error and data(made)["value"]["entities"] == 12_000, data(made)
+    assert data(made)["value"]["sketches"] == ["Sketch1"] and not opened.is_error, data(opened)
+    held = data(design)["sketch"]
+    assert held["name"] == "Sketch1" and len(held["entities"]) == 12_000
+    ends = sorted((tuple(e["points"]["start"]), tuple(e["points"]["end"])) for e in held["entities"].values() if e["type"] == "line")
+    assert ends == [((n * 0.5, 0.0), (n * 0.5, 10.0)) for n in range(12_000)], "the lines read back are not the file's"

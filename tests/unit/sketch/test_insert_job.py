@@ -203,3 +203,21 @@ def test_a_regeneration_keeps_a_build_whose_params_stand_and_it_is_the_build_fro
     again = session.document.sketches["Sketch1"]
     assert again is not kept and passes.get("edges"), "REUSE_BUILD off built nothing: the test proves nothing"
     assert built(again) == built(kept)
+
+
+def test_a_drawing_pickled_and_loaded_given_a_new_string_returns_that_strings_own_name():
+    """Decision 629 (d): a drawing's ``Spellings`` find a string by its ``id``, which names nothing once the drawing
+    has been pickled and loaded (in another process, or once the string has gone), so a new string could be given an
+    old name. The drawing travels without them and begins them again from its own layers: every id they hold is a
+    string the loaded drawing holds, and a new string returns its own name."""
+    from jjcad.core.sketch.imported import ImportedDrawing
+
+    drawing = ImportedDrawing("plan.dxf")
+    for name in ("Walls", "Doors", "Walls"):
+        drawing.add(Sketch().add_line((0.0, 0.0), (1.0, 0.0)), "".join(["Layer ", name]))  # each a string of its own
+    back = pickle.loads(pickle.dumps(drawing))
+    assert back.layers == ["Layer Walls", "Layer Doors", "Layer Walls"] and back.layers[0] is back.layers[2]
+    assert all(key == id(kept) for key, (kept, _one) in back._spelled._given.items()), "the loaded drawing finds strings by ids from before its pickle"
+    fresh = "".join(["Layer ", "Windows"])
+    back.add(Sketch().add_line((0.0, 0.0), (2.0, 0.0)), fresh)
+    assert back.layers[-1] == "Layer Windows" and back.layer_names() == ["Layer Walls", "Layer Doors", "Layer Windows"]

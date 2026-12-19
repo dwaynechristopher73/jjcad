@@ -23,6 +23,7 @@ import threading
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 from jjcad.core.errors import coded
 from jjcad.core.sketch.curve_types import join_piece_ends
@@ -320,6 +321,20 @@ class ImportedDrawing:
         # string at every copy of the block, costs its length once however many copies stand on it, and every count,
         # set and filter over ``layers`` meets one string for a name (``on_layers``).
         self._spelled = Spellings()
+
+    def __getstate__(self) -> dict[str, Any]:
+        """The drawing as a pickle takes it, without its ``Spellings`` (decision 629 (d)): they find a string by its
+        ``id``, which names nothing in another process, or once the string has gone."""
+        state = dict(self.__dict__)
+        state.pop("_spelled", None)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """A pickled drawing loaded: its ``Spellings`` begun again from its own layers, so an ``add`` after it spells
+        a name as the drawing already does and a new string as its own."""
+        self.__dict__.update(state)
+        self._spelled = Spellings()
+        self.layers = [self._spelled(layer) for layer in self.layers]
 
     def layer_names(self) -> list[str]:
         """The layers that hold geometry, in the order they first appear."""
