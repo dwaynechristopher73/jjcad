@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import gc
 import importlib.util
+import os
 import sys
 import tempfile
 import time
 from pathlib import Path
 
+os.environ.setdefault("JJCAD_DATA_DIR", tempfile.mkdtemp(prefix="jjcad-regen-"))  # its record of commands, never the user's
 ROOT = Path("C:/Users/dwayn/Documents/jjcad")
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests/unit/sketch"))
