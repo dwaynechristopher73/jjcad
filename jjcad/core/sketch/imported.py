@@ -325,14 +325,14 @@ class ImportedDrawing:
     def __getstate__(self) -> dict[str, Any]:
         """The drawing as a pickle takes it, without its ``Spellings`` (decision 629 (d)): they find a string by its
         ``id``, which names nothing in another process, or once the string has gone."""
-        state = dict(self.__dict__)
+        state = dict(vars(self))
         state.pop("_spelled", None)
         return state
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         """A pickled drawing loaded: its ``Spellings`` begun again from its own layers, so an ``add`` after it spells
         a name as the drawing already does and a new string as its own."""
-        self.__dict__.update(state)
+        vars(self).update(state)
         self._spelled = Spellings()
         self.layers = [self._spelled(layer) for layer in self.layers]
 
