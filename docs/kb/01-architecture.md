@@ -49,7 +49,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/fileformat.py` | 558 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/handles.py` | 199 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
 | `jjcad/core/importers.py` | 222 | Importing geometry from outside files, in a worker process. |
-| `jjcad/core/jobs.py` | 755 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
+| `jjcad/core/jobs.py` | 756 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
 | `jjcad/core/journal.py` | 684 | The record of commands (Phase 2.5 item E3b; API 1.23): every committed step of a design as one JSON line, kept in JJ CAD's own folder, read back by ``history.list`` and ``history.diff`` and run again by ``replay``. |
 | `jjcad/core/logging_setup.py` | 253 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 253 | Stable element naming. |
@@ -75,15 +75,15 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 120 | Which display style each sketch entity gets (no Qt, no OCCT). |
 | `jjcad/core/sketch/drag.py` | 152 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
-| `jjcad/core/sketch/dxf.py` | 894 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
+| `jjcad/core/sketch/dxf.py` | 899 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 2309 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 2376 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 770 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/grid.py` | 105 | The sketch grid's spacing and its snap step (reference 2.2; chunk 6b item N20, backlog P14; no Qt). |
-| `jjcad/core/sketch/hittest.py` | 229 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
-| `jjcad/core/sketch/imported.py` | 540 | Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3, X6 and X7; no Qt). |
-| `jjcad/core/sketch/insert_job.py` | 140 | Insert SVG and Insert DXF of a large drawing in a worker (Phase 2.5 item E28; architecture rule 12). |
+| `jjcad/core/sketch/hittest.py` | 291 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
+| `jjcad/core/sketch/imported.py` | 545 | Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3, X6 and X7; no Qt). |
+| `jjcad/core/sketch/insert_job.py` | 186 | Insert SVG and Insert DXF of a large drawing in a worker (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/core/sketch/judgement.py` | 316 | A new constraint's, a new dimension's or Toggle Driving's judgement on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28, the ``hamilton`` subagent's FAIL of session PP40, row 1). |
 | `jjcad/core/sketch/mirror.py` | 99 | The sketch Mirror: the model operation (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.13; U36, U37; decision 1 of 2026-10-24; no Qt). |
 | `jjcad/core/sketch/model.py` | 833 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
@@ -93,18 +93,20 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/orientation.py` | 470 | Which way round a sketch is, and a dimension edit that keeps it (Phase 2.5 item E10). |
 | `jjcad/core/sketch/passes.py` | 34 | The sketch's whole-sketch passes, counted (Phase 2.5 item E14c, decisions 533 and 541 (c)). |
 | `jjcad/core/sketch/pattern.py` | 421 | The sketch patterns: the model operation (Phase 2 chunk 5 item 7; reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21 and 26 to 31; departure 43; no Qt). |
-| `jjcad/core/sketch/profiles.py` | 707 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
+| `jjcad/core/sketch/profiles.py` | 717 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
+| `jjcad/core/sketch/read_job.py` | 170 | A large SVG or DXF read for its Insert dialog in a worker (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/core/sketch/regions.py` | 1103 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/relocate.py` | 487 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 173 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
+| `jjcad/core/sketch/shown.py` | 83 | A large sketch made ready to draw, off the window's thread (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/core/sketch/snaps.py` | 572 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
-| `jjcad/core/sketch/solve.py` | 1250 | Build the solver system from a ``Sketch``, run it and write the result back. |
+| `jjcad/core/sketch/solve.py` | 1288 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 303 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
-| `jjcad/core/sketch/svg.py` | 902 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
+| `jjcad/core/sketch/svg.py` | 911 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
 | `jjcad/core/sketch/svg_export.py` | 250 | SVG writing (Phase 2 chunk 6 item X8; a JJ CAD addition, Fusion has none [A10]; no Qt). |
 | `jjcad/core/sketch/transform.py` | 133 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
-| `jjcad/core/state.py` | 339 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
+| `jjcad/core/state.py` | 423 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
 | `jjcad/core/thumbnail.py` | 44 | Thumbnail helpers. |
 | `jjcad/core/units.py` | 120 | Length units. |
 | `jjcad/core/values.py` | 69 | A command's values (Phase 2.5 item E3a): a length or an angle given to a command is a number in database units (millimetres, degrees: architecture rule 9) or an expression string that may carry its unit and name the design's parameters, as Fusion's ``ValueInput`` takes a real or a string. A plain number inside a string is read in the design's unit, as it is everywhere an expression is typed. |
@@ -114,6 +116,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/kernel/measure.py` | 93 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 95 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
+| `jjcad/kernel/shown.py` | 159 | A large drawing shown as plain vertex arrays (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/kernel/step.py` | 148 | STEP reading (no UI, no subprocess logic here). |
 | `jjcad/kernel/step_worker.py` | 98 | The STEP import's work, run in a worker process: a STEP file is read and validated and the result written to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
 | `jjcad/kernel/text.py` | 218 | Text outlines from the system fonts through OCCT (Phase 2 chunk 4 item 4; no Qt, no ``core`` imports). |
@@ -154,21 +157,22 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/comb_dialog.py` | 155 | Setup Curvature Display (Phase 2 chunk 6b item N17, backlog P3; reference 5.8; Confirm row U99). |
 | `jjcad/plugins/sketch/constraint_ops.py` | 390 | The sketch's constraints and dimensions as typed operations (Phase 2.5 item E5c; API 1.28). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 156 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 1000 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/controller.py` | 1024 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
 | `jjcad/plugins/sketch/create_ops.py` | 302 | The sketch's create tools as typed operations (Phase 2.5 item E5b; API 1.27). |
 | `jjcad/plugins/sketch/dimension_box.py` | 282 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 414 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
-| `jjcad/plugins/sketch/edit_ops.py` | 205 | A drag let go, the palette's Linetype and its check boxes as typed operations (Phase 2.5 item E5e; API 1.30). |
+| `jjcad/plugins/sketch/edit_ops.py` | 210 | A drag let go, the palette's Linetype and its check boxes as typed operations (Phase 2.5 item E5e; API 1.30). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 173 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/examples.py` | 129 | An example of valid values, with the start it needs, for every command of the sketch plugin (Phase 2.5 item E5f; ``CommandSpec.example``, API 1.31): what the every-command test runs with no window, and what a tool host can show as a first call. Each start is typed commands run in order on a new design; ``{tmp}`` is a folder of the caller's. |
 | `jjcad/plugins/sketch/export_tools.py` | 348 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
-| `jjcad/plugins/sketch/feature.py` | 167 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
-| `jjcad/plugins/sketch/file_ops.py` | 424 | Insert DXF, Insert SVG, Export DXF and Export SVG as typed operations (Phase 2.5 item E5f; API 1.31). |
+| `jjcad/plugins/sketch/feature.py` | 208 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
+| `jjcad/plugins/sketch/file_ops.py` | 436 | Insert DXF, Insert SVG, Export DXF and Export SVG as typed operations (Phase 2.5 item E5f; API 1.31). |
 | `jjcad/plugins/sketch/help.py` | 518 | The sketch plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
 | `jjcad/plugins/sketch/insert_display.py` | 228 | What Insert DXF and Insert SVG show on the canvas before OK (chunk 6b item F22, decision 283, Confirm row U108). |
-| `jjcad/plugins/sketch/insert_svg_tools.py` | 692 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
-| `jjcad/plugins/sketch/insert_tools.py` | 768 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
-| `jjcad/plugins/sketch/insert_worker.py` | 198 | Insert SVG and Insert DXF of a large drawing on the Job class (Phase 2.5 item E28; architecture rule 12). |
+| `jjcad/plugins/sketch/insert_read.py` | 168 | A large file in an Insert dialog: read by a worker and shown by its arrays (Phase 2.5 item E28). |
+| `jjcad/plugins/sketch/insert_svg_tools.py` | 746 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
+| `jjcad/plugins/sketch/insert_tools.py` | 883 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
+| `jjcad/plugins/sketch/insert_worker.py` | 257 | Insert SVG and Insert DXF of a large drawing on the Job class (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/plugins/sketch/judging.py` | 258 | The window's new constraint, new dimension and Toggle Driving on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28). |
 | `jjcad/plugins/sketch/mirror_tools.py` | 415 | Mirror (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.2, 14.13; U36, U37; departures 40 and 42). |
 | `jjcad/plugins/sketch/modify_ops.py` | 600 | The sketch's modify tools as typed operations (Phase 2.5 item E5d; API 1.29). |
@@ -202,7 +206,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 206 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 2317 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 2322 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/collector.py` | 38 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
@@ -223,11 +227,11 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/__init__.py` | 8 | The OCCT viewer: a Qt-free ``Scene`` over V3d/AIS and the ``ViewerWidget``, a ``QOpenGLWidget`` the scene renders into, so Qt composites the canvas like any other widget (overlays, docks and status bar included). |
 | `jjcad/ui/viewer/interaction.py` | 37 | What an interaction handler receives from the canvas (API 1.6). |
 | `jjcad/ui/viewer/rubber_band.py` | 50 | The box-selection rectangle drawn over the canvas during a left drag. |
-| `jjcad/ui/viewer/scene.py` | 1377 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
+| `jjcad/ui/viewer/scene.py` | 1469 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-196 modules, 66878 lines.
+200 modules, 68192 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -423,6 +427,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | Waiting for that process | the job's own thread, `job-<job id>`, reads the worker's lines and then loads the bodies the worker wrote (the job's `after`, `importers.py:102`), so the window keeps painting; the UI polls the read with a `QTimer`, shows its stage and how far through it in the status bar, and a Cancel button beside it (`jjcad/plugins/shell/file_commands.py:186-248`); every worker is tied to the app by a Windows job object and ends with it (`jjcad/core/jobs.py`, `tie_to_this_process`) | the worker's time limit 30 minutes, only to catch a hung worker (`importers.py:26-31`, `53`) |
 | Python's cyclic garbage collector | while a window is open, the window's thread alone: CPython collects on whichever thread its count comes up on, and a collection on the thread reading a drawing, or on a job's, destroyed the Qt objects a closed window had left and crashed the next event (S354). Every `MainWindow` installs the application's collector (`jjcad/ui/collector.py`, a timer every 200 ms), which switches the automatic one off and collects by CPython's own rule (`jjcad/core/collecting.py`); a stretch that makes millions of objects that stay holds it off (`collecting.held_off`). A process with no window collects as CPython does | `tests/ui/test_collector.py`, `tests/unit/test_collecting.py` |
 | Reading a DXF or an SVG | in the app's own process, on the main thread: pure Python parsing (ezdxf; Python's expat through `xml.etree`, which stops an entity bomb and fetches no external entity, S134), never OCCT's reader or checker, so rule 10's worker is not used (the SPEC's X3, approved with decision 158); a DXF's splines pass through OCCT's 2D curve code in `kernel/bspline2d.py`, whose failures come back as a plain `ValueError` (S122); a file that cannot be read is refused in one plain sentence. Hardening against a hostile file (a `use` fan-out cap, expat's amplification limit) is **PLANNED: Phase 2.5** (S134 note 5, S135 note 5) | `jjcad/core/sketch/dxf.py:30-31`; `jjcad/core/sketch/svg.py:26-31` |
+| A large DXF or SVG (item E28) | by jobs: `sketch.read` reads a file of 250 KB or 5,000 entities and more for its Insert dialog (`core/sketch/read_job.py`), `sketch.insert` reads, places, solves, splits and builds it for a new sketch, the sketch being edited or File > Open (`core/sketch/insert_job.py`); the job's own thread reads what the worker wrote back in short calls, resting 2 ms after each, with the collector held off, and makes the vertex arrays the sketch is drawn by (`core/sketch/shown.py`, `kernel/shown.py`). A sketch of 5,000 curves or more is shown by those arrays, finished or open; picks in it ask the curves near the pointer (`hittest.Nearby`), and a command reads its members again only where a list of it is another (`state.read_keys`) | `tests/ui/sketch/test_insert_large.py`, `test_large_drawing_window.py`, `test_large_sketch_shown.py`, `tests/unit/sketch/test_large_sketch_paths.py`, `test_large_drawing_shown.py` |
 | Saving the layout | a single-shot `QTimer` after a dock change settles | `jjcad/ui/main_window.py:417-420` |
 | The frame-rate readout | a `QTimer` refreshing the label | `jjcad/ui/viewer/widget.py:126` |
 | The inference dwell | a single-shot `QTimer` per tool: the cursor resting on a point or curve adds it to the tracking set | `jjcad/plugins/sketch/tools.py:87-121` |

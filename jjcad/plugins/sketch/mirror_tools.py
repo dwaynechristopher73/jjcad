@@ -145,10 +145,10 @@ def enter_is_ok(tool, picked: bool) -> bool:  # ``picked`` has no default: its o
 
 def object_at(editor, xy, project) -> str | None:
     """The entity under a canvas point that a selection tool takes: a curve or a text, else a point entity."""
-    curve = pick_kinds(editor.sketch, xy, project, CURVES, PICK_PIXELS)
+    curve = pick_kinds(editor.sketch, xy, project, CURVES, PICK_PIXELS, near=editor.nearby())
     if curve is not None:
         return curve
-    point = pick_kinds(editor.sketch, xy, project, ("point",), PICK_PIXELS)
+    point = pick_kinds(editor.sketch, xy, project, ("point",), PICK_PIXELS, near=editor.nearby())
     return point if point is not None and point in editor.sketch.entities else None
 
 

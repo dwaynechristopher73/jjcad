@@ -280,7 +280,7 @@ class DimensionTool(SketchTool):
 
     # -- input ---------------------------------------------------------------------------------------
     def _pick(self, event) -> str | None:
-        item = pick_kinds(self.editor.sketch, event.xy, self.project, PICK_KINDS, PICK_PIXELS)
+        item = pick_kinds(self.editor.sketch, event.xy, self.project, PICK_KINDS, PICK_PIXELS, near=self.editor.nearby())
         if item is None:
             return None
         if not self._distinct([*self.picks, item]):

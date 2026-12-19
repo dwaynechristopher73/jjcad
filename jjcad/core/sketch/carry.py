@@ -144,7 +144,7 @@ def _regions_ops(regions: list[Any], cycles: list[Any]) -> list[tuple[str, str, 
     return _sliced("", "regions", out)
 
 
-_SKIPPED = ("name", "plane", "sketch", "report", "compound", "names", "profile_names", "regions")
+_SKIPPED = ("name", "plane", "sketch", "report", "compound", "names", "profile_names", "regions", "shown")
 
 
 def write_result(result: SketchResult, params: dict[str, Any], folder: str | Path, step: Step | None = None) -> dict[str, Any]:

@@ -48,10 +48,11 @@ path after it changed on disk keeps the path, the counts and the empty lists. So
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import marshal
 import weakref
-from typing import Any
+from typing import Any, NamedTuple
 
 import jjcad
 from jjcad.core import fileformat
@@ -174,7 +175,26 @@ def state_dump(session: Any, api_version: str = "", model: bool = False) -> dict
     return _plain(state)
 
 
+class Keys(dict[str, str]):
+    """``entity_keys`` as a transaction holds them: what a large sketch's members hold stands apart, under the
+    feature's name (``large``), the very reading of the last time where the sketch's lists are the ones it read (item
+    E28), so two readings of it are told alike without a look inside."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.large: dict[str, _Reading] = {}
+
+
 def entity_keys(document: Any) -> dict[str, str]:
+    """``read_keys`` as one plain map, a large sketch's members among the others."""
+    read = read_keys(document)
+    keys = dict(read)
+    for reading in read.large.values():
+        keys.update(reading.found)
+    return keys
+
+
+def read_keys(document: Any) -> Keys:
     """Every id the design holds, each with a text that changes when what it names does (item E3a): a feature
     (``feature:Box1``) by its saved form, a user parameter (``parameter:L``) by its record, a body (``Body1``) by the
     feature that made it and its shape's fingerprint (its counts of faces, edges and vertices, its box and where its
@@ -184,7 +204,7 @@ def entity_keys(document: Any) -> dict[str, str]:
     from jjcad.core.sketch.passes import walked
     from jjcad.kernel import measure
 
-    keys: dict[str, str] = {}
+    keys = Keys()
     for feature in document.features:
         saved = feature.serialize()
         params = saved.get("params", {})
@@ -215,9 +235,50 @@ MEMBER_TABLES = ("entities", "constraints", "dimensions")
 MEMBER_KEYS = True
 # feature -> {(table, id): (the member's saved form as marshal wrote it, its text)}; a feature that goes takes its own
 _member_texts: weakref.WeakKeyDictionary[Any, dict[tuple[str, str], tuple[bytes, str]]] = weakref.WeakKeyDictionary()
+# Item E28: a sketch of this many members or more is not read again while its lists are the very ones last read. A
+# feature's params are never changed in place (an undo step shares them: ``SketchFeature``), so a changed member means a
+# new list. Every command anywhere in a design read all the members of each of its sketches twice: at 55,929 curves the
+# insert's own command stood 0.84 s in it.
+LARGE_TABLES = 5_000
 
 
-def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], tables: dict[str, list], keys: dict[str, str]) -> bool:
+class _Reading(NamedTuple):
+    """One reading of a large sketch's members (``read_keys``)."""
+
+    name: str  # the feature's, which its members' keys begin with
+    tables: dict[str, list]  # the lists read, kept, so none of them can be another list in the same place
+    found: dict[str, str]  # each member's key and text
+    ids: list[str]  # the keys sorted
+    digest: str
+
+
+# feature -> its last two readings, so a large edit undone and done again is read once (the insert into an open sketch)
+_readings: weakref.WeakKeyDictionary[Any, list[_Reading]] = weakref.WeakKeyDictionary()
+
+
+def _sorted_ids(ids: list[str]) -> list[str]:
+    """``ids`` sorted in short steps, so a job's thread that sorts some hundred thousand holds Python's lock for none
+    of them long."""
+    runs = [sorted(ids[start : start + 10_000]) for start in range(0, len(ids), 10_000)]
+    return runs[0] if len(runs) == 1 else list(heapq.merge(*runs))
+
+
+def prepare(feature: Any) -> None:
+    """A new feature's members read beforehand, on any thread (a large insert's, item E28), so the command that adds it
+    reads nothing of them on the window's."""
+    keys = Keys()
+    saved = feature.serialize()
+    params = saved.get("params", {})
+    _member_keys(feature, saved, params, {t: params[t] for t in MEMBER_TABLES if isinstance(params.get(t), list)}, keys)
+
+
+def hand_over(made: Any, feature: Any) -> None:
+    """What ``prepare`` read of ``made`` taken as a reading of ``feature``, of the same name, which is about to hold the
+    same lists (``SketchEditor.take_built``)."""
+    _readings[feature] = [*_readings.get(made, [])[:1], *_readings.get(feature, [])[:1]]
+
+
+def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], tables: dict[str, list], keys: Keys) -> bool:
     """``entity_keys`` for one feature whose params hold member tables, each member's text kept while its saved form
     is the one the text was written from: the same bytes under ``marshal``, which tells 1 from 1.0 and from True as the
     text does (``==`` does not). The feature's own key is its saved form without the tables, then a digest of the
@@ -229,6 +290,12 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
         kept = _member_texts.get(feature, {})
     except TypeError:  # a feature that cannot be weakly referenced
         return False
+    rest = {**saved, "params": {key: value for key, value in params.items() if key not in tables}}
+    for whole in _readings.get(feature, ()):
+        if whole.name == feature.name and whole.tables.keys() == tables.keys() and all(whole.tables[t] is tables[t] for t in tables):
+            keys[f"feature:{feature.name}"] = json.dumps(_plain(rest), sort_keys=True) + "+" + whole.digest
+            keys.large[feature.name] = whole
+            return True
     now: dict[tuple[str, str], tuple[bytes, str]] = {}
     found: dict[str, str] = {}
     digest = hashlib.blake2b(digest_size=20)
@@ -254,10 +321,13 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
                 found[f"{feature.name}/{member['id']}"] = text
             digest.update(text.encode("utf-8"))
             digest.update(b"\x00")
-    rest = {**saved, "params": {key: value for key, value in params.items() if key not in tables}}
     keys[f"feature:{feature.name}"] = json.dumps(_plain(rest), sort_keys=True) + "+" + digest.hexdigest()
-    keys.update(found)
     _member_texts[feature] = now
+    if len(found) >= LARGE_TABLES:
+        keys.large[feature.name] = reading = _Reading(feature.name, dict(tables), found, _sorted_ids(list(found)), digest.hexdigest())
+        _readings[feature] = [reading, *_readings.get(feature, [])[:1]]
+    else:
+        keys.update(found)
     walked("entity_keys", made)
     # every member is still read: its saved form written by marshal and compared with the one its text was made from
     walked("entity_keys_read", sum(len(members) for members in tables.values()))
@@ -265,10 +335,24 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
 
 
 def changed_ids(before: dict[str, str], after: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
-    """The ids added, removed and modified between two ``entity_keys``, each sorted."""
+    """The ids added, removed and modified between two ``entity_keys`` (or ``read_keys``), each sorted."""
+    old, new = getattr(before, "large", {}), getattr(after, "large", {})
+    apart = [name for name in {**old, **new} if old.get(name) is not new.get(name)]  # the rest were not read again: no change
+    added: list[str] = []
+    removed: list[str] = []
+    alone = [name for name in apart if name not in old or name not in new]
+    if not any(key.startswith(f"{name}/") for name in alone for key in (before if name in new else after)):
+        for name in alone:  # a large sketch that came or went whole: all its members, sorted already
+            (added if name in new else removed).extend((new if name in new else old)[name].ids)
+        apart = [name for name in apart if name not in alone]
+    if apart:
+        before, after = dict(before), dict(after)
+        for name in apart:
+            before.update(old[name].found if name in old else {})
+            after.update(new[name].found if name in new else {})
     return (
-        sorted(key for key in after if key not in before),
-        sorted(key for key in before if key not in after),
+        sorted([*added, *(key for key in after if key not in before)]),
+        sorted([*removed, *(key for key in before if key not in after)]),
         sorted(key for key in after if key in before and after[key] != before[key]),
     )
 

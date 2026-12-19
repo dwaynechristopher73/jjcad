@@ -307,6 +307,7 @@ class _Sums:
 
     def __init__(self, doc, tolerance: float = APPROX_MM / UNIT_MM["in"], told: Told | None = None) -> None:
         self.doc = doc
+        self.most: int | None = None  # what the read's caller takes drawn again at most (``read_dxf``)
         self.told = Told(log, "entities") if told is None else told  # the read's lines to the log, the reader's own when it gives them
         self.tolerance = tolerance  # a rational spline's approximation, in the file's units; a file with no unit's when not given
         self.rationals: dict[int, _Stood | None] = {}  # an entity's id -> what a place copies in its stead (``rational``)
@@ -448,12 +449,14 @@ def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     own = sum(sums.held.values()) + sum(1 for entity in doc.modelspace() if entity.dxftype() == "INSERT") if again > EXPANDED_MOST else 0
     if not math.isfinite(again):
         raise too_many_drawn(name, "block references", own=own if math.isfinite(own) else 0)
-    if again > most_again(own):
+    if again > most_again(own, sums.most):
         raise too_many_drawn(name, "block references", again, own)
 
 
 class _Reader:
-    def __init__(self, name: str, doc: Any = None, unit: str | None = None) -> None:
+    def __init__(self, name: str, doc: Any = None, unit: str | None = None, most: int | None = None) -> None:
+        self.most = most  # what the caller takes drawn again at most (``read_dxf``), and the count from which the rule is asked
+        self.at_once = EXPANDED_MOST if most is None else min(most, EXPANDED_MOST)
         self.drawing = ImportedDrawing(name, unit=unit, stated_unit=unit)
         # millimetres per file unit; a file with no unit is taken at an inch, the larger of the design's two units, so
         # the approximation holds whichever of them the insert uses (Insert DXF's other units are rare for such a file)
@@ -462,6 +465,7 @@ class _Reader:
         self.doc = doc  # ezdxf's document, for a reference's block
         self.told = Told(log, "entities")  # the log's lines about single entities, a few of them (``imported.Told``)
         self.sums = _Sums(doc, APPROX_MM / self.per_unit, self.told)  # the blocks' costs and their rational splines, the count's and the walk's
+        self.sums.most = most
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
         # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
@@ -486,7 +490,7 @@ class _Reader:
             first = amount if own is None else own
             self.own += first
             self.again += amount - first
-        if self.again > EXPANDED_MOST and self.again > most_while_read():
+        if self.again > self.at_once and self.again > most_while_read(self.most):
             raise too_many_drawn(self.drawing.name, through, own=math.inf)
 
     def skip(self, kind: str) -> None:
@@ -844,25 +848,26 @@ def _open(path: Path):
     return doc, True
 
 
-def read_dxf(path) -> ImportedDrawing:
+def read_dxf(path, most: int | None = None) -> ImportedDrawing:
     """The model space of the DXF file at ``path`` as sketch geometry in the file's units (see the module), read on a
-    thread of its own (``imported.on_its_own_thread``): the caller waits for it, as before."""
-    return on_its_own_thread(_read_dxf, path)
+    thread of its own (``imported.on_its_own_thread``): the caller waits for it, as before. ``most``: refused past this
+    many pieces drawn again, whatever the rule allows the file (``imported.most_again``)."""
+    return on_its_own_thread(_read_dxf, path, most)
 
 
-def _read_dxf(path) -> ImportedDrawing:
+def _read_dxf(path, most: int | None = None) -> ImportedDrawing:
     path = Path(path)
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")
     doc, repaired = _open(path)
     try:
         code = int(doc.header.get("$INSUNITS", 0) or 0)
-        reader = _Reader(path.name, doc, INSUNITS.get(code))
+        reader = _Reader(path.name, doc, INSUNITS.get(code), most)
         try:
             refuse_past_the_most(doc, path.name, reader.sums)
             for entity in doc.modelspace():
                 reader.whole(entity)
-            if reader.again > EXPANDED_MOST and reader.again > most_again(reader.own):  # the rule, on all it drew once
+            if reader.again > reader.at_once and reader.again > most_again(reader.own, most):  # the rule, on all it drew once
                 raise too_many_drawn(path.name, "block references", own=reader.own)
         finally:
             reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too

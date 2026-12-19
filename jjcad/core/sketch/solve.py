@@ -732,15 +732,53 @@ class _Links:
         return self._by_link[link_id].offset_distance(link_id)  # type: ignore[attr-defined]
 
 
-def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, SketchSolverBackend]], placing: _Placing = NO_PLACING, turns: dict | None = None) -> bool:
+# Item E28: past this many pieces a solved piece's geometry is read off its backend at once and the backend let go. Each
+# outline of a text is a piece, its backend some 330 KB: kept to the end of the solve and, held in a cycle of the
+# package's own, until a collection after it, they took 7 GB for the 20,000 outlines of a 10,000-character text.
+LET_GO_PAST = 100
+_PLAIN = frozenset({"line", "arc", "circle", "ellipse", "ellipse_arc", "bspline", "point"})  # read back as new values, never into a list in place
+
+
+class _Read:
+    """A solved piece's geometry as its backend gave it, the backend gone."""
+
+    def __init__(self, sketch: Sketch, piece: _Piece, backend: SketchSolverBackend) -> None:
+        self.fields: dict[str, dict[str, Any]] = {}
+        for entity_id in piece.entities:
+            entity = copy.copy(sketch.entities[entity_id])
+            spec_of(entity).read_from_solver(backend, entity)
+            self.fields[entity_id] = {field.name: getattr(entity, field.name) for field in dataclasses.fields(entity)}
+
+    def write(self, entity: Any) -> None:
+        for name, value in self.fields[entity.id].items():
+            setattr(entity, name, value)
+
+
+def _let_go(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, pieces: int, placing: _Placing) -> Any:
+    """``backend``, or where the sketch is of many pieces and nothing after the solve asks it anything but the piece's
+    geometry (no offset link's distance, no placed copy's seed), that geometry alone."""
+    if pieces <= LET_GO_PAST or placing.copies or any(c.type == "offset" for c in piece.constraints) or any(sketch.entities[e].type not in _PLAIN for e in piece.entities):
+        return backend
+    read = _Read(sketch, piece, backend)
+    close = getattr(backend, "close", None)
+    if callable(close):
+        close()
+    return read
+
+
+def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, Any]], placing: _Placing = NO_PLACING, turns: dict | None = None) -> bool:
     """``write_back`` for the pieces: each entity from its piece's backend, the placed copies from their solved seeds
     (item E14), then the offset links once."""
     by_link: dict[str, SketchSolverBackend] = {}
     for piece, backend in solved:
         for entity_id in piece.entities:
             entity = sketch.entities[entity_id]
-            spec_of(entity).read_from_solver(backend, entity)
-        by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
+            if isinstance(backend, _Read):
+                backend.write(entity)
+            else:
+                spec_of(entity).read_from_solver(backend, entity)
+        if not isinstance(backend, _Read):  # a piece that holds an offset link keeps its backend
+            by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
     if placing.copies:
         _place_copies(sketch, placing, turns or {})
     changed = after_solve(sketch, _Links(by_link))
@@ -961,7 +999,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
     placing = _placing(sketch)
     turns = _turns(sketch, placing)
     whole = _split(sketch)
-    solved: list[tuple[_Piece, SketchSolverBackend]] = []
+    solved: list[tuple[_Piece, Any]] = []  # each with its backend, or what was read of it (``_let_go``)
     results: list[SolveResult] = []
     uncounted: list[_Piece] = []
     spent = 0.0
@@ -1034,7 +1072,7 @@ def _solve(sketch: Sketch, write: bool, probe: bool, previous: SolveReport | Non
             backend, result = _try_again(sketch, piece, backend, result, probe, budget)
         spent += result.probe_seconds
         results.append(result)
-        solved.append((piece, backend))
+        solved.append((piece, _let_go(sketch, piece, backend, len(whole), placing)))
         if stood and key is not None:
             to_prove.append((key, result, False))
     if wanted:

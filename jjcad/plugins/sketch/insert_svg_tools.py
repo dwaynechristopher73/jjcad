@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -39,13 +40,15 @@ from jjcad.core.session import Held
 from jjcad.core.sketch.check import refuse_past_reach
 from jjcad.core.sketch.imported import ImportedDrawing, ImportFileError, centred_map, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.read_job import LargeDrawing
 from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.transform import Similarity
 from jjcad.core.units import file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
-from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, insert_in_worker, large, leave_held_sketch, plane_text, preview_options
+from jjcad.plugins.sketch.insert_read import FileRead, LargeDisplay, placed_box, read_here
+from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, insert_in_worker, large, leave_held_sketch, open_in_worker, plane_text, preview_options
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
@@ -95,7 +98,10 @@ def open_svg(session, path: str) -> None:
     designs (item E19, decision 298, Confirm row U124); the drawing is at its true size either way."""
     parent = session.ui if hasattr(session.ui, "isVisible") else None
     try:
-        drawing = read_svg(path)
+        drawing = read_here(read_svg, path)
+        if drawing is None:
+            open_in_worker(session, "svg", path, "Cannot open SVG file")
+            return
         document = Document()
         document.display_unit = file_unit(drawing.stated_unit) or session.default_design_unit()
         sketch = Sketch(dict(XY))
@@ -134,6 +140,7 @@ class InsertSvgTool(SketchTool):
         self.dialog = dialog
         self.display = Display()
         self.sampled: ImportedDrawing | None = None  # the drawing the display holds, sampled when its file was chosen
+        self.large = LargeDisplay(session, editor.plane)  # a drawing a worker read, shown by its arrays (item E28)
         self.sim: Similarity | None = None
         self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
         self.grab_point: tuple[float, float] | None = None
@@ -152,6 +159,15 @@ class InsertSvgTool(SketchTool):
         screen's scale asks (F22)."""
         self.sim = self.dialog.placement()
         drawing = self.dialog.drawing
+        if isinstance(drawing, LargeDrawing) and self.sim is not None:
+            self.display.set([])
+            self.sampled = None
+            self.large.show(drawing, None, self.sim)
+            if self.dialog.view_fit.pending:
+                self.dialog.view_fit.shown(self.editor.plane, placed_box(drawing.box(), self.sim))
+            self.changed()
+            return
+        self.large.clear()
         if drawing is not self.sampled or self.sim is None:
             self.display.set(drawing.entities if self.sim is not None and drawing is not None else [])
             self.sampled = drawing if self.sim is not None else None
@@ -267,6 +283,7 @@ class InsertSvgTool(SketchTool):
         super().cancel()
 
     def stop(self) -> None:
+        self.large.clear()
         if not self.finishing:
             self.dialog.tool_ended()
         super().stop()
@@ -284,7 +301,8 @@ class InsertSvgDialog(QWidget):
         self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
         self.session = session
         self.region = parent
-        self.drawing: ImportedDrawing | None = None
+        self.drawing: ImportedDrawing | LargeDrawing | None = None
+        self.read = FileRead(self, session, "svg", self._loaded, self._said)  # a large file, read by a worker (item E28)
         self.box: tuple[float, float, float, float] | None = None
         self.plane: dict | None = None
         self.pick: PlaneSelect | None = None
@@ -428,7 +446,7 @@ class InsertSvgDialog(QWidget):
 
     # -- the file -------------------------------------------------------------------------------------------------
     def _first_file(self) -> None:
-        if not self._done and self.drawing is None:
+        if not self._done and self.drawing is None and not self.read.running:
             self.choose_file()
 
     def choose_file(self) -> None:
@@ -437,12 +455,26 @@ class InsertSvgDialog(QWidget):
             self.load(path)
 
     def load(self, path: str) -> None:
+        """The file chosen: read here and shown at once, or a large one by a worker while the dialog stays in use."""
+        self.read.stop()
         try:
-            drawing = read_svg(path)
+            drawing = read_here(read_svg, path)
         except ImportFileError as exc:
             self.message.setText(str(exc))
             return
-        box = drawing_box(drawing)
+        if drawing is None:
+            self.read.start(str(path))
+            return
+        self._loaded(str(path), drawing)
+
+    def _said(self, words: str) -> None:
+        if not self._done:
+            self.message.setText(words)
+
+    def _loaded(self, path: str, drawing: ImportedDrawing | LargeDrawing) -> None:
+        if self._done:
+            return
+        box = drawing.box() if isinstance(drawing, LargeDrawing) else drawing_box(drawing)
         if box is None:
             self.message.setText(f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip())
             return
@@ -586,6 +618,9 @@ class InsertSvgDialog(QWidget):
     def accept(self) -> None:
         if self._done:
             return
+        if self.read.running:
+            self.message.setText(self.read.still_reading())
+            return
         if self.drawing is None:
             self.message.setText("Select an SVG file to insert")
             return
@@ -606,6 +641,12 @@ class InsertSvgDialog(QWidget):
         if held is None or held.written:
             # into the active sketch; or into the preview sketch when a later step kept it (a parameter added while the
             # dialog was open, X7's review, finding 1), which keeps it and adds the geometry as a step of its own
+            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
+                if self._worker_takes(values, then=self._finish_kept if held is not None else None):
+                    self.held = None
+                    self.view_fit.keep()
+                    self.close_quietly()
+                return
             tool.finishing = True
             if not self._insert(values):
                 tool.finishing = False
@@ -620,14 +661,10 @@ class InsertSvgDialog(QWidget):
             self._end_tool()
             self._withdraw_sketch()  # the preview's sketch goes; the inserted sketch, under its name, is the one step
             params = {**values, "plane": plane, **({"options": options} if options else {})}
-            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
-                try:
-                    insert_in_worker(self.session, COMMAND, params, Path(self.path).name)
-                except Exception as exc:  # noqa: BLE001 - a refusal before the job starts is said on the message line
-                    self.message.setText(plain_words(exc))
-                    return
-                self.view_fit.keep()
-                self.close_quietly()
+            if large(self.drawing):
+                if self._worker_takes(params):
+                    self.view_fit.keep()
+                    self.close_quietly()
                 return
             if not self._insert(params):
                 return
@@ -637,6 +674,20 @@ class InsertSvgDialog(QWidget):
         if canvas is not None and getattr(canvas, "scene", None) is not None:
             canvas.fit()
         _status(self.session, self.inserted)
+
+    def _finish_kept(self) -> None:
+        """The preview's sketch, kept by a later step, left closed with the drawing in it (S123)."""
+        self.session.invoke("sketch.finish", {})
+
+    def _worker_takes(self, values: dict, then: Callable[[], None] | None = None) -> bool:
+        """OK's values handed to the worker (``insert_in_worker``); a refusal before it starts is said on the message
+        line and the dialog stays."""
+        try:
+            insert_in_worker(self.session, COMMAND, values, Path(self.path).name, then)
+        except Exception as exc:  # noqa: BLE001 - the refusal's words, its code in the log
+            self.message.setText(plain_words(exc))
+            return False
+        return True
 
     def _insert(self, values: dict) -> bool:
         """OK's values handed to the typed ``sketch.insert_svg``; its words for the status bar kept, or its refusal on
@@ -656,6 +707,7 @@ class InsertSvgDialog(QWidget):
     def _closed_by_panel(self) -> None:
         if not self._done:
             self._done = True
+            self.read.stop()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
@@ -664,6 +716,7 @@ class InsertSvgDialog(QWidget):
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
             self._done = True
+            self.read.stop()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
@@ -673,6 +726,7 @@ class InsertSvgDialog(QWidget):
         if self._done:
             return
         self._done = True
+        self.read.stop()
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()

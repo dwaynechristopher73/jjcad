@@ -120,7 +120,7 @@ class Transaction:
             "provisional": dict(session._provisional),
             "selection": list(session.selection),
             "counters": session.document.counters(),
-            "keys": state.entity_keys(session.document),
+            "keys": state.read_keys(session.document),
         }
         # Last, once nothing more can fail here (no ``__exit__`` follows a failed ``__enter__``): no step is dropped for
         # the undo limit while this is open, since the mark is a place in the list.
@@ -145,7 +145,7 @@ class Transaction:
                 self.fail(error_of(exc))
             if self.ok:
                 try:
-                    added, removed, modified = state.changed_ids(held["keys"], state.entity_keys(session.document))
+                    added, removed, modified = state.changed_ids(held["keys"], state.read_keys(session.document))
                     self.changed = Changed(tuple(added), tuple(removed), tuple(modified))
                 except Exception as fault:  # noqa: BLE001 - what changed cannot be read: the transaction fails and is taken back
                     log.exception("What %s changed could not be read", self.label or "the transaction")

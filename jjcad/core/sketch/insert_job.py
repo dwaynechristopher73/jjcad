@@ -15,30 +15,45 @@ SVG, ``angle``, ``h_flip``, ``v_flip``, ``scale``; for a DXF ``units``), ``unit`
 file and ``units`` name none), ``label`` (``Insert SVG``), ``reach`` (the params a refusal past the reach names) and
 ``sketches``: each new sketch's ``name``, ``plane`` (as saved), ``frame`` (the plane as the app read it: origin, X and
 Y), ``options`` and ``layers`` (the DXF layers it takes; none: all). ``out_dir`` is the job's folder.
+
+Two more ways in (item E28's last part). A sketch with ``into`` is the one being edited, its params as it stands: the
+drawing is placed in it and the whole solved as an edit's commit solves it, then solved again from what it keeps, so
+the app takes the edit as made (``SketchEditor.take_built``). ``values`` holding ``as_drawn`` is File > Open of the file:
+the drawing where its own origin puts it, in the file's unit or else ``unit``, and the answer names the unit the new
+design takes (``display_unit``).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from jjcad.core import collecting
 from jjcad.core.errors import coded
-from jjcad.core.sketch import carry
-from jjcad.core.sketch.check import REACH, past_reach
+from jjcad.core.sketch import carry, shown
+from jjcad.core.sketch.check import REACH, past_reach, refuse_past_reach, refusal_code
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, centred_map, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, build_result
+from jjcad.core.sketch.read_job import read
 from jjcad.core.sketch.solve import ProvenPieces, solve_sketch
 from jjcad.core.sketch.transform import Similarity
+from jjcad.core.units import file_unit
 
 KIND = "sketch.insert"
+Say = Callable[[str, float], None]
 MISSING_UNITS = "The selected DXF file does not contain units information. The design's units will be used."
 READING = "reading {name}"
 PLACING = "placing {name}"
 SOLVING = "solving {sketch}"
-BUILDING = "splitting {sketch} into profiles"
+DRAWING = "drawing {sketch}"
+SPLITTING = "splitting {sketch} into profiles"
+FILLING = "building {sketch}'s profiles"
 WRITING = "handing {sketch} over"
+# where each stage of one sketch's work begins, as a part of it: the shares measured at 27,962 and 279,649 curves
+AT = {SOLVING: 0.0, DRAWING: 0.1, SPLITTING: 0.2, FILLING: 0.45, WRITING: 0.75}
 
 
 def summary(drawing: ImportedDrawing, count: int, read_in: str | None = None, units_note: bool = True) -> str:
@@ -53,6 +68,8 @@ def summary(drawing: ImportedDrawing, count: int, read_in: str | None = None, un
 def placement(reader: str, drawing: ImportedDrawing, values: dict[str, Any], unit: str) -> tuple[Similarity, str | None]:
     """The map from the file's numbers to sketch millimetres the typed command reads from ``values`` (its lengths and
     its angle already in millimetres and degrees), and for a DXF the unit it was read in when that is not ``unit``."""
+    if values.get("as_drawn"):  # File > Open: an SVG is in millimetres, a DXF in its own unit or the new design's
+        return Similarity(1.0 if reader == "svg" else UNIT_MM[drawing.unit or unit]), None
     if reader == "svg":
         box = drawing_box(drawing)
         if box is None:
@@ -78,32 +95,43 @@ def plane_from_frame(frame: list[list[float]]) -> SketchPlane:
     return SketchPlane(origin, x_dir, y_dir)  # type: ignore[arg-type]
 
 
-def build(name: str, params: dict[str, Any], plane: SketchPlane) -> Any:
+def build(name: str, params: dict[str, Any], plane: SketchPlane, say: Say = lambda _stage, _part: None) -> Any:
     """The sketch ``params`` solved and built as a new sketch feature's first regeneration does: nothing carried from
-    a last solve or build (``SketchFeature.execute``)."""
+    a last solve or build (``SketchFeature.execute``). ``say`` is told each stage and how far through it the work is."""
+    say(SOLVING, 0.0)
     sketch = Sketch.from_params(params)
     report = solve_sketch(sketch, previous=None, keep_sides=True, proven=ProvenPieces(), given=None)
     if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
         sketch = Sketch.from_params(params)
-    return build_result(name, sketch, plane, report, previous=None)
+    stages = {"edges": DRAWING, "split": SPLITTING, "faces": FILLING}
+    return build_result(name, sketch, plane, report, previous=None, step=lambda stage, part: say(stages[stage], part))
+
+
+def settled(params: dict[str, Any]) -> dict[str, Any]:
+    """An edited sketch's params as its commit keeps them: the whole solved, refused in the solve's words when it will
+    not solve (``SketchEditor.commit``; the build after this solves them once more, as the commit's safety net does)."""
+    sketch = Sketch.from_params(params)
+    report = solve_sketch(sketch, proven=ProvenPieces())
+    if report.status in ("failed", "degenerate"):
+        raise coded(SketchError(report.message or "The sketch does not solve with the drawing in it"), refusal_code(report.message, "sketch.refused"))
+    return sketch.to_params()
 
 
 def run(params: dict[str, Any], report: Any) -> dict[str, Any]:
-    """The worker's side (``jobs.KINDS``): see the module."""
-    from jjcad.core.sketch.dxf import read_dxf
-    from jjcad.core.sketch.svg import read_svg
+    """The worker's side (``jobs.KINDS``): see the module. The collector is held off: what is made here stays to the end,
+    and its passes over it took a sixth of the time."""
+    with collecting.held_off():
+        return _run(params, report)
 
+
+def _run(params: dict[str, Any], report: Any) -> dict[str, Any]:
     reader, path = str(params["reader"]), str(params["file"])
     name = Path(path).name
     report(None, READING.format(name=name))
-    try:
-        drawing = (read_svg if reader == "svg" else read_dxf)(path)
-    except OSError as exc:
-        raise coded(SketchError(f"{name} could not be read ({exc.strerror or exc})"), "import.file.invalid", params=("file",)) from None
-    except SketchError as exc:  # ImportFileError keeps its own code (a damaged file's, or one that asks too much)
-        raise coded(exc, getattr(exc, "code", "import.file.invalid"), params=("file",)) from None
+    drawing = read(reader, path)
     sim, read_in = placement(reader, drawing, dict(params.get("values") or {}), str(params.get("unit", "mm")))
     label, out_dir = str(params.get("label", "Insert")), Path(params["out_dir"])
+    opened = bool((params.get("values") or {}).get("as_drawn"))
     planned = list(params["sketches"])
     parts = drawing.by_layer() if any(plan.get("per_layer") for plan in planned) else {}  # each layer's entities, in one pass
     made: list[dict[str, Any]] = []
@@ -114,7 +142,8 @@ def run(params: dict[str, Any], report: Any) -> dict[str, Any]:
         source = parts.get(layers[0]) if plan.get("per_layer") else drawing
         if source is None:
             continue
-        sketch = Sketch(dict(plan["plane"]))
+        into = plan.get("into")
+        sketch = Sketch(dict(plan["plane"])) if into is None else Sketch.from_params(into)
         sketch.options.update(plan.get("options") or {})
         try:
             count = len(place(sketch, source, sim, layers))
@@ -123,18 +152,35 @@ def run(params: dict[str, Any], report: Any) -> dict[str, Any]:
         if not count:
             continue
         sketch_params = sketch.to_params()
+        if opened:
+            refuse_past_reach(sketch, drawing.name, reader.upper())
         far = past_reach(Sketch.from_params(sketch_params))
         if far:
             raise coded(SketchError(f"{label} was not done, so nothing changed: {far[0]}"), REACH, params=tuple(params.get("reach", ("x", "y"))))
-        made.append({"name": plan["name"], "params": sketch_params, "frame": plan["frame"], "entities": count})
+        made.append({"name": plan["name"], "params": sketch_params, "frame": plan["frame"], "entities": count, "into": into is not None})
         total += count
+    answer = {"sketches": made, "entities": total, "message": summary(drawing, total, read_in, units_note=reader == "dxf")}
+    if opened:
+        unit = file_unit(drawing.stated_unit)
+        answer["display_unit"] = unit.value if unit is not None else None
+        if not made:
+            answer["message"] = f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip()
+    del drawing  # a large one's entities are not held through the build of the sketches made of them
+    parts.clear()
+    source = sketch = None
     # with nothing placed the answer names no sketch: the typed command, given nothing prepared, refuses it in its own words
     for n, entry in enumerate(made):
         sketch_name = entry["name"]
-        report(n / len(made), SOLVING.format(sketch=sketch_name) + " and " + BUILDING.format(sketch=sketch_name))
-        sketch_params = entry.pop("params")
-        result = build(sketch_name, sketch_params, plane_from_frame(entry["frame"]))
+
+        def say(stage: str, part: float, n: int = n, sketch_name: str = sketch_name) -> None:
+            begins = AT[stage]
+            ends = min([at for at in AT.values() if at > begins], default=1.0)
+            report((n + begins + part * (ends - begins)) / len(made), stage.format(sketch=sketch_name))
+
+        say(SOLVING, 0.0)
+        sketch_params = settled(entry.pop("params")) if entry["into"] else entry.pop("params")
+        result = build(sketch_name, sketch_params, plane_from_frame(entry["frame"]), say)
+        shown.mesh(result)  # its fills' triangles go with its faces, so the app's thread makes none
         entry["folder"] = str(out_dir / f"sketch{n}")
-        report(n / len(made), WRITING.format(sketch=sketch_name))
-        carry.write_result(result, sketch_params, entry["folder"])
-    return {"sketches": made, "entities": total, "message": summary(drawing, total, read_in, units_note=reader == "dxf")}
+        carry.write_result(result, sketch_params, entry["folder"], lambda part, _words, say=say: say(WRITING, part))
+    return answer

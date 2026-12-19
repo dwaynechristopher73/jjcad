@@ -31,12 +31,14 @@ every layer, in the file's unit or else the new document's (DX1's second half).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -60,12 +62,14 @@ from jjcad.core.sketch.check import refuse_past_reach
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, place
 from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.read_job import LargeDrawing
 from jjcad.core.sketch.transform import Similarity, transformed
-from jjcad.core.units import file_unit
+from jjcad.core.units import Unit, file_unit
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.file_ops import MISSING_UNITS, PER_LAYER, SINGLE, sketch_features, summary, unique_name  # noqa: F401 - unique_name kept importable here
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
+from jjcad.plugins.sketch.insert_read import FileRead, LargeDisplay, placed_box, read_here
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.tools import SketchTool
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
@@ -99,14 +103,14 @@ HELD = "{name} is being inserted: wait for it, or press Cancel in the status bar
 _running: dict[int, tuple[Any, QTimer]] = {}
 
 
-def insert_readout(name: str, progress: float | None, message: str) -> str:
-    """The status bar's line while a large drawing is inserted: the file, the stage the worker is at and how far
-    through it, or plainly that the stage gives no figure (the STEP import's words, Confirm row U125)."""
+def insert_readout(name: str, progress: float | None, message: str, doing: str = "Inserting") -> str:
+    """The status bar's line while a large drawing is inserted or opened: the file, the stage the worker is at and how
+    far through it, or plainly that the stage gives no figure (the STEP import's words, Confirm row U125)."""
     if not message:
-        return f"Inserting {name}..."
+        return f"{doing} {name}..."
     if progress is None:
-        return f"Inserting {name}: {message} (no progress figure for this stage)"
-    return f"Inserting {name}: {message} ({progress * 100:.0f}%)"
+        return f"{doing} {name}: {message} (no progress figure for this stage)"
+    return f"{doing} {name}: {message} ({progress * 100:.0f}%)"
 
 
 def _status_button(session, key: str, text: str | None, callback=None) -> None:
@@ -125,19 +129,11 @@ def insert_running(session) -> bool:
     return id(session) in _running
 
 
-def insert_in_worker(session, command: str, params: dict, name: str) -> Any:
-    """OK on a large drawing (``insert_worker.WORKER_FROM`` entities or more) with a new sketch to make: the insert
-    runs as a job in a worker (``insert_worker.start``) and the window answers throughout. The status bar shows the
-    stage and how far it is, with a Cancel button; the design takes no other edit meanwhile (``Session.held``). Once
-    the job is done the typed ``command`` runs with the same ``params`` and takes what the job made: one undo step, the
-    view fitted to the design, its words in the status bar. Cancel leaves the design as it was. A refusal before the
-    job starts (``insert_worker.plan``) is raised to the dialog, which says it."""
-    from jjcad.plugins.sketch import insert_worker
-
-    job = insert_worker.start(session, command, params)
-    document = session.document
-    session.held = HELD.format(name=name)
-    shown = insert_readout(name, None, "")
+def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], None]) -> None:
+    """The status bar's progress line and Cancel button while ``job`` runs, the window's event loop going on; ``ended``
+    runs on the window's thread once it is done, however it ended, with no mouse button held (a drag is never cut
+    short by a step of the design)."""
+    shown = insert_readout(name, None, "", doing)
     _status(session, shown)
     _status_button(session, CANCEL_BUTTON, "Cancel", job.cancel)
     timer = QTimer()
@@ -148,14 +144,36 @@ def insert_in_worker(session, command: str, params: dict, name: str) -> Any:
         nonlocal shown
         if not job.done:
             now = job.snapshot()
-            text = insert_readout(name, now.get("progress"), now["message"])
+            text = insert_readout(name, now.get("progress"), now["message"], doing)
             if text != shown:  # the bar is written only when the worker has said something new
                 shown = text
                 _status(session, text)
             return
+        if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+            return
         timer.stop()
         _running.pop(id(session), None)
         _status_button(session, CANCEL_BUTTON, None)
+        ended(job)
+
+    timer.timeout.connect(poll)
+    timer.start()
+
+
+def insert_in_worker(session, command: str, params: dict, name: str, then: Callable[[], None] | None = None) -> Any:
+    """OK on a large drawing (``insert_worker.WORKER_FROM`` entities or more): the insert runs as a job in a worker
+    (``insert_worker.start``) and the window answers throughout. The status bar shows the stage and how far it is, with
+    a Cancel button; the design takes no other edit meanwhile (``Session.held``). Once the job is done the typed
+    ``command`` runs with the same ``params`` and takes what the job made: one undo step, the view fitted to the design,
+    its words in the status bar; ``then`` runs after it. Cancel leaves the design as it was. A refusal before the job
+    starts (``insert_worker.plan``) is raised to the dialog, which says it."""
+    from jjcad.plugins.sketch import insert_worker
+
+    job = insert_worker.start(session, command, params)
+    document = session.document
+    session.held = HELD.format(name=name)
+
+    def ended(job: Any) -> None:
         session.held = ""
         if job.state == "cancelled":
             _status(session, f"Insert of {name} cancelled: the design is as it was.")
@@ -172,20 +190,67 @@ def insert_in_worker(session, command: str, params: dict, name: str) -> Any:
         except Exception as exc:  # noqa: BLE001 - a refusal is said in the status bar, its code in the log
             _status(session, f"{name} was not inserted: {plain_words(exc)}")
             return
+        if then is not None:
+            then()
         canvas = session.view
         if canvas is not None and getattr(canvas, "scene", None) is not None:
             canvas.fit()
         _status(session, words)
 
-    timer.timeout.connect(poll)
-    timer.start()
+    _follow(session, job, name, "Inserting", ended)
+    return job
+
+
+def _may_replace(session) -> bool:
+    """Whether the open design's unsaved changes may go, by the window's own question (its registered close checks)."""
+    ask = getattr(session.ui, "may_close", None)
+    return bool(ask()) if callable(ask) else True
+
+
+def open_in_worker(session, reader: str, path: str, title: str) -> Any:
+    """File > Open of a large SVG or DXF (item E28): the new design's sketch is made by a worker while the window
+    answers, the open design kept and editable until then, as a STEP file's open does; once made, the new design takes
+    its place, unless the open one was changed since Open asked about it and the person, asked again, keeps it
+    (decision 394). ``title`` heads the box a refusal is said in."""
+    from jjcad.plugins.sketch import insert_worker
+
+    parent = session.ui if hasattr(session.ui, "isVisible") else None
+    if insert_running(session):
+        QMessageBox.information(parent, "Open running", "Another file is still being read.")
+        return None
+    name = Path(path).name
+    asked_of = (session.document, session.changes)  # the design Open's unsaved-changes question was answered for
+    default = session.default_design_unit()
+    job = insert_worker.start_open(session, reader, path, default.value)
+
+    def ended(job: Any) -> None:
+        if job.state == "cancelled":
+            _status(session, f"Open of {name} cancelled")
+            return
+        prepared = job.outcome
+        if job.error is not None or prepared is None or not prepared.features:
+            _status(session, "")
+            QMessageBox.warning(parent, title, job.error.message if job.error is not None else prepared.message)
+            return
+        if session.dirty and (session.document, session.changes) != asked_of and not _may_replace(session):
+            _status(session, f"{name} was not opened: {session.title.rstrip('*')} was kept as it is.")
+            return
+        document = Document()
+        document.display_unit = Unit(prepared.display_unit) if prepared.display_unit else default
+        for feature in prepared.features:
+            document.add_feature(feature)
+        document.regenerate()
+        session.set_document(document)
+        _status(session, prepared.message)
+
+    _follow(session, job, name, "Opening", ended)
     return job
 
 
 def large(drawing) -> bool:
     from jjcad.plugins.sketch.insert_worker import WORKER_FROM
 
-    return drawing is not None and len(drawing.entities) >= WORKER_FROM
+    return drawing is not None and drawing.size >= WORKER_FROM
 
 
 def document_quantity(session, text: str) -> Quantity:
@@ -211,7 +276,10 @@ def open_dxf(session, path: str) -> None:
     (item E19, decision 298, Confirm row U124); a file that names none is read in that unit, as before."""
     parent = session.ui if hasattr(session.ui, "isVisible") else None
     try:
-        drawing = read_dxf(path)
+        drawing = read_here(read_dxf, path)
+        if drawing is None:
+            open_in_worker(session, "dxf", path, "Cannot open DXF file")
+            return
         document = Document()
         document.display_unit = file_unit(drawing.stated_unit) or session.default_design_unit()
         unit = drawing.unit or document.display_unit.value
@@ -290,6 +358,7 @@ class InsertDxfTool(SketchTool):
         super().__init__(session, editor)
         self.dialog = dialog
         self.display = Display()
+        self.large = LargeDisplay(session, editor.plane)  # a drawing a worker read, shown by its arrays (item E28)
         self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
         self.refresh()
 
@@ -301,6 +370,14 @@ class InsertDxfTool(SketchTool):
         every frame, drawn as fine as the screen's scale asks (``Display``, F22); the view fitted to them when their
         file was just chosen or Units just made them another size (F26)."""
         drawing, sim = self.dialog.drawing, self.dialog.placement()
+        if isinstance(drawing, LargeDrawing):
+            ticked = self.dialog.ticked_layers()
+            self.display.set([])
+            self.large.show(drawing, ticked, sim)
+            self.dialog.view_fit.shown(self.editor.plane, placed_box(drawing.box(ticked), sim))
+            self.changed()
+            return
+        self.large.clear()
         images = []
         for entity, _layer in drawing.on_layers(self.dialog.ticked_layers()) if drawing is not None else ():  # each ticked name compared once (item E15b)
             try:
@@ -337,6 +414,7 @@ class InsertDxfTool(SketchTool):
         super().cancel()
 
     def stop(self) -> None:
+        self.large.clear()
         if not self.finishing:
             self.dialog.tool_ended()
         super().stop()
@@ -351,7 +429,8 @@ class InsertDxfDialog(QWidget):
         self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
         self.session = session
         self.region = parent
-        self.drawing: ImportedDrawing | None = None
+        self.drawing: ImportedDrawing | LargeDrawing | None = None
+        self.read = FileRead(self, session, "dxf", self._loaded, self._said)  # a large file, read by a worker (item E28)
         self.plane: dict | None = None
         self.pick: PlaneSelect | None = None
         self.tool: InsertDxfTool | None = None
@@ -499,10 +578,24 @@ class InsertDxfDialog(QWidget):
             self.load(path)
 
     def load(self, path: str) -> None:
+        """The file chosen: read here and shown at once, or a large one by a worker while the dialog stays in use."""
+        self.read.stop()
         try:
-            drawing = read_dxf(path)
+            drawing = read_here(read_dxf, path)
         except ImportFileError as exc:
             self.message.setText(str(exc))
+            return
+        if drawing is None:
+            self.read.start(str(path))
+            return
+        self._loaded(str(path), drawing)
+
+    def _said(self, words: str) -> None:
+        if not self._done:
+            self.message.setText(words)
+
+    def _loaded(self, path: str, drawing: ImportedDrawing | LargeDrawing) -> None:
+        if self._done:
             return
         self.drawing, self.path = drawing, str(path)
         self.file.setText(Path(path).name)
@@ -517,7 +610,7 @@ class InsertDxfDialog(QWidget):
             self.loading = False
         self.units_warning.setVisible(drawing.unit is None)
         self._show_layers()
-        self.message.setText(drawing.skipped_message() if not drawing.entities else "")
+        self.message.setText(drawing.skipped_message() if not drawing.size else "")
         self.updateGeometry()
         refit = getattr(self.window(), "refit_command_dialog", None)
         if callable(refit):  # the layers and the warning made the dialog taller: the column gives it room again
@@ -582,7 +675,7 @@ class InsertDxfDialog(QWidget):
     def _start_tool(self) -> None:
         """With a file that holds geometry and the sketch known: the preview in the sketch, a new one on the picked
         plane when no sketch is active (Insert SVG's pattern)."""
-        if self._done or self.tool is not None or self.drawing is None or not self.drawing.entities:
+        if self._done or self.tool is not None or self.drawing is None or not self.drawing.size:
             return
         controller = ctl.controller(self.session)
         editor = self._editor()
@@ -642,6 +735,9 @@ class InsertDxfDialog(QWidget):
     def accept(self) -> None:
         if self._done:
             return
+        if self.read.running:
+            self.message.setText(self.read.still_reading())
+            return
         if self.drawing is None:
             self.message.setText("Select a DXF file to insert")
             return
@@ -661,6 +757,12 @@ class InsertDxfDialog(QWidget):
         if editor is not None and not per_layer and (held is None or kept):
             # into the active sketch; or into the preview's sketch when a later step kept it, which keeps it and adds the
             # curves as a step of their own, as Insert SVG does
+            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
+                if self._worker_takes(values, then=self._finish_kept if held is not None else None):
+                    self.held = None
+                    self.view_fit.keep()
+                    self.close_quietly()
+                return
             if tool is not None:
                 tool.finishing = True
             if not self._insert(values):
@@ -693,14 +795,10 @@ class InsertDxfDialog(QWidget):
             elif editor is not None:
                 self.session.invoke("sketch.finish", {})  # One Sketch per Layer: the open sketch is finished first (S123)
             params = {**values, "plane": plane_text(plane), **({"options": options} if options else {})}
-            if large(self.drawing):  # item E28: the dialog closes and a worker inserts it, the window answering
-                try:
-                    insert_in_worker(self.session, COMMAND, params, Path(self.path).name)
-                except Exception as exc:  # noqa: BLE001 - a refusal before the job starts is said on the message line
-                    self.message.setText(plain_words(exc))
-                    return
-                self.view_fit.keep()
-                self.close_quietly()
+            if large(self.drawing):
+                if self._worker_takes(params):
+                    self.view_fit.keep()
+                    self.close_quietly()
                 return
             if not self._insert(params):
                 return
@@ -710,6 +808,20 @@ class InsertDxfDialog(QWidget):
         if canvas is not None and getattr(canvas, "scene", None) is not None:
             canvas.fit()
         _status(self.session, self.inserted)
+
+    def _finish_kept(self) -> None:
+        """The preview's sketch, kept by a later step, left closed with the drawing in it (DX23)."""
+        self.session.invoke("sketch.finish", {})
+
+    def _worker_takes(self, values: dict, then: Callable[[], None] | None = None) -> bool:
+        """OK's values handed to the worker (``insert_in_worker``); a refusal before it starts is said on the message
+        line and the dialog stays."""
+        try:
+            insert_in_worker(self.session, COMMAND, values, Path(self.path).name, then)
+        except Exception as exc:  # noqa: BLE001 - the refusal's words, its code in the log
+            self.message.setText(plain_words(exc))
+            return False
+        return True
 
     def _insert(self, values: dict) -> bool:
         """OK's values handed to the typed ``sketch.insert_dxf``; its words for the status bar kept, or its refusal on
@@ -732,6 +844,7 @@ class InsertDxfDialog(QWidget):
     def _closed_by_panel(self) -> None:
         if not self._done:
             self._done = True
+            self.read.stop()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
@@ -740,6 +853,7 @@ class InsertDxfDialog(QWidget):
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
             self._done = True
+            self.read.stop()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
@@ -749,6 +863,7 @@ class InsertDxfDialog(QWidget):
         if self._done:
             return
         self._done = True
+        self.read.stop()
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()

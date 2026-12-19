@@ -1,0 +1,231 @@
+"""Phase 2.5 item E28 on the real window, the ways a large drawing comes in beside a new sketch's insert
+(``test_insert_large.py``): the Insert dialogs' read by a worker and its preview, an insert into the sketch being edited,
+File > Open.
+
+Small files, taken for large by ``WORKER_FROM`` set to a handful, so each way is walked whole in a second or two; QTest
+clicks and keys, the file selections answered by a stub, the verdicts from the canvas's pixels and the window's words."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import ezdxf
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QToolButton
+
+from jjcad.core.sketch import shown
+from jjcad.plugins.sketch import insert_read, insert_tools, insert_worker
+from jjcad.plugins.sketch import insert_svg_tools
+from jjcad.ui import theme
+from tests.ui.sketch import test_insert_dxf
+from tests.ui.sketch.conftest import LEFT, at, grab_canvas, has_colour_near, settle, start_sketch_on_xy
+from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, is_fixed_green, retype
+from tests.ui.sketch.test_insert_svg import FLAG, is_preview_blue, open_dialog
+from tests.ui.sketch.test_large_sketch_shown import coloured
+from tests.unit.sketch.test_import_work_counted import glyph_text
+
+
+@pytest.fixture(autouse=True)
+def few_are_large(monkeypatch):
+    for module in (insert_worker, insert_read):
+        monkeypatch.setattr(module, "WORKER_FROM", 5)
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 5)
+
+
+@pytest.fixture
+def plate(tmp_path) -> Path:
+    """Two layers: CUT's rectangle of 80 by 40 and its two middle lines, HOLES' circle to its right."""
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 4
+    model = doc.modelspace()
+    corners = [(0, 0), (80, 0), (80, 40), (0, 40)]
+    for a, b in zip(corners, corners[1:] + corners[:1], strict=True):
+        model.add_line(a, b, dxfattribs={"layer": "CUT"})
+    model.add_line((0, 20), (80, 20), dxfattribs={"layer": "CUT"})
+    model.add_circle((110, 20), 10, dxfattribs={"layer": "HOLES"})
+    path = tmp_path / "plate.dxf"
+    doc.saveas(path)
+    return path
+
+
+def near(window, canvas, session, places, predicate) -> float:
+    image, ratio = grab_canvas(window, canvas)
+    return sum(has_colour_near(image, ratio, at(canvas, session, x, y), predicate, radius=2) for x, y in places) / len(places)
+
+
+def worked(session, qtbot) -> None:
+    """The job in the status bar followed to its end."""
+    qtbot.waitUntil(lambda: not insert_tools.insert_running(session), timeout=60_000)
+
+
+def cancel_button(window):
+    return window.findChild(QToolButton, f"status_button:{insert_tools.CANCEL_BUTTON}")
+
+
+CUT = [(x, y) for x in range(5, 80, 10) for y in (0, 20, 40)]
+HOLES = [(100, 20), (120, 20), (110, 10), (110, 30)]
+
+
+def test_insert_dxfs_dialog_shows_a_large_file_a_worker_read_and_follows_its_values(window, canvas, session, qtbot, monkeypatch, plate):
+    """The message line says the file is read and OK waits for it; then its layers are listed, the drawing shown in
+    the preview's blue, moved by X Distance, a layer unticked gone from it; OK inserts what is shown, into the sketch
+    being edited, as one undo step."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate)
+    dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    assert dialog.read.running and dialog.message.text() == "Reading plate.dxf..."
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert dialog.message.text() == "plate.dxf is still being read: wait for it, or press Cancel"
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    settle(qtbot, canvas, 3)
+    assert dialog.message.text() == "" and dialog.file.text() == "plate.dxf"
+    assert [dialog.layers.item(i).text() for i in range(dialog.layers.count())] == ["CUT (5)", "HOLES (1)"]
+    assert near(window, canvas, session, CUT, is_preview_blue) == 1.0 == near(window, canvas, session, HOLES, is_preview_blue)
+    canvas.scene.zoom(0.7)
+    retype(qtbot, dialog.x, "15")
+    dialog.layers.item(1).setCheckState(Qt.CheckState.Unchecked)
+    settle(qtbot, canvas, 3)
+    assert near(window, canvas, session, [(x + 15, y) for x, y in CUT], is_preview_blue) == 1.0, "the preview did not follow X Distance"
+    assert near(window, canvas, session, [(x + 15, y) for x, y in HOLES], is_preview_blue) == 0.0, "an unticked layer is still shown"
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert cancel_button(window) is not None
+    worked(session, qtbot)
+    settle(qtbot, canvas, 3)
+    editor = session.active_sketch
+    assert editor is not None and len(editor.sketch.entities) == 5 and session.undo.labels()[0][-1] == "Insert DXF (Sketch1)"
+    assert near(window, canvas, session, [(x + 15, y) for x, y in CUT], is_fixed_green) == 1.0, (
+        "the inserted lines are not drawn fixed where the preview showed them"
+    )
+    assert not canvas.scene._previews, "the preview is still there"
+    session.invoke("edit.undo", {})
+    settle(qtbot, canvas, 2)
+    assert not editor.sketch.entities
+    assert near(window, canvas, session, [(x + 15, y) for x, y in CUT], is_fixed_green) == 0.0, "the undone insert is still drawn"
+
+
+def test_another_file_or_the_dialogs_close_stops_a_read(window, canvas, session, qtbot, monkeypatch, plate, tmp_path):
+    """A second file chosen while the first is read takes its place; Cancel during a read leaves nothing running and
+    nothing in the design."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate)
+    dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    first = dialog.read.job
+    small = tmp_path / "small.dxf"
+    doc = ezdxf.new("R2010")
+    doc.modelspace().add_line((0, 0), (10, 0))
+    doc.saveas(small)
+    answer_file_dialogs(monkeypatch, small)
+    qtbot.mouseClick(dialog.file, LEFT)
+    assert dialog.file.text() == "small.dxf" and dialog.tool is not None and not dialog.read.running
+    qtbot.waitUntil(lambda: first.done, timeout=5_000)
+    settle(qtbot, canvas, 5)
+    assert dialog.file.text() == "small.dxf" and dialog.drawing.size == 1, "the file given up came in after all"
+    answer_file_dialogs(monkeypatch, plate)
+    qtbot.mouseClick(dialog.file, LEFT)
+    second = dialog.read.job
+    assert second is not None
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    qtbot.waitUntil(lambda: second.done, timeout=5_000)
+    assert second.state == "cancelled" and first.state == "cancelled"
+    settle(qtbot, canvas, 3)
+    assert not session.active_sketch.sketch.entities and not session.jobs.running()
+
+
+def test_a_file_that_asks_too_much_is_refused_on_the_dialogs_line_after_its_worker_judged_it(window, canvas, session, qtbot, monkeypatch, tmp_path):
+    text, _pieces = glyph_text(20)
+    groups = "".join(f'<g id="g{n}"><use xlink:href="#g{n - 1}"/><use xlink:href="#g{n - 1}" x="1"/></g>' for n in range(1, 17))
+    path = tmp_path / "fan_out.svg"
+    head = text[: text.index("<defs>")]
+    path.write_text(f'{head}<defs><path id="g0" d="M0 0 L1 1"/>{groups}</defs><use xlink:href="#g16"/></svg>', encoding="utf-8")
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, path)
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.waitUntil(lambda: not dialog.read.running and dialog.message.text() != "", timeout=60_000)
+    assert (
+        dialog.message.text() == "fan_out.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."
+    )
+    assert dialog.drawing is None and dialog.tool is None
+
+
+def test_insert_svgs_large_preview_follows_the_arrow_the_ring_and_the_flip(window, canvas, session, qtbot, monkeypatch):
+    """The flag (a rectangle of 40 by 20 and a line from its top left corner) read by the worker: centred on the sketch origin, then moved, turned and
+    flipped by the dialog's values, drawn where the same values put the small one (``test_insert_svg.py``'s places)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    settle(qtbot, canvas, 3)
+    assert isinstance(dialog.drawing, insert_read.LargeDrawing)
+    diagonal = [(-18, 8), (-15, 5), (-12, 2)]
+    assert near(window, canvas, session, [(0, 10), (0, -10), (20, 5), *diagonal], is_preview_blue) == 1.0
+    canvas.scene.zoom(0.5)
+    retype(qtbot, dialog.fields["x"], "10")
+    retype(qtbot, dialog.fields["angle"], "90")
+    qtbot.mouseClick(dialog.h_flip, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(8, dialog.h_flip.height() // 2))
+    settle(qtbot, canvas, 3)
+    # flipped left to right about its centre, (x, y) to (-x, y); turned a quarter clockwise, to (y, x); moved 10 right
+    placed = [(y + 10, x) for x, y in [(0, 10), (0, -10), (20, 5), (-20, 5), *diagonal]]
+    assert near(window, canvas, session, placed, is_preview_blue) == 1.0, "the large preview is not where its values put it"
+
+
+def test_open_of_a_large_drawing_keeps_the_open_design_until_the_new_one_is_made(window, canvas, session, qtbot, monkeypatch, plate):
+    """File > Open by the toolbar's button: the status bar's line and Cancel, the open design as it was meanwhile and
+    after a Cancel; let finish, the new design holds the file's sketch, drawn and fitted, in the file's own unit."""
+    settle(qtbot, canvas)
+    before = session.document
+    answer_file_dialogs(monkeypatch, plate)
+    qtbot.mouseClick(window.region("app_bar").panels.button("file.open"), LEFT)
+    assert insert_tools.insert_running(session) and window.statusBar().currentMessage().startswith("Opening plate.dxf")
+    assert session.document is before and not session.held
+    qtbot.mouseClick(cancel_button(window), LEFT)
+    worked(session, qtbot)
+    assert session.document is before and window.statusBar().currentMessage() == "Open of plate.dxf cancelled"
+    qtbot.mouseClick(window.region("app_bar").panels.button("file.open"), LEFT)
+    worked(session, qtbot)
+    settle(qtbot, canvas, 3)
+    document = session.document
+    assert document is not before and not session.dirty and document.display_unit.value == "mm"
+    (sketch,) = document.features
+    assert sketch.name == "Sketch1" and len(sketch.params["entities"]) == 6
+    assert window.statusBar().currentMessage().startswith("Inserted 6 entities from plate.dxf.")
+    assert canvas.scene.sketch_styles("Sketch1") == ["fixed"]
+    image, ratio = grab_canvas(window, canvas)
+    greens = sum(
+        coloured(image, ratio, QPoint(x, y), theme.SKETCH_FIXED) > 0 for x in range(20, canvas.width() - 20, 12) for y in range(20, canvas.height() - 60, 12)
+    )
+    assert greens > 20, f"the opened drawing is not in the view ({greens})"
+
+
+def test_a_design_changed_while_a_drawing_opens_is_kept_when_the_person_says_so(window, canvas, session, qtbot, monkeypatch, plate):
+    """Decision 394, as for a STEP file: a change made while the file is read asks again before it is replaced."""
+    asked: list[int] = []
+    monkeypatch.setattr(type(window), "may_close", lambda _self: asked.append(1) and False)
+    insert_tools.open_dxf(session, str(plate))
+    session.invoke("solid.box", {})
+    kept = session.document
+    worked(session, qtbot)
+    assert asked and session.document is kept and session.dirty
+    assert window.statusBar().currentMessage().startswith("plate.dxf was not opened: ")
+    monkeypatch.setattr(type(window), "may_close", lambda _self: True)
+    insert_tools.open_dxf(session, str(plate))
+    worked(session, qtbot)
+    assert session.document is not kept, "with no change since it was asked for, nothing is asked again"
+
+
+def test_a_refused_open_says_why_in_a_box_and_keeps_the_design(window, canvas, session, qtbot, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QMessageBox
+
+    path = tmp_path / "far.svg"
+    far = " ".join(f"M0 {n} L{10**9} {n}" for n in range(6))
+    path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><path d="{far}"/></svg>', encoding="utf-8")
+    boxes: list[tuple[str, str]] = []
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda _parent, title, words: boxes.append((title, words))))
+    before = session.document
+    insert_svg_tools.open_svg(session, str(path))
+    worked(session, qtbot)
+    ((title, words),) = boxes
+    assert title == "Cannot open SVG file" and words.startswith("far.svg was not opened: ") and "Insert SVG at a nearer place" in words
+    assert session.document is before

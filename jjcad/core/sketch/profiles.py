@@ -35,6 +35,7 @@ from __future__ import annotations
 import logging
 import math
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,6 +62,7 @@ log = logging.getLogger(__name__)
 
 JOIN_TOLERANCE = 1e-6  # mm: endpoints this close are one node of the profile graph
 ORIGIN_PLANES = ("XY", "XZ", "YZ")
+Step = Callable[[str, float], None]
 
 
 @dataclass(frozen=True)
@@ -197,6 +199,7 @@ class SketchResult:
     faces: dict[str, tuple[tuple, TopoDS_Shape]] = field(default_factory=dict)
     cycles: list[Cycle] = field(default_factory=list)  # the region split's cycles: the next build keeps the untouched curves' (item E14c)
     chains: list[tuple[list[str], list[TopoDS_Shape]]] = field(default_factory=list)  # each open chain with the wires made of it (item E14c)
+    shown: Any = None  # a large sketch ready to draw (``core.sketch.shown.SketchArrays``, item E28), made by a job's thread or at its first showing
 
     def edge(self, entity_id: str) -> TopoDS_Shape:
         return self.edges[entity_id]
@@ -461,7 +464,7 @@ def _needle(entity: Any) -> bool:
     return small <= big * sys.float_info.epsilon
 
 
-def _region_faces(result: SketchResult, found: list[Region], kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset()) -> None:
+def _region_faces(result: SketchResult, found: list[Region], kept: SketchResult | None = None, unchanged: frozenset[str] = frozenset(), step: Step | None = None) -> None:
     """One face per region, holes included; a region whose face OCCT rejects
     is left out with a log line rather than refusing the whole sketch.
 
@@ -469,7 +472,9 @@ def _region_faces(result: SketchResult, found: list[Region], kept: SketchResult 
     geometry the same and each split at the same places, keeps the face that build made and checked: an edit beside an
     8,000-segment import built the import's face again, 4.4 s of the edit's 9 s (session PP44's root-cause step)."""
     pieces = _PieceEdges(result, found, kept, unchanged)
-    for region, key in zip(found, profile_keys(found)):
+    for at, (region, key) in enumerate(zip(found, profile_keys(found))):
+        if step is not None and at % 200 == 0:
+            step("faces", at / len(found))
         needle = next((eid for eid in region.entity_ids if _needle(result.sketch.entities.get(eid))), None)
         if needle is not None:  # item E23: OCCT's face maker never returns on it, so it is not asked
             log.warning("%s: the profile made of %s is left out: %s is an ellipse too thin for the geometry kernel to fill", result.name, ", ".join(region.entity_ids), needle)
@@ -611,10 +616,11 @@ def _wires(result: SketchResult, chain: list[str]) -> list[TopoDS_Shape]:
         return [_wire(result.edges, [entity_id]) for entity_id in chain]  # keep single edges when the chain will not join
 
 
-def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport, previous: SketchResult | None = None) -> SketchResult:
+def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport, previous: SketchResult | None = None, step: Step | None = None) -> SketchResult:
     """Edges, profiles, wires and names for a solved sketch. With ``previous`` (the same sketch's last build, item E14b)
     a profile whose pieces did not change keeps the face that build made and checked, and a sketch none of whose curves
-    changed keeps all of that build (item E14c, ``KEEP_BUILD``)."""
+    changed keeps all of that build (item E14c, ``KEEP_BUILD``). ``step`` is told the stage (``edges``, ``split``,
+    ``faces``) and how far through it the build is (a job's progress, item E28)."""
     result = SketchResult(name, plane, sketch, report)
     kept = previous if previous is not None and previous.plane == plane and previous.name == name else None  # a plane moved: nothing kept
     unchanged = _unchanged(sketch, kept, plane, name)
@@ -626,6 +632,8 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
     keeps = unchanged if KEEP_SPLIT and kept is not None else frozenset()  # an unchanged curve's edge is the last build's
     walked("edges", len(sketch.entities) - len(keeps))
     walked("named", len(sketch.entities))  # every curve and its ends, named again in this build's own map
+    if step is not None:
+        step("edges", 0.0)
     for entity in sketch.entities.values():
         shape = kept.edges[entity.id] if entity.id in keeps and kept is not None else make_edge(entity, plane)
         result.edges[entity.id] = shape
@@ -654,9 +662,11 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
             result.names.assign(start_vertex, f"V:{name}:{entity.id}.{start_role}")
             result.names.assign(end_vertex, f"V:{name}:{entity.id}.{end_role}")
     result.compound = compound
+    if step is not None:
+        step("split", 0.0)
     found = cycles_keeping(sketch, kept.sketch, kept.cycles, unchanged) if KEEP_SPLIT and kept is not None else None
     result.cycles = cycles(sketch) if found is None else found
-    _region_faces(result, assemble(result.cycles), kept, unchanged)
+    _region_faces(result, assemble(result.cycles), kept, unchanged, step)
     _open_wires(result, sketch, kept if found is not None else None, unchanged)
     return result
 

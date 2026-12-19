@@ -272,3 +272,21 @@ def test_the_typed_sizes_are_what_is_made_and_a_clicked_size_under_two_pixels_is
     assert not clicked.ok and clicked.error.code == "command.params.invalid", "a clicked line of one pixel is a stray click"
     degenerate = session.execute("sketch.line", {"points": [{"at": [0.0, 9.0]}, {"at": [1.0, 9.0]}], "values": {"length": "0.00000001"}, "scale": SCALE})
     assert not degenerate.ok and degenerate.error.message, "a typed size under the model's limit is refused with words"
+
+
+def test_a_drag_whose_move_no_number_holds_is_refused_in_its_own_words_and_changes_nothing(session):
+    """Decision 635 (b)'s search (item E28: every sketch command asked two far numbers at once, 23,177 asks) found one
+    maker left of a number that is not finite: a drag taken at one end of the numbers and let go at the other moves the
+    point by more than any number, and the design held an infinity. It is refused before anything moves, whichever axis,
+    way and place of its path; the kept ask is run again by ``test_commands_fuzz.py``."""
+    line = _line(session, (0, 0), (20, 0))
+    before = (session.active_sketch.sketch.to_params(), session.undo.depth)
+    for start, path in (
+        ([20.0, 1e308], [[25.0, -1e308]]),
+        ([-1e308, 0.0], [[1e308, 5.0]]),
+        ([1e308, 0.0], [[25.0, 5.0], [-1e308, 5.0], [30.0, 5.0]]),
+    ):
+        result = session.execute("sketch.drag", {"item": f"{line}.end", "start": start, "path": path})
+        assert not result.ok and result.error.code == "command.params.invalid", (start, path)
+        assert result.error.message == "Drag: those places are too far apart for a sketch to hold the move between them; give nearer places"
+        assert (session.active_sketch.sketch.to_params(), session.undo.depth) == before and session.active_sketch.drag is None

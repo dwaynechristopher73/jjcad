@@ -25,12 +25,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from jjcad.core import state
 from jjcad.core.document import Feature, RegenContext
 from jjcad.core.expressions import number_text
 from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.dimensions import unit_of
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.profiles import SketchResult, build_result, plane_from_params
+from jjcad.core.sketch import shown
 from jjcad.core.sketch.solve import GivenPieces, ProvenPieces, SolveReport, solve_sketch
 
 # Item E28: a regeneration that finds the sketch's params the very ones its last build was made from, on the same plane,
@@ -49,6 +51,12 @@ def structure_key(params: dict[str, Any]) -> str:
     ], sort_keys=True)
 
 
+def same_params(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Whether two params are one sketch's with no look inside its lists: a change makes a new list of what it changes
+    (``set_model_parameter``, an edit's new params), and an undo step puts back the very lists it took."""
+    return a is b or (a.keys() == b.keys() and all(a[k] is b[k] or (not isinstance(a[k], list) and a[k] == b[k]) for k in a))
+
+
 class SketchFeature(Feature):
     type_name = "Sketch"
 
@@ -63,6 +71,9 @@ class SketchFeature(Feature):
         self.proven = ProvenPieces()
         self._built: SketchResult | None = None  # the last regeneration's result: its faces kept where nothing changed (E14b)
         self._built_from: tuple[dict[str, Any], Any] | None = None  # the params and the plane that result was built from
+        # a large sketch's build before this one, so that an undo or a redo of the step between them builds nothing
+        # (item E28: an insert into the open sketch undone and done again stood 90 s at 279,649 curves)
+        self._before: tuple[SketchResult, tuple[dict[str, Any], Any]] | None = None
         # the window's hand-over for one parameter command's run (``pieces_given``, item E14e): the regeneration reads a
         # piece past the bound as a worker solved it, or stops and asks for it; None at every other time
         self.given: GivenPieces | None = None
@@ -74,12 +85,40 @@ class SketchFeature(Feature):
     def hand_over(self, result: SketchResult, plane: Any) -> None:
         """A build of these very params made elsewhere (a worker's, item E28) taken as this feature's last: the next
         regeneration keeps it while the params and the plane stand (``REUSE_BUILD``)."""
+        self._keep_before(len(result.edges))
         self._built, self._built_from = result, (self.params, plane)
+
+    def take(self, made: SketchFeature) -> None:
+        """The build ``made`` holds taken as this feature's, for the very params this one is about to be given (an edit of
+        the open sketch a worker made whole, ``SketchEditor.take_built``), with what was read of them beforehand."""
+        assert made._built is not None and made._built_from is not None
+        self._keep_before(len(made._built.edges))
+        self._built, self._built_from = made._built, made._built_from
+        state.hand_over(made, self)
+
+    def _keep_before(self, curves: int) -> None:
+        """The last build kept beside the one that takes its place, where either is large."""
+        if self._built is not None and self._built_from is not None and max(curves, len(self._built.edges)) >= shown.LARGE_SKETCH:
+            self._before = (self._built, self._built_from)
+        else:
+            self._before = None
+
+    def built_of(self, params: dict[str, Any]) -> SketchResult | None:
+        """The last build, where it is of these very params and of a large sketch: an editor reads it instead of
+        solving them once more (item E28)."""
+        if self._built is None or self._built_from is None or len(self._built.edges) < shown.LARGE_SKETCH or self._built.report.reach:
+            return None
+        return self._built if same_params(self._built_from[0], params) else None
 
     def execute(self, ctx: RegenContext) -> None:
         plane = plane_from_params(dict(self.params.get("plane") or Sketch().plane), ctx.bodies, self.name)
+        if self._before is not None and self._before[1][1] == plane and same_params(self._before[1][0], self.params):
+            before, self._before = self._before, None  # the step between the two undone or done again: they change places
+            if self._built is not None and self._built_from is not None:
+                self._before = (self._built, self._built_from)
+            self._built, self._built_from = before
         made_from = self._built_from
-        if REUSE_BUILD and self.given is None and self._built is not None and made_from is not None and made_from[0] is self.params and made_from[1] == plane:
+        if REUSE_BUILD and self.given is None and self._built is not None and made_from is not None and same_params(made_from[0], self.params) and made_from[1] == plane:
             # nothing this build reads has changed since the last: the very params (a change makes new ones, a
             # parameter's included) on the same plane. A large insert's design was solved and built again at every
             # command: 8.9 s a regeneration at 279,649 curves (item E28, session PP76)
@@ -111,7 +150,9 @@ class SketchFeature(Feature):
         self._solve_cache = (key, report) if report.status == "ok" else None
         if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places
             sketch = self.sketch()
-        self._built = ctx.sketches[self.name] = build_result(self.name, sketch, plane, report, previous=self._built)
+        result = build_result(self.name, sketch, plane, report, previous=self._built)
+        self._keep_before(len(result.edges))
+        self._built = ctx.sketches[self.name] = result
         self._built_from = (self.params, plane)
 
     def id_counters(self) -> dict[str, int]:

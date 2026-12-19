@@ -17,12 +17,6 @@ from jjcad.core.sketch.imported import EXPANDED_CEILING, EXPANDED_MOST, ImportFi
 from jjcad.core.sketch.svg import read_svg
 
 
-@pytest.fixture(autouse=True)
-def the_rule(monkeypatch):
-    """The rule switched on (``imported.EXPANDED_TIMES`` is nothing until E28's last step)."""
-    monkeypatch.setattr(imported, "EXPANDED_TIMES", imported.RULE_TIMES)
-
-
 HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
 
 
@@ -31,6 +25,10 @@ def uses(lines: int, times: int, padding: int = 0, tail: str = "") -> str:
     drawing and each use) and ``(times - 1) * lines`` again; a comment of ``padding`` characters; ``tail`` after it."""
     path = f'<path id="a" d="M0 0{"h1" * lines}"/>'
     return f"{HEAD}<!--{'x' * padding}--><defs>{path}</defs>{"<use xlink:href='#a'/>" * times}{tail}</svg>"
+
+
+def test_the_rule_is_in_force():
+    assert imported.EXPANDED_TIMES == imported.RULE_TIMES == 100
 
 
 def test_the_most_is_a_hundred_times_what_a_file_draws_once_between_its_floor_and_its_ceiling():
@@ -114,3 +112,16 @@ def test_a_dxf_drawing_again_exactly_its_most_is_read_and_one_reference_more_is_
         "plan203.dxf was not read: its block references repeat 40,400 pieces, a curve counted by its points and each copy of a block once, "
         "more than the 40,300 JJ CAD reads that way from a file that draws 403 pieces once."
     )
+
+
+def test_a_small_file_that_could_never_earn_more_than_the_floor_is_refused_at_the_floor(tmp_path):
+    """Twenty levels of two of one line ask for a million copies from 1,700 bytes. Nothing in so small a file could
+    raise its most past the floor, so the walk stops there: the sentence names 20,000 and one file, not the 500,000 any
+    file has, which the walk would else have drawn first (some three seconds). Fails first with the walk's most the
+    ceiling for every file."""
+    groups = "".join(f'<g id="g{n}"><use xlink:href="#g{n - 1}"/><use xlink:href="#g{n - 1}" x="1"/></g>' for n in range(1, 21))
+    path = tmp_path / "fan_out.svg"
+    path.write_text(f'{HEAD}<defs><path id="g0" d="M0 0 L1 1"/>{groups}</defs><use xlink:href="#g20"/></svg>', encoding="utf-8")
+    with pytest.raises(ImportFileError) as caught:
+        read_svg(path)
+    assert str(caught.value) == "fan_out.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."

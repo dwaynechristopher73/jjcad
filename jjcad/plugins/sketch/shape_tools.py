@@ -722,7 +722,7 @@ class _TangentCircleTool(SketchTool):
         editor.set_selection([])
 
     def _pick(self, event) -> str | None:
-        return pick_kinds(self.editor.sketch, event.xy, self.project, ("line",), PICK_PIXELS)
+        return pick_kinds(self.editor.sketch, event.xy, self.project, ("line",), PICK_PIXELS, near=self.editor.nearby())
 
     def move(self, event) -> bool:
         super().move(event)
@@ -748,7 +748,7 @@ class _TangentCircleTool(SketchTool):
         if len(self.lines) < self.LINES:
             item = self._pick(event)
             if item is None:
-                entity = self.editor.sketch.entities.get(pick_kinds(self.editor.sketch, event.xy, self.project, ("line", "arc", "circle", "curve"), PICK_PIXELS) or "")
+                entity = self.editor.sketch.entities.get(pick_kinds(self.editor.sketch, event.xy, self.project, ("line", "arc", "circle", "curve"), PICK_PIXELS, near=self.editor.nearby()) or "")
                 self.say(not_a_line(self.label, entity.type) if entity is not None else f"{self.label}: pick a line")
                 return True
             if item in self.lines:

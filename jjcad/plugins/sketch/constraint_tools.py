@@ -88,7 +88,7 @@ class ConstraintTool(SketchTool):
         return self.spec.steps[step]
 
     def _pick(self, event) -> str | None:
-        return pick_kinds(self.editor.sketch, event.xy, self.project, self._accepted_now(), PICK_PIXELS)
+        return pick_kinds(self.editor.sketch, event.xy, self.project, self._accepted_now(), PICK_PIXELS, near=self.editor.nearby())
 
     def move(self, event) -> bool:
         super().move(event)

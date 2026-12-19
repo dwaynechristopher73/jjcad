@@ -296,12 +296,18 @@ def _prepared(session: Any, command: str, params: dict[str, Any]) -> Any:
     work itself."""
     from jjcad.plugins.sketch import insert_worker
 
-    if params.get("plane") is None:
-        return None
     prepared = insert_worker.take(session, command, params)
-    if prepared is not None:
+    if prepared is not None and params.get("plane") is not None:
         _new_sketch_plane(session, str(params["plane"]))  # refused as the command refuses it: a sketch being edited, a face gone
     return prepared
+
+
+def _take_into_open(session: Any, prepared: Any, label: str) -> None:
+    """What the window's worker made of the sketch being edited, taken as the command's one step."""
+    editor = _open_sketch(session, label)
+    _working_copy_way_back(session, editor)
+    (feature,), (working,) = prepared.features, prepared.working
+    editor.take_built(feature, working, label)
 
 
 def _done(prepared: Any) -> dict[str, Any]:
@@ -314,7 +320,10 @@ def execute_insert_dxf(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     _options_need_a_plane(params, "Insert DXF")
     prepared = _prepared(session, "sketch.insert_dxf", params)
     if prepared is not None:
-        session.push(AddFeatures(document, prepared.features, "Insert DXF"))
+        if params.get("plane") is None:
+            _take_into_open(session, prepared, "Insert DXF")
+        else:
+            session.push(AddFeatures(document, prepared.features, "Insert DXF"))
         return _done(prepared)
     drawing = _read(read_dxf, str(params["file"]))
     unit = params.get("units") or drawing.unit or document.display_unit.value
@@ -348,7 +357,10 @@ def execute_insert_svg(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str,
     _options_need_a_plane(params, "Insert SVG")
     prepared = _prepared(session, "sketch.insert_svg", params)
     if prepared is not None:
-        session.push(AddFeatures(document, prepared.features, "Insert SVG"))
+        if params.get("plane") is None:
+            _take_into_open(session, prepared, "Insert SVG")
+        else:
+            session.push(AddFeatures(document, prepared.features, "Insert SVG"))
         return _done(prepared)
     drawing = _read(read_svg, str(params["file"]))
     box = drawing_box(drawing)

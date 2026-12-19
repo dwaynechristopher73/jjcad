@@ -85,7 +85,7 @@ class _ModifyTool(SketchTool):
 
     def _curve_at(self, event) -> str | None:
         sketch = self.editor.sketch
-        return pick_kinds(sketch, event.xy, self.project, _curve_kinds(sketch), PICK_PIXELS)
+        return pick_kinds(sketch, event.xy, self.project, _curve_kinds(sketch), PICK_PIXELS, near=self.editor.nearby())
 
     def right_press(self, event) -> bool:
         return True
@@ -115,8 +115,8 @@ class FilletTool(_ModifyTool):
     def _curve_or_point(self, event) -> str | None:
         """What a click picks: a curve, or a point reference (a corner point, refused, U19), points first (U23);
         the sketch origin is not a Fillet pick, so a curve through it is taken there."""
-        item = pick(self.editor.sketch, event.xy, self.project, PICK_PIXELS)
-        return hit_test(self.editor.sketch, event.xy, self.project, PICK_PIXELS) if item == ORIGIN else item
+        item = pick(self.editor.sketch, event.xy, self.project, PICK_PIXELS, near=self.editor.nearby())
+        return hit_test(self.editor.sketch, event.xy, self.project, PICK_PIXELS, near=self.editor.nearby()) if item == ORIGIN else item
 
     def _radius(self) -> float:
         typed = self.constrained("radius")

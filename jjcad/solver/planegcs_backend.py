@@ -149,6 +149,11 @@ class PlaneGCSBackend:
         self._diagnosis_s = 0.0  # the last diagnosis's own time: the probe starts none it cannot finish (item E14)
         self._moved_at_load = False  # a loader wrote geometry before any solve (a sweep's end, a Symmetry's turn): not ``settled``
 
+    def close(self) -> None:
+        """This backend is done with: the solver goes as its last reference does, not at some later collection. The
+        package's sketch and the recorder it makes round its solver hold each other; nothing is asked of either after."""
+        self._sketch._solver = None
+
     def _diagnose(self):
         """PlaneGCS's diagnosis, its time kept (``_diagnosis_s``)."""
         t0 = time.perf_counter()

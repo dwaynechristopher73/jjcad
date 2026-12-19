@@ -173,6 +173,15 @@ STEPS = [
         "again and left to finish: d1's row reads 2.01 (a small change, which the worker solves in about 17 s, S260) (before decision 541 (b) the Enter held the window for the "
         "whole solve of the outline, and for about four minutes on a value it cannot meet). OK closes the dialog.",
     ),
+    (
+        19,
+        "E28: in a new design Insert SVG takes a page of text drawn glyph by glyph (10,000 characters, 279,649 curves, written for the step into the "
+        "run's own folder). A worker reads it: the dialog's message line says 'Reading page.svg' while XY is clicked, then the whole page stands in the "
+        "sketch blue with the manipulator on it. OK closes the dialog and a worker inserts the page: the status bar names the stage it is at, with how "
+        "far through it, and a Cancel button stands beside it. A click on the ViewCube turns the view while it works; Cancel leaves the design empty and "
+        "the bar says so. The same again, left to finish (about three minutes): the page in the Fix green, its letters filled, one sketch, one undo step, "
+        "279,649 entities in the status bar's count.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -191,6 +200,7 @@ STEP_TITLES = {
     15: "E3a: Box picked in the S search makes a box",
     17: "E14d: a Move of a line joined to a piece too large to diagnose, run in a worker: its words and Cancel, the view live, Ctrl+Z held, the move made",
     18: "E14e: a value typed in Change Parameters for a piece too large to solve at once, checked in a worker: its words and Cancel in the dialog, the value set",
+    19: "E28: a page of 10,000 characters inserted as SVG by its worker: the read's and the insert's words, Cancel, the view live, the whole insert one step",
     16: "E14: a new constraint on a piece too large to count, checked in a worker: its words and Cancel, the view live, Ctrl+Z held, the answer",
 }
 
@@ -501,6 +511,7 @@ def machine_by_alias(run: Run, r) -> None:
 
 
 MANY_SOLIDS_MAKER = REPO / "tests" / "data" / "make_many_solids_step.py"  # step 5's large STEP file (item E11)
+GLYPH_TEXT_MAKER = REPO / "tests" / "data" / "make_glyph_text.py"  # step 19's page of text (item E28)
 CANCELLED_WORDS = "Import of many_solids.step cancelled"
 
 
@@ -2243,7 +2254,151 @@ def step_12(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
+LARGE_TEXT = 10_000  # characters (item E28's SPEC)
+LARGE_TEXT_LIMIT_S = 480.0  # the whole insert: 172 s alone on this PC
+INSERT_CANCELLED = "Insert of page.svg cancelled: the design is as it was."
+
+
+def insert_button(run: Run) -> list[int] | None:
+    """The status bar's Cancel for a running insert (``insert_tools.CANCEL_BUTTON``); None when there is none."""
+    return (run.app.read().get("status_buttons") or {}).get("insert_cancel")
+
+
+def step_19(run: Run) -> None:
+    import subprocess
+
+    from handson.driver import PYTHON
+
+    r = run.begin("19", "Ctrl+N; Insert SVG; page.svg (10,000 characters); XY; OK; a wheel notch; Cancel in the status bar; the same again left to finish", STEP_TEXT[19])
+    page = run.out_dir / "page.svg"
+    made = subprocess.run([PYTHON, str(GLYPH_TEXT_MAKER), str(page), str(LARGE_TEXT)], capture_output=True, text=True, timeout=60)
+    if made.returncode != 0 or not page.is_file():
+        r.check(False, f"the step's SVG file was written ({made.stderr.strip().splitlines()[-1:] or made.returncode})")
+        return
+    curves = int(made.stdout.split()[-2])
+    r.note(f"page.svg: {LARGE_TEXT:,} characters drawn glyph by glyph, {curves:,} curves, {page.stat().st_size / 1e6:.1f} MB")
+    if not new_document(run, r):
+        return
+
+    def chosen(view: str) -> bool:
+        """Insert SVG with the large text on XY, its preview up and OK clicked: the insert running in the status bar."""
+        if not run.click_toolbar_button("sketch.insert_svg") or not insert_file(run, r, "Select SVG File", page):
+            return False
+        message = p2c5.dialog_control(run, "insert_svg_dialog", "message")
+        reading = message.text if message is not None else ""
+        if not pick_xy(run, r):
+            return False
+        if run.app.wait_for("sketch", True, timeout=120.0) is None:
+            run.fail(r, "no_preview", "the large text was not read and shown within two minutes")
+            return False
+        time.sleep(1.0)
+        if view:
+            r.check(reading.startswith("Reading page.svg"), f"the dialog's message line names the file it reads (UI Automation '{reading}')")
+            run.rest()
+            run.view(
+                r,
+                view,
+                "The large text read and XY picked: a page of small letters in lines, in the sketch blue, the whole of it fitted to the canvas, the manipulator (an X and "
+                "a Y arrow, a ring, a scale grip) on its middle; the message line empty, the SVG File row reading page.svg.",
+                settle=0.6,
+            )
+        return p2c5.click_widget(run, r, "insert_svg_dialog", "ok")
+
+    def inserting() -> str:
+        """The status bar's line once the insert's button is there."""
+        deadline = time.time() + 20
+        while time.time() < deadline and insert_button(run) is None:
+            time.sleep(0.05)
+        said = ""
+        while time.time() < deadline and not said.startswith("Inserting page.svg: "):
+            said = run.app.read().get("status_full") or ""
+            time.sleep(0.05)
+        return said
+
+    if not chosen("step_19_preview"):
+        return
+    said = inserting()
+    if insert_button(run) is None:
+        run.fail(r, "no_cancel", "no Cancel button came to the status bar after OK")
+        return
+    run.park()
+    run.view(
+        r,
+        "step_19_inserting",
+        "OK clicked: the dialog closed, the empty design in the view; in the status bar, left, a sentence that starts 'Inserting page.svg:' and names the stage (its words "
+        "change as the work goes on, so they are not compared), and beside the renderer's name a Cancel button.",
+        settle=0.3,
+        mask_status_message=True,
+    )
+    r.check(said.startswith("Inserting page.svg: ") and (said.endswith("%)") or said.endswith("(no progress figure for this stage)")), f"the status bar names the insert's stage ('{said}')")
+    cx, cy, cw, ch = run.canvas()
+    region = (cx + cw - CUBE_CORNER[0], cy, CUBE_CORNER[0], CUBE_CORNER[1])
+    corner = pyautogui.screenshot(region=region).convert("RGB")
+    cube = bbox_of(corner, is_model)
+    if cube is None:
+        r.check(False, "the ViewCube is in the canvas's corner")
+        return
+    face = (region[0] + (cube[0] + cube[2]) // 2, region[1] + cube[1] + round(0.25 * (cube[3] - cube[1])))
+    pyautogui.moveTo(*face, duration=0.2)
+    time.sleep(0.4)
+    still = pyautogui.screenshot(region=region)
+    clicked, answered = time.perf_counter(), None
+    pyautogui.click()
+    while time.perf_counter() - clicked < 3.0:
+        if changed_pixels(still, pyautogui.screenshot(region=region)) > 200:
+            answered = time.perf_counter() - clicked
+            break
+    running = insert_button(run) is not None
+    r.check(
+        answered is not None and answered < 1.0 and running,
+        f"the ViewCube began to turn {'never' if answered is None else f'{answered * 1000:.0f} ms'} after a click on it, the insert "
+        f"{'still running' if running else 'no longer running'} (one second allowed)",
+    )
+    time.sleep(1.0)
+    button = insert_button(run)
+    if button is None:
+        run.fail(r, "insert_over", "the insert ended before Cancel could be clicked")
+        return
+    pyautogui.moveTo(button[0] + button[2] // 2, button[1] + button[3] // 2, duration=0.2)
+    clicked, words = time.perf_counter(), ""
+    pyautogui.click()
+    while time.perf_counter() - clicked < 5.0 and words != INSERT_CANCELLED:
+        words = run.app.read().get("status_full") or ""
+        time.sleep(0.05)
+    took = time.perf_counter() - clicked
+    r.check(words == INSERT_CANCELLED and took < 1.5, f"the status bar says the insert was cancelled {took * 1000:.0f} ms after the click ('{words}')")
+    r.check(design_of(run) == ([], False) and insert_button(run) is None, f"the design is as it was ({design_of(run)})")
+    if not chosen(""):
+        return
+    began = time.perf_counter()
+    if not inserting():
+        run.fail(r, "no_insert", "the second insert did not start")
+        return
+    while time.perf_counter() - began < LARGE_TEXT_LIMIT_S and insert_button(run) is not None:
+        time.sleep(0.5)
+    took = time.perf_counter() - began
+    time.sleep(1.5)
+    run.park()
+    run.view(
+        r,
+        "step_19_inserted",
+        "The insert done: the page of small letters in lines, fitted to the canvas, every letter closed and filled in the profile's translucent fill, its outline in the "
+        "fixed colour; Sketch1 in the Browser; no Cancel button in the status bar.",
+        settle=0.6,
+        mask_status_message=True,
+    )
+    words = run.app.read().get("status_full") or ""
+    r.check(words.startswith(f"Inserted {curves} entities from page.svg."), f"the status bar gives the count ('{words}')")
+    r.check(design_of(run) == (["Sketch1"], True), f"one sketch is in the design ({design_of(run)})")
+    undo = run.app.state().get("undo") or {}
+    r.check(undo.get("labels") == ["Insert SVG"] and not undo.get("redo_labels"), f"the insert is one undo step ({undo.get('labels')})")
+    r.note(
+        f"the whole insert took {took:.0f} s in its worker; tests/ui/sketch/test_insert_large.py times the window's waits while it runs. Item E28: the file is read, placed, solved, split "
+        "and built by jobs (jjcad/core/sketch/read_job.py, insert_job.py) and shown by arrays made on their threads (jjcad/kernel/shown.py)."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -10,9 +10,10 @@ features, so it builds nothing again and the regeneration keeps their builds; it
 record of commands are the typed command's own, so a replay with no window does the same work at once. A cancel ends
 the worker within a second, or the reading at its next part, and nothing of the design has changed.
 
-Only a new sketch's insert goes to a worker (``params`` with a ``plane``); a drawing inserted into the sketch being
-edited is placed at once, as before. ``WORKER_FROM`` is the drawing size from which the window uses the worker: a
-small drawing is inserted at once, as before, with no worker to start.
+With no ``plane`` the drawing goes into the sketch being edited: the job is given that sketch as it stands, and the typed
+command takes the whole edit as made, while the sketch is still the one it was given (``SketchEditor.take_built``).
+``open_in_worker``'s job (``start_open``) makes the sketch a new design opens with. ``WORKER_FROM`` is the drawing size
+from which the window uses the worker: a small drawing is inserted at once, as before, with no worker to start.
 """
 
 from __future__ import annotations
@@ -22,15 +23,18 @@ import logging
 import os
 import shutil
 import tempfile
+import time
 import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from jjcad.core import collecting, jobs
-from jjcad.core.sketch import carry
+from jjcad.core import collecting, jobs, state
+from jjcad.core.sketch import carry, shown
+from jjcad.core.sketch.hittest import Nearby
 from jjcad.core.sketch.insert_job import KIND, frame_of, plane_from_frame
-from jjcad.core.sketch.profiles import plane_from_params
+from jjcad.core.sketch.model import Sketch
+from jjcad.core.sketch.profiles import origin_plane, plane_from_params
 from jjcad.core.values import angle_deg, length_mm
 from jjcad.plugins.sketch.feature import SketchFeature
 
@@ -38,6 +42,10 @@ log = logging.getLogger(__name__)
 
 WORKER_FROM = 5_000  # a drawing of this many entities or more is inserted by the worker (the window's own way)
 TIMEOUT_S = 30 * 60
+# A job's thread rests this long after each block it reads back or makes. Each block is one call of the kernel's, which
+# holds Python's lock for some milliseconds; back to back, the window's thread stood in line for the lock at every
+# callback of one turn of its event loop, 0.3 to 0.6 s in all (item E28).
+REST_S = 0.002
 SVG, DXF = "sketch.insert_svg", "sketch.insert_dxf"
 _prepared: weakref.WeakKeyDictionary[Any, Prepared] = weakref.WeakKeyDictionary()
 
@@ -51,6 +59,9 @@ class Prepared:
     features: list[SketchFeature] = field(default_factory=list)
     entities: int = 0
     message: str = ""
+    base: Any = None  # the params of the sketch being edited the job was given; None for new sketches
+    working: list[Nearby] = field(default_factory=list)  # that sketch once more by place, for the editor's working copy
+    display_unit: str | None = None  # the unit a design made by opening the file takes, where the file states one
 
 
 _DEFAULTS = {  # the schema's defaults, which the session fills in before the command runs (``file_ops``)
@@ -92,11 +103,17 @@ def names(document: Any, command: str, params: dict[str, Any]) -> list[tuple[str
 def plan(session: Any, command: str, params: dict[str, Any], out_dir: str) -> dict[str, Any]:
     """The job's params for the typed ``command`` with ``params`` (a new sketch's: ``plane`` given), refused in words
     as the command refuses them before anything is read."""
-    from jjcad.plugins.sketch.file_ops import PER_LAYER, _new_sketch_plane
+    from jjcad.plugins.sketch.file_ops import PER_LAYER, _new_sketch_plane, _open_sketch
 
     document = session.document
-    plane = _new_sketch_plane(session, str(params["plane"]))
-    frame = frame_of(plane_from_params(plane, document.bodies, "The sketch"))
+    editor = None
+    if params.get("plane") is None:
+        editor = _open_sketch(session, "Insert SVG" if command == SVG else "Insert DXF")
+        editor.cancel_drag()
+        plane, frame = dict(editor.sketch.plane), frame_of(editor.plane)
+    else:
+        plane = _new_sketch_plane(session, str(params["plane"]))
+        frame = frame_of(plane_from_params(plane, document.bodies, "The sketch"))
     values: dict[str, Any] = {"x": length_mm(document, params.get("x", 0.0), "x"), "y": length_mm(document, params.get("y", 0.0), "y")}
     if command == SVG:
         values.update(
@@ -116,6 +133,8 @@ def plan(session: Any, command: str, params: dict[str, Any], out_dir: str) -> di
         ]
     finally:
         document.restore_counters(counters)
+    if editor is not None:
+        sketches[0].update(name=editor.name, into=editor.sketch.to_params())
     return {
         "reader": "svg" if command == SVG else "dxf",
         "file": str(params["file"]),
@@ -126,6 +145,13 @@ def plan(session: Any, command: str, params: dict[str, Any], out_dir: str) -> di
         "sketches": sketches,
         "out_dir": out_dir,
     }
+
+
+def rest(job: jobs.Job) -> None:
+    """Between two blocks of a job's work in this process: a cancel ends it here, and the window's thread has its turn."""
+    if job.cancel_requested:
+        raise jobs.JobCancelled
+    time.sleep(REST_S)
 
 
 def start(session: Any, command: str, params: dict[str, Any]) -> jobs.Job:
@@ -142,9 +168,10 @@ def start(session: Any, command: str, params: dict[str, Any]) -> jobs.Job:
         tidy()
         raise
     key = _key(command, params)
+    base = session.active_sketch.feature.params if params.get("plane") is None else None
 
     def read_back(job: jobs.Job, report: jobs.Report) -> Prepared:
-        return _read_back(job, report, command, key, job_params)
+        return _read_back(job, report, command, key, job_params, base)
 
     try:
         return session.jobs.start(KIND, job_params, timeout=TIMEOUT_S, cwd=out_dir, after=read_back, cleanup=tidy)
@@ -153,25 +180,53 @@ def start(session: Any, command: str, params: dict[str, Any]) -> jobs.Job:
         raise
 
 
-def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_params: dict[str, Any]) -> Prepared:
+def start_open(session: Any, reader: str, path: str, unit: str) -> jobs.Job:
+    """File > Open of a large SVG or DXF: the job that makes its one sketch on XY, read in ``unit`` where a DXF names
+    none; its ``outcome`` is a ``Prepared`` whose one feature holds its build."""
+    out_dir = tempfile.mkdtemp(prefix="jjcad-open-")
+
+    def tidy() -> None:
+        shutil.rmtree(out_dir, ignore_errors=True)
+
+    plane = {"kind": "origin", "name": "XY"}
+    sketches = [{"name": "Sketch1", "plane": plane, "frame": frame_of(origin_plane("XY")), "options": {}, "layers": None}]
+    job_params = {"reader": reader, "file": path, "values": {"as_drawn": True}, "unit": unit, "label": "Open", "sketches": sketches, "out_dir": out_dir}
+
+    def read_back(job: jobs.Job, report: jobs.Report) -> Prepared:
+        return _read_back(job, report, "file.open", "", job_params, None)
+
+    try:
+        return session.jobs.start(KIND, job_params, timeout=TIMEOUT_S, cwd=out_dir, after=read_back, cleanup=tidy)
+    except BaseException:
+        tidy()
+        raise
+
+
+def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_params: dict[str, Any], base: Any = None) -> Prepared:
     """The job's part in this process (its ``after``): each build read back and handed to its new feature."""
     answer = job.result or {}
     made = list(answer.get("sketches", []))
-    prepared = Prepared(command, key, entities=int(answer.get("entities", 0)), message=str(answer.get("message", "")))
+    prepared = Prepared(command, key, entities=int(answer.get("entities", 0)), message=str(answer.get("message", "")), base=base, display_unit=answer.get("display_unit"))
     # a full pass over the build's millions of new objects held the window's thread (S352 (5)); what was read lives with
     # the design, so no later full pass walks it again
     with collecting.held_off(freeze=True):
         for n, entry in enumerate(made):
 
             def step(fraction: float, message: str, n: int = n) -> None:
-                if job.cancel_requested:
-                    raise jobs.JobCancelled
+                rest(job)
                 report((n + fraction) / len(made), f"{message} ({entry['name']})")
 
+            def drawn() -> None:
+                rest(job)
+
             result, params = carry.read_result(Path(entry["folder"]), step)
+            result.shown = shown.arrays_of(result, drawn, meshed=True)
             feature = SketchFeature(str(entry["name"]), params)
             feature.hand_over(result, plane_from_frame(entry["frame"]))
+            state.prepare(feature)
             prepared.features.append(feature)
+            if base is not None:
+                prepared.working.append(Nearby(Sketch.from_params(params), drawn))
     return prepared
 
 
@@ -187,6 +242,10 @@ def take(session: Any, command: str, params: dict[str, Any]) -> Prepared | None:
     if prepared is None or prepared.command != command or prepared.key != _key(command, params):
         return None
     document = session.document
+    if params.get("plane") is None:
+        editor = session.active_sketch if session.mode == "sketch" else None
+        stands = editor is not None and editor.feature.params is prepared.base and [f.name for f in prepared.features] == [editor.name]
+        return prepared if stands else None  # else the sketch changed meanwhile: the command does the work on it as it is
     counters = document.counters()
     try:
         wanted = [name for name, _layers in names(document, command, params)]

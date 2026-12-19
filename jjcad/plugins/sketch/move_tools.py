@@ -314,7 +314,7 @@ class MoveTool(SketchTool):
     # -- canvas callbacks ---------------------------------------------------------------------------------------------
     def _hovered(self, event) -> str | None:
         if self.selector in PICKERS:
-            return pick_kinds(self.editor.sketch, event.xy, self.project, ("point",), PICK_PIXELS)
+            return pick_kinds(self.editor.sketch, event.xy, self.project, ("point",), PICK_PIXELS, near=self.editor.nearby())
         return object_at(self.editor, event.xy, self.project)
 
     def move(self, event) -> bool:

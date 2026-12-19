@@ -326,9 +326,9 @@ class PatternTool(SketchTool):
     def _hovered(self, event) -> str | None:
         sketch = self.editor.sketch
         if self.selector == "center":
-            return pick_kinds(sketch, event.xy, self.project, ("point",), PICK_PIXELS)
+            return pick_kinds(sketch, event.xy, self.project, ("point",), PICK_PIXELS, near=self.editor.nearby())
         if self.selector.startswith("direction"):
-            return pick_kinds(sketch, event.xy, self.project, ("line",), PICK_PIXELS)
+            return pick_kinds(sketch, event.xy, self.project, ("line",), PICK_PIXELS, near=self.editor.nearby())
         return object_at(self.editor, event.xy, self.project)
 
     def move(self, event) -> bool:

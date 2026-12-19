@@ -201,7 +201,7 @@ class OffsetTool(SketchTool):
 
     # -- canvas callbacks -------------------------------------------------------------------------------------------
     def _curve_at(self, event) -> str | None:
-        return pick_kinds(self.editor.sketch, event.xy, self.project, OFFSETTABLE, PICK_PIXELS)
+        return pick_kinds(self.editor.sketch, event.xy, self.project, OFFSETTABLE, PICK_PIXELS, near=self.editor.nearby())
 
     def move(self, event) -> bool:
         super().move(event)  # a held grip's drag goes to ``drag_handle``

@@ -1,0 +1,377 @@
+"""Phase 2.5 item E28, its last part, with no window: a large drawing into the sketch being edited and File > Open's one by
+their jobs, and what keeps the design quick once it holds a large sketch. Each short way is proved equal to the long one
+it stands for: the edit taken as a worker made it, the solve that lets each piece's solver go, the picks that ask the
+curves near the pointer alone, the members not read again while their lists stand."""
+
+from __future__ import annotations
+
+import gc
+import math
+import random
+import weakref
+from pathlib import Path
+
+import pytest
+
+from jjcad.core import collecting, state
+from jjcad.core.registry import registry as global_registry
+from jjcad.core.session import Session
+from jjcad.core.sketch import hittest, insert_job, shown, solve
+from jjcad.core.sketch.hittest import Nearby, nearest_point, pick, pick_kinds
+from jjcad.core.sketch.imported import Similarity, place
+from jjcad.core.sketch.model import Arc, BSpline, Circle, EllipseArc, Line, Point, Sketch
+from jjcad.core.sketch.passes import recording
+from jjcad.core.sketch.solve import ProvenPieces, solve_sketch
+from jjcad.core.sketch.svg import read_svg
+from jjcad.plugins.sketch import insert_worker
+from tests.unit.sketch.test_import_work_counted import glyph_text
+from tests.unit.sketch.test_insert_job import built, session, text_file  # noqa: F401 - the fixture by its name
+
+LINE = {"points": [{"at": [0, -100]}, {"at": [50, -100]}]}
+
+
+def edited(session, path: Path | None = None) -> None:  # noqa: F811 - the session given, not the fixture
+    assert session.execute("sketch.create", {"plane": "XY"}).ok and session.execute("sketch.line", LINE).ok
+
+
+def by_worker(session, params: dict):  # noqa: F811
+    job = insert_worker.start(session, "sketch.insert_svg", params)
+    assert job.wait(300) and job.state == "done", job.snapshot()
+    insert_worker.keep(session, job.outcome)
+    return job
+
+
+def test_an_insert_into_the_open_sketch_by_its_worker_is_the_edit_the_command_makes(session, tmp_path, monkeypatch):  # noqa: F811
+    """The job is given the open sketch as it stands and the typed command takes the edit as made: the same sketch, the
+    same build, one undo step, with nothing solved and nothing built in this process, at the edit, its undo or its redo."""
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 1_000)
+    path = text_file(tmp_path, 60)
+    params = {"file": str(path), "x": 5.0, "angle": 30.0}
+    alone = Session(global_registry)
+    edited(alone)
+    own = alone.execute("sketch.insert_svg", params)
+    assert own.ok, own.error
+
+    edited(session)
+    small = session.active_sketch.feature.params
+    by_worker(session, params)
+    solves: list[int] = []
+    real = solve.solve_sketch
+    monkeypatch.setattr("jjcad.core.sketch.editor.solve_sketch", lambda *a, **k: solves.append(1) or real(*a, **k))
+    monkeypatch.setattr("jjcad.plugins.sketch.feature.solve_sketch", lambda *a, **k: solves.append(1) or real(*a, **k))
+    with recording() as passes:
+        made = session.execute("sketch.insert_svg", params)
+    assert made.ok and made.value == own.value, made.error
+    assert not solves and not passes.get("edges"), f"{len(solves)} solve(s), {passes.get('edges')} edges built here"
+    editor, other = session.active_sketch, alone.active_sketch
+    assert editor.sketch.to_params() == other.sketch.to_params() and editor.feature.params == other.feature.params
+    assert (editor.report.status, editor.report.dof, editor.report.constrained) == (other.report.status, other.report.dof, other.report.constrained)
+    assert built(session.document.sketches["Sketch1"]) == built(alone.document.sketches["Sketch1"])
+    assert session.undo.labels() == alone.undo.labels()
+    assert session.execute("edit.undo", {}).ok
+    assert editor.feature.params == small and len(editor.sketch.entities) == 1
+    solves.clear()
+    with recording() as passes:
+        assert session.execute("edit.redo", {}).ok
+    assert editor.sketch.to_params() == other.sketch.to_params()
+    assert not solves and not passes.get("edges"), "the insert done again was solved or built again"
+
+
+def test_an_open_sketch_changed_since_its_job_began_takes_nothing_of_it(session, tmp_path):  # noqa: F811
+    """What the job made is of the sketch as it stood: a line drawn since, and the command does the work on the sketch
+    as it now is, the line kept."""
+    path = text_file(tmp_path, 10)
+    edited(session)
+    by_worker(session, {"file": str(path)})
+    assert session.execute("sketch.line", {"points": [{"at": [0, -120]}, {"at": [50, -120]}]}).ok
+    assert insert_worker.take(session, "sketch.insert_svg", {"file": str(path)}) is None
+    made = session.execute("sketch.insert_svg", {"file": str(path)})
+    assert made.ok and {"L1", "L2"} <= session.active_sketch.sketch.entities.keys()
+
+
+def test_a_drawing_the_open_sketch_cannot_solve_with_is_refused_by_the_job_in_the_solves_words(tmp_path, monkeypatch):
+    path = text_file(tmp_path, 2)
+    params = {
+        "reader": "svg",
+        "file": str(path),
+        "values": {},
+        "label": "Insert SVG",
+        "out_dir": str(tmp_path),
+        "sketches": [{"name": "Sketch1", "into": Sketch().to_params(), "plane": {}, "frame": []}],
+    }
+    real = insert_job.solve_sketch
+
+    def failed(sketch, **kwargs):
+        report = real(sketch, **kwargs)
+        report.status, report.message = "failed", "These constraints cannot hold together"
+        return report
+
+    monkeypatch.setattr(insert_job, "solve_sketch", failed)
+    with pytest.raises(Exception, match="These constraints cannot hold together") as caught:
+        insert_job.run(params, lambda *_a: None)
+    assert caught.value.code == "sketch.refused"
+
+
+def test_the_insert_jobs_progress_only_rises_and_names_each_stage(tmp_path):
+    path = text_file(tmp_path, 40)
+    frame = insert_job.frame_of(insert_job.SketchPlane((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+    sketches = [{"name": "Sketch1", "plane": {"kind": "origin", "name": "XY"}, "frame": frame, "options": {}, "layers": None}]
+    told: list[tuple[float | None, str]] = []
+    insert_job.run(
+        {"reader": "svg", "file": str(path), "values": {}, "label": "Insert SVG", "out_dir": str(tmp_path), "sketches": sketches},
+        lambda part, words: told.append((part, words)),
+    )
+    stages = list(dict.fromkeys(words for _part, words in told))
+    assert stages == [
+        "reading page.svg",
+        "placing page.svg",
+        "solving Sketch1",
+        "drawing Sketch1",
+        "splitting Sketch1 into profiles",
+        "building Sketch1's profiles",
+        "handing Sketch1 over",
+    ]
+    parts = [part for part, words in told if words not in ("reading page.svg", "placing page.svg")]
+    assert parts == sorted(parts) and parts[0] == 0.0 and parts[-1] == 1.0
+
+
+def test_a_file_opened_by_its_job_is_the_sketch_the_file_draws(session, tmp_path):  # noqa: F811
+    """File > Open's job: the drawing where its own origin puts it, in its own unit, the sketch built."""
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 1  # inches
+    doc.modelspace().add_line((1, 1), (3, 1))
+    doc.modelspace().add_circle((5, 5), 2)
+    path = tmp_path / "plate.dxf"
+    doc.saveas(path)
+    job = insert_worker.start_open(session, "dxf", str(path), "mm")
+    assert job.wait(300) and job.state == "done", job.snapshot()
+    (feature,), prepared = job.outcome.features, job.outcome
+    sketch = Sketch.from_params(feature.params)
+    assert prepared.display_unit == "in" and prepared.entities == 2 and prepared.message == "Inserted 2 entities from plate.dxf."
+    assert sketch.entities["L1"].start == pytest.approx((25.4, 25.4)) and sketch.entities["C1"].radius == pytest.approx(50.8)
+    assert built(feature._built)[0], "the feature holds its build"
+    page = tmp_path / "page.svg"
+    page.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 100 50"><path d="M10 20 L30 20"/></svg>', encoding="utf-8"
+    )
+    job = insert_worker.start_open(session, "svg", str(page), "in")
+    assert job.wait(300) and job.state == "done", job.snapshot()
+    assert Sketch.from_params(job.outcome.features[0].params).entities["L1"].start == pytest.approx((10.0, -20.0)), "an SVG's own origin, its top left corner"
+    assert feature._built.shown is not None, "and the arrays it is drawn by"
+
+
+def test_a_file_with_nothing_to_draw_opens_nothing_and_says_so(session, tmp_path):  # noqa: F811
+    path = tmp_path / "words.svg"
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm"><text>no</text></svg>', encoding="utf-8")
+    job = insert_worker.start_open(session, "svg", str(path), "mm")
+    assert job.wait(300) and job.state == "done", job.snapshot()
+    assert job.outcome.features == []
+    assert job.outcome.message == "words.svg has no geometry a sketch can hold. Skipped 1 text in words.svg: only sketch geometry is inserted."
+
+
+# -- the solve of many pieces --------------------------------------------------------------------------------------------
+def many_pieces() -> Sketch:
+    """120 pieces of each kind a drawing brings, some free and some held, one that a dimension moves."""
+    sketch = Sketch()
+    for n in range(30):
+        x = 40.0 * n
+        a, b = sketch.add_line((x, 0.0), (x + 10.0, 1.0)), sketch.add_line((x + 10.0, 1.0), (x + 12.0, 9.0))
+        sketch.add_constraint("coincident", [f"{a.id}.end", f"{b.id}.start"])
+        sketch.add_constraint("horizontal", [a.id])
+        sketch.add_circle((x, 40.0), 5.0)
+        arc = sketch.add_arc((x, 60.0), 6.0, 0.2, 2.0)
+        sketch.add_constraint("fix", [arc.id])
+        sketch.add_bspline([(x, 80.0), (x + 5.0, 90.0), (x + 9.0, 80.0)], [0.0, 1.0], [3, 3], 2)
+    return sketch
+
+
+def test_a_solve_that_lets_each_pieces_solver_go_is_the_solve_that_keeps_them(monkeypatch):
+    """The same report and the same geometry to the last bit, and no more than a few solvers alive at once, where the
+    other way keeps one for each piece to the end and after it."""
+    from jjcad.solver import planegcs_backend
+
+    alive: weakref.WeakSet = weakref.WeakSet()
+    most = [0]
+    real = planegcs_backend.planegcs.Sketch
+
+    class Watched(real):
+        def __init__(self) -> None:
+            super().__init__()
+            alive.add(self)
+            most[0] = max(most[0], len(alive))
+
+    monkeypatch.setattr(planegcs_backend.planegcs, "Sketch", Watched)
+    answers = {}
+    for name, past in (("kept", 10**9), ("let go", 100)):
+        monkeypatch.setattr(solve, "LET_GO_PAST", past)
+        gc.collect()
+        most[0] = 0
+        sketch = many_pieces()
+        with collecting.held_off():
+            report = solve_sketch(sketch, proven=ProvenPieces())
+            answers[name] = (sketch.to_params(), report.status, report.dof, report.constrained, report.piece_dof, report.piece_marks, most[0], len(alive))
+    assert answers["kept"][:6] == answers["let go"][:6]
+    assert answers["kept"][6] == 120 and answers["kept"][7] == 120
+    assert answers["let go"][6] <= 2 and answers["let go"][7] == 0, f"{answers['let go'][6]} solvers alive at once, {answers['let go'][7]} after the solve"
+
+
+# -- the picks -----------------------------------------------------------------------------------------------------------
+def scattered(seed: int) -> Sketch:
+    rng = random.Random(seed)
+    sketch = Sketch()
+    for _n in range(60):
+        x, y, r = rng.uniform(-80, 80), rng.uniform(-50, 50), rng.uniform(0.5, 25)
+        kind = rng.randrange(6)
+        if kind == 0:
+            sketch._add(Line(id=sketch.new_id("line"), start=(x, y), end=(x + rng.uniform(-40, 40), y + rng.uniform(-40, 40))))
+        elif kind == 1:
+            sketch._add(Circle(id=sketch.new_id("circle"), center=(x, y), radius=r))
+        elif kind == 2:
+            sketch._add(Arc(id=sketch.new_id("arc"), center=(x, y), radius=r, start_angle=rng.uniform(0, 6), end_angle=rng.uniform(0, 6)))
+        elif kind == 3:
+            poles = [(x + rng.uniform(-20, 20), y + rng.uniform(-20, 20)) for _k in range(4)]
+            sketch._add(BSpline(id=sketch.new_id("bspline"), poles=poles, knots=[0.0, 1.0], mults=[4, 4], degree=3))
+        elif kind == 4:
+            sketch._add(
+                EllipseArc(id=sketch.new_id("ellipse_arc"), center=(x, y), major=r + 5, minor=r / 2, angle=rng.uniform(0, 3), start_param=0.3, end_param=2.5)
+            )
+        else:
+            sketch._add(Point(id=sketch.new_id("point"), at=(x, y)))
+    return sketch
+
+
+@pytest.mark.parametrize("view", ["square on", "turned", "foreshortened", "far from the origin"])
+def test_a_pick_among_the_curves_near_the_pointer_is_the_pick_among_them_all(view):
+    """Every place of a grid over the canvas, in views square on, turned, foreshortened and zoomed a long way from the
+    sketch's origin, the projection rounded to whole pixels as the window's is."""
+    axes = {
+        "square on": (4.0, 0.0, 0.0, -4.0, 400, 225),
+        "turned": (3.0, 2.0, 2.0, -3.0, 400, 225),
+        "foreshortened": (4.0, 0.3, 0.2, -0.4, 400, 225),
+        "far from the origin": (300.0, 0.0, 0.0, -300.0, 15_000, -9_000),
+    }
+    ax, bx, ay, by, ox, oy = axes[view]
+
+    def project(x: float, y: float) -> tuple[float, float]:
+        return (float(round(ox + ax * x + ay * y)), float(round(oy + bx * x + by * y)))
+
+    found = 0
+    for seed in range(4):
+        sketch = scattered(seed)
+        near = Nearby(sketch)
+        for px in range(0, 800, 23):
+            for py in range(0, 450, 23):
+                at = (float(px), float(py))
+                whole = (pick(sketch, at, project), nearest_point(sketch, at, project), pick_kinds(sketch, at, project, ("line", "arc", "curve")))
+                quick = (
+                    pick(sketch, at, project, near=near),
+                    nearest_point(sketch, at, project, near=near),
+                    pick_kinds(sketch, at, project, ("line", "arc", "curve"), near=near),
+                )
+                assert quick == whole, f"seed {seed}, pixel {at}: {quick} near, {whole} among all"
+                found += whole[0] is not None
+    assert found > (200 if view != "far from the origin" else 10), f"only {found} places had anything under them"
+
+
+@pytest.mark.parametrize("middle_px", [(400.0, 225.0), (250_000.0, -90_000.0)], ids=["the sketch's origin near", "its origin far off the canvas"])
+def test_a_pick_in_a_large_sketch_measures_the_few_curves_near_it(tmp_path, monkeypatch, middle_px):
+    """Wherever the view stands: the scale is read off whole pixels near the sketch's origin, a hundredth out, so in a
+    view far from it the pointer's place is sought again from where the last reading put it."""
+    text, pieces = glyph_text(100)
+    path = tmp_path / "near.svg"
+    path.write_text(text, encoding="utf-8")
+    sketch = Sketch()
+    place(sketch, read_svg(str(path)), Similarity())
+    asked: list[str] = []
+    real = hittest._curve_distance
+    monkeypatch.setattr(hittest, "_curve_distance", lambda p, entity, project: asked.append(entity.id) or real(p, entity, project))
+    line = next(e for e in sketch.entities.values() if e.type == "line")
+    middle = ((line.start[0] + line.end[0]) / 2, (line.start[1] + line.end[1]) / 2)
+    # the line's middle stands at ``middle_px`` from the origin's own place on the screen, at 20 pixels a millimetre or more
+    scale = max(20.0, math.hypot(*middle_px) / math.hypot(*middle)) if middle_px[0] > 1000 else 20.0
+
+    def project(x: float, y: float) -> tuple[float, float]:
+        return (float(round(scale * x)), float(round(-scale * y)))
+
+    at = (round(scale * middle[0]), round(-scale * middle[1]))
+    assert pick(sketch, (float(at[0]), float(at[1])), project, 2.0, near=Nearby(sketch)) == line.id
+    assert len(asked) < 40, f"{len(asked)} of {pieces} curves measured"
+
+
+# -- the members' readings ------------------------------------------------------------------------------------------------
+class Feature:
+    def __init__(self, name: str, params: dict) -> None:
+        self.name, self.params = name, params
+
+    def serialize(self) -> dict:
+        return {"type": "Sketch", "name": self.name, "suppressed": False, "params": dict(self.params)}
+
+
+class Document:
+    def __init__(self, *features) -> None:
+        self.features, self.parameters, self.bodies = list(features), {}, {}
+
+
+def members(count: int, at: float = 0.0) -> dict:
+    return {
+        "plane": {"origin": "XY"},
+        "entities": [{"id": f"L{n}", "type": "line", "start": [float(n), at], "end": [n + 1.0, at]} for n in range(count)],
+        "constraints": [{"id": f"K{n}", "type": "horizontal", "refs": [f"L{n}"]} for n in range(0, count, 2)],
+        "dimensions": [],
+    }
+
+
+SMALL = 5  # the members of ``members(3)``: three lines, and a constraint on the first and the third
+
+
+def plain_changes(before: dict, after: dict) -> tuple[list[str], list[str], list[str]]:
+    return (
+        sorted(after.keys() - before.keys()),
+        sorted(before.keys() - after.keys()),
+        sorted(k for k in after.keys() & before.keys() if after[k] != before[k]),
+    )
+
+
+def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_change_is_told(monkeypatch):
+    """What changed between two states, told from the readings kept and from whole ones, is the same for every step an
+    edit can make of a large sketch: added whole, another feature changed beside it, one member of it changed, its order,
+    its name, a small one beside it, gone; and the sketch is read again only where a list of it is another."""
+    monkeypatch.setattr(state, "LARGE_TABLES", 100)
+    first, other = Feature("Sketch1", members(200)), Feature("Sketch2", members(3))  # each state is read twice: as a transaction reads it, and whole
+    moved = {**first.params, "entities": [{**e, "end": [99.0, 99.0]} if e["id"] == "L7" else e for e in first.params["entities"]]}
+    turned = {**moved, "constraints": list(reversed(moved["constraints"]))}
+    steps = [
+        ("nothing", Document(), 0),
+        ("the large sketch added", Document(first), 300),
+        ("a small one beside it", Document(first, other), 0),
+    ]
+    taken = []
+    for name, document, reads in steps:
+        with recording() as passes:
+            taken.append((name, state.read_keys(document), state.entity_keys(document)))
+        assert sum(passes.get("entity_keys_read", [])) - 2 * SMALL * (other in document.features) == reads, f"{name}: {passes}"
+    for name, change, reads in (("one member moved", moved, 300), ("the same members in another order", turned, 300), ("the step before it again", moved, 0)):
+        first.params = change
+        with recording() as passes:
+            taken.append((name, state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
+        assert sum(passes.get("entity_keys_read", [])) - 2 * SMALL == reads, f"{name}: {passes}"
+    first.name = "Page"
+    taken.append(("renamed", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
+    taken.append(("gone", state.read_keys(Document(other)), state.entity_keys(Document(other))))
+    for (was, before, plain_before), (now, after, plain_after) in zip(taken, taken[1:]):
+        assert state.changed_ids(before, after) == plain_changes(plain_before, plain_after), f"{was} to {now}"
+    told = {now: state.changed_ids(before, after) for (_w, before, _b), (now, after, _a) in zip(taken, taken[1:])}
+    assert told["one member moved"] == ([], [], ["Sketch1/L7", "feature:Sketch1"])
+    assert told["the same members in another order"] == ([], [], ["feature:Sketch1"])
+    assert len(told["the large sketch added"][0]) == 301
+
+
+def test_members_read_beforehand_are_not_read_by_the_command_that_adds_them(monkeypatch):
+    monkeypatch.setattr(state, "LARGE_TABLES", 100)
+    feature = Feature("Sketch1", members(200))
+    state.prepare(feature)
+    with recording() as passes:
+        keys = state.read_keys(Document(feature))
+    assert not passes.get("entity_keys_read") and len(keys.large["Sketch1"].found) == 300

@@ -58,6 +58,7 @@ NOT_SAVED: dict[tuple, str] = {
     ("feature:Sketch", "proven"): "each piece's last proven solve (item E14b): a cache, made again by the solves after the open",
     ("feature:Sketch", "_built"): "the last regeneration's result, whose faces the next keeps where nothing changed (item E14b): a cache",
     ("feature:Sketch", "_built_from"): "the params and the plane the last build was made from (item E14e's round 1): a cache, made again by the open's build",
+    ("feature:Sketch", "_before"): "a large sketch's build before its last, so an undo or a redo of the step between builds nothing (item E28): a cache",
     ("feature:Sketch", "given"): "the window's hand-over for one parameter command's run (item E14e): None at every other time, a save's included",
     ("sketch", "length_unit"): "the design's unit while the sketch is edited: the editor sets it from the design's own, which is saved",
     ("dimension", "quadrant", tuple(t for t in DIMENSION_TYPES if t != "angle")): (

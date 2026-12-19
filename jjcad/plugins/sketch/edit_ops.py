@@ -22,6 +22,7 @@ refused drag leaves the working copy as the design holds it."""
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from jjcad.api import ExecuteContext, coded
@@ -146,6 +147,10 @@ def execute_drag(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
     path = [_point(place, f"path[{i}]") for i, place in enumerate(params["path"])]
     if not path:
         raise coded(SketchError("Give the places the drag went through: at least the one where it was let go"), "command.params.invalid", params=("path",))
+    if not all(math.isfinite(place[axis] - start[axis]) for place in path for axis in (0, 1)):
+        # a move past any number (decision 635 (b)): refused here, on purpose, where the region split once raised on it
+        words = "Drag: those places are too far apart for a sketch to hold the move between them; give nearer places"
+        raise coded(SketchError(words), "command.params.invalid", params=("path",))
     scale = float(params["scale"]) if params.get("scale") is not None else None
     join = bool(params.get("join", True))
     live = editor.drag

@@ -57,7 +57,8 @@ from jjcad.solver.backend import DEGENERATE_LENGTH, SolverError, apart_of
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.entity_types import entity_spec, spec_of
-from jjcad.core.sketch import judgement
+from jjcad.core.sketch import judgement, shown
+from jjcad.core.sketch.hittest import Nearby
 from jjcad.core.sketch.model import Circle, Constraint, Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, entity_from_dict, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import Snap, SnapContext, find_drop_point
@@ -171,9 +172,12 @@ class SketchEditor:
         self.session = session
         self.feature = feature
         self.name = feature.name
+        self._taking: Sketch | None = None  # an edit a worker made whole, as the working copy it leaves (``take_built``)
         self.sketch = Sketch.from_params(feature.params)
-        # the stored geometry with the values a parameter may have changed since: solved keeping its sides (item E10)
-        self.report: SolveReport = self._word(self._solved(self.sketch, keep_sides=True))
+        # the stored geometry with the values a parameter may have changed since: solved keeping its sides (item E10); a
+        # large sketch's last build of these very params solved them so already (item E28)
+        built = self._built()
+        self.report: SolveReport = self._word(self._solved(self.sketch, keep_sides=True) if built is None else copy.copy(built.report))
         self._kept_ids: tuple[int, dict[str, int]] | None = None
         self._pushing: dict | None = None  # the params this editor's commit is pushing, while it pushes them (item E14)
         self._keep_ids()
@@ -202,6 +206,9 @@ class SketchEditor:
         self._listeners: list[Callable[[str], None]] = []
         self._snap_context: SnapContext | None = None
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
+        self._nearby: Nearby | None = None  # a large sketch's entities by place (``nearby``, item E28)
+        self._taken_nearby: Nearby | None = None
+        self._arrays: tuple[Any, Any, bool, Any] | None = None  # a large sketch as it is shown open (``arrays``): the build, the report, Show Construction and the arrays
         self._crossings: Any = None  # geometry2d.CrossingCache for the modify tools' hover (a new one per commit)
         self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
         self.comb_settings: dict[str, tuple[int, float]] = {}  # a comb's Density and Scale from Setup Curvature Display (N17), display only
@@ -245,6 +252,37 @@ class SketchEditor:
             self.snap_context_builds += 1
         return self._snap_context
 
+    def nearby(self) -> Nearby | None:
+        """A large sketch's entities by place, for a pick (``hittest.pick``): made on first use after a change of the
+        sketch, as ``snap_context`` is. None for a sketch small enough to ask whole, and while a drag moves it."""
+        if len(self.sketch.entities) < shown.LARGE_SKETCH or self.drag is not None:
+            return None
+        if self._nearby is None or self._nearby.sketch is not self.sketch:
+            self._nearby = Nearby(self.sketch)
+        return self._nearby
+
+    def arrays(self) -> Any:
+        """A large sketch ready to draw while it is open (``core.sketch.shown``, item E28): everything in it but what is
+        selected or hovered, which is drawn over it. The design's own build's where it shows the same; None for a
+        sketch small enough to show by its shapes, and while a drag moves it."""
+        sketch = self.sketch
+        if len(sketch.entities) < shown.LARGE_SKETCH or self.drag is not None:
+            return None
+        result = self.session.document.sketches.get(self.name)
+        if result is None or result.sketch.entities.keys() != sketch.entities.keys():
+            return None  # the edit is not the design's yet
+        construction = bool(sketch.options.get("show_construction", True))
+        if self._arrays is not None and self._arrays[0] is result and self._arrays[1] is self.report and self._arrays[2] is construction:
+            return self._arrays[3]
+        own, built = self.report, result.report
+        alike = own.status == built.status and own.conflicting == built.conflicting and own.constrained == built.constrained  # the same colours
+        hidden = not construction and any(entity.linetype == "construction" for entity in sketch.entities.values())
+        if result.shown is None and alike and not hidden:
+            result.shown = shown.arrays_of(result)
+        arrays = result.shown if alike and not hidden else shown.arrays_of(result, report=own, construction=construction)
+        self._arrays = (result, own, construction, arrays)
+        return arrays
+
     def notify(self, event: str) -> None:
         """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``. Nothing is
         told while the window looks before an add (``probe``): what it changes is a copy, put back."""
@@ -253,6 +291,7 @@ class SketchEditor:
         if event == "sketch":
             self._snap_context = None  # the geometry changed: the next snap query rebuilds the tables
             self._crossings = None  # and the modify tools' crossing lists start again
+            self._nearby, self._taken_nearby = self._taken_nearby, None  # and a large sketch's places, but those a worker made of it
         for callback in list(self._listeners):
             callback(event)
 
@@ -266,7 +305,13 @@ class SketchEditor:
             own, self._pushing = self._pushing is not None and self.feature.params == self._pushing, None
             handed = getattr(self.feature, "given", None)
             built, made_from = getattr(self.feature, "_built", None), getattr(self.feature, "_built_from", None)
-            if handed is not None and built is not None and made_from is not None and made_from[0] == self.feature.params and not built.report.reach:
+            taken, self._taking = self._taking, None
+            whole = self._built()
+            if whole is not None:  # a large sketch just built of these very params (item E28): nothing is solved again
+                self.sketch = taken if taken is not None else Sketch.from_params(self.feature.params)
+                self._keep_ids()
+                self.report = self._word(copy.copy(whole.report))
+            elif handed is not None and built is not None and made_from is not None and made_from[0] == self.feature.params and not built.report.reach:
                 # a parameter command the window ran (item E14e): the design's build of these very params, made from a
                 # worker's answers or read as it stood when the check began, is the working copy, so no piece is solved
                 # here (item-check round 2: after a met value the params hold the old geometry, and solving them again
@@ -2085,6 +2130,28 @@ class SketchEditor:
             return False
         self.set_selection([])
         return True
+
+    def _built(self) -> Any:
+        """The design's build of this sketch's params as they stand, where it is a large sketch's (``built_of``)."""
+        of = getattr(self.feature, "built_of", None)
+        return of(self.feature.params) if callable(of) else None
+
+    def take_built(self, made: Any, working: Nearby, label: str) -> None:
+        """Insert DXF or SVG of a large drawing into this sketch, made whole by a worker (item E28): ``made`` a sketch
+        feature holding this sketch's params with the drawing in it, solved, and their build; ``working`` the same
+        sketch once more by place, the working copy from now on. One undo step; nothing is solved or built here."""
+        self.cancel_drag()
+        feature: Any = self.feature
+        feature.take(made)
+        self._taking, self._taken_nearby = working.sketch, working
+        self._pushing = made.params
+        try:
+            self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, made.params, label))
+        except Exception:
+            self._taking = self._pushing = self._taken_nearby = None
+            raise
+        self.message = self.report.message
+        self.set_selection([])
 
     def insert_drawing(self, drawing, sim, layers: list[str] | None, label: str) -> list[str] | None:
         """Insert DXF or SVG into this sketch (chunk 6 items X4 and X7): the drawing's entities on ``layers`` placed by

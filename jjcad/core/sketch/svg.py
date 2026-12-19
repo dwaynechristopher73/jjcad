@@ -475,7 +475,9 @@ def _collinear_between(a, p, b) -> bool:
 
 
 class _Reader:
-    def __init__(self, name: str, root, viewport_size: tuple[float, float]) -> None:
+    def __init__(self, name: str, root, viewport_size: tuple[float, float], most: int | None = None) -> None:
+        self.most = most  # what the caller takes drawn again at most (``read_svg``), and the count from which the rule is asked
+        self.at_once = EXPANDED_MOST if most is None else min(most, EXPANDED_MOST)
         self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))
         self.ids: dict = {}
         # Each element's place in the file's order and its last descendant's, worked out once: whether one element
@@ -506,6 +508,12 @@ class _Reader:
         self.again = False  # whether the shape being drawn now was reached before
         self.expanded = 0  # pieces worked on again, drawn or too small to draw
         self.own = 0  # pieces worked on the first time and use elements reached the first time: what the file draws once
+        # What the walk may draw again before it has counted all the file draws once (``imported.most_while_read``): where
+        # even every element and every two characters of a path or a polyline, each a piece, would earn the file no more
+        # than the floor, the floor itself, so a crafted file of a thousand bytes is refused at it and not half a million
+        # pieces later (item E28).
+        most_own = sum(1 + (len(el.get("d") or "") + len(el.get("points") or "")) // 2 for el in order)
+        self.while_read = self.at_once if most_again(most_own, most) == self.at_once else most_while_read(most)
         self.elements = 0  # elements reached again
         self.followed = 0  # characters read again
         self.markups: dict = {}  # each element's own markup, in characters, once counted
@@ -566,8 +574,8 @@ class _Reader:
             self.own += 1
             return
         self.expanded += 1
-        if self.expanded > EXPANDED_MOST and self.expanded > most_while_read():
-            raise too_many_drawn(self.drawing.name, "use elements", own=math.inf)
+        if self.expanded > self.while_read:
+            raise too_many_drawn(self.drawing.name, "use elements", own=0 if self.while_read == self.at_once else math.inf)
 
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
@@ -836,13 +844,14 @@ SHAPES = {
 NOT_SVG = "{name} could not be read: it is not an SVG file, or it is damaged."
 
 
-def read_svg(path) -> ImportedDrawing:
+def read_svg(path, most: int | None = None) -> ImportedDrawing:
     """The SVG file at ``path`` as sketch geometry in millimetres (see the module), read on a thread of its own
-    (``imported.on_its_own_thread``): the caller waits for it, as before."""
-    return on_its_own_thread(_read_svg, path)
+    (``imported.on_its_own_thread``): the caller waits for it, as before. ``most``: refused past this many pieces
+    drawn again, whatever the rule allows the file (``imported.most_again``)."""
+    return on_its_own_thread(_read_svg, path, most)
 
 
-def _read_svg(path) -> ImportedDrawing:
+def _read_svg(path, most: int | None = None) -> ImportedDrawing:
     path = Path(path)
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")
@@ -879,13 +888,13 @@ def _read_svg(path) -> ImportedDrawing:
         whole = (box[2], box[3])
     else:  # no viewBox: user units are pixels, the viewport the root's size in them
         whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
-    reader = _Reader(path.name, root, whole)
+    reader = _Reader(path.name, root, whole, most)
     reader.drawing.stated_unit = stated_unit(root.get("width"), root.get("height"))
     try:
         try:
             for child in root:
                 reader.walk(child, top, "0")
-            if reader.expanded > EXPANDED_MOST and reader.expanded > most_again(reader.own):  # the rule, on all it draws once
+            if reader.expanded > reader.at_once and reader.expanded > most_again(reader.own, most):  # the rule, on all it draws once
                 raise too_many_drawn(path.name, "use elements", own=reader.own)
         finally:
             reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too

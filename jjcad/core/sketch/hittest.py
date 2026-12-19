@@ -22,10 +22,11 @@ distance is read ``ORIGIN_YIELD_PX`` longer, as the snaps do, departure
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.model import ORIGIN, Sketch
+from jjcad.core.sketch.model import ORIGIN, Arc, BSpline, Circle, Entity, Line, Sketch
+from jjcad.core.sketch.regions import Spans
 
 PICK_PIXELS = 6.0  # how close the cursor must be to pick a curve
 SNAP_PIXELS = 8.0  # how close the cursor must be to snap onto an existing point
@@ -74,6 +75,64 @@ def grid_pixels_per_mm(project: Project) -> float:
     return gap if gap < along_x * FORESHORTENED else along_x
 
 
+def _reach_of(entity: Entity) -> tuple[float, float, float, float]:
+    """A box that holds the whole of an entity, its drawn curve and its points: a spline's poles hold its curve."""
+    if isinstance(entity, Line):
+        points = [entity.start, entity.end]
+    elif isinstance(entity, BSpline):
+        points = entity.poles
+    elif isinstance(entity, (Circle, Arc)):
+        (x, y), r = entity.center, abs(entity.radius)
+        points = [(x - r, y - r), (x + r, y + r)]
+    else:
+        points = [*spec_of(entity).sample(entity), *entity.points().values()]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+class Nearby:
+    """A large sketch's entities by place (Phase 2.5 item E28): a hover over a sketch of 11,165 curves measured every one
+    of them, 1.2 s a move. ``around`` gives those whose box comes within a few pixels of a screen point, in the sketch's
+    own order, and the caller's own test decides among them, as it did among all. Made of the sketch as it stands:
+    the editor drops it when the sketch changes (``SketchEditor.nearby``)."""
+
+    MARGIN = 3.0  # pixels: the projection rounds a place to the pixel grid
+
+    def __init__(self, sketch: Sketch, step: Callable[[], None] | None = None) -> None:
+        self.sketch = sketch
+        self.entities = list(sketch.entities.values())
+        self._x, self._y = Spans(), Spans()
+        for at, entity in enumerate(self.entities):
+            x0, y0, x1, y1 = _reach_of(entity)
+            self._x.add(at, x0, x1)
+            self._y.add(at, y0, y1)
+            if step is not None and at % 1000 == 999:
+                step()
+
+    def around(self, screen: tuple[float, float], project: Project, tolerance: float) -> list[Entity]:
+        (ax, bx), (ay, by) = _axis_per_mm(project, (1.0, 0.0)), _axis_per_mm(project, (0.0, 1.0))
+        det = ax * by - bx * ay
+        if not abs(det) > 1e-12:  # the plane seen edge on: no place in it stands under the pointer
+            return self.entities
+        x = y = 0.0
+        for _turn in range(8):  # the scale is read off whole pixels: each turn takes the place a hundred times nearer
+            at = project(x, y)
+            dx, dy = screen[0] - at[0], screen[1] - at[1]
+            x, y = x + (dx * by - dy * ay) / det, y + (dy * ax - dx * bx) / det
+            if math.hypot(dx, dy) <= 1.0:
+                break
+        else:
+            return self.entities
+        reach = tolerance + self.MARGIN
+        rx, ry = reach * (abs(by) + abs(ay)) / abs(det), reach * (abs(ax) + abs(bx)) / abs(det)
+        return [self.entities[at] for at in sorted(self._x.near(x - rx, x + rx) & self._y.near(y - ry, y + ry))]
+
+
+def _asked(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float, near: Nearby | None) -> Iterable[Entity]:
+    """The entities a pick measures: those near the pointer where the caller has them by place, else every one."""
+    return sketch.entities.values() if near is None else near.around(screen, project, tolerance)
+
+
 def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
     ax, ay = a
     bx, by = b
@@ -103,11 +162,12 @@ def _is_curve(entity) -> bool:
     return spec_of(entity).is_curve
 
 
-def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
+def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS, near: Nearby | None = None) -> str | None:
     """The entity under a screen point: the nearest point entity within
     ``tolerance``, else the nearest curve within it, else None."""
     best_point: tuple[float, str] | None = None
-    for entity in sketch.entities.values():
+    asked = list(_asked(sketch, screen, project, tolerance, near))
+    for entity in asked:
         if not _is_curve(entity):
             for x, y in spec_of(entity).sample(entity):
                 d = math.dist(screen, project(x, y))
@@ -116,7 +176,7 @@ def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tole
     if best_point is not None:
         return best_point[1]
     best: tuple[float, str] | None = None
-    for entity in sketch.entities.values():
+    for entity in asked:
         if not _is_curve(entity):
             continue
         d = _curve_distance(screen, entity, project)
@@ -125,40 +185,42 @@ def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tole
     return best[1] if best else None
 
 
-def nearest_point(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
+def nearest_point(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS, near: Nearby | None = None) -> str | None:
     """The nearest point reference within ``tolerance`` pixels, the sketch origin among them (P20); a point of
     the geometry on the origin is taken before it."""
     best: tuple[float, str] | None = None
-    for ref in sketch.point_refs():
-        d = math.dist(screen, project(*sketch.point(ref)))
-        if d <= tolerance and (best is None or d < best[0]):
-            best = (d, ref)
+    for entity in _asked(sketch, screen, project, tolerance, near):
+        for role, at in entity.points().items():
+            d = math.dist(screen, project(*at))
+            if d <= tolerance and (best is None or d < best[0]):
+                best = (d, entity.id if not role else f"{entity.id}.{role}")
     d = math.dist(screen, project(0.0, 0.0)) + ORIGIN_YIELD_PX
     if d <= tolerance and (best is None or d < best[0]):
         best = (d, ORIGIN)
     return best[1] if best is not None else None
 
 
-def pick(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
+def pick(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS, near: Nearby | None = None) -> str | None:
     """What is under a screen point: the nearest point reference (``L1.end``,
     ``C1.center``, ``P1``, the sketch origin) within ``tolerance``, else the
-    nearest curve's ID, else None. Points come before curves (U23)."""
-    point = nearest_point(sketch, screen, project, tolerance)
+    nearest curve's ID, else None. Points come before curves (U23). ``near``:
+    a large sketch's entities by place (``SketchEditor.nearby``)."""
+    point = nearest_point(sketch, screen, project, tolerance, near)
     if point is not None:
         return point
-    return hit_test(sketch, screen, project, tolerance)
+    return hit_test(sketch, screen, project, tolerance, near)
 
 
-def pick_kinds(sketch: Sketch, screen: tuple[float, float], project: Project, kinds: tuple[str, ...], tolerance: float = PICK_PIXELS) -> str | None:
+def pick_kinds(sketch: Sketch, screen: tuple[float, float], project: Project, kinds: tuple[str, ...], tolerance: float = PICK_PIXELS, near: Nearby | None = None) -> str | None:
     """``pick`` restricted to the kinds a constraint tool accepts at this
     step: ``point`` (point references and point entities), ``line``,
     ``circle``, ``arc``. Points still come first when accepted."""
     if "point" in kinds:
-        point = nearest_point(sketch, screen, project, tolerance)
+        point = nearest_point(sketch, screen, project, tolerance, near)
         if point is not None:
             return point
     best_curve: tuple[float, str] | None = None
-    for entity in sketch.entities.values():
+    for entity in _asked(sketch, screen, project, tolerance, near):
         if entity.type not in kinds or not _is_curve(entity):
             continue
         d = _curve_distance(screen, entity, project)

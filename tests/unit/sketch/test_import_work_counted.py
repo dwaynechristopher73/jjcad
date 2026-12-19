@@ -27,6 +27,7 @@ from jjcad.core.sketch import dxf, imported, splines, svg
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import ImportFileError
 from jjcad.core.sketch.svg import read_svg
+from tests.data.make_glyph_text import glyph_text
 
 HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">'
 WITHIN_S = 1.0  # the SPEC's second
@@ -806,39 +807,6 @@ def test_lengths_and_transforms_read_as_before():
 
 
 # -- the fixed most on a real drawing (decision 616 (b)) --------------------------------------------------------------------
-
-
-def ring(cx: float, cy: float, rx: float, ry: float, sides: int, turn: int) -> str:
-    """A closed outline of ``sides`` pieces round an ellipse, two cubics then a line, as a glyph's outline runs."""
-    at = [(cx + rx * math.cos(turn * math.tau * k / sides), cy + ry * math.sin(turn * math.tau * k / sides)) for k in range(sides)]
-    d = [f"M {at[0][0]:.6f} {at[0][1]:.6f}"]
-    for k in range(1, sides + 1):
-        (x0, y0), (x1, y1) = at[k - 1], at[k % sides]
-        if k % 3:
-            bx, by = cx + ((x0 + x1) / 2 - cx) * 1.04, cy + ((y0 + y1) / 2 - cy) * 1.04
-            d.append(f"C {(x0 + bx) / 2:.6f} {(y0 + by) / 2:.6f} {(x1 + bx) / 2:.6f} {(y1 + by) / 2:.6f} {x1:.6f} {y1:.6f}")
-        else:
-            d.append(f"L {x1:.6f} {y1:.6f}")
-    return " ".join(d) + " Z"
-
-
-def glyph_text(characters: int) -> tuple[str, int]:
-    """A text as Cairo's SVG surface writes one, which pdf2svg and the PDF converters built on it give for a page of
-    a PDF: each of 80 glyphs a ``symbol`` holding one path, an outer and an inner outline of 12 to 44 pieces together
-    (28 on average), and each character a ``use`` of its glyph at its place. Returns the file's text and the pieces
-    the characters draw."""
-    sizes = [12 + (n * 7) % 33 for n in range(80)]
-    glyphs = "".join(
-        f'<symbol overflow="visible" id="glyph0-{n}"><path style="stroke:none;" d="{ring(2.5, -3.5, 2.0, 3.3, max(6, size * 2 // 3), 1)} '
-        f'{ring(2.5, -3.5, 1.2, 2.2, size - max(6, size * 2 // 3), -1)}"/></symbol>'
-        for n, size in enumerate(sizes)
-    )
-    which = [(i * 37 + i // 7) % 80 for i in range(characters)]
-    uses = "".join(f'<use xlink:href="#glyph0-{n}" x="{56.8 + (i % 90) * 5.3:.6f}" y="{70 + (i // 90) * 12.0:.6f}"/>' for i, n in enumerate(which))
-    head = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="210mm" height="1400mm" viewBox="0 0 595 3968">'
-    return f'{head}<defs><g>{glyphs}</g></defs><g id="surface1"><g style="fill:rgb(0%,0%,0%);fill-opacity:1;">{uses}</g></g></svg>', sum(
-        sizes[n] for n in which
-    )
 
 
 def test_a_text_drawn_glyph_by_glyph_is_read_whole_under_the_rule_and_refused_past_its_ceiling(tmp_path):
@@ -2022,7 +1990,7 @@ def test_insert_dxf_s_preview_compares_a_ticked_name_once_never_at_each_entity()
     drawing.add(Line("", start=(500.0, 0.0), end=(500.0, 1.0)), "OTHER")
     shown: list = []
     dialog = SimpleNamespace(drawing=drawing, placement=Similarity, ticked_layers=lambda: [Counted("".join(["Ā"] * 1000))], view_fit=SimpleNamespace(shown=lambda plane, box: None))
-    tool = SimpleNamespace(dialog=dialog, display=SimpleNamespace(set=shown.append, box=lambda: None), editor=SimpleNamespace(plane=None), changed=lambda: None)
+    tool = SimpleNamespace(dialog=dialog, large=SimpleNamespace(clear=lambda: None), display=SimpleNamespace(set=shown.append, box=lambda: None), editor=SimpleNamespace(plane=None), changed=lambda: None)
     Counted.compared = 0
     insert_tools.InsertDxfTool.refresh(tool)
     assert len(shown) == 1 and len(shown[0]) == 200, "the preview shows the ticked layer's 200 lines"

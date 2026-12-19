@@ -326,7 +326,7 @@ def test_what_leaves_a_transaction_any_other_way_also_takes_it_back(session, mon
             ok(session.execute("solid.box", BOX))
             raise KeyboardInterrupt
     assert not step.ok and saved(session) == before, "an interrupt leaves no half-done transaction behind"
-    real, calls = state.entity_keys, []
+    real, calls = state.read_keys, []
 
     def keys(document):
         calls.append(1)
@@ -334,7 +334,7 @@ def test_what_leaves_a_transaction_any_other_way_also_takes_it_back(session, mon
             raise RuntimeError("the keys could not be read")
         return real(document)
 
-    monkeypatch.setattr(state, "entity_keys", keys)
+    monkeypatch.setattr(state, "read_keys", keys)
     preview = session.execute("solid.box", BOX, preview=True)
     assert not preview.ok and preview.error.code == "internal.error" and saved(session) == before, "a preview whose changes cannot be read is still taken back"
 
@@ -342,11 +342,11 @@ def test_what_leaves_a_transaction_any_other_way_also_takes_it_back(session, mon
 def test_a_transaction_that_cannot_open_leaves_no_hold_on_the_undo_list(session, monkeypatch):
     """The second review round's finding: the hold was taken before the keys were read, so a failure there (no
     ``__exit__`` follows a failed ``__enter__``) left the list held and its limit off for the rest of the session."""
-    real = state.entity_keys
-    monkeypatch.setattr(state, "entity_keys", lambda document: 1 / 0)
+    real = state.read_keys
+    monkeypatch.setattr(state, "read_keys", lambda document: 1 / 0)
     refused = session.execute("solid.box", BOX)
     assert not refused.ok and refused.error.code == "internal.error" and session.active_transaction is None and session._held_events is None
-    monkeypatch.setattr(state, "entity_keys", real)
+    monkeypatch.setattr(state, "read_keys", real)
     session.undo.limit = 2
     for length in (5, 6, 7):
         ok(session.execute("solid.box", {"length": length}))

@@ -106,25 +106,25 @@ class ImportFileError(SketchError):
 # ``use`` draws 12,224 pieces once (80 glyphs of 2,224 pieces and 10,000 references) and 279,649 again.
 EXPANDED_MOST = 20_000
 RULE_TIMES = 100  # the rule's factor (decision 615 (e))
-# The factor in force: nothing yet, so the most is the floor, as before E28. The rule is switched on as E28's last step
-# (the SPEC: "and then the readers' ceiling rises"): a drawing past the floor inserted on the window's thread (File >
-# Open of an SVG or a DXF, an insert into the sketch being edited) is still the old wait, and a 56,000-curve insert
-# there crashed the test process (S353).
-EXPANDED_TIMES = 0
+# The factor in force; the floor's own tests set it to nothing. It stands since every way a window takes a drawing in (a
+# new sketch, the sketch being edited, File > Open) runs a large one in a worker (item E28, S354).
+EXPANDED_TIMES = RULE_TIMES
 EXPANDED_CEILING = 500_000
 BILLION = 10**9  # a count past it is told in words (S347 (7)): no real drawing comes near
 
 
-def most_again(own: float) -> int:
-    """The most a file that draws ``own`` pieces once may draw again through its references (decision 615 (e))."""
-    return int(min(EXPANDED_CEILING, max(EXPANDED_MOST, EXPANDED_TIMES * own)))
+def most_again(own: float, most: int | None = None) -> int:
+    """The most a file that draws ``own`` pieces once may draw again through its references (decision 615 (e)); no more
+    than ``most`` where the caller gives one (a window's thread, which leaves a larger drawing to a worker, item E28)."""
+    ruled = int(min(EXPANDED_CEILING, max(EXPANDED_MOST, EXPANDED_TIMES * own)))
+    return ruled if most is None else min(ruled, most)
 
 
-def most_while_read() -> int:
+def most_while_read(most: int | None = None) -> int:
     """What a reader may draw again before its walk has counted all a file draws once: the most any file may draw
     (``EXPANDED_CEILING``; the floor where the rule's factor is nothing). The rule itself (``most_again``) is judged
     once the walk is done, on all the file draws once, so the order of a file's elements does not change its verdict."""
-    return most_again(math.inf)
+    return most_again(math.inf, most)
 
 
 def _counted(count: float) -> str:
@@ -335,6 +335,11 @@ class ImportedDrawing:
         vars(self).update(state)
         self._spelled = Spellings()
         self.layers = [self._spelled(layer) for layer in self.layers]
+
+    @property
+    def size(self) -> int:
+        """How many entities it holds."""
+        return len(self.entities)
 
     def layer_names(self) -> list[str]:
         """The layers that hold geometry, in the order they first appear."""

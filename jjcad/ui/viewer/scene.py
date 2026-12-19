@@ -107,6 +107,8 @@ from jjcad.core.document import Body, Document
 from jjcad.core.errors import coded
 from jjcad.core.selection import DEFAULT_FILTER, check_filter
 from jjcad.core.sketch.display import base_style, shown_fixed_points, style_groups
+from jjcad.core.sketch import shown as large_sketch
+from jjcad.kernel.shown import Drawn, point_array
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -330,6 +332,7 @@ class Scene:
         self.hidden_bodies: set[str] = set()  # Isolate: bodies erased from the view (kept across regeneration)
         self._meshes: dict[str, tuple[AIS_Triangulation, int]] = {}  # name -> presentation, triangle count
         self._sketches: dict[str, dict[str, Any]] = {}  # sketch name -> {"styles": {style: AIS_Shape}, "points": AIS_Shape | None, "active": bool}
+        self._previews: list[Drawn] = []  # drawings shown before they are the design's (``show_preview``, item E28)
         self._grid: AIS_Shape | None = None
         self._grid_axes: AIS_Shape | None = None
         self._grid_minor: AIS_Shape | None = None  # a Fixed grid's minor lines (chunk 6b item N20)
@@ -441,6 +444,11 @@ class Scene:
         try:
             self._teardown_decorations()
             self.context.RemoveAll(False)
+            for entry in self._sketches.values():
+                self._remove_arrays(entry)
+            for drawn in self._previews:
+                drawn.remove()
+            self._previews.clear()
             self._bodies.clear()
             self._meshes.clear()
             self._sketches.clear()
@@ -565,7 +573,7 @@ class Scene:
         return total
 
     # -- sketches (Phase 2) ---------------------------------------------------------
-    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None, marked_points: dict[str, list] | None = None, faces=(), selected_faces=()) -> None:
+    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None, marked_points: dict[str, list] | None = None, faces=(), selected_faces=(), arrays: large_sketch.SketchArrays | None = None) -> None:
         """Display (or replace) one sketch: ``styled_edges`` maps a style of
         ``SKETCH_STYLES`` to the edges (or vertices) drawn in it, and
         ``free_points`` are the 3D points drawn as hollow dots. ``active``
@@ -575,7 +583,11 @@ class Scene:
         fixed, selected or hovered endpoint or centre, chunks 2 and 6b F11; the
         selected and hovered over the fixed). ``faces`` are the closed
         profiles, shaded in the translucent fill under the edges;
-        ``selected_faces`` take the accent fill (a picked profile)."""
+        ``selected_faces`` take the accent fill (a picked profile).
+        ``arrays`` is a large sketch made ready to draw beforehand
+        (``core.sketch.shown``, item E28): all of it is shown from them, the
+        edges and points given beside them over it (what is selected or
+        hovered), and the same arrays given again cost nothing."""
         entry = self._sketches.get(name)
         if entry is None:
             entry = {"styles": {}, "points": None, "marked": {}, "active": active}
@@ -583,6 +595,8 @@ class Scene:
         entry.setdefault("marked", {})
         entry["active"] = active
         layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
+        self._show_arrays(entry, arrays, layer, point_rgb)
+        over = 0 if arrays is None else 1  # what is selected or hovered is drawn over the arrays
         for style, ais in list(entry["styles"].items()):
             if style not in styled_edges or not styled_edges[style]:
                 self.context.Remove(ais, False)
@@ -606,7 +620,7 @@ class Scene:
                 ais.SetShape(compound)
                 self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
-            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + over)
         points = [BRepBuilderAPI_MakeVertex(gp_Pnt(*p)).Vertex() for p in free_points]
         if entry["points"] is not None and not points:
             self.context.Remove(entry["points"], False)
@@ -638,12 +652,7 @@ class Scene:
             _mesh_each(shapes_)
             compound = _compound(shapes_)
             if ais is None:
-                ais = AIS_Shape(compound)
-                ais.SetColor(_rgb255(rgb))
-                ais.SetMaterial(_matte_material())
-                ais.SetDisplayMode(AIS_Shaded)
-                ais.SetTransparency(1.0 - alpha)
-                ais.Attributes().SetFaceBoundaryDraw(False)
+                ais = self._fill_shape(compound, rgb, alpha)
                 self.context.Display(ais, AIS_Shaded, -1, False)  # mode 0 here would draw the face as wireframe
                 self.context.Deactivate(ais)
                 entry["fill"][key] = ais
@@ -679,6 +688,55 @@ class Scene:
             self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + (1 if style == "fixed" else 2))  # a selected or hovered dot over a fixed one
         self.redraw()
 
+    def _show_arrays(self, entry: dict[str, Any], arrays: large_sketch.SketchArrays | None, layer: int, point_rgb: tuple[int, int, int] | None = None) -> None:
+        """A large sketch's arrays on the screen, each part under the very aspect its shape would have (a shape with
+        nothing in it, styled as ``show_sketch`` styles one, is asked for it); those already shown stay as they are."""
+        if entry.get("arrays") is arrays:
+            for drawn in entry.get("drawn", []):
+                drawn.set_layer(layer)
+            return
+        self._remove_arrays(entry)
+        if arrays is None:
+            return
+        empty = _compound(())
+        curves: list[tuple[Any, list[Any]]] = []
+        for style in {**arrays.lines, **arrays.dots}:
+            rgb, dashed, width = SKETCH_STYLES[style]
+            styled = AIS_Shape(empty)
+            self._style_sketch_shape(styled, rgb, dashed, width)
+            curves.append((styled.Attributes().WireAspect().Aspect(), arrays.lines.get(style, [])))
+            curves.append((styled.Attributes().PointAspect().Aspect(), [arrays.dots[style]] if style in arrays.dots else []))
+        free = _sketch_point_aspect(Aspect_TOM_O, _rgb255(point_rgb or theme.SKETCH_UNDER), theme.SKETCH_POINT_SIZE / 3.0)
+        fixed = _sketch_point_aspect(Aspect_TOM_O_POINT, _rgb255(theme.SKETCH_FIXED), theme.SKETCH_MARKED_POINT_SIZE / 3.0)
+        filled = self._fill_shape(empty, theme.SKETCH_PROFILE_FILL, theme.SKETCH_PROFILE_FILL_ALPHA)
+        entry["arrays"] = arrays
+        entry["drawn"] = [
+            Drawn(self.viewer, parts, layer, SKETCH_PRIORITY + above)
+            for parts, above in (
+                ([(filled.Attributes().ShadingAspect().Aspect(), arrays.fill)], -1),
+                (curves, 0),
+                ([(free.Aspect(), [a for a in (arrays.free,) if a is not None]), (fixed.Aspect(), [a for a in (arrays.fixed,) if a is not None])], 1),
+            )
+            if any(made for _aspect, made in parts)
+        ]
+
+    @staticmethod
+    def _remove_arrays(entry: dict[str, Any]) -> None:
+        for drawn in entry.pop("drawn", []):
+            drawn.remove()
+        entry.pop("arrays", None)
+
+    @staticmethod
+    def _fill_shape(compound: TopoDS_Shape, rgb: tuple[int, int, int], alpha: float) -> AIS_Shape:
+        """A profile's fill: translucent, matte, with no outline of its own."""
+        ais = AIS_Shape(compound)
+        ais.SetColor(_rgb255(rgb))
+        ais.SetMaterial(_matte_material())
+        ais.SetDisplayMode(AIS_Shaded)
+        ais.SetTransparency(1.0 - alpha)
+        ais.Attributes().SetFaceBoundaryDraw(False)
+        return ais
+
     @staticmethod
     def _style_sketch_shape(ais: AIS_Shape, rgb: tuple[int, int, int], dashed: bool, width: float) -> None:
         colour = _rgb255(rgb)
@@ -692,7 +750,14 @@ class Scene:
 
     def show_sketch_result(self, result, selection=()) -> None:
         """Display a regenerated sketch (``core.sketch.SketchResult``) on the
-        default layer, styled from its solve report."""
+        default layer, styled from its solve report. A large one
+        (``LARGE_SKETCH`` curves or more, item E28) is shown by arrays, made
+        here when no job made them beforehand."""
+        if len(result.edges) >= large_sketch.LARGE_SKETCH and not selection:
+            if result.shown is None:
+                result.shown = large_sketch.arrays_of(result)
+            self.show_sketch(result.name, {}, [], active=False, arrays=result.shown)
+            return
         groups = style_groups(result.sketch, result.report, selection)
         styled = {style: [result.edges[eid] for eid in ids if eid in result.edges] for style, ids in groups.items()}
         # a finished sketch shows its free points as inside it, by its own Show Points (Fusion: a sketch's
@@ -702,10 +767,31 @@ class Scene:
         fixed = {"fixed": [result.plane.to_3d(*result.sketch.point(ref)) for ref in shown_fixed_points(result.sketch)]}  # a point's Fix, as its curve's (F11)
         self.show_sketch(result.name, styled, free, active=False, marked_points=fixed, faces=faces)
 
+    def show_preview(self, lines: list[Any], points: list[tuple[float, float, float]]) -> Drawn:
+        """A large drawing shown before it is the design's (an Insert dialog's, item E28): its curves' arrays and its
+        points in the preview's colour, over the sketch being edited; the caller places it (``Drawn.place``) and takes
+        it away (``remove_preview``)."""
+        styled = AIS_Shape(_compound(()))
+        self._style_sketch_shape(styled, theme.SKETCH_UNDER, False, theme.SKETCH_LINE_WIDTH)
+        dot = _sketch_point_aspect(Aspect_TOM_O, _rgb255(theme.SKETCH_UNDER), theme.SKETCH_POINT_SIZE / 3.0)
+        dots = point_array(points)
+        parts = [(styled.Attributes().WireAspect().Aspect(), lines), (dot.Aspect(), [dots] if dots is not None else [])]
+        drawn = Drawn(self.viewer, parts, Graphic3d_ZLayerId_Topmost, SKETCH_PRIORITY)
+        self._previews.append(drawn)
+        self.redraw()
+        return drawn
+
+    def remove_preview(self, drawn: Drawn) -> None:
+        if drawn in self._previews:
+            self._previews.remove(drawn)
+            drawn.remove()
+            self.redraw()
+
     def remove_sketch(self, name: str) -> None:
         entry = self._sketches.pop(name, None)
         if entry is None:
             return
+        self._remove_arrays(entry)
         for ais in entry["styles"].values():
             self.context.Remove(ais, False)
         if entry["points"] is not None:
@@ -723,6 +809,8 @@ class Scene:
         layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
         for ais in list(entry["styles"].values()) + list(entry.get("marked", {}).values()) + list(entry.get("fill", {}).values()) + ([entry["points"]] if entry["points"] is not None else []):
             self.context.SetZLayer(ais, layer)
+        for drawn in entry.get("drawn", []):
+            drawn.set_layer(layer)
         self.redraw()
 
     def sketch_names(self) -> list[str]:
@@ -732,11 +820,15 @@ class Scene:
         return bool(self._sketches.get(name, {}).get("active"))
 
     def sketch_styles(self, name: str) -> list[str]:
-        return sorted(self._sketches.get(name, {}).get("styles", {}))
+        entry = self._sketches.get(name, {})
+        arrays = entry.get("arrays")
+        return sorted({*entry.get("styles", {}), *((*arrays.lines, *arrays.dots) if arrays is not None else ())})
 
     def sketch_fills(self, name: str) -> list[str]:
         """Which fills a sketch shows: ``plain``, ``selected`` (for the tests)."""
-        return sorted(self._sketches.get(name, {}).get("fill", {}))
+        entry = self._sketches.get(name, {})
+        arrays = entry.get("arrays")
+        return sorted({*entry.get("fill", {}), *(("plain",) if arrays is not None and arrays.fill else ())})
 
     # -- the sketch grid ------------------------------------------------------------
     def _add_grid_layer(self) -> int:

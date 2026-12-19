@@ -267,7 +267,7 @@ class SketchSelect:
         dimension = self._dimension_at(event.xy)  # dimension text next: drawn over the geometry
         if dimension is not None:
             return dimension
-        hit = self._visible(pick(sketch, event.xy, self._project, PICK_PIXELS))
+        hit = self._visible(pick(sketch, event.xy, self._project, PICK_PIXELS, near=self.editor.nearby()))
         if hit is None and regions and event.plane_point is not None and self.editor.regions:
             index = pick_region(self.editor.regions, event.plane_point)
             if index is not None:
@@ -851,6 +851,10 @@ class SketchController:
         if editor is None or canvas is None or canvas.scene is None:
             return
         sketch, plane = editor.sketch, editor.plane
+        arrays = editor.arrays()
+        if arrays is not None:  # a large sketch (item E28): all of it from its arrays, what is picked or hovered over it
+            self._show_over(canvas.scene, editor, arrays)
+            return
         faces = editor.region_faces if editor.drag is None else []  # the fill waits for the release (measured split cost)
         selected_faces = [faces[i] for i in editor.selected_profiles() if i < len(faces)]
         faces = [f for i, f in enumerate(faces) if i not in editor.selected_profiles()]
@@ -868,6 +872,26 @@ class SketchController:
         free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()] if sketch.options.get("show_points", True) else []
         marked = {style: [plane.to_3d(*sketch.point(ref)) for ref in refs] for style, refs in point_groups(sketch, editor.selection, editor.hover).items()}
         canvas.scene.show_sketch(editor.name, styled, free, active=True, marked_points=marked, faces=faces, selected_faces=selected_faces)
+
+    @staticmethod
+    def _show_over(scene, editor, arrays) -> None:
+        """A large open sketch: ``arrays`` show it, and only what is selected or hovered is made here."""
+        sketch, plane = editor.sketch, editor.plane
+        styled: dict[str, list] = {}
+        picked = [(item, "selected") for item in editor.selection] + [(editor.hover, "hover")]
+        for item, style in picked:
+            entity = sketch.entities.get(item)
+            if entity is None or (style == "hover" and item in editor.selection):
+                continue
+            dashed = "_dashed" if entity.linetype in ("construction", "centerline") else ""
+            try:
+                styled.setdefault(style + dashed, []).append(make_edge(entity, plane))
+            except SketchError:
+                continue
+        chosen = editor.selected_profiles()
+        marked = {style: [plane.to_3d(*sketch.point(ref)) for ref in refs] for style, refs in point_groups(sketch, editor.selection, editor.hover, fixed=False).items()}
+        selected = [editor.region_faces[i] for i in chosen if i < len(editor.region_faces)]
+        scene.show_sketch(editor.name, styled, [], active=True, marked_points=marked, selected_faces=selected, arrays=arrays)
 
     def _update_label(self) -> None:
         setter = getattr(self.session.ui, "set_status", None)

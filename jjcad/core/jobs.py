@@ -95,6 +95,7 @@ KINDS: dict[str, str] = {
     "sketch.count": "jjcad.core.sketch.solve:count_job",  # a large sketch's freedoms counted on the person's ask (item E14)
     "sketch.judge": "jjcad.core.sketch.judgement:judge",  # a new constraint, dimension or Toggle Driving past the bound judged (decision 481)
     "sketch.insert": "jjcad.core.sketch.insert_job:run",  # Insert SVG and Insert DXF of a large drawing, read, placed, solved and built (item E28)
+    "sketch.read": "jjcad.core.sketch.read_job:run",  # a large SVG or DXF read and drawn for its Insert dialog (item E28)
 }
 
 Report = Callable[[float | None, str], None]

@@ -1,0 +1,83 @@
+"""A large sketch made ready to draw, off the window's thread (Phase 2.5 item E28; architecture rule 12).
+
+``arrays_of`` gives what a built sketch shows, its curves by style, its points and its profiles' fills, as vertex
+arrays (``kernel.shown``), in short steps, so a job's thread can make them while the window answers; the scene then
+shows them in milliseconds (``Scene.show_sketch``, ``arrays``). What is shown and in which style is what ``display``
+says for every sketch: the same curves, colours, dashes, markers and fills. A sketch under ``LARGE_SKETCH`` curves is
+shown by its shapes, as before.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from jjcad.core.sketch.display import shown_fixed_points, style_groups
+from jjcad.kernel import shown as kernel
+
+if TYPE_CHECKING:
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.core.sketch.profiles import SketchResult
+    from jjcad.core.sketch.solve import SolveReport
+
+LARGE_SKETCH = 5_000  # curves from which a sketch is shown by arrays: at 5,000 its shapes took the window 0.35 s to show
+SAMPLED = 2_000  # entities read to tell the sketch's size
+
+Step = Callable[[], None]
+
+
+@dataclass
+class SketchArrays:
+    """What a sketch shows, as arrays (``kernel.shown``)."""
+
+    lines: dict[str, list[Any]] = field(default_factory=dict)  # style -> its curves
+    dots: dict[str, Any] = field(default_factory=dict)  # style -> its sketch points
+    free: Any = None  # the free endpoints' hollow dots
+    fixed: Any = None  # the fixed points' dots
+    fill: list[Any] = field(default_factory=list)  # the closed profiles
+
+
+def size_of(sketch: Sketch) -> float:
+    """About the larger side of the sketch's box in mm, read from ``SAMPLED`` of its entities at most."""
+    entities = list(sketch.entities.values())
+    points = [p for entity in entities[:: max(1, len(entities) // SAMPLED)] for p in entity.points().values()]
+    if not points:
+        return 0.0
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return max(max(xs) - min(xs), max(ys) - min(ys))
+
+
+def mesh(result: SketchResult, step: Step | None = None) -> None:
+    """The profiles' triangles made and kept in their faces: the part of the work worth a worker's process."""
+    if result.sketch.options.get("show_profile", True):
+        kernel.mesh_faces(result.profiles, size_of(result.sketch), step)
+
+
+def arrays_of(
+    result: SketchResult, step: Step | None = None, meshed: bool = False, construction: bool = True, report: SolveReport | None = None
+) -> SketchArrays:
+    """What ``result``'s sketch shows once it is finished (``Scene.show_sketch_result``'s own reading of it).
+    ``meshed``: its profiles hold their triangles already (``mesh``, in the worker that built it). ``construction``
+    False leaves the construction geometry out, as an open sketch does with Show Construction Geometries off; ``report``
+    colours it by the open sketch's own solve where that says more than the build's."""
+    sketch, size = result.sketch, size_of(result.sketch)
+    out = SketchArrays()
+    for style, ids in style_groups(sketch, report or result.report).items():
+        if not construction:
+            ids = [entity_id for entity_id in ids if sketch.entities[entity_id].linetype != "construction"]
+        shapes = [result.edges[entity_id] for entity_id in ids if entity_id in result.edges]
+        points = [shape for shape in shapes if kernel.is_vertex(shape)]
+        if len(shapes) > len(points):
+            out.lines[style] = kernel.line_arrays([s for s in shapes if not kernel.is_vertex(s)] if points else shapes, size, step)
+        if points:
+            out.dots[style] = kernel.point_array([kernel.vertex_place(v) for v in points])
+    plane = result.plane
+    if sketch.options.get("show_points", True):
+        out.free = kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()])
+    out.fixed = kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in shown_fixed_points(sketch)])
+    if sketch.options.get("show_profile", True) and result.profiles:
+        if not meshed:
+            kernel.mesh_faces(result.profiles, size, step)
+        out.fill = kernel.fill_arrays(result.profiles, step)
+    return out

@@ -93,15 +93,15 @@ def style_groups(sketch: Sketch, report: SolveReport, selection: list[str] | tup
     return groups
 
 
-def point_groups(sketch: Sketch, selection: list[str] | tuple[str, ...] = (), hover: str | None = None) -> dict[str, list[str]]:
+def point_groups(sketch: Sketch, selection: list[str] | tuple[str, ...] = (), hover: str | None = None, fixed: bool = True) -> dict[str, list[str]]:
     """Point references drawn as marked dots: ``fixed`` (a Fix on the point, unless selected or hovered; F11),
     ``selected`` (in the selection) and ``hover`` (under the cursor, unless selected); the scene draws the selected and
-    hovered ones over the fixed ones."""
+    hovered ones over the fixed ones. ``fixed`` False leaves the fixed ones out: a large sketch's arrays show them."""
     groups: dict[str, list[str]] = {}
     selected = [s for s in selection if "." in s and sketch.is_point_ref(s)]
-    fixed = [ref for ref in shown_fixed_points(sketch) if ref not in selected and ref != hover]
-    if fixed:
-        groups["fixed"] = fixed
+    held = [ref for ref in shown_fixed_points(sketch) if ref not in selected and ref != hover] if fixed else []
+    if held:
+        groups["fixed"] = held
     if selected:
         groups["selected"] = selected
     if hover is not None and "." in hover and hover not in selected and sketch.is_point_ref(hover):
