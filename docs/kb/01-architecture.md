@@ -38,6 +38,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
 | `jjcad/core/__init__.py` | 1 | jjcad.core |
 | `jjcad/core/addons.py` | 521 | The add-on manifest (Phase 2.5 item E12; decisions 122, 196, 237 and 238). |
+| `jjcad/core/collecting.py` | 93 | Python's cyclic garbage collector kept to one thread while a window is open (Phase 2.5 item E28; no Qt). |
 | `jjcad/core/command_line.py` | 108 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 738 | Undoable document edits (command pattern, rule 8). |
@@ -167,7 +168,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/insert_display.py` | 228 | What Insert DXF and Insert SVG show on the canvas before OK (chunk 6b item F22, decision 283, Confirm row U108). |
 | `jjcad/plugins/sketch/insert_svg_tools.py` | 692 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
 | `jjcad/plugins/sketch/insert_tools.py` | 768 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
-| `jjcad/plugins/sketch/insert_worker.py` | 203 | Insert SVG and Insert DXF of a large drawing on the Job class (Phase 2.5 item E28; architecture rule 12). |
+| `jjcad/plugins/sketch/insert_worker.py` | 198 | Insert SVG and Insert DXF of a large drawing on the Job class (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/plugins/sketch/judging.py` | 258 | The window's new constraint, new dimension and Toggle Driving on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28). |
 | `jjcad/plugins/sketch/mirror_tools.py` | 415 | Mirror (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.2, 14.13; U36, U37; departures 40 and 42). |
 | `jjcad/plugins/sketch/modify_ops.py` | 600 | The sketch's modify tools as typed operations (Phase 2.5 item E5d; API 1.29). |
@@ -204,13 +205,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/solver/planegcs_backend.py` | 2317 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
+| `jjcad/ui/collector.py` | 39 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
 | `jjcad/ui/handson_probe.py` | 723 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/help_card.py` | 431 | The two-stage tooltip card (Phase 2.5 item E17, decision 239). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 193 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1556 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1557 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/recovery_timer.py` | 122 | The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is and whose). |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
@@ -225,7 +227,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-194 modules, 66752 lines.
+196 modules, 66880 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -419,6 +421,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 |---|---|---|
 | The STEP import | a job in a separate process (`python -m jjcad --job import.step`, or the frozen app with that flag; `jjcad/core/jobs.py`, Phase 2.5 item E11: JSON lines both ways, `start` and `cancel` to the worker, `progress`, `done` and `error` back), so a malformed file that crashes OCCT's reader cannot take the app down (rule 10) and heavy work never runs on the UI thread (rule 12) | `jjcad/core/importers.py:1-28`; `jjcad/kernel/step_worker.py` |
 | Waiting for that process | the job's own thread, `job-<job id>`, reads the worker's lines and then loads the bodies the worker wrote (the job's `after`, `importers.py:102`), so the window keeps painting; the UI polls the read with a `QTimer`, shows its stage and how far through it in the status bar, and a Cancel button beside it (`jjcad/plugins/shell/file_commands.py:186-248`); every worker is tied to the app by a Windows job object and ends with it (`jjcad/core/jobs.py`, `tie_to_this_process`) | the worker's time limit 30 minutes, only to catch a hung worker (`importers.py:26-31`, `53`) |
+| Python's cyclic garbage collector | while a window is open, the window's thread alone: CPython collects on whichever thread its count comes up on, and a collection on the thread reading a drawing, or on a job's, destroyed the Qt objects a closed window had left and crashed the next event (S354). Every `MainWindow` installs the application's collector (`jjcad/ui/collector.py`, a timer every 200 ms), which switches the automatic one off and collects by CPython's own rule (`jjcad/core/collecting.py`); a stretch that makes millions of objects that stay holds it off (`collecting.held_off`). A process with no window collects as CPython does | `tests/ui/test_collector.py`, `tests/unit/test_collecting.py` |
 | Reading a DXF or an SVG | in the app's own process, on the main thread: pure Python parsing (ezdxf; Python's expat through `xml.etree`, which stops an entity bomb and fetches no external entity, S134), never OCCT's reader or checker, so rule 10's worker is not used (the SPEC's X3, approved with decision 158); a DXF's splines pass through OCCT's 2D curve code in `kernel/bspline2d.py`, whose failures come back as a plain `ValueError` (S122); a file that cannot be read is refused in one plain sentence. Hardening against a hostile file (a `use` fan-out cap, expat's amplification limit) is **PLANNED: Phase 2.5** (S134 note 5, S135 note 5) | `jjcad/core/sketch/dxf.py:30-31`; `jjcad/core/sketch/svg.py:26-31` |
 | Saving the layout | a single-shot `QTimer` after a dock change settles | `jjcad/ui/main_window.py:417-420` |
 | The frame-rate readout | a `QTimer` refreshing the label | `jjcad/ui/viewer/widget.py:126` |

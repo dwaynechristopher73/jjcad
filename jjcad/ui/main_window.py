@@ -64,7 +64,7 @@ from PySide6.QtWidgets import (
 from jjcad import __version__
 from jjcad.core.registry import RegionSpec, Registry
 from jjcad.core.session import Session
-from jjcad.ui import layout_store
+from jjcad.ui import collector, layout_store
 from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
 from jjcad.ui.elided_label import ELLIPSIS, shorten
 from jjcad.ui.help_card import HelpCards
@@ -496,6 +496,7 @@ class MainWindow(QMainWindow):
         simulate a small display with it); the default is the primary screen
         minus the taskbar."""
         super().__init__()
+        collector.install()  # Python's cycles are collected on this thread alone from here on (item E28)
         self.session = session
         self.registry = registry or session.registry
         self._available_override = available_geometry

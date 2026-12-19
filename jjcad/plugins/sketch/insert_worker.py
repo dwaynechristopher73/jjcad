@@ -17,7 +17,6 @@ small drawing is inserted at once, as before, with no worker to start.
 
 from __future__ import annotations
 
-import gc
 import json
 import logging
 import os
@@ -28,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from jjcad.core import jobs
+from jjcad.core import collecting, jobs
 from jjcad.core.sketch import carry
 from jjcad.core.sketch.insert_job import KIND, frame_of, plane_from_frame
 from jjcad.core.sketch.profiles import plane_from_params
@@ -159,9 +158,9 @@ def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_p
     answer = job.result or {}
     made = list(answer.get("sketches", []))
     prepared = Prepared(command, key, entities=int(answer.get("entities", 0)), message=str(answer.get("message", "")))
-    was = gc.isenabled()
-    gc.disable()  # a full pass over the build's millions of new objects held the window's thread (S352 (5))
-    try:
+    # a full pass over the build's millions of new objects held the window's thread (S352 (5)); what was read lives with
+    # the design, so no later full pass walks it again
+    with collecting.held_off(freeze=True):
         for n, entry in enumerate(made):
 
             def step(fraction: float, message: str, n: int = n) -> None:
@@ -173,10 +172,6 @@ def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_p
             feature = SketchFeature(str(entry["name"]), params)
             feature.hand_over(result, plane_from_frame(entry["frame"]))
             prepared.features.append(feature)
-    finally:
-        if was:
-            gc.freeze()  # what was read lives with the design: no later full pass walks it again
-            gc.enable()
     return prepared
 
 
