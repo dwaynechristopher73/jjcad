@@ -38,7 +38,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
 | `jjcad/core/__init__.py` | 1 | jjcad.core |
 | `jjcad/core/addons.py` | 521 | The add-on manifest (Phase 2.5 item E12; decisions 122, 196, 237 and 238). |
-| `jjcad/core/collecting.py` | 93 | Python's cyclic garbage collector kept to one thread while a window is open (Phase 2.5 item E28; no Qt). |
+| `jjcad/core/collecting.py` | 92 | Python's cyclic garbage collector kept to one thread while a window is open (Phase 2.5 item E28; no Qt). |
 | `jjcad/core/command_line.py` | 108 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 738 | Undoable document edits (command pattern, rule 8). |
@@ -205,7 +205,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/solver/planegcs_backend.py` | 2317 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
-| `jjcad/ui/collector.py` | 39 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
+| `jjcad/ui/collector.py` | 38 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
 | `jjcad/ui/handson_probe.py` | 723 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
@@ -227,7 +227,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-196 modules, 66880 lines.
+196 modules, 66878 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

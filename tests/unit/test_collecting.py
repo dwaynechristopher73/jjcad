@@ -84,7 +84,7 @@ def test_a_look_keeps_the_automatic_collector_off_and_belongs_to_one_thread():
     def elsewhere() -> None:
         try:
             keeper.look()
-        except RuntimeError as exc:
+        except AssertionError as exc:
             refused.append(exc)
 
     thread = threading.Thread(target=elsewhere)

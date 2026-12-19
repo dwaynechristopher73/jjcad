@@ -34,6 +34,5 @@ class WindowCollector(QObject):
 def install() -> WindowCollector:
     """The application's collector, made the first time it is asked for."""
     app = QCoreApplication.instance()
-    if app is None:
-        raise RuntimeError("The window's collector needs the application")
+    assert app is not None, "a window is made after its application"
     return app.findChild(WindowCollector, NAME) or WindowCollector(app)

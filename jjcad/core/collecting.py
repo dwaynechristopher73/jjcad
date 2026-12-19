@@ -41,8 +41,7 @@ class Keeper:
 
     def look(self) -> int | None:
         """Collect what is due; the generation collected, or None when nothing was."""
-        if threading.get_ident() != self.thread:
-            raise RuntimeError("The collector is looked after on the window's thread only")
+        assert threading.get_ident() == self.thread, "the collector is looked after on the window's thread only"
         if _held:
             return None
         if gc.isenabled():
