@@ -36,7 +36,7 @@ from pathlib import Path
 
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -136,9 +136,12 @@ def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], Non
     shown = insert_readout(name, None, "", doing)
     _status(session, shown)
     _status_button(session, CANCEL_BUTTON, "Cancel", job.cancel)
-    timer = QTimer()
+    # the window's own timer: it goes with the window, whose close has stopped the job, and never speaks to one that is gone
+    window, key = session.ui, id(session)
+    timer = QTimer(window if isinstance(window, QObject) else None)
     timer.setInterval(POLL_MS)
-    _running[id(session)] = (job, timer)
+    timer.destroyed.connect(lambda *_gone: _running.pop(key, None))
+    _running[key] = (job, timer)
 
     def poll() -> None:
         nonlocal shown
@@ -152,7 +155,8 @@ def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], Non
         if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
             return
         timer.stop()
-        _running.pop(id(session), None)
+        _running.pop(key, None)
+        timer.deleteLater()
         _status_button(session, CANCEL_BUTTON, None)
         ended(job)
 

@@ -12,7 +12,7 @@ from pathlib import Path
 import ezdxf
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtWidgets import QApplication, QToolButton
 
 from jjcad.core.sketch import shown
 from jjcad.plugins.sketch import insert_read, insert_tools, insert_worker
@@ -31,6 +31,15 @@ def few_are_large(monkeypatch):
     for module in (insert_worker, insert_read):
         monkeypatch.setattr(module, "WORKER_FROM", 5)
     monkeypatch.setattr(shown, "LARGE_SKETCH", 5)
+
+
+@pytest.fixture(autouse=True)
+def no_button_left_down(window, qtbot):
+    """A double-click by QTest in the test before leaves Qt holding the button down, as no real one does, and what a job
+    made waits for a held button (a drag is never cut short): run 1393's shard ran two of these tests after such a one."""
+    if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+        qtbot.mouseClick(window.statusBar(), LEFT)
+    assert QApplication.mouseButtons() == Qt.MouseButton.NoButton
 
 
 @pytest.fixture
@@ -229,3 +238,16 @@ def test_a_refused_open_says_why_in_a_box_and_keeps_the_design(window, canvas, s
     ((title, words),) = boxes
     assert title == "Cannot open SVG file" and words.startswith("far.svg was not opened: ") and "Insert SVG at a nearer place" in words
     assert session.document is before
+
+
+def test_a_jobs_follower_belongs_to_its_window(window, canvas, session, qtbot, plate):
+    """Run 1393: a test ended while a drawing opened, its window went, and the timer that followed the job, which belonged
+    to nothing, put up the job's box on the window that was gone: the heap was damaged and the process died in a later
+    test. The timer is the window's: it goes with it, and takes its mark that a job runs."""
+    insert_tools.open_dxf(session, str(plate))
+    job, timer = insert_tools._running[id(session)]
+    assert timer.parent() is window, "the timer outlives its window"
+    timer.deleteLater()  # as the window's end deletes what is its own
+    qtbot.waitUntil(lambda: not insert_tools.insert_running(session), timeout=5_000)
+    job.cancel()
+    qtbot.waitUntil(lambda: job.done, timeout=5_000)
