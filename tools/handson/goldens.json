@@ -759,6 +759,82 @@
   "sha256": "62ce3ff7311b70fe38f6e690d0d6be0d5de37b5b567eeacaa00d5cd48f71ef43",
   "state_sha256": "e7eb9e5d0aff22a80a32aa57e4e33dd8cca73659b809516d3250a644579d1bf2"
  },
+ "p25c1.step_19_inserted": {
+  "approved": "2026-12-20",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "6289767db76d2819c7ce506c25927831376cac14318ea999b1f7d5eae184f742",
+  "state_sha256": "77cd2c86f820ddb367513b0c6bcbfd6a7f50115780b569a083b1220a4bbec926"
+ },
+ "p25c1.step_19_inserting": {
+  "approved": "2026-12-20",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "88e9cfd22348b88a640d9eec76c9c8c09ef564c212b70cfa7a04c2a2957b9dd2",
+  "state_sha256": "f250be6535e60a0d17667f5039335d3ca8d4883f2ca8d7655914fcd9884ffb78"
+ },
+ "p25c1.step_19_letters": {
+  "approved": "2026-12-20",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "4083a6b38fe01118789de8d24448ba506c437e1cebab950396626e2454d8aadc",
+  "state_sha256": "77cd2c86f820ddb367513b0c6bcbfd6a7f50115780b569a083b1220a4bbec926"
+ },
+ "p25c1.step_19_preview": {
+  "approved": "2026-12-20",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "25106d9790ab7e6e0de2829cc601c5f92ec9edd7a6bd1311d4bf5dd37e2ab568",
+  "state_sha256": "abbe333d8b6d3893a5b691ec6d9f256a92b658203f74f02bfe23d86f84263345"
+ },
  "p25c1.step_7_pattern": {
   "approved": "2026-11-29",
   "capture": "region/1",

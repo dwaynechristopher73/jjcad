@@ -15,6 +15,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QToolButton
 
 from jjcad.core.sketch import shown
+from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import insert_read, insert_tools, insert_worker
 from jjcad.plugins.sketch import insert_svg_tools
 from jjcad.ui import theme
@@ -180,6 +181,35 @@ def test_insert_svgs_large_preview_follows_the_arrow_the_ring_and_the_flip(windo
     assert near(window, canvas, session, placed, is_preview_blue) == 1.0, "the large preview is not where its values put it"
 
 
+@pytest.mark.parametrize("by", ["its worker", "the command"])
+def test_a_large_insert_refused_after_ok_says_why_and_the_design_takes_edits_again(window, canvas, session, qtbot, monkeypatch, tmp_path, by):
+    """The dialog has closed when the worker finds the file damaged since it was shown, or when the command that takes the
+    worker's answer is refused: the status bar says which file and why, the sketch is as it was, the next edit is taken,
+    and nothing the worker made is left for another insert."""
+    path = tmp_path / "flag.svg"
+    path.write_bytes(FLAG.read_bytes())
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, path)
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    if by == "its worker":
+        path.write_text("no drawing", encoding="utf-8")
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert session.held == "flag.svg is being inserted: wait for it, or press Cancel in the status bar"
+    if by == "the command":
+
+        def refused(*_a, **_k):
+            raise SketchError("the sketch has gone")
+
+        monkeypatch.setattr(session, "invoke", refused)
+    worked(session, qtbot)
+    monkeypatch.undo()
+    words = {"its worker": "flag.svg could not be read: it is not an SVG file, or it is damaged.", "the command": "the sketch has gone"}[by]
+    assert window.statusBar().currentMessage() == f"flag.svg was not inserted: {words}"
+    assert not session.active_sketch.sketch.entities and cancel_button(window) is None and not insert_worker._prepared
+    assert session.execute("sketch.line", {"points": [{"at": [0, 0]}, {"at": [50, 0]}]}).ok, "the design still takes no edit"
+
+
 def test_open_of_a_large_drawing_keeps_the_open_design_until_the_new_one_is_made(window, canvas, session, qtbot, monkeypatch, plate):
     """File > Open by the toolbar's button: the status bar's line and Cancel, the open design as it was meanwhile and
     after a Cancel; let finish, the new design holds the file's sketch, drawn and fitted, in the file's own unit."""
@@ -206,6 +236,45 @@ def test_open_of_a_large_drawing_keeps_the_open_design_until_the_new_one_is_made
         coloured(image, ratio, QPoint(x, y), theme.SKETCH_FIXED) > 0 for x in range(20, canvas.width() - 20, 12) for y in range(20, canvas.height() - 60, 12)
     )
     assert greens > 20, f"the opened drawing is not in the view ({greens})"
+
+
+class Waiting:
+    """An open's job that goes on until it is cancelled: the time a large file's worker takes."""
+
+    outcome = error = None
+    state, done = "running", False
+
+    def snapshot(self) -> dict:
+        return {"progress": None, "message": ""}
+
+    def cancel(self) -> None:
+        self.state, self.done = "cancelled", True
+
+
+@pytest.mark.parametrize("kind", ["dxf", "svg"])
+def test_a_large_insert_waits_for_a_file_still_being_opened(window, canvas, session, qtbot, monkeypatch, plate, kind):
+    """The status bar follows one file: while File > Open's is read, OK on a large drawing says so and keeps the dialog
+    and its preview, and the open keeps its Cancel. Once the open has ended, the same OK inserts."""
+    opening = Waiting()
+    monkeypatch.setattr(insert_worker, "start_open", lambda *_a: opening)
+    insert_tools.open_dxf(session, str(plate))
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate if kind == "dxf" else FLAG)
+    if kind == "dxf":
+        dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+        qtbot.mouseClick(dialog.file, LEFT)
+    else:
+        dialog = open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert insert_tools._running[id(session)][0] is opening, "the insert took the status bar from the open"
+    assert dialog.message.text() == insert_tools.ANOTHER and dialog.tool is not None and not session.held
+    qtbot.mouseClick(cancel_button(window), LEFT)
+    worked(session, qtbot)
+    assert window.statusBar().currentMessage() == "Open of plate.dxf cancelled"
+    qtbot.mouseClick(dialog.ok, LEFT)
+    worked(session, qtbot)
+    assert len(session.active_sketch.sketch.entities) == (6 if kind == "dxf" else 5)
 
 
 def test_a_design_changed_while_a_drawing_opens_is_kept_when_the_person_says_so(window, canvas, session, qtbot, monkeypatch, plate):

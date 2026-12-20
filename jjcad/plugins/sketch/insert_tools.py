@@ -100,6 +100,7 @@ def _status(session, text: str) -> None:
 POLL_MS = 100
 CANCEL_BUTTON = "insert_cancel"
 HELD = "{name} is being inserted: wait for it, or press Cancel in the status bar"
+ANOTHER = "Another file is still being opened or inserted: wait for it, or press Cancel in the status bar"
 _running: dict[int, tuple[Any, QTimer]] = {}
 
 
@@ -126,6 +127,7 @@ def _status_button(session, key: str, text: str | None, callback=None) -> None:
 
 
 def insert_running(session) -> bool:
+    """Whether the status bar follows a large drawing's insert or open: it follows one at a time."""
     return id(session) in _running
 
 
@@ -194,6 +196,8 @@ def insert_in_worker(session, command: str, params: dict, name: str, then: Calla
         except Exception as exc:  # noqa: BLE001 - a refusal is said in the status bar, its code in the log
             _status(session, f"{name} was not inserted: {plain_words(exc)}")
             return
+        finally:
+            insert_worker.drop(session)
         if then is not None:
             then()
         canvas = session.view
@@ -744,6 +748,9 @@ class InsertDxfDialog(QWidget):
             return
         if self.drawing is None:
             self.message.setText("Select a DXF file to insert")
+            return
+        if large(self.drawing) and insert_running(self.session):
+            self.message.setText(ANOTHER)
             return
         layers = self.ticked_layers()
         if not layers:

@@ -87,7 +87,7 @@ STEPS = [
         8,
         "E15: in a new design, Solid tab, Insert SVG, and a crafted file of 1,297 bytes (sixteen groups, each drawing the one before it twice with "
         "use: 65,536 copies of one line; written for the step into the run's folder): the dialog's message line refuses it in one sentence with the "
-        "count, at once, and nothing is in the design. The SVG File row again and a traced drawing of 2,000 small Bezier curves (40 rows of 50, "
+        "count within a few seconds (a worker reads it, item E28), and nothing is in the design. The SVG File row again and a traced drawing of 2,000 small Bezier curves (40 rows of 50, "
         "written for the step), then XY: the drawing previewed in the sketch blue with the manipulator on it. The X arrow dragged left along "
         "itself: the whole drawing follows the pointer and X Distance falls below 0. Cancel: no sketch, the design as it was.",
     ),
@@ -180,7 +180,7 @@ STEPS = [
         "sketch blue with the manipulator on it. OK closes the dialog and a worker inserts the page: the status bar names the stage it is at, with how "
         "far through it, and a Cancel button stands beside it. A click on the ViewCube turns the view while it works; Cancel leaves the design empty and "
         "the bar says so. The same again, left to finish (about three minutes): the page in the Fix green, its letters filled, one sketch, one undo step, "
-        "279,649 entities in the status bar's count.",
+        "279,649 entities in the status bar's count. The wheel over its middle brings its letters near: two outlines each, closed and filled.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -1588,9 +1588,13 @@ def step_8(run: Run) -> None:
     began = time.perf_counter()
     if not insert_file(run, r, "Select SVG File", fan):
         return
-    message = p2c5.dialog_control(run, "insert_svg_dialog", "message")
-    answered = time.perf_counter() - began
-    said = message.text if message is not None else ""
+    said, answered = "", 0.0
+    while time.perf_counter() - began < 10.0:  # a worker reads it (item E28): more than the window's thread draws again
+        message = p2c5.dialog_control(run, "insert_svg_dialog", "message")
+        said, answered = (message.text if message is not None else ""), time.perf_counter() - began
+        if said and not said.startswith("Reading "):
+            break
+        time.sleep(0.05)
     run.park()
     run.view(
         r,
@@ -1601,7 +1605,7 @@ def step_8(run: Run) -> None:
         settle=0.5,
     )
     r.check(said == FAN_OUT_REFUSAL, f"the dialog's message line refuses the file in one sentence with the count (UI Automation '{said}')")
-    r.check(answered < 6.0, f"the refusal stood {answered:.1f} s after the file selection opened (the typing of its path and a second's wait in that)")
+    r.check(answered < 6.0, f"the refusal stood {answered:.1f} s after the file selection opened (the typing of its path, a second's wait and the worker's start in that)")
     features = [(f.get("name"), f.get("type")) for f in (run.app.state().get("document") or {}).get("features") or []]
     r.check(features == [] and not run.app.read().get("sketch"), f"nothing is in the design and no sketch is open ({features})")
     if not p2c5.click_widget(run, r, "insert_svg_dialog", "file"):
@@ -2257,6 +2261,7 @@ def step_12(run: Run) -> None:
 LARGE_TEXT = 10_000  # characters (item E28's SPEC)
 LARGE_TEXT_LIMIT_S = 480.0  # the whole insert: 172 s alone on this PC
 INSERT_CANCELLED = "Insert of page.svg cancelled: the design is as it was."
+ZOOM_TO_LETTERS = 20  # wheel notches from the whole page in view to letters some 30 pixels high
 
 
 def insert_button(run: Run) -> list[int] | None:
@@ -2382,8 +2387,8 @@ def step_19(run: Run) -> None:
     run.view(
         r,
         "step_19_inserted",
-        "The insert done: the page of small letters in lines, fitted to the canvas, every letter closed and filled in the profile's translucent fill, its outline in the "
-        "fixed colour; Sketch1 in the Browser; no Cancel button in the status bar.",
+        "The insert done: the page of small letters in lines, the whole of it fitted to the canvas, in the Fix green (its letters a pixel or two each, so a grain of green); "
+        "Sketch1 in the Browser; no Cancel button in the status bar.",
         settle=0.6,
         mask_status_message=True,
     )
@@ -2392,6 +2397,17 @@ def step_19(run: Run) -> None:
     r.check(design_of(run) == (["Sketch1"], True), f"one sketch is in the design ({design_of(run)})")
     undo = run.app.state().get("undo") or {}
     r.check(undo.get("labels") == ["Insert SVG"] and not undo.get("redo_labels"), f"the insert is one undo step ({undo.get('labels')})")
+    for _turn in range(4):
+        run.wheel(ZOOM_TO_LETTERS // 4, at=run.canvas_point(0.5, 0.5))
+    run.park()
+    run.view(
+        r,
+        "step_19_letters",
+        "The wheel turned over the middle of the page: its letters near enough to tell apart, in even rows and columns, each two closed outlines, one inside the other (some "
+        "inner ones four- to six-sided, as the file draws them), in the Fix green and filled in the profile's translucent fill, the dark background between them.",
+        settle=0.6,
+        mask_status_message=True,
+    )
     r.note(
         f"the whole insert took {took:.0f} s in its worker; tests/ui/sketch/test_insert_large.py times the window's waits while it runs. Item E28: the file is read, placed, solved, split "
         "and built by jobs (jjcad/core/sketch/read_job.py, insert_job.py) and shown by arrays made on their threads (jjcad/kernel/shown.py)."

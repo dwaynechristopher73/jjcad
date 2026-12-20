@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shutil
 import tempfile
 import time
@@ -71,16 +70,12 @@ _DEFAULTS = {  # the schema's defaults, which the session fills in before the co
 
 
 def _key(command: str, params: dict[str, Any]) -> str:
-    """The command's params as it runs them (its defaults filled in, a number as a float) and its file's size and
-    time: the prepared features serve only these, and only that file."""
+    """The command's params as it runs them (its defaults filled in, a number as a float): the prepared features serve
+    only these. The file itself is not asked again: what goes in is the drawing the job read, whatever has become of
+    its file since."""
     given = {**_DEFAULTS.get(command, {}), **{name: value for name, value in params.items() if value is not None}}
     plain = {name: float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else value for name, value in given.items()}
-    try:
-        stat = os.stat(str(params.get("file", "")))
-        stamp = [stat.st_size, stat.st_mtime_ns]
-    except OSError:
-        stamp = []
-    return json.dumps([command, plain, stamp], sort_keys=True, default=str)
+    return json.dumps([command, plain], sort_keys=True, default=str)
 
 
 def names(document: Any, command: str, params: dict[str, Any]) -> list[tuple[str, list[str] | None]]:
@@ -231,13 +226,18 @@ def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_p
 
 
 def keep(session: Any, prepared: Prepared) -> None:
-    """``prepared`` held for the typed command the window runs next with the same params."""
+    """``prepared`` held for the typed command the window runs next with the same params, until ``drop``."""
     _prepared[session] = prepared
 
 
+def drop(session: Any) -> None:
+    """The window's run is over, done or refused: what was held for it serves no later one."""
+    _prepared.pop(session, None)
+
+
 def take(session: Any, command: str, params: dict[str, Any]) -> Prepared | None:
-    """The prepared features for this run of ``command``, once: only for the very params and file they were made
-    from, and only while the design would give the new sketches the names they were built with."""
+    """The prepared features for this run of ``command``, once: only for the very params they were made from, and
+    only while the design would give the new sketches the names they were built with."""
     prepared = _prepared.pop(session, None)
     if prepared is None or prepared.command != command or prepared.key != _key(command, params):
         return None

@@ -2326,11 +2326,12 @@ def earlier_run(out_dir: Path) -> dict | None:
 
 
 def clear_steps(out_dir: Path, steps: list[int]) -> None:
-    """A re-run's own screenshots and hands-on candidates cleared, the other steps' kept (``fresh_out_dir`` clears all)."""
-    for number in steps:
-        for path in out_dir.glob(f"step_{number:02d}_*.png"):
+    """A re-run's own screenshots and hands-on candidates cleared, the other steps' kept (``fresh_out_dir`` clears all);
+    a step's number stands in its views' names with a leading nought or with none (p25c1's ``step_8_refused``)."""
+    for number in sorted({f"{step:02d}" for step in steps} | {str(step) for step in steps}):
+        for path in out_dir.glob(f"step_{number}_*.png"):
             path.unlink()
-        for folder in views.PENDING.glob(f"{out_dir.name}.step_{number:02d}_*"):
+        for folder in views.PENDING.glob(f"{out_dir.name}.step_{number}_*"):
             if folder.is_dir():
                 shutil.rmtree(folder)
 

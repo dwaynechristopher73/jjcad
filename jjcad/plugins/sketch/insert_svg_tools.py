@@ -48,7 +48,7 @@ from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.insert_display import Display, ViewFit
 from jjcad.plugins.sketch.insert_read import FileRead, LargeDisplay, placed_box, read_here
-from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity, insert_in_worker, large, leave_held_sketch, open_in_worker, plane_text, preview_options
+from jjcad.plugins.sketch.insert_tools import ANOTHER, XY, PlaneSelect, document_quantity, insert_in_worker, insert_running, large, leave_held_sketch, open_in_worker, plane_text, preview_options
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
@@ -623,6 +623,9 @@ class InsertSvgDialog(QWidget):
             return
         if self.drawing is None:
             self.message.setText("Select an SVG file to insert")
+            return
+        if large(self.drawing) and insert_running(self.session):
+            self.message.setText(ANOTHER)
             return
         tool = self.tool
         if tool is None:

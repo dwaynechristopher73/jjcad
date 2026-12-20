@@ -131,6 +131,36 @@ def test_a_prepared_insert_serves_its_own_params_only(session, tmp_path):
     assert insert_worker.take(session, "sketch.insert_svg", {"file": str(path), "plane": "XY", "x": 1.0}) is None
 
 
+def test_a_file_changed_while_it_is_inserted_goes_in_as_it_was_read(session, tmp_path):
+    """The file saved over, then deleted, after its job read it: the design gets the drawing the job read, with nothing
+    read or built again by the command, which runs on the window's thread."""
+    path = text_file(tmp_path, 20)
+    pieces = glyph_text(20)[1]
+    params = {"file": str(path), "plane": "XY"}
+    for change in (lambda: path.write_text(glyph_text(5)[0], encoding="utf-8"), path.unlink):
+        text_file(tmp_path, 20)
+        job = insert_worker.start(session, "sketch.insert_svg", params)
+        assert job.wait(300) and job.state == "done"
+        change()
+        insert_worker.keep(session, job.outcome)
+        with recording() as passes:
+            made = session.execute("sketch.insert_svg", params)
+        assert made.ok and made.value["entities"] == pieces, made.error or made.value
+        assert not passes.get("edges"), f"the window's thread built {passes.get('edges')} edges"
+
+
+def test_a_prepared_insert_dropped_is_never_taken(session, tmp_path):
+    """What the window kept for its one run of the command goes with that run, though the run was refused before it
+    took it: a later insert of the same values reads its file itself."""
+    path = text_file(tmp_path, 5)
+    params = {"file": str(path), "plane": "XY"}
+    job = insert_worker.start(session, "sketch.insert_svg", params)
+    assert job.wait(300) and job.state == "done"
+    insert_worker.keep(session, job.outcome)
+    insert_worker.drop(session)
+    assert insert_worker.take(session, "sketch.insert_svg", params) is None
+
+
 def carried(tmp_path: Path, sketch: Sketch):
     params = sketch.to_params()
     solved = Sketch.from_params(params)

@@ -207,6 +207,22 @@ def test_the_first_app_is_launched_before_the_run_has_waited_so_it_waits_there_a
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen)
 
 
+def test_a_step_run_again_clears_its_own_pictures_however_its_number_is_written(scripts, tmp_path, monkeypatch):
+    """``--steps 8`` clears ``step_8_*`` as it clears ``step_08_*``, the pictures and the pending candidates: left, the
+    re-run's pictures took new names (``step_8_refused_2``), which no approved golden has, so none was compared. Steps
+    18 and 80 keep theirs."""
+    module = scripts.modules["p2c6"]
+    out, pending = tmp_path / "p25c1", tmp_path / "pending"
+    out.mkdir()
+    for name in ("step_8_refused", "step_08_kept", "step_18_set", "step_80_far"):
+        (out / f"{name}.png").write_bytes(b"")
+        (pending / f"p25c1.{name}").mkdir(parents=True)
+    monkeypatch.setattr(module.views, "PENDING", pending)
+    module.clear_steps(out, [8])
+    assert sorted(p.name for p in out.iterdir()) == ["step_18_set.png", "step_80_far.png"]
+    assert sorted(p.name for p in pending.iterdir()) == ["p25c1.step_18_set", "p25c1.step_80_far"]
+
+
 def test_a_run_of_the_sample_step_alone_opens_one_app_and_waits_before_it(scripts):
     """p2c6b's step 5 by ``--steps 5``: the launch for steps 1 to 4 is skipped, and the start wait is not spent on it."""
     scripts.run("p2c6b", ["--steps", "5"])
