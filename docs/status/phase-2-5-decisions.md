@@ -2,7 +2,25 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 636 stand.
+Decisions 1 to 640 stand.
+
+#### Decisions 637 to 640 (2026-12-18 and 2026-12-19): the licence choices settled with no lawyer's read (637), that review waits until Dwayne asks (638), PP76 verified (639), PP77 verified, E28's checks next and the phase not closed yet, the quick gate's tier always runs three tests (640)
+
+The text below is copied verbatim from the planner chat's file for session PP78 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP78 (written 2026-12-19 20:22 ET, clock read; replaces PP76's file on the PC)"). Session PP78's first docs commit made the listed edits (sha256 of decisions 637 to 640's text below, from "637." to the line before "## Edits", LF line ends, one closing newline: `c31b51e7d4bc545a0f822447382ba7d93b5a1814b7dd1b142b4b2f1844e1cfae`).
+
+By the planner chat started 2026-12-14 03:50 ET (Mr. Adams). It numbers decisions 637 to 640, above 636 (the last the repo records). Your first docs commit records them as they read here in `docs/status/phase-2-5-decisions.md` and makes the Edits below.
+
+## Decisions
+
+637. (Dwayne, 2026-12-18) **The licence choices of decision 633 are settled; no lawyer reads them.** The promise to contributors is published with the contributor agreement, not in the first licence commit; the whole icon folder is under MIT; the public wording in place of "Not for sale" says the money is to come mainly from other ways than selling the program. In place of a lawyer's read (decisions 624 and 626), a review against the licence texts, their stewards' guidance and published case law, checked by Mr. Hamilton. Nothing of it reaches the repo before the licence item.
+
+638. (Dwayne, 2026-12-18) **That review waits until Dwayne asks for it;** the licence item waits with it.
+
+639. (the planner chat under decision 295, 2026-12-19) **PP76 is verified:** `7890a22`, runs 1383 to 1388 one per commit at attempt 1, all green but 1386 (fixed by `fde1f08`, run 1387 green); run 1388 5784 passed (headless 4917; ui 287 + 289 + 291); `verify_report.py` 56 claims, 0 FAIL; Opus 5.5 only (decision 636).
+
+640. (the planner chat under decision 295, 2026-12-19 20:22 ET) **PP77 is verified; E28's checks come next; Phase 2.5 is not closed yet.** Read from the logs: `phase-2-5` `d238f3e`, 567 ahead of `main` `b1910ec`, 0 behind; runs 1389 to 1395 one per commit at attempt 1; 1390, 1392 and 1393 red, each fixed by the next push and recorded in STATUS.md; run 1395 4947 passed headless, ui 291 + 293 + 295, 0 "fatal exception", four artifacts; `verify_report.py` 60 claims, 0 FAIL; Opus 5.5 only. (a) The prompt PP77 made held E28 and M-R36 with a MERGE block; the planner chat still has items to place ahead of M-R36 (decision 631 (c)'s fix item, the SPEC drafts of decision 632), so this session takes E28 alone and runs no close-out; the prompt is made again with E28 alone. (b) The question PP77 left for the planner chat is answered: the quick gate's tier always runs `tests/unit/test_gate_reach.py`, `tests/unit/test_errors.py` and `tests/unit/test_app_data_guard.py` (three red runs in two sessions, 1386, 1390 and 1392, came from tests it left out; each takes seconds); a row of M-R36. (c) A change in a sketch that holds a large insert, and a saved design that holds one opening, still solve and build on the window's thread (S354 (4), (5); S352 (4), (9)): outside E28; the planner chat places an item for them.
+
+**This session:** route B: Opus 5.5 at xhigh, as your prompt's header says (decision 636). E28 alone: hands-on step 19 by real input with every view read, the item's full gate, the reviewer's round, Mr. Hamilton's check and the deep steps, then `items.py pass` if all hold. No close-out and no merge in this session. Decision 631 (e): no AI client is pointed at a real design through the MCP add-on. The worktree record at `b1910ec` (S204) is Dwayne's: never delete, prune or commit it (invariant 7).
 
 #### Decisions 631 to 636 (2026-12-16 to 2026-12-18): two MCP faults fixed before any AI path builds on the server's `open` (631), Phase 3's research notes carried with the checker's fixes (632), the licence file set not committed as drafted (633), safety rules for Phase 3's output lane (634), PP75 verified, Q29 answered and E28 goes on (635), Fable 5.2 only where it is needed, E28 on route B (636)
 

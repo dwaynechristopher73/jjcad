@@ -2463,3 +2463,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-19 06:42 gate full: passed, 5802 passed in 1750.86 s, 29.6 min (run 20261219-064226272964-20216)
 - 2026-12-19 12:30 gate quick: passed, 13 passed in 15.15 s, 0.4 min (run 20261219-123014572636-33744)
 - 2026-12-19 12:30 start E28: continued in session PP77
+- 2026-12-19 12:30 gate quick: passed, 13 passed in 14.64 s, 0.4 min (run 20261219-123048999833-29980)
+- 2026-12-19 12:46 gate quick: failed, phase one alone: 427 passed in 171.89 s, phase one failed; the rest not run: 2 failed, 57 passed, 370 deselected in 82.68s (0:01:22), 3.3 min (run 20261219-124645677556-33100)
+- 2026-12-19 13:13 gate quick: passed, 3736 passed in 1499.1 s, 25.7 min (run 20261219-131331432087-16604)
+- 2026-12-19 14:46 gate quick: passed, 3735 passed in 1512.1 s, 25.9 min (run 20261219-144641803919-31364)
+- 2026-12-19 14:56 gate quick: failed, phase one alone: 566 passed in 373.03 s, phase one failed; the rest not run: 1 failed, 498 passed in 116.96s (0:01:56); 2 failed, 68 passed, 499 deselected in 256.07s (0:04:16), 6.7 min (run 20261219-145634906838-18120)
+- 2026-12-19 15:32 gate quick: failed, 4636 passed in 2022.74 s, 1 failed, 2891 passed in 170.81s (0:02:50), 34.4 min (run 20261219-153220865096-10800)
+- 2026-12-19 16:06 gate quick: passed, 4637 passed in 1995.3 s, 34.0 min (run 20261219-160656764054-25512)
+- 2026-12-19 16:41 gate quick: passed, 102 passed in 45.57 s, 1.3 min (run 20261219-164113715544-26776)
+- 2026-12-19 17:50 gate quick: passed, 3555 passed in 1484.43 s, 25.4 min (run 20261219-175019295056-29876)
+- 2026-12-19 19:03 gate full: passed, 5844 passed in 1930.34 s, 32.6 min (run 20261219-190310034371-20672)
+- 2026-12-20 07:42 gate quick: passed, 13 passed in 15.54 s, 0.5 min (run 20261220-074215761567-28212)
+- 2026-12-20 07:42 start E28: continued in session PP78
