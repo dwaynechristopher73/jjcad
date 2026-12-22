@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from jjcad.core.sketch import imported, read_job, shown
+from jjcad.core.sketch.display import point_groups
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import ImportFileError, drawing_box
 from jjcad.core.sketch.model import Circle, Line, Point, Sketch
@@ -56,8 +57,32 @@ def test_the_arrays_hold_each_styles_curves_the_points_and_the_profiles_fill():
 
 def test_a_sketchs_own_show_options_are_kept():
     arrays = shown.arrays_of(built(mixed(show_points=False, show_profile=False)))
-    assert arrays.free is None and arrays.fixed is None and not arrays.fill
+    assert arrays.free is None and arrays.fixed is None and arrays.fill == []
     assert segments(arrays.lines["under"]) == 4
+
+
+def test_a_worker_meshes_the_profiles_only_of_a_sketch_that_shows_them():
+    """The triangles made in the worker are the ones the app's thread then reads off the faces."""
+    for show in (True, False):
+        result = built(mixed(show_profile=show))
+        assert len(result.profiles) == 2 and not kernel.fill_arrays(result.profiles)
+        shown.mesh(result)
+        assert bool(kernel.fill_arrays(result.profiles)) is show
+
+
+def test_a_sketchs_size_is_its_larger_side_wherever_it_stands():
+    assert shown.size_of(mixed()) == pytest.approx(65.0, rel=0.01)
+    upright = Sketch(dict(XY))
+    upright.add_line((1000.0, 2000.0), (1003.0, 2040.0))
+    assert shown.size_of(upright) == 40.0 and shown.size_of(Sketch(dict(XY))) == 0.0
+
+
+def test_the_dots_drawn_over_a_large_sketch_leave_out_the_fixed_ones_its_arrays_hold():
+    sketch = mixed()
+    assert point_groups(sketch) == {"fixed": ["L5.start"]}
+    assert point_groups(sketch, fixed=False) == {}
+    assert point_groups(sketch, ["L5.start"]) == {"selected": ["L5.start"]} == point_groups(sketch, ["L5.start"], fixed=False)
+    assert point_groups(sketch, ["L1.end"], "L5.start") == {"selected": ["L1.end"], "hover": ["L5.start"]}
 
 
 def test_a_small_circle_beside_a_long_line_is_as_round_as_one_alone():
@@ -67,6 +92,30 @@ def test_a_small_circle_beside_a_long_line_is_as_round_as_one_alone():
     long = make_edge(Line(id="L1", start=(0.0, 0.0), end=(6000.0, 0.0)), plane)
     assert segments(kernel.line_arrays([small], 0.5)) >= 36
     assert segments(kernel.line_arrays([small, long], 6000.0)) == 36 + 1
+
+
+def test_a_sketch_of_circles_on_one_centre_is_meshed_and_drawn_by_their_own_size():
+    """A layer that holds one circle has one point, its centre: its size read off the points alone was nothing, the
+    kernel refuses to mesh or draw that finely, and the whole of an Insert DXF by layers was refused with it."""
+    for radii in ([5.0], [5.0, 8.0]):
+        sketch = Sketch(dict(XY))
+        for radius in radii:
+            sketch.add_circle((50.0, 50.0), radius)
+        assert shown.size_of(sketch) == pytest.approx(2 * radii[-1], rel=0.01)
+        arrays = shown.arrays_of(built(sketch))
+        assert 36 * len(radii) <= segments(arrays.lines["under"]) < 400 * len(radii)
+        assert sum(made.EdgeNumber() // 3 for made in arrays.fill) >= 34 * len(radii)
+
+
+def test_a_drawing_of_next_to_no_size_is_meshed_and_drawn():
+    """As finely as the kernel takes, and no finer: a triangle and a circle a hundred thousandth of a millimetre wide."""
+    sketch, side = Sketch(dict(XY)), 1e-5
+    corners = [(0.0, 0.0), (side, 0.0), (0.0, side)]
+    for a, b in zip(corners, corners[1:] + corners[:1], strict=True):
+        sketch._add(Line(id=sketch.new_id("line"), start=a, end=b))
+    arrays = shown.arrays_of(built(sketch))
+    assert segments(arrays.lines["under"]) == 3
+    assert segments(kernel.line_arrays([make_edge(Circle(id="C1", center=(0.0, 0.0), radius=side), origin_plane("XY"))], 0.0)) >= 4
 
 
 def test_a_block_at_a_time_and_stopped_at_the_block_that_says_so(monkeypatch):

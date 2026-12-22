@@ -97,8 +97,8 @@ def plane_from_frame(frame: list[list[float]]) -> SketchPlane:
 
 def build(name: str, params: dict[str, Any], plane: SketchPlane, say: Say = lambda _stage, _part: None) -> Any:
     """The sketch ``params`` solved and built as a new sketch feature's first regeneration does: nothing carried from
-    a last solve or build (``SketchFeature.execute``). ``say`` is told each stage and how far through it the work is."""
-    say(SOLVING, 0.0)
+    a last solve or build (``SketchFeature.execute``). ``say`` is told each stage after the solve, which its caller
+    tells, and how far through it the work is."""
     sketch = Sketch.from_params(params)
     report = solve_sketch(sketch, previous=None, keep_sides=True, proven=ProvenPieces(), given=None)
     if report.reach:  # solved past the sketch's reach (item E25): the stored geometry is built, never the far places

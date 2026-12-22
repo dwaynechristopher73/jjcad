@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from jjcad.core.sketch.display import shown_fixed_points, style_groups
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.kernel import shown as kernel
 
 if TYPE_CHECKING:
@@ -39,9 +40,10 @@ class SketchArrays:
 
 
 def size_of(sketch: Sketch) -> float:
-    """About the larger side of the sketch's box in mm, read from ``SAMPLED`` of its entities at most."""
+    """About the larger side of the sketch's box in mm, read from ``SAMPLED`` of its entities at most, each by its drawn
+    curve: a circle has one point of its own, its centre, and a layer that holds one circle is no drawing of no size."""
     entities = list(sketch.entities.values())
-    points = [p for entity in entities[:: max(1, len(entities) // SAMPLED)] for p in entity.points().values()]
+    points = [p for entity in entities[:: max(1, len(entities) // SAMPLED)] for p in (*spec_of(entity).sample(entity), *entity.points().values())]
     if not points:
         return 0.0
     xs, ys = [p[0] for p in points], [p[1] for p in points]

@@ -23,7 +23,7 @@ from tests.ui.sketch import test_insert_dxf
 from tests.ui.sketch.conftest import LEFT, at, grab_canvas, has_colour_near, settle, start_sketch_on_xy
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, is_fixed_green, retype
 from tests.ui.sketch.test_insert_svg import FLAG, is_preview_blue, open_dialog
-from tests.ui.sketch.test_large_sketch_shown import coloured
+from tests.ui.sketch.test_large_sketch_shown import coloured, spot
 from tests.unit.sketch.test_import_work_counted import glyph_text
 
 
@@ -236,6 +236,34 @@ def test_open_of_a_large_drawing_keeps_the_open_design_until_the_new_one_is_made
         coloured(image, ratio, QPoint(x, y), theme.SKETCH_FIXED) > 0 for x in range(20, canvas.width() - 20, 12) for y in range(20, canvas.height() - 60, 12)
     )
     assert greens > 20, f"the opened drawing is not in the view ({greens})"
+
+
+def test_a_large_drawing_is_inserted_one_sketch_per_layer_a_layer_of_one_circle_among_them(window, canvas, session, qtbot, monkeypatch, plate):
+    """HOLES holds one circle: its sketch is made, drawn and filled beside CUT's, the two one undo step (before, the
+    circle's size was read as nothing and the whole insert was refused in the kernel's words)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate)
+    dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    test_insert_dxf.pick_mode(qtbot, dialog, "One Sketch per Layer")
+    qtbot.mouseClick(dialog.ok, LEFT)
+    worked(session, qtbot)
+    settle(qtbot, canvas, 3)
+    assert window.statusBar().currentMessage() == "Inserted 6 entities from plate.dxf."
+    sketches = lambda: [f.name for f in session.document.features if f.type_name == "Sketch"]  # noqa: E731 - beside the sample's solids
+    assert sketches() == ["Sketch1", "CUT", "HOLES"] and session.mode == ""
+
+    def drawn() -> int:
+        """How many of the circle's four quarters are drawn in the Fix green, the sketches finished."""
+        image, ratio = grab_canvas(window, canvas)
+        return sum(coloured(image, ratio, spot(canvas, x, y), theme.SKETCH_FIXED) > 0 for x, y in HOLES)
+
+    assert drawn() == 4, "the circle is not drawn"
+    assert canvas.scene.sketch_fills("HOLES") == ["plain"]
+    session.invoke("edit.undo", {})
+    settle(qtbot, canvas, 2)
+    assert sketches() == ["Sketch1"] and drawn() == 0
 
 
 class Waiting:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import ezdxf
 import pytest
 
-from jjcad.core.sketch import imported
+from jjcad.core.sketch import dxf, imported, svg
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.imported import EXPANDED_CEILING, EXPANDED_MOST, ImportFileError, most_again
 from jjcad.core.sketch.svg import read_svg
@@ -90,38 +90,74 @@ def test_what_a_file_draws_once_counts_wherever_it_stands_in_the_file(tmp_path):
     assert len(read_svg(after).entities) == len(read_svg(before).entities) == 310 * 150 + 300
 
 
+def plan(folder, references: int):
+    """A DXF of one block of 200 lines placed by ``references`` block references."""
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("B")
+    for n in range(200):
+        block.add_line((n, 0), (n + 1, 0))
+    for n in range(references):
+        doc.modelspace().add_blockref("B", (0, n * 2))
+    path = folder / f"plan{references}.dxf"
+    doc.saveas(path)
+    return path
+
+
 def test_a_dxf_drawing_again_exactly_its_most_is_read_and_one_reference_more_is_refused(tmp_path):
     """A block of 200 lines placed by 202 references: each place's first and the block's lines are the file's own
     (402), the rest drawn again (40,200), exactly a hundred times: read. A 203rd reference: refused before the read."""
-
-    def plan(references: int):
-        doc = ezdxf.new("R2010")
-        block = doc.blocks.new("B")
-        for n in range(200):
-            block.add_line((n, 0), (n + 1, 0))
-        for n in range(references):
-            doc.modelspace().add_blockref("B", (0, n * 2))
-        path = tmp_path / f"plan{references}.dxf"
-        doc.saveas(path)
-        return path
-
-    assert len(read_dxf(plan(202)).entities) == 202 * 200
+    assert len(read_dxf(plan(tmp_path, 202)).entities) == 202 * 200
     with pytest.raises(ImportFileError) as caught:
-        read_dxf(plan(203))
+        read_dxf(plan(tmp_path, 203))
     assert str(caught.value) == (
         "plan203.dxf was not read: its block references repeat 40,400 pieces, a curve counted by its points and each copy of a block once, "
         "more than the 40,300 JJ CAD reads that way from a file that draws 403 pieces once."
     )
 
 
-def test_a_small_file_that_could_never_earn_more_than_the_floor_is_refused_at_the_floor(tmp_path):
+def test_the_dxf_walk_holds_the_rule_by_its_own_count_where_the_blocks_count_let_the_file_by(tmp_path, monkeypatch):
+    """The blocks are counted before any is drawn; the walk counts what it draws and judges the rule once more at its end,
+    so a place the first count missed is no way past it. With that count left out: the same file read, the same refused."""
+    monkeypatch.setattr(dxf, "refuse_past_the_most", lambda *_a: None)
+    assert len(read_dxf(plan(tmp_path, 202)).entities) == 202 * 200
+    with pytest.raises(ImportFileError) as caught:
+        read_dxf(plan(tmp_path, 203))
+    assert str(caught.value) == (
+        "plan203.dxf was not read: its block references would draw more than 40,300 pieces, the most JJ CAD reads that way from a file that draws 403 pieces once."
+    )
+
+
+def test_a_dxf_is_refused_past_the_most_its_caller_gives_and_read_up_to_it(tmp_path, monkeypatch):
+    """The window's thread reads a file that draws little and leaves any other to a worker (``insert_read.read_here``):
+    eleven references draw 2,000 lines again; given 2,000 the file is read, given 1,999 it is not, by the blocks' count
+    and by the walk's alike. The blocks' count refuses before anything is drawn, the walk as it passes the most: given
+    500, at the fourth reference."""
+    path, drawn, real = plan(tmp_path, 11), [], dxf._Reader.whole
+    monkeypatch.setattr(dxf._Reader, "whole", lambda self, entity: drawn.append(1) or real(self, entity))
+    for counted, references in (("the blocks'", 0), ("the walk's", 4)):
+        assert len(read_dxf(path, most=2_000).entities) == 2_200
+        with pytest.raises(ImportFileError) as caught:
+            read_dxf(path, most=1_999)
+        assert caught.value.code == "import.file.too_much"
+        drawn.clear()
+        with pytest.raises(ImportFileError):
+            read_dxf(path, most=500)
+        assert len(drawn) == references, f"by {counted} count {len(drawn)} references were drawn before the refusal"
+        monkeypatch.setattr(dxf, "refuse_past_the_most", lambda *_a: None)
+
+
+def test_a_small_file_that_could_never_earn_more_than_the_floor_is_refused_at_the_floor(tmp_path, monkeypatch):
     """Twenty levels of two of one line ask for a million copies from 1,700 bytes. Nothing in so small a file could
     raise its most past the floor, so the walk stops there: the sentence names 20,000 and one file, not the 500,000 any
     file has, which the walk would else have drawn first (some three seconds). Fails first with the walk's most the
     ceiling for every file."""
     groups = "".join(f'<g id="g{n}"><use xlink:href="#g{n - 1}"/><use xlink:href="#g{n - 1}" x="1"/></g>' for n in range(1, 21))
     path = tmp_path / "fan_out.svg"
-    path.write_text(f'{HEAD}<defs><path id="g0" d="M0 0 L1 1"/>{groups}</defs><use xlink:href="#g20"/></svg>', encoding="utf-8")
+    # with sixty empty elements more it holds 125, each counted once for what it could earn: 130 pieces at the most
+    path.write_text(f'{HEAD}<defs><path id="g0" d="M0 0 L1 1"/>{groups}</defs>{"<g/>" * 60}<use xlink:href="#g20"/></svg>', encoding="utf-8")
+    steps, real = [], svg._Reader.step
+    monkeypatch.setattr(svg._Reader, "step", lambda self: steps.append(1) or real(self))
     with pytest.raises(ImportFileError) as caught:
         read_svg(path)
+    assert len(steps) <= EXPANDED_MOST + 2, f"{len(steps):,} pieces drawn before the refusal"
     assert str(caught.value) == "fan_out.svg was not read: its use elements would draw more than 20,000 pieces, the most JJ CAD reads that way from one file."

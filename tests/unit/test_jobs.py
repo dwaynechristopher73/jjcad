@@ -5,6 +5,7 @@ worker is the real one, its faults forced with ``JJCAD_STEP_WORKER_FAULT`` as ``
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -787,6 +788,53 @@ def run(params, report):
 jobs.KINDS["stand.in.loads"] = "__main__:run"
 sys.exit(jobs.worker_main(["stand.in.loads"]))
 """
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the pipe is asked on Windows alone")
+def test_a_worker_learns_of_a_line_of_a_closed_pipe_and_of_an_input_that_is_no_pipe_without_reading(tmp_path):
+    """``_input_waits``: True once a line stands in the pipe, and not before; False once the parent has closed it; True
+    for an input that is no pipe (a file, a stream with no handle), whose own read then waits or ends."""
+    read, write = os.pipe()
+    with os.fdopen(read, encoding="utf-8") as stream:
+        told: list[bool] = []
+        waiting = threading.Thread(target=lambda: told.append(jobs._input_waits(stream)), daemon=True)
+        waiting.start()
+        waiting.join(0.3)
+        assert told == [], "an empty pipe was said to hold a line"
+        os.write(write, b"cancel\n")
+        waiting.join(5)
+        assert told == [True] and stream.readline() == "cancel\n"
+        os.close(write)
+        assert jobs._input_waits(stream) is False
+    (tmp_path / "input.txt").write_text("", encoding="utf-8")
+    with open(tmp_path / "input.txt", encoding="utf-8") as plain:
+        assert jobs._input_waits(plain) is True
+    assert jobs._input_waits(io.StringIO("a line\n")) is True
+
+
+SLEEPS = """
+import sys, time
+
+from jjcad.core import jobs
+
+
+def run(params, report):
+    time.sleep(60)
+
+
+jobs.KINDS["stand.in.sleeps"] = "__main__:run"
+sys.exit(jobs.worker_main(["stand.in.sleeps"]))
+"""
+
+
+def test_a_worker_whose_input_is_a_file_ends_as_an_orphan_once_the_file_is_read(tmp_path):
+    """Its input at its end is the parent gone, whatever the input is: the worker ends at once, its work unfinished."""
+    script, start = tmp_path / "sleeps.py", tmp_path / "start.json"
+    script.write_text(SLEEPS, encoding="utf-8")
+    start.write_text(json.dumps({"type": "start", "contract": jobs.CONTRACT, "kind": "stand.in.sleeps", "job": "job1", "params": {}}) + "\n", encoding="utf-8")
+    with start.open("rb") as given:
+        ended = subprocess.run([sys.executable, str(script)], stdin=given, capture_output=True, timeout=30)
+    assert ended.returncode == jobs.ORPHAN_EXIT, ended.stderr.decode("utf-8", "replace")[-400:]
 
 
 def test_a_worker_that_loads_a_library_while_it_waits_for_its_cancel_finishes(tmp_path):

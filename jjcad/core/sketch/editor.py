@@ -2144,11 +2144,10 @@ class SketchEditor:
         feature: Any = self.feature
         feature.take(made)
         self._taking, self._taken_nearby = working.sketch, working
-        self._pushing = made.params
         try:
             self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, made.params, label))
         except Exception:
-            self._taking = self._pushing = self._taken_nearby = None
+            self._taking = self._taken_nearby = None
             raise
         self.message = self.report.message
         self.set_selection([])

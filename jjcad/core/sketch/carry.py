@@ -48,8 +48,6 @@ _LOADS = {  # the classes a part may make: the split's, the report's and the pla
     ("jjcad.core.sketch.regions", "Cycle"),
     ("jjcad.core.sketch.solve", "SolveReport"),
     ("jjcad.core.sketch.profiles", "SketchPlane"),
-    ("builtins", "frozenset"),
-    ("builtins", "set"),
 }
 
 Step = Callable[[float, str], None]
@@ -191,9 +189,7 @@ def write_result(result: SketchResult, params: dict[str, Any], folder: str | Pat
         trims = kernel.write_curves(curves.curves[start : start + kernel.GROUP_CURVES], folder / name)
         curve_files.append({"file": name, "trims": trims})
     manifest = {
-        "name": result.name,
         "shapes": len(shapes.shapes),
-        "curves": len(curves.curves),
         "shape_files": shape_files,
         "curve_files": curve_files,
         "parts": parts,

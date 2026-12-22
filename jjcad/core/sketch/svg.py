@@ -476,7 +476,7 @@ def _collinear_between(a, p, b) -> bool:
 
 class _Reader:
     def __init__(self, name: str, root, viewport_size: tuple[float, float], most: int | None = None) -> None:
-        self.most = most  # what the caller takes drawn again at most (``read_svg``), and the count from which the rule is asked
+        # the count from which the rule is asked; ``most``: what the caller takes drawn again at most (``read_svg``)
         self.at_once = EXPANDED_MOST if most is None else min(most, EXPANDED_MOST)
         self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))
         self.ids: dict = {}

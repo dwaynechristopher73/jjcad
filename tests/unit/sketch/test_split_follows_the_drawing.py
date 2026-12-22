@@ -202,6 +202,14 @@ def test_an_end_beside_two_places_is_the_earlier_one_s():
     groups = profiles._node_groups(sketch)
     assert groups == node_groups_before(sketch)
     assert groups["L3.end"] == groups["L1.end"] != groups["L2.end"]
+    # the earlier place is the one read first, not the one of the lower number: a joint's ends are numbered before any is read
+    sketch = Sketch(XY)
+    for a, b in (((-10.0, 0.0), (0.0, 0.0)), ((10.0, 5.0), (1.5e-6, 0.0)), ((1.5e-6, 0.0), (20.0, 5.0)), ((0.0, -10.0), (0.75e-6, 0.0))):
+        sketch.add_line(a, b)
+    sketch.add_constraint("coincident", ["L2.end", "L3.start"])
+    groups = profiles._node_groups(sketch)
+    assert groups == node_groups_before(sketch)
+    assert groups["L2.end"] < groups["L1.end"] == groups["L4.end"]
 
 
 def test_profiles_of_one_boundary_are_still_numbered():
@@ -259,6 +267,27 @@ def test_an_outline_holds_the_points_its_polygon_holds():
 
 
 # -- the work follows the drawing ---------------------------------------------------------------------------------------
+def test_an_outline_of_sixty_four_sides_is_asked_whole_and_one_of_more_by_its_sides_levels():
+    for sides, by_level in ((64, False), (65, True)):
+        outline = Outline([(math.cos(math.tau * i / sides), math.sin(math.tau * i / sides)) for i in range(sides)])
+        assert outline.holds((0.0, 0.01)) and not outline.holds((2.0, 0.01))
+        assert (outline._sides is not None) is by_level, f"{sides} sides"
+
+
+def test_a_point_on_an_outlines_own_edge_is_read_alike_with_its_box_asked_first():
+    """The even-odd test says yes to a point on an outline's left edge and no to one on its right: the box looked at before
+    it (for a region round a hole, for a hole a region has) is let out so that it never answers for the outline."""
+    square = [(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)]
+    holes = regions._Holes()
+    holes.add(square)
+    x0, y0, x1, y1 = regions._polygon_box(square)
+    for point in ((5.0, 7.0), (15.0, 7.0), (7.0, 5.0), (7.0, 15.0), (4.9, 7.0), (15.1, 7.0), (10.0, 10.0)):
+        inside = _point_in_polygon(point, square)
+        assert holes.hold(point) is inside, point
+        assert not inside or (x0 < point[0] < x1 and y0 <= point[1] <= y1), f"{point} is inside the outline and not inside its box"
+    assert _point_in_polygon((5.0, 7.0), square), "the left edge is no longer the outline's own: this test asks nothing"
+
+
 def lines(points) -> Sketch:
     sketch = Sketch(XY)
     for a, b in points:
@@ -277,6 +306,11 @@ def contour(n: int) -> Sketch:
 
 def apart(n: int) -> Sketch:
     return lines([((3.0 * (i % 50), 3.0 * (i // 50)), (3.0 * (i % 50) + 2, 3.0 * (i // 50) + 1)) for i in range(n)])
+
+
+def standing(n: int) -> Sketch:
+    """``n`` upright lines in a row: their ends on two levels, all of them in one row of cells."""
+    return lines([((3.0 * i, 0.0), (3.0 * i, 10.0)) for i in range(n)])
 
 
 def plate(n: int) -> Sketch:
@@ -344,6 +378,7 @@ STEPS = [
     pytest.param(plate, lambda s: (lambda found: lambda: regions.assemble(found))(regions.cycles(s)), id="the holes one region has already"),
     pytest.param(tiles, lambda s: (lambda found: lambda: regions.profile_keys(found))(regions.regions(s)), id="the profiles' ids"),
     pytest.param(apart, lambda s: lambda: profiles._node_groups(s), id="the ends that meet"),
+    pytest.param(standing, lambda s: lambda: profiles._node_groups(s), id="the ends on one level"),
 ]
 
 

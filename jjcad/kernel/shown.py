@@ -31,7 +31,7 @@ from OCP.gp import gp_Trsf
 BLOCK_CURVES = 1_000  # curves in one array: 3 to 5 ms to make
 BLOCK_FACES = 100  # faces in one array of triangles
 OF_THE_WHOLE = 1e-4  # how far a drawn curve may stand off its own line, as a part of the drawing's larger side: a tenth of a pixel with all of it in view
-FINEST = 1e-9  # and never nearer than this, for a drawing of no size
+FINEST = 1e-7  # and never nearer than this, for a drawing of next to no size: the kernel refuses to mesh or draw one finer
 TURN = math.pi / 18  # radians a drawn curve turns at most between two of its points: a circle has 36 sides at least
 
 Step = Callable[[], None]

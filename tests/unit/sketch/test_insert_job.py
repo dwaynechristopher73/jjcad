@@ -245,6 +245,7 @@ def test_a_drawing_pickled_and_loaded_given_a_new_string_returns_that_strings_ow
     drawing = ImportedDrawing("plan.dxf")
     for name in ("Walls", "Doors", "Walls"):
         drawing.add(Sketch().add_line((0.0, 0.0), (1.0, 0.0)), "".join(["Layer ", name]))  # each a string of its own
+    assert "_spelled" not in drawing.__getstate__() and drawing._spelled is not None, "the spellings travel, or the drawing lost its own"
     back = pickle.loads(pickle.dumps(drawing))
     assert back.layers == ["Layer Walls", "Layer Doors", "Layer Walls"] and back.layers[0] is back.layers[2]
     assert all(key == id(kept) for key, (kept, _one) in back._spelled._given.items()), "the loaded drawing finds strings by ids from before its pickle"

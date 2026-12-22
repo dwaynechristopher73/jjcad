@@ -5,6 +5,7 @@ curves near the pointer alone, the members not read again while their lists stan
 
 from __future__ import annotations
 
+import dataclasses
 import gc
 import math
 import random
@@ -14,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from jjcad.core import collecting, state
+from jjcad.core.document import Document as Design
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.core.sketch import hittest, insert_job, shown, solve
@@ -24,8 +26,10 @@ from jjcad.core.sketch.passes import recording
 from jjcad.core.sketch.solve import ProvenPieces, solve_sketch
 from jjcad.core.sketch.svg import read_svg
 from jjcad.plugins.sketch import insert_worker
+from jjcad.plugins.sketch.feature import SketchFeature
 from tests.unit.sketch.test_import_work_counted import glyph_text
 from tests.unit.sketch.test_insert_job import built, session, text_file  # noqa: F401 - the fixture by its name
+from tests.unit.sketch.test_large_drawing_shown import mixed, segments
 
 LINE = {"points": [{"at": [0, -100]}, {"at": [50, -100]}]}
 
@@ -65,6 +69,7 @@ def test_an_insert_into_the_open_sketch_by_its_worker_is_the_edit_the_command_ma
     assert not solves and not passes.get("edges"), f"{len(solves)} solve(s), {passes.get('edges')} edges built here"
     editor, other = session.active_sketch, alone.active_sketch
     assert editor.sketch.to_params() == other.sketch.to_params() and editor.feature.params == other.feature.params
+    assert editor.message == other.message and editor.selection == other.selection == []
     assert (editor.report.status, editor.report.dof, editor.report.constrained) == (other.report.status, other.report.dof, other.report.constrained)
     assert built(session.document.sketches["Sketch1"]) == built(alone.document.sketches["Sketch1"])
     assert session.undo.labels() == alone.undo.labels()
@@ -187,6 +192,18 @@ def many_pieces() -> Sketch:
     return sketch
 
 
+def test_a_solve_of_more_than_a_hundred_pieces_lets_each_solver_go_and_one_of_a_hundred_keeps_them(monkeypatch):
+    for pieces, let_go in ((100, 0), (101, 101)):
+        sketch, gone = Sketch(), []
+        for n in range(pieces):
+            sketch.add_line((20.0 * n, 0.0), (20.0 * n + 10.0, 0.0))
+        real = solve._Read
+        with monkeypatch.context() as patch:
+            patch.setattr(solve, "_Read", type("Counted", (real,), {"__init__": lambda self, *a: gone.append(1) or real.__init__(self, *a)}))
+            assert solve_sketch(sketch).status == "ok"
+        assert len(gone) == let_go, f"{pieces} pieces"
+
+
 def test_a_solve_that_lets_each_pieces_solver_go_is_the_solve_that_keeps_them(monkeypatch):
     """The same report and the same geometry to the last bit, and no more than a few solvers alive at once, where the
     other way keeps one for each piece to the end and after it."""
@@ -300,6 +317,17 @@ def test_a_pick_in_a_large_sketch_measures_the_few_curves_near_it(tmp_path, monk
     assert len(asked) < 40, f"{len(asked)} of {pieces} curves measured"
 
 
+@pytest.mark.parametrize("by_place", [False, True])
+def test_a_point_is_picked_at_the_tolerance_itself_and_not_past_it(by_place):
+    """A line's end exactly six pixels from the pointer is taken, at seven it is not: among every curve and among those
+    near the pointer alike."""
+    sketch = Sketch()
+    sketch.add_line((100.0, 0.0), (150.0, 0.0))
+    near = Nearby(sketch) if by_place else None
+    for away, found in ((6.0, "L1.start"), (7.0, None)):
+        assert nearest_point(sketch, (100.0 - away, 0.0), lambda x, y: (x, -y), 6.0, near=near) == found
+
+
 # -- the members' readings ------------------------------------------------------------------------------------------------
 class Feature:
     def __init__(self, name: str, params: dict) -> None:
@@ -357,6 +385,10 @@ def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_c
         with recording() as passes:
             taken.append((name, state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
         assert sum(passes.get("entity_keys_read", [])) - 2 * SMALL == reads, f"{name}: {passes}"
+    first.params = members(4)  # under a large sketch's members now: its lines from the fifth on are gone
+    taken.append(("cut down to a small one", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
+    first.params = moved
+    taken.append(("the large one again", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
     first.name = "Page"
     taken.append(("renamed", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
     taken.append(("gone", state.read_keys(Document(other)), state.entity_keys(Document(other))))
@@ -366,6 +398,32 @@ def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_c
     assert told["one member moved"] == ([], [], ["Sketch1/L7", "feature:Sketch1"])
     assert told["the same members in another order"] == ([], [], ["feature:Sketch1"])
     assert len(told["the large sketch added"][0]) == 301
+    assert len(told["cut down to a small one"][1]) == len(told["the large one again"][0]) == 300 - 6
+
+
+def test_a_sketch_of_five_thousand_is_a_large_one_to_every_part(monkeypatch):
+    """One figure: from 5,000 curves a worker inserts a drawing, arrays show a sketch and its members are read once."""
+    assert insert_worker.WORKER_FROM == shown.LARGE_SKETCH == state.LARGE_TABLES == 5_000
+    monkeypatch.setattr(state, "LARGE_TABLES", 300)
+    assert list(state.read_keys(Document(Feature("Sketch1", members(200)))).large) == ["Sketch1"], "300 members: at the figure"
+    monkeypatch.setattr(state, "LARGE_TABLES", 301)
+    assert not state.read_keys(Document(Feature("Sketch1", members(200)))).large
+
+
+def test_a_large_sketch_that_comes_or_goes_whole_is_told_without_a_look_at_each_member(monkeypatch):
+    monkeypatch.setattr(state, "LARGE_TABLES", 100)
+
+    class Unread(dict):
+        def keys(self):
+            raise AssertionError("every member was gone through")
+
+        __iter__ = items = keys
+
+    none, held = state.read_keys(Document()), state.read_keys(Document(Feature("Sketch1", members(200))))
+    held.large["Sketch1"] = held.large["Sketch1"]._replace(found=Unread())
+    added, removed, modified = state.changed_ids(none, held)
+    assert len(added) == 301 and not removed and not modified and added == sorted(added)
+    assert state.changed_ids(held, none) == ([], added, [])
 
 
 def test_members_read_beforehand_are_not_read_by_the_command_that_adds_them(monkeypatch):
@@ -375,3 +433,72 @@ def test_members_read_beforehand_are_not_read_by_the_command_that_adds_them(monk
     with recording() as passes:
         keys = state.read_keys(Document(feature))
     assert not passes.get("entity_keys_read") and len(keys.large["Sketch1"].found) == 300
+
+
+# -- a large sketch open ----------------------------------------------------------------------------------------------------
+SEVEN = 7  # what ``mixed`` holds: a rectangle, a fixed circle, a construction line, a point
+
+
+def opened(session, monkeypatch, large: int) -> tuple:  # noqa: F811
+    """``mixed`` finished in a design and then opened, a sketch of ``large`` curves or more taken for a large one; the
+    editor, and how many solves and how many sets of arrays the opening made."""
+    document = Design()
+    document.add_feature(SketchFeature("Sketch1", mixed().to_params()))
+    document.regenerate()
+    session.set_document(document)
+    monkeypatch.setattr(shown, "LARGE_SKETCH", large)
+    solves: list[int] = []
+    real = solve.solve_sketch
+    monkeypatch.setattr("jjcad.core.sketch.editor.solve_sketch", lambda *a, **k: solves.append(1) or real(*a, **k))
+    assert session.execute("sketch.edit", {"sketch": "Sketch1"}).ok
+    return session.active_sketch, len(solves)
+
+
+def test_a_large_sketch_opened_is_read_from_its_build_and_a_smaller_one_solved(session, monkeypatch):  # noqa: F811
+    editor, solves = opened(session, monkeypatch, SEVEN)
+    assert solves == 0 and editor.report == session.document.sketches["Sketch1"].report
+    assert editor.report is not session.document.sketches["Sketch1"].report, "the editor's words would be the build's"
+    editor, solves = opened(session, monkeypatch, SEVEN + 1)
+    assert solves == 1 and editor.arrays() is None and editor.nearby() is None
+
+
+def test_a_large_open_sketch_is_shown_by_its_builds_arrays_and_by_its_own_only_where_it_shows_otherwise(session, monkeypatch):  # noqa: F811
+    """The build's arrays, made once; with Show Construction Geometries off, arrays of the sketch's own without the
+    construction line; with an open report that colours a curve otherwise, its own too; none while a drag moves the
+    sketch, and none before the design has the edit."""
+    editor, _solves = opened(session, monkeypatch, SEVEN)
+    result = session.document.sketches["Sketch1"]
+    made: list[dict] = []
+    real = shown.arrays_of
+    monkeypatch.setattr(shown, "arrays_of", lambda *a, **k: made.append(k) or real(*a, **k))
+    arrays = editor.arrays()
+    assert arrays is not None and arrays is result.shown and segments(arrays.lines["under_dashed"]) == 1
+    assert editor.arrays() is arrays and len(made) == 1, "the arrays were made again for the same sketch"
+    assert session.execute("sketch.option", {"option": "show_construction", "value": False}).ok
+    bare = editor.arrays()
+    assert "under_dashed" not in bare.lines and segments(bare.lines["under"]) == 4 and editor.arrays() is bare and len(made) == 2
+    assert result.shown is arrays, "the finished sketch lost its construction line"
+    assert session.execute("sketch.option", {"option": "show_construction", "value": True}).ok
+    assert editor.arrays() is arrays and len(made) == 2
+    for change in ({"constrained": {**editor.report.constrained, "L1": True}}, {"status": "conflicting"}, {"conflicting": ["K1"]}):
+        own = editor.report
+        editor.report = dataclasses.replace(own, **change)
+        assert editor.arrays() is not arrays, f"shown as the design's build with {change}"
+        editor.report = own
+    assert session.execute("sketch.option", {"option": "show_profile", "value": True}).ok and editor.arrays() is arrays
+    editor.drag = object()
+    assert editor.arrays() is None and editor.nearby() is None
+    editor.drag = None
+    del session.document.sketches["Sketch1"].sketch.entities["P1"]
+    assert editor.arrays() is None, "the design's build of another sketch is shown"
+    session.document.sketches.clear()
+    assert editor.arrays() is None
+
+
+def test_a_large_open_sketchs_places_are_made_once_and_again_after_an_edit(session, monkeypatch):  # noqa: F811
+    editor, _solves = opened(session, monkeypatch, SEVEN)
+    near = editor.nearby()
+    assert near is not None and near.sketch is editor.sketch and editor.nearby() is near
+    assert session.execute("sketch.line", LINE).ok
+    after = editor.nearby()
+    assert after is not near and after.sketch is editor.sketch and len(after.entities) == SEVEN + 1
