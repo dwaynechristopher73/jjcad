@@ -203,14 +203,14 @@ def import_readout(name: str, progress: float | None, message: str) -> str:
     return f"Reading {name}: {message} ({progress * 100:.0f}%)"
 
 
-def open_step(session: Session, path: str) -> StepImport:
+def open_step(session: Session, path: str) -> StepImport | None:
     """Start reading ``path`` as a job in a worker process; the UI stays live. The status bar shows the job's progress
     and a Cancel button while it runs. When the worker is done the bodies appear as a new design's base bodies (item
     E19), unless the open design was changed since Open asked about it and the person, asked again, keeps it
     (decision 394)."""
-    if import_running(session):
+    if import_running(session) or session.jobs.bringing_a_file():  # a STEP file's, or a large drawing's (item E28)
         QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
-        return _jobs[id(session)][0]
+        return _jobs[id(session)][0] if import_running(session) else None
     name = Path(path).name
     read = StepImport(path, jobs_list=session.jobs)
     asked_of = (session.document, session.changes)  # the design Open's unsaved-changes question was answered for

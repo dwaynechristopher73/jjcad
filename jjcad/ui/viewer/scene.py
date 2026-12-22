@@ -754,9 +754,7 @@ class Scene:
         (``LARGE_SKETCH`` curves or more, item E28) is shown by arrays, made
         here when no job made them beforehand."""
         if len(result.edges) >= large_sketch.LARGE_SKETCH and not selection:
-            if result.shown is None:
-                result.shown = large_sketch.arrays_of(result)
-            self.show_sketch(result.name, {}, [], active=False, arrays=result.shown)
+            self.show_sketch(result.name, {}, [], active=False, arrays=large_sketch.of_result(result))
             return
         groups = style_groups(result.sketch, result.report, selection)
         styled = {style: [result.edges[eid] for eid in ids if eid in result.edges] for style, ids in groups.items()}

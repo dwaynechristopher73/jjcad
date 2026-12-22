@@ -13,7 +13,8 @@ thread, the only one that may. A process with no window (a job's worker, the MCP
 and the collector runs as CPython runs it.
 
 ``held_off`` is for a stretch that makes millions of objects that all stay (a large insert's build read back): no pass
-walks them meanwhile, in either kind of process.
+walks them meanwhile, in either kind of process. With ``freeze`` no later pass walks them either, nor anything else
+alive at its end, until ``thaw``, which a session asks for as its design goes.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ class Keeper:
         self.thread = threading.get_ident()
         self.total = len(gc.get_objects())  # what the last pass over everything left
         self.grown = 0  # about what has been added to it since
+        self.due = False  # a pass over everything asked for (``thaw``)
 
     def look(self) -> int | None:
         """Collect what is due; the generation collected, or None when nothing was."""
@@ -47,16 +49,16 @@ class Keeper:
         if gc.isenabled():
             gc.disable()  # something switched it on again (a library's own pause and resume): it stays this thread's
         counts, limits = gc.get_count(), gc.get_threshold()
-        if not limits[0] or counts[0] <= limits[0]:
+        if not self.due and (not limits[0] or counts[0] <= limits[0]):
             return None
-        if limits[2] and counts[2] > limits[2] and self.grown > self.total // 4:
+        if self.due or limits[2] and counts[2] > limits[2] and self.grown > self.total // 4:
             generation = 2
         else:
             generation = 1 if limits[1] and counts[1] > limits[1] else 0
         found = gc.collect(generation)
         self.grown += max(0, counts[0] - found)
         if generation == 2:
-            self.total, self.grown = len(gc.get_objects()), 0
+            self.total, self.grown, self.due = len(gc.get_objects()), 0, False
         return generation
 
 
@@ -69,6 +71,15 @@ def keep() -> Keeper:
             _keeper = Keeper()
         gc.disable()
         return _keeper
+
+
+def thaw() -> None:
+    """What ``held_off(freeze=True)`` put out of every pass's reach given back, and the keeper's next look a pass over
+    everything: a design has gone, and what it left in a cycle, a closed dialog's among it, goes with it."""
+    with _lock:
+        gc.unfreeze()
+        if _keeper is not None:
+            _keeper.due = True
 
 
 @contextmanager

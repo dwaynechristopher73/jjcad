@@ -21,7 +21,7 @@ is never changed under it).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -88,13 +88,20 @@ class SketchFeature(Feature):
         self._keep_before(len(result.edges))
         self._built, self._built_from = result, (self.params, plane)
 
-    def take(self, made: SketchFeature) -> None:
+    def take(self, made: SketchFeature) -> Callable[[], None]:
         """The build ``made`` holds taken as this feature's, for the very params this one is about to be given (an edit of
-        the open sketch a worker made whole, ``SketchEditor.take_built``), with what was read of them beforehand."""
+        the open sketch a worker made whole, ``SketchEditor.take_built``), with what was read of them beforehand. What
+        it gives back puts this feature's own builds back, for an edit that is refused."""
         assert made._built is not None and made._built_from is not None
+        own = (self._built, self._built_from, self._before)
+
+        def put_back() -> None:
+            self._built, self._built_from, self._before = own
+
         self._keep_before(len(made._built.edges))
         self._built, self._built_from = made._built, made._built_from
         state.hand_over(made, self)
+        return put_back
 
     def _keep_before(self, curves: int) -> None:
         """The last build kept beside the one that takes its place, where either is large."""
@@ -106,19 +113,19 @@ class SketchFeature(Feature):
     def built_of(self, params: dict[str, Any]) -> SketchResult | None:
         """The last build, where it is of these very params and of a large sketch: an editor reads it instead of
         solving them once more (item E28)."""
-        if self._built is None or self._built_from is None or len(self._built.edges) < shown.LARGE_SKETCH or self._built.report.reach:
+        if self._built is None or self._built_from is None or len(self._built.edges) < shown.LARGE_SKETCH or self._built.report.reach or self._built.name != self.name:
             return None
         return self._built if same_params(self._built_from[0], params) else None
 
     def execute(self, ctx: RegenContext) -> None:
         plane = plane_from_params(dict(self.params.get("plane") or Sketch().plane), ctx.bodies, self.name)
-        if self._before is not None and self._before[1][1] == plane and same_params(self._before[1][0], self.params):
+        if self._before is not None and self._before[0].name == self.name and self._before[1][1] == plane and same_params(self._before[1][0], self.params):
             before, self._before = self._before, None  # the step between the two undone or done again: they change places
             if self._built is not None and self._built_from is not None:
                 self._before = (self._built, self._built_from)
             self._built, self._built_from = before
         made_from = self._built_from
-        if REUSE_BUILD and self.given is None and self._built is not None and made_from is not None and same_params(made_from[0], self.params) and made_from[1] == plane:
+        if REUSE_BUILD and self.given is None and self._built is not None and self._built.name == self.name and made_from is not None and same_params(made_from[0], self.params) and made_from[1] == plane:
             # nothing this build reads has changed since the last: the very params (a change makes new ones, a
             # parameter's included) on the same plane. A large insert's design was solved and built again at every
             # command: 8.9 s a regeneration at 279,649 curves (item E28, session PP76)

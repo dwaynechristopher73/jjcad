@@ -34,7 +34,7 @@ from jjcad.core import collecting
 from jjcad.core.errors import coded
 from jjcad.core.sketch import carry, shown
 from jjcad.core.sketch.check import REACH, past_reach, refuse_past_reach, refusal_code
-from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, centred_map, drawing_box, place
+from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, centred_map, checked_layers, drawing_box, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, build_result
 from jjcad.core.sketch.read_job import read
@@ -133,15 +133,16 @@ def _run(params: dict[str, Any], report: Any) -> dict[str, Any]:
     label, out_dir = str(params.get("label", "Insert")), Path(params["out_dir"])
     opened = bool((params.get("values") or {}).get("as_drawn"))
     planned = list(params["sketches"])
+    asked = [layer for plan in planned if plan.get("layers") is not None for layer in plan["layers"]]
+    if asked:  # as the typed command refuses them: the file may have been saved over since its layers were ticked
+        checked_layers(drawing, asked)
     parts = drawing.by_layer() if any(plan.get("per_layer") for plan in planned) else {}  # each layer's entities, in one pass
     made: list[dict[str, Any]] = []
     total = 0
     for n, plan in enumerate(planned):
         report(n / len(planned), PLACING.format(name=name))
         layers = plan.get("layers")
-        source = parts.get(layers[0]) if plan.get("per_layer") else drawing
-        if source is None:
-            continue
+        source = parts[layers[0]] if plan.get("per_layer") else drawing
         into = plan.get("into")
         sketch = Sketch(dict(plan["plane"])) if into is None else Sketch.from_params(into)
         sketch.options.update(plan.get("options") or {})

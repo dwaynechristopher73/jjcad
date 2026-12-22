@@ -112,6 +112,11 @@ class FileRead:
         if job is not None:
             job.cancel()
 
+    def close(self) -> None:
+        """The dialog has gone: the read stopped, and the dialog let go, which holds this."""
+        self.stop()
+        self.loaded = self.said = lambda *_a: None
+
     def poll(self) -> None:
         job = self.job
         if job is None:
@@ -122,11 +127,12 @@ class FileRead:
             return
         self.job = None
         self.timer.stop()
-        if job.error is not None or job.outcome is None:
+        drawing = job.take()
+        if job.error is not None or drawing is None:
             self.said(job.error.message if job.error is not None else f"{Path(self.path).name} was not read")
             return
         self.said("")
-        self.loaded(self.path, job.outcome)
+        self.loaded(self.path, drawing)
 
 
 class LargeDisplay:

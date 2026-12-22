@@ -624,8 +624,8 @@ class InsertSvgDialog(QWidget):
         if self.drawing is None:
             self.message.setText("Select an SVG file to insert")
             return
-        if large(self.drawing) and insert_running(self.session):
-            self.message.setText(ANOTHER)
+        if large(self.drawing) and (self.session.held or insert_running(self.session)):
+            self.message.setText(self.session.held or ANOTHER)
             return
         tool = self.tool
         if tool is None:
@@ -710,29 +710,32 @@ class InsertSvgDialog(QWidget):
     def _closed_by_panel(self) -> None:
         if not self._done:
             self._done = True
-            self.read.stop()
+            self.read.close()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.drawing = None  # a large one is some gigabytes
             self.view_fit.put_back()
 
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
             self._done = True
-            self.read.stop()
+            self.read.close()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.drawing = None  # a large one is some gigabytes
             self.view_fit.put_back()
 
     def close_quietly(self) -> None:
         if self._done:
             return
         self._done = True
-        self.read.stop()
+        self.read.close()
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()
+        self.drawing = None
         self.view_fit.put_back()  # Cancel: the view back where it was before the drawing showed (F22); OK has kept it
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:

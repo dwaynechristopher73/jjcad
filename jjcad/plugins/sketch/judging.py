@@ -85,7 +85,7 @@ def run_judged(session: Any, command_id: str, params: dict[str, Any], go: Callab
         go()
         return True
     ctl = controller(session)
-    if ctl.judging is not None:
+    if ctl.judging is not None or session.held:  # another check, or a large drawing being inserted (item E28), whose hold it is
         _status(session, session.held)
         return False
     spec = session.registry.command(command_id)

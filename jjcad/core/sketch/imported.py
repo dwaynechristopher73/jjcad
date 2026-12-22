@@ -527,6 +527,22 @@ def centred_map(box: tuple[float, float, float, float], dx: float = 0.0, dy: flo
     return composed(placed, composed(FLIPS[(bool(h_flip), bool(v_flip))], centred))
 
 
+def checked_layers(drawing: ImportedDrawing, asked: list | None) -> list[str]:
+    """The layers Insert DXF is to place: those ``asked`` for by name, each of which must hold geometry, or every
+    layer that does when none is named; refused in words for a layer the drawing has not, or for none. Each name is
+    looked up in a set of the drawing's layers, not sought down their list (the square of them, in a file whose every
+    line has a layer of its own)."""
+    names = drawing.layer_names()
+    layers = [str(layer) for layer in asked] if asked is not None else names
+    known = set(names)
+    for i, layer in enumerate(layers):
+        if layer not in known:
+            raise coded(SketchError(f"{drawing.name} has no layer {layer} with geometry on it"), "command.params.invalid", params=(f"layers[{i}]",))
+    if not layers:
+        raise coded(SketchError("Tick at least one layer"), "command.params.invalid", params=("layers",))
+    return layers
+
+
 def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] | None = None) -> list[str]:
     """Add the drawing's entities on ``layers`` (all when None) to ``sketch``, each mapped by ``sim`` into sketch
     millimetres, with a Fix; join the ends that meet. Returns the new entity IDs in the file's order. A refusal

@@ -56,9 +56,8 @@ def test_the_words_after_an_insert_count_the_entities_and_say_the_unit_it_was_re
     assert insert_job.summary(drawing, 0, units_note=False) == "Inserted 0 entities from plan.dxf."
 
 
-def test_each_sketch_planned_gets_its_layer_and_its_options_and_one_with_nothing_on_it_is_not_made(tmp_path):
-    """Four sketches planned of a file of two layers: one for layers the file has not, one for a layer gone since the
-    plan, then the two. The two are made, after the ones that are not, with the options planned; the count is of both."""
+def test_each_sketch_planned_gets_its_layer_and_its_options(tmp_path):
+    """Two sketches planned, a layer each, with the options planned; the count is of both."""
     doc = ezdxf.new("R2010")
     doc.header["$INSUNITS"] = 4
     for n in range(2):
@@ -68,8 +67,6 @@ def test_each_sketch_planned_gets_its_layer_and_its_options_and_one_with_nothing
     doc.saveas(path)
     told: list[tuple[float | None, str]] = []
     plan = [
-        planned("Sketch1", layers=["NOTHING"]),
-        planned("GONE", layers=["GONE"], per_layer=True),
         planned("CUT", layers=["CUT"], per_layer=True, options={"grid": False}),
         planned("HOLES", layers=["HOLES"], per_layer=True),
     ]
@@ -79,7 +76,19 @@ def test_each_sketch_planned_gets_its_layer_and_its_options_and_one_with_nothing
     kept = [carry.read_result(made["folder"])[1] for made in answer["sketches"]]
     assert [params["options"]["grid"] for params in kept] == [False, True]
     assert [[entity["type"] for entity in params["entities"]] for params in kept] == [["line", "line"], ["circle"]]
-    assert [part for part, words in told if words == "placing plate.dxf"] == [0.0, 0.25, 0.5, 0.75]
+    assert [part for part, words in told if words == "placing plate.dxf"] == [0.0, 0.5]
+
+
+@pytest.mark.parametrize("per_layer", [False, True], ids=["one sketch", "a sketch per layer"])
+def test_a_layer_gone_from_the_file_since_it_was_ticked_is_refused_in_the_commands_words(tmp_path, per_layer):
+    """The file saved over between the dialog's read and the insert's: what is left is never inserted as if it were all."""
+    file = layered(tmp_path, 1, 2)
+    asked = ["L0", "GONE"]
+    plan = [planned(name, layers=[name], per_layer=True) for name in asked] if per_layer else [planned("Sketch1", layers=asked)]
+    with pytest.raises(SketchError) as caught:
+        run(tmp_path, "dxf", file, plan)
+    assert str(caught.value) == "1x2.dxf has no layer GONE with geometry on it"
+    assert code_of(caught.value) == "command.params.invalid" and caught.value.error_params == ("layers[1]",)
 
 
 def test_a_drawing_placed_past_the_reach_is_refused_by_name_and_on_its_values(tmp_path):

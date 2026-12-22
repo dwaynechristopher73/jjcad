@@ -28,7 +28,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import execute, fileformat, importers, logging_setup, permission, recovery, state
+from jjcad.core import collecting, execute, fileformat, importers, logging_setup, permission, recovery, state
 from jjcad.core.jobs import Jobs
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, coded, error_of
@@ -812,6 +812,7 @@ class Session:
             self.set_mode("")
         self.document = document
         self.undo.clear()
+        collecting.thaw()  # what a large insert's build kept out of the collector's reach goes with its design (item E28)
         self._provisional = {}
         self.selection = []
         self.dirty = False

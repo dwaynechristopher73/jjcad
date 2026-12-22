@@ -61,13 +61,14 @@ def test_a_sketchs_own_show_options_are_kept():
     assert segments(arrays.lines["under"]) == 4
 
 
-def test_a_worker_meshes_the_profiles_only_of_a_sketch_that_shows_them():
-    """The triangles made in the worker are the ones the app's thread then reads off the faces."""
+def test_a_worker_meshes_the_profiles_of_every_sketch_shown_or_not():
+    """The triangles made in the worker are the ones the app's thread then reads off the faces, when Show Profile is ticked
+    later too."""
     for show in (True, False):
         result = built(mixed(show_profile=show))
         assert len(result.profiles) == 2 and not kernel.fill_arrays(result.profiles)
         shown.mesh(result)
-        assert bool(kernel.fill_arrays(result.profiles)) is show
+        assert kernel.fill_arrays(result.profiles)
 
 
 def test_a_sketchs_size_is_its_larger_side_wherever_it_stands():

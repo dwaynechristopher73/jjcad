@@ -8,6 +8,8 @@ are ``test_import_hardening.py`` and ``test_import_work_counted.py``.
 
 from __future__ import annotations
 
+from xml.etree import ElementTree
+
 import ezdxf
 import pytest
 
@@ -144,6 +146,35 @@ def test_a_dxf_is_refused_past_the_most_its_caller_gives_and_read_up_to_it(tmp_p
             read_dxf(path, most=500)
         assert len(drawn) == references, f"by {counted} count {len(drawn)} references were drawn before the refusal"
         monkeypatch.setattr(dxf, "refuse_past_the_most", lambda *_a: None)
+
+
+def test_a_drawing_of_rectangles_earns_what_each_draws_and_not_one_for_each(tmp_path):
+    """45 rounded rectangles of eight pieces drawn by 100 uses draw 460 once and 35,640 again, inside their 46,000: read. By
+    140 uses they draw 500 once and 50,040 again, past their 50,000: refused by the rule and not at the floor."""
+    path = tmp_path / "cards.svg"
+    rects = "".join(f'<rect x="{n}" width="9" height="6" rx="2"/>' for n in range(45))
+    for uses_, words in ((100, None), (140, "more than 50,000 pieces, the most JJ CAD reads that way from a file that draws 500 pieces once")):
+        path.write_text(f'{HEAD}<defs><g id="a">{rects}</g></defs>{"<use xlink:href='#a'/>" * uses_}</svg>', encoding="utf-8")
+        if words is None:
+            assert len(read_svg(path).entities) == uses_ * 45 * 8
+        else:
+            with pytest.raises(ImportFileError, match=words):
+                read_svg(path)
+
+
+def test_no_kind_of_shape_draws_more_than_the_reader_allows_it_beforehand(tmp_path):
+    """The shortcut of the next test stands on a bound made before the walk: for each kind, its worst case."""
+    worst = {
+        "path": '<path d="M0 0h1zh1zh1zv1zl1 1zz"/>', "rect": '<rect width="9" height="6" rx="2"/>', "circle": '<circle r="1"/>', "ellipse": '<ellipse rx="2" ry="1"/>',
+        "line": '<line x2="1"/>', "polyline": '<polyline points="0 0 1 1 2 0 3 1"/>', "polygon": '<polygon points="0 0 1 1 2 0 3 1"/>',
+    }  # fmt: skip
+    assert worst.keys() == svg.SHAPES.keys()
+    for kind, element in worst.items():
+        root = ElementTree.fromstring(f"{HEAD}{element * 3}</svg>")
+        reader = svg._Reader("a.svg", root, (100.0, 100.0))
+        for child in root:
+            reader.walk(child, (1.0, 0.0, 0.0, 1.0, 0.0, 0.0), "0")
+        assert 0 < reader.own <= svg.own_at_most(list(root.iter())), f"{kind}: {reader.own} drawn"
 
 
 def test_a_small_file_that_could_never_earn_more_than_the_floor_is_refused_at_the_floor(tmp_path, monkeypatch):

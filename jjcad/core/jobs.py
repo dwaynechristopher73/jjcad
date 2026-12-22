@@ -90,6 +90,7 @@ SENT_EVENT = "jjcad.job.sent"  # the audit event of a start message as its job s
 TAKEN_EVENT = "jjcad.job.taken"  # the audit event of a start message as its worker reads it
 
 # kind -> "module:function", the function run in the worker (see the module)
+FILE_KINDS = ("import.step", "sketch.insert")  # a file opened or inserted, followed in the status bar to its end
 KINDS: dict[str, str] = {
     "import.step": "jjcad.kernel.step_worker:run_job",
     "sketch.count": "jjcad.core.sketch.solve:count_job",  # a large sketch's freedoms counted on the person's ask (item E14)
@@ -418,6 +419,14 @@ class Job:
         """Block until the job has ended, or ``timeout`` seconds; True when it has ended."""
         return self._ended.wait(timeout)
 
+    def take(self) -> Any:
+        """What ``after`` made of the answer, once, the job done with: an ended job stays in the session's list (``KEPT``),
+        and a large drawing's build must not stay with it once its design has gone, nor what the worker was given, a
+        whole open sketch where one was (item E28)."""
+        outcome, self.outcome = self.outcome, None
+        self.params, self._start_message, self._after = {}, {}, None
+        return outcome
+
     def snapshot(self) -> dict[str, Any]:
         """The job as JSON-ready data, read under its lock: what ``jobs.list`` answers with for it."""
         with self._lock:
@@ -570,6 +579,8 @@ class Job:
                 self.result = result
                 try:
                     self.outcome = self._after(self, self._report)
+                    if self._cancel.is_set():  # asked for while the last of the work was done: still a cancel
+                        self.outcome, state = None, CANCELLED
                 except JobCancelled:
                     state = CANCELLED
                 except Exception as exc:  # noqa: BLE001 - whatever the work here raised is the job's error
@@ -640,6 +651,11 @@ class Jobs:
 
     def running(self) -> list[Job]:
         return [job for job in self.all() if not job.done]
+
+    def bringing_a_file(self) -> bool:
+        """Whether a job now running brings a file into the window: its end takes the open design's place or changes
+        it, so there is one at a time (item E28)."""
+        return any(job.kind in FILE_KINDS for job in self.running())
 
     def get(self, job_id: str) -> Job:
         for job in self.all():

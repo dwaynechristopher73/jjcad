@@ -123,3 +123,23 @@ def test_a_keeper_collects_nothing_during_a_stretch_and_stays_the_collector_afte
         assert gc.get_freeze_count() >= len(kept)
     finally:
         gc.unfreeze()
+
+
+def test_what_a_design_left_in_a_cycle_is_collected_once_it_is_thawed():
+    """``held_off(freeze=True)`` puts everything alive then out of every pass's reach; ``thaw``, asked when a design goes,
+    gives it back, and the keeper's next pass over everything takes what nothing holds any more."""
+    import weakref
+
+    class Held:
+        pass
+
+    keeper, held = collecting.keep(), Held()
+    held.itself = held  # type: ignore[attr-defined]
+    gone = weakref.ref(held)
+    with collecting.held_off(freeze=True):
+        pass
+    del held
+    gc.collect()
+    assert gone() is not None, "a frozen cycle was collected: this test asks nothing"
+    collecting.thaw()
+    assert keeper.look() == 2 and gone() is None

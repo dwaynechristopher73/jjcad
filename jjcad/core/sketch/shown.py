@@ -37,6 +37,11 @@ class SketchArrays:
     free: Any = None  # the free endpoints' hollow dots
     fixed: Any = None  # the fixed points' dots
     fill: list[Any] = field(default_factory=list)  # the closed profiles
+    options: tuple[bool, bool] = (True, True)  # Show Points and Show Profile as they stood when these were made
+
+
+def options_of(sketch: Sketch) -> tuple[bool, bool]:
+    return bool(sketch.options.get("show_points", True)), bool(sketch.options.get("show_profile", True))
 
 
 def size_of(sketch: Sketch) -> float:
@@ -51,21 +56,39 @@ def size_of(sketch: Sketch) -> float:
 
 
 def mesh(result: SketchResult, step: Step | None = None) -> None:
-    """The profiles' triangles made and kept in their faces: the part of the work worth a worker's process."""
-    if result.sketch.options.get("show_profile", True):
-        kernel.mesh_faces(result.profiles, size_of(result.sketch), step)
+    """The profiles' triangles made and kept in their faces: the part of the work worth a worker's process, done for a
+    sketch that shows no profiles too, whose box may be ticked in the window."""
+    kernel.mesh_faces(result.profiles, size_of(result.sketch), step)
+
+
+def of_result(result: SketchResult) -> SketchArrays:
+    """What ``result``'s finished sketch shows, kept on it; with one of its show options changed since, its curves as they
+    are and its points and fills by the options it has now."""
+    if result.shown is None:
+        result.shown = arrays_of(result)
+    elif result.shown.options != options_of(result.sketch):
+        result.shown = arrays_of(result, curves=result.shown)
+    return result.shown
 
 
 def arrays_of(
-    result: SketchResult, step: Step | None = None, meshed: bool = False, construction: bool = True, report: SolveReport | None = None
+    result: SketchResult,
+    step: Step | None = None,
+    meshed: bool = False,
+    construction: bool = True,
+    report: SolveReport | None = None,
+    curves: SketchArrays | None = None,
 ) -> SketchArrays:
     """What ``result``'s sketch shows once it is finished (``Scene.show_sketch_result``'s own reading of it).
     ``meshed``: its profiles hold their triangles already (``mesh``, in the worker that built it). ``construction``
     False leaves the construction geometry out, as an open sketch does with Show Construction Geometries off; ``report``
-    colours it by the open sketch's own solve where that says more than the build's."""
+    colours it by the open sketch's own solve where that says more than the build's. ``curves``: the curves are these
+    arrays' own, made before of the same sketch in the same colours."""
     sketch, size = result.sketch, size_of(result.sketch)
-    out = SketchArrays()
-    for style, ids in style_groups(sketch, report or result.report).items():
+    out = SketchArrays(options=options_of(sketch))
+    if curves is not None:
+        out.lines, out.dots = curves.lines, curves.dots
+    for style, ids in style_groups(sketch, report or result.report).items() if curves is None else ():
         if not construction:
             ids = [entity_id for entity_id in ids if sketch.entities[entity_id].linetype != "construction"]
         shapes = [result.edges[entity_id] for entity_id in ids if entity_id in result.edges]

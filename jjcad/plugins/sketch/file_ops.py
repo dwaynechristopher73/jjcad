@@ -33,7 +33,7 @@ from jjcad.core.errors import plain_words
 from jjcad.core.sketch.check import REACH, past_reach, refusal_code
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
-from jjcad.core.sketch.imported import UNIT_MM, ImportedDrawing, ImportFileError, centred_map, drawing_box, place
+from jjcad.core.sketch.imported import UNIT_MM, ImportedDrawing, ImportFileError, centred_map, checked_layers, drawing_box, place
 from jjcad.core.sketch.insert_job import MISSING_UNITS, summary  # noqa: F401 - MISSING_UNITS kept importable here
 from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch, SketchError
 from jjcad.core.sketch.profiles import plane_from_params
@@ -272,22 +272,6 @@ def _options_need_a_plane(params: dict[str, Any], label: str) -> None:
     rather than passed over (E5f's review, round 2, a note)."""
     if params.get("options") and params.get("plane") is None:
         raise coded(SketchError(f"{label}: options are for a new sketch, so give its plane"), "command.params.invalid", params=("options",))
-
-
-def checked_layers(drawing: ImportedDrawing, asked: list | None) -> list[str]:
-    """The layers Insert DXF is to place: those ``asked`` for by name, each of which must hold geometry, or every
-    layer that does when none is named; refused in words for a layer the drawing has not, or for none. Each name is
-    looked up in a set of the drawing's layers, not sought down their list (the square of them, in a file whose every
-    line has a layer of its own)."""
-    names = drawing.layer_names()
-    layers = [str(layer) for layer in asked] if asked is not None else names
-    known = set(names)
-    for i, layer in enumerate(layers):
-        if layer not in known:
-            raise coded(SketchError(f"{drawing.name} has no layer {layer} with geometry on it"), "command.params.invalid", params=(f"layers[{i}]",))
-    if not layers:
-        raise coded(SketchError("Tick at least one layer"), "command.params.invalid", params=("layers",))
-    return layers
 
 
 def _prepared(session: Any, command: str, params: dict[str, Any]) -> Any:

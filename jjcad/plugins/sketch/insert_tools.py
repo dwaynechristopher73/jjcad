@@ -127,17 +127,25 @@ def _status_button(session, key: str, text: str | None, callback=None) -> None:
 
 
 def insert_running(session) -> bool:
-    """Whether the status bar follows a large drawing's insert or open: it follows one at a time."""
-    return id(session) in _running
+    """Whether a file is being brought in now, a large drawing's insert or open or a STEP file's: there is one at a time."""
+    return id(session) in _running or session.jobs.bringing_a_file()
 
 
-def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], None]) -> None:
+def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any, bool], None], stands: Callable[[], bool] = lambda: True) -> None:
     """The status bar's progress line and Cancel button while ``job`` runs, the window's event loop going on; ``ended``
     runs on the window's thread once it is done, however it ended, with no mouse button held (a drag is never cut
-    short by a step of the design)."""
+    short by a step of the design), told whether Cancel was clicked: a click that comes as the job ends is still a
+    cancel. Once ``stands`` says no (the design it was for has gone) the job is stopped and ``ended`` runs at once."""
+    cancelled = False
+
+    def cancel() -> None:
+        nonlocal cancelled
+        cancelled = True
+        job.cancel()
+
     shown = insert_readout(name, None, "", doing)
     _status(session, shown)
-    _status_button(session, CANCEL_BUTTON, "Cancel", job.cancel)
+    _status_button(session, CANCEL_BUTTON, "Cancel", cancel)
     # the window's own timer: it goes with the window, whose close has stopped the job, and never speaks to one that is gone
     window, key = session.ui, id(session)
     timer = QTimer(window if isinstance(window, QObject) else None)
@@ -145,8 +153,19 @@ def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], Non
     timer.destroyed.connect(lambda *_gone: _running.pop(key, None))
     _running[key] = (job, timer)
 
+    def over(stopped: bool) -> None:
+        timer.stop()
+        _running.pop(key, None)
+        timer.deleteLater()
+        _status_button(session, CANCEL_BUTTON, None)
+        ended(job, stopped)
+
     def poll() -> None:
         nonlocal shown
+        if not stands():
+            job.cancel()
+            over(True)
+            return
         if not job.done:
             now = job.snapshot()
             text = insert_readout(name, now.get("progress"), now["message"], doing)
@@ -156,11 +175,7 @@ def _follow(session, job: Any, name: str, doing: str, ended: Callable[[Any], Non
             return
         if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
             return
-        timer.stop()
-        _running.pop(key, None)
-        timer.deleteLater()
-        _status_button(session, CANCEL_BUTTON, None)
-        ended(job)
+        over(cancelled)
 
     timer.timeout.connect(poll)
     timer.start()
@@ -179,18 +194,19 @@ def insert_in_worker(session, command: str, params: dict, name: str, then: Calla
     document = session.document
     session.held = HELD.format(name=name)
 
-    def ended(job: Any) -> None:
+    def ended(job: Any, stopped: bool) -> None:
         session.held = ""
-        if job.state == "cancelled":
+        prepared = job.take()
+        if session.document is not document:  # the design was closed meanwhile: what was made was for it alone
+            _status(session, f"{name} was not inserted: the design it was for was closed.")
+            return
+        if stopped or job.state == "cancelled":
             _status(session, f"Insert of {name} cancelled: the design is as it was.")
             return
         if job.error is not None:
             _status(session, f"{name} was not inserted: {job.error.message}")
             return
-        if session.document is not document:  # the design was closed meanwhile: what was made was for it alone
-            _status(session, f"{name} was not inserted: the design it was for was closed.")
-            return
-        insert_worker.keep(session, job.outcome)
+        insert_worker.keep(session, prepared)
         try:
             words = session.invoke(command, params)["message"]
         except Exception as exc:  # noqa: BLE001 - a refusal is said in the status bar, its code in the log
@@ -205,7 +221,7 @@ def insert_in_worker(session, command: str, params: dict, name: str, then: Calla
             canvas.fit()
         _status(session, words)
 
-    _follow(session, job, name, "Inserting", ended)
+    _follow(session, job, name, "Inserting", ended, stands=lambda: session.document is document)
     return job
 
 
@@ -231,11 +247,11 @@ def open_in_worker(session, reader: str, path: str, title: str) -> Any:
     default = session.default_design_unit()
     job = insert_worker.start_open(session, reader, path, default.value)
 
-    def ended(job: Any) -> None:
-        if job.state == "cancelled":
+    def ended(job: Any, stopped: bool) -> None:
+        prepared = job.take()
+        if stopped or job.state == "cancelled":
             _status(session, f"Open of {name} cancelled")
             return
-        prepared = job.outcome
         if job.error is not None or prepared is None or not prepared.features:
             _status(session, "")
             QMessageBox.warning(parent, title, job.error.message if job.error is not None else prepared.message)
@@ -256,9 +272,11 @@ def open_in_worker(session, reader: str, path: str, title: str) -> Any:
 
 
 def large(drawing) -> bool:
+    """Whether OK hands a drawing to the worker: every one a worker read for the dialog, whose file is past what the
+    window's thread reads at once however little it draws, and any other of ``WORKER_FROM`` entities or more."""
     from jjcad.plugins.sketch.insert_worker import WORKER_FROM
 
-    return drawing is not None and drawing.size >= WORKER_FROM
+    return isinstance(drawing, LargeDrawing) or (drawing is not None and drawing.size >= WORKER_FROM)
 
 
 def document_quantity(session, text: str) -> Quantity:
@@ -749,8 +767,8 @@ class InsertDxfDialog(QWidget):
         if self.drawing is None:
             self.message.setText("Select a DXF file to insert")
             return
-        if large(self.drawing) and insert_running(self.session):
-            self.message.setText(ANOTHER)
+        if large(self.drawing) and (self.session.held or insert_running(self.session)):
+            self.message.setText(self.session.held or ANOTHER)
             return
         layers = self.ticked_layers()
         if not layers:
@@ -855,29 +873,32 @@ class InsertDxfDialog(QWidget):
     def _closed_by_panel(self) -> None:
         if not self._done:
             self._done = True
-            self.read.stop()
+            self.read.close()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.drawing = None  # a large one is some gigabytes
             self.view_fit.put_back()
 
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
             self._done = True
-            self.read.stop()
+            self.read.close()
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.drawing = None  # a large one is some gigabytes
             self.view_fit.put_back()
 
     def close_quietly(self) -> None:
         if self._done:
             return
         self._done = True
-        self.read.stop()
+        self.read.close()
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()
+        self.drawing = None
         self.view_fit.put_back()  # Cancel: the view back where it was before the drawing showed (F22); OK has kept it
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:

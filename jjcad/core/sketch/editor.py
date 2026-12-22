@@ -208,7 +208,7 @@ class SketchEditor:
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
         self._nearby: Nearby | None = None  # a large sketch's entities by place (``nearby``, item E28)
         self._taken_nearby: Nearby | None = None
-        self._arrays: tuple[Any, Any, bool, Any] | None = None  # a large sketch as it is shown open (``arrays``): the build, the report, Show Construction and the arrays
+        self._arrays: tuple[Any, Any, Any, Any] | None = None  # a large sketch as it is shown open (``arrays``): the build, the report, the show options and the arrays
         self._crossings: Any = None  # geometry2d.CrossingCache for the modify tools' hover (a new one per commit)
         self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
         self.comb_settings: dict[str, tuple[int, float]] = {}  # a comb's Density and Scale from Setup Curvature Display (N17), display only
@@ -272,15 +272,19 @@ class SketchEditor:
         if result is None or result.sketch.entities.keys() != sketch.entities.keys():
             return None  # the edit is not the design's yet
         construction = bool(sketch.options.get("show_construction", True))
-        if self._arrays is not None and self._arrays[0] is result and self._arrays[1] is self.report and self._arrays[2] is construction:
-            return self._arrays[3]
+        options = (construction, *shown.options_of(sketch))
+        kept = self._arrays
+        same = kept is not None and kept[0] is result and kept[1] is self.report and kept[2][0] is construction  # the same curves in the same colours
+        if kept is not None and same and kept[2] == options:
+            return kept[3]
         own, built = self.report, result.report
         alike = own.status == built.status and own.conflicting == built.conflicting and own.constrained == built.constrained  # the same colours
         hidden = not construction and any(entity.linetype == "construction" for entity in sketch.entities.values())
-        if result.shown is None and alike and not hidden:
-            result.shown = shown.arrays_of(result)
-        arrays = result.shown if alike and not hidden else shown.arrays_of(result, report=own, construction=construction)
-        self._arrays = (result, own, construction, arrays)
+        if alike and not hidden:
+            arrays = shown.of_result(result)
+        else:
+            arrays = shown.arrays_of(result, report=own, construction=construction, curves=kept[3] if kept is not None and same else None)
+        self._arrays = (result, own, options, arrays)
         return arrays
 
     def notify(self, event: str) -> None:
@@ -2142,12 +2146,14 @@ class SketchEditor:
         sketch once more by place, the working copy from now on. One undo step; nothing is solved or built here."""
         self.cancel_drag()
         feature: Any = self.feature
-        feature.take(made)
+        put_back = feature.take(made)
         self._taking, self._taken_nearby = working.sketch, working
+        self._pushing = made.params  # read where the sketch is small for all its file's size: solved again as this editor's own commit is
         try:
             self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, made.params, label))
         except Exception:
-            self._taking = self._taken_nearby = None
+            self._taking = self._pushing = self._taken_nearby = None
+            put_back()
             raise
         self.message = self.report.message
         self.set_selection([])

@@ -474,6 +474,24 @@ def _collinear_between(a, p, b) -> bool:
     return -1e-12 <= u <= 1 + 1e-12 and abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / length < SMALL
 
 
+def own_at_most(elements) -> int:
+    """No fewer pieces than ``elements`` can draw once, read off them with no walk: a rectangle eight (its corners
+    rounded), a path one for each character (``z`` is a piece), a polyline one for each four, any other shape and a
+    ``use`` one."""
+    most = 0
+    for el in elements:
+        name = el.tag.rpartition("}")[2] if isinstance(el.tag, str) else ""
+        if name == "rect":
+            most += 8
+        elif name == "path":
+            most += len(el.get("d") or "")
+        elif name in ("polyline", "polygon"):
+            most += 1 + len(el.get("points") or "") // 4
+        elif name in ("circle", "ellipse", "line", "use"):
+            most += 1
+    return most
+
+
 class _Reader:
     def __init__(self, name: str, root, viewport_size: tuple[float, float], most: int | None = None) -> None:
         # the count from which the rule is asked; ``most``: what the caller takes drawn again at most (``read_svg``)
@@ -509,11 +527,9 @@ class _Reader:
         self.expanded = 0  # pieces worked on again, drawn or too small to draw
         self.own = 0  # pieces worked on the first time and use elements reached the first time: what the file draws once
         # What the walk may draw again before it has counted all the file draws once (``imported.most_while_read``): where
-        # even every element and every two characters of a path or a polyline, each a piece, would earn the file no more
-        # than the floor, the floor itself, so a crafted file of a thousand bytes is refused at it and not half a million
-        # pieces later (item E28).
-        most_own = sum(1 + (len(el.get("d") or "") + len(el.get("points") or "")) // 2 for el in order)
-        self.while_read = self.at_once if most_again(most_own, most) == self.at_once else most_while_read(most)
+        # the most its elements could draw would earn the file no more than the floor, the floor itself, so a crafted file
+        # of a thousand bytes is refused at it and not half a million pieces later (item E28).
+        self.while_read = self.at_once if most_again(own_at_most(order), most) == self.at_once else most_while_read(most)
         self.elements = 0  # elements reached again
         self.followed = 0  # characters read again
         self.markups: dict = {}  # each element's own markup, in characters, once counted

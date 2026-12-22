@@ -11,16 +11,17 @@ from pathlib import Path
 
 import ezdxf
 import pytest
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QToolButton
 
 from jjcad.core.sketch import shown
 from jjcad.core.sketch.model import SketchError
-from jjcad.plugins.sketch import insert_read, insert_tools, insert_worker
+from jjcad.plugins.sketch import file_ops, insert_read, insert_tools, insert_worker, judging
 from jjcad.plugins.sketch import insert_svg_tools
 from jjcad.ui import theme
 from tests.ui.sketch import test_insert_dxf
-from tests.ui.sketch.conftest import LEFT, at, grab_canvas, has_colour_near, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, settle, start_sketch_on_xy
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, is_fixed_green, retype
 from tests.ui.sketch.test_insert_svg import FLAG, is_preview_blue, open_dialog
 from tests.ui.sketch.test_large_sketch_shown import coloured, spot
@@ -266,6 +267,140 @@ def test_a_large_drawing_is_inserted_one_sketch_per_layer_a_layer_of_one_circle_
     assert sketches() == ["Sketch1"] and drawn() == 0
 
 
+@pytest.mark.parametrize("way", ["a new sketch", "one per layer", "the open sketch", "an svg on a new sketch", "an svg into the open sketch"])
+def test_a_file_past_what_the_window_reads_at_once_is_its_workers_to_insert_however_little_it_draws(window, canvas, session, qtbot, monkeypatch, plate, way):
+    """Its dialog's worker read it for its size on the disk, and it draws under five thousand curves: OK hands it to the
+    worker too. (Before: on a new sketch the dialog raised, having no entities to place; into the open one the window's
+    thread read the whole file again.)"""
+    for module in (insert_worker, insert_read):
+        monkeypatch.setattr(module, "WORKER_FROM", 5_000)
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 5_000)
+    monkeypatch.setattr(insert_read, "READ_HERE", 10)
+
+    def read_here(*_a, **_k):
+        raise AssertionError("the window's thread read the file at OK")
+
+    svg, into_open = "svg" in way, "open" in way
+    if into_open or way == "one per layer":
+        start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, FLAG if svg else plate)
+    tab = "sketch" if session.mode == "sketch" else "solid"
+    dialog = open_dialog(window, canvas, qtbot, tab) if svg else test_insert_dxf.open_dialog(window, canvas, qtbot, tab)
+    if not svg:
+        qtbot.mouseClick(dialog.file, LEFT)
+    if tab == "solid":
+        px, py = canvas.scene.origin_plane_pixel("XY")
+        click(qtbot, canvas, canvas.from_device(px, py).toPoint())
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    if way == "one per layer":
+        test_insert_dxf.pick_mode(qtbot, dialog, "One Sketch per Layer")
+    with monkeypatch.context() as watched:
+        for name in ("read_dxf", "read_svg"):
+            watched.setattr(file_ops, name, read_here)
+        qtbot.mouseClick(dialog.ok, LEFT)
+        assert insert_tools.insert_running(session), dialog.message.text()
+        worked(session, qtbot)
+    sketches = [f for f in session.document.features if f.type_name == "Sketch"]
+    assert [len(f.params["entities"]) for f in sketches] == {"one per layer": [0, 5, 1]}.get(way, [5] if svg else [6])
+    assert session.undo.labels()[0][-1].startswith("Insert SVG" if svg else "Insert DXF")
+    assert session.execute("edit.undo", {}).ok and sum(len(f.params["entities"]) for f in session.document.features if f.type_name == "Sketch") == 0
+
+
+@pytest.mark.parametrize("what", ["the insert", "the open"])
+def test_a_cancel_clicked_as_the_job_ends_is_still_a_cancel(window, canvas, session, qtbot, monkeypatch, plate, what):
+    """The job done and the bar not looked at yet: the button is still there, and what it says is what happens."""
+    before = session.document
+    if what == "the insert":
+        start_sketch_on_xy(qtbot, canvas, session)
+        insert_tools.insert_in_worker(session, "sketch.insert_dxf", {"file": str(plate), "mode": "single"}, "plate.dxf")
+    else:
+        insert_tools.open_dxf(session, str(plate))
+    job, timer = insert_tools._running[id(session)]
+    timer.stop()
+    assert job.wait(60) and job.state == "done"
+    qtbot.mouseClick(cancel_button(window), LEFT)
+    timer.start()
+    worked(session, qtbot)
+    assert session.document is before and not session.held
+    said = window.statusBar().currentMessage()
+    if what == "the insert":
+        assert said == "Insert of plate.dxf cancelled: the design is as it was." and not session.active_sketch.sketch.entities
+    else:
+        assert said == "Open of plate.dxf cancelled"
+
+
+def test_a_new_design_during_an_insert_stops_it_and_takes_edits_at_once(window, canvas, session, qtbot, monkeypatch, tmp_path):
+    text, _pieces = glyph_text(1500)
+    path = tmp_path / "page.svg"
+    path.write_text(text, encoding="utf-8")
+    insert_tools.insert_in_worker(session, "sketch.insert_svg", {"file": str(path), "plane": "XY"}, "page.svg")
+    job = insert_tools._running[id(session)][0]
+    session.invoke("file.new", {}, asked=True)
+    qtbot.waitUntil(lambda: not insert_tools.insert_running(session), timeout=2_000)
+    assert not session.held and cancel_button(window) is None
+    assert window.statusBar().currentMessage() == "page.svg was not inserted: the design it was for was closed."
+    assert session.execute("sketch.create", {"plane": "XY"}).ok
+    qtbot.waitUntil(lambda: job.done, timeout=5_000)
+    assert job.state == "cancelled"
+
+
+def test_a_step_file_and_a_large_drawing_are_brought_in_one_at_a_time(window, canvas, session, qtbot, monkeypatch, plate, tmp_path):
+    """Each one's end takes the open design's place or changes it: a STEP file is not opened while a drawing is inserted,
+    and OK on a large drawing waits for a STEP file still being read."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from jjcad.plugins.shell import file_commands
+    from tests.unit.test_step import write_step
+
+    said: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda _parent, _title, words: said.append(words)))
+    step, before = write_step(tmp_path / "box.step", BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape()), session.document
+    start_sketch_on_xy(qtbot, canvas, session)
+    insert_tools.insert_in_worker(session, "sketch.insert_dxf", {"file": str(plate), "mode": "single"}, "plate.dxf")
+    assert file_commands.open_step(session, str(step)) is None and said == ["Another file is still being read."]
+    worked(session, qtbot)
+    assert session.document is before and len(session.active_sketch.sketch.entities) == 6
+    file_commands.open_step(session, str(step))
+    assert insert_tools.insert_running(session)
+    qtbot.waitUntil(lambda: not file_commands.import_running(session), timeout=60_000)
+    assert not insert_tools.insert_running(session)
+
+
+def test_an_edit_that_would_be_judged_in_a_worker_waits_for_the_insert(window, canvas, session, qtbot, plate):
+    """The two hold the design by one mark: a constraint on a long outline, checked in a worker, overwrote the insert's and
+    then cleared it, and the design took the edit. It is refused in the insert's own words."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    session.execute("sketch.line", {"points": [{"at": [0, 0]}, {"at": [50, 3]}]})
+    insert_tools.insert_in_worker(session, "sketch.insert_dxf", {"file": str(plate), "mode": "single"}, "plate.dxf")
+    held, went = session.held, []
+    assert held and judging.run_judged(session, "sketch.constrain.horizontal", {"items": ["L1"]}, lambda: went.append(1)) is False
+    assert not went and session.held == held and window.statusBar().currentMessage() == held
+    worked(session, qtbot)
+    assert len(session.active_sketch.sketch.entities) == 7 and not session.held
+
+
+def test_nothing_of_a_large_drawing_is_kept_once_its_design_and_its_dialog_have_gone(window, canvas, session, qtbot, monkeypatch, plate):
+    """The build, its arrays and the dialog's drawing: some gigabytes at 280,000 curves. An ended job stays in the
+    session's list and kept all of them, for fifty jobs."""
+    import weakref
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate)
+    dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    qtbot.waitUntil(lambda: dialog.tool is not None, timeout=60_000)
+    drawing = weakref.ref(dialog.drawing)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    worked(session, qtbot)
+    dialog = None
+    build = weakref.ref(session.document.sketches["Sketch1"])
+    session.invoke("sketch.finish", {})
+    session.invoke("file.new", {}, asked=True)
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: drawing() is None and build() is None, timeout=5_000)
+    assert len(session.jobs.all()) == 2 and all(job.outcome is None and not job.params for job in session.jobs.all())
+
+
 class Waiting:
     """An open's job that goes on until it is cancelled: the time a large file's worker takes."""
 
@@ -277,6 +412,9 @@ class Waiting:
 
     def cancel(self) -> None:
         self.state, self.done = "cancelled", True
+
+    def take(self) -> None:
+        return None
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])

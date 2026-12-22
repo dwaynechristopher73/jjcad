@@ -21,7 +21,7 @@ from jjcad.core.session import Session
 from jjcad.core.sketch import hittest, insert_job, shown, solve
 from jjcad.core.sketch.hittest import Nearby, nearest_point, pick, pick_kinds
 from jjcad.core.sketch.imported import Similarity, place
-from jjcad.core.sketch.model import Arc, BSpline, Circle, EllipseArc, Line, Point, Sketch
+from jjcad.core.sketch.model import Arc, BSpline, Circle, EllipseArc, Line, Point, Sketch, SketchError
 from jjcad.core.sketch.passes import recording
 from jjcad.core.sketch.solve import ProvenPieces, solve_sketch
 from jjcad.core.sketch.svg import read_svg
@@ -485,7 +485,13 @@ def test_a_large_open_sketch_is_shown_by_its_builds_arrays_and_by_its_own_only_w
         editor.report = dataclasses.replace(own, **change)
         assert editor.arrays() is not arrays, f"shown as the design's build with {change}"
         editor.report = own
-    assert session.execute("sketch.option", {"option": "show_profile", "value": True}).ok and editor.arrays() is arrays
+    for option, held in (("show_profile", lambda a: bool(a.fill)), ("show_points", lambda a: a.free is not None or a.fixed is not None)):
+        for value in (False, True):
+            assert session.execute("sketch.option", {"option": option, "value": value}).ok
+            assert held(editor.arrays()) is value, f"{option} {value} and the open sketch does not show it"
+            assert held(shown.of_result(result)) is value, f"{option} {value} and the finished sketch does not show it"
+            assert editor.arrays().lines is arrays.lines, "the curves were made again for a box ticked"
+    arrays = editor.arrays()
     editor.drag = object()
     assert editor.arrays() is None and editor.nearby() is None
     editor.drag = None
@@ -493,6 +499,59 @@ def test_a_large_open_sketch_is_shown_by_its_builds_arrays_and_by_its_own_only_w
     assert editor.arrays() is None, "the design's build of another sketch is shown"
     session.document.sketches.clear()
     assert editor.arrays() is None
+
+
+def test_an_edit_that_meets_a_corner_a_worker_built_is_the_edit_of_a_build_made_here(session, tmp_path):  # noqa: F811
+    """A triangle's corners come back from the worker as the vertices they were: a line drawn from one splits nothing and
+    is joined to it, and one across two sides cuts them where a build made here would. (Before: the shapes read back were
+    of no kind, and the edit was refused, the model not to be rebuilt.)"""
+    path = tmp_path / "corner.svg"
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100"><path d="M0 0 H40 V30 Z"/></svg>', encoding="utf-8")
+    params, edits = {"file": str(path)}, ([[-20, 15], [-60, 15]], [[0, 40], [15, -40]])
+    alone = Session(global_registry)
+    for one in (alone, session):
+        edited(one)
+    assert alone.execute("sketch.insert_svg", params).ok
+    by_worker(session, params)
+    assert session.execute("sketch.insert_svg", params).ok
+    for a, b in edits:
+        for one in (alone, session):
+            made = one.execute("sketch.line", {"points": [{"at": a}, {"at": b}]})
+            assert made.ok, made.error.message
+        assert built(session.document.sketches["Sketch1"]) == built(alone.document.sketches["Sketch1"])
+
+
+def test_an_edit_made_whole_that_is_refused_leaves_the_large_sketch_as_it_was(session, tmp_path, monkeypatch):  # noqa: F811
+    """The push that takes a worker's edit refused (another check of the design's): the working copy, the report and the
+    undo list as they were, and the next change of the design read from the sketch's own params."""
+    editor, _solves = opened(session, monkeypatch, SEVEN)
+    before, undo, build = editor.sketch.to_params(), session.undo.labels(), session.document.sketches["Sketch1"]
+    params = {"file": str(text_file(tmp_path, 5))}
+    by_worker(session, params)
+    real = session.push
+
+    def refused(command):
+        raise SketchError("the design refused it")
+
+    monkeypatch.setattr(session, "push", refused)
+    made = session.execute("sketch.insert_svg", params)
+    assert not made.ok and "the design refused it" in made.error.message
+    monkeypatch.setattr(session, "push", real)
+    assert editor.sketch.to_params() == before and session.undo.labels() == undo and editor.feature._built is build
+    assert session.execute("sketch.line", LINE).ok
+    assert len(editor.sketch.entities) == SEVEN + 1 and editor.nearby().sketch is editor.sketch
+
+
+def test_a_sketch_under_another_name_is_built_again_under_it(session, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(shown, "LARGE_SKETCH", SEVEN)
+    document = Design()
+    feature = SketchFeature("Sketch1", mixed().to_params())
+    document.add_feature(feature)
+    document.regenerate()
+    feature.name = "Page"
+    document.regenerate()
+    result = document.sketches["Page"]
+    assert result.name == "Page" and all(":Page:" in name for name in result.names.ids()), "the build of the old name was kept"
 
 
 def test_a_large_open_sketchs_places_are_made_once_and_again_after_an_edit(session, monkeypatch):  # noqa: F811

@@ -26,13 +26,14 @@ from OCP.BRep import BRep_Builder, BRep_Tool
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace
 from OCP.Geom2d import Geom2d_Curve, Geom2d_TrimmedCurve
 from OCP.gp import gp_Pln
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX, TopAbs_WIRE
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Iterator, TopoDS_Shape
 from OCP.TopTools import TopTools_IndexedMapOfShape
 
 from jjcad.core.errors import coded
 
+_KINDS = {TopAbs_VERTEX: TopoDS.Vertex_s, TopAbs_EDGE: TopoDS.Edge_s, TopAbs_WIRE: TopoDS.Wire_s, TopAbs_FACE: TopoDS.Face_s}
 GROUP_SHAPES = 2_000  # shapes a file holds, about: one file is one read on the app's side, a few milliseconds
 GROUP_CURVES = 2_000
 
@@ -143,14 +144,17 @@ def write_shapes(shapes: list[TopoDS_Shape], path: str | os.PathLike[str]) -> No
 
 
 def read_shapes(path: str | os.PathLike[str]) -> list[TopoDS_Shape]:
-    """The shapes ``write_shapes`` wrote, in their order, sharing what they shared."""
+    """The shapes ``write_shapes`` wrote, in their order, sharing what they shared, each of its own kind: OCCT gives a
+    compound's children back as shapes of none, and a maker asked for an edge between two vertices takes no such."""
     whole = TopoDS_Shape()
     if not BinTools.Read_s(whole, str(path)):
         raise coded(CarryError(f"the shapes could not be read from {path}"), "job.carry.read")
     out: list[TopoDS_Shape] = []
     children = TopoDS_Iterator(whole)
     while children.More():
-        out.append(children.Value())
+        child = children.Value()
+        kind = _KINDS.get(child.ShapeType())
+        out.append(child if kind is None else kind(child))
         children.Next()
     return out
 
