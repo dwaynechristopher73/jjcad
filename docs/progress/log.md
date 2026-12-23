@@ -2480,3 +2480,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-22 13:07 gate full: passed, 5890 passed in 1957.5 s, 37.2 min (4.0 min of it the idle-input wait) (run 20261222-130731806204-28220)
 - 2026-12-22 14:11 gate quick: passed, 4285 passed in 2081.18 s, 35.6 min (run 20261222-141140532423-16104)
 - 2026-12-20 13:08 nightly 2026-12-20 (night 20261220-122831): property, the deep profile: 6 passed in 161.90s (0:02:41) (passed, 163.2 s); random order, seeds 194013 to 194212: 6 passed in 394.30s (0:06:34) (passed, 395.6 s); importer fuzz, 5 test file(s): 202 passed in 1833.09s (0:30:33) (passed, 1834.6 s); 0 defect(s)
+- 2026-12-22 20:00 gate full: passed, 5909 passed in 2137.46 s, 36.0 min (run 20261222-200002923204-27124)
+- 2026-12-23 06:01 gate quick: passed, 13 passed in 15.52 s, 0.4 min (run 20261223-060105492898-30316)
+- 2026-12-23 06:01 start E28: continued in session PP79
