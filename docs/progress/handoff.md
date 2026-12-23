@@ -1,17 +1,28 @@
-# Hand-off note: build session PP77 (Phase 2.5: E28 built, its checks left, decision 636), 2026-12-19
+# Hand-off note: build session PP78 (Phase 2.5: E28 through its first item check, a second round left, decision 640), 2026-12-22
+
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
+
 ## State
-- Branch `phase-2-5`; decisions 1 to 636 and S1 to S354 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-5` at xhigh (route B, decision 636). Run 1390 red on `1fc4acf` (two raises with no code, counted by a test the quick gate leaves out), fixed by `0c41345`; run 1392 red on `e0f5f6b` (a kept measuring script with no data folder of its own, the same), fixed by `5b8f0a0`; run 1393 red on `5b8f0a0` (ui shard 3's process died: the timer following a large drawing's job outlived its window), fixed by `33c9432`; every other run green at attempt 1.
-- E28 is in progress, not passed: the crash of S353 (6) rooted and cured (`1fc4acf`), and its fifth part (`e0f5f6b`): the preview and the display as arrays, File > Open and an insert into the open sketch by the job, the rule in force, the 10,000-character window test, decision 635 (b)'s search, the spikes in `tools/spikes/e28/` (S354); quick gates only.
-- Not done: the hands-on step 19 (`python tools/handson_check.py --chunk p25c1 --steps 19`, some six minutes of real input; new views to read and promote), the item's full gate, item-check, the mutation step on E28's lines since its base, the property, random and fuzz steps.
+
+- Branch `phase-2-5`; decisions 1 to 640 and S1 to S356 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-5` at xhigh (route B) to 2026-12-20 and `claude-opus-5-6` at xhigh from 2026-12-22, after the app's restart; Dwayne was told. Runs 1396 to 1399 green at attempt 1.
+- E28 is in progress, not passed: hands-on step 19 run, read and promoted (`8f86547`); its mutation, property, random and fuzz steps and a full gate on `b55fba1`; item-check run wf_0955f563-91a FAIL (2 blockers, 7 majors, 3 FAILs, 10 FLAGs), its blockers, FAILs and majors fixed test first in `25d0bb3` (S356), with two faults neither lens saw.
+- Not done: a round on those fixes (decision 323), what S356 (9) to (15) lists, the mutation step on the fixes' lines, the deep steps, the full gate and step 19 on the final code.
+
 ## Items left
-- E28's item routine (B at xhigh, decision 636) from `33c9432`, alone in its session; then M-R36 (B); then E8b once its SPEC passes Mr. Hamilton's gate, the MCP fix item of decision 631 (c) as a planner file places it, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
+
+- E28 (B at xhigh, decision 636) from `25d0bb3`, alone in its session; then the items the planner chat places ahead of M-R36 (decisions 631 (c) and 640), M-R36 (B), E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
+
 ## Open points for Dwayne
+
 - For Dwayne (S348 (1), (4); S204; decision 536 (b)): mutmut 3.x's leftovers in the venv; PyMsgBox's, PyScreeze's and pytweening's licence files against PyPI's field; the worktree record at `b1910ec`; the candidates pending.
-- For the next session (S354 (11)): E28's code is whole; run its hands-on step 19 and read its views, then the item routine on everything since its base `c05c03f`; step 8's refusal now comes from a worker, so its script's six-second check is read again.
-- For the planner chat: two sessions running, a red run came from a test file the quick gate did not run (`tests/unit/test_gate_reach.py`, run 1386; `tests/unit/test_errors.py`, run 1390; `tests/unit/test_app_data_guard.py`, run 1392), each a test that reads the whole tree in some seconds; whether the quick gate should always run the three is a method item's question.
-- For the planner chat (S354 (4), (5); S352 (4), (9)): a change made in a sketch that holds a large insert, and a saved design that holds one opening, still solve and build on the window's thread; the app holds some 20 KB a curve (6.5 GB with 279,649 curves), and a PC of 16 GB gives the insert's worker 8 GB at most.
+- For the next session (S356): first `python tools/item_check.py` for E28's record: the rows fixed in `25d0bb3` are resolved with `resolve E28 <row> --fixed 25d0bb3`, then S356 (9) to (15), then a round on `b55fba1..HEAD`; the mutation step by `.gate/pp78_mutate.py` (S355 (6)), its mapping made again; `test_an_edit_that_would_be_judged_in_a_worker_waits_for_the_insert` asks a command that is not there (`sketch.constrain.horizontal`): give it the real one.
+- For the planner chat (S355 (6)): `tools/mutate_lines.py` judges no line that only a worker process runs (the worker imports the checkout, not the mutated copy), maps every test again for each part and writes no report when decision 539's limit stops it: a method item.
+- For the planner chat (S355 (3), S339 (12)): `p25c1` step 17 fails one check in every whole run (the probe reads no Cancel offer beside Ctrl+Z's refusal), E14d's; whole runs since PP70.
+
 ## Minors decided
-- None: E28 has had no review round; S354 holds the session's calls (a file of 250 KB or 5,000 entities and more is read by a worker; the hosted runner's window test at 2,000 characters).
+
+- The reviewer's minor (a layer gone from the file) was taken with FAIL 3; its three notes and Mr. Hamilton's one are named in S356 for the next session.
+
 ## Method changes
-- None.
+
+- None logged: the wrapper round the mutation tool is the session's own script (S355 (6)).
