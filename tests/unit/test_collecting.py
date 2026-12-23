@@ -143,3 +143,25 @@ def test_what_a_design_left_in_a_cycle_is_collected_once_it_is_thawed():
     assert gone() is not None, "a frozen cycle was collected: this test asks nothing"
     collecting.thaw()
     assert keeper.look() == 2 and gone() is None
+
+
+def test_what_a_stretch_that_raised_left_is_not_frozen_and_a_design_handed_over_is_not_thawed(monkeypatch):
+    """A cancelled read froze the whole process for nothing; and a large file's design, frozen as its job read it back, was
+    given to a pass over all of it on the window's thread as it became the open one."""
+    keeper = collecting.Keeper()
+    monkeypatch.setattr(collecting, "_keeper", keeper)
+    gc.unfreeze()
+    try:
+        with pytest.raises(ValueError), collecting.held_off(freeze=True):
+            raise ValueError
+        assert gc.get_freeze_count() == 0
+        with collecting.held_off(freeze=True):
+            pass
+        frozen = gc.get_freeze_count()
+        with collecting.handed_over():
+            collecting.thaw()
+        assert frozen and gc.get_freeze_count() >= frozen * 0.9 and not keeper.due
+        collecting.thaw()
+        assert gc.get_freeze_count() == 0 and keeper.due
+    finally:
+        gc.unfreeze()

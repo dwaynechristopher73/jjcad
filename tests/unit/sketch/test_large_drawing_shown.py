@@ -62,6 +62,15 @@ def test_a_sketchs_own_show_options_are_kept():
     assert segments(arrays.lines["under"]) == 4
 
 
+def test_the_dot_of_a_point_fixed_on_construction_geometry_goes_and_comes_with_it():
+    result = built(mixed())
+    whole = shown.of_result(result)
+    for show in (False, True):
+        result.sketch.options["show_construction"] = show
+        arrays = shown.of_result(result)
+        assert (arrays.fixed is not None) is show and arrays.free is not None and arrays.fill is whole.fill
+
+
 def test_a_worker_meshes_the_profiles_of_every_sketch_shown_or_not():
     """The triangles made in the worker are the ones the app's thread then reads off the faces, when Show Profile is ticked
     later too."""

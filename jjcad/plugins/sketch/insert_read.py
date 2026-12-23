@@ -111,6 +111,8 @@ class FileRead:
         self.timer.stop()
         if job is not None:
             job.cancel()
+            if job.done:  # it had ended before this: a cancel does nothing to it, and it would keep the drawing
+                job.take()
 
     def close(self) -> None:
         """The dialog has gone: the read stopped, and the dialog let go, which holds this."""

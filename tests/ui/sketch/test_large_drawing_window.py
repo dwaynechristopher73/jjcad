@@ -7,6 +7,7 @@ clicks and keys, the file selections answered by a stub, the verdicts from the c
 
 from __future__ import annotations
 
+import gc
 from pathlib import Path
 
 import ezdxf
@@ -15,6 +16,7 @@ from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QToolButton
 
+from jjcad.core import collecting
 from jjcad.core.sketch import shown
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import file_ops, insert_read, insert_tools, insert_worker, judging
@@ -229,6 +231,7 @@ def test_open_of_a_large_drawing_keeps_the_open_design_until_the_new_one_is_made
     document = session.document
     assert document is not before and not session.dirty and document.display_unit.value == "mm"
     (sketch,) = document.features
+    assert gc.get_freeze_count() and gc.is_tracked(sketch.params["entities"]) and not collecting.keep().due, "the opened drawing is the collector's to walk, all of it at its next look"
     assert sketch.name == "Sketch1" and len(sketch.params["entities"]) == 6
     assert window.statusBar().currentMessage().startswith("Inserted 6 entities from plate.dxf.")
     assert canvas.scene.sketch_styles("Sketch1") == ["fixed"]
@@ -377,6 +380,19 @@ def test_an_edit_that_would_be_judged_in_a_worker_waits_for_the_insert(window, c
     assert not went and session.held == held and window.statusBar().currentMessage() == held
     worked(session, qtbot)
     assert len(session.active_sketch.sketch.entities) == 7 and not session.held
+
+
+def test_a_dialog_closed_as_its_read_ends_keeps_no_drawing(window, canvas, session, qtbot, monkeypatch, plate):
+    """The read done and the dialog not told yet: a cancel does nothing to a job that has ended, which kept the drawing."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, plate)
+    dialog = test_insert_dxf.open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    dialog.read.timer.stop()
+    job = dialog.read.job
+    assert job.wait(60) and job.outcome is not None
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    assert job.outcome is None and not job.params
 
 
 def test_nothing_of_a_large_drawing_is_kept_once_its_design_and_its_dialog_have_gone(window, canvas, session, qtbot, monkeypatch, plate):

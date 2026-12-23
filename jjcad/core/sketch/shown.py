@@ -37,11 +37,18 @@ class SketchArrays:
     free: Any = None  # the free endpoints' hollow dots
     fixed: Any = None  # the fixed points' dots
     fill: list[Any] = field(default_factory=list)  # the closed profiles
-    options: tuple[bool, bool] = (True, True)  # Show Points and Show Profile as they stood when these were made
+    options: tuple[bool, bool, bool] = (True, True, True)  # Show Points, Show Profile and Show Construction Geometries as they stood when these were made
+    put_by: dict[str, Any] = field(default_factory=dict)  # the points or the fills a box hides, as they were made
+
+    def parts(self) -> dict[str, Any]:
+        """The points and the fills made so far, shown or put by."""
+        points, fill, _construction = self.options
+        return {**self.put_by, **({"points": (self.free, self.fixed)} if points else {}), **({"fill": self.fill} if fill else {})}
 
 
-def options_of(sketch: Sketch) -> tuple[bool, bool]:
-    return bool(sketch.options.get("show_points", True)), bool(sketch.options.get("show_profile", True))
+def options_of(sketch: Sketch) -> tuple[bool, bool, bool]:
+    points, fill, construction = (bool(sketch.options.get(key, True)) for key in ("show_points", "show_profile", "show_construction"))
+    return points, fill, construction
 
 
 def size_of(sketch: Sketch) -> float:
@@ -63,7 +70,7 @@ def mesh(result: SketchResult, step: Step | None = None) -> None:
 
 def of_result(result: SketchResult) -> SketchArrays:
     """What ``result``'s finished sketch shows, kept on it; with one of its show options changed since, its curves as they
-    are and its points and fills by the options it has now."""
+    are and its points and fills by the options it has now, each made once however often its box is clicked."""
     if result.shown is None:
         result.shown = arrays_of(result)
     elif result.shown.options != options_of(result.sketch):
@@ -97,12 +104,19 @@ def arrays_of(
             out.lines[style] = kernel.line_arrays([s for s in shapes if not kernel.is_vertex(s)] if points else shapes, size, step)
         if points:
             out.dots[style] = kernel.point_array([kernel.vertex_place(v) for v in points])
-    plane = result.plane
-    if sketch.options.get("show_points", True):
-        out.free = kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()])
-    out.fixed = kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in shown_fixed_points(sketch)])
-    if sketch.options.get("show_profile", True) and result.profiles:
-        if not meshed:
+    plane, (points, fill, shows_construction), made = result.plane, out.options, curves.parts() if curves is not None else {}
+    if curves is not None and curves.options[2] is not shows_construction:
+        made.pop("points", None)  # the dots of points fixed on construction geometry go and come with it
+    if points and "points" not in made:
+        free = kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()])
+        made["points"] = (free, kernel.point_array([plane.to_3d(*sketch.point(ref)) for ref in shown_fixed_points(sketch)]))
+    if fill and "fill" not in made:
+        if not meshed and result.profiles:
             kernel.mesh_faces(result.profiles, size, step)
-        out.fill = kernel.fill_arrays(result.profiles, step)
+        made["fill"] = kernel.fill_arrays(result.profiles, step)
+    if points:
+        out.free, out.fixed = made.pop("points")
+    if fill:
+        out.fill = made.pop("fill")
+    out.put_by = made
     return out

@@ -30,7 +30,7 @@ from jjcad.core.document import Feature, RegenContext
 from jjcad.core.expressions import number_text
 from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.dimensions import unit_of
-from jjcad.core.sketch.model import Sketch
+from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch
 from jjcad.core.sketch.profiles import SketchResult, build_result, plane_from_params
 from jjcad.core.sketch import shown
 from jjcad.core.sketch.solve import GivenPieces, ProvenPieces, SolveReport, solve_sketch
@@ -53,8 +53,9 @@ def structure_key(params: dict[str, Any]) -> str:
 
 def same_params(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """Whether two params are one sketch's with no look inside its lists: a change makes a new list of what it changes
-    (``set_model_parameter``, an edit's new params), and an undo step puts back the very lists it took."""
-    return a is b or (a.keys() == b.keys() and all(a[k] is b[k] or (not isinstance(a[k], list) and a[k] == b[k]) for k in a))
+    (``set_model_parameter``, an edit's new params), and an undo step puts back the very lists it took. Its ``options`` are
+    not asked: they say what is shown of it, and nothing of it is built by them (``SketchFeature._give``)."""
+    return a is b or (a.keys() == b.keys() and all(k == "options" or a[k] is b[k] or (not isinstance(a[k], list) and a[k] == b[k]) for k in a))
 
 
 class SketchFeature(Feature):
@@ -129,7 +130,7 @@ class SketchFeature(Feature):
             # nothing this build reads has changed since the last: the very params (a change makes new ones, a
             # parameter's included) on the same plane. A large insert's design was solved and built again at every
             # command: 8.9 s a regeneration at 279,649 curves (item E28, session PP76)
-            ctx.sketches[self.name] = self._built
+            self._give(ctx, self._built)
             return
         sketch = self.sketch()
         key = structure_key(self.params)
@@ -161,6 +162,12 @@ class SketchFeature(Feature):
         self._keep_before(len(result.edges))
         self._built = ctx.sketches[self.name] = result
         self._built_from = (self.params, plane)
+
+    def _give(self, ctx: RegenContext, built: SketchResult) -> None:
+        """A kept build given again, its sketch showing what the params now say: a box ticked since is written in the build's
+        own sketch, and an undo or a redo puts back params with the box as it was."""
+        built.sketch.options = {**DEFAULT_OPTIONS, **self.params.get("options", {})}
+        ctx.sketches[self.name] = built
 
     def id_counters(self) -> dict[str, int]:
         """The sketch's own counters (``next_ids``): the design keeps each as a mark an undo does not lower."""

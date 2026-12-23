@@ -304,6 +304,21 @@ def fine_hatch(n: int) -> Sketch:
     return hatch(n, 5e-5)
 
 
+def close_hatch(n: int) -> Sketch:
+    return hatch(n, 0.01)
+
+
+def turned_hatch(n: int) -> Sketch:
+    """A hatch as a turn leaves it: each line's two ends a last digit apart in height."""
+    return lines([((0.0, 0.5 * i), (100.0, 0.5 * i + 1e-13)) for i in range(n)])
+
+
+def fence(n: int) -> Sketch:
+    """Half of it level lines, each at a height of its own; half upright ones of a millimetre and a half beside them."""
+    level = [((0.0, 0.5 * i), (10.0, 0.5 * i)) for i in range(n // 2)]
+    return lines(level + [((20.0 + i, 0.5 * i), (20.0 + i, 0.5 * i + 1.5)) for i in range(n // 2)])
+
+
 def contour(n: int) -> Sketch:
     points = [(0.5 * i, 5 * math.sin(0.05 * i)) for i in range(n + 1)]
     return lines(zip(points, points[1:]))
@@ -393,6 +408,32 @@ def test_twice_the_drawing_is_about_twice_the_work(make, step):
     once, twice = (calls(step(make(n))) for n in (400, 800))
     print(f"\n{make.__name__}: {once:,} calls at 400, {twice:,} at 800, {twice / once:.2f} times")
     assert twice < 2.5 * once
+
+
+@pytest.mark.parametrize("make", [hatch, close_hatch, fine_hatch, turned_hatch, fence, tiles, contour], ids=lambda make: make.__name__)
+def test_twice_the_drawing_looks_in_about_twice_the_cells(monkeypatch, make):
+    """The cells looked in or gone through, which make no call the test above could count: with a level line's height in cells
+    of 2 ** -40 mm every question went through every level line's cell, the square of them, and no call told."""
+    looked = [0]
+
+    class Counted(dict):
+        def get(self, *args):
+            looked[0] += 1
+            return super().get(*args)
+
+        def __iter__(self):
+            looked[0] += len(self)
+            return super().__iter__()
+
+    monkeypatch.setattr(Spans, "CELLS", Counted)
+    counts = []
+    for n in (400, 800):
+        curves = regions._profile_curves(make(n))
+        looked[0] = 0
+        list(regions._touching_pairs(curves))
+        counts.append(looked[0])
+    print(f"\n{make.__name__}: {counts[0]:,} cells at 400, {counts[1]:,} at 800")
+    assert 0 < counts[1] < 2.5 * counts[0]
 
 
 def test_a_walk_through_a_point_where_many_curves_meet_looks_none_of_them_up(monkeypatch):

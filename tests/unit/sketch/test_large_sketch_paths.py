@@ -473,6 +473,13 @@ def test_what_an_insert_changes_of_a_large_open_sketch_is_told_before_its_comman
     assert not passes.get("members_compared") and not passes.get("entity_keys_read", [])[1:], passes
     assert (list(made.changed.added), list(made.changed.removed), list(made.changed.modified)) == plain_changes(*keys)
     assert len(made.changed.added) > 100
+    # an insert made after an undo: its own undo puts back the lists held as it was made, whose reading is not the last one
+    assert session.execute("sketch.line", {"points": [{"at": [0, -150]}, {"at": [50, -150]}]}).ok and session.execute("edit.undo", {}).ok
+    by_worker(session, {**params, "x": 80.0})
+    assert session.execute("sketch.insert_svg", {**params, "x": 80.0}).ok and session.execute("edit.undo", {}).ok
+    with recording() as passes:
+        state.read_keys(session.document)
+    assert not passes.get("entity_keys_read"), "the undone insert's sketch is read again, member by member"
 
 
 def test_every_large_sketch_of_a_design_is_told_and_one_that_grows_from_a_small_one(monkeypatch):
@@ -508,6 +515,43 @@ def test_a_small_open_sketchs_insert_by_its_job_is_read_as_the_editors_own_commi
     monkeypatch.setattr(editor, "_solved", lambda sketch, **kw: given.append(kw.get("previous")) or real(sketch, **kw))
     assert session.execute("sketch.insert_svg", params).ok
     assert len(given) == 1 and given[0] is last
+
+
+def test_a_box_clicked_is_shown_after_an_undo_and_a_redo_and_builds_nothing(session, tmp_path, monkeypatch):  # noqa: F811
+    """Show Points and Show Profile are what is shown of a build, not what it is made from. Unticked after a large insert, then the
+    insert undone and done again: the sketch shows what its own options say, open and finished. (Before, the build came
+    back as the box had left it, under a palette that said otherwise; and the next command solved and built it again.)"""
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 20)
+    edited(session)
+    params = {"file": str(text_file(tmp_path, 3))}
+    by_worker(session, params)
+    assert session.execute("sketch.insert_svg", params).ok
+    editor, fills, real = session.active_sketch, [], shown.kernel.fill_arrays
+    result = lambda: session.document.sketches["Sketch1"]  # noqa: E731
+    monkeypatch.setattr(shown.kernel, "fill_arrays", lambda *a, **k: fills.append(1) or real(*a, **k))
+
+    def shows() -> list[tuple[bool, bool]]:
+        return [(a.free is not None or a.fixed is not None, bool(a.fill)) for a in (editor.arrays(), shown.of_result(result()))]
+
+    assert shows() == [(True, True)] * 2
+    with recording() as passes:
+        for option in ("show_points", "show_profile"):
+            assert session.execute("sketch.option", {"option": option, "value": False}).ok
+        assert shows() == [(False, False)] * 2
+        assert session.execute("edit.undo", {}).ok and session.execute("edit.redo", {}).ok
+        assert editor.sketch.options["show_points"] is result().sketch.options["show_points"] is True
+        assert shows() == [(True, True)] * 2, "the palette says the boxes are ticked, and the points or the fills are not shown"
+        for value in (False, True, False, True):
+            assert session.execute("sketch.option", {"option": "show_profile", "value": value}).ok and shows() == [(True, value)] * 2
+        dots = editor.arrays().free
+        for value in (False, True):
+            assert session.execute("sketch.option", {"option": "show_points", "value": value}).ok and shows() == [(value, True)] * 2
+        assert dots is not None and editor.arrays().free is dots, "the dots were made again for the box's clicks"
+        assert session.execute("sketch.option", {"option": "show_profile", "value": False}).ok
+        built_before = result()
+        assert session.execute("solid.box", {}).ok or session.execute("sketch.finish", {}).ok and session.execute("solid.box", {}).ok
+    assert result() is built_before and not passes.get("edges"), "a box clicked had the next command build the sketch again"
+    assert len(fills) <= 1, f"the fills were made {len(fills)} times for the box's clicks"
 
 
 def test_a_chain_of_large_edits_keeps_two_readings_and_not_every_one(monkeypatch):
@@ -683,6 +727,8 @@ def test_a_large_open_sketchs_places_are_made_once_and_again_after_an_edit(sessi
     editor, _solves = opened(session, monkeypatch, SEVEN)
     near = editor.nearby()
     assert near is not None and near.sketch is editor.sketch and editor.nearby() is near
+    assert session.execute("sketch.option", {"option": "show_points", "value": False}).ok
+    assert editor.nearby() is near, "a box clicked had the places of every curve made again"
     assert session.execute("sketch.line", LINE).ok
     after = editor.nearby()
     assert after is not near and after.sketch is editor.sketch and len(after.entities) == SEVEN + 1

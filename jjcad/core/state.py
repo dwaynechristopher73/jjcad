@@ -308,8 +308,11 @@ def _told_apart(was: _Reading, now: _Reading) -> Changes:
 
 def hand_over(made: Any, feature: Any) -> None:
     """What ``prepare`` read of ``made`` taken as a reading of ``feature``, of the same name, which is about to hold the
-    same lists (``SketchEditor.take_built``)."""
-    _readings[feature] = [*_readings.get(made, [])[:1], *_readings.get(feature, [])[:1]]
+    same lists (``SketchEditor.take_built``), beside the one of the lists it holds now, which the edit's undo puts back (not
+    the last made: after an undo that is the undone edit's)."""
+    own = _readings.get(feature, [])
+    now = [whole for whole in own if all(feature.params.get(table) is held for table, held in whole.tables.items())]
+    _readings[feature] = [*_readings.get(made, [])[:1], *(now or own)[:1]]
 
 
 def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], tables: dict[str, list], keys: Keys) -> bool:

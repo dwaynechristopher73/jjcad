@@ -20,8 +20,8 @@ What goes and how:
 The files are the worker's own, written to a folder the app made for the job, and read with a pickle that loads only
 the region split's, the solve report's and the plane's classes (``_Reader.find_class``).
 
-``write_sketch`` and ``read_params`` are the other way, a large open sketch given to the worker: its params in one file,
-read off the sketch a part at a time. At 279,649 curves ``Sketch.to_params`` stood the window 2.5 s in one call and the job's
+``params_in_parts``, ``write_params`` and ``read_params`` are the other way, a large open sketch given to the worker: its
+params in one file, read off the sketch a part at a time. At 279,649 curves ``Sketch.to_params`` stood the window 2.5 s in one call and the job's
 start message, written with the sketch in it by one ``json.dumps``, 0.9 s more.
 """
 

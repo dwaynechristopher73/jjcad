@@ -172,12 +172,19 @@ class Spans:
     """Stretches of a line by place, so that those meeting a stretch are found without asking each (item E28): a stretch
     stands in the cells of the size that just holds it, in two of them at most, and a question looks in each size's
     cells over its own reach. What it gives back holds every stretch that meets the one asked about and some beside it:
-    the caller's own test decides, as it did when it was made of every stretch."""
+    the caller's own test decides, as it did when it was made of every stretch.
 
-    SMALLEST = -40  # 2 ** -40 mm, a stretch of no length among them: far under any node
+    A stretch shorter than ``LEVEL``, a level line's height among them (none, or a turned line's last digit), stands in the
+    cells of that length, about the reach the split lets a question out by, and these are kept by the millimetre they lie in:
+    a question a node wide looks in two or three of them, and one that reaches over many goes by the millimetres it covers,
+    never through every level line of the sketch."""
+
+    LEVEL = -19  # 2 ** -19 mm, about twice a node's tolerance
+    CELLS: type[dict] = dict
 
     def __init__(self) -> None:
         self._sizes: dict[int, dict[float, list[int]]] = {}
+        self._level: dict[float, dict[float, list[int]]] = {}  # millimetre -> the short stretches' cells in it
         self._everywhere: list[int] = []  # a stretch whose ends are no numbers a cell has (item E23): always given
 
     def add(self, item: int, lo: float, hi: float) -> None:
@@ -185,39 +192,54 @@ class Spans:
         if not (math.isfinite(lo) and math.isfinite(hi) and math.isfinite(length)):
             self._everywhere.append(item)
             return
-        # 2 ** size is longer than the stretch; one of no length (a level line's) has no exponent of its own
-        size = max(self.SMALLEST, math.frexp(length)[1]) if length > 0 else self.SMALLEST
-        cells = self._sizes.setdefault(size, {})
-        first, last = cell(lo, 2.0**size), cell(hi, 2.0**size)
-        cells.setdefault(first, []).append(item)
-        if last != first:
-            cells.setdefault(last, []).append(item)
+        size = math.frexp(length)[1] if length > 0 else self.LEVEL  # 2 ** size is longer than the stretch
+        short = size <= self.LEVEL
+        size = max(size, self.LEVEL)
+        for place in {cell(lo, 2.0**size), cell(hi, 2.0**size)}:
+            if short:
+                cells = self._level.setdefault(cell(place, 2.0**-size), self.CELLS())
+            else:
+                cells = self._sizes.setdefault(size, self.CELLS())
+            cells.setdefault(place, []).append(item)
 
     def near(self, lo: float, hi: float, stands: Callable[[int], bool] | None = None) -> set[int]:
         """The stretches that may meet ``lo`` to ``hi``. With ``stands``, one it says no to is taken out for good (the
         sweep has passed it), so it is looked at once and not at every question after."""
         found = set(self._everywhere)
         for size, cells in self._sizes.items():
-            first, last = cell(lo, 2.0**size), cell(hi, 2.0**size)
-            if first == last:
-                places: Any = (first,)
-            elif last - first < len(cells):  # (a reach past any number compares false: every cell is looked in)
-                places = range(int(first), int(last) + 1)
-            else:
-                places = [place for place in cells if first <= place <= last]
-            for place in places:
-                held = cells.get(place)
-                if held is None:
-                    continue
-                if stands is not None:
-                    left = [item for item in held if stands(item)]
-                    if not left:
-                        del cells[place]
-                        continue
-                    if len(left) != len(held):
-                        cells[place] = held = left
-                found.update(held)
+            self._look(cells, cell(lo, 2.0**size), cell(hi, 2.0**size), stands, found)
+        if self._level:
+            first, last = cell(lo, 2.0**self.LEVEL), cell(hi, 2.0**self.LEVEL)
+            for place in self._places(self._level, cell(first, 2.0**-self.LEVEL), cell(last, 2.0**-self.LEVEL)):
+                cells = self._level.get(place)
+                if cells is not None:
+                    self._look(cells, first, last, stands, found)
+                    if not cells:
+                        del self._level[place]
         return found
+
+    @staticmethod
+    def _places(cells: dict, first: float, last: float) -> Any:
+        """The places from ``first`` to ``last`` to look in: each of them, or those ``cells`` holds where that is fewer."""
+        if first == last:
+            return (first,)
+        if last - first < len(cells):  # (a reach past any number compares false: every cell is looked in)
+            return range(int(first), int(last) + 1)
+        return [place for place in cells if first <= place <= last]
+
+    def _look(self, cells: dict[float, list[int]], first: float, last: float, stands: Callable[[int], bool] | None, found: set[int]) -> None:
+        for place in self._places(cells, first, last):
+            held = cells.get(place)
+            if held is None:
+                continue
+            if stands is not None:
+                left = [item for item in held if stands(item)]
+                if not left:
+                    del cells[place]
+                    continue
+                if len(left) != len(held):
+                    cells[place] = held = left
+            found.update(held)
 
 
 class Outline:

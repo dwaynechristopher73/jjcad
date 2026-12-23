@@ -630,6 +630,7 @@ class SketchEditor:
                 result.sketch.options[key] = value
         if key == "show_profile":
             self._refresh_regions()
+        self._taken_nearby = self._nearby  # no curve moved: a large sketch's places stand, half a second to make at 110,000 curves
         self.notify("sketch")
         self.notify("options")
 

@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jjcad.core import collecting
 from jjcad.core.document import Document
 from jjcad.core.errors import plain_words
 from jjcad.core.expressions import Quantity, evaluate
@@ -264,7 +265,8 @@ def open_in_worker(session, reader: str, path: str, title: str) -> Any:
         for feature in prepared.features:
             document.add_feature(feature)
         document.regenerate()
-        session.set_document(document)
+        with collecting.handed_over():
+            session.set_document(document)
         _status(session, prepared.message)
 
     _follow(session, job, name, "Opening", ended)
