@@ -30,6 +30,8 @@ The mutation step on the core lines changed since the first check, in two parts:
 | `922a49f` setup | quick (docs): 13 passed in 15.07 s |
 | `eff6516` E28: what the first check left | full: 5930 passed in 2131.69 s |
 | `ac54f8b` E28: the second round's findings | full: 5941 passed in 2203.93 s |
+| `18eabc7` the first closing commit | full: 5941 passed in 2096.57 s |
+| `14e160b` fix of run 1407 | quick: 1022 passed in 96.88 s; the UI suite at 1024x728: 916 passed in 1491.27 s |
 
 The first full gate on `eff6516`'s change failed two tests of `test_timing_marker.py`, on a new test that compared a clock to a limit, and was stopped; the comparison was taken out.
 
@@ -41,6 +43,10 @@ The first full gate on `eff6516`'s change failed two tests of `test_timing_marke
 | 1404 (51316037678) | `922a49f` | attempt 1, green, 4996 passed in 2023.19 s |
 | 1405 (51336370969) | `eff6516` | attempt 1, green, 5015 passed in 2177.22 s |
 | 1406 (51369017917) | `ac54f8b` | attempt 1, green, 5025 passed in 2079.77 s |
+| 1407 (51386048127) | `18eabc7` | attempt 1, red: ui shard 3, one test of this session |
+| 1408 (51400351415) | `14e160b` | attempt 1, green, 5923 passed (headless 5025 in 1796.54 s, ui 898: shard 1 294 in 889.13 s, shard 2 308 in 938.75 s, shard 3 296 in 645.51 s) |
+
+Run 1407's cause: `test_large_sketch_shown.py::test_show_points_and_show_profile_hide_and_show_a_large_sketchs_points_and_fill` was at fault and not the app: it read the profile's fill on a line of the sketch's grid, whose step on the runner's smaller canvas is 10 mm; the app was right. **The session's miss:** the item routine's step 4, the UI suite at 1024x728, was not run at E28's pass and would have found it; it was run on the fix.
 
 ## Usage by stage
 
@@ -63,6 +69,7 @@ The first full gate on `eff6516`'s change failed two tests of `test_timing_marke
 
 ## For the planner chat
 
+- `items.py pass` takes an item that changed a file under `tests/ui` with no small-screen record: a check there would hold the routine's step 4 (S358 (5)).
 - The next prompt (`docs/research/next-session-prompt.md`) holds M-R36 with its MERGE block, the only item left to do in `items.json`: decision 640 (a) places items ahead of it and decision 641 allows no close-out yet, so it is to be made again once they are in. Its header still names `claude-opus-5-5` (`tools/routes.py`, decision 642's method item).
 - The four faults older than E28 (S358 (1)): an item of their own, the crash on opening a damaged design first.
 - Outside E28's line (S358 (3)): letting go of a design that holds a large drawing stands the window, 0.4 s at 55,929 curves; the STEP import's ended job keeps its bodies.

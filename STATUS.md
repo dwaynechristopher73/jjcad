@@ -1241,7 +1241,9 @@ Build session PP79 (`get_session` on `self` read `claude-opus-5-6` at effort `xh
 | Setup: decisions 641 and 642, run 1403's counts | `922a49f` | quick (docs): 13 passed in 15.07 s | 1404 (51316037678), attempt 1, green, 4996 passed in 2023.19 s, ui skipped |
 | E28: what the first check left: the open sketch given in parts, what an edit changes told beforehand, one ceiling for both readers | `eff6516` | full: 5930 passed in 2131.69 s | 1405 (51336370969), attempt 1, green, 5015 passed in 2177.22 s, ui skipped |
 | E28: the second round's findings: the split's level lines, an opened drawing and the collector, the show boxes | `ac54f8b` | full: 5941 passed in 2203.93 s | 1406 (51369017917), attempt 1, green, 5025 passed in 2079.77 s, ui skipped |
-| Hand-off, closing commit (item pass E28 at `ac54f8b`; S357, S358) | the closing commit | full on its tree before the commit (`.gate/records`), its figures copied here at the next session's setup | its run, read at the next session's setup |
+| Hand-off, first closing commit (item pass E28 at `ac54f8b`; S357, S358) | `18eabc7` | full: 5941 passed in 2096.57 s | 1407 (51386048127), attempt 1, **red**: headless and ui shards 1 and 2 green, shard 3 1 failed, 295 passed, `test_large_sketch_shown.py::test_show_points_and_show_profile_hide_and_show_a_large_sketchs_points_and_fill` (it read the profile's fill on a line of the sketch's grid, whose step on the runner's smaller canvas is 10 mm; the app was right); fixed by the next row |
+| Fix of run 1407: the test reads the fill off the grid's lines | `14e160b` | quick: 1022 passed in 96.88 s; the UI suite at 1024x728: 916 passed in 1491.27 s | 1408 (51400351415), attempt 1, green, 5923 passed (headless 5025 in 1796.54 s, ui 898: shard 1 294 in 889.13 s, shard 2 308 in 938.75 s, shard 3 296 in 645.51 s) |
+| Hand-off, second closing commit (the prompt made again on `14e160b`) | the closing commit | full on its tree before the commit (`.gate/records`), its figures copied here at the next session's setup | its run, read at the next session's setup |
 
 ## Next step
 
