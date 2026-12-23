@@ -71,8 +71,10 @@ def spot(canvas, x: float, y: float) -> QPoint:
 
 def parts(image, ratio: float, canvas) -> dict[str, int]:
     """How much of each kind of thing the grab shows at its own place."""
-    fill = image.pixelColor(round(spot(canvas, -35.0, -10.0).x() * ratio), round(spot(canvas, -35.0, -10.0).y() * ratio))
-    bare = image.pixelColor(round(spot(canvas, 5.0, -20.0).x() * ratio), round(spot(canvas, 5.0, -20.0).y() * ratio))
+    # both off the open sketch's grid, whose step follows the canvas: a place on a line of it read as a fill (run 1407)
+    inside, outside = spot(canvas, -33.7, -12.3), spot(canvas, 6.3, -22.3)
+    fill = image.pixelColor(round(inside.x() * ratio), round(inside.y() * ratio))
+    bare = image.pixelColor(round(outside.x() * ratio), round(outside.y() * ratio))
     dashes = [coloured(image, ratio, spot(canvas, x, 30.0), theme.SKETCH_UNDER) for x in range(-50, 55, 5)]
     return {
         "the free line": coloured(image, ratio, spot(canvas, 30.0, -40.0), theme.SKETCH_UNDER),
