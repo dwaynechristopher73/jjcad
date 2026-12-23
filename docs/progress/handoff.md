@@ -1,28 +1,29 @@
-# Hand-off note: build session PP78 (Phase 2.5: E28 through its first item check, a second round left, decision 640), 2026-12-22
+# Hand-off note: build session PP79 (Phase 2.5: E28 passed, decisions 641 and 642), 2026-12-23
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-5`; decisions 1 to 640 and S1 to S356 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-5` at xhigh (route B) to 2026-12-20 and `claude-opus-5-6` at xhigh from 2026-12-22, after the app's restart; Dwayne was told. Runs 1396 to 1399 green at attempt 1.
-- E28 is in progress, not passed: hands-on step 19 run, read and promoted (`8f86547`); its mutation, property, random and fuzz steps and a full gate on `b55fba1`; item-check run wf_0955f563-91a FAIL (2 blockers, 7 majors, 3 FAILs, 10 FLAGs), its blockers, FAILs and majors fixed test first in `25d0bb3` (S356), with two faults neither lens saw.
-- Not done: a round on those fixes (decision 323), what S356 (9) to (15) lists, the mutation step on the fixes' lines, the deep steps, the full gate and step 19 on the final code.
+- Branch `phase-2-5`; decisions 1 to 642 and S1 to S358 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-6` at xhigh (route B, decision 642). Runs 1404 to 1406 green at attempt 1.
+- E28 is passed at `ac54f8b`: item-check rounds wf_0955f563-91a and wf_e008033a-1d5 (the second: no reviewer blocker; Mr. Hamilton's two FAILs, three majors and three FLAGs fixed test first), the mutation step on every changed core line, step 19 by real input on the final code, the full gate 5941 passed.
+- Its deep steps: property passed; random order seed 194772 and three fuzz files fail, each the same on the code before the item (`.gate/pp79-older.log`; S358 (1); Q30, Q31).
+- The three fuzz files are in `.gate/pp79-fuzz/`, not in `tests/data/fuzz/`, where each would turn every gate red until its fix.
 
 ## Items left
 
-- E28 (B at xhigh, decision 636) from `25d0bb3`, alone in its session; then the items the planner chat places ahead of M-R36 (decisions 631 (c) and 640), M-R36 (B), E8b once its SPEC passes Mr. Hamilton's gate, McKinley's K1 to K7, the route F item for E14e's and E14c's returns, the close-out.
+- The items the planner chat places ahead of M-R36 (decisions 631 (c), 640 (c) and 641 (a) to (c); S358 (1) and (3)); M-R36 (B); E8b once its SPEC passes Mr. Hamilton's gate; McKinley's K1 to K7; the route F item for E14e's and E14c's returns; the close-out.
 
 ## Open points for Dwayne
 
 - For Dwayne (S348 (1), (4); S204; decision 536 (b)): mutmut 3.x's leftovers in the venv; PyMsgBox's, PyScreeze's and pytweening's licence files against PyPI's field; the worktree record at `b1910ec`; the candidates pending.
-- For the next session (S356): first `python tools/item_check.py` for E28's record: the rows fixed in `25d0bb3` are resolved with `resolve E28 <row> --fixed 25d0bb3`, then S356 (9) to (15), then a round on `b55fba1..HEAD`; the mutation step by `.gate/pp78_mutate.py` (S355 (6)), its mapping made again; `test_an_edit_that_would_be_judged_in_a_worker_waits_for_the_insert` asks a command that is not there (`sketch.constrain.horizontal`): give it the real one.
-- For the planner chat (S355 (6)): `tools/mutate_lines.py` judges no line that only a worker process runs (the worker imports the checkout, not the mutated copy), maps every test again for each part and writes no report when decision 539's limit stops it: a method item.
-- For the planner chat (S355 (3), S339 (12)): `p25c1` step 17 fails one check in every whole run (the probe reads no Cancel offer beside Ctrl+Z's refusal), E14d's; whole runs since PP70.
+- For the planner chat (S358 (1)): four faults older than E28 for an item of their own, first a changed design file whose damaged spline crashes the app inside PlaneGCS as it opens, unsaved work with it; then a design whose split never ends, a Scale the safety net refuses (seed 194772), a damaged STEP file OCCT sometimes never finishes in its worker.
+- For the planner chat (S358 (2) (e), (3)): a design that holds a large drawing stands the window as it is let go (0.4 s at 55,929 curves); the STEP import's ended job keeps its bodies; a show box on a large sketch takes 0.3 s a click at 111,872 curves.
+- For the planner chat (S355 (6), S339 (12), decision 641 (b), (c)): the mutation tool's method item; `p25c1` step 17's failing check.
 
 ## Minors decided
 
-- The reviewer's minor (a layer gone from the file) was taken with FAIL 3; its three notes and Mr. Hamilton's one are named in S356 for the next session.
+- Round 2's minor (a dialog closed as its read ends) and the reviewer's three notes taken in `ac54f8b`; round 1's note on a cancel sent straight after a start left as it is, the kill after 0.3 s ends such a job.
 
 ## Method changes
 
-- None logged: the wrapper round the mutation tool is the session's own script (S355 (6)).
+- None logged: the wrapper round the mutation tool is the session's own script, as PP78's (S355 (6)).

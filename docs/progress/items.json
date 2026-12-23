@@ -6174,7 +6174,7 @@
    "chunk": "phase-2-5",
    "title": "Insert at speed",
    "spec": "docs/specs/phase-2-5.md#e28",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP75",
@@ -6185,7 +6185,38 @@
    ],
    "started": "2026-12-16",
    "base": "c05c03fa30b1154d24343d4dc232b3653f8f27ca",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "04a4742",
+    "56fb92a",
+    "8f83f29",
+    "72a4042",
+    "386fd18",
+    "fde1f08",
+    "1fc4acf",
+    "0c41345",
+    "e0f5f6b",
+    "5b8f0a0",
+    "33c9432",
+    "8f86547",
+    "b55fba1",
+    "25d0bb3",
+    "eff6516",
+    "ac54f8b"
+   ],
+   "gate": {
+    "tree": "4f000ee668287da8d77e5c29ae6acb9d3282ab7e",
+    "full": {
+     "count": 5941,
+     "seconds": 2203.93,
+     "head": "eff6516",
+     "date": "2026-12-23T10:27:58"
+    }
+   },
+   "reviewer": "item-check, two rounds: round 1 (wf_0955f563-91a) 2 blockers and 7 majors, fixed in 25d0bb3; round 2 (wf_e008033a-1d5) no blocker, 3 majors and a minor, fixed in ac54f8b; Mr. Hamilton's 3 FAILs of round 1 closed, his 2 of round 2 fixed in ac54f8b (S356 to S358)",
+   "check": "item-check wf_e008033a-1d5",
+   "explore": "p25c1 step 19 by real input on ac54f8b's code: PASS; 3 of 4 views the same as their goldens, the fourth 6 px off as every lone run of the step is, read and the same as PP78's lone run",
+   "passed": "2026-12-23"
   },
   {
    "id": "M-R36",
