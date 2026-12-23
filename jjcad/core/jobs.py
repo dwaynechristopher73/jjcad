@@ -42,6 +42,10 @@ it would have filled the PC. A worker that answers its own ``MemoryError``, or t
 its work's own with its peak at the cap, gives the error ``job.memory``. The worker is started as this process's own
 child (``direct``), so the cap is on it before its work is sent to it.
 
+``before`` is the part of a job's work done in this process before its worker is started (a large open sketch written to
+the job's folder, item E28): it runs on the job's own thread as ``before(job)``, and a cancel is its to honour as it is
+``after``'s: ``JobCancelled`` raised ends the job as cancelled with no worker started, any other exception is its error.
+
 ``after`` is the part of a job's work done in this process once the worker has answered ``done`` (a STEP read's
 bodies loaded and named): it runs on the job's own thread as ``after(job, report)`` and what it returns is the job's
 ``outcome``. It is the same job to ``jobs.list`` and ``jobs.cancel``: the job stays ``running`` with ``after``'s own
@@ -109,7 +113,7 @@ class JobError(RuntimeError):
 
 
 class JobCancelled(JobError):
-    """What a job's ``after`` raises once it has seen ``cancel_requested``: the job ends as cancelled."""
+    """What a job's ``before`` or ``after`` raises once it has seen ``cancel_requested``: the job ends as cancelled."""
 
     code = "job.cancelled"
 
@@ -344,6 +348,7 @@ class Job:
         timeout: float | None = None,
         command: list[str] | None = None,
         cwd: str | os.PathLike[str] | None = None,
+        before: Callable[[Job], None] | None = None,
         after: Callable[[Job, Report], Any] | None = None,
         cleanup: Callable[[], None] | None = None,
         memory: int | None = None,
@@ -366,6 +371,7 @@ class Job:
         self.peak = 0  # the most the worker had committed, bytes, read at its end
         self.seconds = 0.0
         self.process: subprocess.Popen[str] | None = None
+        self._before = before
         self._after = after
         self._cleanup = cleanup
         self._lock = threading.Lock()
@@ -421,8 +427,8 @@ class Job:
 
     def take(self) -> Any:
         """What ``after`` made of the answer, once, the job done with: an ended job stays in the session's list (``KEPT``),
-        and a large drawing's build must not stay with it once its design has gone, nor what the worker was given, a
-        whole open sketch where one was (item E28)."""
+        and a large drawing's build must not stay with it once its design has gone, nor what the worker was given
+        (item E28)."""
         outcome, self.outcome = self.outcome, None
         self.params, self._start_message, self._after = {}, {}, None
         return outcome
@@ -480,6 +486,10 @@ class Job:
         proc: subprocess.Popen[str] | None = None
         cap = 0
         try:
+            before, self._before = self._before, None  # what it holds (a large sketch's members) goes with its run
+            if before is not None:
+                before(self)
+                del before
             log.info("job %s (%s): %s", self.id, self.kind, " ".join(self.command))
             command, env = direct(self.command)
             proc = subprocess.Popen(
@@ -515,6 +525,9 @@ class Job:
             if timer is not None:
                 timer.cancel()  # the limit is the worker's: what is done here afterwards is counted and can be cancelled
             self._finish()
+        except JobCancelled:  # ``before``'s: no worker was started
+            self._tidy()
+            self._end(CANCELLED, error=self._cancelled_error())
         except Exception as exc:  # noqa: BLE001 - a job always ends with an answer
             log.exception("job %s (%s) failed in the parent", self.id, self.kind)
             self._kill(proc)  # a job that has ended holds no process
@@ -608,11 +621,14 @@ class Job:
             most = f"more than {self.memory / 2**30:.1f} GB of memory, the most a job may take" if self.memory else "more memory than this PC could give it"
             error = CommandError("job.memory", f"The {self.kind} job was stopped: its worker needed {most}. JJ CAD itself was not affected.", detail=error.detail or error.message)
         if state == CANCELLED:
-            result, error = None, CommandError("job.cancelled", f"The {self.kind} job was cancelled.")
+            result, error = None, self._cancelled_error()
         elif state == FAILED:
             result = None
         self._tidy()
         self._end(state, result=result, error=error)
+
+    def _cancelled_error(self) -> CommandError:
+        return CommandError("job.cancelled", f"The {self.kind} job was cancelled.")
 
     def _end(self, state: str, result: dict[str, Any] | None = None, error: CommandError | None = None) -> None:
         with self._lock:
@@ -633,7 +649,7 @@ class Jobs:
 
     def start(self, kind: str, params: dict[str, Any] | None = None, **options: Any) -> Job:
         """A new job of ``kind`` started with ``params``; ``options`` are ``Job``'s (``timeout``, ``command``, ``cwd``,
-        ``after``, ``cleanup``, ``memory``)."""
+        ``before``, ``after``, ``cleanup``, ``memory``)."""
         if kind not in KINDS and "command" not in options:
             raise coded(JobError(f"There is no kind of job called {kind}: {', '.join(sorted(KINDS))}."), "job.unknown")
         with self._lock:

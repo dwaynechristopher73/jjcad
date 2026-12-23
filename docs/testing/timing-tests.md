@@ -129,6 +129,7 @@ A new test file that reads a clock, or a new test that reads one, fails `test_ti
 | `tests/unit/test_jobs.py` | `test_a_worker_killed_part_way_gives_a_clean_error_object` | no | `until` waits for a message with a deadline; the verdict is the job's error, not the time |
 | `tests/unit/test_jobs.py` | `test_a_step_import_on_the_job_class_reports_progress` | yes | the import's own `result.seconds` (a time the product measures) bounded by 120 s; found by hand |
 | `tests/unit/test_jobs.py` | `test_a_step_import_cancels_within_a_second_and_leaves_the_design_unchanged` | yes | a STEP import's cancel, the faster of two, against `CANCEL_LIMIT_S` |
+| `tests/unit/test_jobs.py` | `test_a_job_stopped_before_its_worker_starts_none` | no | `until` waits for the cancel with a deadline; the verdict is the job's state, not the time |
 | `tests/unit/test_jobs.py` | `test_a_cancel_before_the_worker_is_up_waits_for_its_start` | no | `until` waits with a deadline; the verdict is the job's state, not the time |
 | `tests/unit/test_kernel_text.py` | `test_building_the_letters_stays_within_the_spike_limits` | yes | compares its own work's time (the faster of two, or the best of its passes, decision 168) to a tiered limit |
 | `tests/unit/test_gate_workers.py` | `test_every_worker_holds_its_next_test_while_dwayne_is_there_and_the_time_counts_once` | no | `time.monotonic()` bounds the wait for both workers' holds; the verdict is which tests had started and the holds the plugin wrote against one another (item M-R25) |

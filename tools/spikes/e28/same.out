@@ -1,0 +1,16 @@
+seeds 0 to 1200: 1200 drawings, 249,299 regions, 2,583 holes, 0 refused by both alike: 0 differ; curves {'arc': 2799, 'circle': 5632, 'line': 80153}; sizes {1.0: 1200}
+seeds 1200 to 2400: 1200 drawings, 251,422 regions, 2,582 holes, 0 refused by both alike: 0 differ; curves {'arc': 2827, 'circle': 5555, 'line': 79673}; sizes {1.0: 1200}
+seeds 2400 to 3600: 1200 drawings, 242,800 regions, 2,545 holes, 0 refused by both alike: 0 differ; curves {'arc': 2752, 'circle': 5483, 'line': 78438}; sizes {1.0: 1200}
+seeds 3600 to 4800: 1200 drawings, 243,252 regions, 2,452 holes, 0 refused by both alike: 0 differ; curves {'arc': 2783, 'circle': 5369, 'line': 78510}; sizes {1.0: 1200}
+seeds 4800 to 6000: 1200 drawings, 237,184 regions, 2,587 holes, 0 refused by both alike: 0 differ; curves {'arc': 2787, 'circle': 5333, 'line': 78454}; sizes {1.0: 1200}
+seeds 6000 to 7200: 1200 drawings, 246,045 regions, 2,501 holes, 0 refused by both alike: 0 differ; curves {'arc': 2802, 'circle': 5541, 'line': 79001}; sizes {1.0: 1200}
+seeds 7200 to 8400: 1200 drawings, 234,850 regions, 2,517 holes, 0 refused by both alike: 0 differ; curves {'arc': 2719, 'circle': 5483, 'line': 75825}; sizes {1.0: 1200}
+seeds 8400 to 9600: 1200 drawings, 239,019 regions, 2,636 holes, 0 refused by both alike: 0 differ; curves {'arc': 2726, 'circle': 5521, 'line': 78346}; sizes {1.0: 1200}
+seeds 9600 to 10800: 1200 drawings, 246,272 regions, 2,599 holes, 0 refused by both alike: 0 differ; curves {'arc': 2907, 'circle': 5630, 'line': 79240}; sizes {1.0: 1200}
+seeds 10800 to 12000: 1200 drawings, 257,973 regions, 2,559 holes, 0 refused by both alike: 0 differ; curves {'arc': 2815, 'circle': 5622, 'line': 80811}; sizes {1.0: 1200}
+seeds 0 to 1000 mixed: 1000 drawings, 55,445 regions, 4,604 holes, 0 refused by both alike: 0 differ; curves {'arc': 736, 'bspline': 69394, 'circle': 1576, 'ellipse': 1017, 'ellipse_arc': 2436, 'line': 51001}; sizes {0.0001: 344, 1.0: 335, 100000.0: 321}
+seeds 1000 to 2000 mixed: 1000 drawings, 50,516 regions, 4,454 holes, 0 refused by both alike: 0 differ; curves {'arc': 704, 'bspline': 67901, 'circle': 1503, 'ellipse': 1006, 'ellipse_arc': 2521, 'line': 48511}; sizes {0.0001: 318, 1.0: 325, 100000.0: 357}
+seeds 2000 to 3000 mixed: 1000 drawings, 54,534 regions, 5,018 holes, 0 refused by both alike: 0 differ; curves {'arc': 732, 'bspline': 78430, 'circle': 1584, 'ellipse': 969, 'ellipse_arc': 2497, 'line': 53631}; sizes {0.0001: 338, 1.0: 320, 100000.0: 342}
+seeds 3000 to 4000 mixed: 1000 drawings, 54,007 regions, 4,926 holes, 0 refused by both alike: 0 differ; curves {'arc': 751, 'bspline': 76756, 'circle': 1487, 'ellipse': 1014, 'ellipse_arc': 2488, 'line': 53205}; sizes {0.0001: 321, 1.0: 346, 100000.0: 333}
+seeds 4000 to 5000 mixed: 1000 drawings, 54,998 regions, 4,813 holes, 0 refused by both alike: 0 differ; curves {'arc': 708, 'bspline': 75896, 'circle': 1461, 'ellipse': 1026, 'ellipse_arc': 2458, 'line': 52637}; sizes {0.0001: 360, 1.0: 339, 100000.0: 301}
+seeds 5000 to 6000 mixed: 1000 drawings, 55,708 regions, 4,700 holes, 0 refused by both alike: 0 differ; curves {'arc': 754, 'bspline': 73280, 'circle': 1465, 'ellipse': 973, 'ellipse_arc': 2519, 'line': 51776}; sizes {0.0001: 314, 1.0: 340, 100000.0: 346}

@@ -6,6 +6,7 @@ given a most of its own refuses past it."""
 from __future__ import annotations
 
 import pytest
+from OCP.Precision import Precision
 
 from jjcad.core.sketch import imported, read_job, shown
 from jjcad.core.sketch.display import point_groups
@@ -110,6 +111,7 @@ def test_a_sketch_of_circles_on_one_centre_is_meshed_and_drawn_by_their_own_size
 
 def test_a_drawing_of_next_to_no_size_is_meshed_and_drawn():
     """As finely as the kernel takes, and no finer: a triangle and a circle a hundred thousandth of a millimetre wide."""
+    assert kernel.deviation(0.0) == Precision.Confusion_s() and kernel.deviation(1.0) == 1e-4
     sketch, side = Sketch(dict(XY)), 1e-5
     corners = [(0.0, 0.0), (side, 0.0), (0.0, side)]
     for a, b in zip(corners, corners[1:] + corners[:1], strict=True):

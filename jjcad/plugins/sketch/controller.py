@@ -877,12 +877,15 @@ class SketchController:
     def _show_over(scene, editor, arrays) -> None:
         """A large open sketch: ``arrays`` show it, and only what is selected or hovered is made here."""
         sketch, plane = editor.sketch, editor.plane
+        show_construction = sketch.options.get("show_construction", True)
         styled: dict[str, list] = {}
         picked = [(item, "selected") for item in editor.selection] + [(editor.hover, "hover")]
         for item, style in picked:
             entity = sketch.entities.get(item)
             if entity is None or (style == "hover" and item in editor.selection):
                 continue
+            if not show_construction and entity.linetype == "construction":
+                continue  # Show Construction Geometries off: selected before it was, it is hidden with the rest
             dashed = "_dashed" if entity.linetype in ("construction", "centerline") else ""
             try:
                 styled.setdefault(style + dashed, []).append(make_edge(entity, plane))

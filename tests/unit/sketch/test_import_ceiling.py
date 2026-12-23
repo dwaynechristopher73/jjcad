@@ -92,14 +92,16 @@ def test_what_a_file_draws_once_counts_wherever_it_stands_in_the_file(tmp_path):
     assert len(read_svg(after).entities) == len(read_svg(before).entities) == 310 * 150 + 300
 
 
-def plan(folder, references: int):
-    """A DXF of one block of 200 lines placed by ``references`` block references."""
+def plan(folder, references: int, lines: int = 200, beside=None):
+    """A DXF of one block of ``lines`` lines placed by ``references`` block references; ``beside`` adds what stands outside it."""
     doc = ezdxf.new("R2010")
     block = doc.blocks.new("B")
-    for n in range(200):
+    for n in range(lines):
         block.add_line((n, 0), (n + 1, 0))
     for n in range(references):
         doc.modelspace().add_blockref("B", (0, n * 2))
+    if beside is not None:
+        beside(doc)
     path = folder / f"plan{references}.dxf"
     doc.saveas(path)
     return path
@@ -115,6 +117,43 @@ def test_a_dxf_drawing_again_exactly_its_most_is_read_and_one_reference_more_is_
         "plan203.dxf was not read: its block references repeat 40,400 pieces, a curve counted by its points and each copy of a block once, "
         "more than the 40,300 JJ CAD reads that way from a file that draws 403 pieces once."
     )
+
+
+def lines_beside(doc) -> None:
+    for n in range(300):
+        doc.modelspace().add_line((n, -5), (n + 1, -5))
+
+
+def words_beside(doc) -> None:
+    for n in range(300):
+        doc.modelspace().add_text("a", dxfattribs={"insert": (n, -5)})
+
+
+def a_block_nothing_draws(doc) -> None:
+    spare = doc.blocks.new("SPARE")
+    for n in range(300):
+        spare.add_line((n, 0), (n + 1, 0))
+
+
+@pytest.mark.parametrize("judge", ["the blocks' count", "the walk's"])
+def test_one_drawing_has_one_most_as_an_svg_and_as_a_dxf(tmp_path, monkeypatch, judge):
+    """What stands outside every reference is drawn once too, and both readers count it. 150 lines placed 310 times draw 460
+    pieces once and 46,350 again, past their 46,000: refused, by the same figures. With 300 lines beside them the file draws
+    760 once and is read. What draws nothing raises nothing: 300 texts, or 300 lines in a block or a definition no
+    reference reaches. (Before, a DXF's own lines were left out: the same drawing was read as an SVG and refused as a DXF,
+    in a sentence that miscounted what it draws once.)"""
+    if judge == "the walk's":
+        monkeypatch.setattr(dxf, "refuse_past_the_most", lambda *_a: None)
+    once = "46,000.* from a file that draws 460 pieces once"
+    own, texts, spare = f'<path d="M0 0{"v1" * 300}"/>', "<text>a</text>" * 300, f'<defs><path id="spare" d="M0 0{"v1" * 300}"/></defs>'
+    page = tmp_path / "page.svg"
+    for tail, beside in (("", None), (texts, words_beside), (spare, a_block_nothing_draws)):
+        page.write_text(uses(150, 310, tail=tail), encoding="utf-8")
+        for read, path in ((read_svg, page), (read_dxf, plan(tmp_path, 310, 150, beside))):
+            with pytest.raises(ImportFileError, match=once):
+                read(path)
+    page.write_text(uses(150, 310, tail=own), encoding="utf-8")
+    assert len(read_svg(page).entities) == len(read_dxf(plan(tmp_path, 310, 150, lines_beside)).entities) == 310 * 150 + 300
 
 
 def test_the_dxf_walk_holds_the_rule_by_its_own_count_where_the_blocks_count_let_the_file_by(tmp_path, monkeypatch):
@@ -168,7 +207,7 @@ def test_no_kind_of_shape_draws_more_than_the_reader_allows_it_beforehand(tmp_pa
         "path": '<path d="M0 0h1zh1zh1zv1zl1 1zz"/>', "rect": '<rect width="9" height="6" rx="2"/>', "circle": '<circle r="1"/>', "ellipse": '<ellipse rx="2" ry="1"/>',
         "line": '<line x2="1"/>', "polyline": '<polyline points="0 0 1 1 2 0 3 1"/>', "polygon": '<polygon points="0 0 1 1 2 0 3 1"/>',
     }  # fmt: skip
-    assert worst.keys() == svg.SHAPES.keys()
+    assert worst.keys() == svg.SHAPES.keys() and svg.own_at_most([]) == 0
     for kind, element in worst.items():
         root = ElementTree.fromstring(f"{HEAD}{element * 3}</svg>")
         reader = svg._Reader("a.svg", root, (100.0, 100.0))

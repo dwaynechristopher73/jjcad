@@ -94,13 +94,17 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/spikes/e28/carry_check.py` | 124 | PP76: a built sketch written by ``core.sketch.carry`` and read back: the times, the longest wait another thread had while it was read, and whether what came back is what went. ``python carry_check.py <characters>``. |
 | `tools/spikes/e28/force_cases.py` | 46 | force_cases.py <chars> <name:T\|M\|-> ...: the window tests with one collection forced where it says. |
 | `tools/spikes/e28/gc_force.py` | 42 | PP77's plugin: one full collection forced at the end of each read, on the reading thread (T) or the caller's (M); none else. |
+| `tools/spikes/e28/handover.py` | 52 | PP79 (S356 (11)): what giving a large open sketch to the insert's worker costs the window's thread, step by step. |
+| `tools/spikes/e28/large_into_large.py` | 90 | PP79 (S356 (11), (13)): a large text inserted into a sketch that holds one already, the window's waits; and the app's memory after each insert and after File > New. In the real window: copied to ``tests/ui/sketch/`` for the run and taken away after it (``run_window.py``), beside no gate. E28_CHARACTERS: the characters of each text. |
 | `tools/spikes/e28/mem.py` | 118 | PP77: what a large insert's build weighs in the app, stage by stage. mem.py write\|read <characters> |
 | `tools/spikes/e28/no_worker.py` | 14 | PP77's plugin: the dialogs' hand-over to the worker switched off (``large`` False), as PP76's stub 4 had it. |
 | `tools/spikes/e28/pairs.py` | 50 | PP77 (decision 635 (b)): every sketch command asked two far numbers at once, by the fuzz walk's own judge: which makers give a design a number that is not finite, now that the split no longer raises on one. ``pairs.py <worker n of m> <n> <m> [most]`` |
 | `tools/spikes/e28/paths_window.py` | 107 | PP77: the open sketch's insert and File > Open of a large drawing, their waits. |
 | `tools/spikes/e28/peaks.py` | 29 | PP77's plugin: each test's end prints its jobs' peak memory and this process's own. |
+| `tools/spikes/e28/rational.py` | 66 | PP79 (S356 (9), Mr. Hamilton's J6): a DXF of rational splines in model space, by its size on the disk. |
 | `tools/spikes/e28/regen.py` | 59 | E28 (session PP76): what a design pays once a large insert is in it. A headless Insert SVG of the glyph-by-glyph text through the typed command, then a second regeneration of the design, an undo and a redo, each timed. ``python regen.py <characters>``. |
-| `tools/spikes/e28/same.py` | 83 | E28: the split as it was (.gate/pp75-keep) and as it is, on random drawings: the same regions, holes, keys and nodes. |
+| `tools/spikes/e28/run_window.py` | 20 | A window measurement of this folder run as a UI test: run_window.py <file beside this> <pytest args>. The file is copied to ``tests/ui/sketch/`` for the run, whose fixtures it uses, and taken away after it. |
+| `tools/spikes/e28/same.py` | 154 | E28: the split as it was (.gate/pp75-keep) and as it is, on random drawings: the same regions, holes, keys and nodes. |
 | `tools/spikes/e28/sampler.py` | 53 | A sampling profile: the main thread's stack read every few milliseconds from another thread (cProfile on 3.12 loses the kernel's calls, so its totals were half the wall time). |
 | `tools/spikes/e28/shapes.py` | 118 | E28: drawings of other shapes through the split and the build, each under a limit of its own. ``python shapes.py <pieces> [name]`` |
 | `tools/spikes/e28/solve_mem.py` | 45 | PP77: what a fixed drawing's solve makes and keeps. |

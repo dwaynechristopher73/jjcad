@@ -434,6 +434,13 @@ def repeated_by(doc, sums: _Sums | None = None) -> float:
     return total - sum(sums.held.values()) - references
 
 
+def outright(doc) -> int:
+    """What the model space draws with no block reference, in the pieces a block's entities are counted in (``_cost``): of the
+    kinds the reader draws alone, so a text or a hatch raises nothing. With what the references reach the first time it is what
+    the file draws once (``imported.most_again``), as an SVG's shapes outside every ``use`` are (item E28)."""
+    return sum(_cost(entity) for entity in doc.modelspace() if entity.dxftype() in READ)
+
+
 def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     """Refuse a file whose model space's block references would spend again more than ``EXPANDED_MOST``, or name a
     block that holds itself, before anything of it is read; ``sums`` is the reader's own, kept for its walk. A block
@@ -445,8 +452,9 @@ def refuse_past_the_most(doc, name: str, sums: _Sums | None = None) -> None:
     again = repeated_by(doc, sums)
     if sums.cycle:
         raise _holds_itself(name)
-    # what the file draws once: each block reached, whole, and each reference's first place (``repeated_by``'s own part)
-    own = sum(sums.held.values()) + sum(1 for entity in doc.modelspace() if entity.dxftype() == "INSERT") if again > EXPANDED_MOST else 0
+    # what the file draws once: each block reached, whole, each reference's first place (``repeated_by``'s own part) and
+    # what stands outside every block
+    own = sum(sums.held.values()) + sum(1 for entity in doc.modelspace() if entity.dxftype() == "INSERT") + outright(doc) if again > EXPANDED_MOST else 0
     if not math.isfinite(again):
         raise too_many_drawn(name, "block references", own=own if math.isfinite(own) else 0)
     if again > most_again(own, sums.most):
@@ -469,7 +477,7 @@ class _Reader:
         # The work counted as it is done (item E15; decision 615 (c)): what the references reach again, in pieces,
         # against the most any file may ask for; ``reached`` marks each thing reached, once.
         self.again = 0
-        self.own = 0  # what the references reach the first time, in pieces: what the file draws once (decision 615 (e))
+        self.own = 0  # what the references reach the first time, in pieces: with ``outright``, what the file draws once (decision 615 (e))
         self.reached: set[int] = set()
         self.blocks: dict[int, tuple] = {}  # a reference's id -> its block, its transform and its grid, worked out once (``_known``)
         self.open: set[int] = set()  # the ids of the blocks being walked now
@@ -867,8 +875,10 @@ def _read_dxf(path, most: int | None = None) -> ImportedDrawing:
             refuse_past_the_most(doc, path.name, reader.sums)
             for entity in doc.modelspace():
                 reader.whole(entity)
-            if reader.again > reader.at_once and reader.again > most_again(reader.own, most):  # the rule, on all it drew once
-                raise too_many_drawn(path.name, "block references", own=reader.own)
+            if reader.again > reader.at_once:  # the rule, on all it drew once
+                own = reader.own + outright(doc)
+                if reader.again > most_again(own, most):
+                    raise too_many_drawn(path.name, "block references", own=own)
         finally:
             reader.told.close(path.name)  # how many lines were kept back, said of a read that is refused too
     except ImportFileError:

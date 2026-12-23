@@ -9,6 +9,7 @@ import dataclasses
 import gc
 import math
 import random
+import threading
 import weakref
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from jjcad.core import collecting, state
 from jjcad.core.document import Document as Design
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
-from jjcad.core.sketch import hittest, insert_job, shown, solve
+from jjcad.core.sketch import carry, hittest, insert_job, shown, solve
 from jjcad.core.sketch.hittest import Nearby, nearest_point, pick, pick_kinds
 from jjcad.core.sketch.imported import Similarity, place
 from jjcad.core.sketch.model import Arc, BSpline, Circle, EllipseArc, Line, Point, Sketch, SketchError
@@ -82,6 +83,43 @@ def test_an_insert_into_the_open_sketch_by_its_worker_is_the_edit_the_command_ma
     assert not solves and not passes.get("edges"), "the insert done again was solved or built again"
 
 
+def test_a_large_open_sketch_is_given_to_its_job_in_parts_off_the_callers_thread(session, tmp_path, monkeypatch):  # noqa: F811
+    """Read off at OK and sent in the job's start message, a sketch of 279,649 curves stood the window 2.5 s and 0.9 s more. The
+    call takes its members' names alone; each is read on the job's thread, a part at a time, into the file the worker opens."""
+    monkeypatch.setattr(carry, "PART", 2)
+    edited(session)
+    for y in (-110, -120, -130):
+        assert session.execute("sketch.line", {"points": [{"at": [0, y]}, {"at": [50, y]}]}).ok
+    working, read_on, given = session.active_sketch.sketch, [], []
+    params, line, real = working.to_params(), Line.to_dict, carry.write_params
+    monkeypatch.setattr(Line, "to_dict", lambda self: read_on.append(threading.current_thread()) or line(self))
+
+    def written(parts, path, step):
+        real(parts, path, step)
+        given.append(carry.read_params(path))
+
+    monkeypatch.setattr(carry, "write_params", written)
+    job = insert_worker.start(session, "sketch.insert_svg", {"file": str(text_file(tmp_path, 2))})
+    (planned,) = job.params["sketches"]
+    assert job.wait(300) and job.state == "done", job.snapshot()
+    assert isinstance(planned["into"], str) and given == [params]
+    assert len(read_on) == 4 and {thread.name for thread in read_on} == {f"job-{job.id}"}
+
+
+def test_the_open_sketchs_job_gives_no_number_the_sketch_has_given_before(session, tmp_path):  # noqa: F811
+    """A line drawn and undone took its number: the kept params no longer say so, the working copy does, and it is the one the
+    job is given. The insert by the worker names its curves as the command does."""
+    params, made = {"file": str(text_file(tmp_path, 2))}, []
+    for one in (session, Session(global_registry)):
+        edited(one)
+        assert one.execute("sketch.line", {"points": [{"at": [0, -120]}, {"at": [50, -120]}]}).ok and one.execute("edit.undo", {}).ok
+        if one is session:
+            by_worker(one, params)
+        assert one.execute("sketch.insert_svg", params).ok
+        made.append(one.active_sketch.feature.params)
+    assert made[0] == made[1] and "L2" not in {e["id"] for e in made[0]["entities"]}
+
+
 def test_an_open_sketch_changed_since_its_job_began_takes_nothing_of_it(session, tmp_path):  # noqa: F811
     """What the job made is of the sketch as it stood: a line drawn since, and the command does the work on the sketch
     as it now is, the line kept."""
@@ -102,8 +140,9 @@ def test_a_drawing_the_open_sketch_cannot_solve_with_is_refused_by_the_job_in_th
         "values": {},
         "label": "Insert SVG",
         "out_dir": str(tmp_path),
-        "sketches": [{"name": "Sketch1", "into": Sketch().to_params(), "plane": {}, "frame": []}],
+        "sketches": [{"name": "Sketch1", "into": str(tmp_path / "open.pickle"), "plane": {}, "frame": []}],
     }
+    carry.write_params(carry.params_in_parts(Sketch()), tmp_path / "open.pickle")
     real = insert_job.solve_sketch
 
     def failed(sketch, **kwargs):
@@ -370,6 +409,7 @@ def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_c
     first, other = Feature("Sketch1", members(200)), Feature("Sketch2", members(3))  # each state is read twice: as a transaction reads it, and whole
     moved = {**first.params, "entities": [{**e, "end": [99.0, 99.0]} if e["id"] == "L7" else e for e in first.params["entities"]]}
     turned = {**moved, "constraints": list(reversed(moved["constraints"]))}
+    grown = {**moved, "entities": [*moved["entities"], {"id": "L900", "type": "line"}]}
     steps = [
         ("nothing", Document(), 0),
         ("the large sketch added", Document(first), 300),
@@ -380,11 +420,22 @@ def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_c
         with recording() as passes:
             taken.append((name, state.read_keys(document), state.entity_keys(document)))
         assert sum(passes.get("entity_keys_read", [])) - 2 * SMALL * (other in document.features) == reads, f"{name}: {passes}"
-    for name, change, reads in (("one member moved", moved, 300), ("the same members in another order", turned, 300), ("the step before it again", moved, 0)):
+    changes = [
+        ("one member moved", moved, 300),
+        ("the same members in another order", turned, 300),
+        ("the step before it again", moved, 0),
+        ("a line more", grown, 301),
+        ("without it", moved, 300),  # its reading is no longer one of the two kept
+        ("the line again", grown, 0),  # told by what was worked out the other way
+        ("without it again", moved, 0),
+    ]
+    for name, change, reads in changes:
         first.params = change
         with recording() as passes:
             taken.append((name, state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
         assert sum(passes.get("entity_keys_read", [])) - 2 * SMALL == reads, f"{name}: {passes}"
+    other.name = "Sketch1/B"  # a small one whose members' keys begin as the large one's do
+    taken.append(("the small one named under it", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
     first.params = members(4)  # under a large sketch's members now: its lines from the fifth on are gone
     taken.append(("cut down to a small one", state.read_keys(Document(first, other)), state.entity_keys(Document(first, other))))
     first.params = moved
@@ -398,7 +449,77 @@ def test_a_large_sketchs_members_are_read_once_while_its_lists_stand_and_every_c
     assert told["one member moved"] == ([], [], ["Sketch1/L7", "feature:Sketch1"])
     assert told["the same members in another order"] == ([], [], ["feature:Sketch1"])
     assert len(told["the large sketch added"][0]) == 301
+    assert told["a line more"] == told["the line again"] == (["Sketch1/L900"], [], ["feature:Sketch1"])
+    assert told["without it"] == told["without it again"] == ([], ["Sketch1/L900"], ["feature:Sketch1"])
     assert len(told["cut down to a small one"][1]) == len(told["the large one again"][0]) == 300 - 6
+    assert told["cut down to a small one"][2] == told["the large one again"][2] == ["feature:Sketch1"]
+
+
+def test_what_an_insert_changes_of_a_large_open_sketch_is_told_before_its_command_and_kept_for_its_undo(session, tmp_path, monkeypatch):  # noqa: F811
+    """An insert into a sketch of 139,817 curves stood the window 0.9 s as it was taken in, half of it to tell the members
+    it changed one by one. The job tells them, the open sketch's own reading made there too where no command has made one;
+    the command, its undo and its redo compare none, and the ids told are those a whole look tells."""
+    monkeypatch.setattr(state, "LARGE_TABLES", 20)
+    params = {"file": str(text_file(tmp_path, 3))}
+    edited(session)
+    assert session.execute("sketch.insert_svg", params).ok
+    state._readings.clear()  # as a design just opened: no command has read its sketch
+    keys = [state.entity_keys(session.document)]
+    by_worker(session, {**params, "x": 40.0})
+    with recording() as passes:
+        made = session.execute("sketch.insert_svg", {**params, "x": 40.0})
+        keys.append(state.entity_keys(session.document))
+        assert made.ok and session.execute("edit.undo", {}).ok and session.execute("edit.redo", {}).ok
+    assert not passes.get("members_compared") and not passes.get("entity_keys_read", [])[1:], passes
+    assert (list(made.changed.added), list(made.changed.removed), list(made.changed.modified)) == plain_changes(*keys)
+    assert len(made.changed.added) > 100
+
+
+def test_every_large_sketch_of_a_design_is_told_and_one_that_grows_from_a_small_one(monkeypatch):
+    """Two large sketches, one of them as it was; both changed at once; and a small one grown large, a member of it changed and
+    another gone: each told as a whole look tells it, the last by its few members with one pass over the large one's."""
+    monkeypatch.setattr(state, "LARGE_TABLES", 100)
+    one, two = Feature("Sketch1", members(200)), Feature("Sketch2", members(200))
+    changed = lambda params, at: {**params, "entities": [{**e, "end": [at, at]} if e["id"] == "L7" else e for e in params["entities"]]}  # noqa: E731
+    looks = [(state.read_keys(Document(one, two)), state.entity_keys(Document(one, two)))]
+    grown = members(200)
+    grown["entities"][1] = {**grown["entities"][1], "end": [50.0, 50.0]}
+    del grown["entities"][2]
+    for first, second in ((None, changed(two.params, 9.0)), (changed(one.params, 5.0), changed(two.params, 6.0)), (members(4), None), (grown, None)):
+        one.params, two.params = first or one.params, second or two.params
+        looks.append((state.read_keys(Document(one, two)), state.entity_keys(Document(one, two))))
+    told = []
+    with recording() as passes:
+        for (before, plain_before), (after, plain_after) in zip(looks, looks[1:]):
+            told.append(state.changed_ids(before, after))
+            assert told[-1] == plain_changes(plain_before, plain_after)
+    assert told[0][2] == ["Sketch2/L7", "feature:Sketch2"] and told[1][2] == ["Sketch1/L7", "Sketch2/L7", "feature:Sketch1", "feature:Sketch2"]
+    assert told[3][1] == ["Sketch1/L2"] and told[3][2] == ["Sketch1/L1", "feature:Sketch1"]
+    assert passes["members_compared"] == [600, 600, 600, 300, 299]
+
+
+def test_a_small_open_sketchs_insert_by_its_job_is_read_as_the_editors_own_commit(session, tmp_path, monkeypatch):  # noqa: F811
+    """A file large on the disk that draws little: the edit its worker made is solved again here as this editor's own commit
+    is, from the last report, which keeps a count of freedoms the person asked for."""
+    edited(session)
+    editor, params, given = session.active_sketch, {"file": str(text_file(tmp_path, 2))}, []
+    by_worker(session, params)
+    last, real = editor.report, editor._solved
+    monkeypatch.setattr(editor, "_solved", lambda sketch, **kw: given.append(kw.get("previous")) or real(sketch, **kw))
+    assert session.execute("sketch.insert_svg", params).ok
+    assert len(given) == 1 and given[0] is last
+
+
+def test_a_chain_of_large_edits_keeps_two_readings_and_not_every_one(monkeypatch):
+    """What changed is kept with the later reading, which holds the earlier: that one lets go the one before it."""
+    monkeypatch.setattr(state, "LARGE_TABLES", 100)
+    feature, readings = Feature("Sketch1", members(200)), []
+    for n in range(4):
+        feature.params = members(200, at=float(n))
+        readings.append(state.read_keys(Document(feature)))
+        if n:
+            assert len(state.changed_ids(readings[-2], readings[-1])[2]) == 201
+    assert [len(keys.large["Sketch1"].apart) for keys in readings] == [0, 0, 0, 1]
 
 
 def test_a_sketch_of_five_thousand_is_a_large_one_to_every_part(monkeypatch):
@@ -477,6 +598,10 @@ def test_a_large_open_sketch_is_shown_by_its_builds_arrays_and_by_its_own_only_w
     assert session.execute("sketch.option", {"option": "show_construction", "value": False}).ok
     bare = editor.arrays()
     assert "under_dashed" not in bare.lines and segments(bare.lines["under"]) == 4 and editor.arrays() is bare and len(made) == 2
+    assert session.execute("sketch.option", {"option": "show_profile", "value": False}).ok
+    assert not editor.arrays().fill and editor.arrays().lines is bare.lines, "a box ticked while the construction line is hidden made the curves again"
+    assert session.execute("sketch.option", {"option": "show_profile", "value": True}).ok and editor.arrays().fill
+    made[2:] = []  # those two boxes' own arrays
     assert result.shown is arrays, "the finished sketch lost its construction line"
     assert session.execute("sketch.option", {"option": "show_construction", "value": True}).ok
     assert editor.arrays() is arrays and len(made) == 2

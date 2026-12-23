@@ -16,6 +16,7 @@ from jjcad.core.sketch.model import Circle, Line, Point, Sketch
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import click, grab_canvas, move_to, settle
+from tests.ui.sketch.test_sketch_chunk2_palette import tick
 
 NEAR = 4  # pixels each way from a place
 
@@ -144,3 +145,57 @@ def test_a_large_open_sketch_lights_what_is_hovered_and_selected_over_its_arrays
     assert (
         coloured(gone, ratio, spot(canvas, 40.0, -40.0), theme.SKETCH_UNDER) == 0 == coloured(gone, ratio, spot(canvas, 40.0, -40.0), theme.SKETCH_SELECTED)
     ), "a deleted line is still drawn"
+
+
+def looked_at(window, canvas, qtbot) -> dict[str, int]:
+    """What the canvas shows of each thing, the pointer off all of them."""
+    move_to(canvas, QPoint(5, 5))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    return parts(image, ratio, canvas)
+
+
+def test_show_points_and_show_profile_hide_and_show_a_large_sketchs_points_and_fill(window, canvas, session, qtbot, monkeypatch):
+    """The palette's two boxes clicked in the open sketch: the dots and the fill go and come back on the canvas, open and
+    finished, the curves standing. (Before, a large sketch's arrays were kept as first made and neither box did anything.)"""
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 1)
+    opened(session, canvas, qtbot)
+    whole: dict[str, int] = {}
+    for shows in (True, False, True):
+        session.invoke("sketch.edit", {"sketch": "Sketch1"})
+        qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+        if whole:
+            tick(qtbot, window, canvas, "show_points")
+            tick(qtbot, window, canvas, "show_profile")
+        for state in ("open", "finished"):
+            if state == "finished":
+                session.invoke("sketch.finish", {})
+            canvas.scene.set_view("top")
+            canvas.fit()
+            seen = looked_at(window, canvas, qtbot)
+            whole = whole or seen
+            assert seen["the free line"] > 0 and seen["the fixed circle"] > 0, f"{state}, the boxes {shows}: the curves went: {seen}"
+            assert (seen["the fixed end"] > 0) is shows, f"{state}, Show Points {shows}: the fixed end's dot: {seen}"
+            assert (seen["the free end"] >= 0.8 * whole["the free end"]) is shows, f"{state}, Show Points {shows}: the free end's ring: {seen}, {whole}"
+            assert (seen["the profile's fill"] > 10) is shows, f"{state}, Show Profile {shows}: the fill: {seen}"
+
+
+def test_a_construction_line_selected_in_a_large_sketch_is_hidden_with_the_rest(window, canvas, session, qtbot, monkeypatch):
+    monkeypatch.setattr(shown, "LARGE_SKETCH", 1)
+    opened(session, canvas, qtbot)
+    session.invoke("sketch.edit", {"sketch": "Sketch1"})
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    canvas.fit()
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, spot(canvas, 30.0, 30.0))
+    assert session.active_sketch.selection == ["L5"]
+
+    def lit() -> int:
+        move_to(canvas, QPoint(5, 5))
+        settle(qtbot, canvas, 3)
+        image, ratio = grab_canvas(window, canvas)
+        return sum(coloured(image, ratio, spot(canvas, x, 30.0), theme.SKETCH_SELECTED) for x in range(-50, 55, 5))
+
+    assert lit() > 0, "the selected construction line is not in the accent colour"
+    tick(qtbot, window, canvas, "show_construction")
+    assert session.active_sketch.selection == ["L5"] and lit() == 0, "a hidden construction line is still drawn"

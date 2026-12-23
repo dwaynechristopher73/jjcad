@@ -373,7 +373,7 @@ def test_an_edit_that_would_be_judged_in_a_worker_waits_for_the_insert(window, c
     session.execute("sketch.line", {"points": [{"at": [0, 0]}, {"at": [50, 3]}]})
     insert_tools.insert_in_worker(session, "sketch.insert_dxf", {"file": str(plate), "mode": "single"}, "plate.dxf")
     held, went = session.held, []
-    assert held and judging.run_judged(session, "sketch.constrain.horizontal", {"items": ["L1"]}, lambda: went.append(1)) is False
+    assert held and judging.run_judged(session, "sketch.constraint.horizontal_vertical", {"refs": ["L1"]}, lambda: went.append(1)) is False
     assert not went and session.held == held and window.statusBar().currentMessage() == held
     worked(session, qtbot)
     assert len(session.active_sketch.sketch.entities) == 7 and not session.held

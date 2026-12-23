@@ -295,8 +295,13 @@ def lines(points) -> Sketch:
     return sketch
 
 
-def hatch(n: int) -> Sketch:
-    return lines([((0.0, 0.5 * i), (100.0, 0.5 * i)) for i in range(n)])
+def hatch(n: int, pitch: float = 0.5) -> Sketch:
+    return lines([((0.0, pitch * i), (100.0, pitch * i)) for i in range(n)])
+
+
+def fine_hatch(n: int) -> Sketch:
+    """Every line of it within a millimetre: a stretch of no length stood in cells of one, all of them in one."""
+    return hatch(n, 5e-5)
 
 
 def contour(n: int) -> Sketch:
@@ -373,6 +378,7 @@ def pruned(sketch: Sketch):
 
 STEPS = [
     pytest.param(hatch, lambda s: lambda: list(regions._touching_pairs(regions._profile_curves(s))), id="the curves whose boxes touch"),
+    pytest.param(fine_hatch, lambda s: lambda: list(regions._touching_pairs(regions._profile_curves(s))), id="the curves of a fine hatch"),
     pytest.param(contour, pruned, id="the dangling pieces dropped"),
     pytest.param(washers, lambda s: (lambda found: lambda: regions.assemble(found))(regions.cycles(s)), id="the region round each hole"),
     pytest.param(plate, lambda s: (lambda found: lambda: regions.assemble(found))(regions.cycles(s)), id="the holes one region has already"),

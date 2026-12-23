@@ -16,9 +16,10 @@ file and ``units`` name none), ``label`` (``Insert SVG``), ``reach`` (the params
 ``sketches``: each new sketch's ``name``, ``plane`` (as saved), ``frame`` (the plane as the app read it: origin, X and
 Y), ``options`` and ``layers`` (the DXF layers it takes; none: all). ``out_dir`` is the job's folder.
 
-Two more ways in (item E28's last part). A sketch with ``into`` is the one being edited, its params as it stands: the
-drawing is placed in it and the whole solved as an edit's commit solves it, then solved again from what it keeps, so
-the app takes the edit as made (``SketchEditor.take_built``). ``values`` holding ``as_drawn`` is File > Open of the file:
+Two more ways in (item E28's last part). A sketch with ``into`` is the one being edited, its params as it stands in the
+file ``into`` names (``carry.write_params``, in the job's folder): the drawing is placed in it and the whole solved as an
+edit's commit solves it, then solved again from what it keeps, so the app takes the edit as made
+(``SketchEditor.take_built``). ``values`` holding ``as_drawn`` is File > Open of the file:
 the drawing where its own origin puts it, in the file's unit or else ``unit``, and the answer names the unit the new
 design takes (``display_unit``).
 """
@@ -144,7 +145,7 @@ def _run(params: dict[str, Any], report: Any) -> dict[str, Any]:
         layers = plan.get("layers")
         source = parts[layers[0]] if plan.get("per_layer") else drawing
         into = plan.get("into")
-        sketch = Sketch(dict(plan["plane"])) if into is None else Sketch.from_params(into)
+        sketch = Sketch(dict(plan["plane"])) if into is None else Sketch.from_params(carry.read_params(into))
         sketch.options.update(plan.get("options") or {})
         try:
             count = len(place(sketch, source, sim, layers))

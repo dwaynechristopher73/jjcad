@@ -13,6 +13,7 @@ import io
 import json
 import math
 import pickle
+from pathlib import Path
 
 import pytest
 from OCP.TopAbs import TopAbs_EDGE
@@ -153,3 +154,38 @@ def test_a_part_that_is_none_of_a_carrys_own_is_refused_in_words(tmp_path):
         with pytest.raises(pickle.UnpicklingError) as caught:
             carry.read_result(tmp_path / "c")
         assert str(caught.value) == words
+
+
+def test_an_open_sketchs_params_go_in_parts_and_come_back_the_params_they_were(tmp_path, monkeypatch):
+    """Every list, one with nothing in it among them, its members in their order; the members settled at the call, and a
+    step after each part, which may stop the writing."""
+    monkeypatch.setattr(carry, "PART", 3)
+    sketch, path = Sketch({"kind": "origin", "name": "XZ"}), tmp_path / "open.pickle"
+    for n in range(7):
+        line = sketch.add_line((10.0 * n, 0.0), (10.0 * n + 5.0, 1.0 / 3.0))
+        if n < 3:
+            sketch.add_constraint("fix", [line.id])
+    sketch.options["show_points"] = False
+    params, steps = sketch.to_params(), []
+    given = carry.params_in_parts(sketch)
+    sketch.add_line((0.0, 50.0), (5.0, 50.0))
+    carry.write_params(given, path, lambda: steps.append(1))
+    back = carry.read_params(path)
+    assert back == params and list(back) == list(params) and back["dimensions"] == []
+    assert len(steps) == 3 + 1 + 1 + 3, "seven entities in three parts, three constraints in one, no dimension in one, three other values"
+
+    class Stopped(Exception):
+        pass
+
+    def stop() -> None:
+        raise Stopped
+
+    with pytest.raises(Stopped):
+        carry.write_params(carry.params_in_parts(sketch), path, stop)
+
+
+def test_a_file_in_the_params_place_that_would_make_something_else_is_not_loaded(tmp_path):
+    path = tmp_path / "open.pickle"
+    path.write_bytes(pickle.dumps(("set", "plane", Path("x"))))
+    with pytest.raises(pickle.UnpicklingError):
+        carry.read_params(path)

@@ -1536,7 +1536,7 @@ def test_a_drawing_of_twenty_thousand_layers_is_counted_filtered_and_checked_wit
     with pytest.raises(imported.SketchError, match="layers.dxf has no layer NOT THERE with geometry on it") as refused:
         file_ops.checked_layers(drawing, [*names, "NOT THERE"])
     assert refused.value.error_params == ("layers[20000]",) and refused.value.code == "command.params.invalid"
-    with pytest.raises(imported.SketchError, match="Tick at least one layer"):
+    with pytest.raises(imported.SketchError, match=r"^Tick at least one layer$"):
         file_ops.checked_layers(drawing, [])
     timed["the entities put by layer"] = fastest_of(2, drawing.by_layer)
     parts = drawing.by_layer()

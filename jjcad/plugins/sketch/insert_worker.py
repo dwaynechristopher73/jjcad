@@ -10,8 +10,10 @@ features, so it builds nothing again and the regeneration keeps their builds; it
 record of commands are the typed command's own, so a replay with no window does the same work at once. A cancel ends
 the worker within a second, or the reading at its next part, and nothing of the design has changed.
 
-With no ``plane`` the drawing goes into the sketch being edited: the job is given that sketch as it stands, and the typed
-command takes the whole edit as made, while the sketch is still the one it was given (``SketchEditor.take_built``).
+With no ``plane`` the drawing goes into the sketch being edited: the job is given that sketch as it stands, written to the
+job's folder in parts on the job's own thread before its worker starts (``carry.write_params``; a large one read off and sent
+at once stood the window over three seconds), and the typed command takes the whole edit as made, while the sketch is still
+the one it was given (``SketchEditor.take_built``).
 ``open_in_worker``'s job (``start_open``) makes the sketch a new design opens with. ``WORKER_FROM`` is the drawing size
 from which the window uses the worker: a small drawing is inserted at once, as before, with no worker to start.
 """
@@ -46,6 +48,7 @@ TIMEOUT_S = 30 * 60
 # callback of one turn of its event loop, 0.3 to 0.6 s in all (item E28).
 REST_S = 0.002
 SVG, DXF = "sketch.insert_svg", "sketch.insert_dxf"
+OPEN_SKETCH = "open.pickle"  # the sketch being edited as the job is given it, in the job's folder
 _prepared: weakref.WeakKeyDictionary[Any, Prepared] = weakref.WeakKeyDictionary()
 
 
@@ -97,7 +100,8 @@ def names(document: Any, command: str, params: dict[str, Any]) -> list[tuple[str
 
 def plan(session: Any, command: str, params: dict[str, Any], out_dir: str) -> dict[str, Any]:
     """The job's params for the typed ``command`` with ``params`` (a new sketch's: ``plane`` given), refused in words
-    as the command refuses them before anything is read."""
+    as the command refuses them before anything is read. The sketch being edited is named by the file it is to be in
+    (``OPEN_SKETCH`` in ``out_dir``), which ``start`` has written."""
     from jjcad.plugins.sketch.file_ops import PER_LAYER, _new_sketch_plane, _open_sketch
 
     document = session.document
@@ -129,7 +133,7 @@ def plan(session: Any, command: str, params: dict[str, Any], out_dir: str) -> di
     finally:
         document.restore_counters(counters)
     if editor is not None:
-        sketches[0].update(name=editor.name, into=editor.sketch.to_params())
+        sketches[0].update(name=editor.name, into=str(Path(out_dir) / OPEN_SKETCH))
     return {
         "reader": "svg" if command == SVG else "dxf",
         "file": str(params["file"]),
@@ -163,13 +167,20 @@ def start(session: Any, command: str, params: dict[str, Any]) -> jobs.Job:
         tidy()
         raise
     key = _key(command, params)
-    base = session.active_sketch.feature.params if params.get("plane") is None else None
+    into, base, given = None, None, None
+    if params.get("plane") is None:
+        into = session.active_sketch.feature
+        base, given = into.params, carry.params_in_parts(session.active_sketch.sketch)
+
+    def hand_over(job: jobs.Job) -> None:
+        if given is not None:
+            carry.write_params(given, Path(out_dir) / OPEN_SKETCH, lambda: rest(job))
 
     def read_back(job: jobs.Job, report: jobs.Report) -> Prepared:
-        return _read_back(job, report, command, key, job_params, base)
+        return _read_back(job, report, command, key, job_params, into, base)
 
     try:
-        return session.jobs.start(KIND, job_params, timeout=TIMEOUT_S, cwd=out_dir, after=read_back, cleanup=tidy)
+        return session.jobs.start(KIND, job_params, timeout=TIMEOUT_S, cwd=out_dir, before=hand_over, after=read_back, cleanup=tidy)
     except BaseException:
         tidy()
         raise
@@ -188,7 +199,7 @@ def start_open(session: Any, reader: str, path: str, unit: str) -> jobs.Job:
     job_params = {"reader": reader, "file": path, "values": {"as_drawn": True}, "unit": unit, "label": "Open", "sketches": sketches, "out_dir": out_dir}
 
     def read_back(job: jobs.Job, report: jobs.Report) -> Prepared:
-        return _read_back(job, report, "file.open", "", job_params, None)
+        return _read_back(job, report, "file.open", "", job_params)
 
     try:
         return session.jobs.start(KIND, job_params, timeout=TIMEOUT_S, cwd=out_dir, after=read_back, cleanup=tidy)
@@ -197,8 +208,9 @@ def start_open(session: Any, reader: str, path: str, unit: str) -> jobs.Job:
         raise
 
 
-def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_params: dict[str, Any], base: Any = None) -> Prepared:
-    """The job's part in this process (its ``after``): each build read back and handed to its new feature."""
+def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_params: dict[str, Any], into: SketchFeature | None = None, base: Any = None) -> Prepared:
+    """The job's part in this process (its ``after``): each build read back and handed to its new feature. ``into`` is the
+    sketch being edited, whose params are ``base``: what the edit changes of it is told here too, not by the command."""
     answer = job.result or {}
     made = list(answer.get("sketches", []))
     prepared = Prepared(command, key, entities=int(answer.get("entities", 0)), message=str(answer.get("message", "")), base=base, display_unit=answer.get("display_unit"))
@@ -218,7 +230,7 @@ def _read_back(job: jobs.Job, report: jobs.Report, command: str, key: str, job_p
             result.shown = shown.arrays_of(result, drawn, meshed=True)
             feature = SketchFeature(str(entry["name"]), params)
             feature.hand_over(result, plane_from_frame(entry["frame"]))
-            state.prepare(feature)
+            state.prepare(feature, replacing=into)
             prepared.features.append(feature)
             if base is not None:
                 prepared.working.append(Nearby(Sketch.from_params(params), drawn))

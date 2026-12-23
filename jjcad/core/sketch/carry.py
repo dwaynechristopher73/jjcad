@@ -19,15 +19,20 @@ What goes and how:
 
 The files are the worker's own, written to a folder the app made for the job, and read with a pickle that loads only
 the region split's, the solve report's and the plane's classes (``_Reader.find_class``).
+
+``write_sketch`` and ``read_params`` are the other way, a large open sketch given to the worker: its params in one file,
+read off the sketch a part at a time. At 279,649 curves ``Sketch.to_params`` stood the window 2.5 s in one call and the job's
+start message, written with the sketch in it by one ``json.dumps``, 0.9 s more.
 """
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import io
 import json
 import pickle
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +122,49 @@ def _params_ops(prefix: str, params: dict[str, Any]) -> list[tuple[str, str, Any
         else:
             ops.append((prefix + "set", key, value))
     return ops
+
+
+def params_in_parts(sketch: Sketch) -> Iterator[tuple[str, str, Any]]:
+    """``sketch.to_params()`` as ops of ``PART`` members at most, each read off the sketch as it is asked for. Which members
+    they are is settled here, at the call; the caller keeps the sketch from changing until the last is read (``Session.held``)."""
+    members = {key: list(getattr(sketch, key).values()) for key in _PARAM_LISTS}
+    bare = copy.copy(sketch)
+    bare.entities, bare.constraints, bare.dimensions = {}, {}, {}
+    rest = bare.to_params()
+
+    def parts() -> Iterator[tuple[str, str, Any]]:
+        for key, value in rest.items():
+            if key not in members:
+                yield ("set", key, value)
+                continue
+            for start in range(0, len(members[key]) or 1, PART):  # an empty list is a part too: its key is there
+                yield ("list", key, [member.to_dict() for member in members[key][start : start + PART]])
+
+    return parts()
+
+
+def write_params(parts: Iterator[tuple[str, str, Any]], path: str | Path, step: Callable[[], None] | None = None) -> None:
+    """``params_in_parts``' ops written to ``path``, each a pickle of its own; ``step`` is called after each (it may raise to
+    stop: a cancel)."""
+    with open(path, "wb") as file:
+        for part in parts:
+            pickle.dump(part, file, protocol=pickle.HIGHEST_PROTOCOL)
+            if step is not None:
+                step()
+
+
+def read_params(path: str | Path) -> dict[str, Any]:
+    """The params ``write_params`` wrote to ``path``."""
+    params: dict[str, Any] = {}
+    data = Path(path).read_bytes()
+    stream = io.BytesIO(data)
+    while stream.tell() < len(data):
+        op, key, value = _Reader(stream, [], []).load()
+        if op == "list":
+            params.setdefault(key, []).extend(value)
+        else:
+            params[key] = value
+    return params
 
 
 def _names_ops(field: str, names: NameMap) -> list[tuple[str, str, Any]]:

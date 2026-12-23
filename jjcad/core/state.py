@@ -242,6 +242,9 @@ _member_texts: weakref.WeakKeyDictionary[Any, dict[tuple[str, str], tuple[bytes,
 LARGE_TABLES = 5_000
 
 
+Changes = tuple[list[str], list[str], list[str]]  # the ids added, removed and modified, each sorted
+
+
 class _Reading(NamedTuple):
     """One reading of a large sketch's members (``read_keys``)."""
 
@@ -250,6 +253,7 @@ class _Reading(NamedTuple):
     found: dict[str, str]  # each member's key and text
     ids: list[str]  # the keys sorted
     digest: str
+    apart: list[tuple[_Reading, Changes]]  # the one reading this was last told apart from, and how (``_told_apart``)
 
 
 # feature -> its last two readings, so a large edit undone and done again is read once (the insert into an open sketch)
@@ -263,13 +267,43 @@ def _sorted_ids(ids: list[str]) -> list[str]:
     return runs[0] if len(runs) == 1 else list(heapq.merge(*runs))
 
 
-def prepare(feature: Any) -> None:
-    """A new feature's members read beforehand, on any thread (a large insert's, item E28), so the command that adds it
-    reads nothing of them on the window's."""
+def _read_beforehand(feature: Any) -> _Reading | None:
     keys = Keys()
     saved = feature.serialize()
     params = saved.get("params", {})
     _member_keys(feature, saved, params, {t: params[t] for t in MEMBER_TABLES if isinstance(params.get(t), list)}, keys)
+    return keys.large.get(feature.name)
+
+
+def prepare(feature: Any, replacing: Any = None) -> None:
+    """A new feature's members read beforehand, on any thread (a large insert's, item E28), so the command that adds it
+    reads nothing of them on the window's. ``replacing``: the feature of the same name that is to hold them (an insert into
+    the open sketch), itself read where no command has read it yet, and what the edit changes told beforehand too."""
+    now = _read_beforehand(feature)
+    was = _read_beforehand(replacing) if replacing is not None else None
+    if was is not None and now is not None:
+        _told_apart(was, now)
+
+
+def _told_apart(was: _Reading, now: _Reading) -> Changes:
+    """What changed from one reading of a large sketch to another, worked out once for the two whichever comes first (an
+    edit, its undo, its redo): kept with the later made, which holds the earlier, and that one lets go what it held."""
+    from jjcad.core.sketch.passes import walked
+
+    if now.apart and now.apart[0][0] is was:
+        return now.apart[0][1]
+    if was.apart and was.apart[0][0] is now:
+        added, removed, modified = was.apart[0][1]
+        return removed, added, modified
+    walked("members_compared", len(was.ids) + len(now.ids))
+    told = (
+        [key for key in now.ids if key not in was.found],
+        [key for key in was.ids if key not in now.found],
+        [key for key in now.ids if key in was.found and was.found[key] != now.found[key]],
+    )
+    was.apart.clear()
+    now.apart[:] = [(was, told)]
+    return told
 
 
 def hand_over(made: Any, feature: Any) -> None:
@@ -324,7 +358,7 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
     keys[f"feature:{feature.name}"] = json.dumps(_plain(rest), sort_keys=True) + "+" + digest.hexdigest()
     _member_texts[feature] = now
     if len(found) >= LARGE_TABLES:
-        keys.large[feature.name] = reading = _Reading(feature.name, dict(tables), found, _sorted_ids(list(found)), digest.hexdigest())
+        keys.large[feature.name] = reading = _Reading(feature.name, dict(tables), found, _sorted_ids(list(found)), digest.hexdigest(), [])
         _readings[feature] = [reading, *_readings.get(feature, [])[:1]]
     else:
         keys.update(found)
@@ -334,26 +368,39 @@ def _member_keys(feature: Any, saved: dict[str, Any], params: dict[str, Any], ta
     return True
 
 
-def changed_ids(before: dict[str, str], after: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
-    """The ids added, removed and modified between two ``entity_keys`` (or ``read_keys``), each sorted."""
+def changed_ids(before: dict[str, str], after: dict[str, str]) -> Changes:
+    """The ids added, removed and modified between two ``entity_keys`` (or ``read_keys``), each sorted. A large sketch that
+    came or went is told by its sorted ids with no look at a member, one large on both sides by ``_told_apart``, and one that
+    grew from a small sketch or was cut down to one by the small one's few members."""
+    from jjcad.core.sketch.passes import walked
+
     old, new = getattr(before, "large", {}), getattr(after, "large", {})
-    apart = [name for name in {**old, **new} if old.get(name) is not new.get(name)]  # the rest were not read again: no change
     added: list[str] = []
     removed: list[str] = []
-    alone = [name for name in apart if name not in old or name not in new]
-    if not any(key.startswith(f"{name}/") for name in alone for key in (before if name in new else after)):
-        for name in alone:  # a large sketch that came or went whole: all its members, sorted already
-            (added if name in new else removed).extend((new if name in new else old)[name].ids)
-        apart = [name for name in apart if name not in alone]
-    if apart:
-        before, after = dict(before), dict(after)
-        for name in apart:
-            before.update(old[name].found if name in old else {})
-            after.update(new[name].found if name in new else {})
+    modified: list[str] = []
+    told: set[str] = set()  # the small sketches' members told with the large one each became or was
+    for name in {**old, **new}:
+        was, now = old.get(name), new.get(name)
+        if was is now:
+            continue  # not read again: no change
+        if was is not None and now is not None:
+            for ids, more in zip((added, removed, modified), _told_apart(was, now), strict=True):
+                ids.extend(more)
+            continue
+        whole, small, other = (now, before, after) if now is not None else (was, after, before)
+        assert whole is not None
+        few = {key: text for key, text in small.items() if key.startswith(f"{name}/") and key not in other}
+        if few:
+            walked("members_compared", len(whole.ids))
+        come, gone = (added, removed) if now is not None else (removed, added)
+        come.extend([key for key in whole.ids if key not in few] if few else whole.ids)
+        gone.extend(key for key in few if key not in whole.found)
+        modified.extend(key for key, text in few.items() if key in whole.found and whole.found[key] != text)
+        told.update(few)
     return (
-        sorted([*added, *(key for key in after if key not in before)]),
-        sorted([*removed, *(key for key in before if key not in after)]),
-        sorted(key for key in after if key in before and after[key] != before[key]),
+        sorted([*added, *(key for key in after if key not in before and key not in told)]),
+        sorted([*removed, *(key for key in before if key not in after and key not in told)]),
+        sorted([*modified, *(key for key in after if key in before and after[key] != before[key])]),
     )
 
 

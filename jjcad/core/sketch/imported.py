@@ -99,9 +99,10 @@ class ImportFileError(SketchError):
 # file's size, and what it reaches again is counted. ``EXPANDED_MOST`` is the most any file may draw again, set from
 # what the slower of the two readers draws through its references within a second (measured on Dwayne's PC at the
 # item), the least any file may draw again. Item E28 made Insert fast (a worker, the region split in linear time) and the
-# most now follows what the file draws once (decision 615 (e)): its pieces reached the first time and its references
-# that draw, ``own``, counted in pieces, never in bytes, so a comment or geometry no reference reaches raises nothing
-# (S345 (4): a file's size is padded at no cost). A file may draw again ``EXPANDED_TIMES`` what it draws once, at least
+# most now follows what the file draws once (decision 615 (e)): its pieces drawn the first time, those no reference
+# reaches among them, and its references that draw, ``own``, the same in an SVG and a DXF; counted in pieces, never in
+# bytes, so a comment, or a block or a definition nothing draws, raises nothing (S345 (4): a file's size is padded at no
+# cost). A file may draw again ``EXPANDED_TIMES`` what it draws once, at least
 # ``EXPANDED_MOST`` and never past ``EXPANDED_CEILING`` (``most_again``): a page of text drawn glyph by glyph through
 # ``use`` draws 12,224 pieces once (80 glyphs of 2,224 pieces and 10,000 references) and 279,649 again.
 EXPANDED_MOST = 20_000

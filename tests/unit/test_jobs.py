@@ -648,6 +648,59 @@ def test_a_job_that_fails_in_the_app_leaves_no_worker_running(stand_in):
     assert job.process.poll() is not None  # a job that has ended holds no process
 
 
+def test_what_comes_before_a_worker_runs_on_the_jobs_thread_and_its_end_starts_the_worker(stand_in):
+    seen: list[tuple[str, bool]] = []
+    job = stand_in("done", before=lambda job: seen.append((threading.current_thread().name, job.process is None)))
+    assert job.wait(20) and job.state == "done", job.snapshot()
+    assert seen == [(f"job-{job.id}", True)]
+
+
+@pytest.mark.parametrize("how", ["cancelled", "failed"])
+def test_a_job_stopped_before_its_worker_starts_none(stand_in, how):
+    """``before`` has seen the cancel, or fails: the job ends so, tidied, with no worker ever started."""
+    reached, tidied = threading.Event(), []
+
+    def before(job: jobs.Job) -> None:
+        reached.set()
+        if how == "failed":
+            raise OSError("the disk is full")
+        until(lambda: job.cancel_requested)
+        raise jobs.JobCancelled
+
+    job = stand_in("done", before=before, cleanup=lambda: tidied.append(1))
+    assert reached.wait(10)
+    if how == "cancelled":
+        job.cancel()
+    assert job.wait(10) and job.state == how and job.process is None and tidied == [1]
+    assert job.error.code == {"cancelled": "job.cancelled", "failed": "internal.error"}[how]
+
+
+def test_what_a_job_made_is_given_once_and_nothing_of_its_work_stays_with_it(stand_in):
+    job = stand_in("done", after=lambda job, _report: [job.result["start"]["job"]])
+    assert job.wait(20) and job.state == "done", job.snapshot()
+    assert job.take() == ["job7"] and job.take() is None
+    assert job.params == {} == job._start_message and job._after is None and job.snapshot()["state"] == "done"
+
+
+def test_a_cancel_that_comes_as_the_last_of_the_work_here_is_done_is_a_cancel(stand_in):
+    job = stand_in("done", after=lambda job, _report: job.cancel() or "made")
+    assert job.wait(20) and job.state == jobs.CANCELLED
+    assert job.take() is None and job.error.code == "job.cancelled"
+
+
+@pytest.mark.parametrize("kind, brings", [("import.step", True), ("sketch.insert", True), ("sketch.read", False)])
+def test_the_jobs_that_bring_a_file_in_are_told_from_the_rest(tmp_path, kind, brings):
+    script, held = tmp_path / "stand_in.py", jobs.Jobs()
+    script.write_text(STAND_IN, encoding="utf-8")
+    assert not held.bringing_a_file()
+    job = held.start(kind, {"mode": "hold", "mark": str(tmp_path / "cancel.txt")}, command=[sys.executable, str(script)])
+    try:
+        assert held.bringing_a_file() is brings
+    finally:
+        held.cancel_all(5)
+    assert job.done and not held.bringing_a_file()
+
+
 def test_a_cancel_before_the_worker_is_up_waits_for_its_start(stand_in):
     """``cancel`` is never a worker's first line: a cancel that comes at once is sent after ``start``, and the job
     still ends as cancelled."""

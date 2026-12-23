@@ -185,7 +185,8 @@ class Spans:
         if not (math.isfinite(lo) and math.isfinite(hi) and math.isfinite(length)):
             self._everywhere.append(item)
             return
-        size = max(self.SMALLEST, math.frexp(length)[1])  # 2 ** size is longer than the stretch
+        # 2 ** size is longer than the stretch; one of no length (a level line's) has no exponent of its own
+        size = max(self.SMALLEST, math.frexp(length)[1]) if length > 0 else self.SMALLEST
         cells = self._sizes.setdefault(size, {})
         first, last = cell(lo, 2.0**size), cell(hi, 2.0**size)
         cells.setdefault(first, []).append(item)
