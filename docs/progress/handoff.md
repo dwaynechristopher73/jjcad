@@ -1,29 +1,29 @@
-# Hand-off note: build session PP79 (Phase 2.5: E28 passed, decisions 641 and 642), 2026-12-23
+# Hand-off note: build session PP80 (Phase 2.5: E29 passed, decisions 643 and 644), 2026-12-24
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-5`; decisions 1 to 642 and S1 to S358 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-6` at xhigh (route B, decision 642). Runs 1404 to 1406 and 1408 green at attempt 1; run 1407, on the first closing commit, red by a new test's reading on the runner's small canvas, fixed by `14e160b`.
-- E28 is passed at `ac54f8b`: item-check rounds wf_0955f563-91a and wf_e008033a-1d5 (the second: no reviewer blocker; Mr. Hamilton's two FAILs, three majors and three FLAGs fixed test first), the mutation step on every changed core line, step 19 by real input on the final code, the full gate 5941 passed.
-- Its deep steps: property passed; random order seed 194772 and three fuzz files fail, each the same on the code before the item (`.gate/pp79-older.log`; S358 (1); Q30, Q31).
-- The three fuzz files are in `.gate/pp79-fuzz/`, not in `tests/data/fuzz/`, where each would turn every gate red until its fix.
+- Branch `phase-2-5`; decisions 1 to 644 and S1 to S361 of `docs/status/phase-2-5-decisions.md` in force; M1 to M61. `get_session` read `claude-opus-5-6` at xhigh (route B, decision 642). Runs 1410 to 1413 green at attempt 1.
+- E29 is passed at `6bb26d3`: item-check rounds wf_4f474e1f-649 (a blocker, which was Mr. Hamilton's FAIL too, fixed in `2a29a8d`) and wf_29868394-678 (no blocker, no FAIL; its rows fixed in `6bb26d3`), the deep steps, the mutation step on every changed core and solver line, step 20 by real input, the full gate 6086 passed.
+- Q30, Q31 and Q32 are answered. S358 (1)'s two design files are in `tests/data/fuzz/jjcad/`, its STEP file is `tests/data/unsteady.step`.
+- E8d is not begun: the context line (86 percent at E29's last gate). Decision 631 (e) stands until it is merged: no AI client on a real design through the MCP add-on.
 
 ## Items left
 
-- The items the planner chat places ahead of M-R36 (decisions 631 (c), 640 (c) and 641 (a) to (c); S358 (1) and (3)); M-R36 (B); E8b once its SPEC passes Mr. Hamilton's gate; McKinley's K1 to K7; the route F item for E14e's and E14c's returns; the close-out.
+- E8d (B, its SPEC in place); then as decision 643 (e) orders: the method item, the SPECs of decision 632, 640 (c)'s item with S358 (3), `p25c1` step 17's root cause, M-R36, the close-out.
 
 ## Open points for Dwayne
 
 - For Dwayne (S348 (1), (4); S204; decision 536 (b)): mutmut 3.x's leftovers in the venv; PyMsgBox's, PyScreeze's and pytweening's licence files against PyPI's field; the worktree record at `b1910ec`; the candidates pending.
-- For the planner chat (S358 (1)): four faults older than E28 for an item of their own, first a changed design file whose damaged spline crashes the app inside PlaneGCS as it opens, unsaved work with it; then a design whose split never ends, a Scale the safety net refuses (seed 194772), a damaged STEP file OCCT sometimes never finishes in its worker.
-- For the planner chat (S358 (2) (e), (3)): a design that holds a large drawing stands the window as it is let go (0.4 s at 55,929 curves); the STEP import's ended job keeps its bodies; a show box on a large sketch takes 0.3 s a click at 111,872 curves.
-- For the planner chat (S355 (6), S339 (12), decision 641 (b), (c); S358 (5)): the mutation tool's method item; `p25c1` step 17's failing check; `items.py pass` takes an item that changed a UI test with no small-screen record.
+- For the planner chat (S361 (3), (5)): the Break tool counts no crossing that falls on a closed spline's seam itself; a slot with no width dimension changes its width as it is dragged past its other end, by up to 2.121 mm of 5 in one long move. Both older than E29.
+- For the planner chat (S360 (5), (7)): a point held on a curve lags the cursor, 12.5 mm at most on an 80 mm spline; one held on an open spline can run on past its end. Both older.
+- For the planner chat (S361 (7)): the snap tables' crossing search takes 2.1 s at 3,000 long parallel lines; older.
 
 ## Minors decided
 
-- Round 2's minor (a dialog closed as its read ends) and the reviewer's three notes taken in `ac54f8b`; round 1's note on a cancel sent straight after a start left as it is, the kill after 0.3 s ends such a job.
+- Round 1's minor and notes and round 2's minors and notes taken (S360 (7), S361); the code on a number that is not whole stays, for the raise sites' count.
 
 ## Method changes
 
-- None logged: the wrapper round the mutation tool is the session's own script, as PP78's (S355 (6)).
+- None logged: the wrapper round the mutation tool is the session's own script (`.gate/pp80_mutate_go.py`), as PP78's and PP79's.

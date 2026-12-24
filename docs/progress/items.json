@@ -6223,14 +6223,32 @@
    "chunk": "phase-2-5",
    "title": "Damaged design files and three older faults",
    "spec": "docs/specs/phase-2-5.md#e29",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP80"
    ],
    "started": "2026-12-24",
    "base": "592d67c9ae782335a863a36f3b421752177b72a5",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "49e31f3",
+    "2a29a8d",
+    "6bb26d3"
+   ],
+   "gate": {
+    "tree": "0e52041dd6f0875156308a8d817d9c493d52a198",
+    "full": {
+     "count": 6086,
+     "seconds": 2123.52,
+     "head": "2a29a8d",
+     "date": "2026-12-24T11:12:05"
+    }
+   },
+   "reviewer": "item-check, two rounds: round 1 (wf_4f474e1f-649) 1 blocker and 2 majors, the blocker (also Mr. Hamilton's FAIL) and one major fixed in 2a29a8d, the other answered by measurement (S360 (2), S361 (5)); round 2 (wf_29868394-678) no blocker and no FAIL, its major, minors and FLAGs fixed in 6bb26d3 (S361)",
+   "check": "item-check wf_29868394-678",
+   "explore": "p25c1 step 20 by real input on 49e31f3: five checks ok, both views read PASS and promoted",
+   "passed": "2026-12-24"
   },
   {
    "id": "E8d",

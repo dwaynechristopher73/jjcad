@@ -2499,3 +2499,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-24 06:46 answer Q30: decision 643 (a), answered 2026-12-24 06:46
 - 2026-12-24 06:46 answer Q31: decision 643 (a), answered 2026-12-24 06:46
 - 2026-12-24 06:46 start E29: started in session PP80
+- 2026-12-24 06:46 gate quick: passed, 13 passed in 15.19 s, 0.4 min (run 20261224-064647765596-16972)
+- 2026-12-24 08:08 gate full: passed, 6054 passed in 2141.07 s, 40.1 min (4.0 min of it the idle-input wait) (run 20261224-080856066560-31532)
+- 2026-12-24 09:33 gate quick: passed, 4598 passed in 1970.68 s, 33.5 min (run 20261224-093322274467-25288)
+- 2026-12-24 11:12 gate full: passed, 6086 passed in 2123.52 s, 35.9 min (run 20261224-111205127807-11580)
+- 2026-12-24 10:15 nightly 2026-12-24 (night 20261224-093357): property, the deep profile: 6 passed in 163.47s (0:02:43) (passed, 164.9 s); random order, seeds 194813 to 195012: 7 passed in 405.88s (0:06:45) (passed, 407.2 s); importer fuzz, 5 test file(s): 1 failed, 203 passed in 1893.14s (0:31:33) (failed, 1894.0 s); 1 defect(s) (Q32 in the queue)
+- 2026-12-24 11:12 pass E29: 49e31f3, 2a29a8d, 6bb26d3; full 6086 passed in 2123.52 s at 2a29a8d; reviewer: item-check, two rounds: round 1 (wf_4f474e1f-649) 1 blocker and 2 majors, the blocker (also Mr. Hamilton's FAIL) and one major fixed in 2a29a8d, the other answered by measurement (S360 (2), S361 (5)); round 2 (wf_29868394-678) no blocker and no FAIL, its major, minors and FLAGs fixed in 6bb26d3 (S361)
+- 2026-12-24 11:12 usage E29: session PP80 (2026-12-24 11:46Z to 16:12Z, the last request read) 248 requests (165 the session's, 83 its subagents'), tokens in 125482827 (106494857 the session's, 18987970 its subagents'), cached re-reads 123412934, new input 2069893, output 454460; weekly allowance weekly, all models: 58 percent at the start, 67 at the pass; Fable 26 and 34
+- 2026-12-24 11:13 answer Q32: decision S361 (2) (the session's own: the fault was E29's, fixed in 6bb26d3 with a failing test first), answered 2026-12-24 11:13
