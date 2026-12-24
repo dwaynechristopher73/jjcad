@@ -28,7 +28,7 @@ import re
 from typing import Any
 
 from jjcad.core.sketch import splines
-from jjcad.core.sketch.model import DIMENSION_TYPES, MOST_TURNS, TURN, Arc, BSpline, Line, Sketch, SketchError, Spline
+from jjcad.core.sketch.model import DIMENSION_TYPES, MOST_TURNS, TURN, Arc, BSpline, Line, Sketch, SketchError, Spline, has_point
 from jjcad.core.sketch.passes import walked
 
 log = logging.getLogger(__name__)
@@ -226,7 +226,7 @@ def _resolvable(sketch: Sketch, ref: str) -> str:
     entity = sketch.entities.get(entity_id)
     if entity is None:
         return f"{ref}, which is not in the sketch"
-    if sep and role not in entity.points():
+    if sep and not has_point(entity, role):
         return f"{ref}, but {entity_id} has no point called {role!r}"
     return ""
 

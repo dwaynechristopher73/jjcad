@@ -81,6 +81,13 @@ class SketchError(ValueError):
     code = "sketch.refused"
 
 
+def has_point(entity: Entity, role: str) -> bool:
+    """Whether ``entity`` has a point called ``role``: by its kind where the kind's points are the same for each, so that
+    an arc of an angle that is not finite, which has no place for its end, is not asked for one (item E29)."""
+    roles = _spec(entity.type).roles
+    return role in (roles if roles else entity.points())
+
+
 def plain_copy(value: Any) -> Any:
     """A copy of a constraint's params all the way down (dicts and lists; numbers and strings are shared), so the
     working copy, the committed feature and the undo history never share a pattern's nested direction settings
@@ -771,7 +778,7 @@ class Sketch:
             entity = self.entities.get(entity_id)
             if entity is None:
                 raise SketchError(f"{owner} refers to {entity_id}, which is not in the sketch")
-            if sep and role not in entity.points():
+            if sep and not has_point(entity, role):
                 raise SketchError(f"{owner} refers to {ref}, but {entity_id} has no point called {role!r}")
 
     def validate(self) -> None:

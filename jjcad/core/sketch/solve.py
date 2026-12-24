@@ -710,14 +710,12 @@ def _seat_middles(sketch: Sketch, wound: set[str]) -> None:
 
     fixed = {sketch.entity_of(ref) for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs}
     held = [c for c in sketch.constraints.values() if c.type == "midpoint" and not wound.isdisjoint(c.refs)] if wound else []
-    stood: dict[str, tuple[float, float]] = {}
-    for constraint in held:
-        curve = next(ref for ref in constraint.refs if ref in wound)
-        arc = sketch.entities[curve]
-        for ref in constraint.refs:
-            if ref != curve and not sketch.is_origin(ref) and sketch.entity_of(ref) not in fixed and isinstance(arc, Arc):
-                stood.setdefault(ref, sketch.point(ref))
-                sketch.set_point(ref, *arc_middle(arc))
+    middles = [(ref, sketch.entities[curve]) for c in held for curve in c.refs if curve in wound for ref in c.refs
+               if ref != curve and not sketch.is_origin(ref) and sketch.entity_of(ref) not in fixed]
+    stood = {ref: sketch.point(ref) for ref, _arc in middles}
+    for ref, arc in middles:
+        if isinstance(arc, Arc):
+            sketch.set_point(ref, *arc_middle(arc))
     if held:
         backend = build_backend(sketch, only=[ref for c in held for ref in c.refs if ref in wound])
         if backend.solve(probe=False, diagnose=False).status == "ok":

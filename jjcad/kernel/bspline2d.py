@@ -93,6 +93,12 @@ def clamp_ends(knots: list[float], mults: list[int], degree: int) -> tuple[list[
     return knots, mults
 
 
+def _finite(poles: list[tuple[float, float]], knots: list[float]) -> bool:
+    """Every number a number: with one that is not, OCCT's ``Segment`` wrote past its memory and ended the process (item
+    E29: a drawing the deep fuzz step made, a control point of ``nan``)."""
+    return all(math.isfinite(k) for k in knots) and all(math.isfinite(c) for pole in poles for c in pole)
+
+
 def clamp(poles: list[tuple[float, float]], knots: list[float], mults: list[int], degree: int) -> tuple[list[tuple[float, float]], list[float], list[int]]:
     """An open curve's control points, knots and multiplicities clamped at its two ends, the same curve: ``clamp_ends``,
     and for ends still not clamped OCCT's ``Segment`` over the curve's own domain. By the knots, never by where the curve
@@ -101,6 +107,8 @@ def clamp(poles: list[tuple[float, float]], knots: list[float], mults: list[int]
     knots, mults = clamp_ends(knots, mults, degree)
     if len(knots) != len(mults) or len(knots) < 2 or len(poles) < 2 or degree < 1 or (mults[0] == degree + 1 and mults[-1] == degree + 1):
         return poles, knots, mults
+    if not _finite(poles, knots):
+        return poles, knots, mults  # never OCCT's to clamp: the check names the number
     from OCP.Geom2d import Geom2d_BSplineCurve
     from OCP.gp import gp_Pnt2d
     from OCP.TColgp import TColgp_Array1OfPnt2d
@@ -163,7 +171,8 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
     error = 0.0
     try:  # OCCT's Standard_Failure from either step is a spline that cannot be read, said in words
         first, last = curve.FirstParameter(), curve.LastParameter()
-        if curve.Value(first).Distance(curve.Pole(1)) > 1e-12 or curve.Value(last).Distance(curve.Pole(curve.NbPoles())) > 1e-12:
+        off = curve.Value(first).Distance(curve.Pole(1)) > 1e-12 or curve.Value(last).Distance(curve.Pole(curve.NbPoles())) > 1e-12
+        if off and _finite(poles, flat_knots):
             curve.Segment(first, last)  # clamped at the domain's ends: the same curve
         if rational:
             reach = REACH_ULPS * math.ulp(max(abs(c) for pole in poles for c in pole))

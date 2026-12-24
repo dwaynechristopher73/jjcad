@@ -77,6 +77,7 @@ DAMAGE = [
     ("one knot", "open", _both(_set("knots", [0.0]), _set("mults", [4])), "knot"),
     ("no knot", "closed", _both(_set("knots", []), _set("mults", [])), "knot"),
     ("knots that stand still", "open", _at("knots", 2, lambda k: 0.0), "knot"),
+    ("a second knot that stands still", "open", _at("knots", 1, 0.0), "knot"),
     ("knots that go back", "closed", _both(_at("knots", 2, lambda k: 1.0), _at("knots", 1, lambda k: 2.0)), "knot"),
     ("more multiplicities than knots", "open", lambda d: d["mults"].insert(2, 5), "multiplicities"),  # f14f95eedfbc4bed's own
     ("fewer multiplicities than knots", "bspline", lambda d: d["mults"].pop(1), "multiplicities"),
@@ -158,10 +159,46 @@ def test_the_check_names_a_damaged_spline_in_words(kind, change, word):
     assert len(said) == 1 and said[0].startswith(f"{data['id']}'s curve is damaged: ") and word in said[0], said
 
 
+WHOLE = "a whole number from 1 to"
+SAYS = {  # each kind of refusal whole, as the open's box shows it after the sketch's name
+    "degree past OCCT's": f"B1's curve is damaged: its degree is 26, where a curve takes {WHOLE} 25.",
+    "one knot": "S1's curve is damaged: it has 1 knot, where a curve takes two at least.",
+    "no knot": "S1's curve is damaged: it has 0 knots, where a curve takes two at least.",
+    "a second knot that stands still": "S1's curve is damaged: its knot 2 (0.0) is not greater than the one before it (0.0).",
+    "knots that go back": "S1's curve is damaged: its knot 3 (1.0) is not greater than the one before it (2.0).",
+    "more multiplicities than knots": "S1's curve is damaged: it has 6 multiplicities for its 5 knots.",
+    "an inner multiplicity past the degree": f"S1's curve is damaged: its knot 2 has the multiplicity 4, where it takes {WHOLE} 3.",
+    "a first multiplicity short of the degree + 1": "S1's curve is damaged: its first knot has the multiplicity 3, where an open curve of degree 3 takes 4.",
+    "a last multiplicity past the degree + 1": "B1's curve is damaged: its last knot has the multiplicity 5, where an open curve of degree 3 takes 4.",
+    "a closed curve's ends past the degree": "S1's curve is damaged: its first and last knots have the multiplicities 4 and 4, where a closed curve takes one number at both, from 1 to 3.",
+    "a control point too many": "B1's curve is damaged: it has 8 control points, where its knots take 7.",
+    "too few control points for a closed curve": "S1's curve is damaged: it has 1 control point, where a curve of degree 3 with these knots takes 3 at least.",
+    "a parameter too few": "S1's curve is damaged: it has 4 parameters for its 5 fit points.",
+    "a parameter before the first knot": "S1's curve is damaged: the parameter of its fit point 1 (-1.0) is not within its knots, from 0.0 to 88.21440065875103.",
+}  # fmt: skip
+
+
+def test_each_kind_of_refusal_reads_whole():
+    cases = {name: (kind, change) for name, kind, change, _word in DAMAGE}
+    for name, says in SAYS.items():
+        assert Sketch.from_params(params_with(damaged(*cases[name]))).check() == [says]
+    turns = "times round its centre, where an arc takes 1,000 turns at most."
+    assert Sketch.from_params(arc_params(0.0, 4294967296.0)).check() == [f"A1 is damaged: it turns 683,565,276 {turns}"]
+    assert Sketch.from_params(arc_params(0.0, 1e300)).check() == [f"A1 is damaged: it turns 1.59e+299 {turns}"]
+    assert splines.misfit([0.0, 1.0], [2, 2], 2, 1, False, [0.0], 1) == "it has 1 fit point, where it takes two at least"
+    assert "takes 2 or 1" in splines.misfit([0.0, 1.0], [3, 2], 3, 1, False)
+    assert splines.shown(10**39) == str(10**39) and splines.shown(10**40) == f"{str(10**40)[:40]}..."
+    with pytest.raises(SketchError) as caught:
+        Sketch.from_params(params_with(damaged("open", _set("degree", 2.5))))
+    assert str(caught.value) == "Entity S1 (spline) is missing or has a bad value: its degree must be a whole number, not 2.5"
+
+
 @pytest.mark.parametrize("n", range(len(DAMAGE)), ids=[case[0] for case in DAMAGE])
 def test_the_solver_handed_a_damaged_spline_answers_a_coded_error_and_its_process_lives(solver_process, n):
     answer = solver_process.read("solver", n)
     assert answer["verdict"] == "refused" and answer["code"] == "sketch.curve.damaged" and "damaged" in answer["words"], answer
+    if DAMAGE[n][0] in SAYS:
+        assert answer["words"] == SAYS[DAMAGE[n][0]].rstrip("."), answer
 
 
 @pytest.mark.parametrize(("key", "value"), [("degree", 2.5), ("degree", "3"), ("degree", True), ("mults", 1.5), ("mults", None)])
@@ -218,7 +255,7 @@ def test_what_each_spline_tool_leaves_passes_the_rule():
     """The Spline tool (open, closed, started along a line), Insert Spline Fit Point, the curvature handles, a fit point's
     handle (its knot raised), Close and Open Spline (two joined ends among them), an Offset copy, a Mirror, a Scale, a Trim,
     a Break and Explode Text."""
-    met = cut = 0
+    met = 0
     for closed, fit in ((False, FIT), (True, RING)):
         s = Sketch()
         e = make_spline(s, fit, closed=closed)
@@ -254,21 +291,29 @@ def test_what_each_spline_tool_leaves_passes_the_rule():
     at = splines.curve2d(*(getattr(editor.sketch.entities["S1"], k) for k in ("poles", "knots", "mults", "degree"))).Value(5.0)
     assert editor.trim([("S1", (at.X(), at.Y()))]), editor.message
     met += _curves_of(editor.sketch)
+    # Break and Trim: a line across the curve, one closed piece running over the seam, past the period
     for closed, fit in ((False, FIT), (True, RING)):
-        # Break and Trim: of a closed spline one piece runs over the seam, past its period; the second pair of lines meets the
-        # curve at the seam's own fit point
-        for ends in (((15.0, -60.0), (15.0, 60.0)), ((-20.0, 0.0), (20.0, 0.0))):
-            for how in ("break", "trim"):
-                s = Sketch()
-                make_spline(s, fit, closed=closed)
-                s.add_line(*ends)
-                editor, _session = make(s)
-                on = splines.curve2d(*(getattr(s.entities["S1"], k) for k in ("poles", "knots", "mults", "degree", "closed"))).Value(3.0)
-                done = editor.break_at(["S1"]) if how == "break" else editor.trim([("S1", (on.X(), on.Y()))])
-                if done:
-                    met += _curves_of(editor.sketch)
-                    cut += 1
-    assert cut >= 5, cut  # (a line that only touches the curve cuts nothing)
+        for how in ("break", "trim"):
+            s = Sketch()
+            make_spline(s, fit, closed=closed)
+            s.add_line((15.0, -60.0), (15.0, 60.0))
+            editor, _session = make(s)
+            on = splines.curve2d(*(getattr(s.entities["S1"], k) for k in ("poles", "knots", "mults", "degree", "closed"))).Value(3.0)
+            done = editor.break_at(["S1"]) if how == "break" else editor.trim([("S1", (on.X(), on.Y()))])
+            pieces = [e for e in editor.sketch.entities.values() if e.type == "spline"]
+            assert done and len(pieces) == (2 if how == "break" else 1), (closed, how, editor.message)
+            met += _curves_of(editor.sketch)
+    # cut at the closed curve's seam itself, its first fit point, and once more: each piece ends on the seam
+    for how in ("break", "trim"):
+        s = Sketch()
+        e = make_spline(s, RING, closed=True)
+        far = splines.curve2d(e.poles, e.knots, e.mults, e.degree, True).Value(e.knots[-1] / 3)
+        cuts = [RING[0], (far.X(), far.Y())]
+        s.split_entity("S1", cuts) if how == "break" else s.trim_entity("S1", *cuts)
+        pieces = [e for e in s.entities.values() if e.type == "spline"]
+        assert len(pieces) == (2 if how == "break" else 1), how
+        assert all(min(math.dist(end, RING[0]) for end in (e.fit[0], e.fit[-1])) < 1e-6 for e in pieces), how
+        met += _curves_of(s)
     s = Sketch()
     s.add_text((0.0, 0.0), (60.0, 20.0), "Sage 85")
     explode_text(s, "T1")
@@ -419,9 +464,10 @@ def test_two_thousand_splines_through_random_fit_points_each_pass_the_rule():
     assert apart, "no spline here needs the rounding, so this test does not hold it"
 
 
-def test_a_point_put_on_a_closed_spline_at_its_seam_starts_a_lap_below_the_last_knot():
+def test_a_point_put_on_a_closed_spline_at_its_seam_starts_below_the_last_knot():
     """At the last knot of a closed curve PlaneGCS looks for the span after the last one, past its arrays, and the seam is
-    the last knot's place as well as the first's. The curve a held point is given runs twice round: the seam is half way."""
+    the last knot's place as well as the first's: the start is the first knot's. The curve a held point is given runs
+    twice round, so it starts at the seam between the laps, a whole lap below that curve's last knot."""
     rng = random.Random(644)
     late = []
     for n in range(200):
@@ -436,7 +482,10 @@ def test_a_point_put_on_a_closed_spline_at_its_seam_starts_a_lap_below_the_last_
         backend.add_spline(e.id, e.fit, e.params, e.knots, e.mults, e.poles, e.degree, e.closed)
         backend.add_point("P1", *s.entities["P1"].at)
         backend.add_constraint("K1", "coincident", ["P1", e.id])
+        nearest = backend._nearest_parameter(e.id, s.entities["P1"].at)
         u, lap = float(backend._sketch.get_param(backend._internal_params[-1])), e.knots[-1] - e.knots[0]
+        if not e.knots[0] <= nearest < e.knots[-1]:
+            late.append((n, nearest, e.knots[-1], "on the curve itself"))
         if abs(u - e.knots[0] - lap) > 1e-3 * lap or backend.worst_residual() > 1e-6:
             late.append((n, u, lap, backend.worst_residual()))
     assert not late, (len(late), late[:3])
@@ -480,6 +529,46 @@ def test_a_point_dragged_round_a_closed_spline_past_its_seam_stays_on_it(raised)
         u = float(solver.get_param(drag.backend._internal_params[-1]))
         assert last / 2 <= u <= 3 * last / 2, (part, u / last)  # half a lap of the solver's curve to spare on either side
     assert len(solves) <= 2 * drag.moves, (len(solves), drag.moves)  # pinned, and where that fails unpinned: none again for the seam
+
+
+def held_out_of_reach() -> Sketch:
+    """A fixed closed spline, a point on it, and the point asked to stand 300 mm from the Y axis, far past the curve."""
+    s = Sketch()
+    make_spline(s, [(40.0, 0.0), (15.0, 35.0), (-30.0, 24.0), (-36.0, -20.0), (10.0, -42.0)], closed=True)
+    s.add_constraint("fix", ["S1"])
+    s.add_point((40.0, 0.0))
+    s.add_constraint("coincident", ["P1", "S1"])
+    return s
+
+
+@pytest.mark.parametrize("far", [60.0, 300.0, 3000.0])
+def test_a_point_asked_further_out_than_its_closed_spline_reaches_is_refused(far):
+    """PlaneGCS carries the curve's last span on past its knots, to any distance: a solve that ends there is no solve."""
+    s = held_out_of_reach()
+    s.add_dimension("distance_x", ["origin", "P1"], far)
+    before = s.point("P1")
+    report = solve_sketch(s)
+    assert not report.ok and s.point("P1") == before, (report.status, s.point("P1"))
+
+
+def test_a_solve_that_ends_past_both_laps_twice_is_judged_from_inside_them():
+    s = held_out_of_reach()
+    from jjcad.core.sketch.solve import build_backend
+
+    backend = build_backend(s)
+    (param, first, lap, _tag), solver, solves = backend._round[0], backend._sketch, []
+
+    def ends_outside(*_args, **_kwargs):
+        solves.append(1)
+        solver.set_param(param, first + 2.4 * lap)
+        import planegcs
+
+        return planegcs.SolveStatus.Success
+
+    solver.solve = ends_outside
+    result = backend.solve(probe=False, diagnose=False)
+    assert len(solves) == 2 and 0 <= float(solver.get_param(param)) - first < 2 * lap
+    assert result.status == "failed" and backend.worst_residual() > 1.0  # the point is at the seam, the parameter 0.4 of a lap on
 
 
 # ---------------------------------------------------------------------------- arcs: the turns
@@ -527,7 +616,47 @@ def test_angles_that_are_no_numbers_are_left_for_the_refusal_that_names_them(swe
         start, end = unwound(0.5, sweep, None, one_way)
         assert start == 0.5 and (end == sweep or math.isnan(sweep) and math.isnan(end))
     assert regions._norm_angle(sweep) == 0.0
-    assert any("not finite" in words for words in Sketch.from_params(arc_params(0.0, sweep)).check())
+    params = arc_params(0.0, sweep)
+    params["entities"].append({"id": "P1", "type": "point", "linetype": "normal", "at": [1.0, 0.0]})
+    params["next_ids"]["P"] = params["next_ids"]["K"] = 1
+    for joined in (False, True):  # a reference to the arc's end asked for its place, and the file read as "math domain error"
+        params["constraints"] = [{"id": "K1", "type": "coincident", "refs": ["A1.end", "P1"], "badge": False}] if joined else []
+        assert any(words.startswith("A1 holds a number that is not finite") for words in Sketch.from_params(params).check()), joined
+
+
+def test_an_arc_far_round_both_ways_is_judged_by_its_sweep():
+    said = Sketch.from_params(arc_params(-600 * TURN, 600 * TURN)).check()
+    assert said == ["A1 is damaged: it turns 1,200 times round its centre, where an arc takes 1,000 turns at most."]
+
+
+def test_a_place_past_the_reach_is_named_beside_an_arc_that_has_none():
+    from jjcad.core.sketch.check import past_reach
+
+    s = Sketch.from_params(arc_params(0.0, math.inf))
+    s.add_line((0.0, 0.0), (0.0, 2e8))
+    assert any(words.startswith("L1's end lies") for words in past_reach(s))
+
+
+@pytest.mark.parametrize(
+    ("role", "at", "left"), [("end", 40.0, (30.0, 40.0)), ("end", 10.0, (30.0, 370.0)), ("start", 340.0, (340.0, 350.0)), ("start", 355.0, (-5.0, 350.0))]
+)
+def test_an_elliptical_arcs_end_put_past_the_other_stays_within_a_turn_of_it(role, at, left):
+    """``set_point`` moves the end it is given and no other: past the other end it goes the long way round."""
+    s = Sketch()
+    arc = s.add_ellipse_arc((0.0, 0.0), 10.0, 6.0, 0.0, math.radians(30.0), math.radians(350.0))
+    arc.set_point(role, *arc.at(math.radians(at)))
+    assert (math.degrees(arc.start_param), math.degrees(arc.end_param)) == pytest.approx(left, abs=1e-6)
+
+
+def test_a_point_on_a_closed_spline_adds_one_freedom_to_it():
+    """The curve run twice round that a held point is given adds no unknown of its own: its knots and weights are fixed."""
+    s = Sketch()
+    make_spline(s, RING, closed=True)
+    free = solve_sketch(s).dof
+    for n, at in enumerate(((0.0, 0.0), (30.0, 5.0)), 1):
+        s.add_point(at)
+        s.add_constraint("coincident", [f"P{n}", "S1"])
+        assert solve_sketch(s).dof == free + n
 
 
 def test_a_dragged_arcs_two_ways_of_reading_it_agree():
@@ -642,7 +771,8 @@ def test_a_point_at_a_dragged_arcs_middle_is_at_the_middle_of_the_arc_it_is_left
 @pytest.mark.parametrize(("role", "of", "to"), [("end", 300.0, 400.0), ("start", 0.0, -100.0)])
 def test_a_curved_slots_end_dragged_past_its_other_end_leaves_the_slot_whole(sketch_registry, role, of, to):
     """The slot's caps turn half a turn, so they are not taken back with its path and stand a whole turn from it as the drag
-    goes on: their own free angles take that up, and nothing else of the slot moves (the item check's row 3, measured)."""
+    goes on: their own free angles take that up (the item check's row 3, measured). The slot's centre, radius and width
+    change no more there than anywhere on the way: its width has no dimension, so a drag may change it a little."""
     from jjcad.plugins.sketch.slot_tools import curved_slot_outline
 
     def draw(s):
@@ -655,10 +785,10 @@ def test_a_curved_slots_end_dragged_past_its_other_end_leaves_the_slot_whole(ske
     editor.begin_drag(f"{path}.{role}", s.point(f"{path}.{role}"))
     for i in range(1, 41):
         a = math.radians(of + (to - of) * i / 40)
-        before = s.entities[path].center, s.entities[path].radius
+        before, width = (s.entities[path].center, s.entities[path].radius), s.entities[cap0].radius
         editor.drag_to((40.0 * math.cos(a), 40.0 * math.sin(a)))
         now = s.entities[path].center, s.entities[path].radius
-        assert abs(s.entities[path].sweep) <= TURN, i
+        assert abs(s.entities[path].sweep) <= TURN and abs(s.entities[cap0].radius - width) < 0.5, (i, width, s.entities[cap0].radius)
         assert math.dist(before[0], now[0]) < 1.0 and abs(before[1] - now[1]) < 1.0, (i, before, now)
         assert math.dist(s.point(f"{cap0}.center"), s.point(f"{path}.start")) < 1e-6 and math.dist(s.point(f"{cap1}.center"), s.point(f"{path}.end")) < 1e-6, i
     report = editor.end_drag()
@@ -739,13 +869,34 @@ def test_a_long_slanted_lines_snap_tables_do_not_grow_with_its_area():
     from jjcad.core.sketch.snaps import build_context
 
     s = Sketch()
-    s.add_line((0.0, 0.0), (20000.0, 20000.0))
+    s.add_line((-10000.0, -10000.0), (10000.0, 10000.0))
     s.add_line((0.0, 50.0), (100.0, 50.0))
     context = build_context(s)
     assert len(context.segment_grid.cells) < 20000, len(context.segment_grid.cells)
-    for at in ((10000.0, 10000.0), (55.0, 55.0)):
+    for at in ((10000.0, 10000.0), (55.0, 55.0), (-9000.0, -9000.0)):
         assert "L1" in {context.segments[i][0] for i in context.segment_grid.near(at, 1.0)}
     assert "L2" in {context.segments[i][0] for i in context.segment_grid.near((55.0, 50.0), 1.0)}
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("where", ["knots", "poles"])
+def test_an_unclamped_curve_with_a_number_that_is_none_is_left_for_the_check_to_name(where, bad):
+    """Its ends are not clamped, so it would go to OCCT to be clamped, in the app's own process, before the rule is asked."""
+    data = {
+        "id": "B1",
+        "type": "bspline",
+        "linetype": "normal",
+        "poles": [[0.0, 0.0], [5.0, 9.0], [9.0, 1.0], [14.0, 3.0]],
+        "knots": [float(i) for i in range(8)],
+        "mults": [1] * 8,
+        "degree": 3,
+    }
+    if where == "knots":
+        data["knots"][3] = bad
+    else:
+        data["poles"][1][0] = bad
+    said = Sketch.from_params(params_with(data)).check()
+    assert said and any(words.startswith("B1 holds a number that is not finite") for words in said), said
 
 
 def test_the_sketch_the_check_reads_is_left_as_it_was():

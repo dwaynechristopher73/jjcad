@@ -124,7 +124,7 @@ class PlaneGCSBackend:
         self._internal_params: list[int] = []  # free parameters owned by constraints (Equal on lines)
         self._internal_tags: list[int] = []  # equations that belong to an entity (a spline's fit points): never named, checked in the residuals
         self._ellipses: dict[str, dict[str, Any]] = {}  # entity id -> focus point, minor-radius parameter, last angle
-        self._round: list[tuple[int, float, float]] = []  # a point's free parameter on a closed spline, the curve's first knot and its lap
+        self._round: list[tuple[int, float, float, int]] = []  # a point's free parameter on a closed spline, the curve's first knot, its lap, the tag
         self._splines: dict[str, dict[str, Any]] = {}  # entity id -> poles, knots, mults, degree, periodic (splines and B-splines)
         self._point_sets: dict[str, list[str]] = {}  # entity id -> its point refs (an entity made of points only, such as text)
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
@@ -491,9 +491,10 @@ class PlaneGCSBackend:
                 sid, place = self._twice_round(b), place + lap if place - first < lap / 2 else place
             u = self._sketch.add_param(place)
             self._internal_params.append(u)
+            tag = self._sketch.point_on_bspline(pt, sid, u, driving=driving)
             if self._splines[b]["periodic"]:
-                self._round.append((u, first, lap))
-            return [self._sketch.point_on_bspline(pt, sid, u, driving=driving)]
+                self._round.append((u, first, lap, tag))
+            return [tag]
         return [self._sketch.point_on_arc(pt, sid, driving=driving)]
 
     def _spline_curve(self, entity_id: str):
@@ -510,7 +511,8 @@ class PlaneGCSBackend:
         projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*point), self._spline_curve(entity_id))
         if projector.NbPoints() == 0:
             raise SolverError(f"{entity_id}: the point cannot be put on the spline from where it is")
-        return float(projector.LowerDistanceParameter())
+        u, data = float(projector.LowerDistanceParameter()), self._splines[entity_id]
+        return float(data["knots"][0]) if data["periodic"] and u >= data["knots"][-1] else u  # a closed curve's seam: its first knot (E29 (a))
 
     def _axis(self, cid: str, refs: list[str], driving: bool, line_fn, points_fn) -> list[int]:
         if len(refs) == 1:
@@ -1975,18 +1977,23 @@ class PlaneGCSBackend:
     def _run(self, algorithm: str):
         """PlaneGCS's solve; then each point's free parameter on a closed spline is put back near the middle of the curve
         run twice round (``_twice_round``), the same place of it, so the next solve too has half a lap to either side. A
-        solve that took one past both laps, where PlaneGCS reads past its arrays, is made again from inside them."""
+        solve that took one past both laps, where PlaneGCS reads past its arrays or carries the end span on, is made again
+        from inside them; one that ends outside once more is judged from inside, unsolved, by the residuals."""
         status = self._sketch.solve(ALGORITHMS[algorithm])
-        return self._sketch.solve(ALGORITHMS[algorithm]) if self._brought_round() else status
+        if self._brought_round():
+            status = self._sketch.solve(ALGORITHMS[algorithm])
+            self._brought_round()
+        return status
 
     def _brought_round(self) -> bool:
         """Every point's parameter on a closed spline put within half a lap of the middle; whether one was past both laps."""
         past = False
-        for param, first, lap in self._round:
+        for param, first, lap, tag in self._round:
             u = float(self._sketch.get_param(param))
             if math.isfinite(u) and not lap / 2 <= u - first <= 3 * lap / 2:
                 past = past or not 0 <= u - first < 2 * lap
                 self._sketch.set_param(param, first + lap / 2 + (u - first - lap / 2) % lap)
+                self._sketch.constraint_error(tag)  # PlaneGCS looks for the parameter's span as it reads the error, and only then
         return past
 
     def _twice_round(self, entity_id: str) -> int:
