@@ -1,0 +1,22 @@
+{
+ "command": "sketch.arc.tangent",
+ "ask": "points.1.at.0 = the number 1e+308",
+ "params": {
+  "points": [
+   {
+    "at": [
+     20.0,
+     0.0
+    ],
+    "joins": "L1.end"
+   },
+   {
+    "at": [
+     1e+308,
+     10.0
+    ]
+   }
+  ]
+ },
+ "found": "it ended in internal.error, not a refusal: ValueError: cannot convert float NaN to integer"
+}

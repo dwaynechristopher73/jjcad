@@ -23,7 +23,7 @@ from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.entity_types import EntitySpec
 from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, EllipseArc, Entity, SketchError, Spline, Text, read_angles
-from jjcad.kernel.bspline2d import clamp_ends
+from jjcad.kernel.bspline2d import clamp
 
 log = logging.getLogger(__name__)
 
@@ -433,12 +433,12 @@ def _bspline_curve(e: BSpline) -> Any:
 
 
 def _bspline_from(d: dict[str, Any]) -> Entity:
-    poles = [tuple(map(float, p)) for p in d["poles"]]
+    poles = [(float(x), float(y)) for x, y in d["poles"]]
     if len(poles) < 2:
         raise ValueError("a B-spline needs at least two poles")
     degree = _whole(d["degree"], "degree")
-    # a design saved before item E29 can hold an inserted curve with a knot past its clamped end: the same curve without it
-    knots, mults = clamp_ends([float(k) for k in d["knots"]], [_whole(m, "multiplicities") for m in d["mults"]], degree)
+    # a design saved before item E29 can hold an inserted curve whose ends are not clamped by its knots: the same curve, clamped
+    poles, knots, mults = clamp(poles, [float(k) for k in d["knots"]], [_whole(m, "multiplicities") for m in d["mults"]], degree)
     return BSpline(d["id"], d["linetype"], poles=poles, knots=knots, mults=mults, degree=degree)
 
 

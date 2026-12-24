@@ -56,6 +56,8 @@ def unwound(start: float, end: float, was: tuple[float, float] | None = None, on
     angles before, is the one taken back (``Arc.set_point`` moves the end it is given), without ``was`` the second.
     ``one_way``: an elliptical arc, which runs counter-clockwise alone, so one turned below nothing is the long way round."""
     sweep = end - start
+    if not math.isfinite(sweep):  # a number past any a float holds went into it: ``Sketch.check``'s to name
+        return start, end
     turns = math.floor(sweep / TURN) if one_way else math.copysign(max(0.0, math.floor((abs(sweep) - 1e-9) / TURN)), sweep)
     if not turns:
         return start, end
@@ -621,11 +623,10 @@ class Sketch:
         """A control-point B-spline (Explode Text's curved pieces, departure 10)."""
         if len(poles) < 2:
             raise SketchError("A B-spline needs at least two poles")
-        from jjcad.kernel.bspline2d import clamp_ends
+        from jjcad.kernel.bspline2d import clamp
 
-        ends, counts = clamp_ends([float(k) for k in knots], [int(m) for m in mults], int(degree))
-        return self._add(BSpline(self.new_id("bspline"), linetype, poles=[(float(x), float(y)) for x, y in poles], knots=ends,
-                                 mults=counts, degree=int(degree)))  # type: ignore[return-value]
+        points, ends, counts = clamp([(float(x), float(y)) for x, y in poles], [float(k) for k in knots], [int(m) for m in mults], int(degree))
+        return self._add(BSpline(self.new_id("bspline"), linetype, poles=points, knots=ends, mults=counts, degree=int(degree)))  # type: ignore[return-value]
 
     def remove_entity(self, entity_id: str) -> list[str]:
         """Remove an entity with every constraint and dimension that refers to

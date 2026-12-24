@@ -278,7 +278,7 @@ def _unit(dx: float, dy: float) -> tuple[float, float]:
 def _norm_angle(a: float) -> float:
     """``a`` within a turn, from nothing. In one step (item E29): a turn taken off at a time never ended on a damaged
     arc's angle, 4294967296 among them, though its two angles were near each other."""
-    a = math.fmod(a, 2 * math.pi)
+    a = math.fmod(a, 2 * math.pi) if math.isfinite(a) else 0.0
     if a < 0:
         a += 2 * math.pi
     return a if a < 2 * math.pi else 0.0

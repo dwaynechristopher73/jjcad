@@ -166,8 +166,8 @@ def misfit(knots, mults, poles: int, degree, closed: bool, params=None, fit: int
     PlaneGCS checks none of this and reads its arrays by it (``ConstraintPointOnBSpline``, ``BSpline::splineValue``): a
     file whose spline had five multiplicities for four knots ended the app as it opened. With what is asked here every
     place it reads is inside them: a span's first pole is the sum of the multiplicities up to it, so the control points
-    must be as many as the knots say, and at a closed curve's last knot it looks for a span after the last one, so no
-    parameter may stand there. OCCT asks the same of its own curves but for the parameters, which are JJ CAD's."""
+    must be as many as the knots say, and at a closed curve's last knot it looks for a span after the last one, so no fit
+    point's parameter may stand there (a free point's has a lap to spare: the backend's ``_twice_round``). OCCT asks the same of its own curves but for the parameters, which are JJ CAD's."""
     if not is_whole(degree) or not 1 <= degree <= MAX_DEGREE:
         return f"its degree is {shown(degree)}, where a curve takes a whole number from 1 to {MAX_DEGREE}"
     degree, count = int(degree), len(knots)

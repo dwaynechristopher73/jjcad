@@ -91,7 +91,6 @@ _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
 # others a failed solve's second tries, in FreeCAD's order (``Sketch::internalSolve``; item E22, decision 353)
 ALGORITHMS = {"dogleg": planegcs.Algorithm.DogLeg, "levenberg_marquardt": planegcs.Algorithm.LevenbergMarquardt, "bfgs": planegcs.Algorithm.BFGS}
 SECOND_TRIES: tuple[str, ...] = ("levenberg_marquardt", "bfgs")
-SEAM_TRIES = 4  # solves again after a point's parameter went past a closed spline's seam: one does it but beside the seam
 
 
 class PlaneGCSBackend:
@@ -125,7 +124,7 @@ class PlaneGCSBackend:
         self._internal_params: list[int] = []  # free parameters owned by constraints (Equal on lines)
         self._internal_tags: list[int] = []  # equations that belong to an entity (a spline's fit points): never named, checked in the residuals
         self._ellipses: dict[str, dict[str, Any]] = {}  # entity id -> focus point, minor-radius parameter, last angle
-        self._round: list[tuple[int, float, float]] = []  # a point's free parameter on a closed spline, and the curve's first and last knot
+        self._round: list[tuple[int, float, float]] = []  # a point's free parameter on a closed spline, the curve's first knot and its lap
         self._splines: dict[str, dict[str, Any]] = {}  # entity id -> poles, knots, mults, degree, periodic (splines and B-splines)
         self._point_sets: dict[str, list[str]] = {}  # entity id -> its point refs (an entity made of points only, such as text)
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
@@ -486,10 +485,14 @@ class PlaneGCSBackend:
             return [self._sketch.point_on_ellipse(pt, self._ellipse_id(b), driving=driving)]
         if kind in ("spline", "bspline"):
             # on a B-spline at a free parameter, started at the nearest point of the curve as it is now
-            u = self._sketch.add_param(self._nearest_parameter(b, self.point(a)))
+            place = self._nearest_parameter(b, self.point(a))
+            if self._splines[b]["periodic"]:  # on the curve run twice round, half a lap or more from either end of it
+                first, lap = float(self._splines[b]["knots"][0]), float(self._splines[b]["knots"][-1]) - float(self._splines[b]["knots"][0])
+                sid, place = self._twice_round(b), place + lap if place - first < lap / 2 else place
+            u = self._sketch.add_param(place)
             self._internal_params.append(u)
             if self._splines[b]["periodic"]:
-                self._round.append((u, float(self._splines[b]["knots"][0]), float(self._splines[b]["knots"][-1])))
+                self._round.append((u, first, lap))
             return [self._sketch.point_on_bspline(pt, sid, u, driving=driving)]
         return [self._sketch.point_on_arc(pt, sid, driving=driving)]
 
@@ -507,10 +510,7 @@ class PlaneGCSBackend:
         projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*point), self._spline_curve(entity_id))
         if projector.NbPoints() == 0:
             raise SolverError(f"{entity_id}: the point cannot be put on the spline from where it is")
-        u, data = float(projector.LowerDistanceParameter()), self._splines[entity_id]
-        # a closed curve's seam is its first knot's place and its last's: at the last PlaneGCS looks for the span after it,
-        # past its arrays (item E29 (a))
-        return float(data["knots"][0]) if data["periodic"] and u >= data["knots"][-1] else u
+        return float(projector.LowerDistanceParameter())
 
     def _axis(self, cid: str, refs: list[str], driving: bool, line_fn, points_fn) -> list[int]:
         if len(refs) == 1:
@@ -1973,29 +1973,35 @@ class PlaneGCSBackend:
         return SECOND_TRIES
 
     def _run(self, algorithm: str):
-        """PlaneGCS's solve, again while it leaves a point's parameter on a closed spline outside the curve's knots (item
-        E29 (a)): there it reads past its arrays, or carries the curve's end span on, and calls a point off the curve
-        solved. The parameter is taken back by whole turns, the same place of the curve, and the solve goes on from there.
-        One that still ends outside stands within them unsolved, for the residuals to judge."""
+        """PlaneGCS's solve; then each point's free parameter on a closed spline is put back near the middle of the curve
+        run twice round (``_twice_round``), the same place of it, so the next solve too has half a lap to either side. A
+        solve that took one past both laps, where PlaneGCS reads past its arrays, is made again from inside them."""
         status = self._sketch.solve(ALGORITHMS[algorithm])
-        for _ in range(SEAM_TRIES):
-            if not self._brought_round():
-                return status
-            status = self._sketch.solve(ALGORITHMS[algorithm])
-        self._brought_round()
-        return status
+        return self._sketch.solve(ALGORITHMS[algorithm]) if self._brought_round() else status
 
     def _brought_round(self) -> bool:
-        """Every point's parameter on a closed spline put within its knots, below the last; whether one was not."""
-        moved = False
-        for param, first, last in self._round:
+        """Every point's parameter on a closed spline put within half a lap of the middle; whether one was past both laps."""
+        past = False
+        for param, first, lap in self._round:
             u = float(self._sketch.get_param(param))
-            if not first <= u < last and math.isfinite(u):
-                u = first + math.fmod(u - first, last - first)
-                u = u if u >= first else u + (last - first)
-                self._sketch.set_param(param, u if u < last else first)
-                moved = True
-        return moved
+            if math.isfinite(u) and not lap / 2 <= u - first <= 3 * lap / 2:
+                past = past or not 0 <= u - first < 2 * lap
+                self._sketch.set_param(param, first + lap / 2 + (u - first - lap / 2) % lap)
+        return past
+
+    def _twice_round(self, entity_id: str) -> int:
+        """A closed spline as PlaneGCS is given it for a point held on it (item E29 (a)): the same control points, the curve
+        run through twice, so its seam is an inner knot half way. On the curve itself a point pulled over the seam had its
+        parameter run on past the last knot, where PlaneGCS reads past its knots (JJ CAD's closed splines have two there)
+        or carries the last span on: the point left the curve, the solve calling itself ok. Made once for each curve."""
+        data = self._splines[entity_id]
+        if "twice" not in data:
+            s, knots, mults = self._sketch, data["knots"], data["mults"]
+            lap = float(knots[-1]) - float(knots[0])
+            ids = [s.add_param(float(k), fixed=True) for k in (*knots, *(k + lap for k in knots[1:]))]
+            weights = [s.add_param(1.0, fixed=True) for _ in range(2 * len(data["poles"]))]
+            data["twice"] = s.add_bspline(data["start"], data["end"], [*data["poles"], *data["poles"]], weights, ids, [*mults, *mults[1:]], data["degree"], True)
+        return data["twice"]
 
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S, algorithm: str = "dogleg") -> SolveResult:
         """With ``algorithm`` another than the first (a failed solve's second try, item E22, decision 353), the

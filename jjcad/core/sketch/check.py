@@ -185,7 +185,11 @@ def past_reach(sketch: Sketch) -> list[str]:
 
     walked("past_reach", len(sketch.entities))
     for entity in sketch.entities.values():
-        for role, point in entity.points().items():
+        try:
+            points = entity.points()
+        except ValueError:  # an angle that is not finite has no point (item E29): ``problems`` names it
+            continue
+        for role, point in points.items():
             distance = math.hypot(*point) if all(math.isfinite(c) for c in point) else 0.0
             if distance > REACH_MM:
                 out.append(f"{entity.id}'s {_role(entity, role)} lies {_mm(distance)} from the sketch's origin, {REACH_WORDS}.")

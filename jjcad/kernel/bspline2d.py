@@ -27,7 +27,7 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple
 
-from jjcad.core.errors import coded
+from jjcad.core.errors import coded, is_kernel_failure
 
 
 # An approximation is never asked for finer than this many units in the last place of the curve's largest coordinate
@@ -93,6 +93,37 @@ def clamp_ends(knots: list[float], mults: list[int], degree: int) -> tuple[list[
     return knots, mults
 
 
+def clamp(poles: list[tuple[float, float]], knots: list[float], mults: list[int], degree: int) -> tuple[list[tuple[float, float]], list[float], list[int]]:
+    """An open curve's control points, knots and multiplicities clamped at its two ends, the same curve: ``clamp_ends``,
+    and for ends still not clamped OCCT's ``Segment`` over the curve's own domain. By the knots, never by where the curve
+    starts: on even knots, with its end points repeated, a curve starts on its first point and is not clamped (item E29's
+    check). Numbers that make no curve come back as they are, for ``splines.misfit`` to name."""
+    knots, mults = clamp_ends(knots, mults, degree)
+    if len(knots) != len(mults) or len(knots) < 2 or len(poles) < 2 or degree < 1 or (mults[0] == degree + 1 and mults[-1] == degree + 1):
+        return poles, knots, mults
+    from OCP.Geom2d import Geom2d_BSplineCurve
+    from OCP.gp import gp_Pnt2d
+    from OCP.TColgp import TColgp_Array1OfPnt2d
+    from OCP.TColStd import TColStd_Array1OfInteger, TColStd_Array1OfReal
+
+    points, places, counts = TColgp_Array1OfPnt2d(1, len(poles)), TColStd_Array1OfReal(1, len(knots)), TColStd_Array1OfInteger(1, len(mults))
+    try:
+        for i, (x, y) in enumerate(poles, 1):
+            points.SetValue(i, gp_Pnt2d(float(x), float(y)))
+        for i, (k, m) in enumerate(zip(knots, mults), 1):
+            places.SetValue(i, float(k))
+            counts.SetValue(i, int(m))
+        curve = Geom2d_BSplineCurve(points, places, counts, degree)
+        curve.Segment(curve.FirstParameter(), curve.LastParameter())
+    except Exception as exc:  # OCCT's refusal of what makes no curve, or a number it cannot be given
+        if not (is_kernel_failure(exc) or isinstance(exc, (TypeError, ValueError, OverflowError))):
+            raise
+        return poles, knots, mults
+    ends = range(1, curve.NbKnots() + 1)
+    knots, mults = clamp_ends([curve.Knot(i) for i in ends], [curve.Multiplicity(i) for i in ends], degree)
+    return [(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)], knots, mults
+
+
 def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: int, weights: list[float] | None, tolerance: float) -> Clamped:
     """The curve of ``poles`` on ``flat_knots`` (``len(poles) + degree + 1`` of them) as a clamped non-rational
     B-spline; ``ValueError`` in words for a curve OCCT refuses or cannot approximate. A rational curve is approximated
@@ -145,9 +176,10 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
     except Exception as exc:  # noqa: BLE001
         raise ValueError(f"OCCT could not clamp or approximate the spline: {exc}") from None
     numbers = range(1, curve.NbKnots() + 1)
-    knots, mults = clamp_ends([curve.Knot(i) for i in numbers], [curve.Multiplicity(i) for i in numbers], curve.Degree())
+    points = [(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)]
+    points, knots, mults = clamp(points, [curve.Knot(i) for i in numbers], [curve.Multiplicity(i) for i in numbers], curve.Degree())
     return Clamped(
-        poles=[(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)],
+        poles=points,
         knots=knots,
         mults=mults,
         degree=curve.Degree(),

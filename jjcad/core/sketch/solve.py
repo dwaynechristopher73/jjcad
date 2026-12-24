@@ -710,16 +710,21 @@ def _seat_middles(sketch: Sketch, wound: set[str]) -> None:
 
     fixed = {sketch.entity_of(ref) for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs}
     held = [c for c in sketch.constraints.values() if c.type == "midpoint" and not wound.isdisjoint(c.refs)] if wound else []
+    stood: dict[str, tuple[float, float]] = {}
     for constraint in held:
         curve = next(ref for ref in constraint.refs if ref in wound)
         arc = sketch.entities[curve]
         for ref in constraint.refs:
             if ref != curve and not sketch.is_origin(ref) and sketch.entity_of(ref) not in fixed and isinstance(arc, Arc):
+                stood.setdefault(ref, sketch.point(ref))
                 sketch.set_point(ref, *arc_middle(arc))
     if held:
         backend = build_backend(sketch, only=[ref for c in held for ref in c.refs if ref in wound])
         if backend.solve(probe=False, diagnose=False).status == "ok":
             write_back(sketch, backend, refit=False)
+        else:  # not half made: the commit's own solve starts from where the solve before left it
+            for ref, place in stood.items():
+                sketch.set_point(ref, *place)
 
 
 def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True) -> bool:
@@ -771,6 +776,7 @@ class _Read:
             entity = copy.copy(sketch.entities[entity_id])
             spec_of(entity).read_from_solver(backend, entity)
             self.fields[entity_id] = {field.name: getattr(entity, field.name) for field in dataclasses.fields(entity)}
+        self.wound: set[str] = set(getattr(backend, "wound", ()))  # the arcs read back within a turn (item E29 (e))
 
     def write(self, entity: Any) -> None:
         for name, value in self.fields[entity.id].items():
@@ -779,8 +785,8 @@ class _Read:
 
 def _let_go(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, pieces: int, placing: _Placing) -> Any:
     """``backend``, or where the sketch is of many pieces and nothing after the solve asks it anything but the piece's
-    geometry (no offset link's distance, no placed copy's seed, no wound arc's middle), that geometry alone."""
-    if pieces <= LET_GO_PAST or placing.copies or any(c.type in ("offset", "midpoint") for c in piece.constraints) or any(sketch.entities[e].type not in _PLAIN for e in piece.entities):
+    geometry (no offset link's distance, no placed copy's seed), that geometry alone."""
+    if pieces <= LET_GO_PAST or placing.copies or any(c.type == "offset" for c in piece.constraints) or any(sketch.entities[e].type not in _PLAIN for e in piece.entities):
         return backend
     read = _Read(sketch, piece, backend)
     close = getattr(backend, "close", None)
@@ -801,8 +807,8 @@ def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, Any]], placing: _Pl
                 backend.write(entity)
             else:
                 spec_of(entity).read_from_solver(backend, entity)
-        if not isinstance(backend, _Read):  # a piece that holds an offset link or a Midpoint keeps its backend
-            wound |= getattr(backend, "wound", set())
+        wound |= getattr(backend, "wound", set())
+        if not isinstance(backend, _Read):  # a piece that holds an offset link keeps its backend
             by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
     if placing.copies:
         _place_copies(sketch, placing, turns or {})
