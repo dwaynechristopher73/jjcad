@@ -28,6 +28,8 @@ tests/unit/test_svg_fuzz.py  # walks tests/data for every .svg
 tests/unit/test_jjcad_fuzz.py  # walks tests/data for every .jjcad
 tests/unit/test_step_fuzz.py  # walks tests/data for every .step
 tests/unit/test_fuzzing.py  # walks tests/data and its kept fuzz inputs
+tests/unit/test_damaged_designs.py  # reads two of the kept fuzz inputs
+tests/unit/sketch/test_damaged_curves.py  # walks tests/data for every .jjcad, .dxf and .svg
 tests/unit/test_usage_report.py  # walks tests/data/usage_transcripts
 only tests/unit/test_base_judge.py tests/judged_at_once.py tests/replay_parity.py tests/ui/conftest.py tests/ui/golden.py tests/ui/golden/conftest.py tests/ui/imagecompare.py tests/ui/sketch/conftest.py tests/ui/watchdog.py tests/unit/sketch/conftest.py tests/unit/test_kb_gen.py tests/untyped_steps.py  # edits their real text and judges the change; 173 s, so not at every change
 only tests/unit/test_command_records.py tests/golden/registry.json  # compares the registry with its golden

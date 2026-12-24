@@ -213,3 +213,38 @@ def test_a_pattern_copy_selected_without_its_seed_is_refused_pointing_to_the_see
     assert editor.sketch.to_params() == before and len(session.pushed) == pushed
     assert editor.scale_refusal([copies[0], copies[1]], "C1.center", 2.0).startswith("The first circle is a pattern copy, driven by its seed")
     assert editor.scale_refusal(["C1", copies[0]], "C1.center", 2.0) == ""  # the seed with a copy: allowed
+
+
+def held_source() -> tuple:
+    """L2 offset from L1 by 3 mm (a copy, 40 mm long), L1's start joined to a fixed point and its length held at 40, free
+    to turn: a scaled or turned L2 cannot keep its link."""
+    s = Sketch()
+    s.add_line((0.0, 0.0), (40.0, 0.0))
+    s.add_point((0.0, 0.0))
+    s.add_point((10.0, -50.0))  # P2, what it is scaled and turned about
+    s.add_constraint("fix", ["P1"])
+    s.add_constraint("coincident", ["L1.start", "P1"])
+    editor, session = make(s)
+    assert editor.add_dimension("distance", ["L1.start", "L1.end"]) is not None
+    assert editor.offset("L1", 3.0, 1), editor.message
+    return editor, session
+
+
+@pytest.mark.parametrize("change", ["scale", "rotate"])
+def test_what_a_dropped_offset_link_had_taken_along_goes_back_where_it_stood(change):
+    """Item E29 (c) (Q30, the random-order run's seed 194772): the source of a scaled copy is moved along before the solve,
+    so that the link can be met; where the solve cannot keep the link and drops it, the source was left where it had been
+    taken, and the commit's own solve brought it back turned (or, in the seed, could not)."""
+    from jjcad.core.sketch.move import MoveSpec
+
+    editor, session = held_source()
+    source, pushed = editor.sketch.entities["L1"].to_dict(), len(session.pushed)
+    if change == "scale":
+        assert editor.scale(["L2"], "P2", 2.0), editor.message
+        assert math.dist(*editor.sketch.entities["L2"].points().values()) == pytest.approx(80.0)
+    else:
+        assert editor.move(["L2"], MoveSpec("rotate", angle=math.radians(70.0), pivot_ref="P2")), editor.message
+    assert not [c for c in editor.sketch.constraints.values() if c.type == "offset"], editor.message
+    now = editor.sketch.entities["L1"].to_dict()
+    assert now["start"] == pytest.approx(source["start"], abs=1e-9) and now["end"] == pytest.approx(source["end"], abs=1e-9), (source, now)
+    assert len(session.pushed) == pushed + 1

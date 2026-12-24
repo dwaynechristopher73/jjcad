@@ -91,6 +91,7 @@ _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
 # others a failed solve's second tries, in FreeCAD's order (``Sketch::internalSolve``; item E22, decision 353)
 ALGORITHMS = {"dogleg": planegcs.Algorithm.DogLeg, "levenberg_marquardt": planegcs.Algorithm.LevenbergMarquardt, "bfgs": planegcs.Algorithm.BFGS}
 SECOND_TRIES: tuple[str, ...] = ("levenberg_marquardt", "bfgs")
+SEAM_TRIES = 4  # solves again after a point's parameter went past a closed spline's seam: one does it but beside the seam
 
 
 class PlaneGCSBackend:
@@ -124,6 +125,7 @@ class PlaneGCSBackend:
         self._internal_params: list[int] = []  # free parameters owned by constraints (Equal on lines)
         self._internal_tags: list[int] = []  # equations that belong to an entity (a spline's fit points): never named, checked in the residuals
         self._ellipses: dict[str, dict[str, Any]] = {}  # entity id -> focus point, minor-radius parameter, last angle
+        self._round: list[tuple[int, float, float]] = []  # a point's free parameter on a closed spline, and the curve's first and last knot
         self._splines: dict[str, dict[str, Any]] = {}  # entity id -> poles, knots, mults, degree, periodic (splines and B-splines)
         self._point_sets: dict[str, list[str]] = {}  # entity id -> its point refs (an entity made of points only, such as text)
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
@@ -148,6 +150,8 @@ class PlaneGCSBackend:
         self._last_dof: int = 0
         self._diagnosis_s = 0.0  # the last diagnosis's own time: the probe starts none it cannot finish (item E14)
         self._moved_at_load = False  # a loader wrote geometry before any solve (a sweep's end, a Symmetry's turn): not ``settled``
+        # the arcs read back within a turn whose angles stood past one here, noted as they are read (``model.unwound``, E29)
+        self.wound: set[str] = set()
 
     def close(self) -> None:
         """This backend is done with: the solver goes as its last reference does, not at some later collection. The
@@ -281,6 +285,7 @@ class PlaneGCSBackend:
         point ``<id>.p<i>`` held on it at its parameter; the poles are hidden
         points. Open: 2N + 4 degrees of freedom; closed: 2N + 2."""
         self._check_new(entity_id)
+        self._check_form(entity_id, knots, mults, poles, degree, closed, params, len(fit))
         s = self._sketch
         fit_refs = [f"{entity_id}.p{i}" for i in range(len(fit))]
         fit_ids = [self._new_point(ref, x, y) for ref, (x, y) in zip(fit_refs, fit)]
@@ -309,6 +314,7 @@ class PlaneGCSBackend:
         """A control-point B-spline (Explode Text): hidden poles, ``.start``
         and ``.end`` tied to the first and last pole (clamped)."""
         self._check_new(entity_id)
+        self._check_form(entity_id, knots, mults, poles, degree, False)
         s = self._sketch
         start = self._new_point(f"{entity_id}.start", *poles[0])
         end = self._new_point(f"{entity_id}.end", *poles[-1])
@@ -319,6 +325,17 @@ class PlaneGCSBackend:
         self._params[entity_id] = ends + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
         self._splines[entity_id] = {**bs, "poles": pole_ids, "knots": list(knots), "mults": list(mults), "degree": int(degree), "periodic": False, "fit": []}
         self._order.append(entity_id)
+
+    @staticmethod
+    def _check_form(entity_id: str, knots, mults, poles, degree, closed: bool, params=None, fit: int | None = None) -> None:
+        """A spline whose numbers do not fit one another is refused before PlaneGCS is handed it (item E29 (a)): it reads
+        past its arrays by them and ends the process."""
+        from jjcad.core.errors import coded
+        from jjcad.core.sketch.splines import misfit
+
+        why = misfit(knots, mults, len(poles), degree, closed, params, fit)
+        if why:
+            raise coded(SolverError(f"{entity_id}'s curve is damaged: {why}"), "sketch.curve.damaged", ids=[entity_id])
 
     def _bspline(self, poles, knots, mults, degree: int, periodic: bool, start: int | None = None, end: int | None = None) -> tuple[dict[str, int], list[int]]:
         s = self._sketch
@@ -471,6 +488,8 @@ class PlaneGCSBackend:
             # on a B-spline at a free parameter, started at the nearest point of the curve as it is now
             u = self._sketch.add_param(self._nearest_parameter(b, self.point(a)))
             self._internal_params.append(u)
+            if self._splines[b]["periodic"]:
+                self._round.append((u, float(self._splines[b]["knots"][0]), float(self._splines[b]["knots"][-1])))
             return [self._sketch.point_on_bspline(pt, sid, u, driving=driving)]
         return [self._sketch.point_on_arc(pt, sid, driving=driving)]
 
@@ -488,7 +507,10 @@ class PlaneGCSBackend:
         projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*point), self._spline_curve(entity_id))
         if projector.NbPoints() == 0:
             raise SolverError(f"{entity_id}: the point cannot be put on the spline from where it is")
-        return float(projector.LowerDistanceParameter())
+        u, data = float(projector.LowerDistanceParameter()), self._splines[entity_id]
+        # a closed curve's seam is its first knot's place and its last's: at the last PlaneGCS looks for the span after it,
+        # past its arrays (item E29 (a))
+        return float(data["knots"][0]) if data["periodic"] and u >= data["knots"][-1] else u
 
     def _axis(self, cid: str, refs: list[str], driving: bool, line_fn, points_fn) -> list[int]:
         if len(refs) == 1:
@@ -1951,7 +1973,29 @@ class PlaneGCSBackend:
         return SECOND_TRIES
 
     def _run(self, algorithm: str):
-        return self._sketch.solve(ALGORITHMS[algorithm])
+        """PlaneGCS's solve, again while it leaves a point's parameter on a closed spline outside the curve's knots (item
+        E29 (a)): there it reads past its arrays, or carries the curve's end span on, and calls a point off the curve
+        solved. The parameter is taken back by whole turns, the same place of the curve, and the solve goes on from there.
+        One that still ends outside stands within them unsolved, for the residuals to judge."""
+        status = self._sketch.solve(ALGORITHMS[algorithm])
+        for _ in range(SEAM_TRIES):
+            if not self._brought_round():
+                return status
+            status = self._sketch.solve(ALGORITHMS[algorithm])
+        self._brought_round()
+        return status
+
+    def _brought_round(self) -> bool:
+        """Every point's parameter on a closed spline put within its knots, below the last; whether one was not."""
+        moved = False
+        for param, first, last in self._round:
+            u = float(self._sketch.get_param(param))
+            if not first <= u < last and math.isfinite(u):
+                u = first + math.fmod(u - first, last - first)
+                u = u if u >= first else u + (last - first)
+                self._sketch.set_param(param, u if u < last else first)
+                moved = True
+        return moved
 
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S, algorithm: str = "dogleg") -> SolveResult:
         """With ``algorithm`` another than the first (a failed solve's second try, item E22, decision 353), the
@@ -2118,6 +2162,9 @@ class PlaneGCSBackend:
                 values = self.ellipse_arc(entity_id)
                 if values[3] < DEGENERATE_LENGTH or abs(values[6] - values[5]) < DEGENERATE_LENGTH:
                     out.append(entity_id)
+                elif math.dist(self.point(f"{entity_id}.start"), self.point(f"{entity_id}.end")) < DEGENERATE_LENGTH:
+                    out.append(entity_id)  # a whole turn, as an arc's above: an elliptical arc of one does not read back
+                    closed.append(entity_id)
             elif kind == "spline":
                 fit = [self.point(ref) for ref in self._splines[entity_id]["fit"]]
                 if any(math.dist(a, b) < DEGENERATE_LENGTH for a, b in zip(fit, fit[1:])):

@@ -164,9 +164,9 @@ def scale_entities(sketch: Sketch, ids, point_ref: str, factor: float) -> ScaleR
             for which in ("direction1", "direction2"):
                 params[which] = {**params[which], "distance": float(params[which]["distance"]) * factor}
             constraint.params = params
-    follow_offsets(sketch, objects, sim)  # an offset partner left behind would be read as cut from its link (X15)
+    followed = follow_offsets(sketch, objects, sim)  # an offset partner left behind would be read as cut from its link (X15)
     with kept_pieces(sketch):
-        settled = settle(sketch, objects, drop=True, what="scale")
+        settled = settle(sketch, objects, drop=True, what="scale", followed=followed)
     return ScaleResult(objects, rescaled, settled.dropped)
 
 

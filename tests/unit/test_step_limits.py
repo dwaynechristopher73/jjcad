@@ -237,3 +237,27 @@ def test_a_job_past_its_time_limit_with_its_memory_at_the_cap_is_told_as_the_tim
 def test_the_size_sentence_tells_the_two_figures_apart_just_past_the_most():
     words = importers.too_large("near.step", importers.MOST_BYTES + 40_000)
     assert words == "near.step was not imported: it is 512.04 MB, more than the 512 MB JJ CAD reads from one STEP file."
+
+
+def test_a_step_file_occt_does_not_always_finish_reading_ends_every_time_read_or_refused_in_words():
+    """``unsteady.step`` (a damaged ``two_boxes.step`` the fuzz found, S358 (1) (d); item E29): OCCT's ``ReadFile`` reads it
+    in one process and turns for ever in the next, about one in three through this worker, nothing of JJ CAD's running
+    beside it. The worker's limit is what ends it: twelve reads under a limit of 5 s, four at a time."""
+    ends: dict[str, int] = {}
+    for _ in range(3):
+        reads = [StepImport(DATA / "unsteady.step", timeout=5.0).start() for _ in range(4)]
+        try:
+            for read in reads:
+                assert read.wait(40), "a read did not end: the worker's limit did not hold it"
+                try:
+                    how = f"{len(read.finish().bodies)} bodies"
+                except StepImportError as exc:
+                    assert "unsteady.step" in str(exc) and exc.code in ("job.timed_out", "job.worker_crashed", "import.step.read", "import.step.failed"), str(exc)
+                    how = exc.code
+                ends[how] = ends.get(how, 0) + 1
+                assert read.job is not None and read.job.process is not None and read.job.process.poll() is not None, "the worker is still running"
+        finally:
+            for read in reads:
+                read.cancel()
+    print(f"\nunsteady.step, twelve reads: {ends}")
+    assert sum(ends.values()) == 12

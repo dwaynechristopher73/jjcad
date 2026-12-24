@@ -12,7 +12,8 @@ it (an ``ImportedDrawing`` whose every coordinate is a finite number) or refuse 
 - ``crash``: the importer raised something else, or the reader process died;
 - ``hang``: no answer within the time limit (the reader process is stopped, and a new one started);
 - ``slow``: it answered, but past the file's time budget (``SLOW_LIMIT``, below the hang's limit): a file that costs
-  seconds is on its way to one that hangs, and is kept before it does;
+  seconds is on its way to one that hangs, and is kept before it does (the STEP import's own time refusal,
+  ``TIMED_OUT``, is a refusal: item E29 (d));
 - ``bad``: it read the file into a coordinate that is not a finite number.
 
 Four readers (``EXTENSION``): the DXF and SVG importers, the design file's (``fileformat.load``, a ``.jjcad`` read as
@@ -58,6 +59,10 @@ TIME_LIMIT = 20.0  # seconds one file may take: the samples read in milliseconds
 SLOW_LIMIT = {"step": 15.0}  # a file's time budget, below the hang's limit; ``SLOW_DEFAULT`` for a reader not named
 SLOW_DEFAULT = 10.0  # the first file's time holds its reader process's start, some 2 s on a busy runner (run 974)
 STEP_TIMEOUT = 17.0  # the STEP import's own limit in the fuzz: past its budget, inside the hang's
+# The import's refusal at that limit: OCCT turns for ever on some damaged files, now and then on the same one, and the
+# import's worker is stopped and the file refused in words, as architecture rule 10 means (item E29 (d))
+TIMED_OUT = "job.timed_out"
+NOT_SEEDS = frozenset({"unsteady.step"})  # such a file, a test's own (test_step_limits.py): each changed copy could wait out the limit
 EXTENSION = {"dxf": ".dxf", "svg": ".svg", "jjcad": ".jjcad", "step": ".step"}
 # The two designs of one free 2,000-segment outline are left out: a changed dimension on that piece is PlaneGCS's
 # dense solve, 15.6 s (decision 445 (c), backlog row P100), which the deep profile's seed 777 met as a read of 17.6 s,
@@ -79,7 +84,7 @@ def seeds(kind: str) -> list[Path]:
     """The sample files of one kind the fuzz starts from: the tests' own, in name order, none larger than the
     kind's ``SEED_MOST``."""
     most = SEED_MOST.get(kind)
-    return sorted(p for p in DATA.glob("*" + EXTENSION[kind]) if p.is_file() and (most is None or p.stat().st_size <= most))
+    return sorted(p for p in DATA.glob("*" + EXTENSION[kind]) if p.is_file() and p.name not in NOT_SEEDS and (most is None or p.stat().st_size <= most))
 
 
 def start_seed() -> int:
@@ -351,7 +356,7 @@ class Reader:
         answer = self.send(f"{kind}\t{path}")
         took = time.perf_counter() - began
         budget = SLOW_LIMIT.get(kind, SLOW_DEFAULT) if self.slow_limit is None else self.slow_limit
-        if took > budget and not a_fault(answer):
+        if took > budget and not a_fault(answer) and answer.get("code") != TIMED_OUT:
             return {
                 "verdict": "slow",
                 "words": f"over its time budget of {budget:g} s",

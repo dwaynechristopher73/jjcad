@@ -77,6 +77,22 @@ def _distinct(flat: list[float]) -> tuple[list[float], list[int]]:
     return knots, mults
 
 
+def clamp_ends(knots: list[float], mults: list[int], degree: int) -> tuple[list[float], list[int]]:
+    """An open curve's knots with an outermost one past an end that is clamped already taken in: the same curve, its ends'
+    multiplicities ``degree + 1``. The first and the last of a curve's flat knots never bear on it, so a drawing may hold
+    any there (0, 0, 0, 0, 5, 5, 5, 5.1 for a cubic that ends at 5), and OCCT keeps them as a knot of their own. PlaneGCS
+    finds a point's span by counting from the first knot, so on such a curve it read another span, and past its arrays
+    from degree 2 on (item E29 (a))."""
+    knots, mults = list(knots), list(mults)
+    if len(mults) == len(knots) > 2 and mults[0] == 1 and mults[1] == degree:
+        del knots[0], mults[0]
+        mults[0] = degree + 1
+    if len(mults) == len(knots) > 2 and mults[-1] == 1 and mults[-2] == degree:
+        del knots[-1], mults[-1]
+        mults[-1] = degree + 1
+    return knots, mults
+
+
 def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: int, weights: list[float] | None, tolerance: float) -> Clamped:
     """The curve of ``poles`` on ``flat_knots`` (``len(poles) + degree + 1`` of them) as a clamped non-rational
     B-spline; ``ValueError`` in words for a curve OCCT refuses or cannot approximate. A rational curve is approximated
@@ -128,10 +144,12 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
         raise
     except Exception as exc:  # noqa: BLE001
         raise ValueError(f"OCCT could not clamp or approximate the spline: {exc}") from None
+    numbers = range(1, curve.NbKnots() + 1)
+    knots, mults = clamp_ends([curve.Knot(i) for i in numbers], [curve.Multiplicity(i) for i in numbers], curve.Degree())
     return Clamped(
         poles=[(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)],
-        knots=[curve.Knot(i) for i in range(1, curve.NbKnots() + 1)],
-        mults=[curve.Multiplicity(i) for i in range(1, curve.NbKnots() + 1)],
+        knots=knots,
+        mults=mults,
         degree=curve.Degree(),
         approximated=rational,
         error=error,

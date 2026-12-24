@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from jjcad.core.sketch.model import Arc, Circle, Entity, Line, Point, SketchError
+from jjcad.core.sketch.model import MOST_TURNS, TURN, Arc, Circle, Entity, Line, Point, SketchError, read_angles, unwound
 
 ARC_STEP = math.pi / 16  # the polyline step of an arc or circle (chunk 2's hit-test sampling, unchanged)
 
@@ -175,7 +175,7 @@ def _arc_in(backend, e: Arc) -> None:
 
 def _arc_out(backend, e: Arc) -> None:
     cx, cy, r, a0, a1 = backend.arc(e.id)
-    e.set_geometry((cx, cy), r, a0, a1)
+    e.set_geometry((cx, cy), r, *read_angles(backend, e.id, (a0, a1), (e.start_angle, e.end_angle)))
 
 
 # ---------------------------------------------------------------------------- the built-ins
@@ -194,10 +194,10 @@ def _circle_from(data: dict[str, Any]) -> Entity:
 
 
 def _arc_from(data: dict[str, Any]) -> Entity:
-    return Arc(
-        data["id"], data.get("linetype", "normal"), center=tuple(data["center"]), radius=float(data["radius"]),
-        start_angle=float(data["start_angle"]), end_angle=float(data["end_angle"]),
-    )
+    a0, a1 = float(data["start_angle"]), float(data["end_angle"])
+    if abs(a1 - a0) <= MOST_TURNS * TURN:  # past it the angles stay as they are, for ``Sketch.check`` to refuse
+        a0, a1 = unwound(a0, a1)
+    return Arc(data["id"], data.get("linetype", "normal"), center=tuple(data["center"]), radius=float(data["radius"]), start_angle=a0, end_angle=a1)
 
 
 CENTRE = {"center": "centre"}

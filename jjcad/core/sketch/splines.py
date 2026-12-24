@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from jjcad.core.errors import is_kernel_failure
 
 SAMPLES_PER_SPAN = 12
+MAX_DEGREE = 25  # OCCT's own most (``BSplCLib::MaxDegree``)
 
 
 @dataclass
@@ -144,6 +145,70 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False, start_t
         degree=curve.Degree(),
         periodic=curve.IsPeriodic(),
     )
+
+
+def is_whole(value) -> bool:
+    """A whole number, written as one or as a decimal with nothing after its point; a flag is none."""
+    return not isinstance(value, bool) and (isinstance(value, int) or (isinstance(value, float) and value.is_integer()))
+
+
+def shown(value) -> str:
+    """A stored value as a sentence quotes it: a damaged file's number can run to any length."""
+    text = repr(value)
+    return text if len(text) <= 40 else f"{text[:40]}..."
+
+
+def misfit(knots, mults, poles: int, degree, closed: bool, params=None, fit: int | None = None) -> str:
+    """Why a stored spline's numbers do not make a curve, in words that follow "its curve is damaged:"; "" when they do
+    (item E29 (a)). ``poles`` counts its control points; ``params`` and ``fit`` are a fit-point spline's parameters and
+    the count of its fit points, None for a control-point curve.
+
+    PlaneGCS checks none of this and reads its arrays by it (``ConstraintPointOnBSpline``, ``BSpline::splineValue``): a
+    file whose spline had five multiplicities for four knots ended the app as it opened. With what is asked here every
+    place it reads is inside them: a span's first pole is the sum of the multiplicities up to it, so the control points
+    must be as many as the knots say, and at a closed curve's last knot it looks for a span after the last one, so no
+    parameter may stand there. OCCT asks the same of its own curves but for the parameters, which are JJ CAD's."""
+    if not is_whole(degree) or not 1 <= degree <= MAX_DEGREE:
+        return f"its degree is {shown(degree)}, where a curve takes a whole number from 1 to {MAX_DEGREE}"
+    degree, count = int(degree), len(knots)
+    if count < 2:
+        return f"it has {count} knot{'' if count == 1 else 's'}, where a curve takes two at least"
+    still = next((i for i in range(1, count) if not knots[i] > knots[i - 1]), None)
+    if still is not None:
+        return f"its knot {still + 1} ({shown(knots[still])}) is not greater than the one before it ({shown(knots[still - 1])})"
+    if len(mults) != count:
+        return f"it has {len(mults)} multiplicities for its {count} knots"
+    bad = next((i for i, m in enumerate(mults) if not is_whole(m) or m < 1 or (0 < i < count - 1 and m > degree)), None)
+    if bad is not None:
+        most = f"a whole number from 1 to {degree}" if 0 < bad < count - 1 else "a whole number of 1 or more"
+        return f"its knot {bad + 1} has the multiplicity {shown(mults[bad])}, where it takes {most}"
+    first, last, total = int(mults[0]), int(mults[-1]), sum(int(m) for m in mults)
+    if closed:
+        if first != last or first > degree:
+            return f"its first and last knots have the multiplicities {shown(first)} and {shown(last)}, where a closed curve takes one number at both, from 1 to {degree}"
+        wanted, least = total - last, degree + 1 - first
+    else:
+        ends = (degree + 1, 1) if degree == 1 else (degree + 1,)  # Insert DXF stored a curve of degree 1 whose ends have 1 (``clamp_ends``)
+        for name, m in (("first", first), ("last", last)):
+            if m not in ends:
+                return f"its {name} knot has the multiplicity {shown(m)}, where an open curve of degree {degree} takes {' or '.join(str(e) for e in ends)}"
+        wanted, least = total - degree - 1, degree + 1
+    if poles != wanted:
+        return f"it has {poles} control points, where its knots take {shown(wanted)}"
+    if poles < least:
+        return f"it has {poles} control point{'' if poles == 1 else 's'}, where a curve of degree {degree} with these knots takes {least} at least"
+    if fit is None:
+        return ""
+    params = params if params is not None else []
+    if fit < 2:
+        return f"it has {fit} fit point{'' if fit == 1 else 's'}, where it takes two at least"
+    if len(params) != fit:
+        return f"it has {len(params)} parameters for its {fit} fit points"
+    for i, u in enumerate(params):
+        near = 1e-9 * max(1.0, abs(u))  # ``knot_index``'s rounding: the parameters are Python's sums and the knots OCCT's
+        if not (knots[0] - near <= u and (u < knots[-1] if closed else u <= knots[-1] + near)):
+            return f"the parameter of its fit point {i + 1} ({shown(u)}) is not within its knots, from {shown(knots[0])} to {shown(knots[-1])}"
+    return ""
 
 
 def curve2d(poles, knots, mults, degree: int, periodic: bool = False):

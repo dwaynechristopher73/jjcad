@@ -45,6 +45,34 @@ def _spec(type_name: str):
     return entity_spec(type_name)
 
 
+TURN = 2 * math.pi
+MOST_TURNS = 1000  # an arc stored with more turns than this is damage: no drag reaches it (item E29 (b)); ``Sketch.check`` refuses it
+
+
+def unwound(start: float, end: float, was: tuple[float, float] | None = None, one_way: bool = False) -> tuple[float, float]:
+    """An arc's two angles with the whole turns past one taken off: the arc its ends and its way round say (item E29 (e)).
+    An arc of one whole turn stays one. PlaneGCS's angles have no turn, so a drag of an end on past the other wound the
+    arc: 380 degrees, drawn as the whole circle, whose edge was another arc. The end that moved more from ``was``, the
+    angles before, is the one taken back (``Arc.set_point`` moves the end it is given), without ``was`` the second.
+    ``one_way``: an elliptical arc, which runs counter-clockwise alone, so one turned below nothing is the long way round."""
+    sweep = end - start
+    turns = math.floor(sweep / TURN) if one_way else math.copysign(max(0.0, math.floor((abs(sweep) - 1e-9) / TURN)), sweep)
+    if not turns:
+        return start, end
+    if was is not None and abs(start - was[0]) > abs(end - was[1]):
+        return start + turns * TURN, end
+    return start, end - turns * TURN
+
+
+def read_angles(backend: Any, entity_id: str, angles: tuple[float, float], was: tuple[float, float], one_way: bool = False) -> tuple[float, float]:
+    """A solved arc's angles as its entity keeps them, ``unwound``; one that was wound is noted on the backend (``wound``),
+    whose own angles stay as they are: a point it holds at the middle stands at the wound arc's (``solve._seat_middles``)."""
+    kept = unwound(*angles, was, one_way)
+    if kept != angles and hasattr(backend, "wound"):
+        backend.wound.add(entity_id)
+    return kept
+
+
 class SketchError(ValueError):
     """A sketch that cannot be used, said in plain English."""
 
@@ -289,13 +317,11 @@ class EllipseArc(Entity):
             self.center = (float(x), float(y))
             return
         # an end moves along the ellipse to the parameter it stands for, as near the old one as it can
-        old = self.start_param if role == "start" else self.end_param
+        was = (self.start_param, self.end_param)
+        old = was[0] if role == "start" else was[1]
         t = self.parameter_of(x, y)
         t += 2 * math.pi * round((old - t) / (2 * math.pi))
-        if role == "start":
-            self.start_param = t
-        else:
-            self.end_param = t
+        self.start_param, self.end_param = unwound(t, was[1], (math.inf, was[1]), True) if role == "start" else unwound(was[0], t, None, True)
 
     def to_dict(self) -> dict[str, Any]:
         return {**super().to_dict(), "center": list(self.center), "major": self.major, "minor": self.minor, "angle": self.angle,
@@ -564,7 +590,8 @@ class Sketch:
             raise SketchError(f"An arc needs a positive radius, not {radius}")
         if abs(end_angle - start_angle) < 1e-12:
             raise SketchError("An arc needs a non-zero sweep")
-        return self._add(Arc(self.new_id("arc"), linetype, center=(float(center[0]), float(center[1])), radius=float(radius), start_angle=float(start_angle), end_angle=float(end_angle)))  # type: ignore[return-value]
+        a0, a1 = unwound(float(start_angle), float(end_angle))
+        return self._add(Arc(self.new_id("arc"), linetype, center=(float(center[0]), float(center[1])), radius=float(radius), start_angle=a0, end_angle=a1))  # type: ignore[return-value]
 
     def add_ellipse(self, center: tuple[float, float], major: float, minor: float, angle: float, linetype: str = "normal") -> Ellipse:
         """An ellipse (chunk 4 item 10): semi-axes with ``major >= minor > 0``, the major axis at ``angle`` radians."""
@@ -594,8 +621,11 @@ class Sketch:
         """A control-point B-spline (Explode Text's curved pieces, departure 10)."""
         if len(poles) < 2:
             raise SketchError("A B-spline needs at least two poles")
-        return self._add(BSpline(self.new_id("bspline"), linetype, poles=[(float(x), float(y)) for x, y in poles], knots=[float(k) for k in knots],
-                                 mults=[int(m) for m in mults], degree=int(degree)))  # type: ignore[return-value]
+        from jjcad.kernel.bspline2d import clamp_ends
+
+        ends, counts = clamp_ends([float(k) for k in knots], [int(m) for m in mults], int(degree))
+        return self._add(BSpline(self.new_id("bspline"), linetype, poles=[(float(x), float(y)) for x, y in poles], knots=ends,
+                                 mults=counts, degree=int(degree)))  # type: ignore[return-value]
 
     def remove_entity(self, entity_id: str) -> list[str]:
         """Remove an entity with every constraint and dimension that refers to

@@ -101,6 +101,7 @@ CATALOGUE: dict[str, str] = {
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
+    "sketch.curve.damaged": "A curve's stored numbers make no curve (a spline whose knots do not fit its control points): a damaged file's, or an add-on's; the solver was not given it.",
     "sketch.end.joined": "The end picked is joined to other geometry and the tool moves a free end only; nothing changed.",
     "sketch.fillet.apart": "The two lines picked do not meet and Fillet does not lengthen a line; the fix extends both to their corner.",
     "sketch.fillet.no_fit": "No fillet of that radius fits on the curves picked; a smaller radius may.",

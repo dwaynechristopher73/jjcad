@@ -1536,6 +1536,7 @@ Each UI item writes its steps into the script as it is built and runs them with 
 | 13 | The triangle's dimension edited from 14.88 to 72.70 and back; the tangent line's radius from 40 to 2 | the triangle on its own side at each value; the line on its own side, or the refusal's sentence | E10 |
 | 14 | A line drawn, undone and drawn again; Box1 removed with Box2's body selected | the new line's id is new (the state check); the body still selected | E2 |
 | 15 | Box picked in the S search | a box in the view; the title marked changed | E3a |
+| 20 | With an unsaved Box, File > Open of a design whose spline is damaged | the box's sentence names the sketch and the curve; the design, its star and its undo step as they were | E29 |
 
 ## ROADMAP.md: the text before and after (part (d))
 

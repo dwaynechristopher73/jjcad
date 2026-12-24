@@ -155,6 +155,22 @@ def test_a_file_read_past_its_time_budget_is_kept_as_slow(tmp_path):
     )
 
 
+def test_an_import_that_ends_at_its_own_time_limit_has_refused_the_file():
+    """The STEP import stops its worker at a time of its own and says so (architecture rule 10): a file OCCT never finishes
+    reading (``unsteady.step``) is refused in words then, past the fuzz's budget or not (item E29 (d)). Any other late
+    refusal is still slow."""
+    late = "import sys, time\nfor line in sys.stdin:\n    time.sleep(0.5)\n    print(line.partition(chr(9))[2].strip(), flush=True)\n"
+    reader = fuzzing.Reader(serve=late, slow_limit=0.2)
+    try:
+        timed_out = reader.read("step", '{"verdict": "refused", "code": "job.timed_out", "words": "stopped"}')
+        other = reader.read("step", '{"verdict": "refused", "code": "import.step.read", "words": "not read"}')
+    finally:
+        reader.close()
+    assert timed_out["verdict"] == "refused" and not fuzzing.a_fault(timed_out), timed_out
+    assert other["verdict"] == "slow", other
+    assert fuzzing.STEP_TIMEOUT > fuzzing.SLOW_LIMIT["step"] and "unsteady.step" not in {p.name for p in fuzzing.seeds("step")}
+
+
 def test_a_design_file_is_changed_inside_its_members_as_well_as_in_its_bytes():
     """A change to an archive's bytes fails the archive's own check and reaches nothing behind it: half the changed
     designs are archives that still open, one member changed."""

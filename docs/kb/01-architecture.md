@@ -43,7 +43,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 738 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 679 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 332 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/errors.py` | 333 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 245 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 558 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
@@ -67,14 +67,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 487 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/carry.py` | 328 | A built sketch carried from a worker process to the app's (Phase 2.5 item E28; architecture rule 12). |
-| `jjcad/core/sketch/check.py` | 299 | What is wrong inside a sketch, in plain words, and the sketch's reach (Phase 2.5 item E25; decisions 358 and 365). |
+| `jjcad/core/sketch/check.py` | 316 | What is wrong inside a sketch, in plain words, and the sketch's reach (Phase 2.5 item E25; decisions 358 and 365). |
 | `jjcad/core/sketch/constraints.py` | 374 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
-| `jjcad/core/sketch/curve_types.py` | 689 | The chunk 4 entity types: ellipse, fit-point spline, control-point B-spline and text (Phase 2 chunk 4 item 3; no Qt), and chunk 5's elliptical arc, what Trim and Break leave of an ellipse (item 2). Registered through the same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``) and, by the sketch plugin, through API 1.9 like an add-on's. |
+| `jjcad/core/sketch/curve_types.py` | 702 | The chunk 4 entity types: ellipse, fit-point spline, control-point B-spline and text (Phase 2 chunk 4 item 3; no Qt), and chunk 5's elliptical arc, what Trim and Break leave of an ellipse (item 2). Registered through the same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``) and, by the sketch plugin, through API 1.9 like an add-on's. |
 | `jjcad/core/sketch/describe.py` | 281 | Constraints and geometry named in plain English (Phase 2 chunk 3 item 5, chunk 2 finding 5; no Qt). |
 | `jjcad/core/sketch/dimension_display.py` | 480 | How a dimension is drawn (Phase 2 chunk 3 item 6, reference 3 and 10; no Qt). The screen geometry of a dimension's text, dimension line, extension lines, arrow heads and angle arc, the text's place in sketch coordinates, the label text, and the ``DimensionSpec`` a plugin registers through API 1.8 ``register_sketch_dimension(type, spec)``. |
 | `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 120 | Which display style each sketch entity gets (no Qt, no OCCT). |
-| `jjcad/core/sketch/drag.py` | 152 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
+| `jjcad/core/sketch/drag.py` | 155 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 909 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
 | `jjcad/core/sketch/editor.py` | 2382 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
@@ -86,22 +86,22 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/insert_job.py` | 188 | Insert SVG and Insert DXF of a large drawing in a worker (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/core/sketch/judgement.py` | 316 | A new constraint's, a new dimension's or Toggle Driving's judgement on a sketch piece too large to count at each change (Phase 2.5 item E14, decision 481; queue row Q28, the ``hamilton`` subagent's FAIL of session PP40, row 1). |
 | `jjcad/core/sketch/mirror.py` | 99 | The sketch Mirror: the model operation (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.13; U36, U37; decision 1 of 2026-10-24; no Qt). |
-| `jjcad/core/sketch/model.py` | 833 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
+| `jjcad/core/sketch/model.py` | 863 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
 | `jjcad/core/sketch/modify.py` | 1056 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
-| `jjcad/core/sketch/move.py` | 343 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
+| `jjcad/core/sketch/move.py` | 345 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
 | `jjcad/core/sketch/offset.py` | 1180 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/orientation.py` | 470 | Which way round a sketch is, and a dimension edit that keeps it (Phase 2.5 item E10). |
 | `jjcad/core/sketch/passes.py` | 34 | The sketch's whole-sketch passes, counted (Phase 2.5 item E14c, decisions 533 and 541 (c)). |
 | `jjcad/core/sketch/pattern.py` | 421 | The sketch patterns: the model operation (Phase 2 chunk 5 item 7; reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21 and 26 to 31; departure 43; no Qt). |
 | `jjcad/core/sketch/profiles.py` | 717 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
 | `jjcad/core/sketch/read_job.py` | 170 | A large SVG or DXF read for its Insert dialog in a worker (Phase 2.5 item E28; architecture rule 12). |
-| `jjcad/core/sketch/regions.py` | 1126 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
-| `jjcad/core/sketch/relocate.py` | 487 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
+| `jjcad/core/sketch/regions.py` | 1127 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
+| `jjcad/core/sketch/relocate.py` | 509 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 173 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
 | `jjcad/core/sketch/shown.py` | 122 | A large sketch made ready to draw, off the window's thread (Phase 2.5 item E28; architecture rule 12). |
-| `jjcad/core/sketch/snaps.py` | 572 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
-| `jjcad/core/sketch/solve.py` | 1288 | Build the solver system from a ``Sketch``, run it and write the result back. |
-| `jjcad/core/sketch/splines.py` | 303 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
+| `jjcad/core/sketch/snaps.py` | 579 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
+| `jjcad/core/sketch/solve.py` | 1314 | Build the solver system from a ``Sketch``, run it and write the result back. |
+| `jjcad/core/sketch/splines.py` | 368 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/svg.py` | 927 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
 | `jjcad/core/sketch/svg_export.py` | 250 | SVG writing (Phase 2 chunk 6 item X8; a JJ CAD addition, Fusion has none [A10]; no Qt). |
 | `jjcad/core/sketch/transform.py` | 133 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
@@ -111,7 +111,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/units.py` | 120 | Length units. |
 | `jjcad/core/values.py` | 69 | A command's values (Phase 2.5 item E3a): a length or an angle given to a command is a number in database units (millimetres, degrees: architecture rule 9) or an expression string that may carry its unit and name the design's parameters, as Fusion's ``ValueInput`` takes a real or a string. A plain number inside a string is read in the design's unit, as it is everywhere an expression is typed. |
 | `jjcad/kernel/__init__.py` | 1 | jjcad.kernel |
-| `jjcad/kernel/bspline2d.py` | 258 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
+| `jjcad/kernel/bspline2d.py` | 276 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
 | `jjcad/kernel/carry.py` | 212 | Shapes and 2D curves carried from one process to another in files (Phase 2.5 item E28; architecture rule 12). |
 | `jjcad/kernel/measure.py` | 93 | What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres. |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
@@ -206,7 +206,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 206 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 2322 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 2369 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/collector.py` | 38 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
@@ -231,7 +231,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-200 modules, 68526 lines.
+200 modules, 68778 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

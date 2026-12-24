@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 import threading
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import NamedTuple
 
@@ -66,14 +66,10 @@ def fixed_entities(sketch: Sketch) -> set[str]:
     return {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs}
 
 
-def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
-    """Before the held solve: each offset partner of the selection (a source's copy, a copy's source) that is not
-    selected itself and not fixed goes where ``sim`` takes the selection, so each source and its copy are where
-    the link's form (KB A18) is read from, as the link holds them (X15: with A1 scaled and its copy A2 left
-    behind, A2's open end read as cut elsewhere and came loose). The solve then sets the distance, which the
-    link's dimension holds. Returns the entities moved."""
+def offset_partners(sketch: Sketch, selection: Iterable[str]) -> list[str]:
+    """What offset links tie to the ``selection``, neither selected itself nor fixed: a source's copies, a copy's source,
+    and these partners' own partners."""
     from jjcad.core.sketch.offset import members
-    from jjcad.core.sketch.transform import transformed
 
     inside = set(selection)
     fixed = fixed_entities(sketch)
@@ -89,9 +85,31 @@ def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
                     partners.append(b)
                     inside.add(b)
                     grown = True
-    for eid in partners:
-        sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
     return partners
+
+
+def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> dict[str, Entity]:
+    """Before the held solve: each offset partner of the selection (``offset_partners``) goes where ``sim`` takes the
+    selection, so each source and its copy are where the link's form (KB A18) is read from, as the link holds them (X15:
+    with A1 scaled and its copy A2 left behind, A2's open end read as cut elsewhere and came loose). The solve then sets
+    the distance, which the link's dimension holds. Returns the entities moved, each with what it was: ``settle`` puts
+    one back whose link it drops."""
+    from jjcad.core.sketch.transform import transformed
+
+    followed = {eid: sketch.entities[eid] for eid in offset_partners(sketch, selection)}
+    for eid, entity in followed.items():
+        sketch.entities[eid] = transformed(entity, sim, eid)
+    return followed
+
+
+def _put_back(sketch: Sketch, held: Sequence[str], followed: dict[str, Entity]) -> None:
+    """After a round's drops: what was moved along with the selection for an offset link that is gone stands where it stood
+    before (item E29 (c)). Left where the Scale had taken it, a source 170 mm away with its other copy, outside the pieces
+    the held solve reads, waited for the commit's own solve, which brought the sketch back out of shape or not at all."""
+    if followed:
+        still = set(offset_partners(sketch, held))
+        for eid in [eid for eid in followed if eid not in still]:
+            sketch.entities[eid] = followed.pop(eid)
 
 
 def follow_joints(sketch: Sketch, moved: Collection[str], sim) -> None:
@@ -251,13 +269,15 @@ def _held_pieces(sketch: Sketch, held: Sequence[str]) -> _Pieces:
     return _Pieces(status, [c for r in results for c in r.conflicting], any(r.unmet for r in results), unmet, solved)
 
 
-def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
+def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change", followed: dict[str, Entity] | None = None) -> SettleResult:
     """Hold the (already rewritten) ``selection`` where it is and solve the rest; with ``drop``, the crossing
     constraints the solve cannot keep go, round by round, until it solves, and the solved rest is written back.
     Raises ``SketchError`` when the solve names nothing crossing (``what`` names the operation in the message). Only
     the pieces holding the selection are loaded and solved (item E14d, decision 534): a piece beside it is left as it
-    stands, met or not, as the change leaves it."""
+    stands, met or not, as the change leaves it. ``followed`` (``follow_offsets``' answer): what was moved along with the
+    selection, put back where a drop unties it."""
     held = [i for i in dict.fromkeys(selection) if i in sketch.entities]
+    followed = dict(followed or {})
     dropped: list[str] = []
     for rounds in range(1, MAX_ROUNDS + 1):
         # only the pieces holding the selection (item E14d, decision 534): the rest is untouched by the change
@@ -277,6 +297,7 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
                 return SettleResult("failed" if fixed else "unmet", dropped, rounds)
             for cid in gone:
                 dropped += _drop(sketch, cid)
+            _put_back(sketch, held, followed)
             continue
         # Past the bound (item E14, decision 469 (a)) the copy is solved piece by piece, none diagnosed where the full
         # path's gate would not diagnose it (``_held_pieces``): two diagnoses of a 2,000-segment free outline beside the
@@ -311,6 +332,7 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
             raise SketchError(f"The {what} cannot be made: {words} cannot be kept")
         for cid in crossing:
             dropped += _drop(sketch, cid)
+        _put_back(sketch, held, followed)
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
@@ -483,5 +505,5 @@ def held_past_bound(sketch: Sketch, selection: Collection[str]) -> list[str] | N
 
 __all__ = [
     "FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "fixed_entities", "follow_joints", "follow_offsets", "held_past_bound", "holding", "is_boundary",
-    "items", "kept_pieces", "links_off_their_side", "seat_dragged", "settle", "stuck",
+    "items", "kept_pieces", "links_off_their_side", "offset_partners", "seat_dragged", "settle", "stuck",
 ]  # fmt: skip

@@ -9,6 +9,9 @@ should leave (option 1 of ``docs/research/core-assertions.md``); an empty list s
 - a number that is not finite;
 - a constraint or a dimension with the wrong count of members for its kind (the solver's own counts:
   ``jjcad/solver/planegcs_backend.py``'s ``_c_*`` builders);
+- a spline whose knots, multiplicities, control points, degree and fit points do not fit one another
+  (``splines.misfit``), and an arc of more than ``MOST_TURNS`` turns: a damaged file's, which the solver and the split
+  cannot be handed (item E29);
 - a place or a size past the sketch's reach, ``REACH_MM`` from its origin (decision 365).
 
 ``past_reach(sketch)`` is the last rule alone, which the solve asks before and after it solves (``solve_sketch``), so
@@ -24,7 +27,8 @@ import math
 import re
 from typing import Any
 
-from jjcad.core.sketch.model import DIMENSION_TYPES, Line, Sketch, SketchError
+from jjcad.core.sketch import splines
+from jjcad.core.sketch.model import DIMENSION_TYPES, MOST_TURNS, TURN, Arc, BSpline, Line, Sketch, SketchError, Spline
 from jjcad.core.sketch.passes import walked
 
 log = logging.getLogger(__name__)
@@ -148,6 +152,18 @@ def not_finite(what: str, values: dict[str, Any]) -> list[str]:
     return out
 
 
+def damaged_curve(entity: Any) -> list[str]:
+    """A sentence for a spline whose numbers make no curve, or an arc wound past any a drag leaves (item E29)."""
+    if isinstance(entity, (Spline, BSpline)):
+        through = {"params": entity.params, "fit": len(entity.fit)} if isinstance(entity, Spline) else {}
+        why = splines.misfit(entity.knots, entity.mults, len(entity.poles), entity.degree, bool(getattr(entity, "closed", False)), **through)
+        return [f"{entity.id}'s curve is damaged: {why}."] if why else []
+    if isinstance(entity, Arc) and abs(entity.sweep) > MOST_TURNS * TURN:
+        turns = abs(entity.sweep) / TURN
+        return [f"{entity.id} is damaged: it turns {f'{turns:,.0f}' if turns < 1e15 else f'{turns:.3g}'} times round its centre, where an arc takes {MOST_TURNS:,} turns at most."]
+    return []
+
+
 def _role(entity: Any, role: str) -> str:
     from jjcad.core.sketch.entity_types import spec_of
 
@@ -268,7 +284,8 @@ def problems(sketch: Sketch) -> list[str]:
                 )
     # numbers
     for entity in sketch.entities.values():
-        out += not_finite(entity.id, {k: v for k, v in entity.to_dict().items() if k not in ("id", "type", "linetype")})
+        wrong = not_finite(entity.id, {k: v for k, v in entity.to_dict().items() if k not in ("id", "type", "linetype")})
+        out += wrong or damaged_curve(entity)
     for constraint in sketch.constraints.values():
         out += not_finite(constraint.id, {"settings": constraint.params})
     for dimension in sketch.dimensions.values():

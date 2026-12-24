@@ -51,6 +51,7 @@ TRACK_PIXELS = 6.0  # alignment (the chunk 1 axis inference's 6 px)
 GROUPS = ("object", "tracking", "grid")
 CELL_MM = 10.0  # grid bucket size for the per-commit tables
 MAX_CELL_SPAN = 6  # a query never looks further than this many cells each way (a far-zoomed-out view)
+MOST_CELLS = 4096  # an item whose box covers more cells than this stands in none (item E29): a slanted line of some 0.6 m
 ORIGIN_YIELD_MM = 1e-9  # the origin's distance is read this much longer: a point of the geometry on it wins the tie
 
 
@@ -93,17 +94,23 @@ class SnapQuery:
 
 
 class _Grid:
-    """Items bucketed by the cells their boxes cover."""
+    """Items bucketed by the cells their boxes cover. One that covers more than ``MOST_CELLS`` stands in no cell and is
+    among every answer, the finder's own distance deciding as it does for the rest: a slanted line of 30 m stood in 9
+    million cells, 4.3 s of every commit, and one at the sketch's reach asked for more than any memory holds (item E29)."""
 
     def __init__(self, cell: float = CELL_MM) -> None:
         self.cell = cell
         self.cells: dict[tuple[int, int], list[int]] = {}
+        self.wide: list[int] = []
 
     def _key(self, x: float, y: float) -> tuple[int, int]:
         return (int(math.floor(x / self.cell)), int(math.floor(y / self.cell)))
 
     def add(self, index: int, x0: float, y0: float, x1: float, y1: float) -> None:
         (i0, j0), (i1, j1) = self._key(x0, y0), self._key(x1, y1)
+        if (i1 - i0 + 1) * (j1 - j0 + 1) > MOST_CELLS:
+            self.wide.append(index)
+            return
         for i in range(i0, i1 + 1):
             for j in range(j0, j1 + 1):
                 self.cells.setdefault((i, j), []).append(index)
@@ -111,7 +118,7 @@ class _Grid:
     def near(self, point: Point2, radius: float) -> set[int]:
         span = min(MAX_CELL_SPAN, int(math.ceil(radius / self.cell)))
         ci, cj = self._key(*point)
-        out: set[int] = set()
+        out: set[int] = set(self.wide)
         for i in range(ci - span, ci + span + 1):
             for j in range(cj - span, cj + span + 1):
                 out.update(self.cells.get((i, j), ()))

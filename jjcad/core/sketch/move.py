@@ -278,21 +278,23 @@ def _relocated(sketch: Sketch, objects: list[str], spec: MoveSpec, sim: Similari
     start = {eid: copy.deepcopy(e) for eid, e in holding(sketch, objects).entities.items()}
     off_side = links_off_their_side(sketch)  # already so: the move answers only for what it changes
 
-    def place(step: Similarity, joined: bool = False) -> None:
+    def place(step: Similarity, joined: bool = False) -> dict[str, Entity]:
         """The selection and its offset partners where ``step`` takes them (X15), with ``joined`` what they are joined to, then the copies of what they drag along (S166)."""
         for eid, entity in start.items():
             sketch.entities[eid] = copy.deepcopy(entity)
         for eid in objects:
             sketch.entities[eid] = transformed(sketch.entities[eid], step, eid)
-        moved = [*objects, *follow_offsets(sketch, objects, step)]
+        followed = follow_offsets(sketch, objects, step)
+        moved = [*objects, *followed]
         if joined:
             follow_joints(sketch, moved, step)
         if abs(step.turn) < TINY:
             seat_dragged(sketch, objects, moved, start)
+        return followed
 
-    place(sim)
+    followed = place(sim)
     if spec.move_type == "rotate" or (spec.move_type == "free" and abs(sim.turn) >= TINY):  # a Free Move with a turn drops as Rotate does (decision 40, U65)
-        settled = settle(sketch, objects, drop=True, what="rotation" if spec.move_type == "rotate" else "move")
+        settled = settle(sketch, objects, drop=True, what="rotation" if spec.move_type == "rotate" else "move", followed=followed)
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
 

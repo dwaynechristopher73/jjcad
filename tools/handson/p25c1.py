@@ -182,6 +182,13 @@ STEPS = [
         "the bar says so. The same again, left to finish (about three minutes): the page in the Fix green, its letters filled, one sketch, one undo step, "
         "279,649 entities in the status bar's count. The wheel over its middle brings its letters near: two outlines each, closed and filled.",
     ),
+    (
+        20,
+        "E29: Ctrl+N; Box from the S search, unsaved. Ctrl+O, Don't Save, and damaged_spline.jjcad typed into the Open dialog (the run's own copy of "
+        "tests/data/fuzz/jjcad/f14f95eedfbc4bed.jjcad, a design whose spline has five multiplicities for four knots): JJ CAD's box 'Cannot open file' says in "
+        "one sentence that the design in the file is wrong inside and names Sketch1 and S1 (before E29 the app ended there, unsaved work with it). Enter closes "
+        "the box: the box body is still in the view, the title still Untitled* and Ctrl+Z still undoes the Box.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -201,6 +208,7 @@ STEP_TITLES = {
     17: "E14d: a Move of a line joined to a piece too large to diagnose, run in a worker: its words and Cancel, the view live, Ctrl+Z held, the move made",
     18: "E14e: a value typed in Change Parameters for a piece too large to solve at once, checked in a worker: its words and Cancel in the dialog, the value set",
     19: "E28: a page of 10,000 characters inserted as SVG by its worker: the read's and the insert's words, Cancel, the view live, the whole insert one step",
+    20: "E29: a design file whose spline is damaged refused in words, the open design and its unsaved change kept",
     16: "E14: a new constraint on a piece too large to count, checked in a worker: its words and Cancel, the view live, Ctrl+Z held, the answer",
 }
 
@@ -2414,7 +2422,82 @@ def step_19(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19}
+DAMAGED_SPLINE = REPO / "tests" / "data" / "fuzz" / "jjcad" / "f14f95eedfbc4bed.jjcad"
+DAMAGED_WORDS = "damaged_spline.jjcad was not opened: the design in it is wrong inside. Sketch1: S1's curve is damaged: it has 5 multiplicities for its 4 knots."
+
+
+def step_20(run: Run) -> None:
+    r = run.begin("20", "Ctrl+N; S; box; Enter; Ctrl+O; Don't Save; the damaged design; Enter; Ctrl+Z", STEP_TEXT[20])
+    if not new_document(run, r):
+        return
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    typed("box")
+    time.sleep(0.4)
+    press("enter")
+    time.sleep(1.0)
+    run.park()
+    r.check(design_of(run) == (["Box1"], True), f"the design holds Box1, unsaved, before the open ({design_of(run)})")
+    damaged = run.out_dir / "damaged_spline.jjcad"
+    damaged.write_bytes(DAMAGED_SPLINE.read_bytes())
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Unsaved changes", timeout=4.0) is None:
+        run.fail(r, "no_question", "Ctrl+O asked nothing, though the design has unsaved changes")
+        return
+    dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+    if dont is None:
+        run.fail(r, "no_dont_save", "the question has no Don't Save button")
+        return
+    run.click_control(dont)
+    if _find_dialog("Open", timeout=5.0) is None:
+        run.fail(r, "no_open", "the Open dialog did not appear after Don't Save")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(damaged), interval=0.01)
+    pyautogui.press("enter")
+    if _find_dialog("Cannot open file", timeout=8.0) is None:
+        run.fail(r, "no_refusal", "no box says that the file cannot be opened")
+        return
+    label = run.control("qt_msgbox_label")
+    words = label.text if label is not None else ""
+    run.view(
+        r,
+        "step_20_refused",
+        "The damaged design refused: a box titled Cannot open file over the window, reading 'damaged_spline.jjcad was not opened: the design in it is wrong "
+        "inside. Sketch1: S1's curve is damaged: it has 5 multiplicities for its 4 knots.' with one OK button; behind it the design as it was, the box body in the view.",
+        settle=0.4,
+        mask_status_message=True,
+    )
+    r.check(words == DAMAGED_WORDS, f"the box refuses the file in words that name the sketch and the curve ('{words}')")
+    r.check(design_of(run) == (["Box1"], True), f"the open design is kept behind the box ({design_of(run)})")
+    pyautogui.press("enter")
+    time.sleep(0.8)
+    run.park()
+    run.view(
+        r,
+        "step_20_kept",
+        "Enter: the refusal is gone and the open design is there: the box body in the view, the timeline holding Box1, the title Untitled*.",
+        settle=0.5,
+        mask_status_message=True,
+    )
+    _pid, title = foreground_owner()
+    r.check(
+        _find_dialog("Cannot open file", timeout=0.5) is None and design_of(run) == (["Box1"], True) and title.startswith("Untitled*"),
+        f"the design and its unsaved change are as they were ({design_of(run)}, title '{title}')",
+    )
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.8)
+    r.check(design_of(run)[0] == [], f"its undo step is there: Ctrl+Z takes the Box back ({design_of(run)})")
+    r.note(
+        "Item E29 (S358 (1); Q31): a spline's knots, multiplicities, control points and fit points must fit one another (jjcad/core/sketch/splines.py, misfit), "
+        "asked before anything is built from a file; tests/unit/test_damaged_designs.py opens this file and an arc of 683 million turns in a process of its own, "
+        "tests/unit/sketch/test_damaged_curves.py holds each clause."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19, 20: step_20}
 
 
 def main(argv: list[str] | None = None) -> int:

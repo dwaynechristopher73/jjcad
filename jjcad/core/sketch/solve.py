@@ -701,6 +701,27 @@ def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str],
     return backend
 
 
+def _seat_middles(sketch: Sketch, wound: set[str]) -> None:
+    """After arcs the solve wound past a turn were written back as the arcs their ends leave (item E29 (e)): the middle of
+    such an arc is half a turn from the wound one's, so the point a Midpoint holds there is put on it and its piece
+    solved once more. Left to the solver, the arc met the point half way: its radius went from 9 to 20 mm. A fixed
+    point stays: a Fix holds what it finds."""
+    from jjcad.core.sketch.snaps import arc_middle
+
+    fixed = {sketch.entity_of(ref) for c in sketch.constraints.values() if c.type == "fix" for ref in c.refs}
+    held = [c for c in sketch.constraints.values() if c.type == "midpoint" and not wound.isdisjoint(c.refs)] if wound else []
+    for constraint in held:
+        curve = next(ref for ref in constraint.refs if ref in wound)
+        arc = sketch.entities[curve]
+        for ref in constraint.refs:
+            if ref != curve and not sketch.is_origin(ref) and sketch.entity_of(ref) not in fixed and isinstance(arc, Arc):
+                sketch.set_point(ref, *arc_middle(arc))
+    if held:
+        backend = build_backend(sketch, only=[ref for c in held for ref in c.refs if ref in wound])
+        if backend.solve(probe=False, diagnose=False).status == "ok":
+            write_back(sketch, backend, refit=False)
+
+
 def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True) -> bool:
     """The solved coordinates into the entities; then each offset link's distance follows the solver and its
     constant copies are re-fitted from the solved sources (chunk 5 item 5). True when a copy changed, so the
@@ -713,6 +734,8 @@ def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True)
             spec_of(entity).read_from_solver(backend, entity)
     if placing.copies:
         _place_copies(sketch, placing, turns)
+    if refit:
+        _seat_middles(sketch, getattr(backend, "wound", set()))
     if loaded is None:
         changed = after_solve(sketch, backend) if refit else False
         measure_driven(sketch)
@@ -756,8 +779,8 @@ class _Read:
 
 def _let_go(sketch: Sketch, piece: _Piece, backend: SketchSolverBackend, pieces: int, placing: _Placing) -> Any:
     """``backend``, or where the sketch is of many pieces and nothing after the solve asks it anything but the piece's
-    geometry (no offset link's distance, no placed copy's seed), that geometry alone."""
-    if pieces <= LET_GO_PAST or placing.copies or any(c.type == "offset" for c in piece.constraints) or any(sketch.entities[e].type not in _PLAIN for e in piece.entities):
+    geometry (no offset link's distance, no placed copy's seed, no wound arc's middle), that geometry alone."""
+    if pieces <= LET_GO_PAST or placing.copies or any(c.type in ("offset", "midpoint") for c in piece.constraints) or any(sketch.entities[e].type not in _PLAIN for e in piece.entities):
         return backend
     read = _Read(sketch, piece, backend)
     close = getattr(backend, "close", None)
@@ -770,6 +793,7 @@ def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, Any]], placing: _Pl
     """``write_back`` for the pieces: each entity from its piece's backend, the placed copies from their solved seeds
     (item E14), then the offset links once."""
     by_link: dict[str, SketchSolverBackend] = {}
+    wound: set[str] = set()
     for piece, backend in solved:
         for entity_id in piece.entities:
             entity = sketch.entities[entity_id]
@@ -777,10 +801,12 @@ def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, Any]], placing: _Pl
                 backend.write(entity)
             else:
                 spec_of(entity).read_from_solver(backend, entity)
-        if not isinstance(backend, _Read):  # a piece that holds an offset link keeps its backend
+        if not isinstance(backend, _Read):  # a piece that holds an offset link or a Midpoint keeps its backend
+            wound |= getattr(backend, "wound", set())
             by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
     if placing.copies:
         _place_copies(sketch, placing, turns or {})
+    _seat_middles(sketch, wound)
     changed = after_solve(sketch, _Links(by_link))
     measure_driven(sketch)
     return changed

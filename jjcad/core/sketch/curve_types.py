@@ -19,9 +19,11 @@ import logging
 import math
 from typing import Any
 
+from jjcad.core.errors import coded
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.entity_types import EntitySpec
-from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, EllipseArc, Entity, SketchError, Spline, Text
+from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, EllipseArc, Entity, SketchError, Spline, Text, read_angles
+from jjcad.kernel.bspline2d import clamp_ends
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +107,8 @@ def _ellipse_arc_from(d: dict[str, Any]) -> Entity:
 
 def _ellipse_arc_out(backend, e: EllipseArc) -> None:
     cx, cy, major, minor, angle, t0, t1 = backend.ellipse_arc(e.id)
-    e.center, e.major, e.minor, e.angle, e.start_param, e.end_param = (cx, cy), major, minor, angle, t0, t1
+    e.center, e.major, e.minor, e.angle = (cx, cy), major, minor, angle
+    e.start_param, e.end_param = read_angles(backend, e.id, (t0, t1), (e.start_param, e.end_param), one_way=True)
 
 
 ELLIPSE_ARC = EntitySpec(
@@ -121,6 +124,13 @@ ELLIPSE_ARC = EntitySpec(
 # ---------------------------------------------------------------------------- fit-point spline
 
 
+def _whole(value: Any, what: str) -> int:
+    """A stored degree or multiplicity: ``int`` alone took 2.5 as 2 and "3" as 3, another curve than the file's."""
+    if not splines.is_whole(value):
+        raise coded(ValueError(f"its {what} must be a whole number, not {splines.shown(value)}"), "sketch.curve.damaged")
+    return int(value)
+
+
 def _spline_curve(e: Spline) -> Any:
     return splines.curve2d(e.poles, e.knots, e.mults, e.degree, e.closed)
 
@@ -131,8 +141,8 @@ def _spline_from(d: dict[str, Any]) -> Entity:
         raise ValueError("a spline needs at least two fit points")
     return Spline(
         d["id"], d["linetype"], fit=fit, closed=bool(d.get("closed", False)), params=[float(u) for u in d["params"]],
-        knots=[float(k) for k in d["knots"]], mults=[int(m) for m in d["mults"]], poles=[tuple(map(float, p)) for p in d["poles"]],
-        degree=int(d.get("degree", 3)),
+        knots=[float(k) for k in d["knots"]], mults=[_whole(m, "multiplicities") for m in d["mults"]], poles=[tuple(map(float, p)) for p in d["poles"]],
+        degree=_whole(d.get("degree", 3), "degree"),
     )
 
 
@@ -426,7 +436,10 @@ def _bspline_from(d: dict[str, Any]) -> Entity:
     poles = [tuple(map(float, p)) for p in d["poles"]]
     if len(poles) < 2:
         raise ValueError("a B-spline needs at least two poles")
-    return BSpline(d["id"], d["linetype"], poles=poles, knots=[float(k) for k in d["knots"]], mults=[int(m) for m in d["mults"]], degree=int(d["degree"]))
+    degree = _whole(d["degree"], "degree")
+    # a design saved before item E29 can hold an inserted curve with a knot past its clamped end: the same curve without it
+    knots, mults = clamp_ends([float(k) for k in d["knots"]], [_whole(m, "multiplicities") for m in d["mults"]], degree)
+    return BSpline(d["id"], d["linetype"], poles=poles, knots=knots, mults=mults, degree=degree)
 
 
 def _bspline_out(backend, e: BSpline) -> None:

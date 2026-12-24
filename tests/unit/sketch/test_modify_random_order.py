@@ -495,7 +495,7 @@ class Sequence:
             raise StepFailed(f"seed {self.seed}: the reloaded sketch regenerates differently at {moved[:6]}")
 
 
-FOUND = (187655, 187728, 189028, 189071, 189094)  # seeds a deep random-order run found a fault with, each run whole here once its fault is fixed
+FOUND = (187655, 187728, 189028, 189071, 189094, 194772)  # seeds a deep random-order run found a fault with, each run whole here once its fault is fixed
 
 
 @pytest.mark.usefixtures("sketch_registry")
@@ -511,7 +511,9 @@ def test_the_seeds_the_deep_run_found_faults_with_run_clean(seed, tmp_path):
     # offset link, which the read-back, reading the link from that geometry, could not solve (item E22's own first
     # form: with an offset link a start's conflict stays a refusal); 189071's step 39, a Rectangular Pattern whose
     # solve slid an arc's two ends, each held on a small arc, onto one place: an arc of one whole turn, which the
-    # solver's collapse check passed and OCCT could not build ("GC_MakeArcOfCircle::Value() - no result")
+    # solver's collapse check passed and OCCT could not build ("GC_MakeArcOfCircle::Value() - no result"). Session PP80, item
+    # E29 (Q30): 194772's step 45, a Scale of an offset copy whose link the held solve dropped, its source and the source's
+    # other copy left where the Scale had taken them along, 170 mm away, for the commit's solve to bring back
     Sequence(seed, tmp_path).run()
 
 

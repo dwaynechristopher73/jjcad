@@ -47,7 +47,8 @@ class DragSession:
         self.item = item
         self.start = start
         owner = item.split("#", 1)[0] if "#" in item else item if item in sketch.entities else sketch.entity_of(item)
-        self.backend = backend or build_backend(sketch, only=[owner] if DRAG_PIECE and owner in sketch.entities else None)
+        self._only = [owner] if DRAG_PIECE and owner in sketch.entities else None
+        self.backend = backend or build_backend(sketch, only=self._only)
         self.moves = 0
         self.moved = False
         self.last_status = "ok"
@@ -129,6 +130,8 @@ class DragSession:
             return False
         changed = any(math.dist(before[ref], self.backend.point(ref)) > 1e-9 for ref in self.points)
         write_back(self.sketch, self.backend)
+        if getattr(self.backend, "wound", None):  # an end went on past the other: the drag goes on from the arc written back (item E29 (e))
+            self.backend = build_backend(self.sketch, only=self._only)
         self.moved = self.moved or changed
         return changed
 

@@ -12805,6 +12805,10 @@
    "meaning": "A constraint was not added: the existing constraints and dimensions already hold it; nothing changed."
   },
   {
+   "code": "sketch.curve.damaged",
+   "meaning": "A curve's stored numbers make no curve (a spline whose knots do not fit its control points): a damaged file's, or an add-on's; the solver was not given it."
+  },
+  {
    "code": "sketch.dimension.driven",
    "meaning": "A driven dimension shows the measured value and takes none; Toggle Driving makes it driving."
   },

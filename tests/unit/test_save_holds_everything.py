@@ -32,6 +32,7 @@ from jjcad.core import fileformat
 from jjcad.core.document import BaseGroup, Body, Document, Feature, missing_feature
 from jjcad.core.naming import name_imported_body
 from jjcad.core.sketch.check import CONSTRAINT_COUNTS, DIMENSION_COUNTS
+from jjcad.core.sketch import splines
 from jjcad.core.sketch.curve_types import make_spline
 from jjcad.core.sketch.entity_types import known_types
 from jjcad.core.sketch.model import DIMENSION_TYPES, LINETYPES, Entity, Sketch
@@ -321,6 +322,31 @@ def _opened_sketch(document: Document) -> Sketch:
     return Sketch.from_params(document.features[0].params)
 
 
+CURVE_FORM = ("closed", "degree", "knots", "mults", "params")  # a spline's numbers that must fit one another
+
+
+def another_form(member: Any, field: str) -> Any:
+    """A spline's ``field`` changed with the numbers that must fit it: another sound curve's (item E29's rule,
+    ``splines.misfit``, has the open refuse a design whose spline has one of them changed alone). ``field``'s new value."""
+    from jjcad.core.sketch.curve_types import raise_fit_knot
+
+    if member.type == "bspline":
+        member.knots, member.mults, member.degree = [0.0, 1.0, 2.0], [2, 1, 2], 1
+    elif field == "closed":
+        other = make_spline(Sketch(), member.fit, closed=True)
+        member.closed, member.params, member.knots, member.mults, member.poles = True, other.params, other.knots, other.mults, other.poles
+    elif field == "degree":
+        curve = splines.curve2d(member.poles, member.knots, member.mults, member.degree)
+        curve.IncreaseDegree(4)
+        member.degree, member.mults = 4, [curve.Multiplicity(i) for i in range(1, curve.NbKnots() + 1)]
+        member.poles = [(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)]
+    elif field == "mults":
+        assert raise_fit_knot(member, 1)
+    else:  # the same curve run through at another speed
+        member.knots, member.params = [1.5 * k for k in member.knots], [1.5 * u for u in member.params]
+    return getattr(member, field)
+
+
 def _member_probes() -> list[Probe]:
     """The sketch's own fields, and each entity, constraint and dimension kind's."""
     probes = []
@@ -347,7 +373,10 @@ def _member_probes() -> list[Probe]:
             def make(change: bool, made=made, field=field):
                 sketch, member = made()
                 value = getattr(member, field)
-                if change:
+                if change and member.type in ("spline", "bspline") and field in CURVE_FORM:
+                    before, value = value, another_form(member, field)
+                    assert plain(value) != plain(before), field
+                elif change:
                     value = changed(value, field)
                     setattr(member, field, value)
                 return _sketch_document(sketch), value

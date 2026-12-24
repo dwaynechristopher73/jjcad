@@ -276,11 +276,12 @@ def _unit(dx: float, dy: float) -> tuple[float, float]:
 
 
 def _norm_angle(a: float) -> float:
-    while a < 0:
+    """``a`` within a turn, from nothing. In one step (item E29): a turn taken off at a time never ended on a damaged
+    arc's angle, 4294967296 among them, though its two angles were near each other."""
+    a = math.fmod(a, 2 * math.pi)
+    if a < 0:
         a += 2 * math.pi
-    while a >= 2 * math.pi:
-        a -= 2 * math.pi
-    return a
+    return a if a < 2 * math.pi else 0.0
 
 
 def _angle_in_arc(angle: float, a0: float, a1: float) -> bool:
