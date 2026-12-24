@@ -6219,6 +6219,28 @@
    "passed": "2026-12-23"
   },
   {
+   "id": "E29",
+   "chunk": "phase-2-5",
+   "title": "Damaged design files and three older faults",
+   "spec": "docs/specs/phase-2-5.md#e29",
+   "status": "in-progress",
+   "route": "B",
+   "sessions": [
+    "PP80"
+   ],
+   "started": "2026-12-24",
+   "base": "592d67c9ae782335a863a36f3b421752177b72a5",
+   "blocked_by": null
+  },
+  {
+   "id": "E8d",
+   "chunk": "phase-2-5",
+   "title": "The AI path opens and keeps a design whole",
+   "spec": "docs/specs/phase-2-5.md#e8d",
+   "status": "todo",
+   "route": "B"
+  },
+  {
    "id": "M-R36",
    "chunk": "phase-2-5",
    "title": "The tidy-up before the close-out",

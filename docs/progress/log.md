@@ -2490,3 +2490,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-23 08:30 nightly 2026-12-23 (night 20261223-075902): importer fuzz, 5 test file(s): 2 failed, 200 passed in 1884.87s (0:31:24) (failed, 1885.7 s); 1 defect(s) (Q31 in the queue)
 - 2026-12-23 10:28 pass E28: 04a4742, 56fb92a, 8f83f29, 72a4042, 386fd18, fde1f08, 1fc4acf, 0c41345, e0f5f6b, 5b8f0a0, 33c9432, 8f86547, b55fba1, 25d0bb3, eff6516, ac54f8b; full 5941 passed in 2203.93 s at eff6516; reviewer: item-check, two rounds: round 1 (wf_0955f563-91a) 2 blockers and 7 majors, fixed in 25d0bb3; round 2 (wf_e008033a-1d5) no blocker, 3 majors and a minor, fixed in ac54f8b; Mr. Hamilton's 3 FAILs of round 1 closed, his 2 of round 2 fixed in ac54f8b (S356 to S358)
 - 2026-12-23 10:28 usage E28: session PP79 (2026-12-23 11:01Z to 15:28Z, the last request read) 191 requests (139 the session's, 52 its subagents'), tokens in 103210515 (88060112 the session's, 15150403 its subagents'), cached re-reads 101646992, new input 1563523, output 308747; not counted here: the part of session PP75, PP76, PP77, PP78; weekly allowance all models 40 percent at the session's start, 44 at the pass; Fable 21 and 22
+- 2026-12-23 11:47 gate full: passed, 5941 passed in 2096.57 s, 40.7 min (5.3 min of it the idle-input wait) (run 20261223-114719804107-1904)
+- 2026-12-23 12:53 gate screen: passed, 916 passed in 1491.27 s, 25.2 min (run 20261223-125354568447-24364)
+- 2026-12-23 12:56 gate quick: passed, 1022 passed in 96.88 s, 2.2 min (run 20261223-125608156421-23424)
+- 2026-12-23 14:04 gate full: failed, 5936 passed in 2086.02 s, 5 failed, 1258 passed, 4678 deselected in 1783.68s (0:29:43), 35.1 min (run 20261223-140432894599-26524)
+- 2026-12-23 14:40 gate full: passed, 5941 passed in 2119.92 s, 35.7 min (run 20261223-144045357824-2580)
+- 2026-12-24 06:44 gate quick: passed, 13 passed in 15.63 s, 0.5 min (run 20261224-064459445271-32020)
+- 2026-12-24 06:46 answer Q30: decision 643 (a), answered 2026-12-24 06:46
+- 2026-12-24 06:46 answer Q31: decision 643 (a), answered 2026-12-24 06:46
+- 2026-12-24 06:46 start E29: started in session PP80

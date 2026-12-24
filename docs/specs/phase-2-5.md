@@ -1243,6 +1243,53 @@ Confirmed by the planner chat (decision 295), as the audit's diffs already have 
 
 **Depends on.** E15.
 
+### E29. Damaged design files and three older faults (route B)
+
+**ITEM E29:** A design file whose spline or arc is damaged is refused in words, so opening one never ends or stalls JJ CAD, and the two other faults of S358 (1) are fixed at their root cause.
+
+**Behaviour.** (a) *The crash (first).* `f14f95eedfbc4bed.jjcad`: a spline's knot multiplicities no longer fit its poles (five of them for four knots, summing to 15, where six poles of degree 3 ask 10), and PlaneGCS reads past its arrays (`point_on_bspline`; an access violation, unsaved work lost). `document.check(built=False)`, which the open asks before anything is built, gains a rule for every `spline` and `bspline`: a whole degree from 1 to 25 (OCCT's `BSplCLib::MaxDegree`); two knots at least, each greater than the one before; as many multiplicities as knots, each 1 or more and, between the ends, none past the degree. Open: the first and the last multiplicity are each degree + 1 (on a degree 1 curve 1 is taken too: Insert DXF stores one so), and poles = their sum less degree + 1. Closed: the first and the last are equal and not past the degree; poles = the sum less the last one, and no fewer than degree + 1 less the first. A fit-point spline: two fit points at least, as many parameters as fit points, each parameter inside the knots' range, `splines.knot_index`'s rounding kept (1e-9 x max(1, abs(u))); on a closed spline below the last knot, with no rounding there. ("Their sum" is the sum of all the multiplicities.) One function in `core/sketch/splines.py` holds the rule; `Sketch.check` asks it, and `add_spline` and `add_bspline` ask it before `_bspline`, a coded error in place of the call. A degree or a multiplicity that is not a whole number is refused where it is read (`_spline_from`, `_bspline_from`). `_c_coincident` starts a point on a closed spline at the first knot where the nearest parameter is the last one. (b) *The hang.* `bef7ea1c57e4545b.jjcad`: an arc's end angle is 4294967296, and `SubEdge.points` samples every turn of it. The same check refuses an arc of more than 1,000 turns, which no drag reaches (38,000 sample points, 12 ms); an arc between one turn and that is JJ CAD's own work and opens. Then the entity fields one count or one loop is sized by are searched for the same fault, and the S-entry names each with its bound. (c) *Scale* (Q30; `test_modify_random_order.py`, seed 194772, step 45): two lines scaled about a point leave a sketch that does not solve again, and the commit safety net refuses it. Root cause first; Scale then does it, or refuses in its own words before the edit is made where Fusion would refuse too. (d) *The STEP file* (`084b68a36d715197.step`): OCCT in the import's worker reads it or never ends on it, from one try to the next (22 of 72 tries stopped at 5 s). The worker's limit and Cancel hold it as architecture rule 10 means; the product is not changed for it unless the root cause is JJ CAD's. The file is kept as `tests/data/unsteady.step`, outside `tests/data/fuzz/step/`. Its test passes on today's code and is seen failing with the worker's limit stubbed out. The fuzz takes the import's own time refusal as a refusal, and the S-entry says so. (e) *The wound arc.* A drag of an arc's end past its start stores more than one turn: its sampled line then goes round the whole circle and the kernel's edge is the other way round (1.353 turns: an edge of 0.647 of the circle). Root cause first; a solved arc and elliptical arc then stay within one turn of their other end, as `Arc.set_point` keeps them, and a stored wound arc opens as the arc its ends and its way round say.
+
+**Source.** S358 (1); Q30, Q31; decisions 333, 586 (a), 643 and 644; Mr. Hamilton's R1 to R9 (`hamilton-log-2026-12-23.md` section 1 on the records branch). Not a Fusion behaviour but (c): Autodesk's Sketch Scale page is read before its refusal is worded.
+
+**Tests.** Each seen failing first; one that crashes or hangs today runs its reading in a process of its own.
+- The two design files join `tests/data/fuzz/jjcad/` with their fix and are refused with `file.check`, the sketch and the entity named, within a second, the open design and its unsaved change as they were.
+- One damaged spline for each clause of the rule, open and closed, is refused; every spline and arc in `tests/data` and in each spline tool's own result passes it.
+- 2,000 splines through random fit points (a fixed seed), open and closed, each pass the rule; seen failing with the rounding taken out.
+- The start parameter of a point put on a closed spline at its seam is below the last knot, for 200 such points.
+- An arc of 300 degrees, its end dragged 80 degrees on past its start, saved and opened, reads 20 degrees (about 20.1); the elliptical arc's drag past its start commits; an arc of 380 degrees in a file opens.
+- The solver handed such a spline answers a coded error and the process lives.
+- Seed 194772 passes (it alone fails first), and the 40 seeds after it still do.
+- The STEP file under a 5 s limit, 12 tries: each ends read or refused in words.
+
+**Hands-on.** `p25c1` gains a step: with an unsaved change, File > Open of the first file by real input shows the sentence, and the design is still there.
+
+**Depends on.** E15, E28.
+
+### E8d. The AI path opens and keeps a design whole (route B)
+
+**ITEM E8d:** Through the MCP add-on a saved design opens with its bodies and sketches and is saved back as it was but for the edit; an export never replaces a design; unsaved work survives the client's leaving.
+
+**Behaviour.** Mr. Hamilton's gate on the MCP path (decision 631; `hamilton-log-2026-12-16.md` section 1 on the records branch, rows Q1 to Q3, Q6, Q7, Q9 and Q11). (a) *Q1.* `server.start` loads the plug-ins into a registry of its own while a file is read against the process's default one, so every feature opens as a placeholder and a save writes `W = d1 * 2` as `60`. One function makes the session for both launches (the registry, the plug-ins, the preferences, the first design's unit, the crash reports), called by `app.build` and by `server.start`. `Session.open` and `open_recovered` on a session whose registry is not the one `Document.deserialize` reads answer a coded refusal that says the fault is JJ CAD's. (b) *Q2, a change to decision 307 (b) (decision 643 (c)).* Export DXF and Export SVG refuse a path that is the open design's own file (`os.path.samefile`), on every path and every start option, before anything is written: `command.params.invalid` on `path`, "Export DXF writes a drawing: part.jjcad is this design's own file. Give the drawing another name." The exemption stands for Save As alone. (c) *Q3.* The server writes the open design's recovery copy as the window's timer does (`Session.recovery.write()`): `recovery_minutes` after the design first had something unsaved, or since the last copy, looked at on the server's own loop as the window's timer does, a call or none; and in a `finally` when its input closes; at its end it leaves the copy and gives up its lock (`recovery.close(keep=True)`), so the window's next launch offers it. `running` gains the copy's time, or why there is none; a start with no folder says there that nothing can be saved. The server installs both crash reports. (d) *Q6.* The server reads the person's preferences and starts its designs in his unit; an MCP client's `app.preferences.set` holds for the server's own run and is never written to `preferences.json`, its `problem` saying so; the three rows of the AI-parity list say what is so. (e) *Q7.* `where` refuses, from its text alone, a path on a drive or a share no start folder is on, before the file system is asked. (f) *Q9.* `schema._is_number` answers no for a whole number too large for a float, and `Host.call` checks the arguments inside its `try`. (g) *Q11.* The server logs to `jjcad-mcp.log`; two servers at once (decision 589 (b)) share it, and the S-entry says so or cures it.
+
+**Source.** Decisions 307 (b), 589, 619, 631, 643 and 644; the rows named, whose fix texts hold where this is silent, and W1 to W5 of `hamilton-log-2026-12-23.md` section 1. Not a Fusion behaviour.
+
+**Tests.** Each seen failing first; "through the server" is the SDK's client on the server as a subprocess, as its tests run it now.
+- Through the server, a design made as the window makes it (Sketch1 with `d1`, `W = d1 * 2`, Box1 of length `W`): `open` answers with an empty message and the summary reads its body and its sketch; after an edit and `save` the file holds `W` as written and an `owner` on every feature.
+- `open` of a copy of `tests/data/free_outline.jjcad`, then `export` of Sketch1 to DXF: the answer reads 2 entities and the file holds one LWPOLYLINE of 1001 points and one LINE.
+- Through the server, `open` of E29's two files answers `isError` with `file.check`, and the next call answers.
+- The session `app.build` makes and the one `server.start` makes have the same registry, preferences and first unit.
+- A session on a registry of its own refuses `open` and `open_recovered` with the code.
+- `export` (DXF and SVG) to the design's own file is refused on a default and on an allow-destructive start, the file byte for byte as it was; from the window by real input, the Export dialogs given that name show the sentence and write nothing.
+- Three edits, the client leaves: one copy in the recovery folder, which opens to the three; a saved design leaves none.
+- On a data folder whose preferences say `in`, the first design and `new_design` answer `in`; `app.preferences.set` through the server leaves the file's bytes as they were.
+- `where(r"\\203.0.113.7\share\x.jjcad", (work,))` answers "outside" with `os.path.realpath` stubbed to fail the test if that path reaches it.
+- `10**400` for `solid.box`'s length: `command.params.invalid` from `Session.execute`, an `isError` result through the server; it joins `test_hostile.py`'s values.
+- A server's start writes `logs/jjcad-mcp.log` and adds no line to `logs/jjcad.log`.
+
+**Hands-on.** `p25c1` step 6 gains the other direction: the server opens a design the window saved and names its sketch and its body.
+
+**Depends on.** E8, E12, E13, E29.
+
 ### M-R36. The tidy-up before the close-out (route B)
 
 **ITEM M-R36:** Each open point the decisions file leaves for the planner chat before the close-out is fixed test first or answered with its reason, so the close-out starts with none open.

@@ -423,7 +423,7 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | The KB's staleness test | `pytest tests/unit/test_kb_gen.py` (section 11) |
 | The local gate before a commit (chunk 6 item B1) | `python tools/gate.py quick` (the static checks, the tests the change can reach through `tools/gate_map.py`, cut by `tools/gate_reach.py` to the test files that ran what changed (section 3.1), plus the smoke set `tools/gate_smoke.txt`, a changed UI test again at 1024x728; a run that reaches a UI test starts after decision 215's idle-input wait, decision 261; while an item is in progress the other reached UI tests wait for the item's `full`, save one whose file failed in an earlier gate of the item or was recorded by `gate_tier.py failed`: the bounded tier, item M-R24, `tools/gate_tier.py`), `full` (the whole suite, traced, inside the desktop lock), `screen` (`tests/ui` at 1024x728), `setup` (a session's first gate: `full` unless HEAD is a hand-off commit with a full record and a green run); each passing level writes a record keyed by the tree's hash under `.gate/records/`, which the push hook requires (section 3.1) |
 | Every chunk's hands-on script in one go | `python tools/handson_check.py --all` (section 9) |
-| The nightly runs (chunk 6 item B10) | `python tools/nightly.py`, started at 02:30 by a scheduled task (section 3.3) |
+| The nightly runs (chunk 6 item B10) | `python tools/nightly.py --only <step>`, by event; the scheduled task that ran a whole night is retired (decision 333; section 3.3) |
 
 <!-- kb:generated start:pytest-options -->
 | Option | Value |
@@ -455,7 +455,7 @@ A build item starts with `python tools/items.py start <id> --session <S>` (refus
 
 ### 3.3 The nightly runs (chunk 6 item B10)
 
-What is too slow for the suite runs once a night on this PC: `python tools/nightly.py`, started at 02:30 by the Claude Desktop scheduled task `jjcad-nightly` while the app is open (its prompt in `docs/testing/nightly-task.md`, S88; how to run it by hand and its quirks in [05-scripts-and-tools.md](05-scripts-and-tools.md) section 10). Its four steps, in order (`tools/nightly.py:1-35`):
+What is too slow for the suite runs by event on this PC, one step at a time: `python tools/nightly.py --only <step>`. The Claude Desktop scheduled task `jjcad-nightly`, which ran a whole night, is retired (decision 333; switched off 2026-12-23; its prompt was `docs/testing/nightly-task.md`, S88; how to run it by hand and its quirks in [05-scripts-and-tools.md](05-scripts-and-tools.md) section 10). Its four steps, in order (`tools/nightly.py:1-35`):
 
 - `property`: the sketch editor's Hypothesis state machine, `tests/unit/sketch/test_sketch_properties.py` (drawing, constraints, dimensions, the modify tools, undo, redo, save and reload, with its invariants checked after every rule: a consistent solve report, undo and redo restoring the exact parameters, a byte-identical file round trip), at its `deep` profile (200 examples of 40 steps, random, the failing examples kept in the git-ignored `.hypothesis/`); the suite runs its `short` profile (10 examples of 20 steps, derandomized, no example database), `JJCAD_PROPERTY_PROFILE` choosing (`tests/unit/sketch/test_sketch_properties.py:50-67`). While it was built it found one defect, an offset distance past a copy's radius raising out of the solver, now refused as degenerate (S86, `3d9a090`).
 - `random`: the modify tools' random-order test (`test_modify_random_order.py`) over 200 seeds, a new block of seeds each night.
