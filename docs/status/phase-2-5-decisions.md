@@ -2,7 +2,19 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 644 stand.
+Decisions 1 to 645 stand.
+
+#### Decision 645 (2026-12-25): PP80 verified, E29 passed, E8d alone in PP81, the older faults S360 and S361 leave placed
+
+The text below is copied verbatim from the planner chat's file for session PP81 (`docs/research/planner-decisions.md`, git-ignored, decision 218; its title: "The planner chat's file for session PP81 (written 2026-12-25 05:41 ET, clock read; replaces PP80's file on the PC)"). Session PP81's first docs commit made the listed edits (sha256 of decision 645's text below, from "645." to the line before "## Edits", LF line ends, one closing newline: `c69fb91261550a8ceec8c9e77e34603be23134eb00990db0ed2a8d79e1a402fa`).
+
+By the planner chat started 2026-12-20 07:41 ET (Mr. Adams). It numbers decision 645, above 644 (the last the repo records). Your first docs commit records it as it reads here in `docs/status/phase-2-5-decisions.md` and makes the Edits below.
+
+## Decisions
+
+645. (the planner chat under decision 295, 2026-12-25 05:41 ET) **PP80 is verified and E29 is passed; PP81 builds E8d alone, on Opus 5.6 at xhigh (642); no close-out yet.** Read from the logs: `phase-2-5` `bac3dfb`, 583 ahead of `main` `b1910ec`, 0 behind; runs 1410 to 1414 one per commit, green at attempt 1; run 1414 6068 passed (headless 5170; ui 296 + 308 + 294), 0 "fatal exception"; `verify_report.py` 58 claims, 0 FAIL; the closing full gate 6086 passed after the power outage, the tree clean; both step 20 views read by the planner chat and kept. (a) Mr. Hamilton's gate on E29's pass (its subagent FAIL of round 1, fixed in `2a29a8d` and closed by round 2) is held after PP81 hands off and before any close-out, since no helper runs beside a build (636); E8d changes none of what it reads. (b) The older faults S360 and S361 leave are placed: the Break tool at a closed spline's seam, a slot with no width dimension changing its width in a drag, a point on a curve lagging the cursor and one running past an open spline's end go with decision 291's item, Phase 3's first, which changes the same spline code, each compared with Fusion first; the snap tables' 2.1 s at 3,000 long parallel lines goes with 640 (c)'s item. (c) Decision 643 (e)'s order stands. Options not taken: the gate before PP81, the folder idle meanwhile; the four faults before the close-out.
+
+**This session:** route B: Opus 5.6 at xhigh (decision 642; your prompt's header names 5.5, a difference already told to Dwayne: go on without asking). E8d alone, in the SPEC's order, its parts (a) and (b) first. No close-out and no merge: your next prompt is made without a MERGE block, or the report says it holds one. Decision 631 (e) stands until E8d is merged: no AI client is pointed at a real design through the MCP add-on, and your own tests of the server use folders and files of their own. The worktree record at `b1910ec` (S204) is Dwayne's: never delete, prune or commit it (invariant 7).
 
 #### Decisions 643 and 644 (2026-12-23): PP79 verified, E28 passed, E29 and E8d the next items ahead of M-R36, decision 307 (b) changed for an export (643), Mr. Hamilton's findings on E29's and E8d's drafts taken word for word (644)
 

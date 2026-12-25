@@ -2507,3 +2507,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-24 11:12 pass E29: 49e31f3, 2a29a8d, 6bb26d3; full 6086 passed in 2123.52 s at 2a29a8d; reviewer: item-check, two rounds: round 1 (wf_4f474e1f-649) 1 blocker and 2 majors, the blocker (also Mr. Hamilton's FAIL) and one major fixed in 2a29a8d, the other answered by measurement (S360 (2), S361 (5)); round 2 (wf_29868394-678) no blocker and no FAIL, its major, minors and FLAGs fixed in 6bb26d3 (S361)
 - 2026-12-24 11:12 usage E29: session PP80 (2026-12-24 11:46Z to 16:12Z, the last request read) 248 requests (165 the session's, 83 its subagents'), tokens in 125482827 (106494857 the session's, 18987970 its subagents'), cached re-reads 123412934, new input 2069893, output 454460; weekly allowance weekly, all models: 58 percent at the start, 67 at the pass; Fable 26 and 34
 - 2026-12-24 11:13 answer Q32: decision S361 (2) (the session's own: the fault was E29's, fixed in 6bb26d3 with a failing test first), answered 2026-12-24 11:13
+- 2026-12-24 14:56 gate full: passed, 6086 passed in 2136.45 s, 39.7 min (3.6 min of it the idle-input wait) (run 20261224-145615962377-25980)
+- 2026-12-25 06:28 gate quick: passed, 13 passed in 15.75 s, 0.5 min (run 20261225-062832849060-32596)
+- 2026-12-25 06:28 start E8d: started in session PP81
