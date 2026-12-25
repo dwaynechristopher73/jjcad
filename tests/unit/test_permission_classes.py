@@ -205,11 +205,13 @@ def test_an_export_over_another_existing_file_with_no_window_is_refused_without_
         "Export was not run: the file there.dxf is already there and would be written over, and nobody is at JJ CAD's window to ask. "
         "It runs when the person who starts this path allows destructive commands."
     )
-    session.document.path = str(there)  # the open design's own file is written over by every save: no question
-    assert session.execute("planted.export", {"path": str(there)}, source="script").ok
-    session.document.path = None
-    there.write_text("someone's drawing", encoding="utf-8")
     allowed = Session(registry, allow_destructive=True)
+    for asked in (session, allowed):  # the open design's own file is Save As's alone to write, whatever the start (decision 643 (c))
+        asked.document.path = str(there)
+        own = asked.execute("planted.export", {"path": str(there)}, source="script")
+        assert (own.error.code, own.error.params, there.read_text(encoding="utf-8")) == ("command.params.invalid", ("path",), "someone's drawing")
+        assert own.error.message == "Export writes a file: there.dxf is this design's own file. Give the file another name."
+        asked.document.path = None
     assert allowed.execute("planted.export", {"path": str(there)}, source="script").ok and there.read_text(encoding="utf-8") == "exported"
     window = Session(registry)
     window.ui = Window(False)

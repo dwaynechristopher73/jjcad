@@ -699,6 +699,20 @@ Version history:
            window, add through its collectors (a registered constraint's
            tool, the Dimension tool, Toggle Driving's entry, a refusal's
            offered ``Fix``).
+    1.41.0 Phase 2.5 item E8d: ``overwrites(name, writes)``: a command
+           that writes the file it is given is refused when that file is
+           the open design's own (``command.params.invalid``, on every
+           way in and whatever the start options; decision 643 (c)),
+           where before it wrote over the design with no question.
+           ``writes`` names what it writes ("drawing") in the refusal.
+           ``file.save_as`` alone still writes there. The code
+           ``session.registry``: ``Session.open`` and
+           ``Session.open_recovered`` on a session whose registry is not
+           the one design files are read with. ``document.units``
+           answers with ``problem`` too, and ``problem`` there and in
+           ``app.preferences.set`` says so when the run does not write
+           ``preferences.json`` (the MCP server's, whose preferences
+           hold for its own run).
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -784,7 +798,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.40.0"
+API_VERSION = "1.41.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 

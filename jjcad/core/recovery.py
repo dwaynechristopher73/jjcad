@@ -4,10 +4,11 @@ beside a design file but the save's own safe replace.
 
 **Recovery copies.** ``<data folder>/recovery/<stamp>-<pid>-<k>-<n>.jjcad``, one for each design with unsaved changes:
 the design as a save writes it without its body cache (``fileformat.write_copy``), written to a temporary name and then
-renamed, so a write cut short leaves the earlier copy. The window's timer writes it (``jjcad.ui.recovery_timer``). The
-open design's own copy goes when the design is saved, when another takes its place (the person chose Don't Save, or it
-had nothing unsaved) and at the window's normal close; so a copy that is left is a copy nobody chose to lose: the
-process ended some other way.
+renamed, so a write cut short leaves the earlier copy. The window's timer writes it (``jjcad.ui.recovery_timer``), and
+the MCP server's own loop (item E8d), each when ``Schedule`` says one is due. The open design's own copy goes when the
+design is saved, when another takes its place (the person chose Don't Save, or it had nothing unsaved) and at the
+window's normal close; so a copy that is left is a copy nobody chose to lose: the process ended some other way, or it
+was the MCP server's, whose end asks nobody and leaves it.
 
 A left copy stays across later normal closes until it is opened and saved, or deleted (decision 296). Opened
 (``Session.open_recovered``) it is the open design with unsaved changes, under its own file's name: Save makes it the
@@ -33,9 +34,9 @@ import logging
 import os
 import re
 import shutil
-import sys
 import time
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +44,7 @@ from typing import TYPE_CHECKING, Any
 
 from jjcad.core import fileformat, logging_setup
 from jjcad.core.errors import coded, plain_words
+from jjcad.core.logging_setup import take_lock as _take
 
 if TYPE_CHECKING:
     from jjcad.core.session import Session
@@ -60,20 +62,9 @@ _LOCK = re.compile(rf"^({_INSTANCE})\.lock$")
 _VERSION = re.compile(rf"^(\d{{6}}) .*{re.escape(fileformat.FILE_EXTENSION)}$")
 _numbers = itertools.count(1)
 LOOKS, LOOK_S = 3, 0.02  # another launch looking at the same lock holds it for a moment; a running process holds it on
-
-
-if sys.platform == "win32":
-    import msvcrt
-
-    def _take(fd: int) -> None:
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-
-else:  # development only, Windows is the target
-    import fcntl
-
-    def _take(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+EVERY_S = 1.0  # how often a schedule is looked at, while something is unsaved
+MINUTE_S = 60.0  # the preference's unit; the tests and the hands-on check shorten it
+RETRY_S = 30.0  # a copy that could not be written is tried again after this, not after the whole interval
 
 
 @dataclass(frozen=True)
@@ -226,6 +217,7 @@ class Recovery:
     def __init__(self, session: Session) -> None:
         self._session = weakref.ref(session)  # the session holds this
         self.file: Path | None = None  # the open design's copy
+        self.at = ""  # when that copy was written: local time with its offset; "" with none
         self.problem = ""  # why the last write did not make one; "" once one does
         self._at: int | None = None  # the session's count of changes that ``_holder`` holds
         self._holder: Path | None = None  # the copy that holds the open design: its own, or the one it was opened from
@@ -263,7 +255,7 @@ class Recovery:
             return None
         if self.file is None:
             self._design += 1
-        self.file, self._holder, self._at, self.problem = file, file, session.changes, ""
+        self.file, self._holder, self._at, self.at, self.problem = file, file, session.changes, about["at"], ""
         logging_setup.note_recovery(str(file))
         return file
 
@@ -272,7 +264,7 @@ class Recovery:
         goes."""
         if self.file is not None:
             _remove(self.file)
-            self.file = None
+            self.file, self.at = None, ""
             logging_setup.note_recovery(None)
         self._holder = self._at = None
 
@@ -307,6 +299,43 @@ class Recovery:
         self._folder, self._instance = folder, instance
         self._lock = weakref.finalize(self, os.close, fd)
         return folder
+
+
+class Schedule:
+    """When the open design's copy is written while something in it is unsaved: every ``recovery_minutes`` (the
+    preference, read at each look, so a new interval counts from the last copy at once), counted from the last copy or
+    from when the design first had something unsaved. The window's timer and the MCP server's loop (item E8d) both go by
+    it: each tells it of the session's events (``follow``) and looks every ``EVERY_S`` seconds while it is ``on``."""
+
+    def __init__(self, session: Session, minute_s: float = MINUTE_S) -> None:
+        self.session = session
+        self.minute_s = minute_s
+        self.on = False  # something is unsaved
+        self.since = time.monotonic()  # when the last copy was written, or the design first had something unsaved
+        self._problem = ""
+        self.follow("")
+
+    @property
+    def interval_s(self) -> float:
+        return float(self.session.preferences.get("recovery_minutes")) * self.minute_s
+
+    def follow(self, event: str) -> bool:
+        """The session said ``event``: whether something is unsaved now. Another design starts the count again."""
+        if event in ("", "dirty", "document"):
+            if self.session.dirty and (event == "document" or not self.on):
+                self.since = time.monotonic()
+            self.on = self.session.dirty
+        return self.on
+
+    def look(self, waits: Callable[[], bool] = lambda: False) -> str:
+        """Write the copy when it is due and nothing ``waits``; the words of a problem not said before, else ""."""
+        self.on = self.on and self.session.dirty  # cleared with nobody told
+        if not self.on or time.monotonic() - self.since < self.interval_s or waits():
+            return ""
+        self.session.recovery.write()
+        before, self._problem = self._problem, self.session.recovery.problem
+        self.since = time.monotonic() - (max(0.0, self.interval_s - RETRY_S) if self._problem else 0.0)
+        return self._problem if self._problem != before else ""
 
 
 # -- the previous versions of a saved file ------------------------------------------------------------------------------

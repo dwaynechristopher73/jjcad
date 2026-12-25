@@ -12,18 +12,20 @@ import pytest
 from jjcad.core.fileformat import load, save
 from jjcad.core.document import Document
 from jjcad.core.plugins import PluginManager
-from jjcad.core.registry import Registry
+from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.plugins.shell import file_commands
 
 
 @pytest.fixture(scope="module")
 def registry():
-    registry = Registry()
-    manager = PluginManager(registry)
+    """The process's own registry, which a launch loads and a design file is read with (item E8d)."""
+    global_registry.clear()
+    manager = PluginManager(global_registry)
     assert len(manager.discover_builtin()) == 7  # the MCP add-on the seventh (item E8)
-    yield registry
+    yield global_registry
     manager.unload_all()
+    global_registry.clear()
 
 
 @pytest.fixture
@@ -313,11 +315,11 @@ def test_change_active_units_and_its_default_run_with_no_window(session):
     other = "in" if default != "in" else "cm"
     preview = session.execute("document.units", {"unit": other, "set_default": True}, preview=True)
     assert preview.ok and session.document.display_unit.value == "mm" and session.default_design_unit().value == default
-    assert ok(session.execute("document.units", {"unit": "in"})) == {"unit": "in", "default": default}
+    assert ok(session.execute("document.units", {"unit": "in"})) == {"unit": "in", "default": default, "problem": ""}
     assert session.undo.labels()[0][-1] == "Change Active Units to in"
     ok(session.execute("edit.undo", {}))
     assert session.document.display_unit.value == "mm"
-    assert ok(session.execute("document.units", {"unit": other, "set_default": True})) == {"unit": other, "default": other}
+    assert ok(session.execute("document.units", {"unit": other, "set_default": True})) == {"unit": other, "default": other, "problem": ""}
     assert session.new_document().display_unit.value == other, "kept: a new design starts in it"
 
 

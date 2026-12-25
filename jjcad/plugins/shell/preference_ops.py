@@ -5,8 +5,9 @@ is ``records.PREFERENCES_PARAMS``) and sets them together, each written to ``pre
 is JJ CAD's own, not the design's: Undo never sees it and the design is not marked changed, and a transaction taken
 back puts each one back (``Session.outside_undo``). Its collectors are the Sketch Palette's two preferences, the View
 menu's Command line, Grid Settings' OK and the Preferences dialog's Apply. A value of the wrong kind or out of range is
-refused with ``command.params.invalid``; a file that could not be written is no refusal (the value holds for this run,
-as before) and is said in ``problem``."""
+refused with ``command.params.invalid``; a file that was not written is no refusal (the value holds for this run,
+as before) and is said in ``problem``: one the disk refused, or the person's own on the MCP server's run, which never
+writes it (item E8d)."""
 
 from __future__ import annotations
 

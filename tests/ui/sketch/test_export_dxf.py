@@ -211,6 +211,28 @@ def test_esc_closes_export_dxf_and_export_svg_wherever_the_keyboard_is_writing_n
     assert calls == [] and not list(tmp_path.iterdir()) and not window.statusBar().currentMessage().startswith("Exported")
 
 
+@pytest.mark.parametrize("command, label", [(COMMAND, "Export DXF"), (SVG_COMMAND, "Export SVG")], ids=["Export DXF", "Export SVG"])
+def test_an_export_given_the_designs_own_file_says_so_in_the_dialog_and_writes_nothing(window, canvas, session, qtbot, monkeypatch, tmp_path, command, label):
+    """Item E8d (decision 643 (c)): the save dialog's own "replace it?" was answered yes and the design is still there."""
+    two_sketches(session)
+    path = tmp_path / "part.jjcad"
+    session.save(path)
+    whole = path.read_bytes()
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(window.region("app_bar").button(command), LEFT)
+    settle(qtbot, canvas, 3)
+    panel = window.region("command_dialogs")
+    dialog = panel.active_widget
+    calls = answer_save(monkeypatch, path)
+    before = lit(grab(window, dialog.message))
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 2)
+    assert len(calls) == 1 and panel.active_widget is dialog  # it stays, for another name
+    assert dialog.message.text() == f"{label} writes a drawing: part.jjcad is this design's own file. Give the drawing another name."
+    qtbot.waitUntil(lambda: lit(grab(window, dialog.message)) > before + 100, timeout=1000)  # the sentence drawn
+    assert path.read_bytes() == whole and [p.name for p in tmp_path.iterdir()] == ["part.jjcad"]
+
+
 def test_nothing_to_export_is_said_before_the_save_dialog_and_a_file_that_cannot_be_written_keeps_the_dialog(
     window, canvas, session, qtbot, monkeypatch, tmp_path
 ):

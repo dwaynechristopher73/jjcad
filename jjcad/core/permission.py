@@ -23,9 +23,11 @@ by its own class at the moment it starts (decision 307 (a)).
   (``Session(allow_destructive=True)``; item E8's start option). A collector that hands its values to ``invoke`` with
   ``asked`` (the person was asked already: at the ``invoke`` that started it, or by a file dialog's own "replace
   it?") is not asked again (item E5a, S54).
-* ``external`` writes outside the design and runs, except that a write over a file that is already there, and is not
-  the open design's own, is handled as destructive (decision 307 (b)): the command says so through ``at_risk``
-  (``overwrites("path")``).
+* ``external`` writes outside the design and runs, except that a write over a file that is already there is handled as
+  destructive (decision 307 (b)): the command says so through ``at_risk`` (``overwrites("path")``). One aimed at the
+  open design's own file is refused on every way in, whatever the start options and whoever was asked
+  (``command.params.invalid``; decision 643 (c), item E8d): it would put its file in the design's place. Save As alone
+  writes there, that file being what it saves.
 
 This module imports nothing of Qt: the window is reached through the session.
 """
@@ -60,9 +62,22 @@ def who_asks(source: str) -> str:
     return f"The MCP client {source[4:]}" if source.startswith("mcp:") else str(source)
 
 
-def overwrites(name: str = "path") -> Callable[[Any, dict[str, Any]], str]:
+def own_file(session: Any, path: Any) -> str:
+    """The name of the file ``path`` names when it is the open design's own (one file, however it is named: a link, a
+    short name, another case), else ""."""
+    own = getattr(session.document, "path", None)
+    if not own or not isinstance(path, (str, os.PathLike)) or not str(path):
+        return ""
+    try:
+        return Path(path).name if os.path.samefile(own, path) else ""
+    except (OSError, ValueError):  # one of them is not there, or no name Windows takes
+        return ""
+
+
+def overwrites(name: str = "path", writes: str = "file") -> Callable[[Any, dict[str, Any]], str]:
     """An ``at_risk`` for a command that writes the file its parameter ``name`` names: the words when that file is
-    already there and is not the open design's own file, else nothing (decision 307 (b))."""
+    already there, else nothing (decision 307 (b)). ``writes`` is what it writes, in a word ("drawing"), for the
+    refusal of the open design's own file, which such a command never writes over (``check``; decision 643 (c))."""
 
     def at_risk(session: Any, params: dict[str, Any]) -> str:
         path = params.get(name) if isinstance(params, dict) else None
@@ -75,17 +90,23 @@ def overwrites(name: str = "path") -> Callable[[Any, dict[str, Any]], str]:
             return ""
         except (OSError, ValueError):  # a folder that may not be read, a name Windows cannot take: not known to be free
             return f"the file {target.name} could not be looked at and may be there to be written over"
-        own = getattr(session.document, "path", None)
-        if own:
-            try:
-                if os.path.samefile(own, target):
-                    return ""
-            except OSError:  # the design's own file is gone: the target is another file
-                pass
         return f"the file {target.name} is already there and would be written over"
 
     at_risk.param = name  # type: ignore[attr-defined]  # the parameter at fault, named in the refusal
+    at_risk.writes = writes  # type: ignore[attr-defined]  # read by ``over_the_design``
     return at_risk
+
+
+def over_the_design(spec: Any, session: Any, params: Any) -> CommandError | None:
+    """The refusal of a command that would write its own file over the open design's (decision 643 (c)); None for any
+    other, Save As among them, whose ``at_risk`` is its own."""
+    name, writes = getattr(spec.at_risk, "param", None), getattr(spec.at_risk, "writes", "")
+    file = own_file(session, params.get(name)) if writes and isinstance(params, dict) else ""
+    if not file:
+        return None
+    return CommandError(
+        "command.params.invalid", f"{spec.label} writes a {writes}: {file} is this design's own file. Give the {writes} another name.", params=(str(name),)
+    )
 
 
 def risk_of(spec: Any, session: Any, params: dict[str, Any]) -> str:
@@ -126,6 +147,9 @@ def check(session: Any, spec: Any, params: dict[str, Any] | None, source: str) -
         return None
     if permission not in ("destructive", "external"):  # no class, or one that is not a class: nothing runs it
         return CommandError("command.record.invalid", f"{spec.label} cannot be run: its record is not whole ({spec.class_problem()}).")
+    refusal = over_the_design(spec, session, params)  # before the question, and before a person's yes to it
+    if refusal is not None:
+        return refusal
     if source == "user" and getattr(session, "_asked_for", None) == spec.id:
         return None  # the collector that hands in these values says the person was asked already (``Session.invoke``'s ``asked``, item E5a)
     window = session.ui

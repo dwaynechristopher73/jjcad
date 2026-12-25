@@ -1,7 +1,12 @@
 import logging
+import os
+import subprocess
 import sys
+from pathlib import Path
 
 from jjcad.core import logging_setup
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_app_data_dir_honours_override(tmp_path, monkeypatch):
@@ -19,8 +24,8 @@ def test_setup_logging_writes_a_file():
         handler.flush()
     text = path.read_text(encoding="utf-8")
     assert "JJ CAD" in text and "hello log" in text
-    # calling again does not add a second handler
-    logging_setup.setup_logging()
+    # calling again does not add a second handler, and names the log that is written
+    assert logging_setup.setup_logging(name="another.log") == path
     assert sum(getattr(h, "_jjcad", False) for h in logging.getLogger().handlers) == 1
 
 
@@ -36,6 +41,51 @@ def test_crash_report_contents(monkeypatch):
     assert "jjcad:" in text and "python:" in text and "OCP:" in text
     assert "bracket.jjcad" in text
     assert "test_crash_report_contents" in text
+
+
+WRITER = (
+    "import logging, sys; from jjcad.core import logging_setup; path = logging_setup.setup_logging(name='shared.log'); print(path.name, flush=True); "
+    "sys.stdin.readline(); [logging.info('line %s %06d', path.name, n) for n in range(2000)]"
+)
+
+
+def test_two_processes_at_once_each_write_a_log_of_their_own_with_no_line_lost_and_the_next_takes_the_first_again():
+    """Two MCP servers, or two windows, at once (item E8d; decision 589)."""
+    logs = logging_setup.logs_dir()
+
+    def start():
+        proc = subprocess.Popen([sys.executable, "-c", WRITER], env=dict(os.environ), cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        return proc, proc.stdout.readline().strip()
+
+    (first, one), (second, two) = start(), start()
+    assert (one, two) == ("shared.log", "shared-2.log")
+    for proc in (first, second):  # both write at once
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+    assert [proc.wait(60) for proc in (first, second)] == [0, 0]
+    for name in (one, two):
+        said = [line.split()[-1] for line in (logs / name).read_text(encoding="utf-8").splitlines() if f" line {name} " in line]
+        assert said == [f"{n:06d}" for n in range(2000)], f"{name} lost lines or holds another process's"
+    third, name = start()
+    third.communicate("go\n", timeout=60)
+    assert name == "shared.log", "a log whose process has ended is taken again"
+
+
+def test_a_launch_s_crash_reports_are_the_native_one_the_hook_and_what_shows_a_report(monkeypatch):
+    made = []
+    for name in ("collect_native_crashes", "install_native_crash_report"):
+        monkeypatch.setattr(logging_setup, name, lambda name=name: made.append(name))
+    monkeypatch.setattr(logging_setup, "install_crash_handler", made.append)
+    logging_setup.install_crash_reports(print)
+    assert made == ["collect_native_crashes", "install_native_crash_report", print]
+
+
+def test_a_process_stopped_from_its_terminal_writes_no_crash_report(monkeypatch):
+    seen = []
+    monkeypatch.setattr(sys, "excepthook", lambda *a: seen.append(a[0]))
+    logging_setup.install_crash_handler(lambda path, exc: seen.append(path))
+    sys.excepthook(KeyboardInterrupt, KeyboardInterrupt(), None)
+    assert seen == [KeyboardInterrupt] and list(logging_setup.crashes_dir().iterdir()) == []
 
 
 def test_install_crash_handler_calls_back_and_chains(monkeypatch):

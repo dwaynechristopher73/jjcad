@@ -10,7 +10,9 @@ adding a key needs no schema bump. Writes are atomic (a temporary file
 beside the target, then ``os.replace``), reads tolerate a missing, corrupt
 or foreign-version file by falling back to the defaults (logged), so a bad
 file never stops the app; a write that fails is logged and its reason kept in
-``save_error`` for the dialog that asked (chunk 6b item N26's review). No Qt here: ``Session.preferences`` is core.
+``save_error`` for the dialog that asked (chunk 6b item N26's review). A run that is not the person's own (the MCP
+server's, item E8d) reads the file and never writes it: ``held`` says why, and is ``save_error`` after each set. No Qt
+here: ``Session.preferences`` is core.
 """
 
 from __future__ import annotations
@@ -87,8 +89,9 @@ def write_json_atomic(path: Path, data: dict[str, Any]) -> None:
 
 
 class Preferences:
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(self, path: Path | None = None, held: str = "") -> None:
         self.path = Path(path) if path is not None else None
+        self.held = held  # why this run never writes the file (what is set holds for the run); "" where it does
         self.values: dict[str, Any] = dict(DEFAULTS)
         self.problem: str = ""  # why the saved file was not used, if it was not
         self.save_error: str = ""  # why the last write did not reach the file; "" once one does
@@ -96,8 +99,8 @@ class Preferences:
             self._read()
 
     @classmethod
-    def load(cls) -> Preferences:
-        return cls(preferences_path())
+    def load(cls, held: str = "") -> Preferences:
+        return cls(preferences_path(), held)
 
     def _read(self) -> None:
         assert self.path is not None
@@ -138,6 +141,9 @@ class Preferences:
 
     def save(self) -> Path | None:
         if self.path is None:
+            return None
+        if self.held:
+            self.save_error = self.held
             return None
         try:
             write_json_atomic(self.path, {"schema_version": SCHEMA_VERSION, **self.values})

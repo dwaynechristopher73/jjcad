@@ -100,6 +100,7 @@ CATALOGUE: dict[str, str] = {
     "recovery.gone": "A recovery copy was asked for that is not kept any more, or by a name no copy has.",
     "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
+    "session.registry": "A design file was not opened: the session's commands are in another registry than the one design files are read with, a fault of JJ CAD's own, so every feature would have opened as a placeholder.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
     "sketch.curve.damaged": "A curve's stored numbers make no curve (a spline whose knots do not fit its control points): a damaged file's, or an add-on's; the solver was not given it.",
     "sketch.end.joined": "The end picked is joined to other geometry and the tool moves a free end only; nothing changed.",

@@ -16,7 +16,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from OCP.TopoDS import TopoDS_Shape
 
@@ -26,6 +26,9 @@ from jjcad.core.expressions import TEXT, quote_text, unit_kind
 from jjcad.core.parameters import LENGTH, ModelParameter, ParameterTable, Resolved, evaluate_parameters, gone_names_in, resolved_words, used_names, value_expression
 from jjcad.core.units import Unit
 from jjcad.kernel.shapes import OpResult
+
+if TYPE_CHECKING:
+    from jjcad.core.registry import Registry
 
 log = logging.getLogger(__name__)
 _D_NUMBER = re.compile(r"^d(\d+)$")
@@ -248,6 +251,15 @@ def mentions(feature: Feature, tokens: set[str]) -> list[str]:
     """Which of ``tokens`` (feature names, body ids, parameter names) ``feature``'s values name, as whole words."""
     text = json.dumps(feature.params, default=str)  # no sorted keys: values of mixed key types would raise
     return sorted(token for token in tokens if re.search(rf"(?<![0-9A-Za-z_]){re.escape(token)}(?![0-9A-Za-z_])", text))
+
+
+def reading_registry() -> Registry:
+    """The registry a design file is read and written with: the process's own, where the launch loads the plug-ins
+    (``jjcad.core.launch``). A session on another one would open every feature as a placeholder, so it refuses to open
+    a file (``Session.open``, item E8d)."""
+    from jjcad.core.registry import registry
+
+    return registry
 
 
 class Document:
@@ -588,8 +600,7 @@ class Document:
 
     # -- serialization ----------------------------------------------------
     def serialize(self) -> dict[str, Any]:
-        from jjcad.core.registry import registry
-
+        registry = reading_registry()
         for feature in self.features:  # a feature put in the list by hand: the counters are read as a load reads them,
             self.note_feature_name(feature)  # so a save of the loaded design is byte for byte the first save
         self.note_ids()
@@ -635,8 +646,7 @@ class Document:
         gives a base body from its record (the source's name, the id, the label, healed): the file's reader, which
         holds the shapes (``fileformat.load``); without it a history that records base bodies is refused, since
         nothing here can make them."""
-        from jjcad.core.registry import registry
-
+        registry = reading_registry()
         doc = cls()
         groups = history.get("base", [])
         if groups and base is None:

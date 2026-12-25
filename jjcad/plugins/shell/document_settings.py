@@ -40,7 +40,7 @@ def execute_units(ctx: ExecuteContext, params: dict) -> dict:
     """Change Active Units (item E5a): the design's unit, as one undoable step when it changes (``SetDocumentUnit``),
     and with ``set_default`` the unit new designs start in, a preference of JJ CAD's own that Undo never sees, but a
     transaction that is taken back puts back (``Session.outside_undo``)."""
-    session, unit = ctx.session, Unit(params["unit"])
+    session, unit, problem = ctx.session, Unit(params["unit"]), ""
     if session.document.display_unit is not unit:
         session.push(SetDocumentUnit(session.document, unit))
     if params.get("set_default"):  # after the unit change, so a refused change leaves the default as it was
@@ -48,8 +48,9 @@ def execute_units(ctx: ExecuteContext, params: dict) -> dict:
         held = preferences.get("default_design_unit")
         if held != unit.value:
             preferences.set("default_design_unit", unit.value)
+            problem = preferences.save_error  # it holds for this run and is not in the person's file (item E8d)
             session.outside_undo(lambda: preferences.set("default_design_unit", held), design=False)
-    return {"unit": session.document.display_unit.value, "default": session.default_design_unit().value}
+    return {"unit": session.document.display_unit.value, "default": session.default_design_unit().value, "problem": problem}
 
 
 class UnitsDialog(QWidget):

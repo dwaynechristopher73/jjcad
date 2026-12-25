@@ -45,6 +45,7 @@ UNKNOWN = "registry.unknown"
 INVALID = "command.params.invalid"
 ALWAYS_ASK = "anthropic/requiresUserInteraction"  # the host's mark for a tool it asks about every time (Claude Code's MCP page)
 HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+NO_FOLDER = "Nothing can be opened, saved or exported: this server was started with no folder. The person who starts it names one (--folder)."
 NOT_HERE = ("view", "window")  # what a design with no window cannot give a command
 
 
@@ -71,22 +72,39 @@ def _object(properties: dict[str, Any] | None = None, required: tuple[str, ...] 
     return {"type": "object", "properties": properties or {}, "required": list(required), "additionalProperties": False}
 
 
+def _drive(path: str) -> str:
+    """The drive or the share a path is on, from its text alone, as Windows compares names; a relative path's is the
+    server's own folder's."""
+    return os.path.normcase(os.path.splitdrive(os.path.abspath(path))[0])
+
+
 def where(path: str, folders: tuple[str, ...]) -> str:
     """Where a file value lies: ``"inside"`` one of ``folders``, strictly below it, each resolved first (links,
     junctions, ``..``, a trailing dot or space Windows trims; a relative path from the server's own folder), compared as
     Windows compares names; ``"folder"`` when it is a folder itself (Save As given the folder's own name writes
     ``<folder>.jjcad`` beside it: the E8 review's blocker); ``"stream"`` when it names a stream inside a file (a ``:``
     past the drive, which ``realpath`` keeps as text and NTFS opens as a stream of whatever the path leads to: the
-    round 2 review's note 2); ``"outside"`` otherwise."""
+    round 2 review's note 2); ``"outside"`` otherwise.
+
+    A path on a drive or a share no start folder is on is outside from its text alone, before the file system is asked
+    (item E8d): Windows, asked about ``\\\\server\\share\\file``, calls that server and offers it the person's sign-in."""
     if ":" in os.path.splitdrive(path)[1]:
         return "stream"
+    roots = []
+    for folder in folders:
+        try:
+            roots.append(os.path.normcase(os.path.realpath(folder)))
+        except (OSError, ValueError):
+            continue
+    near = {_drive(folder) for folder in folders} | {os.path.splitdrive(root)[0] for root in roots}
+    if os.path.normpath(path).startswith("\\??\\") or _drive(path) not in near:  # \??\ is Windows' own prefix: any share may follow it
+        return "outside"
     try:
         target = os.path.normcase(os.path.realpath(path))
     except (OSError, ValueError):
         return "outside"
-    for folder in folders:
+    for root in roots:
         try:
-            root = os.path.normcase(os.path.realpath(folder))
             if target == root:
                 return "folder"
             if os.path.commonpath([root, target]) == root:
@@ -212,11 +230,11 @@ class Host:
         if not tool.read and self.options.read_only:
             return {}, CommandError(READ_ONLY, f"The tool {name} changes the design or writes a file, and this server was started read-only.")
         arguments = {} if arguments is None else arguments
-        problems = validate_params(arguments, tool.schema)
-        if problems:
-            return {}, CommandError(INVALID, f"{name}: {'; '.join(problems)}.")
-        log.info("MCP tool %s from %s", name, self.source)
-        try:
+        try:  # the check of the arguments too: a value it fails on is an answer, never an exception on the wire (item E8d)
+            problems = validate_params(arguments, tool.schema)
+            if problems:
+                return {}, CommandError(INVALID, f"{name}: {'; '.join(problems)}.")
+            log.info("MCP tool %s from %s", name, self.source)
             out = tool.run(self, arguments)
         except Exception as exc:  # noqa: BLE001 - whatever a tool raises goes back as its error object: a refusal with its code
             error = error_of(exc)
@@ -347,6 +365,21 @@ def crash_reports(host: Host, args: dict[str, Any]) -> dict[str, Any]:
     return {"folder": str(folder), "reports": out}
 
 
+def recovery_copy(session: Session) -> dict[str, str]:
+    """The open design's recovery copy (item E8d): its file and when it was written, both "" with none, and ``why``
+    there is none, or none of the last changes."""
+    copy, minutes = session.recovery, session.preferences.get("recovery_minutes")
+    if not session.dirty:
+        why = "Nothing in the design is unsaved."
+    elif copy.problem:
+        why = copy.problem
+    elif copy.file is None:
+        why = f"The first is written {minutes} minutes after the first unsaved change, or when this server ends."
+    else:
+        why = ""
+    return {"written": copy.at, "file": str(copy.file or ""), "why": why}
+
+
 def running(host: Host, args: dict[str, Any]) -> dict[str, Any]:
     session = host.session
     document = session.document
@@ -357,6 +390,7 @@ def running(host: Host, args: dict[str, Any]) -> dict[str, Any]:
             "api": API_VERSION,
             "client": host.source,
             "folders": list(host.options.folders),
+            "saving": "" if host.options.folders else NO_FOLDER,
             "read_only": host.options.read_only,
             "destructive_allowed": host.options.allow_destructive,
             "window": False,
@@ -368,6 +402,7 @@ def running(host: Host, args: dict[str, Any]) -> dict[str, Any]:
             "sketch": getattr(sketch, "name", None),
             "undo_steps": session.undo.depth,
             "record": str(session.journal.path or ""),
+            "recovery": recovery_copy(session),
         },
     }
 
@@ -521,7 +556,7 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "running",
-        "What this server is serving: its start options, the API version, and the open design's file, changed mark, mode and undo steps.",
+        "What this server is serving: its start options, the API version, and the open design's file, changed mark, mode, undo steps and recovery copy.",
         _object(),
         running,
     ),

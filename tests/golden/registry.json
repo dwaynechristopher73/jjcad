@@ -1,5 +1,5 @@
 {
- "api": "1.40.0",
+ "api": "1.41.0",
  "commands": [
   {
    "category": "Profile",
@@ -146,7 +146,7 @@
     "additionalProperties": false,
     "properties": {
      "problem": {
-      "description": "Why preferences.json could not be written (the values hold for this run), or empty.",
+      "description": "Why preferences.json was not written (the values hold for this run), or empty.",
       "type": "string"
      },
      "values": {
@@ -264,13 +264,18 @@
       "description": "The unit new designs start in.",
       "type": "string"
      },
+     "problem": {
+      "description": "Why the new default was not written to preferences.json (it holds for this run), or empty.",
+      "type": "string"
+     },
      "unit": {
       "type": "string"
      }
     },
     "required": [
      "unit",
-     "default"
+     "default",
+     "problem"
     ],
     "type": "object"
    },
@@ -12795,6 +12800,10 @@
   {
    "code": "registry.unknown",
    "meaning": "Something was asked of the registry under a name nothing registered."
+  },
+  {
+   "code": "session.registry",
+   "meaning": "A design file was not opened: the session's commands are in another registry than the one design files are read with, a fault of JJ CAD's own, so every feature would have opened as a placeholder."
   },
   {
    "code": "sketch.constraint.conflict",

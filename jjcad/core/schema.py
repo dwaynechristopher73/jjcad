@@ -45,7 +45,25 @@ def empty() -> dict[str, Any]:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # a whole number past the largest float (10**400, which JSON may hold): no size of anything
+        return False
+
+
+SAID = 200  # the most characters of a value a refusal quotes
+
+
+def _said(value: Any) -> str:
+    """A value as a refusal quotes it, cut where it runs on. A whole number of thousands of digits is one Python will
+    not write out at all (``sys.set_int_max_str_digits``)."""
+    try:
+        text = repr(value)
+    except ValueError:
+        return "a value with a number too long to write out"
+    return text if len(text) <= SAID else f"{text[:SAID]}..."
 
 
 def check_schema(schema: Any, where: str = "the schema", own: bool = False) -> list[str]:
@@ -123,25 +141,25 @@ def validate(value: Any, schema: dict[str, Any], where: str = "") -> list[str]:
     kind, fmt = schema.get("type"), schema.get("format")
     if fmt in ("length", "angle"):
         if not (_is_number(value) or (isinstance(value, str) and value.strip())):
-            return [f"{name} must be a number or an expression, not {value!r}"]
+            return [f"{name} must be a number or an expression, not {_said(value)}"]
         if isinstance(value, str):
             return []
     elif fmt == "point":
         return (
             []
             if isinstance(value, (list, tuple)) and len(value) == 2 and all(_is_number(v) for v in value)
-            else [f"{name} must be a point (two numbers), not {value!r}"]
+            else [f"{name} must be a point (two numbers), not {_said(value)}"]
         )
     elif fmt in ("handle", "path"):
         # a NUL names no file and no entity, and the file system refuses it (item E23)
-        return [] if isinstance(value, str) and value.strip() and "\x00" not in value else [f"{name} must be a {fmt}, not {value!r}"]
+        return [] if isinstance(value, str) and value.strip() and "\x00" not in value else [f"{name} must be a {fmt}, not {_said(value)}"]
     elif fmt == "schema":
         return check_schema(value, where or "the schema")
     elif fmt == "data":
-        return [] if isinstance(value, dict) else [f"{name} must be {_WORDS['object']}, not {value!r}"]
+        return [] if isinstance(value, dict) else [f"{name} must be {_WORDS['object']}, not {_said(value)}"]
     elif kind == "object":
         if not isinstance(value, dict):
-            return [f"{name} must be {_WORDS['object']}, not {value!r}"]
+            return [f"{name} must be {_WORDS['object']}, not {_said(value)}"]
         properties = schema.get("properties", {})
         prefix = f"{where}." if where else ""
         found = [f"{prefix}{key} is missing" for key in schema.get("required", []) if key not in value]
@@ -151,20 +169,20 @@ def validate(value: Any, schema: dict[str, Any], where: str = "") -> list[str]:
         return found + [f"{prefix}{key} is not a parameter here" for key in value if key not in properties]
     elif kind == "array":
         if not isinstance(value, (list, tuple)):
-            return [f"{name} must be {_WORDS['array']}, not {value!r}"]
+            return [f"{name} must be {_WORDS['array']}, not {_said(value)}"]
         return [problem for i, item in enumerate(value) for problem in validate(item, schema.get("items", {}), f"{name}[{i}]")]
     elif kind == "string" and not isinstance(value, str):
-        return [f"{name} must be {_WORDS['string']}, not {value!r}"]
+        return [f"{name} must be {_WORDS['string']}, not {_said(value)}"]
     elif kind == "boolean" and not isinstance(value, bool):
-        return [f"{name} must be {_WORDS['boolean']}, not {value!r}"]
+        return [f"{name} must be {_WORDS['boolean']}, not {_said(value)}"]
     elif kind == "integer" and (isinstance(value, bool) or not isinstance(value, int)):
-        return [f"{name} must be {_WORDS['integer']}, not {value!r}"]
+        return [f"{name} must be {_WORDS['integer']}, not {_said(value)}"]
     elif kind == "number" and not _is_number(value):
-        return [f"{name} must be {_WORDS['number']}, not {value!r}"]
+        return [f"{name} must be {_WORDS['number']}, not {_said(value)}"]
     if "enum" in schema and value not in schema["enum"]:
-        return [f"{name} must be one of {', '.join(repr(v) for v in schema['enum'])}, not {value!r}"]
+        return [f"{name} must be one of {', '.join(repr(v) for v in schema['enum'])}, not {_said(value)}"]
     if "minimum" in schema and value < schema["minimum"]:
-        return [f"{name} must be at least {schema['minimum']}, not {value!r}"]
+        return [f"{name} must be at least {schema['minimum']}, not {_said(value)}"]
     if "maximum" in schema and value > schema["maximum"]:
-        return [f"{name} must be at most {schema['maximum']}, not {value!r}"]
+        return [f"{name} must be at most {schema['maximum']}, not {_said(value)}"]
     return []

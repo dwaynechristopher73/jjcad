@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -59,6 +60,26 @@ def test_layout_survives_a_real_quit_and_relaunch(tmp_path):
     assert after["command_hidden"] and after["timeline_area"] == BOTTOM
     assert after["frame_inside_screen"]
     assert "could not be read" not in after["status"]
+
+
+SERVED = (
+    "import json, os; from jjcad.plugins.mcp import server, tools; from tests.ui._relaunch_app import made_with; "
+    "print(json.dumps(made_with(server.start(tools.Options()).session)), flush=True); os._exit(0)"
+)
+
+
+def test_the_window_and_the_mcp_server_make_the_same_session():
+    """Item E8d (decision 631): the server's session is the window's, on the registry a design file is read with, with the
+    person's add-ons, preferences, unit and both crash reports."""
+    data_dir = Path(os.environ["JJCAD_DATA_DIR"])
+    (data_dir / "preferences.json").write_text(json.dumps({"schema_version": 1, "default_design_unit": "in", "recovery_minutes": 15}), encoding="utf-8")
+    shutil.copytree(SCRIPT.parents[1] / "data" / "addons" / "spacers", data_dir / "plugins" / "spacers")  # the person's own add-on
+    window = _run("session")["session"]
+    proc = subprocess.run([sys.executable, "-c", SERVED], env=dict(os.environ), capture_output=True, text=True, timeout=240, cwd=SCRIPT.parents[2])
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout) == window
+    assert window["reads_with_its_own_registry"] and window["unit"] == "in" and window["preferences"]["recovery_minutes"] == 15
+    assert window["crash_reports"] == [True, True] and "spacers" in json.dumps(window["feature_owners"])
 
 
 def test_the_launchs_empty_design_starts_in_the_default_unit():

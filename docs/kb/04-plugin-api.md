@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.40.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.41.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:282-283`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.17 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test). **BUILT**, API 1.24 (Phase 2.5 item E4): the first change of major 1 that is not an addition. A plugin whose `activate` leaves a command with no permission class, or with one that is not a class, is refused whole (`plugin.command.unclassed`; `PluginManager.load_module`), where API 1.0 to 1.23 loaded it; a command needs `permission=` (and `kind=`) in `register_command` or a row in `describe_commands`. Taken on item E4's own words, since no add-on exists outside this repository; S54 of `docs/status/phase-2-5-decisions.md` records it as an exception to rule 7, confirmed by decision 322 (`tests/unit/test_permission_classes.py::test_a_command_with_no_class_cannot_be_registered_and_every_registered_one_carries_one_of_the_five`).
@@ -84,7 +84,7 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `RegenError` | class | `jjcad.core.document` | A feature could not be rebuilt. The sentence names the feature and gives its cause's own words when the cause carries a code (``jjcad.core.errors``); a cause that carries none, the geometry kernel's above all, is said in a plain sentence and its text goes to ``detail`` and the log only (item E6a). The error's code, and what is at fault, are the cause's, with the feature first among the ids. |
 | `CommandError` | class | `jjcad.core.errors` | One refusal: see the module. ``params`` are the names of a command's parameters at fault, ``ids`` the stable ids of the entities at fault; ``detail`` is never shown on screen. |
 | `CommandRefused` | class | `jjcad.core.execute` | A command run the typed way was refused or failed, raised by ``Result.unwrap`` for a caller that wants the value or an exception; ``error`` is the result's error object, whose code and sentence this carries. |
-| `overwrites` | function | `jjcad.core.permission` | An ``at_risk`` for a command that writes the file its parameter ``name`` names: the words when that file is already there and is not the open design's own file, else nothing (decision 307 (b)). |
+| `overwrites` | function | `jjcad.core.permission` | An ``at_risk`` for a command that writes the file its parameter ``name`` names: the words when that file is already there, else nothing (decision 307 (b)). ``writes`` is what it writes, in a word ("drawing"), for the refusal of the open design's own file, which such a command never writes over (``check``; decision 643 (c)). |
 | `Result` | class | `jjcad.core.execute` | What ``Session.execute`` answers: ``ok`` with the command's ``value`` and the ids it ``changed``, or not ok with the ``error`` object. |
 | `Changed` | class | `jjcad.core.execute` | The ids a command changed: added, removed and modified (empty for a read command). |
 | `ExecuteContext` | class | `jjcad.core.execute` | What a command's ``execute`` is handed first: the session it runs on, who asked (``user``, ``script``, ``assistant`` or ``mcp:<client>``) and whether this run is a preview. |
@@ -236,7 +236,7 @@ Each `register_...` call stores one of these frozen records in the registry. The
 
 ## 4. Where plugins come from and how they load
 
-`jjcad/core/plugins.py:1-12` and `63-159`. At startup the app calls `plugin_manager.load_all(<app data>/plugins)` (`jjcad/ui/app.py:80`), which loads, in this order:
+`jjcad/core/plugins.py:1-12` and `63-159`. At startup the app, and the MCP server as it does (item E8d), calls `plugin_manager.load_all(<app data>/plugins)` (`jjcad/core/launch.py`), which loads, in this order:
 
 1. **Built-in packages** under `jjcad.plugins`, in name order: `shell`, `sketch`, `solid`, `viewer` (`discover_builtin`, `plugins.py:124-132`).
 2. **The user folder**: every `<app data>\plugins\<name>\__init__.py` (on Windows `%LOCALAPPDATA%\JJCAD\plugins\...`, `jjcad/core/logging_setup.py:32-41, 56-59`), imported as the module `jjcad_user_plugin_<name>` (`discover_user`, `load_path`, `plugins.py:92-106, 134-139`).
@@ -260,9 +260,9 @@ A built-in plug-in may import `jjcad.core` and `jjcad.ui` directly (rule 2); thi
 | Plug-in | Imports of jjcad.api | Other imports | Those imports by module (statements) |
 |---|---|---|---|
 | `design` | 3 | 1 | `jjcad.core.parameters` 1 |
-| `mcp` | 4 | 7 | `jjcad.ui.viewer.scene` 2, `jjcad.core` 1, `jjcad.core.logging_setup` 1, `jjcad.core.plugins` 1, `jjcad.core.registry` 1, `jjcad.kernel` 1 |
+| `mcp` | 3 | 8 | `jjcad.core.logging_setup` 2, `jjcad.ui.viewer.scene` 2, `jjcad.core` 1, `jjcad.core.launch` 1, `jjcad.core.recovery` 1, `jjcad.kernel` 1 |
 | `query` | 3 | 1 | `jjcad.core` 1 |
-| `shell` | 26 | 14 | `jjcad.core.preferences` 3, `jjcad.core` 1, `jjcad.core.command_line` 1, `jjcad.core.errors` 1, `jjcad.core.fileformat` 1, `jjcad.core.importers` 1, `jjcad.core.sketch` 1, `jjcad.core.sketch.check` 1, `jjcad.core.sketch.model` 1, `jjcad.kernel.step` 1, `jjcad.ui.elided_label` 1, `jjcad.ui.shortcuts` 1 |
+| `shell` | 26 | 15 | `jjcad.core.preferences` 3, `jjcad.core` 1, `jjcad.core.command_line` 1, `jjcad.core.errors` 1, `jjcad.core.fileformat` 1, `jjcad.core.importers` 1, `jjcad.core.permission` 1, `jjcad.core.sketch` 1, `jjcad.core.sketch.check` 1, `jjcad.core.sketch.model` 1, `jjcad.kernel.step` 1, `jjcad.ui.elided_label` 1, `jjcad.ui.shortcuts` 1 |
 | `sketch` | 14 | 257 | `jjcad.core.sketch.model` 30, `jjcad.core.errors` 24, `jjcad.core.sketch` 14, `jjcad.core.sketch.dimension_display` 14, `jjcad.core.execute` 13, `jjcad.core.sketch.hittest` 13, `jjcad.core.sketch.snaps` 10, `jjcad.core.expressions` 9, `jjcad.core.sketch.value_boxes` 8, `jjcad.core.sketch.entity_types` 7, `jjcad.core.sketch.check` 6, `jjcad.core.sketch.profiles` 6, `jjcad.ui.theme` 6, `jjcad.core.sketch.editor` 5, `jjcad.core.sketch.imported` 5, `jjcad.core.sketch.transform` 5, `jjcad.core.units` 5, `jjcad.solver.backend` 5, `jjcad.core` 4, `jjcad.core.document` 4, `jjcad.core.sketch.constraints` 4, `jjcad.core.sketch.curve_types` 4, `jjcad.core.sketch.describe` 4, `jjcad.core.sketch.dimensions` 4, `jjcad.core.sketch.solve` 4, `jjcad.core.sketch.badges` 3, `jjcad.core.sketch.read_job` 3, `jjcad.core.parameters` 2, `jjcad.core.selection` 2, `jjcad.core.session` 2, `jjcad.core.sketch.dxf` 2, `jjcad.core.sketch.dxf_export` 2, `jjcad.core.sketch.insert_job` 2, `jjcad.core.sketch.judgement` 2, `jjcad.core.sketch.pattern` 2, `jjcad.core.sketch.svg` 2, `jjcad.core.sketch.svg_export` 2, `jjcad.core.values` 2, `jjcad.ui` 2, `jjcad.ui.value_box` 2, `OCP.GeomAbs` 1, `jjcad.core.schema` 1, `jjcad.core.sketch.display` 1, `jjcad.core.sketch.grid` 1, `jjcad.core.sketch.mirror` 1, `jjcad.core.sketch.modify` 1, `jjcad.core.sketch.move` 1, `jjcad.core.sketch.regions` 1, `jjcad.kernel` 1, `jjcad.kernel.text` 1, `jjcad.ui.shortcuts` 1, `jjcad.ui.viewer.interaction` 1 |
 | `solid` | 4 | 0 | none |
 | `viewer` | 7 | 11 | `jjcad.ui.viewer` 2, `OCP.AIS` 1, `OCP.Aspect` 1, `OCP.GeomAbs` 1, `OCP.Graphic3d` 1, `OCP.Quantity` 1, `jjcad.core.errors` 1, `jjcad.core.selection` 1, `jjcad.core.sketch` 1, `jjcad.kernel` 1 |
@@ -389,7 +389,7 @@ The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is no
 
 | Command | Label | Why the MCP path does not offer it | Its way in, now or later |
 |---|---|---|---|
-| `app.preferences` | Preferences | runs only from the window | `app.preferences.set` is offered (one preference by its name) |
+| `app.preferences` | Preferences | runs only from the window | `app.preferences.set` is offered (one or more by name) for the server's own run: the preferences file is the person's, read at the server's start and never written by it, so what he keeps he sets in the window |
 | `app.profile_menu` | Profile | runs only from the window | none planned: the window's own menu of profiles |
 | `edit.repeat` | Repeat Last | runs only from the window | none planned: the agent runs the command again through `execute` |
 | `file.recover` | Recover Documents | runs only from the window | `recovery.list` is offered; a copy is opened with `recovery.open`, which needs the window |
@@ -422,11 +422,11 @@ The charter's AI-parity rule (section 2; decisions 619 and 620): a feature is no
 | `view.back` | Back | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.benchmark` | Benchmark | needs the 3D view, which this path has not | none planned: a measure of the window's drawing speed |
 | `view.bottom` | Bottom | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
-| `view.command_line` | Command line | runs only from the window | `app.preferences.set` is offered and sets its saved choice, `show_command_line`; the line itself is the window's |
+| `view.command_line` | Command line | runs only from the window | none planned: the line is the window's; `app.preferences.set` is offered and takes its choice, `show_command_line`, but holds it for the server's own run and never saves it |
 | `view.fit` | Fit | needs the 3D view, which this path has not | the `screenshot` tool gives the design framed to fit today; a chosen view: Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.fps` | Frame rate | runs only from the window | none planned: the window's own layout |
 | `view.front` | Front | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
-| `view.grid_settings` | Grid Settings | runs only from the window | `app.preferences.set` is offered and sets the three values its OK saves: `grid_mode`, `grid_major_mm` and `grid_subdivisions` |
+| `view.grid_settings` | Grid Settings | runs only from the window | `app.preferences.set` is offered and takes the three values its OK saves, `grid_mode`, `grid_major_mm` and `grid_subdivisions`, for the server's own run, never saved in the person's preferences file |
 | `view.home` | Home | needs the 3D view, which this path has not | the `screenshot` tool gives the design framed to fit today; a chosen view: Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.iso` | Isometric | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |
 | `view.isolate` | Isolate | needs the 3D view, which this path has not | Phase 3's planning: views at each milestone and on request (decision 618) |

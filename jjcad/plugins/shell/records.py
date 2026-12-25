@@ -53,7 +53,14 @@ UNITS_PARAMS = _object(
     },
     ["unit"],
 )
-UNITS_RESULT = _object({"unit": _TEXT, "default": {**_TEXT, "description": "The unit new designs start in."}}, ["unit", "default"])
+UNITS_RESULT = _object(
+    {
+        "unit": _TEXT,
+        "default": {**_TEXT, "description": "The unit new designs start in."},
+        "problem": {**_TEXT, "description": "Why the new default was not written to preferences.json (it holds for this run), or empty."},
+    },
+    ["unit", "default", "problem"],
+)
 MOVED = _object({"label": {**_TEXT, "description": "The step taken back or done again."}}, ["label"])
 DELETE_PARAMS = _object(
     {
@@ -95,7 +102,7 @@ PREFERENCES_PARAMS: dict[str, Any] = {
 PREFERENCES_RESULT = _object(
     {
         "values": {"type": "object", "format": "data", "description": "Each preference given, as it now stands."},
-        "problem": {**_TEXT, "description": "Why preferences.json could not be written (the values hold for this run), or empty."},
+        "problem": {**_TEXT, "description": "Why preferences.json was not written (the values hold for this run), or empty."},
     },
     ["values", "problem"],
 )

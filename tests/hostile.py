@@ -46,8 +46,8 @@ TIME_LIMIT = 30.0  # seconds one ask may take, its start included
 
 HUGE_TEXT = "W" * 4000
 STRINGS = ("", " ", "\x00", "é中‮", HUGE_TEXT, "Nothing99", "Nothing99.end", "L999.start", "1e400", "-5", "0", "abc", "1/0", "nan", "(")
-NUMBERS = (0, -0.0, -1, -1e-9, 5e-324, 1e-12, 1e9, 1e15, 1e50, 1e99, 1e100, 1.5e100, 1e101, 1e308, -1e308, float("inf"), float("-inf"), float("nan"))
-INTEGERS = (0, -1, 2**31, 2**63, 10**30, -(10**30))
+NUMBERS = (0, -0.0, -1, -1e-9, 5e-324, 1e-12, 1e9, 1e15, 1e50, 1e99, 1e100, 1.5e100, 1e101, 1e308, -1e308, float("inf"), float("-inf"), float("nan"), 10**400)
+INTEGERS = (0, -1, 2**31, 2**63, 10**30, -(10**30), 10**400)  # the last past any float, which JSON may hold (item E8d)
 WRONG = {
     "string": (5, None, [], {}, True),
     "number": ("ten", None, [], True),

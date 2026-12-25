@@ -34,7 +34,7 @@ from jjcad.core.commands import Command, UndoStack
 from jjcad.core.errors import CommandError, coded, error_of
 from jjcad.core.execute import Changed, Result
 from jjcad.core.journal import LEAVE, NOTHING, Journal
-from jjcad.core.document import Body, Document, RegenError
+from jjcad.core.document import Body, Document, RegenError, reading_registry
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
 from jjcad.core.sketch.check import REACH, reach_failures
@@ -50,6 +50,7 @@ log = logging.getLogger(__name__)
 # planner chat; ``tests/unit/test_model_check.py`` prints it at 50 and 400 entities).
 CHECKS = "JJCAD_CHECKS"
 CHECK_WORDS_SHOWN = 5
+ANOTHER_REGISTRY = "Nothing was opened, and the file is as it was: JJ CAD has a fault of its own (this session's commands and the reader of design files use two different registries)."
 
 
 def checks_on() -> bool:
@@ -719,7 +720,15 @@ class Session:
         except (KeyError, ValueError):
             return Unit.MM  # a preference that does not read: millimetres, as before N26
 
+    def _refuse_another_registry(self) -> None:
+        """A session whose commands are in another registry than the one a design file is read with opens nothing (item
+        E8d): every feature would come back a placeholder, and a save would write its parameters' expressions as plain
+        numbers (decision 631). The fault is JJ CAD's, never the file's."""
+        if self.registry is not reading_registry():
+            raise coded(RuntimeError(ANOTHER_REGISTRY), "session.registry")
+
     def open(self, path: str | os.PathLike[str]) -> Document:
+        self._refuse_another_registry()
         self._set_document(fileformat.load(path), "open")
         return self.document
 
@@ -727,6 +736,7 @@ class Session:
         """Open a recovery copy (item E13; ``recovery.find``): the design in it is the open design, unsaved, its file
         the one it was a copy of, so Save makes it that design and the copy goes then; until it is saved the copy
         stays (decision 296). A copy that does not read is refused and nothing changes."""
+        self._refuse_another_registry()
         copy = recovery.find(copy_id)
         document = fileformat.load(copy.file)
         document.path = copy.path or None

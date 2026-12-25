@@ -7,9 +7,11 @@ over stdio with one start folder, lists the tools, makes a design (a new design,
 finished, a box), reads it back, takes the server's own picture of it and saves it into the start folder, where the
 window opens it next. The answer is a JSON file, the picture a PNG; the server's standard error (its log and anything
 OCCT prints as the picture's context starts) goes to a file beside the answer. A child that fails or overruns is a
-sentence with its exit code for the caller, never a hang.
+sentence with its exit code for the caller, never a hang. ``--open`` is the other direction (item E8d): a server started
+the same way opens the design the window saved and reads it back.
 
     python tools/handson/mcp_client.py <start folder> <data folder> <answer.json> <picture.png> <width> <height>
+    python tools/handson/mcp_client.py --open <start folder> <data folder> <answer.json> <design.jjcad>
 """
 
 from __future__ import annotations
@@ -45,10 +47,24 @@ def calls(folder: Path, width: int, height: int) -> list[tuple[str, dict[str, An
     ]
 
 
+def open_calls(design: Path) -> list[tuple[str, dict[str, Any]]]:
+    """The other direction's calls: the design the window saved opened and read back."""
+    return [("open", {"path": str(design)}), ("inspect_design", {}), ("running", {})]
+
+
 def run_child(folder: Path, data: Path, answer: Path, picture: Path, width: int, height: int, timeout: float = TIMEOUT_S) -> dict[str, Any]:
-    """The child's answer (``talk``'s); a child that fails or does not end within ``timeout`` seconds raises
-    ``RuntimeError`` saying so."""
-    command = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), str(folder), str(data), str(answer), str(picture), str(width), str(height)]
+    """The child's answer (``talk``'s) to the step's calls."""
+    return _child([str(folder), str(data), str(answer), str(picture), str(width), str(height)], answer, timeout)
+
+
+def open_child(folder: Path, data: Path, answer: Path, design: Path, timeout: float = TIMEOUT_S) -> dict[str, Any]:
+    """The child's answer to ``open_calls``."""
+    return _child(["--open", str(folder), str(data), str(answer), str(design)], answer, timeout)
+
+
+def _child(arguments: list[str], answer: Path, timeout: float) -> dict[str, Any]:
+    """A child's answer; one that fails or does not end within ``timeout`` seconds raises ``RuntimeError`` saying so."""
+    command = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), *arguments]
     try:
         done = subprocess.run(command, cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -59,8 +75,8 @@ def run_child(folder: Path, data: Path, answer: Path, picture: Path, width: int,
     return json.loads(answer.read_text(encoding="utf-8"))
 
 
-def talk(folder: Path, data: Path, picture: Path, errlog: Path, width: int, height: int) -> dict[str, Any]:
-    """The server started through JJ CAD's own entry point, the step's calls made with the SDK's client: the tools as
+def talk(folder: Path, data: Path, picture: Path | None, errlog: Path, asks: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """The server started through JJ CAD's own entry point, ``asks`` made with the SDK's client: the tools as
     listed (name, the four hints, the always-ask mark) and each call's answer (its tool, whether it was refused, its
     structured content); the picture's PNG written to ``picture``."""
     import anyio
@@ -93,10 +109,10 @@ def talk(folder: Path, data: Path, picture: Path, errlog: Path, width: int, heig
                     for tool in listed
                 ]
                 answers = []
-                for name, arguments in calls(folder, width, height):
+                for name, arguments in asks:
                     result = await client.call_tool(name, arguments)
                     images = [part for part in result.content if getattr(part, "type", "") == "image"]
-                    if images:
+                    if images and picture is not None:
                         picture.write_bytes(base64.b64decode(images[0].data))
                     answers.append(
                         {"tool": name, "arguments": arguments, "is_error": bool(result.is_error), "data": result.structured_content, "images": len(images)}
@@ -107,10 +123,10 @@ def talk(folder: Path, data: Path, picture: Path, errlog: Path, width: int, heig
 
 
 def main(argv: list[str]) -> int:
-    folder, data, answer, picture = (Path(arg) for arg in argv[:4])
-    width, height = int(argv[4]), int(argv[5])
+    opens = argv[0] == "--open"
+    folder, data, answer, last = (Path(arg) for arg in argv[1 if opens else 0 :][:4])  # the last: the design to open, else the picture
     errlog = answer.with_suffix(".stderr.txt")
-    out = talk(folder, data, picture, errlog, width, height)
+    out = talk(folder, data, None if opens else last, errlog, open_calls(last) if opens else calls(folder, int(argv[4]), int(argv[5])))
     out["stderr"] = errlog.read_text(encoding="utf-8", errors="replace").splitlines()
     answer.write_text(json.dumps(out, default=str), encoding="utf-8")
     return 0

@@ -72,7 +72,8 @@ STEPS = [
         "(execute sketch.line), the sketch finished, a box; inspect_design names Sketch1 with one line and Box1; the server's screenshot, drawn off "
         "screen in its own process at the canvas's size; the design saved into the start folder. Then in the window, by real input, Ctrl+N and "
         "Ctrl+O on that file: the window's view of the same design, framed as the server framed it, the box's top face and the line where the "
-        "picture has them.",
+        "picture has them. The other direction (E8d): S, box, Enter in the window, and Ctrl+S; a server started the same way opens the file the window "
+        "saved, with nothing to say about it, and names its sketch and its two bodies (before E8d every feature came back a placeholder).",
     ),
     (
         7,
@@ -876,6 +877,42 @@ def framed(box, zoom: float, reserve: float, width: int, height: int) -> tuple[f
     return (cx + zoom * (x0 - cx), cy + zoom * (y0 - cy) - reserve / 2, cx + zoom * (x1 - cx), cy + zoom * (y1 - cy) - reserve / 2)
 
 
+def server_opens_the_windows_design(run: Run, r, folder: Path, data: Path, saved: Path) -> None:
+    """Step 6's other direction (item E8d): the window changes the open design and saves it, and a server opens that file."""
+    from handson import mcp_client
+
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    typed("box")
+    time.sleep(0.4)
+    press("enter")
+    names = ["Sketch1", "Box1", "Box2"]
+    deadline = time.time() + 6
+    while time.time() < deadline and design_of(run) != (names, True):
+        time.sleep(0.1)
+    before = saved.stat().st_mtime_ns
+    pyautogui.hotkey("ctrl", "s")
+    deadline = time.time() + 6
+    while time.time() < deadline and design_of(run) != (names, False):
+        time.sleep(0.1)
+    r.check(design_of(run) == (names, False) and saved.stat().st_mtime_ns != before, f"the window saved the design with its own Box2 ({design_of(run)})")
+    try:
+        answer = mcp_client.open_child(folder, data, run.app.data_dir / "mcp_open_answer.json", saved)
+    except RuntimeError as exc:
+        r.check(False, f"the second server was driven to its end ({exc})")
+        return
+    opened, summary, running = (a["data"] or {} for a in answer["answers"])
+    r.check(not any(a["is_error"] for a in answer["answers"]), f"the server opened the window's design ({opened.get('error')})")
+    message = (opened.get("value") or {}).get("message")
+    r.check(message == "", f"the open has nothing to say: no feature is a placeholder ('{message}')")
+    sketches = [(s.get("name"), s.get("entities")) for s in summary.get("sketches") or []]
+    bodies = [b.get("id") for b in summary.get("bodies") or []]
+    r.check(sketches == [("Sketch1", 1)] and bodies == ["Body1", "Body2"], f"it names Sketch1 with its line, and Body1 and Body2 ({sketches}, {bodies})")
+    r.check((running.get("design") or {}).get("path") == str(saved), f"running names the file ({(running.get('design') or {}).get('path')})")
+
+
 def step_6(run: Run) -> None:
     import shutil
 
@@ -888,7 +925,7 @@ def step_6(run: Run) -> None:
         "6",
         "python -m jjcad --mcp --folder <the step's folder>, through the SDK's client: list the tools; new_design; execute sketch.create XY, "
         "sketch.line, sketch.finish, solid.box; inspect_design; screenshot at the canvas's size; save into the folder; running. Then Ctrl+N; "
-        "Ctrl+O, the saved file, Enter",
+        "Ctrl+O, the saved file, Enter; S; box; Enter; Ctrl+S; a server on the same folder: open, inspect_design, running",
         STEP_TEXT[6],
     )
     if not new_document(run, r):
@@ -999,6 +1036,7 @@ def step_6(run: Run) -> None:
     r.check(all(abs(a - b) <= 4 for a, b in zip(moved, window_box)), f"the box is where that framing puts it (the picture's {picture_box} moved to {moved}; the window's {window_box})")
     moved = [round(v) for v in framed(picture_line, zoom, reserve, cw, ch)]
     r.check(all(abs(a - b) <= 4 for a, b in zip(moved, window_line)), f"the line is where that framing puts it (the picture's {picture_line} moved to {moved}; the window's {window_line})")
+    server_opens_the_windows_design(run, r, folder, data, saved)
     r.note(
         "Item E8: the bundled MCP add-on (jjcad/plugins/mcp) serves a design with no window over stdio; the screenshot draws through the viewer's "
         "own Scene into a framebuffer object on a hidden native window's context (jjcad/plugins/mcp/screenshot.py). tests/unit/test_mcp_server.py "

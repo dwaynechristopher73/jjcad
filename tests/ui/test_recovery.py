@@ -248,7 +248,7 @@ def test_an_open_transaction_is_waited_for(timer, session, qtbot):
 
 def test_a_copy_that_cannot_be_written_is_said_on_the_status_bar_and_tried_again_soon(timer, window, session, qtbot, monkeypatch):
     timer.minute_s = 60.0
-    monkeypatch.setattr(recovery_timer, "RETRY_S", 0.2)
+    monkeypatch.setattr(recovery, "RETRY_S", 0.2)
     tries: list[int] = []
 
     def full(*_args):
@@ -258,7 +258,7 @@ def test_a_copy_that_cannot_be_written_is_said_on_the_status_bar_and_tried_again
     with monkeypatch.context() as fault:
         fault.setattr(fileformat, "write_copy", full)
         add_box(session)
-        timer._since -= 301.0  # the five minutes have passed
+        timer.schedule.since -= 301.0  # the five minutes have passed
         bar = window.statusBar()
         qtbot.waitUntil(lambda: bar.currentMessage() == "The recovery copy could not be written: No space left on device.", timeout=3000)
         assert ink(window, bar) > 300  # drawn on the bar

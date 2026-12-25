@@ -137,8 +137,8 @@ RECORDS: dict[str, dict[str, Any]] = {
     # Export writes the file its path names (the class asks before one is written over, decision 307)
     "sketch.insert_dxf": record("operation", "edit", "design", params=fops.INSERT_DXF_PARAMS, result=fops.INSERT_RESULT, collects="window"),
     "sketch.insert_svg": record("operation", "edit", "design", params=fops.INSERT_SVG_PARAMS, result=fops.INSERT_RESULT, collects="window"),
-    "sketch.export_dxf": record("operation", "external", "design", params=fops.EXPORT_DXF_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
-    "sketch.export_svg": record("operation", "external", "design", params=fops.EXPORT_SVG_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path")),
+    "sketch.export_dxf": record("operation", "external", "design", params=fops.EXPORT_DXF_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path", "drawing")),
+    "sketch.export_svg": record("operation", "external", "design", params=fops.EXPORT_SVG_PARAMS, result=fops.EXPORT_RESULT, collects="window", at_risk=overwrites("path", "drawing")),
     "sketch.look_at": record("operation", "read", "sketch", "view", result=NAMED),
     # a large sketch's freedoms counted on the person's ask: the report and the colours change, nothing saved (item E14)
     "sketch.count_freedoms": record("operation", "read", "sketch", params=COUNT_PARAMS, result=COUNTED, collects="window"),

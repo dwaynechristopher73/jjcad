@@ -1,6 +1,8 @@
 """Logging and crash reports.
 
-Logs go to ``<app data>/logs/jjcad.log`` (rotating). Unhandled exceptions
+Logs go to ``<app data>/logs/jjcad.log`` (rotating), the MCP server's to
+``jjcad-mcp.log`` beside it (``SERVER_LOG``, item E8d), and no two processes
+write one (``_log_of_its_own``). Unhandled exceptions
 are written to ``<app data>/crashes/crash-<timestamp>.txt`` with the
 traceback, versions, the path of the open document and its recovery copy
 (``jjcad.core.recovery``). Nothing is uploaded anywhere. The UI may pass
@@ -28,6 +30,7 @@ import platform
 import re
 import sys
 import traceback
+import weakref
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -37,7 +40,23 @@ from typing import TextIO
 from jjcad import __version__
 
 APP_NAME = "JJCAD"
+APP_LOG, SERVER_LOG = "jjcad.log", "jjcad-mcp.log"  # the window's and the MCP server's
 log = logging.getLogger(__name__)
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def take_lock(fd: int) -> None:
+        """Hold the file's first byte until ``fd`` closes or the process ends; ``OSError`` where another holds it."""
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+else:  # development only, Windows is the target
+    import fcntl
+
+    def take_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
 
 # The open document's path and its recovery copy's, so crash reports can name them (``note_document``, ``note_recovery``).
 current_document_path: str | None = None
@@ -95,14 +114,35 @@ def user_plugins_dir() -> Path:
     return d
 
 
-def setup_logging(level: int = logging.INFO) -> Path:
+def _log_of_its_own(name: str) -> tuple[Path, int]:
+    """The log this process writes, ``name``, or ``name`` with a number while another JJ CAD that runs writes that one
+    (``jjcad-mcp-2.log``: a second MCP server at once, decision 589), and the lock that says so, held until the process
+    ends however it ends (item E8d). Two processes on one file lose lines, a tenth of them where both write at once
+    (measured), and Windows refuses the file its turn while both have it open, after which every line is lost."""
+    path = first = logs_dir() / name
+    number = 1
+    while True:
+        fd = os.open(path.with_suffix(".lock"), os.O_RDWR | os.O_CREAT)  # a folder that may not be written is raised, as before
+        try:
+            take_lock(fd)
+            return path, fd
+        except OSError:
+            os.close(fd)
+        number += 1
+        path = first.with_name(f"{first.stem}-{number}{first.suffix}")
+
+
+def setup_logging(level: int = logging.INFO, name: str = APP_LOG) -> Path:
+    """The rotating log this process writes (``_log_of_its_own``), its path; once in a process."""
     root = logging.getLogger()
     root.setLevel(level)
-    path = logs_dir() / "jjcad.log"
-    if not any(getattr(h, "_jjcad", False) for h in root.handlers):
-        handler = logging.handlers.RotatingFileHandler(
-            path, maxBytes=2_000_000, backupCount=5, encoding="utf-8"
-        )
+    held = next((h for h in root.handlers if getattr(h, "_jjcad", False)), None)
+    if isinstance(held, logging.FileHandler):
+        path = Path(held.baseFilename)
+    else:
+        path, lock = _log_of_its_own(name)
+        handler = logging.handlers.RotatingFileHandler(path, maxBytes=2_000_000, backupCount=5, encoding="utf-8")
+        weakref.finalize(handler, os.close, lock)
         handler.setFormatter(
             logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
         )
@@ -237,10 +277,22 @@ def collect_native_crashes() -> list[Path]:
     return kept
 
 
+def install_crash_reports(on_report: Callable[[Path, BaseException], None] | None = None) -> None:
+    """Both crash reports of a launch (``jjcad.core.launch``): what an earlier run's native crash left collected, this
+    process's own report kept open for one, and Python's hook. The window's entry point makes the first two earlier
+    still, before Qt is imported; made again here they change nothing."""
+    collect_native_crashes()
+    install_native_crash_report()
+    install_crash_handler(on_report)
+
+
 def install_crash_handler(on_report: Callable[[Path, BaseException], None] | None = None) -> None:
     previous = sys.excepthook
 
     def hook(exc_type: type[BaseException], exc: BaseException, tb: TracebackType | None) -> None:
+        if issubclass(exc_type, KeyboardInterrupt):  # stopped from its terminal: no crash
+            previous(exc_type, exc, tb)
+            return
         try:
             path = write_crash_report(exc_type, exc, tb)
             logging.getLogger("jjcad.crash").critical("Unhandled exception, report at %s", path, exc_info=(exc_type, exc, tb))

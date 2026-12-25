@@ -1,5 +1,6 @@
 """The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is
-written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is and whose).
+written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is, whose, and
+when it is due: ``Schedule``, which the MCP server's loop goes by too, item E8d).
 
 It runs only while there is something unsaved, writes nothing while the design is unchanged since the last copy, and
 waits while a dialog of a command that works on the design, or a box, is open, or a mouse button is held: "an autosave
@@ -18,7 +19,6 @@ startup when recovered design data is available" (Autodesk's API, ``isShowRecove
 from __future__ import annotations
 
 import logging
-import time
 from typing import TYPE_CHECKING
 
 import shiboken6
@@ -34,9 +34,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-LOOK_MS = 1000  # how often it looks, while something is unsaved
-MINUTE_S = 60.0  # the preference's unit; the tests and the hands-on check shorten it
-RETRY_S = 30.0  # a copy that could not be written is tried again after this, not after the whole interval
+LOOK_MS = int(recovery.EVERY_S * 1000)  # how often it looks, while something is unsaved
 PROBLEM_MS = 8000  # how long "could not be written" stays in the status bar
 OFFER_COMMAND = "file.recover"
 
@@ -48,18 +46,25 @@ class RecoveryTimer(QObject):
         super().__init__(window)
         self.window = window
         self.session = session
-        self.minute_s = MINUTE_S
-        self._since = time.monotonic()  # when the last copy was written, or the design first had something unsaved
-        self._problem = ""
+        self.schedule = recovery.Schedule(session)
         self.timer = QTimer(self)
         self.timer.setInterval(LOOK_MS)
         self.timer.timeout.connect(self.look)
         session.subscribe(self._on_event)
-        self._follow()
+        self._on_event("")
+
+    @property
+    def minute_s(self) -> float:
+        """The seconds of the preference's minute; the tests and the hands-on check shorten it."""
+        return self.schedule.minute_s
+
+    @minute_s.setter
+    def minute_s(self, seconds: float) -> None:
+        self.schedule.minute_s = seconds
 
     @property
     def interval_s(self) -> float:
-        return float(self.session.preferences.get("recovery_minutes")) * self.minute_s
+        return self.schedule.interval_s
 
     def close(self, keep: bool) -> None:
         """The window closes: no more copies; the design's own goes unless ``keep`` (nobody was asked about it)."""
@@ -68,14 +73,9 @@ class RecoveryTimer(QObject):
         self.session.recovery.close(keep=keep)
 
     def _on_event(self, event: str) -> None:
-        if event in ("dirty", "document"):
-            self._follow(event == "document")
-
-    def _follow(self, another: bool = False) -> None:
-        if not self.session.dirty:
+        if not self.schedule.follow(event):
             self.timer.stop()
-        elif another or not self.timer.isActive():
-            self._since = time.monotonic()
+        elif not self.timer.isActive():
             self.timer.start()
 
     def waits(self) -> bool:
@@ -88,16 +88,11 @@ class RecoveryTimer(QObject):
         )
 
     def look(self) -> None:
-        if not self.session.dirty:  # cleared with nobody told
+        problem = self.schedule.look(self.waits)
+        if problem:
+            self.window.statusBar().showMessage(problem, PROBLEM_MS)
+        if not self.schedule.on:
             self.timer.stop()
-            return
-        if time.monotonic() - self._since < self.interval_s or self.waits():
-            return
-        self.session.recovery.write()
-        problem, self._problem = self._problem, self.session.recovery.problem
-        self._since = time.monotonic() - (max(0.0, self.interval_s - RETRY_S) if self._problem else 0.0)
-        if self._problem and self._problem != problem:
-            self.window.statusBar().showMessage(self._problem, PROBLEM_MS)
 
 
 def install(window: MainWindow) -> RecoveryTimer:

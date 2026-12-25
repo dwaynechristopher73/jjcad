@@ -10,9 +10,14 @@ content and its sentence as text (the specification: errors "SHOULD be reported 
 protocol is the specification of 2026-07-28 and, through the SDK, the session handshake older clients use.
 
 Only MCP messages go to standard output ("The server MUST NOT write anything to its stdout that is not a valid MCP
-message"): logging goes to standard error and JJ CAD's log file, the plugins load with Python's output sent to
-standard error, and the SDK's ``stdio_server`` points the process's own output at standard error while it serves. The
-server ends when standard input closes.
+message"): logging goes to standard error and the server's own log file (``jjcad-mcp.log``), the plugins load with
+Python's output sent to standard error, and the SDK's ``stdio_server`` points the process's own output at standard error
+while it serves.
+
+The session is the one the window makes (``jjcad.core.launch``), with the person's preferences, which a client's change
+never reaches (``HELD``). The server ends when standard input closes, and nobody is there to ask about what is unsaved:
+the design's recovery copy is written as the window's timer writes it, whether or not a call comes, and once more at
+the end, where it stays for the window's next launch to offer (item E8d).
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 
 from jjcad import __version__
-from jjcad.api import Session
+from jjcad.core.recovery import EVERY_S, MINUTE_S, Schedule
 from jjcad.plugins.mcp.tools import ALWAYS_ASK, Host, Options
 
 log = logging.getLogger(__name__)
@@ -39,8 +44,10 @@ log = logging.getLogger(__name__)
 INSTRUCTIONS = (
     "JJ CAD, a CAD program, serving one design with no window. Call list_commands first, then describe_command for the "
     "values a command takes; execute runs one command and batch several as one undo step. Files are read and written "
-    "only inside the folders this server was started with."
+    "only inside the folders this server was started with. Save the design before you finish: what is unsaved when this "
+    "server ends is only kept as a recovery copy, which JJ CAD's window offers the person at its next start."
 )
+HELD = "preferences.json was not changed: a preference set through the MCP server holds until the server ends"
 
 
 def client_name(ctx: Any) -> str:
@@ -106,20 +113,17 @@ def options_of(argv: list[str] | None) -> Options:
 
 
 def start(options: Options) -> Host:
-    """The design with no window: the registry with every built-in plugin and the person's own, and a session
-    started with the options. Anything a plugin prints goes to standard error."""
+    """The design with no window: the session the window's launch makes (``jjcad.core.launch``), started with the
+    options. Anything a plugin prints goes to standard error."""
     from jjcad.core import logging_setup
-    from jjcad.core.plugins import PluginManager
-    from jjcad.core.registry import Registry
+    from jjcad.core.launch import start_session
 
     with contextlib.redirect_stdout(sys.stderr):
-        logging_setup.setup_logging()
+        logging_setup.setup_logging(name=logging_setup.SERVER_LOG)
         to_stderr = logging.StreamHandler(sys.stderr)
         to_stderr.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
         logging.getLogger().addHandler(to_stderr)
-        registry = Registry()
-        PluginManager(registry).load_all(logging_setup.user_plugins_dir())
-        session = Session(registry, allow_destructive=options.allow_destructive)
+        session = start_session(allow_destructive=options.allow_destructive, preferences_held=HELD)
     log.info(
         "JJ CAD MCP server: folders %s; destructive commands %s; %s",
         "; ".join(options.folders) or "none",
@@ -129,13 +133,47 @@ def start(options: Options) -> Host:
     return Host(session, options)
 
 
+async def keep_copies(schedule: Schedule) -> None:
+    """The open design's recovery copy as the window's timer writes it, looked at on the server's own loop between the
+    calls, whether or not one comes: a tool runs whole on that loop, so a copy never holds half of what it does."""
+    while True:
+        await anyio.sleep(EVERY_S)
+        problem = schedule.look()
+        if problem:
+            log.warning(problem)
+
+
+async def answer(host: Host, read_stream: Any, write_stream: Any, minute_s: float = MINUTE_S) -> None:
+    """Answer the client until its input closes, however it closes, then leave what is unsaved in a recovery copy."""
+    session, server = host.session, build(host)
+    schedule = Schedule(session, minute_s)
+    session.subscribe(schedule.follow)
+    try:
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(keep_copies, schedule)
+            await server.run(read_stream, write_stream, server.create_initialization_options())
+            tasks.cancel_scope.cancel()
+    finally:
+        session.unsubscribe(schedule.follow)
+        session.recovery.write()
+        if session.dirty:
+            log.warning("The server ended with unsaved work; its recovery copy: %s. %s", session.recovery.file or "none", session.recovery.problem)
+        session.recovery.close(keep=True)  # nobody was asked about it, and the window's next launch offers it
+
+
 async def serve(host: Host) -> None:
-    server = build(host)
     async with stdio_server() as (read_stream, write_stream):
-        await server.run(read_stream, write_stream, server.create_initialization_options())
+        await answer(host, read_stream, write_stream)
 
 
 def main(argv: list[str] | None = None) -> int:
+    from jjcad.core.logging_setup import close_native_crash_report
+
     host = start(options_of(argv))
-    anyio.run(serve, host)
+    try:
+        anyio.run(serve, host)
+    except* OSError as gone:  # its end of the pipe closed with an answer on its way: the client's leaving, no crash of the server's
+        log.warning("The client left before an answer was written", exc_info=gone)
+    finally:
+        close_native_crash_report()  # the process ends by its own way: no native crash
     return 0

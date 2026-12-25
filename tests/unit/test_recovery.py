@@ -721,6 +721,122 @@ def test_a_version_that_cannot_be_kept_never_stops_the_save_and_the_save_says_so
     assert session.execute("file.save", {}).value["problem"] == ""
 
 
+# -- when a copy is due (the window's timer and the MCP server's loop go by it; item E8d) ------------------------------
+class Clock:
+    """``recovery``'s clock in a test: it stands until it is moved."""
+
+    def __init__(self) -> None:
+        self.now, self.sleep = 1000.0, time.sleep
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(recovery, "time", clock)
+    return clock
+
+
+def follow(session) -> recovery.Schedule:
+    schedule = recovery.Schedule(session)
+    session.subscribe(schedule.follow)
+    return schedule
+
+
+def test_a_copy_is_due_five_minutes_after_the_first_unsaved_change_then_after_the_last_copy_and_looked_for_every_second(session, clock, tmp_path):
+    assert recovery.EVERY_S == 1.0
+    schedule = follow(session)
+    clock.now += 1000
+    assert schedule.look() == "" and not schedule.on and session.recovery.file is None  # nothing is unsaved
+    box(session)
+    assert schedule.on
+    clock.now += 200
+    box(session, 41.0)  # a further change is no new start
+    session.set_selection([])
+    clock.now += 99.9
+    assert schedule.look() == "" and session.recovery.file is None
+    clock.now += 0.1
+    assert schedule.look(waits=lambda: True) == "" and session.recovery.file is None  # a dialog of the design is open
+    assert schedule.look() == "" and session.recovery.file is not None
+    copy = session.recovery.file
+    box(session, 42.0)
+    clock.now += 299.9
+    schedule.look()
+    assert len(fileformat.load(copy).features) == 2
+    clock.now += 0.1
+    schedule.look()
+    assert len(fileformat.load(copy).features) == 3
+    session.save(tmp_path / "a.jjcad")
+    assert not schedule.on and session.recovery.at == ""
+    clock.now += 1000
+    box(session)  # saved, then changed: the count starts at this change
+    clock.now += 299.9
+    schedule.look()
+    assert session.recovery.file is None
+    clock.now += 0.1
+    schedule.look()
+    assert session.recovery.file is not None and session.recovery.at
+
+
+def test_another_design_starts_the_count_again_and_a_design_changed_before_the_schedule_is_counted_from_its_start(session, clock):
+    box(session)
+    schedule = follow(session)  # the design has unsaved changes already
+    assert schedule.on
+    clock.now += 200
+    session.new_document()
+    assert not schedule.on
+    box(session)
+    clock.now += 299.9
+    schedule.look()
+    assert session.recovery.file is None
+    clock.now += 0.1
+    schedule.look()
+    assert session.recovery.file is not None
+    session.dirty = False  # cleared with nobody told
+    assert schedule.look() == "" and not schedule.on
+    clock.now += 100
+    session.dirty = True
+    session.notify("document")  # another design with something unsaved: a recovery copy opened
+    clock.now += 200
+    session.recovery.saved()
+    session.notify("document")  # and another, with the first still counted
+    clock.now += 200
+    session.notify("dirty")  # said again of the same design: no new start
+    clock.now += 99.9
+    schedule.look()
+    assert schedule.on and session.recovery.file is None
+    clock.now += 0.1
+    schedule.look()
+    assert session.recovery.file is not None
+
+
+def test_a_copy_that_could_not_be_written_is_tried_again_after_half_a_minute_and_its_words_are_said_once(session, clock, monkeypatch):
+    schedule, tries = follow(session), []
+
+    def full(*_args):
+        tries.append(clock.now)
+        raise OSError(28, "No space left on device")
+
+    box(session)
+    said = "The recovery copy could not be written: No space left on device."
+    with monkeypatch.context() as fault:
+        fault.setattr(fileformat, "write_copy", full)
+        clock.now += 300
+        assert schedule.look() == said and len(tries) == 1
+        clock.now += 29.9
+        assert schedule.look() == "" and len(tries) == 1
+        clock.now += 0.1
+        assert schedule.look() == "" and len(tries) == 2, "not tried again, or its words said twice"
+        clock.now += 30
+    assert schedule.look() == "" and session.recovery.file is not None
+    box(session)
+    clock.now += 299.9
+    schedule.look()
+    assert len(fileformat.load(session.recovery.file).features) == 1, "a copy that was written waits the whole interval again"
+
+
 # -- the crash reports --------------------------------------------------------------------------------------------------
 def test_the_crash_report_names_the_recovery_copy(session, tmp_path):
     def report() -> str:

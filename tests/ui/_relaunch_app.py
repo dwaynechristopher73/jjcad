@@ -6,6 +6,7 @@ right side by its title bar, click the x on the Command panel, resize the
 window), quit, and print what was set. ``report``: launch, print what came
 back, quit. The test compares the two. ``units``: launch, print the empty
 design's unit and the Browser's Units row as the screen shows it, quit.
+``session``: launch, print what the session was made with, quit.
 
 Not a test module itself (leading underscore)."""
 
@@ -57,6 +58,22 @@ def state(window) -> dict:
     }
 
 
+def made_with(session) -> dict:
+    """What a launch made its session with: the window's and the MCP server's are compared (item E8d)."""
+    from jjcad.api import registry_json
+    from jjcad.core import logging_setup
+    from jjcad.core.document import reading_registry
+
+    return {
+        "reads_with_its_own_registry": session.registry is reading_registry(),
+        "registry": session.registry.dumps(registry_json(session.registry)),
+        "feature_owners": {name: session.registry.feature_owner(name) for name in sorted(session.registry.feature_types())},
+        "preferences": session.preferences.to_dict(),
+        "unit": session.document.display_unit.value,
+        "crash_reports": [sys.excepthook is not sys.__excepthook__, logging_setup._native is not None],
+    }
+
+
 def main(argv: list[str]) -> int:
     mode = argv[0]
     warnings: list[str] = []
@@ -98,6 +115,8 @@ def main(argv: list[str]) -> int:
                 for x in range(image.width())
             ],
         }
+    elif mode == "session":
+        result["session"] = made_with(session)
     else:
         result["after_launch"] = state(window)
     session.dirty = False

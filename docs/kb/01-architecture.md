@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 72 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 1208 | JJ CAD public plugin API, version 1.22.0. |
+| `jjcad/api/__init__.py` | 1222 | JJ CAD public plugin API, version 1.22.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 191 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -42,8 +42,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_line.py` | 108 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 738 | Undoable document edits (command pattern, rule 8). |
-| `jjcad/core/document.py` | 679 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 333 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/document.py` | 689 | Document model: an ordered, replayable feature history. |
+| `jjcad/core/errors.py` | 334 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 245 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 558 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
@@ -51,19 +51,20 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/importers.py` | 222 | Importing geometry from outside files, in a worker process. |
 | `jjcad/core/jobs.py` | 788 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
 | `jjcad/core/journal.py` | 684 | The record of commands (Phase 2.5 item E3b; API 1.23): every committed step of a design as one JSON line, kept in JJ CAD's own folder, read back by ``history.list`` and ``history.diff`` and run again by ``replay``. |
-| `jjcad/core/logging_setup.py` | 253 | Logging and crash reports. |
+| `jjcad/core/launch.py` | 30 | The start both launches share (Phase 2.5 item E8d): the window's (``jjcad.ui.app.build``) and the MCP server's (``jjcad.plugins.mcp.server.start``), so an AI's session and the person's are made the same way. |
+| `jjcad/core/logging_setup.py` | 305 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 253 | Stable element naming. |
 | `jjcad/core/parameters.py` | 431 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
-| `jjcad/core/permission.py` | 154 | The permission classes, enforced by who asks (Phase 2.5 item E4; decisions 198 and 307). |
+| `jjcad/core/permission.py` | 178 | The permission classes, enforced by who asks (Phase 2.5 item E4; decisions 198 and 307). |
 | `jjcad/core/plugins.py` | 278 | Plugin discovery and lifecycle. |
-| `jjcad/core/preferences.py` | 152 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
+| `jjcad/core/preferences.py` | 158 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/query.py` | 93 | The query API's two own answers (Phase 2.5 item E7): a design's summary and a measure. Both only read; the commands ``query.summary`` and ``query.measure`` (the built-in ``query`` plugin) call them, as ``query.snapshot`` and ``query.diff`` call ``jjcad.core.state``. Lengths are millimetres (architecture rule 9), areas square millimetres, volumes cubic millimetres. |
-| `jjcad/core/recovery.py` | 374 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
+| `jjcad/core/recovery.py` | 403 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
 | `jjcad/core/registry.py` | 1176 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
-| `jjcad/core/schema.py` | 170 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
+| `jjcad/core/schema.py` | 188 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
 | `jjcad/core/selection.py` | 118 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 853 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 863 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 487 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/carry.py` | 328 | A built sketch carried from a worker process to the app's (Phase 2.5 item E28; architecture rule 12). |
@@ -129,8 +130,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/mcp/__init__.py` | 19 | The bundled MCP add-on (Phase 2.5 item E8): JJ CAD served over MCP's stdio transport, on a design with no window. |
 | `jjcad/plugins/mcp/__main__.py` | 8 | ``python -m jjcad.plugins.mcp``: the MCP add-on's server (``server.py``). |
 | `jjcad/plugins/mcp/screenshot.py` | 74 | The ``screenshot`` tool's picture: the design drawn off screen through the viewer's own scene (Phase 2.5 item E8). |
-| `jjcad/plugins/mcp/server.py` | 141 | The MCP add-on's server: JJ CAD over MCP's stdio transport on a design with no window (Phase 2.5 item E8). |
-| `jjcad/plugins/mcp/tools.py` | 528 | The MCP add-on's fifteen tools, with no MCP library in them (Phase 2.5 item E8; the SDK's glue is ``server.py``). |
+| `jjcad/plugins/mcp/server.py` | 179 | The MCP add-on's server: JJ CAD over MCP's stdio transport on a design with no window (Phase 2.5 item E8). |
+| `jjcad/plugins/mcp/tools.py` | 563 | The MCP add-on's fifteen tools, with no MCP library in them (Phase 2.5 item E8; the SDK's glue is ``server.py``). |
 | `jjcad/plugins/query/__init__.py` | 108 | Built-in query plugin (Phase 2.5 items E7 and E3b): six commands of class ``read`` that answer with data and need no window. A script, a test and the MCP add-on (item E8) run them through ``Session.execute``: |
 | `jjcad/plugins/query/help.py` | 47 | The query plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
 | `jjcad/plugins/query/records.py` | 187 | The typed records of the query plugin's commands (Phase 2.5 items E7 and E3b; API 1.21 and 1.23): each one's parameters and what it answers with, in the schema subset ``jjcad.core.schema`` checks. All six are of class ``read``: none changes the design, a file or the window. Lengths are millimetres, areas square millimetres, volumes cubic millimetres. |
@@ -139,14 +140,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/browser.py` | 271 | Browser tree: the document, its settings, origin, bodies and sketches. |
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 243 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
-| `jjcad/plugins/shell/document_settings.py` | 134 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
-| `jjcad/plugins/shell/file_commands.py` | 559 | File and edit commands for the app bar. Each takes the session. |
+| `jjcad/plugins/shell/document_settings.py` | 135 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
+| `jjcad/plugins/shell/file_commands.py` | 564 | File and edit commands for the app bar. Each takes the session. |
 | `jjcad/plugins/shell/help.py` | 161 | The shell plugin's help records (Phase 2.5 item E17, decision 238): each command's one-liner, when to use it, Fusion's command it matches (empty for a JJ CAD addition) and other words it is searched by. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
 | `jjcad/plugins/shell/panels.py` | 244 | Panel rendering shared by the app bar and the toolbar. |
-| `jjcad/plugins/shell/preference_ops.py` | 36 | JJ CAD's preferences as a typed operation (Phase 2.5 item E5e; API 1.30). |
+| `jjcad/plugins/shell/preference_ops.py` | 37 | JJ CAD's preferences as a typed operation (Phase 2.5 item E5e; API 1.30). |
 | `jjcad/plugins/shell/preferences_dialog.py` | 203 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
-| `jjcad/plugins/shell/records.py` | 200 | The typed records of the shell plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
+| `jjcad/plugins/shell/records.py` | 207 | The typed records of the shell plugin's commands (Phase 2.5 item E1a; API 1.18): each command's permission class, its kind and what it needs, in one table the plugin's ``activate`` hands to ``PluginContext.describe_commands``. The classes are ``jjcad.core.registry.PERMISSIONS``' (read: nothing but the view, the selection and the window's layout changes; edit: the open design or JJ CAD's own preferences change, and Undo or the same dialog takes it back; destructive: Undo cannot bring it back; external: a file outside JJ CAD's own folder is written); item E4 enforces them. ``operation``: the command does work of its own; ``ui``: a switch, a dialog's shell or a key that acts inside a running tool. A parameter schema is added to a row by the item that gives the command its ``execute`` (E3a, E5a to E5f). |
 | `jjcad/plugins/shell/recover_documents.py` | 232 | Recover Documents (Phase 2.5 item E13): the recovery copies JJ CAD keeps of designs that were never saved, listed with Open and Delete, as Fusion's File > Recover Documents lists them ("The recovered design opens in a document tab."; "The recovery file is removed from the cache."; https://help.autodesk.com/cloudhelp/ENU/Fusion-Designs/files/ASM-RECOVER-DESIGN.htm). What a copy is, and how long it stays, is ``jjcad.core.recovery``. |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
 | `jjcad/plugins/shell/timeline.py` | 135 | Timeline strip: one marker per feature, in history order. |
@@ -208,7 +209,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/solver/backend.py` | 206 | The sketch solver behind a small protocol, so the backend can be swapped. |
 | `jjcad/solver/planegcs_backend.py` | 2382 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
-| `jjcad/ui/app.py` | 102 | Qt application entry: load plugins, build the session and the host window. |
+| `jjcad/ui/app.py` | 96 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/collector.py` | 38 | The window's side of ``core.collecting``: a timer that collects on the window's thread (Phase 2.5 item E28). |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
@@ -218,7 +219,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/layout_store.py` | 193 | Saved window and dock layout: ``<app data>/layout.json``. |
 | `jjcad/ui/main_window.py` | 1557 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
-| `jjcad/ui/recovery_timer.py` | 122 | The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is and whose). |
+| `jjcad/ui/recovery_timer.py` | 117 | The window's recovery timer (Phase 2.5 item E13): while the open design has unsaved changes, its recovery copy is written every few minutes (the preference ``recovery_minutes``; ``jjcad.core.recovery`` holds what a copy is, whose, and when it is due: ``Schedule``, which the MCP server's loop goes by too, item E8d). |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
 | `jjcad/ui/state_writer.py` | 79 | Test-only: the state dump kept current in the file ``JJCAD_STATE_DUMP`` names (Phase 2 chunk 6 item T1). |
@@ -231,7 +232,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-200 modules, 68845 lines.
+201 modules, 69115 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -239,14 +240,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 `python -m jjcad` runs `jjcad/__main__.py`; the steps below are in the order the code runs them.
 
 1. **The job worker check, before any Qt import** (`jjcad/__main__.py:48-51`). If the arguments hold `--job <kind>`, the process is a job's worker (section 12; the STEP import is the kind `import.step`), not the app: it runs `jjcad.core.jobs.worker_main` and exits (Phase 2.5 item E11). Dispatching here means a frozen executable (Phase 14) can serve as its own worker (`__main__.py:11-15`).
-2. **Logging** (`__main__.py:20-22`; `jjcad/core/logging_setup.py:62`): a rotating log at `<app data>/logs/jjcad.log` (2 MB, five old files, lines 67-69).
+2. **Logging** (`jjcad/core/logging_setup.py`, `setup_logging`): a rotating log at `<app data>/logs/jjcad.log` (2 MB, five old files), the MCP server's at `jjcad-mcp.log` beside it. No two processes write one log: a second window or server at once takes `jjcad-2.log` or `jjcad-mcp-2.log`, and the lock file beside each says which are taken (item E8d).
 3. **`jjcad.ui.app.run`** (`__main__.py:23-25`) calls `build` (`jjcad/ui/app.py:62-95`), which:
    1. splits the arguments: `--sample`, `--benchmark` and the first file name (lines 70-73);
    2. sets the default OpenGL surface format, depth 24 and stencil 8, which must happen before the `QApplication` exists (line 74; `jjcad/ui/viewer/scene.py:266-274`);
    3. creates the `QApplication` named "JJ CAD" (lines 75-76) and applies the dark theme and the point-sized font (line 77; `apply_theme`, lines 24-29);
-   4. installs the crash handler that writes `<app data>/crashes/crash-<timestamp>.txt` and shows a dialog (line 79; `logging_setup.py:1-8`);
-   5. loads every plugin: the built-in packages, then the user folder `<app data>/plugins`, then pip entry points (line 80; `jjcad/core/plugins.py:147-152`; [04-plugin-api.md](04-plugin-api.md));
-   6. creates the `Session` over the loaded registry (line 81) and reads `preferences.json` into it (line 82);
+   4. makes the session through `start_session` (`jjcad/core/launch.py`, item E8d), which the MCP server's start calls too (`jjcad/plugins/mcp/server.py`), so both are made the same way: it installs the crash reports, the one that writes `<app data>/crashes/crash-<timestamp>.txt` and shows a dialog among them;
+   5. there, loads every plugin: the built-in packages, then the user folder `<app data>/plugins`, then pip entry points (`jjcad/core/plugins.py`, `load_all`; [04-plugin-api.md](04-plugin-api.md));
+   6. there, creates the `Session` over the loaded registry, the process's own, which is the one a design file is read with (`document.reading_registry`; a session on another refuses to open one, `session.registry`), and reads `preferences.json` into it;
    7. with `--sample`, opens the sample part, a box with one filleted edge (lines 84-85; `jjcad/core/sample.py`);
    8. builds the `MainWindow` (line 86), which reads the registry and builds every region (section 11);
    9. restores the last window layout from `layout.json`, or the default with a status-bar message (line 87; `jjcad/ui/layout_store.py`);
@@ -403,7 +404,7 @@ Chunk 6b moved the schema from 8 to 10 in two steps. Schema 9 (item N7, backlog 
 
 `Session` (`jjcad/core/session.py:46-324`) is the one open document, its undo stack, the 3D selection, the dirty flag, the workspace, the editing mode and the active sketch. A command run from the UI gets the session as its only argument (`session.py:3-6`); `invoke` opens the command's dialog if it has one, refuses a command whose `enabled` check fails with the reason, remembers repeatable commands for Repeat Last and, unless the command acts inside the running one (`within_command`, API 1.10: the sketch's Enter, Esc and the marking menu's OK and Cancel), tells the window a command starts, which clears a sketch message (decisions 57, 77(c) and 85; lines 89-106). The UI listens for events, sent as plain strings (lines 8-17): `document`, `history`, `selection`, `dirty`, `workspace`, `view`, `mode`. So `core` never needs Qt to tell the window something changed.
 
-The app data folder is `%LOCALAPPDATA%\JJCAD` on Windows, or the folder in `JJCAD_DATA_DIR` when set (the tests set it per test, [09-testing-and-verification.md](09-testing-and-verification.md)) (`jjcad/core/logging_setup.py:32-41`). It holds `logs/jjcad.log`, `crashes/`, `plugins/` (user plugins, line 56-59), `preferences.json` (`jjcad/core/preferences.py:1-14`: Auto look at sketch, Edit dimension when created, Show command line, and since chunk 6b Grid Settings' mode, major spacing and subdivisions (item N20) and the unit a new design starts in (`default_design_unit`, item N26); atomic writes; a bad file falls back to the defaults) and `layout.json` (the docks, written 750 ms after a change settles and on close; `docs/status/phase-1.md`, Phase 1 known issues). Nothing is uploaded anywhere (`logging_setup.py:5`).
+The app data folder is `%LOCALAPPDATA%\JJCAD` on Windows, or the folder in `JJCAD_DATA_DIR` when set (the tests set it per test, [09-testing-and-verification.md](09-testing-and-verification.md)) (`jjcad/core/logging_setup.py:32-41`). It holds `logs/jjcad.log` (and `logs/jjcad-mcp.log`, the MCP server's), `crashes/`, `plugins/` (user plugins, line 56-59), `preferences.json` (`jjcad/core/preferences.py:1-14`: Auto look at sketch, Edit dimension when created, Show command line, and since chunk 6b Grid Settings' mode, major spacing and subdivisions (item N20) and the unit a new design starts in (`default_design_unit`, item N26); atomic writes; a bad file falls back to the defaults) and `layout.json` (the docks, written 750 ms after a change settles and on close; `docs/status/phase-1.md`, Phase 1 known issues). Nothing is uploaded anywhere (`logging_setup.py:5`).
 
 **The state dump** (chunk 6 item T1, API 1.11): `jjcad/core/state.py` assembles what the session already holds (the document's features and parameters, the undo labels, the selections, the open sketch's entities, constraints, dimensions and solve report, keyed by today's stable IDs, lengths in millimetres, floats to nine decimals, the keys sorted) as one JSON document under the schema `jjcad.state/1` (the table in its docstring), with no Qt and no new model code; `revision(session)` is the cheap key the writer compares. `jjcad/ui/state_writer.py`, installed by `jjcad/ui/app.py` only when `JJCAD_STATE_DUMP` names a file, rewrites that file atomically every 100 ms when the key or its count of `history` and `document` events changed; the hands-on scripts read it through `tools/handson/state_file.py` and the explore pass through `tools/explore/evidence.py`. Nothing on screen shows it (decision 108).
 
@@ -550,7 +551,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 <!-- kb:generated end:dependencies -->
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.40.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.41.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 The stack table in the charter (`docs/research/jjcad-charter.md`, section 4; in `CLAUDE.md` until 2026-10-31) names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `docs/status/phase-2-chunk-5.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).

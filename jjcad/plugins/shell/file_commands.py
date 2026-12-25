@@ -26,6 +26,7 @@ from jjcad.api import CommandRefused, ExecuteContext, Fix, Session, coded, overw
 from jjcad.core.errors import INTERNAL, KERNEL, worded_error
 from jjcad.core.fileformat import FILE_EXTENSION
 from jjcad.core.importers import StepImport, StepImportCancelled, StepImportError
+from jjcad.core.permission import own_file
 from jjcad.core.sketch.check import refusal_code
 from jjcad.kernel.step import is_step_path
 
@@ -349,9 +350,13 @@ _overwrites = overwrites("path")
 
 
 def save_as_at_risk(session: Session, params: dict) -> str:
-    """Save As's ``at_risk`` (decision 307 (b), S54): judged on the name it writes, after ``.jjcad`` is added."""
+    """Save As's ``at_risk`` (decision 307 (b), S54): judged on the name it writes, after ``.jjcad`` is added. The
+    design's own file is no file at risk here, and here alone (decision 643 (c)): it is what every save writes."""
     path = params.get("path") if isinstance(params, dict) else None
-    return _overwrites(session, {"path": with_extension(path)} if isinstance(path, str) and path else {})
+    if not isinstance(path, str) or not path:
+        return ""
+    target = with_extension(path)
+    return "" if own_file(session, target) else _overwrites(session, {"path": target})
 
 
 save_as_at_risk.param = "path"  # type: ignore[attr-defined]  # the parameter at fault, named in the refusal
