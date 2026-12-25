@@ -22,6 +22,7 @@ only ended (``collect_native_crashes``).
 from __future__ import annotations
 
 import contextlib
+import errno
 import faulthandler
 import logging
 import logging.handlers
@@ -114,20 +115,29 @@ def user_plugins_dir() -> Path:
     return d
 
 
-def _log_of_its_own(name: str) -> tuple[Path, int]:
+HELD = (errno.EACCES, errno.EAGAIN, errno.EDEADLK)  # a lock's refusal that says another process has it
+
+
+def _log_of_its_own(name: str) -> tuple[Path, int | None]:
     """The log this process writes, ``name``, or ``name`` with a number while another JJ CAD that runs writes that one
     (``jjcad-mcp-2.log``: a second MCP server at once, decision 589), and the lock that says so, held until the process
     ends however it ends (item E8d). Two processes on one file lose lines, a tenth of them where both write at once
-    (measured), and Windows refuses the file its turn while both have it open, after which every line is lost."""
+    (measured), and Windows refuses the file its turn while both have it open, after which every line is lost. Where
+    locks cannot be had (a network folder that takes none) the log is ``name`` with no lock: a launch never waits on it."""
     path = first = logs_dir() / name
     number = 1
     while True:
-        fd = os.open(path.with_suffix(".lock"), os.O_RDWR | os.O_CREAT)  # a folder that may not be written is raised, as before
+        try:
+            fd = os.open(path.with_suffix(".lock"), os.O_RDWR | os.O_CREAT)
+        except OSError:
+            return first, None
         try:
             take_lock(fd)
             return path, fd
-        except OSError:
+        except OSError as exc:
             os.close(fd)
+            if exc.errno not in HELD:
+                return first, None
         number += 1
         path = first.with_name(f"{first.stem}-{number}{first.suffix}")
 
@@ -142,7 +152,8 @@ def setup_logging(level: int = logging.INFO, name: str = APP_LOG) -> Path:
     else:
         path, lock = _log_of_its_own(name)
         handler = logging.handlers.RotatingFileHandler(path, maxBytes=2_000_000, backupCount=5, encoding="utf-8")
-        weakref.finalize(handler, os.close, lock)
+        if lock is not None:
+            weakref.finalize(handler, os.close, lock)
         handler.setFormatter(
             logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
         )

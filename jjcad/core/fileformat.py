@@ -365,6 +365,22 @@ def _manifest(document: Document, bodies: list[str]) -> dict[str, Any]:
     }
 
 
+PICTURE_LIMIT = 4_000_000  # bytes; the window's pictures are some thousands
+_PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def _picture_of(path: str | None) -> bytes | None:
+    """The picture in the design's own file, for a save with no viewer to draw one (the MCP server's; item E8d): the
+    window's last stays until the window saves again. None where the file has none that reads as one: a save never fails,
+    nor grows, for its picture."""
+    try:
+        with zipfile.ZipFile(path or "") as zf:
+            png = zf.read("thumbnail.png") if zf.getinfo("thumbnail.png").file_size <= PICTURE_LIMIT else b""
+    except (*DAMAGE, KeyError, OSError):
+        return None
+    return png if png.startswith(_PNG) else None
+
+
 def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | None = None) -> Path:
     path = Path(path)
     # Everything the file holds is made before anything is written, so a design that cannot be written out (a body
@@ -374,7 +390,7 @@ def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | No
     entries = [("manifest.json", _dump_json(_manifest(document, cached))), ("history.json", _dump_json(document.serialize()))]
     entries += _base_entries(document)
     entries += [(f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape)) for body_id in cached]
-    entries.append(("thumbnail.png", thumbnail or placeholder_png()))
+    entries.append(("thumbnail.png", thumbnail or _picture_of(document.path) or placeholder_png()))
     _write_whole(path, entries)
     document.path = str(path)
     return path

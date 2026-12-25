@@ -46,20 +46,20 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/errors.py` | 334 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/execute.py` | 245 | The typed way through a command (Phase 2.5; item E7 builds the path a read command takes, item E3a the transaction a mutating one runs in). |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 558 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 574 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/handles.py` | 199 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
 | `jjcad/core/importers.py` | 222 | Importing geometry from outside files, in a worker process. |
 | `jjcad/core/jobs.py` | 788 | Heavy work as a job in a worker process (Phase 2.5 item E11; architecture rule 12). |
 | `jjcad/core/journal.py` | 684 | The record of commands (Phase 2.5 item E3b; API 1.23): every committed step of a design as one JSON line, kept in JJ CAD's own folder, read back by ``history.list`` and ``history.diff`` and run again by ``replay``. |
 | `jjcad/core/launch.py` | 30 | The start both launches share (Phase 2.5 item E8d): the window's (``jjcad.ui.app.build``) and the MCP server's (``jjcad.plugins.mcp.server.start``), so an AI's session and the person's are made the same way. |
-| `jjcad/core/logging_setup.py` | 305 | Logging and crash reports. |
+| `jjcad/core/logging_setup.py` | 316 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 253 | Stable element naming. |
 | `jjcad/core/parameters.py` | 431 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
-| `jjcad/core/permission.py` | 178 | The permission classes, enforced by who asks (Phase 2.5 item E4; decisions 198 and 307). |
+| `jjcad/core/permission.py` | 180 | The permission classes, enforced by who asks (Phase 2.5 item E4; decisions 198 and 307). |
 | `jjcad/core/plugins.py` | 278 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 158 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/query.py` | 93 | The query API's two own answers (Phase 2.5 item E7): a design's summary and a measure. Both only read; the commands ``query.summary`` and ``query.measure`` (the built-in ``query`` plugin) call them, as ``query.snapshot`` and ``query.diff`` call ``jjcad.core.state``. Lengths are millimetres (architecture rule 9), areas square millimetres, volumes cubic millimetres. |
-| `jjcad/core/recovery.py` | 403 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
+| `jjcad/core/recovery.py` | 404 | Recovery copies of unsaved work, and the previous versions of saved files (Phase 2.5 item E13; decisions 197, 296 and 300). Both live in JJ CAD's own folder (``logging_setup.recovery_dir`` and ``backup_dir``): nothing is written beside a design file but the save's own safe replace. |
 | `jjcad/core/registry.py` | 1176 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/schema.py` | 188 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
@@ -232,7 +232,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-201 modules, 69115 lines.
+201 modules, 69145 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -371,7 +371,7 @@ Rule 6. A `.jjcad` file is a ZIP (`jjcad/core/fileformat.py:3-8`):
 | `manifest.json` | `schema_version`, `app`, `app_version`, the document settings (display unit, created), the body list (`save`, lines 279-285) |
 | `history.json` | the parameters, their creation order, the dimension counter and the features (`Document.serialize`, `document.py:295-301`) |
 | `bodies/<id>.brep` | each body's BREP, a cache for fast open and preview; the history is the source of truth and is regenerated on load unless `regenerate=False` (`fileformat.py:10-12`, `303-328`) |
-| `thumbnail.png` | the viewer's picture, or a placeholder when saved without a viewer |
+| `thumbnail.png` | the viewer's picture; saved without a viewer (the MCP server), the one the design's file has, or a placeholder when it has none |
 
 Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 242-250), so an unchanged document saves to the same bytes, and atomic (a `.tmp` file beside the target, then `os.replace`, lines 286-293). A file newer than the build is refused in plain English; an older one is migrated step by step (`migrate`, lines 219-234).
 

@@ -837,6 +837,19 @@ def test_a_copy_that_could_not_be_written_is_tried_again_after_half_a_minute_and
     assert len(fileformat.load(session.recovery.file).features) == 1, "a copy that was written waits the whole interval again"
 
 
+def test_a_problem_goes_with_the_design_it_was_met_on(session, clock, monkeypatch, tmp_path):
+    def full(*_args):
+        raise OSError(28, "No space left on device")
+
+    for end in (lambda: session.save(tmp_path / "a.jjcad"), session.new_document):
+        box(session)
+        with monkeypatch.context() as fault:
+            fault.setattr(fileformat, "write_copy", full)
+            assert session.recovery.write() is None and session.recovery.problem
+        end()
+        assert session.recovery.problem == "", "an earlier design's failure is given as this one's"
+
+
 # -- the crash reports --------------------------------------------------------------------------------------------------
 def test_the_crash_report_names_the_recovery_copy(session, tmp_path):
     def report() -> str:

@@ -23,6 +23,7 @@ from mcp import ClientSession
 from mcp.shared.memory import create_client_server_memory_streams
 from mcp_types.version import LATEST_HANDSHAKE_VERSION
 
+from jjcad import api
 from jjcad.core import fileformat, launch, logging_setup, permission, recovery
 from jjcad.core.plugins import plugin_manager
 from jjcad.core.preferences import DEFAULTS, Preferences
@@ -63,6 +64,15 @@ def history(path: Path) -> dict:
         return json.loads(zf.read("history.json"))
 
 
+PICTURE = b"\x89PNG\r\n\x1a\n" + b"the picture the window drew of the design"
+
+
+def members(path: Path) -> dict[str, bytes]:
+    """Every member of a design's file but its history, as it is."""
+    with zipfile.ZipFile(path) as zf:
+        return {name: zf.read(name) for name in zf.namelist() if name != "history.json"}
+
+
 def done(session: Session, command: str, params: dict | None = None) -> None:
     result = session.execute(command, params or {})
     assert result.ok, result.error
@@ -78,14 +88,14 @@ def bracket(registry, path: Path) -> None:  # noqa: F811
     done(session, "sketch.finish")
     done(session, "parameters.set", {"name": "W", "expression": "d1 * 2"})
     done(session, "solid.box", {**BOX, "length": "W"})
-    session.save(path)
+    session.save(path, thumbnail=PICTURE)
 
 
 def test_a_design_the_window_saved_opens_through_the_server_with_its_body_and_sketch_and_is_saved_back_as_it_was_but_for_the_edit(place, registry):  # noqa: F811
     path = place / "work" / "bracket.jjcad"
     bracket(registry, path)
-    before = history(path)
-    assert before["parameters"]["W"]["expr"] == "d1 * 2" and [f["type"] for f in before["features"]] == ["Sketch", "Box"]
+    before, others = history(path), members(path)
+    assert others["thumbnail.png"] == PICTURE and before["parameters"]["W"]["expr"] == "d1 * 2" and [f["type"] for f in before["features"]] == ["Sketch", "Box"]
 
     async def script(session):
         opened = await session.call_tool("open", {"path": str(path)})
@@ -105,7 +115,7 @@ def test_a_design_the_window_saved_opens_through_the_server_with_its_body_and_sk
     after = history(path)
     assert after["parameters"].pop("H")["expr"] == "5 mm"
     after["parameter_order"].remove("H")
-    assert after == before, "the save through the server changed more than the edit"
+    assert after == before and members(path) == others, "the save through the server changed more than the edit"
     assert [f["owner"]["addon"] for f in after["features"]] == ["sketch", "solid"]
 
 
@@ -218,6 +228,10 @@ def test_no_yes_and_no_link_lets_an_export_take_the_designs_place_and_another_fi
     assert (default.param, default.writes) == ("path", "file") and default(asked, {"path": str(there)}).startswith("the file there.dxf is already there")
     assert permission.own_file(asked, "") == permission.own_file(asked, None) == permission.own_file(asked, "a\x00b") == ""
     assert permission.own_file(asked, tmp_path / "none.jjcad") == permission.own_file(Session(registry), path) == ""
+    path.rename(tmp_path / "moved.jjcad")  # its name is the design's still: the next Save writes there
+    gone = asked.execute("sketch.export_svg", {"sketch": "Sketch1", "path": str(tmp_path / "BRACKET.jjcad")}, source="script")
+    assert gone.error.code == "command.params.invalid" and not path.exists()
+    assert asked.execute("file.save", {}, source="script").ok and path.is_file()
 
 
 # -- what is unsaved when the client leaves -----------------------------------------------------------------------------
@@ -321,7 +335,7 @@ def test_a_client_that_dies_with_answers_on_their_way_leaves_the_work_kept_and_n
         if proc.poll() is None:
             proc.kill()
     assert list(logging_setup.crashes_dir().iterdir()) == []
-    assert "The client left before an answer was written" in (logging_setup.logs_dir() / "jjcad-mcp.log").read_text(encoding="utf-8")
+    assert "The connection to the client failed before an answer was written" in (logging_setup.logs_dir() / "jjcad-mcp.log").read_text(encoding="utf-8")
     (copy,) = recovery.copies()
     assert [f.name for f in fileformat.load(copy.file).features] == ["Box1"]
 
@@ -354,15 +368,16 @@ def test_the_servers_designs_start_in_the_persons_unit_and_a_clients_preferences
         put = await session.call_tool("execute", {"command": "app.preferences.set", "params": {"default_design_unit": "ft", "recovery_minutes": 10}})
         after = await session.call_tool("new_design", {})
         units = await session.call_tool("execute", {"command": "document.units", "params": {"unit": "cm", "set_default": True}})
+        again = await session.call_tool("execute", {"command": "document.units", "params": {"unit": "cm", "set_default": True}})
         plain = await session.call_tool("execute", {"command": "document.units", "params": {"unit": "mm"}})
-        return first, new, put, after, units, plain
+        return first, new, put, after, units, again, plain
 
-    first, new, put, after, units, plain = talk(server(place), script)
+    first, new, put, after, units, again, plain = talk(server(place), script)
     assert first["unit"] == "in" and data(new)["value"]["unit"] == "in"
     said = "preferences.json was not changed: a preference set through the MCP server holds until the server ends"
     assert data(put)["value"] == {"values": {"default_design_unit": "ft", "recovery_minutes": 10}, "problem": said}
     assert data(after)["value"]["unit"] == "ft", "the preference does not hold for the server's own run"
-    assert data(units)["value"] == {"unit": "cm", "default": "cm", "problem": said}
+    assert data(units)["value"] == data(again)["value"] == {"unit": "cm", "default": "cm", "problem": said}
     assert data(plain)["value"] == {"unit": "mm", "default": "cm", "problem": ""}
     assert file.read_bytes() == whole
 
@@ -496,6 +511,17 @@ def test_preferences_read_with_no_word_of_a_held_run_are_written_as_ever():
     for made in (Preferences.load(), Preferences(logging_setup.app_data_dir() / "other.json")):
         made.set("show_tooltips", False)
         assert made.save_error == "" and json.loads(made.path.read_text(encoding="utf-8"))["show_tooltips"] is False
+
+
+def test_the_first_designs_record_of_commands_begins_in_the_persons_unit_and_replays_to_the_same_design(start_session):
+    (logging_setup.app_data_dir() / "preferences.json").write_text(json.dumps({"schema_version": 1, "default_design_unit": "in"}), encoding="utf-8")
+    session = start_session()
+    done(session, "parameters.set", {"name": "W", "expression": "2"})  # a plain number, read in the design's unit
+    record = api.read_journal(session.journal.path)
+    assert record[0]["design"] == {"start": "new", "path": None, "unit": "in"} and session.document.parameters["W"]["value"] == pytest.approx(50.8)
+    again = Session(global_registry)
+    api.replay(again, record)
+    assert again.document.parameters["W"]["value"] == pytest.approx(50.8), "the record replays in another unit"
 
 
 def test_a_launch_hands_on_what_shows_a_crash_and_whether_destructive_commands_may_run(start_session, monkeypatch):

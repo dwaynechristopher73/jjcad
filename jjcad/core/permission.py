@@ -64,14 +64,16 @@ def who_asks(source: str) -> str:
 
 def own_file(session: Any, path: Any) -> str:
     """The name of the file ``path`` names when it is the open design's own (one file, however it is named: a link, a
-    short name, another case), else ""."""
+    short name, another case), else "". A design's file moved or deleted while the design is open is still its own by
+    name: the next Save writes there."""
     own = getattr(session.document, "path", None)
     if not own or not isinstance(path, (str, os.PathLike)) or not str(path):
         return ""
     try:
-        return Path(path).name if os.path.samefile(own, path) else ""
+        same = os.path.samefile(own, path)
     except (OSError, ValueError):  # one of them is not there, or no name Windows takes
-        return ""
+        same = os.path.normcase(os.path.abspath(own)) == os.path.normcase(os.path.abspath(path))
+    return Path(path).name if same else ""
 
 
 def overwrites(name: str = "path", writes: str = "file") -> Callable[[Any, dict[str, Any]], str]:

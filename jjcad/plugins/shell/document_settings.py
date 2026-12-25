@@ -46,9 +46,9 @@ def execute_units(ctx: ExecuteContext, params: dict) -> dict:
     if params.get("set_default"):  # after the unit change, so a refused change leaves the default as it was
         preferences = session.preferences
         held = preferences.get("default_design_unit")
+        preferences.set("default_design_unit", unit.value)  # an equal value too, as app.preferences.set: a write that failed is tried again
+        problem = preferences.save_error  # it holds for this run and is not in the person's file (item E8d)
         if held != unit.value:
-            preferences.set("default_design_unit", unit.value)
-            problem = preferences.save_error  # it holds for this run and is not in the person's file (item E8d)
             session.outside_undo(lambda: preferences.set("default_design_unit", held), design=False)
     return {"unit": session.document.display_unit.value, "default": session.default_design_unit().value, "problem": problem}
 

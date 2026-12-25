@@ -26,5 +26,5 @@ def start_session(*, on_crash: Callable[[Path, BaseException], None] | None = No
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry, allow_destructive=allow_destructive)
     session.preferences = Preferences.load(held=preferences_held)  # preferences.json beside layout.json; defaults when absent
-    session.document.display_unit = session.default_design_unit()  # the launch's empty design, as a new one (N26)
+    session.new_document()  # the first design, made as every new one is: in his unit (N26), its record of commands begun in it
     return session

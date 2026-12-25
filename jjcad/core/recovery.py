@@ -267,6 +267,7 @@ class Recovery:
             self.file, self.at = None, ""
             logging_setup.note_recovery(None)
         self._holder = self._at = None
+        self.problem = ""  # it was met on the design that is saved or gone
 
     def opened(self, file: Path) -> None:
         """The open design was just opened from the copy ``file``, which holds it as it is: the next write waits for a

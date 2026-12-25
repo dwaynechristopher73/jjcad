@@ -1,8 +1,11 @@
+import errno
 import logging
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from jjcad.core import logging_setup
 
@@ -41,6 +44,36 @@ def test_crash_report_contents(monkeypatch):
     assert "jjcad:" in text and "python:" in text and "OCP:" in text
     assert "bracket.jjcad" in text
     assert "test_crash_report_contents" in text
+
+
+@pytest.mark.parametrize("fault", ["the lock", "its file"])
+def test_a_folder_that_takes_no_lock_gets_its_log_as_ever_and_the_launch_goes_on(monkeypatch, fault):
+    """A lock refused for any other reason than a JJ CAD that holds it (a network folder with no byte locks)."""
+    tried = []
+
+    def refuse(*args):
+        tried.append(args)
+        assert len(tried) < 5, "the search for a free name does not end"
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(logging_setup, "take_lock", refuse)
+    if fault == "its file":
+        (logging_setup.logs_dir() / "part.lock").mkdir()  # nothing opens it as a file
+    assert logging_setup._log_of_its_own("part.log") == (logging_setup.logs_dir() / "part.log", None)
+    assert len(tried) == (fault == "the lock") and len(list(logging_setup.logs_dir().glob("*.lock"))) == 1
+
+
+UNLOCKED = (
+    "import errno; from jjcad.core import logging_setup as l\n"
+    "def refuse(fd): raise OSError(errno.EINVAL, 'Invalid argument')\n"
+    "l.take_lock = refuse; print(l.setup_logging().name)"
+)
+
+
+def test_a_launch_whose_folder_takes_no_lock_writes_its_log_and_ends_without_a_word():
+    done = subprocess.run([sys.executable, "-c", UNLOCKED], env=dict(os.environ), cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert (done.returncode, done.stdout, done.stderr) == (0, "jjcad.log\n", "")
+    assert "JJ CAD" in (logging_setup.logs_dir() / "jjcad.log").read_text(encoding="utf-8")
 
 
 WRITER = (

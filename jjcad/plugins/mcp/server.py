@@ -172,8 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     host = start(options_of(argv))
     try:
         anyio.run(serve, host)
-    except* OSError as gone:  # its end of the pipe closed with an answer on its way: the client's leaving, no crash of the server's
-        log.warning("The client left before an answer was written", exc_info=gone)
+    except* OSError as gone:  # the pipe's: the client is gone with an answer on its way, which is no crash of the server's
+        log.warning("The connection to the client failed before an answer was written", exc_info=gone)
     finally:
         close_native_crash_report()  # the process ends by its own way: no native crash
     return 0
