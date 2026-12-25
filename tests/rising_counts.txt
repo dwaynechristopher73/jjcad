@@ -16,11 +16,12 @@
 # The first figures are session PP22's hand-off's (fbf302b): its full gate's 3700 tests (headless 2918, ui 782, of
 # which the hosted run 985 deselects 18), 18 test goldens and 712 hands-on goldens.
 
-unit 5144
+unit 5179
 golden 17
 regen 9
-ui 916
+ui 918
 test_goldens 18
 handson_goldens 752
 
 # Lowerings, oldest first: "lowered <figure> from <old> to <new>: <why>"
+lowered ui from 919 to 918: PP81's closing commit: E8d's comparison of the window's session with the server's, a test of its own in 83275d9, is a part of the launch's test in tests/ui/test_relaunch.py now: as a test of its own it was one more window test no replay can compare (22 against 21, decision 347); nothing it checked is gone

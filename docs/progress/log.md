@@ -2510,3 +2510,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-12-24 14:56 gate full: passed, 6086 passed in 2136.45 s, 39.7 min (3.6 min of it the idle-input wait) (run 20261224-145615962377-25980)
 - 2026-12-25 06:28 gate quick: passed, 13 passed in 15.75 s, 0.5 min (run 20261225-062832849060-32596)
 - 2026-12-25 06:28 start E8d: started in session PP81
+- 2026-12-25 06:29 gate quick: passed, 13 passed in 15.28 s, 0.4 min (run 20261225-062923133598-15956)
+- 2026-12-25 08:24 gate quick: failed, phase one alone: 162 passed in 65.82 s, phase one failed; the rest not run: 1 failed, 38 passed, 124 deselected in 49.08s, 33.6 min (32.0 min of it the idle-input wait) (run 20261225-082419823212-20420)
+- 2026-12-25 09:09 gate full: passed, 6118 passed in 2143.43 s, 36.1 min (run 20261225-090958910719-28524)
+- 2026-12-25 10:04 gate quick: passed, 13 passed in 15.51 s, 0.4 min (run 20261225-100437771223-28456)
+- 2026-12-25 10:05 gate quick: passed, 13 passed in 15.19 s, 0.4 min (run 20261225-100513819668-22140)
+- 2026-12-25 10:41 gate full: passed, 6124 passed in 2152.88 s, 36.3 min (run 20261225-104150723950-12600)
+- 2026-12-25 10:48 gate screen: failed, phase one alone: 37 passed in 47.08 s, phase one failed; the rest not run: 1 failed, 37 passed in 47.08s, 5.7 min (4.6 min of it the idle-input wait) (run 20261225-104836493259-9308)
+- 2026-12-25 11:14 gate screen: passed, 919 passed in 1506.13 s, 25.5 min (run 20261225-111433650232-14672)
+- 2026-12-25 07:49 nightly 2026-12-25 (night 20261225-074716): property, the deep profile: 6 passed in 158.43s (0:02:38) (passed, 159.9 s); 0 defect(s)
+- 2026-12-25 11:14 pass E8d: 83275d9, 65bc3d5; full 6124 passed in 2152.88 s at 394740e; reviewer: item-check round wf_f37de584-e00 on 83275d9: no blocker; 1 major (the first design's record headed in mm) fixed in 65bc3d5, 2 minors and the notes taken there. Mr. Hamilton: no FAIL, 6 FLAGs, each fixed or its record made good in 65bc3d5 (S363)
+- 2026-12-25 11:14 usage E8d: session PP81 (2026-12-25 11:28Z to 16:14Z, the last request read) 253 requests (198 the session's, 55 its subagents'), tokens in 135404614 (123129821 the session's, 12274793 its subagents'), cached re-reads 134019081, new input 1385533, output 322861; weekly allowance weekly, all models: 0 % at the start, 5 % at the pass

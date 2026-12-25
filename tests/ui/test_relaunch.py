@@ -68,10 +68,10 @@ SERVED = (
 )
 
 
-def test_the_window_and_the_mcp_server_make_the_same_session():
+def _the_mcp_server_makes_the_windows_session(data_dir: Path) -> None:
     """Item E8d (decision 631): the server's session is the window's, on the registry a design file is read with, with the
-    person's add-ons, preferences, unit and both crash reports."""
-    data_dir = Path(os.environ["JJCAD_DATA_DIR"])
+    person's add-ons, preferences, unit and both crash reports. A part of the launch's test below: a window test with no
+    session of its own is one more a replay cannot compare, and their count only falls (decision 347)."""
     (data_dir / "preferences.json").write_text(json.dumps({"schema_version": 1, "default_design_unit": "in", "recovery_minutes": 15}), encoding="utf-8")
     shutil.copytree(SCRIPT.parents[1] / "data" / "addons" / "spacers", data_dir / "plugins" / "spacers")  # the person's own add-on
     window = _run("session")["session"]
@@ -101,3 +101,4 @@ def test_the_launchs_empty_design_starts_in_the_default_unit():
     assert launched["offered"] == "file.recover" and left.is_file()  # and the window's normal close leaves it
     assert feet["document"] == "ft" and feet["row"] == "Units: ft"
     assert any(feet["ink"]) and feet["ink"] != plain["ink"]  # "Units: ft" drawn where "Units: mm" was
+    _the_mcp_server_makes_the_windows_session(data_dir)

@@ -6255,14 +6255,37 @@
    "chunk": "phase-2-5",
    "title": "The AI path opens and keeps a design whole",
    "spec": "docs/specs/phase-2-5.md#e8d",
-   "status": "in-progress",
+   "status": "passed",
    "route": "B",
    "sessions": [
     "PP81"
    ],
    "started": "2026-12-25",
    "base": "bac3dfb2e39b39a21bbcb22e33767c4d9ea8218b",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "83275d9",
+    "65bc3d5"
+   ],
+   "gate": {
+    "tree": "1e4106358b4525ef8f70da81e625a8e7d42c1b6e",
+    "full": {
+     "count": 6124,
+     "seconds": 2152.88,
+     "head": "394740e",
+     "date": "2026-12-25T10:41:50"
+    },
+    "screen": {
+     "count": 919,
+     "seconds": 1506.13,
+     "head": "65bc3d5",
+     "date": "2026-12-25T11:14:33"
+    }
+   },
+   "reviewer": "item-check round wf_f37de584-e00 on 83275d9: no blocker; 1 major (the first design's record headed in mm) fixed in 65bc3d5, 2 minors and the notes taken there. Mr. Hamilton: no FAIL, 6 FLAGs, each fixed or its record made good in 65bc3d5 (S363)",
+   "check": "item-check wf_f37de584-e00",
+   "explore": "p25c1 step 6 by real input on 65bc3d5, both directions: PASS, both views read",
+   "passed": "2026-12-25"
   },
   {
    "id": "M-R36",
